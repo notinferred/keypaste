@@ -158,7 +158,7 @@ internal static class ShareCommand
         // A link on keypaste.com is one of keypaste's online services; one made with --endpoint is not keypaste's to ask terms for.
         if (ShareEndpoint.IsDefault(endpoint) && OnlineTerms.Refusal(context) is { } refused)
         {
-            return Refuse(context, refused, CliApp.ExitUsageError);
+            return Refuse(context, refused, OnlineTerms.ExitOf(refused));
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))

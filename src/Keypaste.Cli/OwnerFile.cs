@@ -48,9 +48,11 @@ internal static class OwnerFile
 
                 if (reply is null)
                 {
-                    context.Stderr.WriteLine(sending.IsCancellationRequested
-                        ? $"keypaste {verb}: {who} did not take the file in time; nothing was saved"
-                        : OwnerEdit.ClosedUnanswered(verb, who));
+                    // Parts are kept for their edit alone, which was never sent, so nothing can have been saved.
+                    context.Stderr.WriteLine(
+                        sending.IsCancellationRequested ? $"keypaste {verb}: {who} did not take the file in time; nothing was saved"
+                        : offset == 0 ? $"keypaste {verb}: {who} closed the connection at the file's first part, as a version older than this keypaste does; update it. Nothing was sent."
+                        : $"keypaste {verb}: {who} closed the connection while the file was being sent; nothing was saved");
                     return CliApp.ExitInternalError;
                 }
 

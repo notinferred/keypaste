@@ -3,12 +3,19 @@ using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
-// A terminal's set --attach: the file's parts, held per connection until its edit takes them, which is then decided as every edit is.
+// A terminal's set --attach: the file's parts, one file at a time across the app, held until its edit on the same connection takes them, which is then decided as every edit is.
 public sealed partial class SessionAuthority
 {
-    private readonly AttachmentStaging _staged = new();
+    private AttachmentStaging _staged = new();
 
-    /// <summary>How many connections hold parts of a terminal's file.</summary>
+    /// <summary>Where a terminal's file is held, which the vaults of one app share; one of its own by default.</summary>
+    internal AttachmentStaging Staging
+    {
+        get => _staged;
+        init => _staged = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>How many files of a terminal's are held: zero or one.</summary>
     internal int StagedFiles => _staged.Held;
 
     /// <inheritdoc/>
