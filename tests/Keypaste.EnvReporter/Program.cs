@@ -185,7 +185,10 @@ internal static class Program
                     break;
 
                 case "--pid-file":
-                    File.WriteAllText(args[++i], Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                    // Renamed into place once closed: on Windows a reader that opens it while this process still holds it open for writing gets a sharing violation.
+                    var pidFile = args[++i];
+                    File.WriteAllText(pidFile + ".partial", Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                    File.Move(pidFile + ".partial", pidFile);
                     break;
 
                 case "--wait-for":

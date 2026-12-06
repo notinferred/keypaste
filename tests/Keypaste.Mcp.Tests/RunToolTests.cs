@@ -310,36 +310,24 @@ public sealed class RunToolTests : IDisposable
         await Send(new { jsonrpc = "2.0", method = "notifications/initialized" });
         await Send(new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = ToolText.RunToolName, arguments = Run("--pid-file", pidFile, "--sleep", "60") } });
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!File.Exists(pidFile) || new FileInfo(pidFile).Length == 0)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the child never started");
-            await Task.Delay(50, Token);
-        }
+        await Eventually.HoldsAsync(() => File.Exists(pidFile), TimeSpan.FromSeconds(30), $"the child never wrote its id to {pidFile}");
 
         await Send(new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 9, reason = "the client gave up" } });
 
         var pid = int.Parse(File.ReadAllText(pidFile), CultureInfo.InvariantCulture);
-        var gone = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        await Eventually.HoldsAsync(() => HasExited(pid), TimeSpan.FromSeconds(15), $"the child, process {pid}, outlived the cancelled call");
+    }
 
-        while (true)
+    private static bool HasExited(int pid)
+    {
+        try
         {
-            try
-            {
-                using var process = Process.GetProcessById(pid);
-
-                if (process.HasExited)
-                {
-                    break;
-                }
-            }
-            catch (ArgumentException)
-            {
-                break;
-            }
-
-            Assert.True(DateTime.UtcNow < gone, "the child outlived the cancelled call");
-            await Task.Delay(100, Token);
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
         }
     }
 
@@ -354,12 +342,7 @@ public sealed class RunToolTests : IDisposable
 
         var first = client.CallToolAsync(ToolText.RunToolName, Run("--pid-file", pidFile, "--wait-for", release), cancellationToken: Token).AsTask();
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!File.Exists(pidFile))
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the first run never started");
-            await Task.Delay(50, Token);
-        }
+        await Eventually.HoldsAsync(() => File.Exists(pidFile), TimeSpan.FromSeconds(30), $"the first run's child never wrote its id to {pidFile}");
 
         var second = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "x"), cancellationToken: Token);
 
