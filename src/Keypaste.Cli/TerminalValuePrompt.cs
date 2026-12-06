@@ -172,7 +172,10 @@ internal static class TerminalValuePrompt
     /// <param name="command">The command line the run starts.</param>
     /// <param name="context">The terminal.</param>
     /// <returns>Null once every pick is kept, or why nothing is started.</returns>
-    /// <remarks>No item is picked for the person: an empty answer picks nothing, and no value is printed.</remarks>
+    /// <remarks>
+    /// The item changed most recently is marked, as the app's picker opens with it chosen, but only a number picks: an empty answer picks
+    /// nothing, as Return with nothing focused answers nothing in the app, and no value is printed.
+    /// </remarks>
     internal static string? AskPicks(Vault vault, bool canSave, IReadOnlyList<EnvClash> clashes, string command, CliContext context)
     {
         var named = string.Join(", ", clashes.Select(clash => Named(clash.Key)).Distinct(StringComparer.Ordinal));
@@ -203,10 +206,12 @@ internal static class TerminalValuePrompt
                 $"{RunCommand.OneLine(command)} needs {Named(clash.Key)}, which two items in {Named(clash.Project)} · {Named(clash.Stage)} hold with different values",
                 "The one you pick answers for this stage until you change it in Projects; the other keeps its value."]);
 
+            var latest = ClashPrompt.ChangedMostRecently(options);
+
             for (var i = 0; i < options.Count; i++)
             {
                 var option = options[i];
-                var facts = string.Join(" · ", new[] { option.Place, option.Changed, option.Origin }.Where(fact => fact.Length > 0));
+                var facts = string.Join(" · ", new[] { option.Place, option.Changed, i == latest ? "changed most recently" : string.Empty, option.Origin }.Where(fact => fact.Length > 0));
                 context.Stderr.WriteLine($"  {i + 1} {EntryNameSanitizer.SanitizeProse($"{option.Title} · {facts}", 200).Text}");
             }
 

@@ -9,7 +9,8 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// A run with no app, the vault opened here, whose stage holds a variable on two items (S-0001j): equal values run silently; with
-/// different values the person picks one in this terminal, by number and never by default, the pick is kept in the project's record,
+/// different values the person picks one in this terminal, by number and never by default, the item changed most recently marked as the
+/// app's picker chooses it, the pick is kept in the project's record,
 /// and the next run uses it without asking; no value is printed.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -54,6 +55,7 @@ public sealed class TerminalClashPickTests : IDisposable
 
         Assert.Equal(_other, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Contains("npm run seed needs STRIPE_KEY, which two items in myapp · dev hold with different values", _harness.Err, StringComparison.Ordinal);
+        Assert.Single(_harness.Err.Split('\n'), line => line.Contains("changed most recently", StringComparison.Ordinal));
         Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("Which STRIPE_KEY should myapp · dev use? [1-2] ", StringComparison.Ordinal));
         Assert.DoesNotContain(_other, _harness.Err + _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_mine, _harness.Err + _harness.Out, StringComparison.Ordinal);

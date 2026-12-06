@@ -31,7 +31,7 @@ public sealed partial class SessionValues
             }
 
             var origin = ValueChanges.SuppliedOrigin(vault, name, holder.Source.Field);
-            options.Add(new ClashOption(EntryNameSanitizer.Sanitize(name.Title).Text, PlaceOf(name), ValueChanges.ItemChanged(vault, name), origin, new RevealableValue(listing.Variables[index].Value)));
+            options.Add(new ClashOption(EntryNameSanitizer.Sanitize(name.Title).Text, PlaceOf(name), ValueChanges.ItemChanged(vault, name), origin, new RevealableValue(listing.Variables[index].Value), vault.ModifiedAt(name)));
         }
 
         return options;
