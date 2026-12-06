@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Commands;
 /// <remarks>The field leaves the entry tagged into the stage, whose history keeps the value; no entry is deleted.</remarks>
 internal static class ProjectRemoveCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _key = Syntax.Optional("KEY", "the variable");
 
     internal static CliVerb Command { get; } = new("rm", "remove a variable", Execute)
@@ -51,20 +51,31 @@ internal static class ProjectRemoveCommand
             return CliApp.ExitUsageError;
         }
 
-        if (!ProjectCommand.TryProject(context, path, namedProject, out var project, out var mapping, out var projectError))
+        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             context.Stderr.WriteLine($"keypaste project rm: {projectError}");
             return CliApp.ExitUsageError;
         }
 
-        var profile = ProjectCommand.StageOf(line, named, mapping);
+        var profile = named;
 
         var edit = new EnvRemoveKey(project, profile, key, line.GetValue(CliOptions.Entry));
-        var folder = ProjectCommand.FolderDetail(context, mapping, project, profile);
-        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => Done(done, folder, asked));
+        var folder = string.Empty;
+        var route = new OwnerRoute("project rm", _ => edit, (done, asked) => Done(done, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked))
+        {
+            Folder = folderFile,
+        };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
+            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
+            {
+                context.Stderr.WriteLine($"keypaste project rm: {unverified}");
+                return CliApp.ExitUsageError;
+            }
+
+            edit = edit with { Project = project };
+            folder = ProjectCommand.FolderDetail(context, folderFile, project, profile);
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {

@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
-using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Launch;
 
@@ -328,8 +327,8 @@ public sealed class TerminalLaunch
         return claim.Command switch
         {
             ["/bin/sh", "-c", OpenScript, "keypaste"] => null,
-            ["/bin/sh", "-c", RunScript, "keypaste", var command] when IsOneMappableLine(command) => null,
-            _ => $"the command is not Terminal's run of one line of at most {ProjectMappings.MaximumCommandLength} characters, or its open terminal",
+            ["/bin/sh", "-c", RunScript, "keypaste", var command] when IsOneShownLine(command) => null,
+            _ => $"the command is not Terminal's run of one line of at most {EnvReleasePrompt.MaximumCommandLength} characters, or its open terminal",
         };
     }
 
@@ -363,9 +362,9 @@ public sealed class TerminalLaunch
         return true;
     }
 
-    /// <summary>Whether a command is one a project's mapping could hold: one line, with something to run, of at most <see cref="ProjectMappings.MaximumCommandLength"/> characters.</summary>
-    private static bool IsOneMappableLine(string command) =>
-        !string.IsNullOrWhiteSpace(command) && command.Length <= ProjectMappings.MaximumCommandLength && !command.Any(char.IsControl);
+    /// <summary>Whether a command is one a run's prompt can show: one line, with something to run, of at most <see cref="EnvReleasePrompt.MaximumCommandLength"/> characters.</summary>
+    private static bool IsOneShownLine(string command) =>
+        !string.IsNullOrWhiteSpace(command) && command.Length <= EnvReleasePrompt.MaximumCommandLength && !command.Any(char.IsControl);
 
     private static bool IsExecutable(string path) =>
         !OperatingSystem.IsWindows()

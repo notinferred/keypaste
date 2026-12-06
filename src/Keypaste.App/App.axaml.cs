@@ -200,6 +200,7 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Pairings.Show = (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page));
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
+        _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
 
         InterfaceZoom.Set(_preferences.Current.Window?.ZoomPercent ?? Core.Settings.WindowLayout.ActualSizePercent);
         InterfaceZoom.Changed += KeepWindowLayout;
@@ -730,6 +731,42 @@ internal sealed partial class App : Application, IDisposable
             Search = SearchAtPersonsAct,
             Updates = _updates,
         });
+    }
+
+    /// <summary>Moves a vault's 1.0.0 folder links into sealed files at its unlock, off the window's thread, and says once what it did.</summary>
+    private void MoveFolderLinks(AppVaultSession? session)
+    {
+        if (session is null)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var result = session.MigrateProjectsJson();
+
+                if (result.MigratedAnything)
+                {
+                    Dispatcher.UIThread.Post(() => ShowMigrationSummary(session, result));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                Unexpected(ex, "projects.json migration");
+            }
+        });
+    }
+
+    private void ShowMigrationSummary(AppVaultSession session, Core.Projects.ProjectsJsonMigrationResult result)
+    {
+        var summary = new MigrationSummaryViewModel(OpenVaults.NameShown(session) ?? Path.GetFileNameWithoutExtension(session.VaultPath ?? string.Empty), result);
+        new MigrationSummaryWindow(summary, _shell is null ? null : () =>
+        {
+            OpenWindow();
+            _shell?.OpenProjects();
+        }).Show();
     }
 
     private void ShowAbout()

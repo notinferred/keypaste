@@ -68,7 +68,7 @@ internal sealed class CliHarness : IDisposable
 
     internal FakeClock Clock { get; } = new();
 
-    /// <summary>The directory commands run in, for <c>projects.json</c> inference and <c>.env.keypaste</c>.</summary>
+    /// <summary>The directory commands run in, where the nearest <c>.env.keypaste</c> is looked for.</summary>
     internal string WorkingDirectory { get; set; } = System.Environment.CurrentDirectory;
 
     /// <summary>The running keypaste that <c>setup</c> registers; by default one in <see cref="Directory"/>.</summary>

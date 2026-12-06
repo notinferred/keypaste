@@ -107,7 +107,7 @@ public static class ShellScripts
     }
 
     private const string _zsh = """
-        # keypaste's shell hook: loads a mapped folder's stage while keypaste is unlocked. `keypaste hook zsh` prints the install line.
+        # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook zsh` prints the install line.
         if [[ -o interactive ]] && (( ! ${+functions[_keypaste_hook]} )); then
           typeset -g _KEYPASTE_HOOK='' _KEYPASTE_LOADED='' _KEYPASTE_STRIPPED=''
           typeset -g +x _KEYPASTE_HOOK _KEYPASTE_LOADED _KEYPASTE_STRIPPED
@@ -165,7 +165,7 @@ public static class ShellScripts
         """;
 
     private const string _bash = """
-        # keypaste's shell hook: loads a mapped folder's stage while keypaste is unlocked. `keypaste hook bash` prints the install line.
+        # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook bash` prints the install line.
         case $- in *i*)
         if ! declare -F _keypaste_hook >/dev/null; then
           _KEYPASTE_HOOK=''; _KEYPASTE_LOADED=''; _KEYPASTE_STRIPPED=''
@@ -222,7 +222,7 @@ public static class ShellScripts
         """;
 
     private const string _fish = """
-        # keypaste's shell hook: loads a mapped folder's stage while keypaste is unlocked. `keypaste hook fish` prints the install line.
+        # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook fish` prints the install line.
         if status is-interactive; and not functions -q _keypaste_hook
           set -gu _KEYPASTE_HOOK ''
           set -gu _KEYPASTE_LOADED
@@ -279,7 +279,7 @@ public static class ShellScripts
         """;
 
     private const string _powerShell = """
-        # keypaste's shell hook: loads a mapped folder's stage while keypaste is unlocked. `keypaste hook pwsh` prints the install line.
+        # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook pwsh` prints the install line.
         if (-not (Test-Path Function:\__keypaste_run)) {
           $global:__keypaste_state = 'none'
           $global:__keypaste_earlier = @{}

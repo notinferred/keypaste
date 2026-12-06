@@ -16,6 +16,12 @@ internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> R
 {
     /// <summary>The item whose existence decides what is read, and how to read it when it is new; null when <see cref="Read"/> always reads the edit.</summary>
     internal NewItemRead? WhenNew { get; init; }
+
+    /// <summary>
+    /// The folder's file that chose a project verb's project, sent whole for the holder to verify, so the edit names no project of its
+    /// own; null when the command line named the project.
+    /// </summary>
+    internal Commands.FolderProject? Folder { get; init; }
 }
 
 /// <summary>How a verb reads an edit for an item that may be new, which needs values an edit of one already there does not.</summary>
@@ -111,7 +117,21 @@ internal static class OwnerEdit
             return MoreInput(context, verb);
         }
 
-        var reply = await SendAsync(client, new EditRequest(edit) { Vault = vaultPath, Session = session }, context, holder, verb);
+        var request = new EditRequest(edit) { Vault = vaultPath, Session = session };
+
+        // The holder takes the project from the file once it verifies the seal and the folder's Yes, never from the project line read here.
+        if (route.Folder is { } folder)
+        {
+            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            {
+                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
+                return CliApp.ExitUsageError;
+            }
+
+            request = new EditRequest(edit.ForProject(string.Empty)) { Vault = vaultPath, Session = session, Folder = folder.Found.Folder, SealedFile = folder.Bytes };
+        }
+
+        var reply = await SendAsync(client, request, context, holder, verb);
 
         if (reply is null)
         {

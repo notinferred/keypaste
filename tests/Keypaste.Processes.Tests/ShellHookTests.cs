@@ -1,15 +1,14 @@
-using System.Text.Json;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
 
 /// <summary>
 /// The shell hook in real interactive zsh and bash, and fish and pwsh where installed, each on a terminal script(1) gives
-/// it, loading through the app's own approver as tests/Keypaste.AppDriver holds it: a mapped folder's stage loads on
-/// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches it, a
-/// <c>-c</c> shell never loads, a run there takes the stage chosen, and neither tracing, history nor the temporary
-/// directory shows a value (T-65); a folder's sealed file loads only once the folder is allowed, and not at all once
-/// edited after sealing (T-76).
+/// it, loading through the app's own approver as tests/Keypaste.AppDriver holds it: a sealed folder's dev stage loads on
+/// entering and unloads on leaving and on lock, earlier values come back, <c>keypaste stage</c> switches the terminal's stage,
+/// which it keeps as it leaves and comes back, a <c>-c</c> shell never loads, a run there takes the stage chosen, and neither
+/// tracing, history nor the temporary directory shows a value (T-65); a folder's sealed file loads only once
+/// the folder is allowed, and not at all once edited after sealing (T-76).
 /// KEYPASTE_SHELLS=required makes a missing zsh or bash a failure rather than a skip, for a runner that has both.
 /// </summary>
 [Trait("Level", "Process")]
@@ -38,9 +37,11 @@ public sealed class ShellHookTests : IDisposable
         _workspace.Keypaste("project", Workspace.Master, _dev, "set", "acme", "KP_SECRET", "--vault", _workspace.Vault);
         _workspace.Keypaste("project", Workspace.Master, _staging, "set", "--stage", "staging", "acme", "KP_SECRET", "--vault", _workspace.Vault);
 
-        File.WriteAllText(
-            Path.Combine(_workspace.Home, "projects.json"),
-            JsonSerializer.Serialize(new { projects = new[] { new { vault = _workspace.Vault, project = "acme", directory = _folder } } }));
+        // The folder's sealed file and this computer's Yes, as `keypaste project use` writes them.
+        using var use = RunningProcess.Start(Built.Keypaste, Environment(), _folder, ["project", "use", "acme", "--yes", "--vault", _workspace.Vault]);
+        use.Send(Workspace.Master);
+        use.CloseInput();
+        Assert.True(use.WaitForExit() == 0, $"keypaste project use failed: {string.Join('\n', use.Error)}");
     }
 
     public void Dispose()
@@ -53,7 +54,7 @@ public sealed class ShellHookTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Shells))]
-    public void A_mapped_folder_loads_on_entering_and_unloads_on_leaving_and_on_lock(string shell)
+    public void A_sealed_folder_loads_on_entering_and_unloads_on_leaving_and_on_lock(string shell)
     {
         var program = Installed(shell);
         using var held = HeldApp.Hold(_workspace.Vault, Environment(), "--approving-prompt");
@@ -77,10 +78,10 @@ public sealed class ShellHookTests : IDisposable
         session.Run("keypaste stage staging");
         Assert.Equal(_staging, session.Value());
 
-        // The hook's keypaste function tells a run the stage chosen in this terminal, which a run in the mapped folder takes;
+        // The hook's keypaste function tells a run the stage chosen in this terminal, which the folder's sealed file loads;
         // what the approver then asks is RunSessionTests'.
         session.Run("keypaste run -- true");
-        session.Saw("keypaste run: asking the keypaste app with .+ to release 'acme' stage 'staging'");
+        session.Saw("keypaste run: asking the keypaste app .+'s .env.keypaste, stage 'staging'");
 
         held.Act("lock");
         session.Run("true");
@@ -93,16 +94,17 @@ public sealed class ShellHookTests : IDisposable
         session.Run("cd /");
         Assert.Equal(_earlier, session.Value());
 
+        // No folder keeps a stage: the terminal keeps the one it chose, and returning reloads it under the allow.
         session.Run($"cd {_folder}");
-        Assert.Equal(_dev, session.Value());
+        Assert.Equal(_staging, session.Value());
         session.Run("cd /");
         session.Run($"cd {_folder}");
-        Assert.Equal(_dev, session.Value());
+        Assert.Equal(_staging, session.Value());
 
         var transcript = session.Exit();
 
-        // Asked for dev, for staging, and for each again after the lock; the last return to the folder reloads under the allow.
-        Assert.Equal(4, held.Driver.Output.Count(line => line.StartsWith("shell-asking project=acme", StringComparison.Ordinal)));
+        // Asked for dev, for staging, and for staging again after the lock; each return to the folder reloads under the allow.
+        Assert.Equal(3, held.Driver.Output.Count(line => line.StartsWith("shell-asking project=acme", StringComparison.Ordinal)));
 
         foreach (var line in transcript.Where(line => line.Contains(_dev, StringComparison.Ordinal) || line.Contains(_staging, StringComparison.Ordinal)))
         {
@@ -136,10 +138,11 @@ public sealed class ShellHookTests : IDisposable
         session.Run("keypaste stage staging");
         Assert.Equal(_staging, session.Value());
 
+        // The terminal keeps the stage it chose as it leaves and comes back.
         session.Run("cd /");
         Assert.Equal(string.Empty, session.Value());
         session.Run($"cd {folder}");
-        Assert.Equal(_dev, session.Value());
+        Assert.Equal(_staging, session.Value());
         session.Exit();
 
         // The folder is asked about once and kept; dev and staging are each asked, and the return to the folder reloads under the allow.
@@ -206,7 +209,7 @@ public sealed class ShellHookTests : IDisposable
         return environment;
     }
 
-    /// <summary>A folder outside every projects.json mapping holding acme's sealed .env.keypaste, as <c>project export</c> writes it.</summary>
+    /// <summary>A folder no earlier run allowed, holding acme's sealed .env.keypaste, as <c>project export</c> writes it.</summary>
     private string SealedFolder()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_root, "sealed")).FullName;

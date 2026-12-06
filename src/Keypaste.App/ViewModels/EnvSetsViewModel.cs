@@ -3,7 +3,6 @@ using System.Text;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Session;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 
 namespace Keypaste.App.ViewModels;
@@ -131,7 +130,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Builds the rows from the catalog read last, with each one's stages and folder.</summary>
     private void ListRows()
     {
-        var mappings = _session.VaultPath is { } vault && ProjectMappings.TryLoad(KeypasteHome.ProjectsPath(_session.Home), out var read) ? (vault, read) : default;
+        var folders = FoldersByProject();
         var names = Projects.ToList();
 
         if (_open is { } open && !names.Contains(open.Name, StringComparer.Ordinal))
@@ -144,7 +143,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             .. names.Select(name =>
             {
                 var stages = _stages.GetValueOrDefault(name);
-                var folder = mappings.read is { } list && ProjectMappings.Find(list, mappings.vault, name) is { } mapping ? ProjectFolderViewModel.ShownPath(mapping.Directory) : null;
+                var folder = folders.GetValueOrDefault(name) is { } allowed ? ProjectFolderViewModel.ShownPath(allowed) : null;
                 return new EnvListRow(name, UseText.EnvironmentSubtitle(stages, folder));
             }),
         ];
@@ -166,6 +165,28 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     }
 
     private Dictionary<string, int> _stages = new(StringComparer.Ordinal);
+
+    /// <summary>Each project's first folder this computer allowed, by the project's name.</summary>
+    private Dictionary<string, string> FoldersByProject()
+    {
+        using var read = _session.Read();
+        Dictionary<string, string> folders = new(StringComparer.Ordinal);
+
+        if (read.Vault is not { } vault || _session.FoldersOf(vault) is not { } allows)
+        {
+            return folders;
+        }
+
+        foreach (var allow in allows.All())
+        {
+            if (ProjectRecords.FindById(vault, allow.ProjectId) is { } record)
+            {
+                folders.TryAdd(record.Name, allow.Folder);
+            }
+        }
+
+        return folders;
+    }
 
     internal bool HasProjects => Projects.Count > 0;
 

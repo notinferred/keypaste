@@ -1767,6 +1767,7 @@ internal static class ScreenDrawing
             Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(seal)), output, "91b5-file-seal");
+        DrawWindow(new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { }), output, "91b6-migration-summary");
 
         var run = new RunPrompt
         {
@@ -1911,9 +1912,13 @@ internal static class ScreenDrawing
 
     private static void DrawWindow(PromptWindow window, string output, string name)
     {
-        var prompt = (PromptViewModel)window.DataContext!;
-        prompt.Tick(TimeSpan.FromSeconds(28));
-        prompt.Arm();
+        // A notice such as the migration summary waits on nothing, so it has no countdown to tick or button to arm.
+        if (window.DataContext is PromptViewModel prompt)
+        {
+            prompt.Tick(TimeSpan.FromSeconds(28));
+            prompt.Arm();
+        }
+
         window.Show();
         Save(window, output, name);
         window.Close();
@@ -2306,10 +2311,6 @@ internal static class ScreenDrawing
         project.SelectedProfile = "staging";
         Save(window, output, "40-env-staging");
 
-        project.Folder.SetUpCommand.Press();
-        Save(window, output, "43-env-folder");
-        project.Folder.CancelSetUpCommand.Press();
-
         Revealing(window, "REDIS_URL", () => Save(window, output, "42-env-revealed"));
 
         // A click on a value copies it: Copied where it was clicked, as Passwords does, and the clipboard's countdown toast; the row stays as it was.
@@ -2390,12 +2391,12 @@ internal static class ScreenDrawing
         project.Copy.CancelCopyCommand.Press();
         project.SelectedProfile = "staging";
 
-        // The folder mapped, holding a plain .env with names the stage lacks: the banner, then the move's review.
+        // The folder this computer allowed, holding a plain .env with names the stage lacks: the banner, then the move's review.
         var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
         File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
-        project.Folder.SetUpCommand.Press();
-        project.Folder.Directory = folder;
-        project.Folder.SaveCommand.Press();
+        session.Write(vault => Core.Projects.ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
+        session.Read(vault => session.FoldersOf(vault)!.TryAllow(folder, Core.Projects.ProjectRecords.Find(vault, "acme-api")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false);
+        project.Folder.Refresh(project.Folder.Stages);
         Save(window, output, "41f-env-folder-banner");
         project.Folder.BeginMoveCommand.Press();
         Save(window, output, "41g-env-move-review");

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves the shell hook loads a mapped folder's stage into a real interactive shell, on a real terminal, from the app's
+# Proves the shell hook loads a sealed folder's stage into a real interactive shell, on a real terminal, from the app's
 # own authority, and keeps the values out of every place a shell writes: its trace, its history and the temporary
 # directory (THREATS.md T-65, SECURITY.md law 4).
 #
@@ -50,7 +50,9 @@ mkdir -p "$TMPDIR" "$KEYPASTE_HOME" "$HOME" "$work/acme/sub"
 printf '%s\n%s\n' "$MASTER" "$MASTER" | "$kp" init "$KEYPASTE_VAULT" >/dev/null || die "could not create the vault"
 printf '%s\n%s\n' "$MASTER" "$DEV" | "$kp" project set acme KP_SECRET >/dev/null || die "could not set dev"
 printf '%s\n%s\n' "$MASTER" "$STAGING" | "$kp" project set --stage staging acme KP_SECRET >/dev/null || die "could not set staging"
-printf '{"projects":[{"vault":"%s","project":"acme","directory":"%s"}]}\n' "$KEYPASTE_VAULT" "$work/acme" >"$KEYPASTE_HOME/projects.json"
+# The folder's sealed .env.keypaste and this computer's Yes for it, as `keypaste project use` writes them before any app runs.
+(cd "$work/acme" && printf '%s\n' "$MASTER" | "$kp" project use acme --yes >/dev/null) || die "could not seal the folder"
+IFS= read -r header <"$work/acme/.env.keypaste" && [ "${header#'[acme id='}" != "$header" ] || die "project use wrote no sealed .env.keypaste"
 
 # script(1)'s way of running one command line on a terminal of its own.
 on_terminal() {

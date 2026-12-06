@@ -544,7 +544,7 @@ internal sealed class Driver(string home)
             {
                 screen.OpenCommand.Execute(project);
                 var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-                Console.Out.WriteLine($"project {open.DisplayName}{(open.Folder.Mapping is { } mapping ? $" lives in {mapping.Directory} on {mapping.Stage}" : string.Empty)}");
+                Console.Out.WriteLine($"project {open.DisplayName}{(open.Folder.Folder is { } folder ? $" lives in {folder}" : string.Empty)}");
 
                 foreach (var environment in open.Environments)
                 {

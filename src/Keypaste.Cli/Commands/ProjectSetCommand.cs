@@ -25,7 +25,7 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ProjectSetCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _assignment = Syntax.Optional("KEY[=value]", "the variable, and its value unless you are asked for it");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
@@ -82,13 +82,13 @@ internal static class ProjectSetCommand
             return CliApp.ExitUsageError;
         }
 
-        if (!ProjectCommand.TryProject(context, path, namedProject, out var project, out var mapping, out var projectError))
+        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             context.Stderr.WriteLine($"keypaste project set: {projectError}");
             return CliApp.ExitUsageError;
         }
 
-        var profile = ProjectCommand.StageOf(line, named, mapping);
+        var profile = named;
 
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null);
 
@@ -120,11 +120,25 @@ internal static class ProjectSetCommand
             return edit with { Value = NewSecret.Of(new string(secret.Value)) };
         }
 
-        var folder = ProjectCommand.FolderDetail(context, mapping, project, profile);
-        var route = new OwnerRoute("project set", Read, (done, asked) => Done(done, project, profile, recipe, folder, asked));
+        var folder = string.Empty;
+        var route = new OwnerRoute(
+            "project set",
+            Read,
+            (done, asked) => Done(done, done.Project ?? project, profile, recipe, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked))
+        {
+            Folder = folderFile,
+        };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
+            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
+            {
+                context.Stderr.WriteLine($"keypaste project set: {unverified}");
+                return CliApp.ExitUsageError;
+            }
+
+            edit = edit with { Project = project };
+            folder = ProjectCommand.FolderDetail(context, folderFile, project, profile);
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {

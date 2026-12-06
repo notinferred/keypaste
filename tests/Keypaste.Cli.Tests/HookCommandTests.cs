@@ -1,7 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Shell;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -9,7 +8,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste hook export</c> loads a mapped folder's stage only through the process holding the vault unlocked, only
+/// <c>keypaste hook export</c> loads a project folder's stage only through the process holding the vault unlocked, only
 /// into an interactive terminal that no AI agent runs, and never opens the vault; locked or unanswered, it loads nothing
 /// and unloads what it loaded (T-65).
 /// </summary>
@@ -32,7 +31,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.Prompt.Interactive = true;
         _harness.StderrIsTerminal = true;
         _harness.WorkingDirectory = Path.Combine(_folder, "src");
-        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder));
+        SealedBytes();
     }
 
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
@@ -42,9 +41,6 @@ public sealed class HookCommandTests : IAsyncLifetime
         await _owner.DisposeAsync();
         _harness.Dispose();
     }
-
-    private void Map(ProjectMapping mapping) =>
-        Assert.True(ProjectMappings.Save(KeypasteHome.ProjectsPath(_harness.Directory), [mapping]));
 
     private int Export(string state = HookState.None, params string[] more) =>
         _harness.Run(["hook", "export", "zsh", "--shell-pid", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), "--state", state, .. more]);
@@ -62,8 +58,12 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.Stderr.GetStringBuilder().Clear();
     }
 
-    private static string LoadedState(string folder, string vault, params string[] names) =>
-        new HookState { Folder = folder, Vault = vault, Project = "acme", Stage = "dev", Loaded = names }.Encode();
+    /// <summary>What the shell holds after loading the folder's sealed file as it is now.</summary>
+    private string LoadedState(string folder, string vault, params string[] names) =>
+        new HookState { Folder = folder, Vault = vault, Project = _projectId, Stage = "dev", Loaded = names, File = Digest() }.Encode();
+
+    private string Digest() =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(_folder, EnvReferenceFile.FileName))))[..32];
 
     [Fact]
     public void Entering_the_folder_loads_its_stage_through_the_holder_and_prints_no_value_on_stderr()
@@ -78,7 +78,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("Ctrl+C to skip", _harness.Err, StringComparison.Ordinal);
 
         var asked = Assert.Single(_owner.Loads);
-        Assert.Equal(("acme", "dev", _folder, ShellKind.Zsh), (asked.Project, asked.Stage, asked.Directory, asked.Shell));
+        Assert.Equal((_projectId, "dev", _folder, ShellKind.Zsh), (asked.Project, asked.Stage, asked.Directory, asked.Shell));
         Assert.Equal(_harness.VaultPath, asked.Vault);
         Assert.Equal(ShellOwner.Session, asked.Session);
         Assert.Equal(["API_TOKEN"], HookState.Parse(StateAfter()).Loaded);
@@ -238,10 +238,9 @@ public sealed class HookCommandTests : IAsyncLifetime
     [Fact]
     public void A_protected_stage_never_loads_into_a_terminal_even_when_chosen()
     {
-        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Stage = "prod" });
         _owner.Releases(("API_TOKEN", _value));
 
-        _harness.AssertExit(0, Export());
+        _harness.AssertExit(0, Export(HookState.None, "--stage", "prod"));
         Assert.Contains("keypaste run -s prod", _harness.Err, StringComparison.Ordinal);
         var noted = StateAfter();
 
@@ -249,7 +248,6 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.AssertExit(0, Export(noted));
         Assert.Equal(string.Empty, _harness.Out + _harness.Err);
 
-        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder));
         _harness.AssertExit(0, Export(HookState.None, "--stage", "production"));
         Assert.Contains("never loads into a terminal", _harness.Err, StringComparison.Ordinal);
 
@@ -336,9 +334,8 @@ public sealed class HookCommandTests : IAsyncLifetime
 
     /// <summary>A sealed file is sent to the app exactly as read, with its folder, and the project is its ID; nothing under its header is read here (T-31, T-65).</summary>
     [Fact]
-    public void A_sealed_folder_sends_its_folder_and_exact_bytes_and_loads_dev_without_projects_json()
+    public void A_sealed_folder_sends_its_folder_and_exact_bytes_and_loads_dev()
     {
-        Map(new ProjectMapping(_harness.VaultPath, "other", Path.Combine(_harness.Directory, "elsewhere")));
         var bytes = SealedBytes("NOT A LINE THE HOOK READS");
         _owner.Releases(("API_TOKEN", _value));
 
@@ -389,23 +386,39 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Empty(_owner.Loads);
     }
 
+    private const string _projectId = "p4qz9kab";
+
     private byte[] SealedBytes(params string[] lines)
     {
-        var text = string.Join('\n', ["[acme id=p4qz9kab]", .. lines, $"# keypaste-seal: 1 k7f3amnb {new string('A', 43)}", string.Empty]);
+        var text = string.Join('\n', [$"[acme id={_projectId}]", .. lines, $"# keypaste-seal: 1 k7f3amnb {new string('A', 43)}", string.Empty]);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
         File.WriteAllBytes(Path.Combine(_folder, EnvReferenceFile.FileName), bytes);
         return bytes;
     }
 
+    /// <summary>No folder keeps a stage: the one <c>keypaste stage</c> picks is the terminal's, chosen anywhere and kept as it moves between folders.</summary>
     [Fact]
-    public void A_folder_saved_without_autoload_loads_nothing_on_its_own()
+    public void Stage_outside_a_project_folder_is_kept_for_the_project_folders_the_terminal_enters()
     {
-        Map(new ProjectMapping(_harness.VaultPath, "acme", _folder) { Autoload = false });
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.WorkingDirectory = _harness.Directory;
 
-        _harness.AssertExit(0, Export());
-
+        _harness.AssertExit(0, Export(HookState.None, "--stage", "staging"));
+        Assert.Contains("this terminal uses staging in the project folders it enters", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, _owner.Attaches);
-        Assert.Equal(string.Empty, _harness.Out);
+        var chosen = StateAfter();
+
+        _harness.WorkingDirectory = _folder;
+        _harness.AssertExit(0, Export(chosen));
+        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
+        var loaded = StateAfter();
+
+        _harness.WorkingDirectory = _harness.Directory;
+        _harness.AssertExit(0, Export(loaded));
+        var left = HookState.Parse(StateAfter());
+        Assert.Null(left.Folder);
+        Assert.Equal("staging", left.Chosen);
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -520,7 +533,7 @@ public sealed class HookCommandTests : IAsyncLifetime
 
             return Declines
                 ? new EnvReply(EnvResolved.Refused(request.Project, EnvOutcome.Declined, profile: request.Stage), "the person said no")
-                : new EnvReply(EnvResolved.Released(request.Project, _released, request.Stage), string.Empty);
+                : new EnvReply(EnvResolved.Released("acme", _released, request.Stage), string.Empty);
         }
 
         public ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>

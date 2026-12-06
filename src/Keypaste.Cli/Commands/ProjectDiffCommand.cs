@@ -15,7 +15,7 @@ internal static class ProjectDiffCommand
 {
     private const int _keyColumn = 18;
 
-    private static readonly Argument<string?> _first = Syntax.Optional("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string?> _first = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _second = Syntax.Optional("stage", "a stage to compare");
     private static readonly Argument<string?> _third = Syntax.Optional("other", "the stage to compare it with");
 
@@ -46,23 +46,18 @@ internal static class ProjectDiffCommand
             return Fail(context, locateError);
         }
 
-        string project;
-
-        if (named is not null)
-        {
-            project = named;
-        }
-        else if (ProjectCommand.TryInferProject(context, path, out var inferred, out var inferError))
-        {
-            project = inferred.Project;
-        }
-        else
+        if (!ProjectCommand.TryProject(context, named, out var given, out var folderFile, out var inferError))
         {
             return Fail(context, inferError);
         }
 
         return VaultSession.Open(path, line, context, vault =>
         {
+            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, given, out var project, out var unverified))
+            {
+                return Fail(context, unverified);
+            }
+
             var matrix = EnvMatrix.Build(vault, project, context.Clock);
 
             if (matrix.Profiles.Count == 0)

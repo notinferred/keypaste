@@ -1239,7 +1239,10 @@ public static partial class ApproverProtocol
     /// <summary>Decodes a terminal's edit.</summary>
     /// <param name="frame">The frame's bytes.</param>
     /// <param name="request">The decoded edit, still to be validated and checked by the owner.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed edit of a known action, with a value or a recipe where one is written and never both.</returns>
+    /// <returns>
+    /// <see langword="true"/> when the frame was a well-formed edit of a known action, with a value or a recipe where one is written and
+    /// never both, and a folder's file only beside a project verb's edit that names no project.
+    /// </returns>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out EditRequest? request)
     {
         request = null;
@@ -1247,12 +1250,14 @@ public static partial class ApproverProtocol
         if (!TryAttached(frame, EditKind, out var vault, out var session, out var root)
             || !TryString(root, "action", out var word)
             || !TryAction(word, out var action)
-            || !TryEdit(root, action, out var edit))
+            || !TryEdit(root, action, out var edit)
+            || !TrySealedFile(root, out var folder, out var sealedFile)
+            || (sealedFile is not null && edit.ProjectNamed is not { Length: 0 }))
         {
             return false;
         }
 
-        request = new EditRequest(edit) { Vault = vault, Session = session };
+        request = new EditRequest(edit) { Vault = vault, Session = session, Folder = folder, SealedFile = sealedFile };
         return true;
     }
 
@@ -1661,6 +1666,7 @@ public static partial class ApproverProtocol
             Entry = entry,
             SharesPath = TrueOnly(element, "shares_path"),
             CreatesHome = TrueOnly(element, "creates_home"),
+            Project = Optional(element, "project"),
         };
 
         return true;

@@ -133,6 +133,38 @@ public abstract record TerminalEdit
     /// <inheritdoc/>
     public sealed override string ToString() => $"keypaste {Verb}";
 
+    /// <summary>The project a project verb's edit names, or null for an edit of items.</summary>
+    public string? ProjectNamed => this switch
+    {
+        EnvSetKey set => set.Project,
+        EnvRemoveKey remove => remove.Project,
+        EnvPullFile pull => pull.Project,
+        TagItem tag => tag.Project,
+        _ => null,
+    };
+
+    /// <summary>The stage a project verb's edit names, or null for an edit of items.</summary>
+    public string? StageNamed => this switch
+    {
+        EnvSetKey set => set.Environment,
+        EnvRemoveKey remove => remove.Environment,
+        EnvPullFile pull => pull.Environment,
+        TagItem tag => tag.Environment,
+        _ => null,
+    };
+
+    /// <summary>The same edit naming another project, as a folder's verified file decides it; an edit of items is returned unchanged.</summary>
+    /// <param name="project">The project.</param>
+    /// <returns>The edit.</returns>
+    public TerminalEdit ForProject(string project) => this switch
+    {
+        EnvSetKey set => set with { Project = project },
+        EnvRemoveKey remove => remove with { Project = project },
+        EnvPullFile pull => pull with { Project = project },
+        TagItem tag => tag with { Project = project },
+        _ => this,
+    };
+
     /// <summary>Whether a terminal may name this item: a title, a group spelled as the vault stores it, and not keypaste's own group.</summary>
     internal static bool TryName(EntryName name, out string error)
     {

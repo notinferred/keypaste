@@ -44,6 +44,9 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <summary>The field of each home's own record in the vault's keys that counts this home's changes.</summary>
     internal const string CountField = "count";
 
+    /// <summary>The field of the same record that says this vault's 1.0.0 folder links finished moving out of <c>projects.json</c> in this home.</summary>
+    internal const string MovedField = "projects-json";
+
     private const string _domain = "keypaste folders 1";
 
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
@@ -103,6 +106,31 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
         return All().FirstOrDefault(allow => !string.Equals(allow.Folder, canonical, PathIdentity.Comparison) && SameProject(allow.ProjectId, projectId))?.Folder;
+    }
+
+    /// <summary>Whether this vault's 1.0.0 folder links finished moving out of <c>projects.json</c> in this home, after which none is moved again.</summary>
+    /// <remarks>Kept in the vault, which no program can write without opening it, so deleting a file in the home can't open the move again.</remarks>
+    public bool ProjectsJsonMoved => _home.HomeId() is { } home && RecordField(_vault(), home, MovedField) is { Length: > 0 };
+
+    /// <summary>Records in the vault that this vault's 1.0.0 folder links finished moving in this home.</summary>
+    /// <param name="problem">Why it was not recorded, otherwise empty.</param>
+    /// <returns>Whether the vault's file holds it.</returns>
+    public bool TryMarkProjectsJsonMoved(out string problem)
+    {
+        if (_vault() is null)
+        {
+            problem = "the vault is locked";
+            return false;
+        }
+
+        if (!_home.TryEnsureHomeId(out var home, out problem))
+        {
+            return false;
+        }
+
+        var saved = _save(vault => vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, MovedField, "moved"));
+        problem = saved.Holds ? string.Empty : saved.Reason;
+        return saved.Holds;
     }
 
     /// <summary>Records the person's Yes for a folder, with the file they allowed as its verified copy.</summary>
@@ -297,21 +325,23 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <summary>The title of a home's own record of its count of changes.</summary>
     internal static string CountTitle(string home) => $"folders-{home}";
 
-    private static ulong? Count(Vault? vault, string home)
+    private static ulong? Count(Vault? vault, string home) =>
+        RecordField(vault, home, CountField) is not { } text ? null
+            : text.Length == 0 ? 0
+            : ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null;
+
+    /// <summary>One field of a home's own record in the vault's keys, empty when it has none, or null when the vault can't be read.</summary>
+    private static string? RecordField(Vault? vault, string home, string field)
     {
         try
         {
-            if (vault?.ReadRecords(ReservedGroups.Keys, CountField) is not { } records)
+            if (vault?.ReadRecords(ReservedGroups.Keys, field) is not { } records)
             {
                 return null;
             }
 
             var title = CountTitle(home);
-            var text = records.FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value;
-
-            return text is not { Length: > 0 }
-                ? 0
-                : ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : null;
+            return records.FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value ?? string.Empty;
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {

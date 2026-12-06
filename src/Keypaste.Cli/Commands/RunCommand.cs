@@ -30,10 +30,9 @@ internal sealed record SealedFolder(DiscoveredEnvFile Found, byte[] Bytes, Seale
 /// <see cref="VaultSession.OpenThen{T}"/> for why that ordering is a function rather than a habit.
 /// </para>
 /// <para>
-/// The set is a project's stage, named or inferred from <c>projects.json</c>, or a reference file.
-/// A <c>.env.keypaste</c> found in the directory is used only when it names env
-/// references to the project <c>projects.json</c> maps the directory to, and reference mode always
-/// says which file, project and stage it resolved and lists every literal, because a cloned
+/// The set is a project's stage, named or read from the nearest <c>.env.keypaste</c>, or a reference file.
+/// A found <c>.env.keypaste</c> is used only once its seal verifies and this computer allowed its folder, and
+/// reference mode always says which file, project and stage it resolved and lists every literal, because a cloned
 /// repository's file is not the person's (THREATS.md T-31).
 /// </para>
 /// <para>
@@ -65,7 +64,7 @@ internal static class RunCommand
         Syntax.Flag("--no-session", "open the vault here with its master password, even while the app has it open");
 
     /// <summary>Every operand, the child's command included, which <see cref="Projects"/> takes back out.</summary>
-    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the project, or the one projects.json maps this directory to");
+    private static readonly Argument<string[]> _operands = Syntax.Operands("project", "the project, or the one this folder's sealed .env.keypaste names");
 
     internal static CliVerb Command { get; } = new(
         "run",
@@ -73,8 +72,7 @@ internal static class RunCommand
             + "nothing is written to disk, and the vault is closed before the command starts. with no project, the nearest "
             + $"sealed {EnvReferenceFile.FileName} at or above this directory, up to the repository's root or your home, names it: "
             + "its whole stage loads, dev unless --stage or `keypaste stage` picks another, once its seal holds and this computer "
-            + "allowed that folder, which the first run asks. a changed or unsealed file is never used. a folder without one uses "
-            + "the project projects.json maps it to.\n\n"
+            + "allowed that folder, which the first run asks. a changed or unsealed file is never used.\n\n"
             + "run from a terminal while the keypaste app has the vault unlocked, the app is asked "
             + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
             + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
@@ -316,12 +314,11 @@ internal static class RunCommand
 
     /// <summary>
     /// Decides what runs: the named project, else <c>--env-file</c>, else the nearest <c>.env.keypaste</c>, used only through its
-    /// seal, else the project <c>projects.json</c> maps this directory to, in the stage <c>--stage</c> or <see cref="FolderStage"/> chooses.
+    /// seal, in the stage <c>--stage</c> names, else the one <c>keypaste stage</c> chose in this terminal, else dev.
     /// </summary>
     /// <remarks>
-    /// A stage-named reference keeps its stage unless <c>--stage</c> is given, as before folders had a stage. A stage-free one
-    /// takes <c>--stage</c>'s, else in its project's folder the terminal's or the folder's (<see cref="FolderStage"/>), else
-    /// nothing starts.
+    /// A stage-named reference keeps its stage unless <c>--stage</c> is given. A stage-free one takes <c>--stage</c>'s, else the
+    /// terminal's, else dev, but only with a terminal attached: a script or CI job names its stage, so dev is never assumed for it.
     /// </remarks>
     private static bool TryChoose(
         ParseResult line, IReadOnlyList<string> projects, string? envFile, string profile, string vaultPath, CliContext context, out RunSet set, out int exit)
@@ -350,6 +347,12 @@ internal static class RunCommand
                         return false;
 
                     case SealedEnvFileRead.Read:
+                        if (!profileGiven && Headless(context))
+                        {
+                            exit = NoStage(context, $"{OneLine(envFile)} follows the stage you choose");
+                            return false;
+                        }
+
                         set = new RunSet(withHeader!.ProjectId, profile, null, envFile) { Named = withHeader };
                         return true;
                 }
@@ -370,15 +373,26 @@ internal static class RunCommand
                 return false;
             }
 
-            if (!profileGiven && ProjectCommand.TryInferProject(context, vaultPath, out var here, out _))
+            if (!profileGiven)
             {
-                named = EnvReferenceFile.WithStage(named, here.Project, FolderStage(here, context));
+                if (Headless(context) && named.Lines.FirstOrDefault(fileLine => fileLine.Reference is StageFreeReference) is { } unstaged)
+                {
+                    exit = NoStage(context, $"{OneLine(envFile)} line {unstaged.Line}: {unstaged.Reference} names no stage");
+                    return false;
+                }
+
+                var stage = TerminalStage(context);
+
+                foreach (var free in named.Lines.Select(fileLine => fileLine.Reference).OfType<StageFreeReference>().Select(reference => reference.Project).Distinct(StringComparer.Ordinal).ToList())
+                {
+                    named = EnvReferenceFile.WithStage(named, free, stage);
+                }
             }
 
             return TryStaged(profileGiven ? EnvReferenceFile.WithProfile(named, profile) : named, envFile, context, out set, out exit);
         }
 
-        // The nearest file decides the folder's project, and only through its seal; a file with no project line is refused, never left to projects.json.
+        // The nearest file decides the folder's project, and only through its seal; a file with no project line is refused.
         if (EnvFileDiscovery.Find(context.WorkingDirectory, HomeOf(context)) is { } found)
         {
             if (!EnvFileDiscovery.TryRead(found, out var bytes, out var readProblem))
@@ -401,33 +415,20 @@ internal static class RunCommand
                     return false;
             }
 
-            var stage = profileGiven ? profile : SealedStage(found.Folder, vaultPath, frame!.ProjectId, context);
+            // A folder's file loads its project's whole stage, every line of it stage-free.
+            if (!profileGiven && Headless(context))
+            {
+                exit = NoStage(context, $"{OneLine(found.Path)} follows the stage you choose");
+                return false;
+            }
+
+            var stage = profileGiven ? profile : TerminalStage(context);
             set = new RunSet(frame!.ProjectId, stage, null, $"{EnvReferenceFile.FileName} in {found.Folder}") { Sealed = new SealedFolder(found, bytes, frame) };
             return true;
         }
 
-        if (!ProjectCommand.TryInferProject(context, vaultPath, out var mapping, out var inferError, ProjectCommand.NameAProject))
-        {
-            exit = Fail(context, inferError);
-            return false;
-        }
-
-        set = new RunSet(mapping.Project, profileGiven ? profile : FolderStage(mapping, context), null, mapping.Project);
-        return true;
-    }
-
-    /// <summary>The stage a run in a mapped folder takes when <c>--stage</c> names none: the one chosen in this terminal there, else the folder's saved stage.</summary>
-    /// <remarks>
-    /// Any environment can set the hook's state, not only the hook; it counts only when it names this folder, vault and
-    /// project, and it can choose only a stage <c>--stage</c> could, which a protected stage still asks about.
-    /// </remarks>
-    private static string FolderStage(ProjectMapping mapping, CliContext context)
-    {
-        var terminal = HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable));
-
-        return HookCommand.Belongs(terminal, mapping) && terminal.Chosen is { } stage && EnvProfileNames.IsValid(stage, out _)
-            ? stage
-            : mapping.Stage;
+        exit = Fail(context, $"no project named, and no {EnvReferenceFile.FileName} at or above this folder names one; {ProjectCommand.NameAProject}, or run `keypaste project use <project>` here");
+        return false;
     }
 
     /// <summary>The person's home folder, where finding a folder's file stops and which prompts write <c>~</c>.</summary>
@@ -436,19 +437,19 @@ internal static class RunCommand
             : context.Environment.Get("USERPROFILE") is { Length: > 0 } profile ? profile
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// <summary>The stage a run in a sealed folder takes when <c>--stage</c> names none: the one chosen in this terminal there, else dev.</summary>
-    /// <remarks>The hook's state counts only when it names this folder, vault and project ID, and it can choose only a stage <c>--stage</c> could.</remarks>
-    private static string SealedStage(string folder, string vaultPath, string projectId, CliContext context)
-    {
-        var terminal = HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable));
+    /// <summary>Whether no terminal is attached and none chose a stage, so a stage-free reference has no stage to take (founder decision, 2026-12-06).</summary>
+    private static bool Headless(CliContext context) => !context.Prompt.IsInteractive && TerminalChosen(context) is null;
 
-        return string.Equals(terminal.Folder, Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), PathIdentity.Comparison)
-            && terminal.Vault is not null && PathIdentity.SameFile(terminal.Vault, vaultPath)
-            && string.Equals(terminal.Project, projectId, StringComparison.Ordinal)
-            && terminal.Chosen is { } stage && EnvProfileNames.IsValid(stage, out _)
-                ? stage
-                : EnvProfileNames.Default;
-    }
+    private static int NoStage(CliContext context, string what) =>
+        Fail(context, $"{what}, and with no terminal attached keypaste doesn't assume dev, so nothing was started; name a stage with --stage");
+
+    /// <summary>The stage <c>keypaste stage</c> chose in this terminal, or null.</summary>
+    private static string? TerminalChosen(CliContext context) =>
+        HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable)).Chosen is { } stage && EnvProfileNames.IsValid(stage, out _) ? stage : null;
+
+    /// <summary>The stage a run takes when <c>--stage</c> names none: the one <c>keypaste stage</c> chose in this terminal, else dev.</summary>
+    /// <remarks>Any environment can set the hook's state, not only the hook, so it can choose only a stage <c>--stage</c> could, which a protected stage still asks about.</remarks>
+    private static string TerminalStage(CliContext context) => TerminalChosen(context) ?? EnvProfileNames.Default;
 
     /// <summary>The set a reference file makes, refused when a stage-free reference was given no stage.</summary>
     private static bool TryStaged(EnvReferenceDocument file, string label, CliContext context, out RunSet set, out int exit)
@@ -460,8 +461,7 @@ internal static class RunCommand
         {
             exit = Fail(
                 context,
-                $"{OneLine(label)} line {unstaged.Line}: {unstaged.Reference} names no stage, so nothing was started; choose one with --stage <stage>, " +
-                "or run in its project's folder, which uses the stage chosen in this terminal with `keypaste stage`, else the folder's saved stage");
+                $"{OneLine(label)} line {unstaged.Line}: {unstaged.Reference} names no stage, so nothing was started; choose one with --stage <stage>");
             return false;
         }
 

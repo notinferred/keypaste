@@ -113,6 +113,54 @@ public sealed class RoutedEditTests : IDisposable
     }
 
     [Fact]
+    public async Task A_project_verb_naming_no_project_takes_it_from_the_folder_file_the_app_verifies()
+    {
+        _harness.WorkingDirectory = ProjectVerbTests.SealProject(_harness, _master, "ci");
+        var home = _harness.Environment[KeypasteHome.EnvironmentVariable]!;
+
+        await using (var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, folderHome: home))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.Prompt.Enqueue("deploy-after");
+                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
+            }
+
+            Assert.Equal(1, owner.Channel.EditsAsked);
+        }
+
+        Assert.Contains("ci/dev", _harness.Err, StringComparison.Ordinal);
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Equal("deploy-after", EnvResolution.List(vault, "ci", "dev").Variables.Single(variable => variable.Key == "DEPLOY_KEY").Value);
+    }
+
+    [Fact]
+    public async Task A_project_line_the_app_cannot_verify_chooses_no_project_and_nothing_is_written()
+    {
+        _harness.WorkingDirectory = ProjectVerbTests.SealProject(_harness, _master, "ci");
+        var file = Path.Combine(_harness.WorkingDirectory, EnvReferenceFile.FileName);
+
+        // A cloned repository can write any project line; without the seal it names nothing the app writes to.
+        File.WriteAllText(file, File.ReadAllText(file).Split('\n')[0] + "\n");
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        var home = _harness.Environment[KeypasteHome.EnvironmentVariable]!;
+
+        await using (var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, folderHome: home))
+        {
+            using (Hold(OwnerKind.DesktopApp))
+            {
+                _harness.Prompt.Enqueue("planted");
+                Assert.NotEqual(CliApp.ExitSuccess, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
+            }
+
+            Assert.Equal(0, owner.Channel.EditsAsked);
+        }
+
+        Assert.Contains("not sealed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Fact]
     public async Task An_allowed_set_writes_the_value_the_terminal_sent()
     {
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))

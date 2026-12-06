@@ -476,7 +476,6 @@
   <data name="TakeOutOfThisStage" xml:space="preserve"><value>Take out of this stage</value></data>
   <data name="ViewMenu" xml:space="preserve"><value>View</value></data>
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
-  <data name="ExampleProjectDirectory" xml:space="preserve"><value>~/code/acme-api</value></data>
   <data name="ExampleUsername" xml:space="preserve"><value>user</value></data>
   <data name="ExampleWebAddress" xml:space="preserve"><value>https://example.com</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
@@ -847,13 +846,7 @@
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
   <data name="EditItemSheet" xml:space="preserve"><value>Edit item</value></data>
   <data name="SaveEllipsis" xml:space="preserve"><value>Save…</value></data>
-  <data name="ChangeLabel" xml:space="preserve"><value>Change…</value></data>
-  <data name="ChangeFolderLabel" xml:space="preserve"><value>Change folder…</value></data>
-  <data name="ChooseFolderLabel" xml:space="preserve"><value>Choose folder…</value></data>
-  <data name="ProjectFolder" xml:space="preserve"><value>Project's folder</value></data>
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
-  <data name="StageInThisFolder" xml:space="preserve"><value>Stage in this folder</value></data>
-  <data name="KeypasteRunAndYourShellUseThisStageHere" xml:space="preserve"><value>keypaste run and your shell use this stage in this folder.</value></data>
   <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
   <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyMenu" xml:space="preserve"><value>Copy menu</value></data>
@@ -887,11 +880,8 @@
   <data name="ValueFieldOnValueStageValue" xml:space="preserve"><value>{0}, field on {1}, stage {2}</value></data>
   <data name="Reference" xml:space="preserve"><value>Reference</value></data>
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
-  <data name="NoFolderOnThisComputer" xml:space="preserve"><value>No folder on this computer</value></data>
-  <data name="ChooseTheFolderThisProjectLivesIn" xml:space="preserve"><value>Choose the folder this project lives in, so keypaste run and your shell know which stage to use there.</value></data>
   <data name="FoundDotEnvWithOneValue" xml:space="preserve"><value>Found a .env in this folder with 1 variable that isn't in {0} yet.</value></data>
   <data name="FoundDotEnvWithValue" xml:space="preserve"><value>Found a .env in this folder with {0} variables that aren't in {1} yet.</value></data>
-  <data name="FolderUsesStageValue" xml:space="preserve"><value>keypaste run and your shell use {0} in this folder.</value></data>
   <data name="MoveWritesReferences" xml:space="preserve"><value>Writes .env.keypaste beside it, with a kp:// reference for each name. It holds no value and is safe to commit.</value></data>
   <data name="MoveKeepsReferences" xml:space="preserve"><value>Keeps the .env.keypaste already there, which holds the same references.</value></data>
   <data name="MoveIgnoresDotEnv" xml:space="preserve"><value>Adds .env to the folder's .gitignore.</value></data>
@@ -1178,4 +1168,17 @@
   <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
   <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key? The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
   <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
+  <data name="ProjectFoldersNowLinkByASealedFile" xml:space="preserve"><value>Project folders now link by a sealed file</value></data>
+  <data name="MovedProjectFoldersValue" xml:space="preserve"><value>keypaste 1.0.1 moved {0}'s project folders from this computer's list into each folder's .env.keypaste.</value></data>
+  <data name="SealedAndAllowedValue" xml:space="preserve"><value>Sealed and allowed · {0}</value></data>
+  <data name="NowLoadsDevValue" xml:space="preserve"><value>Now loads dev · {0}</value></data>
+  <data name="LeftAloneValue" xml:space="preserve"><value>Left alone · {0}</value></data>
+  <data name="WaitingValue" xml:space="preserve"><value>Waiting · {0}</value></data>
+  <data name="ItLoadedStageValue" xml:space="preserve"><value>It loaded {0}. In that folder, keypaste stage {0} picks it again.</value></data>
+  <data name="SealedWhenYouUnlockValue" xml:space="preserve"><value>vault {0} · sealed when you unlock it</value></data>
+  <data name="HeaderAdded" xml:space="preserve"><value>header added</value></data>
+  <data name="StageNamedReferencesFollowTheStage" xml:space="preserve"><value>its references follow the stage chosen</value></data>
+  <data name="DidntLoadOnEntry" xml:space="preserve"><value>didn't load on its own</value></data>
+  <data name="OldListStaysUntilNextRelease" xml:space="preserve"><value>The old list stays as projects.json.1.0.0 until the next release.</value></data>
+  <data name="OpenProjects" xml:space="preserve"><value>Open Projects</value></data>
 </root>

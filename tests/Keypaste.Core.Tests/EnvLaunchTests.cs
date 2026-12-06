@@ -1,6 +1,5 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -22,7 +21,7 @@ public sealed class EnvLaunchTests : IDisposable
     private static readonly Dictionary<string, string> _noParent = new();
 
     /// <summary>The longest command a mapping holds, full of quotes and spaces.</summary>
-    private static readonly string _longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..ProjectMappings.MaximumCommandLength];
+    private static readonly string _longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvReleasePrompt.MaximumCommandLength];
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-env-launch-").FullName;
 
