@@ -5,8 +5,9 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The parts of a terminal's file, held per connection until its edit takes them: only a whole file sent in order under the
-/// same unlock is handed over, and anything else is zeroed and released.
+/// The parts of a terminal's file, one file at a time, held until an edit on its own connection takes them: only a whole file
+/// sent in order under the same unlock is handed over, anything else is zeroed and released, and a second connection's file
+/// waits its turn.
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class AttachmentStagingTests
@@ -58,16 +59,41 @@ public sealed class AttachmentStagingTests
     }
 
     [Fact]
-    public void Each_connection_holds_its_own_file_and_discarding_one_leaves_the_other()
+    public void A_second_connections_file_is_refused_while_the_first_is_held_and_taken_once_it_is_gone()
     {
         _staging.Add(_connection, _session, Part(2, 0, 2, fill: 1));
-        _staging.Add("conn-2", _session, Part(2, 0, 2, fill: 2));
+
+        var refused = _staging.Add("conn-2", _session, Part(2, 0, 2, fill: 2));
+
+        Assert.False(refused.Accepted);
+        Assert.Contains("another file is being sent", refused.Reason, StringComparison.Ordinal);
+        Assert.Equal(1, _staging.Held);
+
+        _staging.Discard("conn-2");
+        Assert.Equal(1, _staging.Held);
 
         _staging.Discard(_connection);
-
-        Assert.Equal(1, _staging.Held);
-        Assert.Empty(_staging.Take(_connection, _session));
+        Assert.True(_staging.Add("conn-2", _session, Part(2, 0, 2, fill: 2)).Accepted);
         Assert.Equal(new byte[] { 2, 2 }, _staging.Take("conn-2", _session));
+    }
+
+    [Fact]
+    public void An_edit_on_another_connection_takes_nothing_and_leaves_the_file_with_its_sender()
+    {
+        _staging.Add(_connection, _session, Part(2, 0, 2, fill: 1));
+
+        Assert.Empty(_staging.Take("conn-2", _session));
+        Assert.Equal(new byte[] { 1, 1 }, _staging.Take(_connection, _session));
+    }
+
+    [Fact]
+    public void A_file_grown_part_by_part_is_taken_whole_at_exactly_its_length()
+    {
+        _staging.Add(_connection, _session, Part(7, 0, 3, fill: 1));
+        _staging.Add(_connection, _session, Part(7, 3, 3, fill: 2));
+        _staging.Add(_connection, _session, Part(7, 6, 1, fill: 3));
+
+        Assert.Equal(new byte[] { 1, 1, 1, 2, 2, 2, 3 }, _staging.Take(_connection, _session));
     }
 
     [Fact]

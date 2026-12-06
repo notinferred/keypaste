@@ -45,7 +45,7 @@ internal static class AccountCommand
         // A keypaste account is one of keypaste's online services, so its terms come before the email is asked for.
         if (OnlineTerms.Refusal(context) is { } refused)
         {
-            return Refuse(context, refused, CliApp.ExitUsageError);
+            return Refuse(context, refused, OnlineTerms.ExitOf(refused));
         }
 
         var email = line.GetValue(_email) ?? context.Prompt.ReadLine("Email: ");

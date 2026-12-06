@@ -393,8 +393,8 @@ public sealed class RoutedEditTests : IDisposable
     }
 
     /// <summary>
-    /// A holder older than attachments through the app ends the connection at the file's first part or at the removal it can't
-    /// read, and the verb says to update it and to check the item, writing nothing.
+    /// A holder older than attachments through the app ends the connection at the file's first part, where the verb says to update
+    /// it and that nothing was sent, or at the removal it can't read, where it says to update it and to check the item; nothing is written.
     /// </summary>
     [Theory]
     [InlineData("set")]
@@ -416,7 +416,12 @@ public sealed class RoutedEditTests : IDisposable
         }
 
         Assert.Equal(verb == "set" ? 0 : 1, older.EditsReceived);
-        Assert.Contains("closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(
+            verb == "set"
+                ? "closed the connection at the file's first part, as a version older than this keypaste does; update it. Nothing was sent."
+                : "closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item",
+            _harness.Err,
+            StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 

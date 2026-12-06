@@ -10,6 +10,12 @@ namespace Keypaste.Cli;
 /// </summary>
 internal static class OnlineTerms
 {
+    /// <summary>What a command says when the person answered no to the terms, a refusal that exits <see cref="CliApp.ExitRefused"/>.</summary>
+    internal const string Declined = "the terms of use were not agreed to, so nothing was sent";
+
+    /// <summary>The exit code for a refusal <see cref="Refusal"/> gave: the person's no, or a usage error.</summary>
+    internal static int ExitOf(string refusal) => refusal == Declined ? CliApp.ExitRefused : CliApp.ExitUsageError;
+
     /// <summary>Where the terms are published.</summary>
     internal const string Address = "https://keypaste.com/terms";
 
@@ -36,7 +42,7 @@ internal static class OnlineTerms
 
         if (!EditLines.Confirmed(context.Prompt.ReadLine("Agree to them? [y/N] ")))
         {
-            return "the terms of use were not agreed to, so nothing was sent";
+            return Declined;
         }
 
         // A file that does not read is left for whoever is editing it, so the agreement then holds for this command only.

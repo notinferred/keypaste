@@ -107,6 +107,48 @@ public sealed class RoutedAttachmentTests : IDisposable
     private AttachmentPartRequest Part(string session, int total, int offset, byte[] data) =>
         new(total, offset, data) { Vault = _harness.VaultPath, Session = session };
 
+    [Fact]
+    public async Task An_edit_on_another_connection_cannot_take_the_parts_one_connection_sent()
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        byte[] bytes = [1, 2, 3, 4];
+        var named = AttachFile.Of(_github, "notes.txt", bytes);
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var (sender, session) = await AttachedAsync();
+        var (other, otherSession) = await AttachedAsync();
+        await using var sending = sender;
+        await using var taking = other;
+
+        Assert.True((await sender.AddAttachmentPartAsync(Part(session, bytes.Length, 0, [.. bytes]), CancellationToken.None))!.Accepted);
+
+        var reply = await other.EditAsync(new EditRequest(named with { Content = null }) { Vault = _harness.VaultPath, Session = otherSession }, CancellationToken.None);
+
+        Assert.NotNull(reply);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
+        Assert.Contains("did not arrive whole", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, owner.Channel.EditsAsked);
+        Assert.Equal(1, owner.StagedFiles);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Fact]
+    public async Task A_second_file_is_refused_while_another_is_being_sent()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var (first, session) = await AttachedAsync();
+        var (second, secondSession) = await AttachedAsync();
+        await using var holding = first;
+        await using var waiting = second;
+
+        Assert.True((await first.AddAttachmentPartAsync(Part(session, 64, 0, new byte[32]), CancellationToken.None))!.Accepted);
+
+        var refused = await second.AddAttachmentPartAsync(Part(secondSession, 8, 0, new byte[8]), CancellationToken.None);
+
+        Assert.False(refused!.Accepted);
+        Assert.Contains("another file is being sent to the keypaste app", refused.Reason, StringComparison.Ordinal);
+        Assert.Equal(1, owner.StagedFiles);
+    }
+
     /// <summary>A file larger than one part reaches the app whole, the prompt names it, and the done line is the one the verb prints itself.</summary>
     [Fact]
     public async Task An_allowed_attach_sends_the_file_in_parts_and_the_app_saves_it()

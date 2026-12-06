@@ -80,7 +80,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitUsageError, Account("login"));
+        _cli.AssertExit(CliApp.ExitRefused, Account("login"));
 
         Assert.Equal(["Agree to them? [y/N] "], _cli.Prompt.PromptsSeen);
         Assert.EndsWith(Lines("keypaste account: the terms of use were not agreed to, so nothing was sent"), _cli.Err, StringComparison.Ordinal);

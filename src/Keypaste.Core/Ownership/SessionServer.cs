@@ -214,6 +214,7 @@ public sealed class SessionServer : IDisposable
                 values)
             {
                 Unexpected = options.Unexpected,
+                Staging = options.Turns?.Files ?? new AttachmentStaging(),
             };
 
             if (browsers is not null)
