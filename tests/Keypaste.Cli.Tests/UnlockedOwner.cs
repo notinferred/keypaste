@@ -26,7 +26,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     private readonly ServedOwner _served;
 
     private UnlockedOwner(
-        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport)
+        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport, AttachmentStaging? staging)
     {
         var releasesOn = clock ?? TimeProvider.System;
         _vault = ClaimedVault.Open(harness.VaultPath, master, null, hardwareKey);
@@ -65,6 +65,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                 },
                 editor: editor)
             {
+                Staging = staging ?? new AttachmentStaging(),
                 Shares = shareTransport is null ? null : save => new ShareService(
                     new ShareClient(shareTransport, ShareEndpoint.Default),
                     TimeProvider.System,
@@ -90,7 +91,10 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// passes on <paramref name="clock"/>, the system's by default. With <paramref name="folderHome"/> it uses a folder's
     /// <c>.env.keypaste</c> under that home's folder allows, answering Allow this folder as it answers everything else.
     /// </remarks>
-    /// <remarks>With <paramref name="shareTransport"/> it ends a terminal's share links on that share service, as the app does.</remarks>
+    /// <remarks>
+    /// With <paramref name="shareTransport"/> it ends a terminal's share links on that share service, as the app does; with
+    /// <paramref name="staging"/> it holds a terminal's file where another owner holds its own, as the app's vaults do.
+    /// </remarks>
     internal static UnlockedOwner Start(
         CliHarness harness,
         string pipe,
@@ -100,8 +104,9 @@ internal sealed class UnlockedOwner : IAsyncDisposable
         string? auditPath = null,
         TimeProvider? clock = null,
         string? folderHome = null,
-        HttpMessageHandler? shareTransport = null) =>
-        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport);
+        HttpMessageHandler? shareTransport = null,
+        AttachmentStaging? staging = null) =>
+        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport, staging);
 
     /// <summary>The command the run Terminal starts for a Run in the app sends: Terminal's fixed script around the person's command, the only one the owner issues a pass for.</summary>
     internal static string[] InTerminal(string command) => ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", command];

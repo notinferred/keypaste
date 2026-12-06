@@ -136,6 +136,9 @@ public sealed class ShareHandover(string link, string? passphrase, DateTimeOffse
     /// <summary>The UUID, as hex, of the item shared, or null.</summary>
     public string? Item { get; } = item;
 
+    /// <summary>What ends the link on its service, so a terminal that could not hand it on ends it as it would a link it made; null from an app older than this field.</summary>
+    public string? RevokeToken { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() => "ShareHandover { (redacted) }";
 }

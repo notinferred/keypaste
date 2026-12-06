@@ -467,6 +467,28 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             : $"a recipient label has at most {MaximumRecipientLength} characters";
     }
 
+    /// <summary>Why an item has nothing of <paramref name="field"/> to share, in the words a made link's refusal uses, or null when it has.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item, found already.</param>
+    /// <param name="field">What is shared, as <see cref="ShareRequest.Field"/> names it.</param>
+    /// <returns>The reason, or null.</returns>
+    /// <remarks>Asked before a person is, so nobody allows a link that can't be made.</remarks>
+    internal static string? Unshareable(Vault vault, EntryName name, string field)
+    {
+        if (vault.Find(name) is not { } entry)
+        {
+            return $"no item '{EntryNameSanitizer.SanitizePath(Path(name)).Text}'";
+        }
+
+        var what = EntryNameSanitizer.SanitizePath(Path(name)).Text;
+        var fields = Select(vault, name, entry, field, out var unfilled);
+
+        return unfilled is { } refusal ? $"the {refusal.Field} of '{what}' {refusal.Reason}"
+            : fields is null ? "the vault changed on disk since it was opened; open it again first"
+            : fields.Count == 0 ? field == WholeItem || Picked(field) is not null ? $"'{what}' holds nothing to share" : $"'{what}' has no {field} to share"
+            : null;
+    }
+
     /// <summary>
     /// The fields to seal, each under its name with its own entry's placeholders filled in, or null
     /// when a saved read found the vault changed or a field could not be filled in, which <paramref name="unfilled"/> then names.

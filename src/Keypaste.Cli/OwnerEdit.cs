@@ -108,10 +108,6 @@ internal static class OwnerEdit
     /// <summary>What <c>share open --add</c> says when the app holding the vault predates taking a share link's item, before any view is used.</summary>
     internal const string OlderAppForShares = "the keypaste app is older than this command and can't add a share link's item; update it, or run `keypaste lock` and try again; no view was used";
 
-    /// <summary>Whether the app holding the vault takes a share link's item from <c>share open --add</c>, judged by the version it reported, as <see cref="TakesFolderFile"/> judges.</summary>
-    /// <remarks>Both came after 1.0.0; asked before the link is opened, since an app that can't take the item would leave its view spent for nothing.</remarks>
-    internal static bool TakesSharedItem(string? owner, string here) => TakesFolderFile(owner, here);
-
     private static async Task<int> AskAsync(string vaultPath, string pipe, CliContext context, VaultOwner holder, OwnerRoute route, string refusal)
     {
         var verb = route.Verb;

@@ -814,7 +814,15 @@ public static partial class ApproverProtocol
             var answered = refused
                 ? AttachReply.Refused(Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed, reason)
                 : AttachReply.To(session!);
-            reply = answered with { OwnerVersion = ownerVersion, DatabaseHash = databaseHash };
+            // Optional so an older owner still attaches, as taking none of the edits this list came with.
+            var edits = root.TryGetProperty("edits", out _) ? TryStrings(root, "edits", out var listed) && listed.Count <= EditWords.Count ? listed : null : null;
+
+            if (root.TryGetProperty("edits", out _) && edits is null)
+            {
+                return false;
+            }
+
+            reply = answered with { OwnerVersion = ownerVersion, DatabaseHash = databaseHash, Edits = edits };
 
             return true;
         }
@@ -1426,8 +1434,13 @@ public static partial class ApproverProtocol
         }
     }
 
-    /// <summary>The word an edit's action goes on the wire as.</summary>
-    internal static string ActionWord(EditAction action) => action switch
+    /// <summary>Every terminal edit's wire word, which an owner that takes them all lists when a terminal attaches.</summary>
+    internal static IReadOnlyList<string> EditWords { get; } = [.. Enum.GetValues<EditAction>().Select(ActionWord)];
+
+    /// <summary>An edit's wire word, such as <c>share-add</c>, which an owner lists among the edits it takes.</summary>
+    /// <param name="action">The edit.</param>
+    /// <returns>Its word.</returns>
+    public static string ActionWord(EditAction action) => action switch
     {
         EditAction.Add => "add",
         EditAction.Set => "set",
@@ -1751,7 +1764,7 @@ public static partial class ApproverProtocol
             Handover = Optional(element, "link") is { } link
                 && Optional(element, "expires") is { } expiresText
                 && DateTimeOffset.TryParse(expiresText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expires)
-                ? new ShareHandover(link, Optional(element, "passphrase"), expires, Optional(element, "uuid"))
+                ? new ShareHandover(link, Optional(element, "passphrase"), expires, Optional(element, "uuid")) { RevokeToken = Optional(element, "revoke_token") }
                 : null,
         };
 

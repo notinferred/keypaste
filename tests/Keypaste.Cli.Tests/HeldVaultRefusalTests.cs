@@ -62,7 +62,13 @@ public sealed class HeldVaultRefusalTests : IDisposable
         var named = new VaultOwner(holder, Environment.ProcessId, _harness.VaultPath).Describe();
         Assert.Contains($"keypaste: this vault is already unlocked in {named}.", _harness.Err, StringComparison.Ordinal);
         Assert.Contains(
-            holder == OwnerKind.DesktopApp ? "Make the change there, or run `keypaste lock` and try again." : "Run `keypaste lock` and try again.",
+            (holder, verb) switch
+            {
+                (OwnerKind.DesktopApp, "access") => "Change its master password or key file there, in Settings › This vault › Vault access › Change…, or run `keypaste lock` and try again.",
+                (OwnerKind.DesktopApp, "import") => "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
+                (OwnerKind.DesktopApp, _) => "Make the change there, or run `keypaste lock` and try again.",
+                _ => "Run `keypaste lock` and try again.",
+            },
             _harness.Err,
             StringComparison.Ordinal);
     }
