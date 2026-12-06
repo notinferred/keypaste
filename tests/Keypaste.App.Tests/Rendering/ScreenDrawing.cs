@@ -1875,9 +1875,9 @@ internal static class ScreenDrawing
         Draw(ValuePromptTests.SuggestingPrompt(), "91t-value-suggestions");
         DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
         DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
-        var picked = new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" };
-        picked.Picked = picked.Options[0];
-        DrawWindow(new ClashPickerWindow(picked), output, "91v2-clash-picker-picked");
+        var other = new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" };
+        other.Picked = other.Options[1];
+        DrawWindow(new ClashPickerWindow(other), output, "91v2-clash-picker-other-picked");
     }
 
     /// <summary>The target's value request: claude-code asking for the Stripe test key's secret.</summary>
