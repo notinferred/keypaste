@@ -48,7 +48,7 @@ internal static class SaveTimings
             $"gate={Each(timing, a => Ms(a.Gate))} heldby={Each(timing, a => a.Gate is null ? "-" : a.HeldBy.ToString(CultureInfo.InvariantCulture))} " +
             $"held={Each(timing, a => Ms(a.Held))} rereads={Each(timing, a => Ms(a.Reread))} " +
             $"work={Each(timing, a => Ms(a.Work))} waits={Each(timing, a => Ms(a.Wait))} " +
-            $"stamp={Ms(timing.Stamp)} total={Ms(timing.Total)}");
+            $"stamp={Ms(timing.Stamp)} total={Ms(timing.Total)} derivations={timing.Derivations}");
 
     internal static TimeSpan Sum(SaveTiming timing, Func<AttemptTiming, TimeSpan?> part) =>
         timing.Attempts.Aggregate(TimeSpan.Zero, (sum, attempt) => sum + (part(attempt) ?? TimeSpan.Zero));
