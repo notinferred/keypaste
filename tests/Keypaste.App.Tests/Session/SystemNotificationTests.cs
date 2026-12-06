@@ -107,7 +107,7 @@ public sealed class SystemNotificationTests
         });
 
     [Fact]
-    public Task Its_action_brings_the_prompt_forward_disarmed_on_Deny_and_answers_nothing() =>
+    public Task Its_action_brings_the_prompt_forward_disarmed_with_nothing_focused_and_answers_nothing() =>
         HeadlessSession.On(async () =>
         {
             using var system = new FakeNotifications();
@@ -122,13 +122,14 @@ public sealed class SystemNotificationTests
             WindowInput.Drain();
 
             Assert.False(IsArmed(window), "the notification left the prompt armed");
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the notification brought the prompt forward with a control focused");
             Assert.True(window.IsVisible);
             Key(window, Avalonia.Input.PhysicalKey.Enter);
             Assert.False(IsAnswered(window), "a press of the notification or Return within its second answered the request");
 
             app.Clock.Advance(PromptViewModel.ArmingDelay);
             await PromptedApp.UntilAsync(() => IsArmed(window));
+            Tap(window, Avalonia.Input.PhysicalKey.Tab);
             Key(window, Avalonia.Input.PhysicalKey.Enter);
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
         });

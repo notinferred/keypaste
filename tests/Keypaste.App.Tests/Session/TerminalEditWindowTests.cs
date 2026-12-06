@@ -38,7 +38,7 @@ public sealed class TerminalEditWindowTests
             Assert.Equal("keypaste set", Text(window, "CommandText"));
             Assert.Equal("Any program you run could have sent this. Allow only a change you made.", Text(window, "WarningText"));
             Assert.Equal(["Replaces the password of work/github with the password the terminal sent; the old one stays in its history."], Changes(window));
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.False(IsArmed(window));
             Assert.DoesNotContain(Buttons(window), button => button.IsDefault);
 
@@ -62,7 +62,7 @@ public sealed class TerminalEditWindowTests
             Assert.Equal("Delete for good", allow.Content);
             Assert.Contains("danger", allow.Classes);
             Assert.DoesNotContain("primary", allow.Classes);
-            Assert.True(deny.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.True(allow.IsEffectivelyEnabled);
             Assert.True(deny.TranslatePoint(default, window)!.Value.X < allow.TranslatePoint(default, window)!.Value.X);
             window.Close();
@@ -137,6 +137,7 @@ public sealed class TerminalEditWindowTests
                     Key(window, PhysicalKey.Escape);
                     break;
                 case "enter on a delete for good":
+                    Tap(window, PhysicalKey.Tab);
                     Key(window, PhysicalKey.Enter);
                     break;
                 case "close":

@@ -387,7 +387,7 @@ public sealed class InterfaceZoomTests
     });
 
     [Fact]
-    public Task A_prompt_scales_as_a_whole_with_its_layout_fixed_and_focus_on_Deny() => HeadlessSession.On(() =>
+    public Task A_prompt_scales_as_a_whole_with_its_layout_fixed_and_nothing_focused() => HeadlessSession.On(() =>
     {
         var actual = Open(Run());
         var actualSize = actual.ClientSize;
@@ -402,7 +402,7 @@ public sealed class InterfaceZoomTests
         Assert.Equal(actualSize.Height * 1.25, zoomed.ClientSize.Height, 1d);
         Assert.Equal(deny.X * 1.25, InWindow(button, zoomed).X, 1d);
         Assert.Equal(deny.Y * 1.25, InWindow(button, zoomed).Y, 1d);
-        Assert.True(button.IsFocused);
+        Assert.True(zoomed.FocusManager?.GetFocusedElement() is null or Window, "the zoomed prompt opened with a control focused");
         Assert.False(button.IsDefault);
         zoomed.Close();
     });
@@ -443,7 +443,7 @@ public sealed class InterfaceZoomTests
             Assert.True(new Rect(window.ClientSize).Contains(InWindow(box, window)), $"{name} at {InWindow(box, window)} in {window.ClientSize}");
         }
 
-        Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+        Assert.True(window.FocusManager?.GetFocusedElement() is null or Window, "the prompt opened with a control focused");
         window.Close();
     });
 

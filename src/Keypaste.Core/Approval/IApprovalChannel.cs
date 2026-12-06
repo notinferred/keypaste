@@ -55,7 +55,7 @@ public interface IApprovalChannel
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>What the person chose, with the value only for Use once or a save.</returns>
     /// <remarks>
-    /// Nothing is typed for them and no answer but Deny works until the prompt is armed; focus starts on Deny, Return can only use once,
+    /// Nothing is typed for them and no answer but Deny works until the prompt is armed; it opens with nothing focused, Return can only use once,
     /// and a save or a link takes a deliberate click. An answer the prompt did not offer is a no. A channel that cannot show this has
     /// asked nobody, which is a no.
     /// </remarks>
@@ -67,7 +67,7 @@ public interface IApprovalChannel
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>What the person chose.</returns>
     /// <remarks>
-    /// Asked every time: no rule answers it. Focus starts on Deny, Save works a moment after the prompt is up and, where it replaces a
+    /// Asked every time: no rule answers it. It opens with nothing focused, Save works a moment after the prompt is up and, where it replaces a
     /// value, only once they confirm that. A channel that cannot show this has asked nobody, which is a no.
     /// </remarks>
     ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken) =>
@@ -77,7 +77,7 @@ public interface IApprovalChannel
     /// <param name="prompt">The project, stage and variable, and each item. Already sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>What the person chose.</returns>
-    /// <remarks>No item is preselected for an allow before the prompt is armed; focus starts on Deny. A channel that cannot show this has asked nobody, which is a no.</remarks>
+    /// <remarks>No item is preselected for an allow before the prompt is armed; it opens with nothing focused. A channel that cannot show this has asked nobody, which is a no.</remarks>
     ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken) =>
         ValueTask.FromResult(ClashAnswer.NoChannel);
 

@@ -38,7 +38,7 @@ public sealed class SaveValueWindowTests
             DrawnFrame.Capture(window);
             var prompt = (SaveValueViewModel)window.DataContext!;
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("Creates the item work/stripe and saves STRIPE_KEY there.", Text(window, "PlacementText"));
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
 

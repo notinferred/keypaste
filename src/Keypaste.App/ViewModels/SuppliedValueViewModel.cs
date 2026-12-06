@@ -19,7 +19,7 @@ internal sealed record SuppliedTargetRow(int Index, string Text, string Title, b
 /// its origin and the suggestion to rotate it on the warning line, the agent's words apart, then Deny or Save.
 /// </summary>
 /// <remarks>
-/// Asked every time, with no Always allow (THREATS.md T-79). Focus starts on Deny; Return never presses Save, so Save takes a click
+/// Asked every time, with no Always allow (THREATS.md T-79). It opens with nothing focused; Return never presses Save, so Save takes a click
 /// once the card is armed and, where it replaces a value, only once the person confirms that. The value goes nowhere but the vault, and
 /// never back to the agent.
 /// </remarks>

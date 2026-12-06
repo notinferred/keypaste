@@ -13,7 +13,7 @@ using static Keypaste.App.Tests.Session.DesktopApprovalTests;
 namespace Keypaste.App.Tests.Session;
 
 /// <summary>
-/// The value prompt and the stage offer in the app's own windows (DESIGN screens 4B, 5A and 7B): focus on Deny, nothing typed for
+/// The value prompt and the stage offer in the app's own windows (DESIGN screens 4B, 5A and 7B): nothing focused, nothing typed for
 /// the person, Return only ever Use once, Use in this terminal or Enter another value, a save and another stage's value a deliberate
 /// click, a protected stage saying why nothing else is offered, and a login of the site named saying the request is not for it.
 /// </summary>
@@ -54,7 +54,7 @@ public sealed class ValuePromptTests
         StageReuseOffer.For(AgentPrompt("staging") with { Reason = "Running the staging smoke tests; they call Stripe's test API." }, "dev", "Stripe (test)");
 
     [Fact]
-    public Task An_agent_s_prompt_starts_on_Deny_and_Return_uses_the_typed_value_once() =>
+    public Task An_agent_s_prompt_opens_with_nothing_focused_Tab_starts_on_its_field_and_Return_there_uses_the_typed_value_once() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
@@ -64,8 +64,8 @@ public sealed class ValuePromptTests
             var window = Assert.IsType<ValuePromptWindow>(shown[0]);
             var prompt = (ValuePromptViewModel)window.DataContext!;
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
-            Assert.Equal("A value for STRIPE_KEY?", Text(window, "TitleText"));
+            AssertNothingFocused(window, "the prompt opened with a control focused");
+            Assert.Equal("claude-code wants to use STRIPE_KEY", Text(window, "TitleText"));
             Assert.Equal(0, prompt.Value.MaskedLength);
             Assert.Equal("claude-code isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes.", Text(window, "NeverText"));
             Assert.False(window.FindControl<TextBlock>("ExistingLoginText")!.IsEffectivelyVisible);
@@ -78,6 +78,11 @@ public sealed class ValuePromptTests
 
             Type(prompt, "sk_test_typed");
             prompt.Arm();
+            Key(window, PhysicalKey.Enter);
+            Assert.False(prompt.IsAnswered, "Return with nothing focused answered the prompt");
+
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(window.FindControl<Control>("ValueInput")!.IsFocused, "Tab from nothing focused did not reach the value field");
             Key(window, PhysicalKey.Enter);
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseOnce, "sk_test_typed", null), await asking.WaitAsync(_wait, Token));
@@ -192,7 +197,7 @@ public sealed class ValuePromptTests
             Assert.True(window.FindControl<Button>("LinkStep")!.IsVisible);
             Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
             Assert.Equal("Only this command gets it.", Text(window, "NeverText"));
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Click(window, "Deny");
 
             Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
@@ -259,10 +264,13 @@ public sealed class ValuePromptTests
             var window = Assert.IsType<StageReuseWindow>(shown[0]);
             var offer = (StageReuseViewModel)window.DataContext!;
 
-            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("STRIPE_KEY is saved for dev. Use the same value for staging?", Text(window, "TitleText"));
             Assert.Equal("Use for staging", window.FindControl<Button>("Reuse")!.Content);
             offer.Arm();
+            Key(window, PhysicalKey.Enter);
+            Assert.False(offer.IsAnswered, "Return with nothing focused answered the offer");
+            Tap(window, PhysicalKey.Tab);
             Key(window, PhysicalKey.Enter);
 
             Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.EnterAnother), await returned.WaitAsync(_wait, Token));

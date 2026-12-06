@@ -16,8 +16,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// The search shortcut, pressed in another app, and Search… in the menu bar or tray bring keypaste forward on Items with
-/// its search empty and holding the keyboard; with an agent's request waiting, its prompt comes forward instead, on Deny
-/// and disarmed for a second, as Show the prompt brings it (T-11).
+/// its search empty and holding the keyboard; with an agent's request waiting, its prompt comes forward instead, with nothing
+/// focused and disarmed for a second, as Show the prompt brings it (T-11).
 /// </summary>
 /// <remarks>The app is composed by <see cref="App.Launch"/> as <see cref="ClosingTheMainWindowTests"/> composes it, with the system's chord a fake a test presses.</remarks>
 [Trait("Level", "UI")]
@@ -75,7 +75,7 @@ public sealed class SearchFromAnyAppTests
         });
 
     [Fact]
-    public Task With_a_request_waiting_the_shortcut_brings_its_prompt_forward_on_Deny_and_disarmed() =>
+    public Task With_a_request_waiting_the_shortcut_brings_its_prompt_forward_with_nothing_focused_and_disarmed() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -100,7 +100,7 @@ public sealed class SearchFromAnyAppTests
             system.Press();
             WindowInput.Drain();
 
-            Assert.True(prompt.FindControl<Button>("Deny")!.IsFocused, "the prompt came forward off Deny");
+            AssertNothingFocused(prompt, "the prompt came forward with a control focused");
             Assert.False(IsArmed(prompt), "the prompt came forward armed");
             Assert.False(main.IsVisible, "the shortcut showed the window over a waiting request");
             Assert.False(reply.IsCompleted);

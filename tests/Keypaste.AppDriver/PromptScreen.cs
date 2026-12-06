@@ -143,7 +143,7 @@ internal sealed class PromptScreen : IDisposable
     /// <summary>
     /// Waits until the prompt on screen is armed, then presses Show the prompt on Agents through
     /// <paramref name="press"/> on this display's thread, and says whether the prompt is then armed for keys and which
-    /// of its buttons holds focus: <c>prompt raised armed=false focus=Deny</c> is what a bring-forward must do.
+    /// of its buttons holds focus: <c>prompt raised armed=false focus=none</c> is what a bring-forward must do.
     /// </summary>
     internal Task<string> RaiseAsync(Action press) =>
         Dispatcher.UIThread.InvokeAsync(
@@ -165,7 +165,8 @@ internal sealed class PromptScreen : IDisposable
 
                 press();
                 Dispatcher.UIThread.RunJobs();
-                var focus = new[] { "Deny", "AllowOnce", "AlwaysAllow", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true) ?? "elsewhere";
+                var focus = new[] { "Deny", "AllowOnce", "AlwaysAllow", "Allow" }.FirstOrDefault(name => window.FindControl<Button>(name)?.IsFocused == true)
+                    ?? (window.FocusManager?.GetFocusedElement() is null or Window ? "none" : "elsewhere");
                 return $"prompt raised armed={(prompt.IsArmed ? "true" : "false")} focus={focus}";
             });
 
