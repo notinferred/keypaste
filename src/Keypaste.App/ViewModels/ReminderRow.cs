@@ -25,7 +25,7 @@ internal sealed class ReminderRow : IRecommendationRow
 
         OpenCommand = new RelayCommand(() => owner.Open(this));
         OpenPageCommand = new AsyncRelayCommand(() => owner.OpenPageAsync(this), () => HasPage);
-        DismissCommand = new RelayCommand(() => owner.Dismiss(this));
+        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 
@@ -97,7 +97,9 @@ internal sealed class ReminderRow : IRecommendationRow
     /// <summary>Opens <see cref="ItemReminder.Page"/> in the browser; keypaste itself makes no request.</summary>
     internal AsyncRelayCommand OpenPageCommand { get; }
 
-    public IRelayCommand DismissCommand { get; }
+    public AsyncRelayCommand DismissCommand { get; }
+
+    IRelayCommand IRecommendationRow.DismissCommand => DismissCommand;
 
     public RelayCommand ReviewAgainCommand { get; }
 }

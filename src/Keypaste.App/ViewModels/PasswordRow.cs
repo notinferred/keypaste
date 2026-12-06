@@ -110,7 +110,9 @@ internal sealed class PasswordRow : IRecommendationRow
     /// <summary>What a screen reader hears for Change password….</summary>
     internal string ChangePasswordName => $"Change the password of {Entry}";
 
-    public IRelayCommand DismissCommand { get; }
+    public AsyncRelayCommand DismissCommand { get; }
+
+    IRelayCommand IRecommendationRow.DismissCommand => DismissCommand;
 
     public RelayCommand ReviewAgainCommand { get; }
 

@@ -447,8 +447,12 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         else
         {
             Show(generation, vault, scan);
+            await _moving.ConfigureAwait(true);
         }
     }
+
+    // The move of weak-password dismissals the last shown check started.
+    private Task _moving = Task.CompletedTask;
 
     /// <summary>Every finding in <paramref name="vault"/>, or null once another copy, or none, is open, or <see cref="Dispose"/> stopped the check, mid-scan.</summary>
     private static Findings? Scan(NoteKeyCheck check, AppVaultSession session, Vault vault, DateTimeOffset now, int expiryDays)
@@ -502,7 +506,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _tells = found.Tells;
         _marks = found.Marks;
         Show();
-        MoveWeakPasswordDismissals(found.Passwords.Items);
+        // Once a check has shown its findings, without holding the window for the save it may need; the check ends with it.
+        _moving = MoveWeakPasswordDismissalsAsync(found.Passwords.Items);
 
         if (found.NextChange is { } next)
         {
@@ -824,7 +829,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     [RelayCommand]
-    private void DismissFragileKeyFile() => Dismiss(FragileKeyFileDismissal(VaultKey()));
+    private Task DismissFragileKeyFileAsync() => DismissAsync(FragileKeyFileDismissal(VaultKey()));
 
     [RelayCommand]
     private void ReviewFragileKeyFileAgain() => ReviewAgain(FragileKeyFileDismissal(VaultKey()));
@@ -833,7 +838,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         new(vaultKey, RecommendationDismissals.FragileKeyFile, RecommendationDismissals.FragileKeyFile, FragileKeyFile ?? string.Empty);
 
     [RelayCommand]
-    private void DismissKeyDerivation() => Dismiss(KeyDerivationDismissal(VaultKey()));
+    private Task DismissKeyDerivationAsync() => DismissAsync(KeyDerivationDismissal(VaultKey()));
 
     [RelayCommand]
     private void ReviewKeyDerivationAgain() => ReviewAgain(KeyDerivationDismissal(VaultKey()));
@@ -860,7 +865,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var write = await Task.Run(() => _session.Write(vault => vault.StrengthenKeyDerivation(_session.KeyDerivation), strengthened => strengthened)).ConfigureAwait(true);
+            var write = await _session.WriteAsync(vault => vault.StrengthenKeyDerivation(_session.KeyDerivation), strengthened => strengthened).ConfigureAwait(true);
 
             if (write.Problem("strengthen again") is { } problem)
             {
@@ -890,14 +895,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows the item that lost the tag in Items, found again by its UUID.</summary>
     internal void Open(LostTagRow row) => Open(row.Finding.EntryUuid, row.Entry);
 
-    internal void Dismiss(RecommendationRow row) =>
-        Dismiss([.. row.Keys.Select(key => new Dismissal(VaultKey(), row.EntryUuid, RecommendationDismissals.NoteKey, key.Key))]);
+    internal Task DismissAsync(RecommendationRow row) =>
+        DismissAsync([.. row.Keys.Select(key => new Dismissal(VaultKey(), row.EntryUuid, RecommendationDismissals.NoteKey, key.Key))]);
 
     internal void ReviewAgain(RecommendationRow row) =>
         ReviewAgain([.. row.Keys.Select(key => new Dismissal(VaultKey(), row.EntryUuid, RecommendationDismissals.NoteKey, key.Key))]);
 
-    internal void Dismiss(LostTagRow row) =>
-        Dismiss(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.LostProjectTag, row.Finding.Key));
+    internal Task DismissAsync(LostTagRow row) =>
+        DismissAsync(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.LostProjectTag, row.Finding.Key));
 
     internal void ReviewAgain(LostTagRow row) =>
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.LostProjectTag, row.Finding.Key));
@@ -911,7 +916,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        Dismiss(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Password, row.Finding.Key));
+        await DismissAsync(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Password, row.Finding.Key)).ConfigureAwait(true);
     }
 
     internal void ReviewAgain(PasswordRow row) =>
@@ -944,14 +949,25 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// here, so it moves once; another computer's own dismissal of the same item finds the item already left out and is dropped the same way.
     /// </summary>
     /// <remarks>A dismissal stays where the vault could not be saved, and moves at a later check. Reused and expired dismissals stay on this machine.</remarks>
-    private void MoveWeakPasswordDismissals(IReadOnlyList<CheckedItem> items)
+    private async Task MoveWeakPasswordDismissalsAsync(IReadOnlyList<CheckedItem> items)
     {
         var vaultKey = VaultKey();
+        byte[]? key;
+        IReadOnlyList<(CheckedItem Item, Dismissal Dismissal)> moving;
 
-        using var read = _session.Read();
+        // The read ends before the save, which runs off this thread.
+        using (var read = _session.Read())
+        {
+            if (!_dismissalsReadable || read.Vault is not { } vault)
+            {
+                return;
+            }
 
-        if (!_dismissalsReadable || read.Vault is not { } vault
-            || _dismissals.WeakPasswordDismissals(items, vaultKey, RecommendationDismissals.KeyOf(vault)) is not { Count: > 0 } moving)
+            key = RecommendationDismissals.KeyOf(vault);
+            moving = _dismissals.WeakPasswordDismissals(items, vaultKey, key);
+        }
+
+        if (moving.Count == 0)
         {
             return;
         }
@@ -960,7 +976,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         if (leaving.Count > 0)
         {
-            var write = _session.Write(open => leaving.Aggregate(false, (changed, name) => open.SetLeftOutOfChecks(name, leftOut: true) | changed), changed => changed);
+            var write = await _session.WriteAsync(open => leaving.Aggregate(false, (changed, name) => open.SetLeftOutOfChecks(name, leftOut: true) | changed), changed => changed).ConfigureAwait(true);
 
             if (write.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
             {
@@ -968,7 +984,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             }
         }
 
-        _dismissals.ReviewAgain([.. moving.Select(found => found.Dismissal)], RecommendationDismissals.KeyOf(vault));
+        _dismissals.ReviewAgain([.. moving.Select(found => found.Dismissal)], key);
         _dismissals.Save(_dismissalsPath);
 
         if (leaving.Count > 0)
@@ -979,8 +995,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         }
     }
 
-    internal void Dismiss(ReminderRow row) =>
-        Dismiss(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Reminder, row.Finding.Key));
+    internal Task DismissAsync(ReminderRow row) =>
+        DismissAsync(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Reminder, row.Finding.Key));
 
     internal void ReviewAgain(ReminderRow row) =>
         ReviewAgain(new Dismissal(VaultKey(), row.Finding.EntryUuid, RecommendationDismissals.Reminder, row.Finding.Key));
@@ -1009,9 +1025,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _check.Dispose();
     }
 
-    private void Dismiss(params IReadOnlyList<Dismissal> dismissals)
+    private async Task DismissAsync(params IReadOnlyList<Dismissal> dismissals)
     {
-        if (DismissalKey() is not { } key)
+        if (await DismissalKeyAsync().ConfigureAwait(true) is not { } key)
         {
             return;
         }
@@ -1029,14 +1045,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     }
 
     /// <summary>The vault's key for dismissals, saved in the vault first when it holds none, or null with <see cref="Message"/> saying why.</summary>
-    private byte[]? DismissalKey()
+    private async Task<byte[]?> DismissalKeyAsync()
     {
         if (KeyNow() is { } key)
         {
             return key;
         }
 
-        var write = _session.Write(RecommendationDismissals.WriteKey, made => made);
+        var write = await _session.WriteAsync(RecommendationDismissals.WriteKey, made => made).ConfigureAwait(true);
         key = write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? KeyNow() : null;
 
         if (key is null)

@@ -785,8 +785,24 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _kept.UnionWith(Fields.Select(field => field.Name));
         _done(
             UseText.ShareAddedItem(EntryNameSanitizer.Sanitize(made.Title).Text, place.Vault, skipped.Count),
-            new ToastAction(Resources.Strings.Undo, () => _ = place.Session.WriteAsync(vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched, removed => removed)));
+            new ToastAction(Resources.Strings.Undo, () => _ = UndoAsync(place.Session, vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched)));
         _close();
+    }
+
+    /// <summary>Says when a toast's Undo, which runs after the sheet may have closed, could not put things back.</summary>
+    internal Action<string>? UndoRefused { get; init; }
+
+    private async Task UndoAsync(AppVaultSession session, Func<Vault, bool> undo)
+    {
+        var write = await session.WriteAsync(undo, changed => changed).ConfigureAwait(true);
+        var refused = write.Outcome == WriteOutcome.NothingToSave
+            ? "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand."
+            : write.Problem("undo it again");
+
+        if (refused is not null)
+        {
+            UndoRefused?.Invoke(refused);
+        }
     }
 
     private void BeginAddToItem()
@@ -821,7 +837,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         Error = null;
         _done(
             UseText.ShareAddedField(label, EntryNameSanitizer.Sanitize(item.Title).Text),
-            new ToastAction(Resources.Strings.Undo, () => _ = place.Session.WriteAsync(vault => vault.RestoreRevision(item, 0), restored => restored)));
+            new ToastAction(Resources.Strings.Undo, () => _ = UndoAsync(place.Session, vault => vault.RestoreRevision(item, 0))));
 
         // The sheet stays while a field it shows has gone nowhere yet, so adding one does not lose the others.
         if (Fields.All(shown => _kept.Contains(shown.Name)))

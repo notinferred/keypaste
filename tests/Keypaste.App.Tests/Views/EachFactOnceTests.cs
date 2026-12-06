@@ -249,7 +249,7 @@ public sealed class EachFactOnceTests
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.Equal(count, recommendations.NeedsReview);
 
-        recommendations.Dismiss(Assert.Single(recommendations.Rows));
+        recommendations.DismissAsync(Assert.Single(recommendations.Rows)).Finish();
 
         foreach (var password in recommendations.Passwords.ToList())
         {

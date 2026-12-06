@@ -128,8 +128,8 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     private readonly IReadOnlyList<SmartItem> _items;
     private readonly DateTimeOffset _now;
     private readonly TimeZoneInfo _zone;
-    private readonly Action<SmartGroupEditor> _save;
-    private readonly Action<SmartGroupEditor> _delete;
+    private readonly Func<SmartGroupEditor, Task> _save;
+    private readonly Func<SmartGroupEditor, Task> _delete;
     private readonly Action _cancel;
 
     /// <param name="vault">The vault keeping the group, whose items it lists.</param>
@@ -140,7 +140,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     /// <param name="save">Saves the group the editor holds.</param>
     /// <param name="delete">Deletes the group edited.</param>
     /// <param name="cancel">Closes the editor.</param>
-    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, TimeZoneInfo zone, Action<SmartGroupEditor> save, Action<SmartGroupEditor> delete, Action cancel)
+    internal SmartGroupEditor(VaultSection vault, SmartGroup? editing, IReadOnlyList<SmartItem> items, DateTimeOffset now, TimeZoneInfo zone, Func<SmartGroupEditor, Task> save, Func<SmartGroupEditor, Task> delete, Action cancel)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(items);
@@ -233,7 +233,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     }
 
     [RelayCommand]
-    private void Save()
+    private async Task SaveAsync()
     {
         if (!SmartGroups.IsValid(Group(), out var error))
         {
@@ -241,11 +241,11 @@ internal sealed partial class SmartGroupEditor : ObservableObject
             return;
         }
 
-        _save(this);
+        await _save(this).ConfigureAwait(true);
     }
 
     [RelayCommand]
-    private void Delete() => _delete(this);
+    private Task DeleteAsync() => _delete(this);
 
     [RelayCommand]
     private void Cancel() => _cancel();

@@ -336,14 +336,14 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
         if (!CanConfirm || _source is not { } source || Plan is not { } plan)
         {
             return;
         }
 
-        var write = _session.WriteWhole((vault, save) => source.Commit(vault, plan, save));
+        var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
 
         switch (write.Outcome)
         {
