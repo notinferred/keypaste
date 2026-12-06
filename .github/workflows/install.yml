@@ -109,11 +109,12 @@ jobs:
         run: |
           set -euo pipefail
           adv="$(jq -r -f scripts/lib/advertised-release.jq release-targets.json | jq -r '.version' | tr -d '\r')"
-          case "$adv" in
-            ''|null) echo "::error::release-targets.json advertises no published release"; exit 1 ;;
-          esac
 
           if [ -z "${REQUESTED:-}" ]; then
+            # With every release withdrawn the pages offer only a source build (docs/RELEASE.md), so there is nothing to install.
+            case "$adv" in
+              ''|null) echo "::error::release-targets.json advertises no published release, so a blank version installs nothing; name a published one"; exit 1 ;;
+            esac
             v="$adv"
             echo "the advertised release is $v"
           else
