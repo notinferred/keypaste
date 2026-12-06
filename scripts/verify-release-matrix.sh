@@ -429,13 +429,8 @@ DLIB
 ADVERTISED="$(cat scripts/lib/advertised-release.jq)"
 readonly ADVERTISED
 advertised_version() { jqr "$ADVERTISED | .version" "$1"; }
-# Every release withdrawn, as RELEASE.md's Withdrawing a bad release leaves the last one: nothing advertised, and each
-# component's highest release records the defects its withdrawal added. An older release unadvertised without defects
-# was superseded, not withdrawn, so only the highest one is read.
-readonly ALL_WITHDRAWN='([.published[] | select(.advertised == true)] | length == 0)
-  and ([.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | group_by(.component)
-    | length > 0 and all(sort_by(.version | split(".") | map(tonumber)) | last | (.known_defects // []) | length > 0))'
-all_withdrawn() { jq -e "$ALL_WITHDRAWN" "$1" > /dev/null 2>&1; }
+# Every release withdrawn, the state in which the pages offer only a source build (scripts/lib/all-withdrawn.jq).
+all_withdrawn() { jq -e -f scripts/lib/all-withdrawn.jq "$1" > /dev/null 2>&1; }
 advertised_origin() { jqr "$ADVERTISED | .origin" "$1"; }
 
 archive_name() {
@@ -853,6 +848,8 @@ validate_source_version() {
   prefix="$(grep -oE "<VersionPrefix>[^<]*</VersionPrefix>" "$root/$PROPS" | sed -E "s#</?VersionPrefix>##g")"
   version="$(advertised_version "$def")"
   [ -n "$prefix" ] || { note "$PROPS declares no VersionPrefix"; return 1; }
+  # With every release withdrawn nothing is advertised to stay ahead of.
+  if [ -z "$version" ] || [ "$version" = "null" ]; then return 0; fi
 
   local lowest
   lowest="$(printf "%s\n%s\n" "$prefix" "${version%%-*}" | sort -V | head -n 1)"
@@ -1216,6 +1213,8 @@ validate_public_origin() {
   local def="$1" control origin version c rid name url code reachable=0
 
   origin="$(advertised_origin "$def")"
+  # With every release withdrawn its files still stay at their paths, so the last published one is the control.
+  if [ -z "$origin" ] || [ "$origin" = "null" ]; then origin="$(jqr '[.published[].origin // empty] | last' "$def")"; fi
   control="${origin}SHA256SUMS"
 
   # publish-release.sh's positive control, inverted. Without it a DNS failure and a deleted asset are
@@ -1340,7 +1339,12 @@ expect_repo_refusal() {
   report "$name" "$want"
 }
 
-mutate() { jq "$2" "$DEFINITION" > "$WORK/$1.json"; echo "$WORK/$1.json"; }
+# The fixtures start from a fixed definition and install page, 1.0.0's, and not from the repository's: once every
+# release is withdrawn the repository advertises none and its page holds no install block, and a fixture built on that
+# would stop provoking what it names. Refresh both together from a release's tagged files when a fixture needs a newer one.
+readonly BASELINE="scripts/fixtures/release-matrix/release-targets.json"
+readonly BASELINE_INSTALL="scripts/fixtures/release-matrix/install.md"
+mutate() { jq "$2" "$BASELINE" > "$WORK/$1.json"; echo "$WORK/$1.json"; }
 
 # The desktop as it was before signing: the policy none and every package internal, unsigned and named so.
 # The rules for that state are proven on it, since the definition no longer holds it.
@@ -1387,6 +1391,11 @@ expect_refusal "published-empty" "published is empty" \
   "$(mutate published-empty '.published = []')"
 expect_refusal "nothing-advertised" "no published release is marked advertised" \
   "$(mutate nothing-advertised '.published |= map(.advertised = false)')"
+# Withdrawn for one component only: the other's highest release, unadvertised with no defect, was never withdrawn, so
+# the pages still have no state to be held to.
+expect_refusal "one-component-withdrawn-and-nothing-advertised" "not every release is withdrawn" \
+  "$(mutate one-component-withdrawn-and-nothing-advertised '.published |= map(.advertised = false)
+    | (.published[] | select(.version == "1.0.0" and .component == "app") | .known_defects) = [{"id":"F.X","phrase":"x"}]')"
 expect_refusal "duplicate-published-version" "published lists 0.1.0 twice" \
   "$(mutate duplicate-published-version '.published[0].version = .published[1].version')"
 expect_refusal "installer-name-drops-the-label" "is not named internal and unsigned" \
@@ -1460,18 +1469,19 @@ echo "== fixtures: a definition the repository contradicts"
 # would refuse for its own reason and prove nothing about the check above it.
 FAKE="$WORK/root"
 mkdir -p "$FAKE/.github/workflows"
-cp "$DEFINITION" "$FAKE/release-targets.json"
+cp "$BASELINE" "$FAKE/release-targets.json"
 cp CHANGELOG.md SECURITY.md "$PROPS" Directory.Packages.props "$FAKE/"
 mkdir -p "$FAKE/docs"
-cp docs/RELEASE.md docs/desktop.md docs/install.md "$FAKE/docs/"
+cp docs/RELEASE.md docs/desktop.md "$FAKE/docs/"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 cp .github/workflows/release.yml .github/workflows/ci.yml "$FAKE/.github/workflows/"
 mkdir -p "$FAKE/scripts"
 cp scripts/verify.sh scripts/require-changelog-section.sh scripts/package-desktop.sh scripts/build-linux-appimage.sh scripts/build-windows-installer.sh scripts/sign-windows.sh \
   scripts/build-macos-app.sh scripts/build-macos-dmg.sh scripts/verify-windows-signature.sh scripts/rehearse-windows-signing.sh "$FAKE/scripts/"
-DLIB_PROJECT="$(jqr '.signing.dlib.project' "$DEFINITION")"
+DLIB_PROJECT="$(jqr '.signing.dlib.project' "$BASELINE")"
 mkdir -p "$FAKE/$(dirname "$DLIB_PROJECT")"
 cp "$DLIB_PROJECT" "$FAKE/$DLIB_PROJECT"
-for project in $(jqr '.components[].projects[], .shared_projects[], (.components[].targets[].packages[]?.project // empty)' "$DEFINITION"); do
+for project in $(jqr '.components[].projects[], .shared_projects[], (.components[].targets[].packages[]?.project // empty)' "$BASELINE"); do
   mkdir -p "$FAKE/$(dirname "$project")"
   cp "$project" "$FAKE/$project"
 done
@@ -1511,23 +1521,23 @@ sed_inplace() {
   sed "$expr" "$file" > "$tmp" && mv "$tmp" "$file"
 }
 
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 printf '\nmacOS 15 or later is required.\n' >> "$FAKE/docs/install.md"
 expect_repo_refusal "doc-claims-a-floor-nothing-holds" "no target in the definition holds that floor" \
   "$FAKE/release-targets.json" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # A page that stops mentioning a floor and a page that never had one look identical to a check that
 # only reads what is written. These two are why the presence rule is required rather than conditional.
 sed_inplace '/^\*\*macOS 14 or later\.\*\*/d' "$FAKE/docs/install.md"
 expect_repo_refusal "doc-drops-a-floor" "no longer states its floor" \
   "$FAKE/release-targets.json" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 sed_inplace 's/no run backs this floor/it has been checked/g' "$FAKE/docs/install.md"
 expect_repo_refusal "doc-drops-the-caveat" "without the caveat that qualifies it" \
   "$FAKE/release-targets.json" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # The vocabulary lives in docs/RELEASE.md and the values live in the definition. Deleting a row
 # from the table is how one of them silently stops meaning anything.
@@ -1545,7 +1555,7 @@ cp docs/RELEASE.md "$FAKE/docs/RELEASE.md"
 sed_inplace 's/unsigned/perfectly ordinary/g' "$FAKE/docs/install.md"
 expect_repo_refusal "signing-disclosure-deleted" "no longer says the cli binaries are unsigned" \
   "$(mutate cli-unsigned '.components.cli.signing |= (.policy = "none" | .disclosed_in = ["docs/install.md"])')" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 sed_inplace 's/| \.packages\[\] | select(\.kind == "msi")/| .installer | select(.kind == "msi")/' "$FAKE/scripts/build-windows-installer.sh"
 expect_repo_refusal "installer-name-not-read-from-the-definition" "builds an msi package without reading its name from the definition" \
@@ -1562,13 +1572,13 @@ expect_repo_refusal "dmg-name-not-read-from-the-definition" "builds an dmg packa
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/build-macos-dmg.sh "$FAKE/scripts/build-macos-dmg.sh"
 
-printf 'readonly TOOL_SHA256=%s\n' "$(jqr '.components.app.targets[] | select(.rid == "linux-x64") | .packages[0].tool_sha256' "$DEFINITION")" \
+printf 'readonly TOOL_SHA256=%s\n' "$(jqr '.components.app.targets[] | select(.rid == "linux-x64") | .packages[0].tool_sha256' "$BASELINE")" \
   >> "$FAKE/scripts/build-linux-appimage.sh"
 expect_repo_refusal "appimage-pin-restated" "restates the pin" \
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/build-linux-appimage.sh "$FAKE/scripts/build-linux-appimage.sh"
 
-printf 'readonly WIX_SDK_SHA512=%s\n' "$(jqr '.components.app.targets[] | select(.rid == "win-x64") | .packages[0].tool_sha512' "$DEFINITION")" \
+printf 'readonly WIX_SDK_SHA512=%s\n' "$(jqr '.components.app.targets[] | select(.rid == "win-x64") | .packages[0].tool_sha512' "$BASELINE")" \
   >> "$FAKE/scripts/build-windows-installer.sh"
 expect_repo_refusal "installer-pin-restated" "restates the pin" \
   "$FAKE/release-targets.json" "$FAKE"
@@ -1671,7 +1681,7 @@ expect_repo_refusal "workflow-signs-directly" "signs a payload while the cli sig
   "$WORK/cli-unsigned.json" "$FAKE"
 cp .github/workflows/release.yml "$FAKE/.github/workflows/release.yml"
 
-printf 'readonly DLIB_SHA256=%s\n' "$(jqr '.signing.dlib.path_sha256' "$DEFINITION")" >> "$FAKE/scripts/sign-windows.sh"
+printf 'readonly DLIB_SHA256=%s\n' "$(jqr '.signing.dlib.path_sha256' "$BASELINE")" >> "$FAKE/scripts/sign-windows.sh"
 expect_repo_refusal "signing-dlib-pin-restated" "restates the signing dlib pin" \
   "$FAKE/release-targets.json" "$FAKE"
 cp scripts/sign-windows.sh "$FAKE/scripts/sign-windows.sh"
@@ -1690,7 +1700,7 @@ expect_repo_refusal "borrowed-block-with-no-reason" "records no reason it has no
 sed_inplace 's/For arm64, substitute `linux-arm64`/For arm64, substitute the other one/' "$FAKE/docs/install.md"
 expect_repo_refusal "borrowed-block-and-the-rid-is-not-named" "cannot find the substitution it needs" \
   "$FAKE/release-targets.json" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # A page that drops one defect from the list still looks complete to a reader, which is why the
 # check reads the list from the definition rather than counting what it finds.
@@ -1711,7 +1721,7 @@ printf '\n<!-- defects:0.0.1 -->\n' >> "$FAKE/docs/install.md"
 expect_repo_refusal "defect-block-marks-a-version-that-is-not-advertised" \
   "which is not the advertised" \
   "$FAKE/release-targets.json" "$FAKE"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # The pages are held to the highest advertised version, not to the last entry in file order: a newer
 # release listed before the current one must still be the one they are held to.
@@ -1736,8 +1746,13 @@ cp SECURITY.md "$FAKE/SECURITY.md"
 
 # Every release withdrawn: each component's highest release unadvertised and carrying its defect, as RELEASE.md's step 1
 # leaves it. The pages then offer a source build alone and still warn the people running the withdrawn release.
-WITHDRAWN="$(mutate every-release-withdrawn '(.published[] | select(.advertised == true)) |= (.advertised = false
-  | .known_defects = [{"id":"F.X","phrase":"this withdrawn build loses the vault"}])')"
+# Each component's highest release unadvertised with a defect, whatever the definition it is applied to advertises.
+# shellcheck disable=SC2016 # the jq program names its own $variables
+readonly WITHDRAW_HIGHEST='([.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | group_by(.component)
+    | map(max_by(.version | split(".") | map(tonumber)) | [.version, .component])) as $highest
+  | .published |= map(if [.version, .component] | IN($highest[]) then .advertised = false
+    | .known_defects = [{"id":"F.X","phrase":"this withdrawn build loses the vault"}] else . end)'
+WITHDRAWN="$(mutate every-release-withdrawn "$WITHDRAW_HIGHEST")"
 SOURCE_ONLY_PAGE='# Install keypaste
 
 Every release is withdrawn. <!-- install:source --> Build from source.
@@ -1749,9 +1764,13 @@ printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$FAKE/SECURITY.md"
 expect_repo_refusal "withdrawn-and-the-page-still-offers-it" "a download, though every release is withdrawn" "$WITHDRAWN" "$FAKE"
 printf '%s' "$SOURCE_ONLY_PAGE" | sed 's/<!-- install:source -->//' > "$FAKE/docs/install.md"
 expect_repo_refusal "withdrawn-and-no-source-block" "has no <!-- install:source --> block" "$WITHDRAWN" "$FAKE"
-cp SECURITY.md "$FAKE/SECURITY.md"
+# Without the fixture's notice, which a repository whose releases are all withdrawn carries already.
+grep -vxF -- "$WITHDRAWN_NOTICE" SECURITY.md > "$FAKE/SECURITY.md" || true
 printf '%s' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
 expect_repo_refusal "withdrawn-and-no-notice" "a version number and not a warning" "$WITHDRAWN" "$FAKE"
+printf '%s\nhttps://dl.keypaste.com/v1.0.0/\n' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
+expect_repo_refusal "withdrawn-and-an-origin-named" "though every release is withdrawn" "$WITHDRAWN" "$FAKE"
+printf '%s' "$SOURCE_ONLY_PAGE" > "$FAKE/docs/install.md"
 
 # And the state itself is accepted: the definition, and pages that hold to it. A refusal here is the defect D.15 found,
 # withdrawing the only release with nowhere for the pages to go.
@@ -1766,7 +1785,7 @@ fi
 echo "  accepted: every release withdrawn, with pages that offer only a source build"
 PROBLEMS=()
 cp SECURITY.md "$FAKE/SECURITY.md"
-cp docs/install.md "$FAKE/docs/install.md"
+cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # ---------------------------------------------------------------------------
 # 7. NEGATIVE CONTROL. The check that stops an empty matrix reporting success, removed.
@@ -1855,6 +1874,27 @@ echo "  the early-exit reader reports a present string as absent, which is the r
 
 code_has "$RACE" "require-changelog-section.sh"   || die "code_has missed a string that is in the file; the repair does not work"
 echo "  code_has reads the text first and finds it, so the answer no longer depends on a race"
+
+# ---------------------------------------------------------------------------
+# 7b. The whole script, against this repository set to every release withdrawn: the definition, install.md and an
+#     upgrade notice as RELEASE.md's withdrawal leaves them. Its own fixtures must still pass there, or the withdrawal
+#     commit could never be green and no replacement could be tagged.
+# ---------------------------------------------------------------------------
+if [ -z "${KEYPASTE_MATRIX_WITHDRAWN_RUN:-}" ]; then
+  echo "== the whole script, with every release withdrawn"
+  WITHDRAWN_REPO="$WORK/withdrawn-repo"
+  git clone --quiet --shared "$ROOT" "$WITHDRAWN_REPO" || die "could not clone $ROOT to set every release withdrawn"
+  # The working tree's files, so an uncommitted change to this script is the one run.
+  git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- scripts docs .github release-targets.json CHANGELOG.md SECURITY.md \
+    | (cd "$ROOT" && xargs -0 tar -cf -) | tar -C "$WITHDRAWN_REPO" -xf -
+  jq "$WITHDRAW_HIGHEST" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
+  mv "$WORK/withdrawn-repo.json" "$WITHDRAWN_REPO/release-targets.json"
+  printf '%s' "$SOURCE_ONLY_PAGE" > "$WITHDRAWN_REPO/docs/install.md"
+  printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$WITHDRAWN_REPO/SECURITY.md"
+  (cd "$WITHDRAWN_REPO" && KEYPASTE_MATRIX_WITHDRAWN_RUN=1 bash scripts/verify-release-matrix.sh) > "$WORK/withdrawn-run.log" 2>&1 \
+    || { grep -E '::error' "$WORK/withdrawn-run.log" >&2 || true; die "the script fails with every release withdrawn"; }
+  echo "  the script and its fixtures pass with every release withdrawn"
+fi
 
 # ---------------------------------------------------------------------------
 # 8. The verdict.
