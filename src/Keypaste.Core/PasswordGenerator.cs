@@ -407,7 +407,7 @@ public static class PasswordGenerator
     /// Space, <c>'</c>, <c>"</c>, backtick, <c>\</c>, <c>$</c>, <c>&amp;</c>, <c>&lt;</c>,
     /// <c>&gt;</c> and <c>|</c> are absent on purpose: they are the characters that break when a
     /// value is pasted into a shell, written into YAML, or put in a URL, and env values in
-    /// particular travel through <c>keypaste project export --dotenv</c>, whose quoting already fights
+    /// particular travel through <c>keypaste project export --reveal</c>, whose quoting already fights
     /// them. The cost is small and countable — the full alphabet is 85 characters rather than 95.
     /// </remarks>
     public const string Symbols = "!#%()*+,-./:;=?@[]^_{}~";

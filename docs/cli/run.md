@@ -88,6 +88,7 @@ keypaste writes no file holding the values; CI checks that a run leaves the temp
 | 2 | Internal or environment error, such as an invalid variable name |
 | 3 | The vault, or the project in it, was not found |
 | 4 | Wrong master password |
+| 8 | You said no, in the keypaste app's prompt or to Allow this folder, so nothing was started |
 
 keypaste's own failures print a line beginning `keypaste run:`.
 

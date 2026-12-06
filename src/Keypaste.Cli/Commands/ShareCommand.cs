@@ -19,7 +19,7 @@ namespace Keypaste.Cli.Commands;
 /// </summary>
 /// <remarks>
 /// The link carries the key, so it is a secret: it goes to the clipboard with <c>get</c>'s clear, or
-/// to stdout only under <c>--print</c>. A link that cannot be handed over is withdrawn before the
+/// to stdout only under <c>--reveal</c>. A link that cannot be handed over is withdrawn before the
 /// command exits. Verbs that save take the vault's claim, so they never write under a running owner.
 /// </remarks>
 internal static class ShareCommand
