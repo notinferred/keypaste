@@ -15,10 +15,10 @@ internal sealed class BrowserHostWatch : IDisposable
     private readonly BrowserHosts _hosts;
     private readonly TimeProvider _clock;
     private readonly Action<Action> _post;
-    private readonly Lock _gate = new();
+    private readonly Lock _checking = new();
     private ITimer? _timer;
     private string? _glanced;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <param name="hosts">The browsers' hosts, keeping <c>browser-hosts.toml</c>.</param>
     /// <param name="clock">The clock checks are timed on.</param>
@@ -34,18 +34,15 @@ internal sealed class BrowserHostWatch : IDisposable
         _post = post;
     }
 
-    /// <summary>Raised on the UI thread after each check that found the browsers changed, with what it did.</summary>
+    /// <summary>Raised on the UI thread after each check that found the browsers changed, with what it did; never once disposed.</summary>
     internal event Action<HostCheck>? Checked;
 
     /// <summary>Checks now and then every <see cref="Every"/>.</summary>
     internal void Start()
     {
-        lock (_gate)
+        if (!_disposed)
         {
-            if (!_disposed)
-            {
-                _timer ??= _clock.CreateTimer(_ => Check(), null, TimeSpan.Zero, Every);
-            }
+            _timer ??= _clock.CreateTimer(_ => Check(), null, TimeSpan.Zero, Every);
         }
     }
 
@@ -54,7 +51,7 @@ internal sealed class BrowserHostWatch : IDisposable
     {
         HostCheck check;
 
-        lock (_gate)
+        lock (_checking)
         {
             var glanced = _hosts.Glance();
 
@@ -63,22 +60,24 @@ internal sealed class BrowserHostWatch : IDisposable
                 return;
             }
 
+            // Taken before the check, so a change made while it ran is checked next time; its own writes cost one more check.
+            _glanced = glanced;
             check = _hosts.SetUpFound();
-
-            // What the check itself wrote, a manifest or browser-hosts.toml, is no change to check again.
-            _glanced = _hosts.Glance();
         }
 
-        _post(() => Checked?.Invoke(check));
+        _post(() =>
+        {
+            if (!_disposed)
+            {
+                Checked?.Invoke(check);
+            }
+        });
     }
 
+    /// <summary>Stops the checks without waiting for one under way, whose result then reaches nobody.</summary>
     public void Dispose()
     {
-        lock (_gate)
-        {
-            _disposed = true;
-            _timer?.Dispose();
-            _timer = null;
-        }
+        _disposed = true;
+        Interlocked.Exchange(ref _timer, null)?.Dispose();
     }
 }

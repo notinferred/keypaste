@@ -25,11 +25,9 @@ public sealed class BrowserTakenTests : IDisposable
 
     public void Dispose() => _browsers.Dispose();
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact]
     public Task The_app_sets_up_a_browser_and_says_once_when_another_program_takes_its_place() =>
-        HeadlessSession.On(async () =>
+        HeadlessSession.On(() =>
         {
             _browsers.Profile(HostBrowser.Edge, withExtension: true);
             using var system = new FakeNotifications { Answers = SystemAnswer.Accepts };
@@ -42,11 +40,11 @@ public sealed class BrowserTakenTests : IDisposable
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             _clock.Advance(TimeSpan.Zero);
-            await Until(() => _browsers.Hosts().Read(HostBrowser.Edge).State == HostState.Keypaste);
+            Until(() => _browsers.Hosts().Read(HostBrowser.Edge).State == HostState.Keypaste, "the app never set Edge up");
 
             _browsers.PlantOther(HostBrowser.Edge, "/opt/other/host");
             _clock.Advance(BrowserHostWatch.Every);
-            await Until(() => system.Posts.Count == 1);
+            Until(() => system.Posts.Count == 1, "the app never said another program took Edge");
             Assert.Same(SystemNotice.BrowserTaken, system.Posts[0].Notice);
 
             _clock.Advance(BrowserHostWatch.Every);
@@ -105,15 +103,14 @@ public sealed class BrowserTakenTests : IDisposable
         subscribe.Invoke(lifetime, null);
     }
 
-    private static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the app never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    // The UI thread's queue is run between looks, as the posted check and notice need it.
+    private static void Until(Func<bool> condition, string message) =>
+        Eventually.Holds(
+            () =>
+            {
+                WindowInput.Drain();
+                return condition();
+            },
+            _wait,
+            message);
 }
