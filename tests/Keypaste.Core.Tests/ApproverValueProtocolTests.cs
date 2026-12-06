@@ -52,7 +52,8 @@ public sealed class ApproverValueProtocolTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, _clock),
             clock: _clock,
-            values: new SessionValues(_gate, Write, _clock, narrate: null));
+            values: new SessionValues(_gate, Write, _clock, narrate: null),
+            saver: new SessionSaver(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, Write, _clock, narrate: null));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -320,6 +321,39 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
+    public async Task A_value_typed_into_an_agent_s_save_request_is_asked_every_time_that_agent_asks_whatever_an_always_allow_or_a_rule_says()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _channel.SaveValue = _typed;
+        var saved = await SaveAsync(new SaveRequest { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "store the new key", Exposure = ["**"] });
+        Assert.Equal(AuditDecision.Granted, saved.Decision);
+        AllowUnasked("STRIPE_KEY");
+        var asked = _channel.Asked;
+
+        var again = await AskAsync("acme", "dev", "STRIPE_KEY");
+        var other = await AskAsync("acme", "dev", "STRIPE_KEY", label: "codex");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _typed), (again.Decision, again.Method, again.Value));
+        Assert.Equal(_agent, _channel.LastPrompt!.TypedFor?.Agent);
+        Assert.False(_channel.LastPrompt.OffersAlways);
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (other.Decision, other.Method));
+        Assert.Equal(asked + 1, _channel.Asked);
+        LogHoldsNo(_typed);
+    }
+
+    [Fact]
+    public async Task A_value_typed_into_a_save_request_for_an_item_s_field_is_marked_for_that_agent()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _channel.SaveValue = _typed;
+
+        var saved = await SaveAsync(new SaveRequest { Item = "work/Stripe (test)", Field = "SIGNING_SECRET", Reason = "store the webhook secret", Exposure = ["**"] });
+
+        Assert.Equal(AuditDecision.Granted, saved.Decision);
+        Assert.Equal(_agent, Reopened(vault => vault.TypedFor(new EntryName("work", "Stripe (test)"), "SIGNING_SECRET"))?.Agent);
+    }
+
+    [Fact]
     public async Task A_value_typed_for_one_agent_follows_the_rules_for_another()
     {
         Typing(ValueAction.Save, target: 0);
@@ -505,6 +539,15 @@ public sealed class ApproverValueProtocolTests : IDisposable
             new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = client, ClientLabel = label, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
             connection,
             Token);
+    }
+
+    private async Task<SaveReply> SaveAsync(SaveRequest request)
+    {
+        var connection = $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
+        Assert.True(attached.Attached, attached.Reason);
+
+        return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
     }
 
     private async Task<EnvReply> ReleaseEnvAsync(IReadOnlyList<string> command, string directory, string key = "STRIPE_KEY")

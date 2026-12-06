@@ -8,7 +8,7 @@ namespace Keypaste.Core.Ownership;
 
 /// <summary>
 /// Puts an agent's request to save a value to the person, who enters the value, and saves it at the place the agent named
-/// in the owner's own unlocked vault, under the owner's claim. The agent learns only whether it was saved.
+/// in the owner's own unlocked vault, under the owner's claim, marked as typed for that agent. The agent learns only whether it was saved.
 /// </summary>
 /// <remarks>
 /// The place is checked before anyone is asked, and only where the agent's bridge can see it, and checked again before it is
@@ -145,16 +145,40 @@ public sealed partial class SessionSaver
         }
 
         EditResult? result = null;
+        string? unmarked = null;
         var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
         var written = LoggedWrite.Run(
             _write,
             lifetime,
-            open => (result = ValueSaves.Apply(open, request, check, value, scene)).Done is not null,
+            open =>
+            {
+                if ((result = ValueSaves.Apply(open, request, check, value, scene)).Done is null)
+                {
+                    return false;
+                }
+
+                // Unmarked, the value would be released to the agent unasked under a rule, so it is not written at all (T-77).
+                try
+                {
+                    open.MarkTypedFor(holder, request.Named, new TypedMark(AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : string.Empty, prompt.Client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)));
+                    return true;
+                }
+                catch (VaultException failure)
+                {
+                    unmarked = failure.Message;
+                    return false;
+                }
+            },
             () => record(made));
 
         if (written.Late && result?.Refusal is { } late)
         {
             return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}");
+        }
+
+        if (unmarked is not null)
+        {
+            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}");
         }
 
         if (written.Unrecorded)
