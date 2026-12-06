@@ -229,9 +229,11 @@ A conversion can be undone: Undo import on its toast, or ⋯ › Undo import… 
 
 The app doesn't start programs. In a terminal, `keypaste run <project> -- <command>` starts one with the stage's variables; while the app has the vault open, it asks the app instead of opening the vault, so you type no password, and Activity lists the run. With its input piped, as in a script, it opens the vault itself and reads the master password from the pipe. The app asks before releasing the variables to a command run in a terminal, every time.
 
+While a program a run through the app started is running, Activity lists it under Running now, with its project and stage, when it started and From a terminal, and an agent's run with the agent's name; never a value. Stop ends it and the programs it started, and says so when one it started may have moved out of keypaste's reach. A `keypaste run` with the vault open in no app isn't listed (Unreleased).
+
 Settings › General shows the shell hook's line for your shell, such as `eval "$(keypaste hook init zsh)"`, with Copy; on a Mac or Linux, until a terminal can run `keypaste`, it says so and offers Link first, and shows the line once the command is linked. Add it to your shell's file once; keypaste never edits it. Then entering a project's folder in a terminal loads its stage into that terminal while keypaste is unlocked, after you allow it once for that terminal. A protected stage never loads on its own.
 
-The values go into that terminal's environment, so everything run there can read them. Locking the app, by hand or when idle, or quitting it unloads them at that terminal's next prompt: a terminal waiting at its prompt keeps them until you press Enter, and programs it already started keep their copy. A lock doesn't reach a program `keypaste run` started either; it keeps the variables it was given.
+The values go into that terminal's environment, so everything run there can read them. Locking the app, by hand or when idle, or quitting it unloads them at that terminal's next prompt: a terminal waiting at its prompt keeps them until you press Enter, and programs it already started keep their copy. A lock doesn't end a program `keypaste run` started either, unless Stop programs at lock is on; until it ends, it keeps the variables it was given.
 
 ## Answer an agent's request
 
@@ -308,6 +310,8 @@ The vault locks after thirty minutes without keyboard or mouse input; Settings a
 Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste running with your vaults unlocked: agents are still answered, until a lock. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste. With the setting off, closing the window quits.
 
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
+
+Settings › Locking's Stop programs at lock, off by default, makes every lock, the idle lock and quitting included, stop the programs Activity lists under Running now whose vault locked, without asking; the unlock screen then names what it stopped. A computer that sleeps locks when it wakes, so they stop then. Stopping can't take back a value a program already read or passed on (Unreleased).
 
 Locking a vault also ends every Allow until locked given for it; another open vault keeps its own.
 

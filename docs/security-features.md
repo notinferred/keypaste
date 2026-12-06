@@ -66,7 +66,7 @@ New in 1.0.1.
 
 `keypaste run` and an agent's run put values into one command's environment after you allow it and scrub them from its output, and the shell hook loads a stage only into a terminal you allowed, until the vault locks.
 
-**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach), [T-42](../THREATS.md#t-42--a-launch-pass-is-a-bearer-for-one-run), [T-65](../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it).
+**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach), [T-42](../THREATS.md#t-42--a-launch-pass-is-a-bearer-for-one-run), [T-65](../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it), [T-80](../THREATS.md#t-80--a-lock-leaves-programs-running-with-values).
 
 ## Your vault
 

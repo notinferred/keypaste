@@ -210,6 +210,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Unreleased: a lock, or a merge of another program's save, refuses new reads of the open vault at once and closes it when the reads already under way finish, after at most one second [T-23].
 - The search shortcut, ⌃⌘K or Alt+Shift+K until changed, is registered through the system's own hot key or key grab, which hands keypaste that chord alone and reads no other key. It only brings forward the window with its search, the unlock screen or a waiting prompt, which comes with nothing focused and disarmed. The search names items by title, username and folder or vault, copies only at the person's key through the same clearing copy, and a lock ends it; the window keeps its fixed title. Recent searches are kept in memory for the vault they ran in, only when the search found an item, never written to a file, and any lock forgets them (unreleased) [T-7] [T-11] [T-19].
 - Notifications carry fixed words only [T-51].
+- Unreleased: Activity lists, under Running now, each program a terminal's `keypaste run` through the app or an agent's run started with values, with its project, stage and start time and never a value, and Stop ends it and the programs it started. The app lists a program only when the process it released the values to names it and the system reports that process as its parent, and ends one only while its process ID and start time still match. The app starts no program. With Stop programs at lock on, off by default, every lock, the idle lock and quitting included, stops each listed program whose vault locked, without asking, and the unlock screen then names what it stopped [T-35] [T-80].
 - Crash reports are sent only after you agree, hold no value, name or path, and never come from the CLI or bridge [T-9]. [PRIVACY](PRIVACY.md#crash-reports) lists what a report holds.
 - An update installs only when you choose Update, never a version older than or the same as the running one, and never a prerelease to a release. It comes only from dl.keypaste.com, must match the release's published SHA-256, and on macOS must be notarized and signed with the running app's Developer ID team, on Windows signed by the running program's publisher. A failed check or an interrupted download changes nothing, and updating never needs the vault [T-67].
 - Each save keeps the last five copies in `<vault>.backups`, plus the newest of each of the last seven days and four weeks, restorable from the unlock screen [T-26]. Deleting moves an item to Trash; v0.3.0 deletes permanently.
@@ -219,6 +220,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 - Screen capture and onlookers can read a revealed value [T-25].
 - A closed window is not a locked vault: until a lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray [T-23].
+- Unreleased: Stop and a lock can't take back a value a program already read, copied, wrote out or passed on. Stop reaches what the program started through its Windows job; on Linux and macOS, through its process tree, and on Linux also an agent's run's process group, so a program it started that moved out of its group, or outlived its parent, may still run. A sleeping computer locks when it wakes, through the idle lock, so Stop programs at lock acts then. A `keypaste run` with the vault open in no app isn't listed [T-80].
 - Clipboard managers can ignore keypaste's markers [T-19].
 - `recent.toml` shows where vaults and key files are [T-24].
 - On Linux an update's only check is its checksum, which comes from the same origin as the AppImage [T-67].
@@ -238,7 +240,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 **Limits**
 
-- The child keeps those values after a lock, and process inspection and logs can expose them.
+- The child keeps those values after a lock, unless Stop programs at lock ends it (Unreleased), and process inspection and logs can expose them [T-80].
 - A terminal the hook loaded keeps the values until its next prompt after a lock, and everything it starts inherits them and keeps them; stripping them from AI agents' tools is best effort (1.0.0) [T-65].
 - `project set <project> KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.
@@ -331,3 +333,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-77]: THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
 [T-78]: THREATS.md#t-78--a-value-reused-across-stages
 [T-79]: THREATS.md#t-79--an-agent-plants-a-value-it-supplies
+[T-80]: THREATS.md#t-80--a-lock-leaves-programs-running-with-values

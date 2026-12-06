@@ -723,9 +723,21 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Mitigation.** The tool exists only under `--allow-run`, for labels the person turned run on. Every command is asked, Allow once only, showing the program, arguments, directory, variable names and reason, and output is scrubbed of each value and each secret piece a placeholder filled into one; a known plain field's own value, such as a database's port, is left, since scrubbing it would mangle the output and it holds no secret.
 
-**Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
+**Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell. A run is no sandbox: while it runs, the app lists it on Activity and Stop ends it and what it started, but a value it already passed on stays passed on (T-80).
 
-**Status.** 1.0.0; scrubbing placeholder pieces unreleased.
+**Status.** 1.0.0; scrubbing placeholder pieces unreleased; listing and Stop unreleased.
+
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+
+### T-80 — A lock leaves programs running with values
+
+**Threat.** A program keypaste started with a stage's values, a dev server from `keypaste run` or an agent's command, keeps running with them after the person locks keypaste or walks away, and the person may not know it still runs.
+
+**Mitigation.** Activity lists, under Running now, each program a terminal's `keypaste run` through the app or an agent's run started with values, with its project, stage and start time, never a value, and Stop ends it and the programs it started. A release's reply carries a one-time listing; the app lists a program only when the process it released to presents it with the program's process ID and start time, and the system reports that process as the program's parent with the same start time. It ends a program only while its ID and start time still match, so a reused ID is never taken for it, and after a restart it lists one again from `running.json` only the same way. With Stop programs at lock on, off by default, every lock, the idle lock and quitting included, stops each listed program whose vault locked, without asking, since a lock never waits on a question, and the unlock screen then names what it stopped. The app starts no program; it ends only what it was told about.
+
+**Limit.** Stopping is not taking back: a program may already have read, copied, written out or passed on its values. On Windows a run's child joins a job as it starts, so Stop ends what it started after that; on Linux and macOS Stop ends the program's process tree, and an agent's run's whole process group on Linux, so a program it started that moved out of its group, or whose parent exited first, may still run, and Stop says so. Stop ends a program at once, as a force quit does. There is no sleep hook: a sleeping computer locks when it wakes, through the idle lock, so Stop programs at lock acts then. A `keypaste run` with the vault open in no app, and a terminal the shell hook loaded, aren't listed. Any process running as you can end the same programs, or keep its own from being listed.
+
+**Status.** Unreleased.
 
 **Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
 

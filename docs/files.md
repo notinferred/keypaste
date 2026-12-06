@@ -23,6 +23,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `projects.json.1.0.0` | 1.0.0's list of project folders, kept unused for one release after the app moved each into its folder's sealed `.env.keypaste`. Until every vault it names has been unlocked once in the app, it stays `projects.json`. 1.0.0 can't read the sealed files, so to go back to 1.0.0, rename it to `projects.json`, rename each folder's `.env.keypaste.1.0.0`, the original the move kept, back to `.env.keypaste`, and remove the `.env.keypaste` files that hold only a project line and seal. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
+| `running.json` | The programs keypaste started with values that the app lists under Activity's Running now: each one's process ID and start time, program name, project, stage and vault, never a value, so the app finds them again after it restarts. Removed once none runs (Unreleased). |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on. |
 
 Item names and agents' reasons are in the audit log, so treat the folder as sensitive. On Windows it takes its parent folder's permissions, so keep it in a folder only you can read. [Run agents safely](safe-agents.md#what-to-protect) lists which of these an agent's commands must not write.
