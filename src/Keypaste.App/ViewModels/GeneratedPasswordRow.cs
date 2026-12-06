@@ -22,7 +22,7 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     private readonly AppVaultSession _session;
     private readonly ClipboardCountdown _clipboard;
     private readonly Action<GeneratedPasswordRow>? _use;
-    private readonly Action<GeneratedPasswordRow>? _forget;
+    private readonly Func<GeneratedPasswordRow, Task>? _forget;
 
     internal GeneratedPasswordRow(
         AppVaultSession session,
@@ -30,7 +30,7 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
         GeneratedValue kept,
         string item,
         Action<GeneratedPasswordRow>? use = null,
-        Action<GeneratedPasswordRow>? forget = null)
+        Func<GeneratedPasswordRow, Task>? forget = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -100,5 +100,5 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     private void Use() => _use?.Invoke(this);
 
     [RelayCommand]
-    private void Forget() => _forget?.Invoke(this);
+    private Task ForgetAsync() => _forget?.Invoke(this) ?? Task.CompletedTask;
 }

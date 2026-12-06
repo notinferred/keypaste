@@ -253,7 +253,7 @@ public sealed class EachFactOnceTests
 
         foreach (var password in recommendations.Passwords.ToList())
         {
-            recommendations.Dismiss(password);
+            recommendations.DismissAsync(password).Finish();
         }
 
         RenderedShell.Drain();

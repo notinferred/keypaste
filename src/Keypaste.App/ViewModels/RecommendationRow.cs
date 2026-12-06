@@ -21,9 +21,9 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
         EntryPath = RecommendationsViewModel.Shown(findings[0].Entry);
         Keys = [.. findings.Select(finding => new NoteKeyRow(this, finding))];
 
-        MoveCommand = new RelayCommand(() => owner.Move([this]), () => NeedsReview && HasIncludedKeys);
+        MoveCommand = new AsyncRelayCommand(() => owner.MoveAsync([this]), () => NeedsReview && HasIncludedKeys);
         AskMoveToStageCommand = new RelayCommand(() => owner.AskMoveToStage(this), () => NeedsReview && HasIncludedKeys);
-        ConfirmMoveToStageCommand = new RelayCommand(() => owner.MoveToStage(this), () => ChosenStage is not null && HasIncludedKeys);
+        ConfirmMoveToStageCommand = new AsyncRelayCommand(() => owner.MoveToStageAsync(this), () => ChosenStage is not null && HasIncludedKeys);
         CancelMoveToStageCommand = new RelayCommand(() => Stages = []);
         OpenCommand = new RelayCommand(() => owner.Open(this));
         DismissCommand = new RelayCommand(() => owner.Dismiss(this));
@@ -91,17 +91,17 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
     [ObservableProperty]
     internal partial string StagePreview { get; set; } = string.Empty;
 
-    internal RelayCommand MoveCommand { get; }
+    internal AsyncRelayCommand MoveCommand { get; }
 
     internal RelayCommand AskMoveToStageCommand { get; }
 
-    internal RelayCommand ConfirmMoveToStageCommand { get; }
+    internal AsyncRelayCommand ConfirmMoveToStageCommand { get; }
 
     internal RelayCommand CancelMoveToStageCommand { get; }
 
     public RelayCommand OpenCommand { get; }
 
-    public RelayCommand DismissCommand { get; }
+    public IRelayCommand DismissCommand { get; }
 
     public RelayCommand ReviewAgainCommand { get; }
 

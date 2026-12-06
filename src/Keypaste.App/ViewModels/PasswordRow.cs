@@ -24,7 +24,7 @@ internal sealed class PasswordRow : IRecommendationRow
         _owner = owner;
         OpenCommand = new RelayCommand(() => owner.Open(this));
         ChangePasswordCommand = new RelayCommand(() => owner.ChangePassword(this));
-        DismissCommand = new RelayCommand(() => owner.Dismiss(this));
+        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 
@@ -110,7 +110,7 @@ internal sealed class PasswordRow : IRecommendationRow
     /// <summary>What a screen reader hears for Change password….</summary>
     internal string ChangePasswordName => $"Change the password of {Entry}";
 
-    public RelayCommand DismissCommand { get; }
+    public IRelayCommand DismissCommand { get; }
 
     public RelayCommand ReviewAgainCommand { get; }
 

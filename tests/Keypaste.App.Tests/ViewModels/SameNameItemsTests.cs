@@ -165,7 +165,7 @@ public sealed class SameNameItemsTests : IDisposable
         {
             var detail = OpenByUsername(context, username);
 
-            detail.Attachments.AddDropped(file);
+            detail.Attachments.AddDroppedAsync(file).Finish();
 
             Assert.Null(context.Entries.Error);
             Assert.Equal(["key.pem"], detail.Attachments.Rows.Select(row => row.Name));

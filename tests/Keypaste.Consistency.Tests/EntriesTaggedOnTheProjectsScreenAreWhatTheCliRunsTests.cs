@@ -22,7 +22,7 @@ namespace Keypaste.Consistency.Tests;
 public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
 {
     [Fact]
-    public void An_entry_added_on_the_screen_is_run_and_one_taken_out_is_not()
+    public async Task An_entry_added_on_the_screen_is_run_and_one_taken_out_is_not()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
@@ -38,11 +38,11 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
         project.Environments[0].AddEntry.Execute(null);
         project.EntryFilter = "Queue";
         project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        project.ConfirmTagChangeCommand.Execute(null);
+        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         project.Environments[0].Members.Single(member => member.Entry == stripe).Remove.Execute(null);
-        project.ConfirmTagChangeCommand.Execute(null);
+        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));

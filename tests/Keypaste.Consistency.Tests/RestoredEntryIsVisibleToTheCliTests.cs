@@ -35,12 +35,12 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     private const string _password = "v1-current/9c41ba";
 
     [Fact]
-    public void An_entry_deleted_in_the_gui_is_gone_from_the_cli_and_comes_back_from_the_trash()
+    public async Task An_entry_deleted_in_the_gui_is_gone_from_the_cli_and_comes_back_from_the_trash()
     {
         using var fixture = new VaultFixture(("github", _password));
         using var screen = Entries(fixture);
 
-        Delete(screen, "github");
+        await DeleteAsync(screen, "github");
 
         // The deletion is real from the CLI's side, which is what makes the recovery below worth
         // anything: a trash that listed a live entry would pass every assertion after this one.
@@ -51,7 +51,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         Assert.Equal("github", row.DisplayTitle, StringComparer.Ordinal);
 
         trash.Model.Selected = row;
-        trash.Model.RestoreCommand.Execute(null);
+        await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Null(trash.Model.Error);
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
@@ -67,7 +67,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     /// second entry to compare against so a regressed constant cannot satisfy it.
     /// </remarks>
     [Fact]
-    public void A_restored_entry_keeps_its_history_and_its_identity()
+    public async Task A_restored_entry_keeps_its_history_and_its_identity()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
 
@@ -79,11 +79,11 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         var before = UuidOf(fixture, "ROTATED");
         Assert.Single(HistoryOf(fixture, "ROTATED"));
 
-        Delete(screen, "ROTATED");
+        await DeleteAsync(screen, "ROTATED");
 
         using var trash = Trash(fixture);
         trash.Model.Selected = Assert.Single(trash.Model.Rows);
-        trash.Model.RestoreCommand.Execute(null);
+        await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Equal(before, UuidOf(fixture, "ROTATED"));
 
@@ -105,7 +105,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     /// again by the shipped runner, in the project its tag names.
     /// </summary>
     [Fact]
-    public void A_tagged_entry_restored_from_the_trash_is_injected_by_the_cli_runner()
+    public async Task A_tagged_entry_restored_from_the_trash_is_injected_by_the_cli_runner()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"), ("services/Stripe", "stripe-login"));
 
@@ -114,14 +114,14 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
 
         using (var screen = Entries(fixture))
         {
-            Delete(screen, "Stripe");
+            await DeleteAsync(screen, "Stripe");
         }
 
         Assert.Equal(CliApp.ExitNotFound, fixture.Run("run", "billing", "--", "deploy"));
 
         using var trash = Trash(fixture);
         trash.Model.Selected = Assert.Single(trash.Model.Rows);
-        trash.Model.RestoreCommand.Execute(null);
+        await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Null(trash.Model.Error);
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
@@ -133,25 +133,25 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     /// with the deletion rather than by the name on the row.
     /// </summary>
     [Fact]
-    public void The_undo_on_the_entry_screen_restores_what_the_cli_then_reads()
+    public async Task The_undo_on_the_entry_screen_restores_what_the_cli_then_reads()
     {
         using var fixture = new VaultFixture(("github", _password));
         using var screen = Entries(fixture);
 
-        Delete(screen, "github");
+        await DeleteAsync(screen, "github");
         Assert.True(screen.Model.CanUndo);
 
-        screen.Model.UndoCommand.Execute(null);
+        await screen.Model.UndoCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_password, fixture.Cli.Out.Trim());
     }
 
-    private static void Delete(Screen screen, string title)
+    private static async Task DeleteAsync(Screen screen, string title)
     {
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == title);
-        screen.Model.DeleteCommand.Execute(null);
+        await screen.Model.DeleteCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
     }

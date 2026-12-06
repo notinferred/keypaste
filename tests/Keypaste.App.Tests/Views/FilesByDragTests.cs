@@ -366,7 +366,7 @@ public sealed class FilesByDragTests
         Assert.Single(detail.Attachments.Rows, row => row.Name == "photo.png");
 
         // The write still holds the cap for a file that grew after it was judged.
-        detail.Attachments.AddDropped(big);
+        detail.Attachments.AddDroppedAsync(big).Finish();
         Assert.DoesNotContain(detail.Attachments.Rows, row => row.Name == "big.bin");
         Assert.NotNull(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Error);
     });

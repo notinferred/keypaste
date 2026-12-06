@@ -64,7 +64,7 @@ internal sealed partial class ShellViewModel
         }
 
         CloseSidebarOverlay();
-        FolderPrompt = new FolderPrompt(FolderAsk.New, vault, string.Empty, ConfirmFolder, CloseFolderPrompt)
+        FolderPrompt = new FolderPrompt(FolderAsk.New, vault, string.Empty, ConfirmFolderAsync, CloseFolderPrompt)
         {
             Heading = $"New folder in {vault.Title}",
             ConfirmLabel = Strings.CreateFolder,
@@ -77,7 +77,7 @@ internal sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(folder);
 
-        FolderPrompt = new FolderPrompt(FolderAsk.Rename, folder.Vault, folder.GroupPath, ConfirmFolder, CloseFolderPrompt)
+        FolderPrompt = new FolderPrompt(FolderAsk.Rename, folder.Vault, folder.GroupPath, ConfirmFolderAsync, CloseFolderPrompt)
         {
             Heading = $"Rename {folder.Name}",
             ConfirmLabel = Strings.Rename,
@@ -97,7 +97,7 @@ internal sealed partial class ShellViewModel
         var holds = items == 1 ? "1 item" : $"{items.ToString(CultureInfo.CurrentCulture)} items";
         var with = others.Count == 0 ? string.Empty : $", with the {(others.Count == 1 ? "folder" : "folders")} {string.Join(", ", others)} inside it";
 
-        FolderPrompt = new FolderPrompt(FolderAsk.Delete, folder.Vault, folder.GroupPath, ConfirmFolder, CloseFolderPrompt)
+        FolderPrompt = new FolderPrompt(FolderAsk.Delete, folder.Vault, folder.GroupPath, ConfirmFolderAsync, CloseFolderPrompt)
         {
             Heading = $"Delete the folder {folder.Name}?",
             Detail = recycles
@@ -112,7 +112,7 @@ internal sealed partial class ShellViewModel
     [RelayCommand]
     private void CloseFolderPrompt() => FolderPrompt = null;
 
-    private void ConfirmFolder(FolderPrompt prompt)
+    private async Task ConfirmFolderAsync(FolderPrompt prompt)
     {
         var session = prompt.Vault.Session;
         var name = prompt.Name.Trim();
@@ -131,14 +131,14 @@ internal sealed partial class ShellViewModel
 
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
-        var write = session.Write(
+        var write = await session.WriteAsync(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
                 FolderAsk.Rename => vault.RenameGroup(prompt.GroupPath, name, out path),
                 _ => vault.DeleteGroup(prompt.GroupPath),
             },
-            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Recycled or GroupOutcome.DeletedPermanently);
+            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Recycled or GroupOutcome.DeletedPermanently).ConfigureAwait(true);
 
         if (write.Problem("try again") is { } problem)
         {

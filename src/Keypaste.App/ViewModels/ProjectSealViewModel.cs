@@ -37,7 +37,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         SealCommand = new AsyncRelayCommand(SealAsync, () => OffersSeal);
         BeginRotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => !IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false);
-        RotateCommand = new RelayCommand(Rotate, () => IsConfirmingRotate);
+        RotateCommand = new AsyncRelayCommand(RotateAsync, () => IsConfirmingRotate);
     }
 
     internal string Project { get; }
@@ -72,7 +72,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
 
     internal RelayCommand CancelRotateCommand { get; }
 
-    internal RelayCommand RotateCommand { get; }
+    internal AsyncRelayCommand RotateCommand { get; }
 
     /// <summary>Reads the folder's file and the allowed folders again.</summary>
     internal void Refresh()
@@ -209,7 +209,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
     /// Gives the project a new seal key, saved, then seals again each allowed folder whose file still holds exactly the copy last
     /// verified on this computer; any other file, one a former holder of the old key sealed included, is left to ask Seal again.
     /// </summary>
-    internal void Rotate()
+    internal async Task RotateAsync()
     {
         IsConfirmingRotate = false;
         SealKeyRotation rotation;
@@ -225,7 +225,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
             rotation = SealKeyRotation.Plan(vault, Project, _session.FoldersOf(vault)?.All() ?? []);
         }
 
-        var rotated = _session.Write(vault => ProjectSealKey.Rotate(vault, Project), update => update.Changed);
+        var rotated = await _session.WriteAsync(vault => ProjectSealKey.Rotate(vault, Project), update => update.Changed).ConfigureAwait(true);
 
         if (rotated.Outcome != WriteOutcome.Saved || rotated.Value?.Key is null)
         {

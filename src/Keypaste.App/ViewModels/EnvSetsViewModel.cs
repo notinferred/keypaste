@@ -61,7 +61,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         BeginImportCommand = new RelayCommand(BeginImport, () => !IsAdding);
         RenameRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginRenameCommand));
         DeleteRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginDeleteCommand));
-        ConfirmFixCommand = new RelayCommand(ConfirmFix, () => PendingFix is not null);
+        ConfirmFixCommand = new AsyncRelayCommand(ConfirmFixAsync, () => PendingFix is not null);
         CancelFixCommand = new RelayCommand(() => PendingFix = null, () => PendingFix is not null);
 
         Reload();
@@ -209,7 +209,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     [ObservableProperty]
     internal partial IReadOnlyList<string> FixLines { get; private set; } = [];
 
-    internal RelayCommand ConfirmFixCommand { get; }
+    internal AsyncRelayCommand ConfirmFixCommand { get; }
 
     internal RelayCommand CancelFixCommand { get; }
 
@@ -496,7 +496,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Takes the cased-wrong tag off its item and puts the lower-case one on, and saves.</summary>
-    private void ConfirmFix()
+    private async Task ConfirmFixAsync()
     {
         if (PendingFix is not { Fixed: { } tag } row)
         {
@@ -505,7 +505,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         PendingFix = null;
         var entry = row.Problem.Entry;
-        var write = _session.Write(vault => vault.RemoveTags(entry, [row.Problem.Tag]) | vault.AddTag(entry, tag), changed => changed);
+        var write = await _session.WriteAsync(vault => vault.RemoveTags(entry, [row.Problem.Tag]) | vault.AddTag(entry, tag), changed => changed).ConfigureAwait(true);
 
         if (write.Problem("change the tag again") is { } problem)
         {

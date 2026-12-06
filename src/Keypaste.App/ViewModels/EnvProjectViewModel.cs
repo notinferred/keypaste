@@ -70,7 +70,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Clipboard = clipboard;
         Name = name;
 
-        ConfirmRemoveCommand = new RelayCommand(ConfirmRemove, () => Removing is not null);
+        ConfirmRemoveCommand = new AsyncRelayCommand(ConfirmRemoveAsync, () => Removing is not null);
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => Removing is not null);
 
         Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, ReloadWithProjects);
@@ -92,7 +92,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 GenerateInto(ReplacementValue);
             }
         };
-        ConfirmReplaceCommand = new RelayCommand(ConfirmReplace, () => Replacing is not null);
+        ConfirmReplaceCommand = new AsyncRelayCommand(ConfirmReplaceAsync, () => Replacing is not null);
         CancelReplaceCommand = new RelayCommand(CancelReplace, () => Replacing is not null);
         BeginAddProfileCommand = new RelayCommand(BeginAddProfile, () => !IsAddingProfile);
         ConfirmAddProfileCommand = new RelayCommand(ConfirmAddProfile, () => IsAddingProfile);
@@ -100,15 +100,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ShowKeysCommand = new RelayCommand(ShowKeys);
         BeginRenameCommand = new RelayCommand(BeginRename);
         BeginRenameSelectedStageCommand = new RelayCommand(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
-        ConfirmRenameStageCommand = new RelayCommand(ConfirmRenameStage, () => IsRenamingStage && _stageRename is not null);
+        ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && _stageRename is not null);
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
-        ConfirmRenameCommand = new RelayCommand(ConfirmRename, () => IsRenaming && RenameProblem is null && _rename is not null);
+        ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null && _rename is not null);
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming);
         BeginDeleteCommand = new RelayCommand(BeginDelete);
-        ConfirmDeleteCommand = new RelayCommand(ConfirmDelete, () => IsConfirmingDelete);
+        ConfirmDeleteCommand = new AsyncRelayCommand(ConfirmDeleteAsync, () => IsConfirmingDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete, () => IsConfirmingDelete);
         ShowItemsCommand = new RelayCommand(ShowItems);
-        ConfirmTagChangeCommand = new RelayCommand(ConfirmTagChange, () => PendingTagChange is not null);
+        ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
 
         Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); }) { Git = git, SelectedStage = () => SelectedProfile };
@@ -480,7 +480,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Replaces the value, having been given one.</summary>
-    internal RelayCommand ConfirmReplaceCommand { get; }
+    internal AsyncRelayCommand ConfirmReplaceCommand { get; }
 
     internal RelayCommand CancelReplaceCommand { get; }
 
@@ -540,7 +540,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What Return does on the tag change's confirmation: nothing when the change takes keys away, which is its danger form.</summary>
     internal ICommand? TagChangeReturnCommand => TagChangeAdds ? ConfirmTagChangeCommand : null;
 
-    internal RelayCommand ConfirmRemoveCommand { get; }
+    internal AsyncRelayCommand ConfirmRemoveCommand { get; }
 
     internal RelayCommand CancelRemoveCommand { get; }
 
@@ -637,7 +637,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         : string.Empty;
 
     /// <summary>Writes the pending tag change.</summary>
-    internal RelayCommand ConfirmTagChangeCommand { get; }
+    internal AsyncRelayCommand ConfirmTagChangeCommand { get; }
 
     internal RelayCommand CancelTagChangeCommand { get; }
 
@@ -847,7 +847,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                     ? [.. holders.Select((holder, index) => new EnvPickChoice(
                         TitleOf(holder.Source.Entry),
                         known.HolderOrigins.ElementAtOrDefault(index) ?? string.Empty,
-                        new RelayCommand(() => PickItem(new EnvClash(Name, profile, key, holders), index))))]
+                        new AsyncRelayCommand(() => PickItemAsync(new EnvClash(Name, profile, key, holders), index))))]
                     : [],
             };
         }
@@ -857,10 +857,10 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>Keeps the person's pick of which item answers for a variable several items in a stage hold, as a run's picker does.</summary>
     /// <remarks>Its line is written before the save; a pick whose line can't be written is taken back and not kept.</remarks>
-    private void PickItem(EnvClash clash, int holder)
+    private async Task PickItemAsync(EnvClash clash, int holder)
     {
         var unrecorded = false;
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault =>
             {
                 var before = vault.Checkpoint();
@@ -879,7 +879,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 vault.Restore(before);
                 return false;
             },
-            picked => picked);
+            picked => picked).ConfigureAwait(true);
         _report(unrecorded ? "The pick wasn't kept: keypaste couldn't record it in its audit log." : write.Outcome == WriteOutcome.Saved ? null : write.Problem("pick it again"));
         Reload();
     }
@@ -1011,7 +1011,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     internal partial int RenameFocusRequests { get; private set; }
 
-    internal RelayCommand ConfirmRenameCommand { get; }
+    internal AsyncRelayCommand ConfirmRenameCommand { get; }
 
     internal RelayCommand CancelRenameCommand { get; }
 
@@ -1071,7 +1071,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Rename stage… from the ⋯ menu: the stage in view.</summary>
     internal RelayCommand BeginRenameSelectedStageCommand { get; }
 
-    internal RelayCommand ConfirmRenameStageCommand { get; }
+    internal AsyncRelayCommand ConfirmRenameStageCommand { get; }
 
     internal RelayCommand CancelRenameStageCommand { get; }
 
@@ -1122,7 +1122,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmRenameStageCommand.NotifyCanExecuteChanged();
     }
 
-    private void ConfirmRenameStage()
+    private async Task ConfirmRenameStageAsync()
     {
         if (_stageRename is not { } rename)
         {
@@ -1130,7 +1130,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         string? stopped = null;
-        var write = _session.Write(vault => rename.TryApply(vault, out stopped), changed => changed);
+        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
 
         if (write.Outcome != WriteOutcome.Saved)
         {
@@ -1186,7 +1186,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand BeginDeleteCommand { get; }
 
-    internal RelayCommand ConfirmDeleteCommand { get; }
+    internal AsyncRelayCommand ConfirmDeleteCommand { get; }
 
     internal RelayCommand CancelDeleteCommand { get; }
 
@@ -1233,7 +1233,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmRenameCommand.NotifyCanExecuteChanged();
     }
 
-    private void ConfirmRename()
+    private async Task ConfirmRenameAsync()
     {
         if (_rename is not { } rename)
         {
@@ -1241,7 +1241,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         string? stopped = null;
-        var write = _session.Write(vault => rename.TryApply(vault, out stopped), changed => changed);
+        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
 
         if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
         {
@@ -1291,7 +1291,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _report(null);
     }
 
-    private void ConfirmDelete()
+    private async Task ConfirmDeleteAsync()
     {
         var deletion = _deletion;
         CancelDelete();
@@ -1299,7 +1299,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (deletion is not null && (deletion.ToTrash.Count > 0 || deletion.ToUntag.Count > 0))
         {
             string? stopped = null;
-            var write = _session.Write(vault => deletion.TryApply(vault, out stopped), changed => changed);
+            var write = await _session.WriteAsync(vault => deletion.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
 
             if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
             {
@@ -1441,7 +1441,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>
     /// Writes a new value over an existing variable on the entry holding it, keeping the old one in history.
     /// </summary>
-    private void ConfirmReplace()
+    private async Task ConfirmReplaceAsync()
     {
         if (Replacing is not { } row)
         {
@@ -1470,10 +1470,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         // Only a value the popover made, and nobody typed over, says which settings the variable's item last used.
         var usedRecipe = _replacementFromPopover && ReplacementValue.IsGenerated ? Generator.Recipe : null;
-        var write = _session.Write(
+        var project = Name;
+        var stage = SelectedProfile;
+        var write = await _session.WriteAsync(
             vault =>
             {
-                var plan = new EnvStore(vault).Set(Name, SelectedProfile, row.Key, value, row.Source.Entry);
+                var plan = new EnvStore(vault).Set(project, stage, row.Key, value, row.Source.Entry);
 
                 if (usedRecipe is { } recipe && plan.Refusal is null && plan.WritesAnything)
                 {
@@ -1482,7 +1484,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
                 return plan;
             },
-            plan => plan.Refusal is null && plan.WritesAnything);
+            plan => plan.Refusal is null && plan.WritesAnything).ConfigureAwait(true);
 
         if (write.Value?.Refusal is { } refusal)
         {
@@ -1515,16 +1517,18 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ReplacementValue.Clear();
     }
 
-    private void ConfirmRemove()
+    private async Task ConfirmRemoveAsync()
     {
         if (Removing is not { } row)
         {
             return;
         }
 
-        var write = _session.Write(
-            vault => new EnvStore(vault).Remove(Name, SelectedProfile, row.Key, row.Source.Entry),
-            removal => removal.Outcome is not (EnvRemoveOutcome.NothingMatched or EnvRemoveOutcome.Ambiguous or EnvRemoveOutcome.Refused));
+        var project = Name;
+        var stage = SelectedProfile;
+        var write = await _session.WriteAsync(
+            vault => new EnvStore(vault).Remove(project, stage, row.Key, row.Source.Entry),
+            removal => removal.Outcome is not (EnvRemoveOutcome.NothingMatched or EnvRemoveOutcome.Ambiguous or EnvRemoveOutcome.Refused)).ConfigureAwait(true);
 
         if (write.Value is { Outcome: EnvRemoveOutcome.NothingMatched })
         {
@@ -1719,7 +1723,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _report(null);
     }
 
-    private void ConfirmTagChange()
+    private async Task ConfirmTagChangeAsync()
     {
         if (PendingTagChange is not { } change)
         {
@@ -1728,9 +1732,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var entry = ApprovalPrompt.Shown(change.Entry);
         var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
-        var write = _session.Write(
+        var write = await _session.WriteAsync(
             vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags),
-            changed => changed);
+            changed => changed).ConfigureAwait(true);
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {

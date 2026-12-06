@@ -82,15 +82,15 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         BeginAddOfKindCommand = new RelayCommand<ItemTemplate>(BeginAddOfKind, _ => !IsAdding);
         ChooseTemplateCommand = new RelayCommand(ChooseTemplate, () => !IsAdding);
-        DeleteCommand = new RelayCommand(
-            DeleteOrAsk,
+        DeleteCommand = new AsyncRelayCommand(
+            DeleteOrAskAsync,
             () => Selected is not null && !IsConfirmingDelete);
-        ConfirmDeleteCommand = new RelayCommand(Delete, () => IsConfirmingDelete);
+        ConfirmDeleteCommand = new AsyncRelayCommand(DeleteAsync, () => IsConfirmingDelete);
         CancelDeleteCommand = new RelayCommand(
             () => IsConfirmingDelete = false,
             () => IsConfirmingDelete);
 
-        DuplicateCommand = new RelayCommand(Duplicate, () => Selected is not null);
+        DuplicateCommand = new AsyncRelayCommand(DuplicateAsync, () => Selected is not null);
 
         Reload();
 
@@ -622,7 +622,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Copies the selected item beside it, under a new title, and selects the copy.</summary>
-    internal RelayCommand DuplicateCommand { get; }
+    internal AsyncRelayCommand DuplicateCommand { get; }
 
     /// <summary>Shows a toast, such as the vault a new item was saved in.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }
@@ -649,10 +649,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal Func<IReadOnlyList<SaveInChoice>>? SaveInPlaces { get; init; }
 
     /// <summary>Asks for confirmation. It does not delete.</summary>
-    internal RelayCommand DeleteCommand { get; }
+    internal AsyncRelayCommand DeleteCommand { get; }
 
     /// <summary>Deletes, having been confirmed.</summary>
-    internal RelayCommand ConfirmDeleteCommand { get; }
+    internal AsyncRelayCommand ConfirmDeleteCommand { get; }
 
     internal RelayCommand CancelDeleteCommand { get; }
 
@@ -1242,11 +1242,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         handBack?.Invoke();
     }
 
-    private void DeleteOrAsk()
+    private async Task DeleteOrAskAsync()
     {
         if (Selected is { } row && SessionOf(row).Read(vault => vault.RecyclesDeletedEntries, false))
         {
-            Delete();
+            await DeleteAsync().ConfigureAwait(true);
         }
         else
         {
@@ -1254,7 +1254,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    private void Delete()
+    private async Task DeleteAsync()
     {
         Offer(null, null);
 
@@ -1264,9 +1264,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var session = SessionOf(row);
-        var write = session.Write(
+        var write = await session.WriteAsync(
             vault => (Outcome: vault.RemoveEntry(row.Name, out var id), Recycled: id),
-            removal => removal.Outcome != DeletionOutcome.NothingMatched);
+            removal => removal.Outcome != DeletionOutcome.NothingMatched).ConfigureAwait(true);
 
         if (write.Problem("delete this again") is { } problem)
         {
@@ -1308,14 +1308,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Reverses the last delete, rename or duplicate through its inverse write.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
-    private void Undo()
+    private async Task UndoAsync()
     {
         if (_undo is not { } last)
         {
             return;
         }
 
-        var write = (last.Vault ?? _session).Write(last.Reverse, reversed => reversed);
+        var write = await (last.Vault ?? _session).WriteAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {
@@ -1365,7 +1365,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// query its new title no longer answers. A project takes one item for each variable, so the
     /// copy is in no project until somebody tags it, and the note says so.
     /// </remarks>
-    private void Duplicate()
+    private async Task DuplicateAsync()
     {
         if (Selected is not { } row)
         {
@@ -1375,9 +1375,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         CloseOtherForms();
 
         var session = SessionOf(row);
-        var write = session.Write(
+        var write = await session.WriteAsync(
             vault => (Outcome: vault.CloneEntry(row.Name, out var copy, out var dropped), Copy: copy, Dropped: dropped),
-            result => result.Outcome == OrganizeOutcome.Copied);
+            result => result.Outcome == OrganizeOutcome.Copied).ConfigureAwait(true);
 
         if (write.Problem("duplicate it again") is { } problem)
         {

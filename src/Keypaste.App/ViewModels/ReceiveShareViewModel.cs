@@ -180,9 +180,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             then?.Invoke();
         });
         CancelLeaveCommand = new RelayCommand(CancelLeave);
-        AddToVaultCommand = new RelayCommand(AddToVault, () => IsOpened && SaveIn is not null && Title.Trim().Length > 0);
+        AddToVaultCommand = new AsyncRelayCommand(AddToVaultAsync, () => IsOpened && SaveIn is not null && Title.Trim().Length > 0);
         BeginAddToItemCommand = new RelayCommand(BeginAddToItem, () => IsOpened && SaveIn is not null);
-        AddToItemCommand = new RelayCommand(AddToItem, () => IsAddingToItem && TargetItem is not null && TargetField is not null);
+        AddToItemCommand = new AsyncRelayCommand(AddToItemAsync, () => IsAddingToItem && TargetItem is not null && TargetField is not null);
         CancelAddToItemCommand = new RelayCommand(() => IsAddingToItem = false);
         AsksLink = address is null;
         Status = AsksLink ? Resources.Strings.ShareLinkPasteHint : Resources.Strings.CheckingTheLink;
@@ -438,13 +438,13 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     internal RelayCommand CancelLeaveCommand { get; }
 
     /// <summary>Adds the share as a new item.</summary>
-    internal RelayCommand AddToVaultCommand { get; }
+    internal AsyncRelayCommand AddToVaultCommand { get; }
 
     /// <summary>Shows the form that adds one field to an item.</summary>
     internal RelayCommand BeginAddToItemCommand { get; }
 
     /// <summary>Adds the chosen field to the chosen item.</summary>
-    internal RelayCommand AddToItemCommand { get; }
+    internal AsyncRelayCommand AddToItemCommand { get; }
 
     /// <summary>Hides that form.</summary>
     internal RelayCommand CancelAddToItemCommand { get; }
@@ -764,7 +764,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         IsOpened = true;
     }
 
-    private void AddToVault()
+    private async Task AddToVaultAsync()
     {
         if (_payload is not { } payload || SaveIn is not { } place)
         {
@@ -773,7 +773,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
         var title = Title.Trim();
         var sharedBy = _sharedBy;
-        var write = place.Session.Write(vault => ShareReceipt.AddItem(vault, payload, title, sharedBy), _ => true);
+        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddItem(vault, payload, title, sharedBy), _ => true).ConfigureAwait(true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;
@@ -785,7 +785,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _kept.UnionWith(Fields.Select(field => field.Name));
         _done(
             UseText.ShareAddedItem(EntryNameSanitizer.Sanitize(made.Title).Text, place.Vault, skipped.Count),
-            new ToastAction(Resources.Strings.Undo, () => place.Session.Write(vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched, removed => removed)));
+            new ToastAction(Resources.Strings.Undo, () => _ = place.Session.WriteAsync(vault => vault.RemoveEntry(made) != DeletionOutcome.NothingMatched, removed => removed)));
         _close();
     }
 
@@ -795,7 +795,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         IsAddingToItem = true;
     }
 
-    private void AddToItem()
+    private async Task AddToItemAsync()
     {
         if (TargetField?.Field is not { } field || Target() is not { } item || SaveIn is not { } place)
         {
@@ -803,7 +803,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         var label = TargetField.Spoken;
-        var write = place.Session.Write(vault => ShareReceipt.AddToField(vault, item, field), written => written);
+        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddToField(vault, item, field), written => written).ConfigureAwait(true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;
@@ -821,7 +821,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         Error = null;
         _done(
             UseText.ShareAddedField(label, EntryNameSanitizer.Sanitize(item.Title).Text),
-            new ToastAction(Resources.Strings.Undo, () => place.Session.Write(vault => vault.RestoreRevision(item, 0), restored => restored)));
+            new ToastAction(Resources.Strings.Undo, () => _ = place.Session.WriteAsync(vault => vault.RestoreRevision(item, 0), restored => restored)));
 
         // The sheet stays while a field it shows has gone nowhere yet, so adding one does not lose the others.
         if (Fields.All(shown => _kept.Contains(shown.Name)))

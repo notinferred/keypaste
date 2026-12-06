@@ -494,7 +494,7 @@ public sealed class SortAndSizeTablesTests
         foreach (var title in new[] { "zeta", "Alpha" })
         {
             entries.Selected = entries.Rows.First(row => row.Title == title);
-            entries.DeleteCommand.Execute(null);
+            entries.DeleteCommand.Press();
         }
 
         var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);

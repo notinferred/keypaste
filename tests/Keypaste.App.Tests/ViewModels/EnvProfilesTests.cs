@@ -81,14 +81,14 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("2 items hold it with different values; pick the one dev uses", row.PickNote);
         Assert.Equal("Payments · supplied by claude-code; a model has seen it", row.Holders.Single(holder => holder.Title == "Payments").Shown);
         Assert.All(row.Holders.Where(holder => holder.Title != "Payments"), holder => Assert.Equal(holder.Title, holder.Shown));
-        row.Holders.Single(holder => holder.Title == "Payments").Pick.Execute(null);
+        row.Holders.Single(holder => holder.Title == "Payments").Pick.Press();
 
         var picked = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
         Assert.True(picked.Selected.Picked);
         Assert.Equal("You picked Payments of 2 items holding it", picked.PickNote);
         Assert.Equal(EnvCellState.Set, picked.Selected.State);
 
-        picked.Holders.Single(holder => holder.Title != "Payments").Pick.Execute(null);
+        picked.Holders.Single(holder => holder.Title != "Payments").Pick.Press();
         Assert.StartsWith("You picked ", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").PickNote, StringComparison.Ordinal);
         Assert.Single(ProjectRecords.Find(_session.Unlocked!, "acme-api")!.Picks);
 
@@ -218,7 +218,7 @@ public sealed class EnvProfilesTests : IDisposable
 
         EnvPasting.Fill(project, "url=value");
         Assert.Equal("URL", project.Paste.NewName);
-        project.Paste.SaveNewCommand.Execute(null);
+        project.Paste.SaveNewCommand.Press();
         Assert.Equal("'URL' is named like one of an item's standard fields, which no project releases as a variable.", project.Paste.NewProblem);
         Assert.False(project.Paste.IsPreviewing);
         Assert.Equal("URL", project.Paste.NewName);

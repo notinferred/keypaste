@@ -20,7 +20,7 @@ internal sealed partial class LostTagRow : ObservableObject, IRecommendationRow
 
         OpenCommand = new RelayCommand(() => owner.Open(this));
         RestoreCommand = new RelayCommand(() => owner.AskRestore(this));
-        ConfirmRestoreCommand = new RelayCommand(() => owner.Restore(this));
+        ConfirmRestoreCommand = new AsyncRelayCommand(() => owner.RestoreAsync(this));
         CancelRestoreCommand = new RelayCommand(() => Confirmation = []);
         DismissCommand = new RelayCommand(() => owner.Dismiss(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
@@ -61,11 +61,11 @@ internal sealed partial class LostTagRow : ObservableObject, IRecommendationRow
 
     internal RelayCommand RestoreCommand { get; }
 
-    internal RelayCommand ConfirmRestoreCommand { get; }
+    internal AsyncRelayCommand ConfirmRestoreCommand { get; }
 
     internal RelayCommand CancelRestoreCommand { get; }
 
-    public RelayCommand DismissCommand { get; }
+    public IRelayCommand DismissCommand { get; }
 
     public RelayCommand ReviewAgainCommand { get; }
 }

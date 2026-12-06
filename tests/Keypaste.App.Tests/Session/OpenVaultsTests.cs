@@ -585,8 +585,12 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal("acme", items.ItemVaultTitle);
         Assert.NotNull(items.Detail);
 
-        items.DeleteCommand.Execute(null);
-        items.ConfirmDeleteCommand.Execute(null);
+        items.DeleteCommand.Press();
+
+        if (items.IsConfirmingDelete)
+        {
+            items.ConfirmDeleteCommand.Press();
+        }
 
         Assert.Null(_acme.Session.Unlocked!.Find(new EntryName(string.Empty, "example")));
         Assert.NotNull(_personal.Session.Unlocked!.Find(new EntryName(string.Empty, "example")));
