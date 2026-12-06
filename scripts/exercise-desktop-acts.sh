@@ -13,8 +13,9 @@
 # once, so the first run offers it from KeePassXC's recent databases.
 #
 # The acts, in order, and the acts each needs:
-#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, no
-#                  agreement or crash-report answer in app.toml, and Diagnostics saying crash reports are off
+#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, its
+#                  tour skipped, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
+#                  reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
@@ -1096,6 +1097,8 @@ act_first_run() {
   attempt unlock drive key-wait Return "$ENTRY_FIELD" 120 || return 1
   fact unlock_ms "$(step_detail "$OUT" first-run unlock | sed -n 's/.* \([0-9][0-9]*\) ms after .*/\1/p')"
   attempt unlocked drive find id:LockButton || return 1
+  # A vault keypaste hasn't opened on this computer shows the tour once, over the window; Skip tour ends it.
+  attempt tour-skip drive invoke id:SkipTour || return 1
   fact chosen_vault "$(chosen_vault)"
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   fact terms_agreed "$(sed -n 's/^terms = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"

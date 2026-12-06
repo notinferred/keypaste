@@ -1,0 +1,133 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.App.Navigation;
+using Keypaste.App.Resources;
+using Keypaste.App.Tests.Rendering;
+using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
+using Xunit;
+
+namespace Keypaste.App.Tests.Views;
+
+/// <summary>The tour as drawn: an ordinary modal dialog that takes the keyboard and keeps it, is named for a screen reader by its step and title, and shows whole in the smallest window and at the largest zoom.</summary>
+[Trait("Level", "UI")]
+public sealed class TourViewTests
+{
+    private static readonly string[] _buttons = ["SkipTour", "TourBack", "TourNext"];
+
+    [Fact]
+    public Task The_tour_takes_the_keyboard_on_Next_keeps_it_inside_and_pages_and_skips_by_keys() => HeadlessSession.On(() =>
+    {
+        using var shell = Touring("keypaste-tour-keys-");
+
+        Assert.Equal("TourNext", Focused(shell)?.Name);
+        Press(shell, PhysicalKey.Enter);
+        Assert.Equal(1, shell.Shell.Tour!.Index);
+
+        List<string> visited = [];
+        for (var press = 0; press < 6; press++)
+        {
+            Press(shell, PhysicalKey.Tab);
+            visited.Add(Focused(shell)?.Name ?? "nothing");
+        }
+
+        Assert.True(visited.All(name => _buttons.Contains(name)), $"Tab left the tour: {string.Join(", ", visited)}");
+        Assert.Equal(_buttons.ToHashSet(), visited.ToHashSet());
+
+        shell.Named<Button>("TourBack").Focus(NavigationMethod.Tab);
+        Press(shell, PhysicalKey.Space);
+        Assert.Equal(0, shell.Shell.Tour!.Index);
+        Assert.False(shell.Named<Button>("TourBack").IsEffectivelyVisible, "the first card offers Back");
+
+        Press(shell, PhysicalKey.Escape);
+        Assert.False(shell.Shell.HasTour, "Escape left the tour up");
+        Assert.Equal(Strings.TourSkipped, Assert.Single(shell.Shell.Toasts.Shown).Message);
+    });
+
+    [Fact]
+    public Task The_menus_are_off_while_the_tour_is_up_and_Done_ends_it_from_the_last_card() => HeadlessSession.On(() =>
+    {
+        using var shell = Touring("keypaste-tour-done-");
+        var help = shell.Commands.Menus.SelectMany(menu => menu.Entries).OfType<AppCommand>().Single(command => command.Header == Strings.TakeTheTour);
+
+        Assert.False(help.CanRun(), "Help › Take the tour could run under the tour");
+
+        for (var card = 1; card < TourViewModel.Cards.Count; card++)
+        {
+            Press(shell, PhysicalKey.Enter);
+        }
+
+        Assert.Equal(Strings.Done, shell.Named<Button>("TourNext").Content);
+        Press(shell, PhysicalKey.Enter);
+
+        Assert.False(shell.Shell.HasTour, "Done left the tour up");
+        Assert.Equal(Strings.TourDone, Assert.Single(shell.Shell.Toasts.Shown).Message);
+        Assert.True(help.CanRun());
+    });
+
+    [Fact]
+    public Task A_screen_reader_hears_each_cards_step_and_title_and_nothing_of_its_picture() => HeadlessSession.On(() =>
+    {
+        using var shell = Touring("keypaste-tour-heard-");
+        var dialog = shell.Named<Border>("TourDialog");
+
+        Assert.Equal($"1 of 4, {Strings.TourItemTitle}", AutomationProperties.GetName(dialog));
+        Press(shell, PhysicalKey.Enter);
+        Assert.Equal($"2 of 4, {Strings.TourProjectTitle}", AutomationProperties.GetName(dialog));
+
+        var drawn = shell.Named<Border>("TourPicture").GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(drawn);
+        Assert.All(drawn, control => Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(control)));
+        Assert.DoesNotContain(drawn, control => control.Focusable);
+        Assert.True(shell.Named<Border>("TourExample").IsEffectivelyVisible, "the picture is not marked as an example");
+    });
+
+    [Theory]
+    [InlineData(720, 520, 100)]
+    [InlineData(1440, 1040, 200)]
+    public Task The_card_shows_whole_in_the_smallest_window_at_each_zoom(int width, int height, int percent) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+        using var shell = Touring("keypaste-tour-fits-");
+        shell.Window.Width = width;
+        shell.Window.Height = height;
+
+        for (var card = 0; card < TourViewModel.Cards.Count; card++)
+        {
+            shell.Frame();
+            var dialog = shell.Named<Border>("TourDialog");
+            var drawn = new Rect(dialog.Bounds.Size).TransformToAABB(dialog.TransformToVisual(shell.Window)!.Value);
+
+            Assert.True(
+                new Rect(0, 0, width, height).Contains(drawn),
+                $"card {card + 1} draws at {drawn} in a {width}×{height} window at {percent}%");
+
+            if (card < TourViewModel.Cards.Count - 1)
+            {
+                shell.Shell.Tour!.NextCommand.Execute(null);
+            }
+        }
+    });
+
+    private static RenderedShell Touring(string prefix)
+    {
+        var shell = new RenderedShell(prefix);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.ShowTour();
+        RenderedShell.Drain();
+        return shell;
+    }
+
+    private static Control? Focused(RenderedShell shell) => shell.Window.FocusManager?.GetFocusedElement() as Control;
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        RenderedShell.Drain();
+    }
+}

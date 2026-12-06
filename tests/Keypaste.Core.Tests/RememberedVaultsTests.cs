@@ -37,6 +37,22 @@ public sealed class RememberedVaultsTests : IDisposable
         Assert.True(File.Exists(removed));
     }
 
+    /// <summary>The desktop's tour shows after a vault is first opened here, so a vault on either list counts as opened before.</summary>
+    [Fact]
+    public void A_vault_on_the_recent_list_or_in_the_account_is_known_and_any_other_is_not()
+    {
+        var recent = Existing("recent.kdbx");
+        var held = Existing("held.kdbx");
+        var unknown = Existing("unknown.kdbx");
+        Remember(recent);
+        Assert.True(LocalAccount.Hold(_home, held));
+        ChosenVault.Choose(_home, unknown, onlyIfNone: false);
+
+        Assert.True(RememberedVaults.Knows(_home, recent));
+        Assert.True(RememberedVaults.Knows(_home, held));
+        Assert.False(RememberedVaults.Knows(_home, unknown), "a vault only chosen for the CLI was never opened in the app");
+    }
+
     [Fact]
     public void Forgetting_another_vault_leaves_the_chosen_one_and_forgetting_the_last_chooses_none()
     {

@@ -17,7 +17,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 |---|---|
 | `audit.jsonl` | The [audit log](audit-log.md): one line per call, never a value. |
 | `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. |
-| `app.toml` | App settings, your answer on crash reports, and the date of the terms of use you agreed to, shared by the app and the CLI. |
+| `app.toml` | App settings, your answer on crash reports, the date of the terms of use you agreed to and whether the app's tour was seen, shared by the app and the CLI. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `browser-hosts.toml.lock` | Empty. Held while the app, Settings or `keypaste browser` changes the browsers, so none writes over another's change. |

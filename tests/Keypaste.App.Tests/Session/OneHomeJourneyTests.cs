@@ -51,6 +51,9 @@ public sealed class OneHomeJourneyTests
             var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
             Record(vault);
 
+            // A person who has seen the tour, whose dialog would cover the places this journey goes to.
+            new DesktopPreferences(home).KeepTourSeen();
+
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy };

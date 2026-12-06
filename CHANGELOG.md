@@ -26,6 +26,8 @@ A save no longer freezes the window. Every save the window makes now runs while 
 
 Every notice shows in one place, at the foot of the window over the content, and the content ends above it, so a notice no longer pushes the screen down and a toast no longer covers a list's first rows or its heading. A notice keeps its actions, such as Restore, Reload and Dismiss, and screen readers still announce it.
 
+The first time you create a vault, or open one keypaste hasn't opened on this computer, the app shows a short tour: four cards, on an item, a project, connecting an AI tool and locking, each with an example of the screen it lives on. Skip tour or Escape ends it on any card, and Back and Next page through it. It shows once per computer, kept in `app.toml` rather than in the vault, never after an unlock of a vault opened here before, and again only from Help › Take the tour.
+
 A moved item leaves a list that no longer holds it at once, and a toast says where it went, such as "Moved to Work.", with Show, which opens that folder with the item, and Undo. The item no longer stays in the list it left.
 
 The Delete key, or `Cmd+Backspace` on a Mac, with the keyboard on a field's row asks to remove that field rather than the whole item, and while an item is being edited it deletes nothing but text.

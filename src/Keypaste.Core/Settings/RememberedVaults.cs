@@ -9,6 +9,18 @@ namespace Keypaste.Core.Settings;
 /// </summary>
 public static class RememberedVaults
 {
+    /// <summary>Whether the desktop app has opened the vault on this computer before: the recent list or the local account names it.</summary>
+    /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null.</param>
+    /// <param name="vaultPath">The vault.</param>
+    /// <exception cref="ArgumentException"><paramref name="vaultPath"/> is null or empty.</exception>
+    public static bool Knows(string? home, string vaultPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(vaultPath);
+
+        return RecentVaults.Load(KeypasteHome.RecentPath(home)).Any(vault => ChosenVault.Same(vault.Path, vaultPath))
+            || LocalAccount.Vaults(home).Any(held => ChosenVault.Same(held, vaultPath));
+    }
+
     /// <summary>
     /// Forgets a vault everywhere it is listed. When it was the chosen vault, the most recently opened vault still there is
     /// chosen instead, then one the account holds, else none.

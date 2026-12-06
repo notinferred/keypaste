@@ -108,6 +108,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <summary>Raised on the opening thread when any open vault opens, after a locked place that named its file has given way.</summary>
     internal event EventHandler? Opened;
 
+    /// <summary>Raised on the opening thread after <see cref="Opened"/> when the vault was created, or had never been opened on this computer.</summary>
+    internal event EventHandler? OpenedFirstHere;
+
     /// <summary>Raised on the thread that changed them when a place is added, learns its file or is closed.</summary>
     internal event EventHandler? PlacesChanged;
 
@@ -495,8 +498,15 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             Close(vault);
         }
 
+        // Asked before the account holds it, since holding it is what makes it known.
+        var firstHere = !RememberedVaults.Knows(session.Home, path);
         LocalAccount.Hold(session.Home, path);
         Opened?.Invoke(sender, e);
+
+        if (firstHere)
+        {
+            OpenedFirstHere?.Invoke(sender, e);
+        }
     }
 
     private void OnPreferencesChanged(object? sender, EventArgs e)

@@ -320,6 +320,28 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
     }
 
+    /// <summary>The tour is unseen until a 1 says so, kept beside what its section holds, and written only once seen.</summary>
+    [Fact]
+    public void The_tour_is_unseen_until_a_1_says_it_was_shown_and_is_written_only_once_seen()
+    {
+        Assert.False(AppSettings.Load(SettingsFile).TourSeen);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+        Assert.DoesNotContain("[[tour]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+
+        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[tour]]\nseen = 1\nnote = \"kept\"\n");
+        Assert.True(AppSettings.Load(SettingsFile).TourSeen);
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Theme = AppTheme.Light }));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.True(AppSettings.Load(SettingsFile).TourSeen, text);
+        Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
+        Assert.Single(text.Split('\n'), line => line == "[[tour]]");
+
+        File.Delete(SettingsFile);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { TourSeen = true }));
+        Assert.True(AppSettings.Load(SettingsFile).TourSeen, File.ReadAllText(SettingsFile));
+    }
+
     /// <summary>The search shortcut is kept as the app writes it, in a section of its own; with nothing chosen the file has no section, and the app's default holds.</summary>
     [Fact]
     public void The_search_shortcut_round_trips_as_text_beside_what_its_section_holds_and_is_absent_until_chosen()
