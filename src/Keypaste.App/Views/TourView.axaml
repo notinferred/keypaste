@@ -63,23 +63,23 @@
             <Border Classes="tour-sample" Width="280" IsVisible="{Binding ShowsItems}">
               <StackPanel>
                 <Grid ColumnDefinitions="Auto,*" Height="48" Background="{DynamicResource KpAccentTint}">
-                  <ctl:Monogram Title="github" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
+                  <ctl:Monogram Title="{x:Static vm:TourExample.Login}" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Classes="row-title" Text="github" />
-                    <TextBlock Classes="caption" Text="you@example.com" />
+                    <TextBlock Classes="row-title" Text="{x:Static vm:TourExample.Login}" />
+                    <TextBlock Classes="caption" Text="{x:Static vm:TourExample.Username}" />
                   </StackPanel>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" Height="48">
-                  <ctl:Monogram Title="mail" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
+                  <ctl:Monogram Title="{x:Static vm:TourExample.Mail}" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Classes="row-title" Text="mail" />
-                    <TextBlock Classes="caption" Text="you@example.com" />
+                    <TextBlock Classes="row-title" Text="{x:Static vm:TourExample.Mail}" />
+                    <TextBlock Classes="caption" Text="{x:Static vm:TourExample.Username}" />
                   </StackPanel>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" Height="48">
-                  <ctl:Monogram Title="home wifi" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
+                  <ctl:Monogram Title="{x:Static vm:TourExample.Wifi}" Size="30" Margin="12,0,10,0" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Classes="row-title" Text="home wifi" />
+                    <TextBlock Classes="row-title" Text="{x:Static vm:TourExample.Wifi}" />
                     <TextBlock Classes="caption" Text="{x:Static res:Strings.Password}" />
                   </StackPanel>
                 </Grid>
@@ -89,21 +89,21 @@
             <!-- A project: its stages, staging chosen, and two of its variables, their values masked. -->
             <Border Classes="tour-sample" Width="300" Padding="14,12" IsVisible="{Binding ShowsProject}">
               <StackPanel Spacing="10">
-                <TextBlock Classes="row-title" Text="example-app" />
+                <TextBlock Classes="row-title" Text="{x:Static vm:TourExample.Project}" />
                 <Border Classes="segmented">
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock Classes="label secondary" Text="dev" Margin="12,4" />
+                    <TextBlock Classes="label secondary" Text="{x:Static vm:TourExample.Dev}" Margin="12,4" />
                     <Border Background="{DynamicResource KpBgCard}" CornerRadius="12" BoxShadow="{StaticResource KpShadowControl}">
-                      <TextBlock Classes="label" Text="staging" Margin="12,4" />
+                      <TextBlock Classes="label" Text="{x:Static vm:TourExample.Staging}" Margin="12,4" />
                     </Border>
-                    <TextBlock Classes="label secondary" Text="prod" Margin="12,4" />
+                    <TextBlock Classes="label secondary" Text="{x:Static vm:TourExample.Prod}" Margin="12,4" />
                   </StackPanel>
                 </Border>
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                  <TextBlock Classes="mono" Text="DATABASE_URL" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="secondary size-14" Text="••••••••" />
-                  <TextBlock Grid.Row="1" Classes="mono" Text="STRIPE_KEY" VerticalAlignment="Center" Margin="0,6,0,0" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="secondary size-14" Text="••••••••" Margin="0,6,0,0" />
+                  <TextBlock Classes="mono" Text="{x:Static vm:TourExample.DatabaseUrl}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="secondary size-14" Text="{x:Static vm:TourExample.Mask}" />
+                  <TextBlock Grid.Row="1" Classes="mono" Text="{x:Static vm:TourExample.StripeKey}" VerticalAlignment="Center" Margin="0,6,0,0" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="secondary size-14" Text="{x:Static vm:TourExample.Mask}" Margin="0,6,0,0" />
                 </Grid>
               </StackPanel>
             </Border>
@@ -112,14 +112,14 @@
             <Border Classes="tour-sample" Width="300" Padding="16,14" IsVisible="{Binding ShowsPrompt}">
               <StackPanel Spacing="8">
                 <ctl:BrandWordmark Height="11" HorizontalAlignment="Left" />
-                <TextBlock Classes="row-title" TextWrapping="Wrap" Text="claude-code wants to use STRIPE_KEY" />
-                <TextBlock Classes="caption" Text="example-app · staging" />
+                <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static vm:TourExample.Request}" />
+                <TextBlock Classes="caption" Text="{x:Static vm:TourExample.Where}" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
                   <Border Classes="tour-pill" BorderBrush="{DynamicResource KpBorderDefault}" BorderThickness="1">
-                    <TextBlock Classes="primary size-12" FontWeight="SemiBold" Text="Deny" />
+                    <TextBlock Classes="primary size-12" FontWeight="SemiBold" Text="{x:Static vm:TourExample.Deny}" />
                   </Border>
                   <Border Classes="tour-pill" Background="{DynamicResource KpAccent}">
-                    <TextBlock Classes="size-12" Foreground="{DynamicResource KpOnAccent}" FontWeight="SemiBold" Text="Allow once" />
+                    <TextBlock Classes="size-12" Foreground="{DynamicResource KpOnAccent}" FontWeight="SemiBold" Text="{x:Static vm:TourExample.AllowOnce}" />
                   </Border>
                 </StackPanel>
               </StackPanel>
@@ -128,11 +128,11 @@
             <!-- The unlock screen: the vault's tile, title and file, its password masked, and Unlock. -->
             <Border Classes="tour-sample" Width="240" Padding="20,14" IsVisible="{Binding ShowsUnlock}">
               <StackPanel Spacing="6" HorizontalAlignment="Stretch">
-                <ctl:Monogram Title="example" Size="32" HorizontalAlignment="Center" />
-                <TextBlock Classes="row-title" Text="example" HorizontalAlignment="Center" />
-                <TextBlock Classes="caption" Text="example.kdbx" HorizontalAlignment="Center" />
+                <ctl:Monogram Title="{x:Static vm:TourExample.Vault}" Size="32" HorizontalAlignment="Center" />
+                <TextBlock Classes="row-title" Text="{x:Static vm:TourExample.Vault}" HorizontalAlignment="Center" />
+                <TextBlock Classes="caption" Text="{x:Static vm:TourExample.VaultFile}" HorizontalAlignment="Center" />
                 <Border Classes="field" MinHeight="28" Margin="0,4,0,0">
-                  <TextBlock Classes="primary size-14" Text="••••••••" VerticalAlignment="Center" />
+                  <TextBlock Classes="primary size-14" Text="{x:Static vm:TourExample.Mask}" VerticalAlignment="Center" />
                 </Border>
                 <Border Classes="tour-pill" Background="{DynamicResource KpAccent}">
                   <TextBlock Classes="size-12" Foreground="{DynamicResource KpOnAccent}" FontWeight="SemiBold" Text="{x:Static res:Strings.Unlock}" HorizontalAlignment="Center" />

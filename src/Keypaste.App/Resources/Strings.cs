@@ -1012,13 +1012,11 @@ public static class Strings
     public static string TourDone => Manager.GetString("TourDone", CultureInfo.CurrentUICulture)!;
     public static string TourItemText => Manager.GetString("TourItemText", CultureInfo.CurrentUICulture)!;
     public static string TourItemTitle => Manager.GetString("TourItemTitle", CultureInfo.CurrentUICulture)!;
-    public static string TourLockHintValue => Manager.GetString("TourLockHintValue", CultureInfo.CurrentUICulture)!;
     public static string TourLockText => Manager.GetString("TourLockText", CultureInfo.CurrentUICulture)!;
     public static string TourLockTitle => Manager.GetString("TourLockTitle", CultureInfo.CurrentUICulture)!;
     public static string TourProjectText => Manager.GetString("TourProjectText", CultureInfo.CurrentUICulture)!;
     public static string TourProjectTitle => Manager.GetString("TourProjectTitle", CultureInfo.CurrentUICulture)!;
     public static string TourSkipped => Manager.GetString("TourSkipped", CultureInfo.CurrentUICulture)!;
-    public static string TourStepOfValue => Manager.GetString("TourStepOfValue", CultureInfo.CurrentUICulture)!;
     public static string Trash => Manager.GetString("Trash", CultureInfo.CurrentUICulture)!;
     public static string TrashIsEmpty => Manager.GetString("TrashIsEmpty", CultureInfo.CurrentUICulture)!;
     public static string TrustedSignInFrames => Manager.GetString("TrustedSignInFrames", CultureInfo.CurrentUICulture)!;

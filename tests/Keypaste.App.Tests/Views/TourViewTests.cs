@@ -70,6 +70,23 @@ public sealed class TourViewTests
     });
 
     [Fact]
+    public Task A_dialog_already_up_keeps_the_window_and_the_tour_follows_once_it_closes() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tour-waits-", vault => vault.CreateGroup(string.Empty, "Work", out _));
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.DeleteFolder(shell.Shell.SidebarRows.OfType<FolderRow>().Single());
+        RenderedShell.Drain();
+
+        shell.Shell.ShowTour();
+        Assert.False(shell.Shell.HasTour, "the tour covered a dialog that was up first");
+
+        shell.Tap(shell.Named<Button>("CancelFolder"));
+
+        Assert.True(shell.Shell.HasTour, "the tour did not follow once the dialog closed");
+        Assert.Equal("TourNext", Focused(shell)?.Name);
+    });
+
+    [Fact]
     public Task A_screen_reader_hears_each_cards_step_and_title_and_nothing_of_its_picture() => HeadlessSession.On(() =>
     {
         using var shell = Touring("keypaste-tour-heard-");

@@ -47,7 +47,7 @@ internal sealed partial class TourViewModel : ObservableObject
         new(Strings.TourItemTitle, Strings.TourItemText, null, TourPicture.Items),
         new(Strings.TourProjectTitle, Strings.TourProjectText, null, TourPicture.Project),
         new(Strings.TourAgentTitle, Strings.TourAgentText, Strings.TourAgentHint, TourPicture.Prompt),
-        new(Strings.TourLockTitle, Strings.TourLockText, string.Format(CultureInfo.CurrentCulture, Strings.TourLockHintValue, ShortcutText.Chord("L")), TourPicture.Unlock),
+        new(Strings.TourLockTitle, Strings.TourLockText, ShortcutText.LockHint, TourPicture.Unlock),
     ];
 
     [ObservableProperty]
@@ -61,7 +61,7 @@ internal sealed partial class TourViewModel : ObservableObject
     internal bool HasHint => Card.Hint is not null;
 
     /// <summary>Where the card is in the tour, such as "1 of 4".</summary>
-    internal string Step => string.Format(CultureInfo.CurrentCulture, Strings.TourStepOfValue, Index + 1, Cards.Count);
+    internal string Step => string.Create(CultureInfo.CurrentCulture, $"{Index + 1} of {Cards.Count}");
 
     /// <summary>What a screen reader says of the card as it comes into view: its step, then its title.</summary>
     internal string Heard => $"{Step}, {Card.Title}";
