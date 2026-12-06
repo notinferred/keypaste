@@ -9,12 +9,20 @@ public static class SaveRequestRules
     /// <summary>The field that names an item's password.</summary>
     public const string Password = "password";
 
+    /// <summary>The longest value an agent may supply, room for a PEM key or a long token.</summary>
+    public const int MaximumSuppliedLength = 16384;
+
     /// <summary>Why a request names no place a value can be saved, or null.</summary>
     /// <param name="request">The request.</param>
     /// <returns>The argument and the rule it breaks, or null.</returns>
     public static CredentialRequestProblem? Check(SaveRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Value is { } value && (value.Length is 0 or > MaximumSuppliedLength || value.Contains('\0', StringComparison.Ordinal)))
+        {
+            return new CredentialRequestProblem("value", $"is the value to save, 1 to {MaximumSuppliedLength} characters with no NUL");
+        }
 
         var item = request.Item.Length > 0 || request.Field.Length > 0;
         var project = request.Project.Length > 0 || request.Environment.Length > 0 || request.Key.Length > 0;

@@ -504,6 +504,9 @@ public static class Strings
     public static string LessThanAMinute => Manager.GetString("LessThanAMinute", CultureInfo.CurrentUICulture)!;
     public static string LetAgentsRunCommands => Manager.GetString("LetAgentsRunCommands", CultureInfo.CurrentUICulture)!;
     public static string LetItAskAgain => Manager.GetString("LetItAskAgain", CultureInfo.CurrentUICulture)!;
+    public static string SuppliedByAnAgent => Manager.GetString("SuppliedByAnAgent", CultureInfo.CurrentUICulture)!;
+    public static string PickedForStage => Manager.GetString("PickedForStage", CultureInfo.CurrentUICulture)!;
+    public static string WhereItIsSaved => Manager.GetString("WhereItIsSaved", CultureInfo.CurrentUICulture)!;
     public static string LineValue => Manager.GetString("LineValue", CultureInfo.CurrentUICulture)!;
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
     public static string LinkItInSettings => Manager.GetString("LinkItInSettings", CultureInfo.CurrentUICulture)!;

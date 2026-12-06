@@ -393,6 +393,21 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             out _);
     }
 
+    /// <summary>Records in the home's audit log the person's pick, in Projects, of the item that answers for a clashing variable; never a value.</summary>
+    /// <param name="clash">The clash.</param>
+    /// <param name="holder">The index of the holder picked.</param>
+    /// <returns>Whether the line was written.</returns>
+    internal bool RecordPick(EnvClash clash, int holder)
+    {
+        ArgumentNullException.ThrowIfNull(clash);
+
+        using var log = Core.Audit.AuditLog.TryOpen(Core.Audit.KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+
+        return log is not null && log.TryAppend(
+            Core.Audit.RequestRecords.Pick(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), clash, holder, "Projects", Lifetime?.Id, Identity?.Key),
+            out _);
+    }
+
     /// <summary>
     /// The items the open vault changed since it was opened or last saved, which a reload discards: names
     /// only, in the order they were first changed, and none for a change that named no item.

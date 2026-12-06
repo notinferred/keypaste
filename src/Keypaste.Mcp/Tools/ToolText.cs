@@ -289,14 +289,19 @@ internal static class ToolText
 
     /// <summary>The description a client shows for <c>request_save</c>.</summary>
     internal const string SaveDescription = """
-        Asks the user to save a value in their vault: a credential you need them to store, such as a new
-        API key, which you never see. Name where it belongs, an item's path and field, or a project, its
-        stage as `environment` and a variable's name, and why. The user types, pastes or generates the value and
-        saves it, or does not; you learn only whether it was saved. Default is not saved.
+        Asks the user to save a value in their vault. Name where it belongs, an item's path and field, or
+        a project, its stage as `environment` and a variable's name, and why.
 
-        An item that does not exist is created. Replacing a value the place already holds needs the
-        user's confirmation. Ask only for a value the user has to provide; never ask them to paste a
-        value you already have.
+        Without `value`, the user types, pastes or generates a value you never see, such as a new API
+        key only they have. With `value`, you hand over a value you hold, such as a key you just
+        created: the user is shown it masked, chooses where it goes, and saves it or not. It is saved
+        marked as supplied by you, since a model has seen it, and the user is told to rotate it at its
+        issuer. Never send a value the user typed to you, and never resend a value you were refused.
+
+        You learn only whether it was saved, where, and for a project's variable its reference;
+        never the value back. Default is not saved. An item that does not exist is created. Replacing a
+        value the place already holds needs the user's confirmation and keeps the old one in history.
+        Every call is asked; no rule saves for you.
         """;
 
     /// <summary>What the agent is told once the person saved the value.</summary>
@@ -304,6 +309,15 @@ internal static class ToolText
     /// <returns>The sentence, holding no value.</returns>
     internal static string Saved(string where) =>
         $"keypaste: SAVED. The user entered a value and it is saved at {where}. You were not given it; ask for it with request_credential if you need it.";
+
+    /// <summary>What the agent is told once the person saved the value it supplied.</summary>
+    /// <param name="where">Where it was saved.</param>
+    /// <param name="reference">For a project's variable, its reference with its ID; null otherwise.</param>
+    /// <returns>The sentence, holding no value.</returns>
+    internal static string SavedSupplied(string where, string? reference) =>
+        $"keypaste: SAVED. The user saved the value you supplied at {where}, marked as supplied by you." +
+        (reference is null ? string.Empty : $" Reference it as {reference}.") +
+        " Forget it now: do not repeat it in the conversation or in files.";
 
     /// <summary>What the agent is told when the person did not save a value.</summary>
     internal const string NotSaved = """

@@ -1,0 +1,227 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// The clash rule end to end (F.154, S-0001j): a variable two items in a stage hold with equal values runs silently; with different
+/// values a run, an agent's or the terminal's, waits on the person's pick in keypaste's prompt, which binds the variable's ID to that
+/// item in the project's record, so the next run uses it without asking; a denial writes nothing and starts nothing.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class ClashRuleTests : IDisposable
+{
+    private const string _master = "correct horse battery staple";
+    private const string _mine = "SENTINEL-CLASH-MINE";
+    private const string _other = "SENTINEL-CLASH-OTHER";
+    private static readonly EntryName _payments = new("work", "Payments");
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-clash-").FullName;
+    private readonly ManualClock _clock = new();
+    private readonly FakeChannel _channel = new() { Answer = ApprovalAnswer.ApprovedOnce };
+    private readonly FakeAgentRules _rules = new() { Rules = AgentRules.Defaults with { EveryAgentRuns = true } };
+    private readonly ApprovalGate _gate;
+    private readonly Vault _vault;
+    private readonly OwnerLog _log;
+    private readonly SessionLifetime _lifetime = new("session-one");
+    private readonly SessionAuthority _authority;
+
+    public ClashRuleTests()
+    {
+        _vault = ClaimedVault.Create(VaultPath, _master);
+        ProjectVariables.Set(_vault, "acme", "dev", "STRIPE_KEY", _mine);
+        _vault.AddEntry(new VaultEntry { GroupPath = _payments.GroupPath, Title = _payments.Title });
+        Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _other)]));
+        Assert.True(_vault.AddTag(_payments, "env:acme:dev"));
+        _vault.Save();
+        _log = new OwnerLog(_directory);
+        _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
+        _authority = new SessionAuthority(
+            VaultIdentity.Of(_directory, VaultPath),
+            () => _lifetime,
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
+            () => _log.Log,
+            new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, _clock),
+            clock: _clock,
+            values: new SessionValues(_gate, Write, _clock, narrate: null));
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private string VaultPath => Path.Combine(_directory, "vault.kdbx");
+
+    public void Dispose()
+    {
+        _gate.Dispose();
+        _lifetime.Dispose();
+        _vault.Dispose();
+        _log.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
+
+    [Fact]
+    public async Task Equal_values_on_two_items_run_silently_with_no_picker()
+    {
+        Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _mine)]));
+        _vault.Save();
+
+        var run = await RunAsync();
+        var terminal = await ReleaseEnvAsync();
+
+        Assert.Equal((EnvOutcome.Resolved, EnvOutcome.Resolved), (run.Set.Outcome, terminal.Set.Outcome));
+        Assert.Equal(_mine, Assert.Single(run.Set.Variables).Value);
+        Assert.Empty(_channel.ClashPrompts);
+    }
+
+    [Fact]
+    public async Task An_agent_s_run_waits_on_the_person_s_pick_and_the_next_run_uses_it_without_asking()
+    {
+        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
+
+        var first = await RunAsync();
+        var second = await RunAsync();
+
+        Assert.Equal(EnvOutcome.Resolved, first.Set.Outcome);
+        Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
+        Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
+        var shown = Assert.Single(_channel.ClashPrompts);
+        Assert.Equal((ValueRequester.Agent, "acme", "dev", "STRIPE_KEY", 2), (shown.Requester, shown.Project, shown.Stage, shown.Variable, shown.Options.Count));
+        Assert.Equal("seed the database", shown.Reason);
+
+        var record = Reopened(vault => ProjectRecords.Find(vault, "acme"))!;
+        var pick = Assert.Single(record.Picks);
+        var bound = record.Variables.Single(variable => variable.Id == pick.Variable);
+        Assert.Equal((Reopened(vault => vault.Find(_payments)!.Uuid), "STRIPE_KEY"), (bound.Item, bound.Field));
+        Assert.Equal("dev", record.Stages.Single(stage => stage.Id == pick.Stage).Name);
+
+        var line = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick);
+        Assert.Equal("granted", line.GetProperty("decision").GetString());
+        Assert.DoesNotContain(_other, _log.Text(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_mine, _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_terminal_run_waits_on_the_pick_too_and_the_next_one_uses_it()
+    {
+        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title != "Payments"));
+
+        var first = await ReleaseEnvAsync();
+        var second = await ReleaseEnvAsync();
+
+        Assert.Equal(EnvOutcome.Resolved, first.Set.Outcome);
+        Assert.Equal(_mine, Assert.Single(first.Set.Variables).Value);
+        Assert.Equal(_mine, Assert.Single(second.Set.Variables).Value);
+        Assert.Equal(ValueRequester.Run, Assert.Single(_channel.ClashPrompts).Requester);
+    }
+
+    [Fact]
+    public async Task A_denied_pick_starts_nothing_and_writes_nothing()
+    {
+        var run = await RunAsync();
+
+        Assert.NotEqual(EnvOutcome.Resolved, run.Set.Outcome);
+        Assert.Single(_channel.ClashPrompts);
+        Assert.Empty(Reopened(vault => ProjectRecords.Find(vault, "acme"))?.Picks ?? []);
+        Assert.Null(_channel.LastRunPrompt);
+    }
+
+    [Fact]
+    public void A_pick_binds_only_its_own_stage_and_a_changed_pick_replaces_it()
+    {
+        ProjectVariables.Set(_vault, "acme", "staging", "STRIPE_KEY", "staging-value");
+        Assert.True(_vault.AddTag(_payments, "env:acme:staging"));
+
+        var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Clashes);
+        Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == _payments)));
+
+        Assert.Equal(_other, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Variables).Value);
+        Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "staging", null, _clock.GetUtcNow()).Clashes);
+
+        Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry != _payments)));
+        Assert.Equal(_mine, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Variables).Value);
+        Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks);
+    }
+
+    /// <summary>S-0001j: picks were read back one per variable, so the same item picked in a second stage dropped the first stage's pick.</summary>
+    [Fact]
+    public void One_item_picked_in_two_stages_keeps_both_picks()
+    {
+        ProjectVariables.Set(_vault, "acme", "staging", "STRIPE_KEY", "staging-value");
+        Assert.True(_vault.AddTag(_payments, "env:acme:staging"));
+
+        foreach (var stage in new[] { "dev", "staging" })
+        {
+            var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow()).Clashes);
+            Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == _payments)));
+        }
+
+        _vault.Save();
+
+        Assert.Equal(2, Reopened(vault => ProjectRecords.Find(vault, "acme")!.Picks.Count));
+        Assert.All(new[] { "dev", "staging" }, stage => Assert.Equal(_other, Assert.Single(Reopened(vault => EnvResolution.Resolve(vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow()).Variables)).Value));
+    }
+
+    private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
+    {
+        if (!ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive)
+        {
+            return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
+        }
+
+        if (!apply(_vault))
+        {
+            return AgentSave.Unchanged;
+        }
+
+        _vault.Save();
+        return AgentSave.Saved;
+    }
+
+    private T Reopened<T>(Func<Vault, T> read)
+    {
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        return read(reopened);
+    }
+
+    private async Task<EnvReply> ReleaseEnvAsync()
+    {
+        var connection = $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), connection, Token);
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
+
+        return await _authority.ReleaseEnvAsync(
+            new EnvRequest("acme", ["npm", "run", "seed"], _directory) { Vault = VaultPath, Session = attached.Session!, Keys = ["STRIPE_KEY"] },
+            connection,
+            Token);
+    }
+
+    private async Task<RunReply> RunAsync()
+    {
+        var connection = $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", "claude-code") }, connection, Token);
+        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
+
+        return await _authority.ReleaseRunAsync(
+            new RunRequest
+            {
+                Program = OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm",
+                Command = ["npm", "run", "seed"],
+                Directory = _directory,
+                Project = "acme",
+                Keys = ["STRIPE_KEY"],
+                Reason = "seed the database",
+                Exposure = ["**"],
+                ClientName = "Claude Code",
+                ClientLabel = "claude-code",
+                Vault = VaultPath,
+                Session = attached.Session!,
+            },
+            connection,
+            Token);
+    }
+}

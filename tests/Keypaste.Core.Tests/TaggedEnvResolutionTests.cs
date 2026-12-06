@@ -75,7 +75,7 @@ public sealed class TaggedEnvResolutionTests : IDisposable
             [
                 ("OLD_KEY", "expired 2026-09-23 12:00:00Z (services/Old)"),
                 ("REF_KEY", "holds the KeePass placeholder {TOTP}, which keypaste does not fill in (services/Ref)"),
-                ("SHARED", "is on more than one item (services/Stripe, services/Twin)"),
+                ("SHARED", "is on more than one item with different values (services/Stripe, services/Twin); the person picks the one this stage uses"),
             ],
             resolved.Problems.Select(problem => (problem.Key, problem.Reason)));
 

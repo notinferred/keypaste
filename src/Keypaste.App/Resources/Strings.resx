@@ -1183,4 +1183,7 @@
   <data name="OldListStaysUntilNextRelease" xml:space="preserve"><value>The old list stays as projects.json.1.0.0 until the next release.</value></data>
   <data name="OpenProjects" xml:space="preserve"><value>Open Projects</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
+  <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
+  <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>
+  <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
 </root>

@@ -183,6 +183,7 @@ A project's tags say which items are in it; its record says which is which acros
 | `keypaste.variables` | Each variable's ID, the UUID of the item holding it and the field it is, as JSON: `[{"id":"r7bw2kna","item":"<32 hex digits>","field":"DATABASE_URL"}]`. |
 | `keypaste.removed` | The IDs of variables removed from the project, as JSON: `["h8cn3wdu"]`, so a reference carrying one is refused rather than resolved by its name. |
 | `keypaste.formerly` | The project's earlier names, as JSON: `["acme"]`, so a reference spelling one still follows its IDs after a rename. |
+| `keypaste.picks` | The person's picks where two items in a stage hold one variable with different values, as JSON: `[{"stage":"<stage ID>","variable":"<variable ID>"}]`, the variable ID naming the item and field that answer for that stage. Written only once there is a pick. |
 | `keypaste.seal-key-id` | The ID of the project's seal key, which a sealed `.env.keypaste` names in its seal line. |
 | `keypaste.seal-key` | The seal key: 32 random bytes as base64, in a **protected** field, so KeePassXC hides it and keeps it protected in memory. |
 
@@ -234,6 +235,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.browser-any-page` | Entry | `true` to fill the item on any page of its registrable domain. |
 | `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |
 | `keypaste.typed-for` | Entry | For each field whose value the person typed and saved at an agent's request, that agent, the day and a keyed hash of the value that tells only whether it changed, so that agent is asked every time it asks for the field until the value changes. Never the value. |
+| `keypaste.supplied-by` | Entry | For each field whose value an agent handed over and the person saved, that agent and the day and a keyed hash of the value that tells only whether it changed, as `keypaste.typed-for` holds them, so Details says who supplied it and to rotate it until the value changes. Never the value. |
 | `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |

@@ -842,11 +842,47 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 Sources = [.. sources.Select(ApprovalPrompt.Shown)],
                 SourceTitles = [.. sources.Select(TitleOf)],
                 Also = sources is [var only] ? Elsewhere(only, profile) : [],
+                Picked = known?.Picked ?? false,
+                Holders = known is { Holders: { Count: > 1 } holders }
+                    ? [.. holders.Select((holder, index) => new EnvPickChoice(
+                        TitleOf(holder.Source.Entry),
+                        known.HolderOrigins.ElementAtOrDefault(index) ?? string.Empty,
+                        new RelayCommand(() => PickItem(new EnvClash(Name, profile, key, holders), index))))]
+                    : [],
             };
         }
     }
 
     private static string TitleOf(EntryName entry) => EntryNameSanitizer.Sanitize(entry.Title).Text;
+
+    /// <summary>Keeps the person's pick of which item answers for a variable several items in a stage hold, as a run's picker does.</summary>
+    /// <remarks>Its line is written before the save; a pick whose line can't be written is taken back and not kept.</remarks>
+    private void PickItem(EnvClash clash, int holder)
+    {
+        var unrecorded = false;
+        var write = _session.Write(
+            vault =>
+            {
+                var before = vault.Checkpoint();
+
+                if (!ProjectRecords.Pick(vault, clash, holder))
+                {
+                    return false;
+                }
+
+                if (_session.RecordPick(clash, holder))
+                {
+                    return true;
+                }
+
+                unrecorded = true;
+                vault.Restore(before);
+                return false;
+            },
+            picked => picked);
+        _report(unrecorded ? "The pick wasn't kept: keypaste couldn't record it in its audit log." : write.Outcome == WriteOutcome.Saved ? null : write.Problem("pick it again"));
+        Reload();
+    }
 
     private void Act(string key, string profile, EnvCellState state)
     {

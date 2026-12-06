@@ -62,6 +62,25 @@ public interface IApprovalChannel
     ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken) =>
         ValueTask.FromResult(ValueAnswer.NoChannel);
 
+    /// <summary>Shows a value an agent hands over, masked with Reveal, and waits for the person to save it where they choose, or deny it.</summary>
+    /// <param name="prompt">Who sends it, the value, its origin and where it may go. Already sanitized; render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the person chose.</returns>
+    /// <remarks>
+    /// Asked every time: no rule answers it. Focus starts on Deny, Save works a moment after the prompt is up and, where it replaces a
+    /// value, only once they confirm that. A channel that cannot show this has asked nobody, which is a no.
+    /// </remarks>
+    ValueTask<SuppliedAnswer> AskAsync(SuppliedValuePrompt prompt, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(SuppliedAnswer.NoChannel);
+
+    /// <summary>Asks the person which item answers for a variable two items in a stage hold with different values, or to deny the run.</summary>
+    /// <param name="prompt">The project, stage and variable, and each item. Already sanitized; render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the person chose.</returns>
+    /// <remarks>No item is preselected for an allow before the prompt is armed; focus starts on Deny. A channel that cannot show this has asked nobody, which is a no.</remarks>
+    ValueTask<ClashAnswer> AskAsync(ClashPrompt prompt, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(ClashAnswer.NoChannel);
+
     /// <summary>Offers another stage's value for a stage that lacks the variable: Use for the stage, Enter another value, or Deny.</summary>
     /// <param name="offer">The offer. Already sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>

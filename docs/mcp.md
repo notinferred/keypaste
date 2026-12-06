@@ -58,7 +58,7 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 | `request_credential` | Asks for one field, or an item's current TOTP code. |
 | `request_linked_set` | Asks for two to four related fields at once: all or none ([Approvals](approvals.md#linked-sets), T-56). |
 | `request_attachment` | Asks for one attachment, up to 5 MiB. |
-| `request_save` | Asks you to save a value; the agent learns only whether it was saved (T-54). |
+| `request_save` | Asks you to save a value you type, or one the agent holds and hands over with `value`; the agent learns only whether and where it was saved, never the value ([below](#a-value-the-agent-hands-over), T-54, T-79). |
 | `request_value` | Asks for a value by what it is for, a project's variable in one stage or an item's field. One the vault holds is asked for as `request_credential` asks; one it doesn't hold you type in keypaste's prompt, and the agent is told only what became of it ([below](#a-value-keypaste-doesnt-hold), T-77). |
 | `request_item_change` | Asks to move an item to Trash, mark it expired or delete one it created; tags `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
 | `run` | Runs a command with secrets, with `--allow-run` ([below](#running-a-command-with-secrets---allow-run)). |
@@ -85,6 +85,12 @@ A stage that lacks the variable while another stage of the project holds it is o
 The agent never receives what you type: the tool's result says used once, saved, linked or denied, and a reference when saved. A save, a link and another stage's value are asked every time and never covered by an Always allow. Every request and answer is in the audit log before the reply, with `origin` `typed by the person` on a value you typed, never the value ([THREATS](../THREATS.md) T-77, T-78).
 
 The call waits for your answer, and a stage another stage could fill asks twice, the offer and then the prompt, each with its own 45 seconds. A client that gives a tool call less time than that ends the call while you are still answering; the bridge sends progress while it waits to a client that asked for it, which keeps such a client waiting, but one that asked for none may still give up. Raise the client's tool timeout if you see the call end before the prompt does.
+
+## A value the agent hands over
+
+`request_save` takes `value` when the agent holds the value itself, such as an API key it just created, with the place, an item's path and `field` or a `project`, its stage as `environment` and a `key`, and a `reason`. keypaste asks you first, every time; no rule or Always allow saves it. The prompt asks "Save claude-code's value as STRIPE_KEY?", shows the value masked with its eye so you can check it is the one you expect, lets you choose where it goes (the item it named, new or existing, or for a project's variable the stage's own item or another item in the stage), and warns that it will be marked "supplied by claude-code; a model has seen it" to rotate it at its issuer when you can, and to save it only if you know where this key came from. Replacing a value needs its own confirmation, which names the field and when its value last changed, and keeps the old one in the item's history. **Save** works once the prompt is armed, by a click, never by Return; **Deny** saves nothing.
+
+A saved field records who supplied it and when, never the value; the item's Details shows "Supplied by claude-code on 6 Dec 2026; rotate it" until the value changes, here or in another app. The audit line has `origin` `supplied by claude-code; a model has seen it`. The agent is told where the value was saved and, for a project's variable, its `kp://<project>/<KEY>?id=<ID>` reference; the result never holds the value. An agent never sends a value you typed to it this way: a value a model has seen belongs rotated ([THREATS](../THREATS.md) T-79).
 
 ## Running a command with secrets (`--allow-run`)
 

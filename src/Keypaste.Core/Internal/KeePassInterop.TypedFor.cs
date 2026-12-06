@@ -14,12 +14,45 @@ internal sealed partial class KeePassInterop
     // An entry's custom data naming, for each field the person typed at an agent's request, that agent and the day, never the value (T-77).
     private const string _typedFor = "keypaste.typed-for";
 
+    // The same, for each field whose value an agent supplied and the person saved: that agent and the day, never the value (T-79).
+    private const string _suppliedBy = "keypaste.supplied-by";
+
     private const int _checkSaltBytes = 16;
     private const int _checkBytes = 16;
 
     /// <summary>Records on an entry that the person typed this field's value at this agent's request, bound to the value now held so a later change ends it.</summary>
     /// <exception cref="VaultException">No entry, or more than one, answers to that name, or it holds no such field.</exception>
-    internal void MarkTypedFor(EntryName name, string field, TypedMark mark)
+    internal void MarkTypedFor(EntryName name, string field, TypedMark mark) => MarkField(name, field, mark, _typedFor);
+
+    /// <summary>The agent the person typed this field's value for, or null when no mark names it or the value has changed since.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal TypedMark? TypedFor(EntryName name, string field) => MarkedFor(name, field, _typedFor);
+
+    /// <summary>Records on an entry that an agent supplied this field's value and the person saved it, bound to the value now held so a later change ends it.</summary>
+    /// <exception cref="VaultException">No entry, or more than one, answers to that name, or it holds no such field.</exception>
+    internal void MarkSuppliedBy(EntryName name, string field, TypedMark mark) => MarkField(name, field, mark, _suppliedBy);
+
+    /// <summary>The agent that supplied this field's value, or null when none did or the value has changed since.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal TypedMark? SuppliedBy(EntryName name, string field) => MarkedFor(name, field, _suppliedBy);
+
+    /// <summary>Each field of an entry whose value an agent supplied, while it is still that value; a mark whose value changed is left out.</summary>
+    internal IReadOnlyList<FieldOrigin> SuppliedOrigins(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return [];
+        }
+
+        return [.. ReadFieldMarks(found.Entry, _suppliedBy)
+            .Where(held => Holds(found.Entry, held.Key, held.Value.Check))
+            .OrderBy(held => held.Key, StringComparer.Ordinal)
+            .Select(held => new FieldOrigin(held.Key, FieldOrigin.Supplied, held.Value.Mark.Agent.Length > 0 ? held.Value.Mark.Agent : held.Value.Mark.Client, held.Value.Mark.On))];
+    }
+
+    private void MarkField(EntryName name, string field, TypedMark mark, string dataKey)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -31,34 +64,33 @@ internal sealed partial class KeePassInterop
         var key = TypedKey(field);
         var salt = RandomNumberGenerator.GetBytes(_checkSaltBytes);
         var check = Check(found.Entry, key, salt) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
-        var marks = ReadTypedMarks(found.Entry);
+        var marks = ReadFieldMarks(found.Entry, dataKey);
         marks[key] = (mark, $"{Convert.ToBase64String(salt)}.{check}");
-        found.Entry.CustomData.Set(_typedFor, WriteTypedMarks(marks));
+        found.Entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
     }
 
-    /// <summary>The agent the person typed this field's value for, or null when no mark names it or the value has changed since.</summary>
-    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal TypedMark? TypedFor(EntryName name, string field)
+    private TypedMark? MarkedFor(EntryName name, string field, string dataKey)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (Locate(name) is not { } found || !ReadTypedMarks(found.Entry).TryGetValue(TypedKey(field), out var held))
-        {
-            return null;
-        }
+        return Locate(name) is { } found && ReadFieldMarks(found.Entry, dataKey).TryGetValue(TypedKey(field), out var held) && Holds(found.Entry, TypedKey(field), held.Check)
+            ? held.Mark
+            : null;
+    }
 
-        var parts = held.Check.Split('.');
+    // Whether the field still holds the value a mark's check was taken of.
+    private static bool Holds(PwEntry entry, string key, string check)
+    {
+        var parts = check.Split('.');
 
         try
         {
-            return parts.Length == 2 && Check(found.Entry, TypedKey(field), Convert.FromBase64String(parts[0])) is { } now
-                && CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(now), Convert.FromBase64String(parts[1]))
-                ? held.Mark
-                : null;
+            return parts.Length == 2 && Check(entry, key, Convert.FromBase64String(parts[0])) is { } now
+                && CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(now), Convert.FromBase64String(parts[1]));
         }
         catch (FormatException)
         {
-            return null;
+            return false;
         }
     }
 
@@ -96,11 +128,11 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static Dictionary<string, (TypedMark Mark, string Check)> ReadTypedMarks(PwEntry entry)
+    private static Dictionary<string, (TypedMark Mark, string Check)> ReadFieldMarks(PwEntry entry, string dataKey)
     {
         Dictionary<string, (TypedMark, string)> marks = new(StringComparer.Ordinal);
 
-        if (entry.CustomData.Get(_typedFor) is not { Length: > 0 } text)
+        if (entry.CustomData.Get(dataKey) is not { Length: > 0 } text)
         {
             return marks;
         }
@@ -129,7 +161,7 @@ internal sealed partial class KeePassInterop
         return marks;
     }
 
-    private static string WriteTypedMarks(Dictionary<string, (TypedMark Mark, string Check)> marks)
+    private static string WriteFieldMarks(Dictionary<string, (TypedMark Mark, string Check)> marks)
     {
         var buffer = new ArrayBufferWriter<byte>();
 
