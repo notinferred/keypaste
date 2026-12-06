@@ -49,6 +49,10 @@ internal static class CliApp
     /// <summary><c>doctor</c> found something that needs fixing; a note alone does not count.</summary>
     internal const int ExitNeedsFixing = 7;
 
+    /// <summary>A person said no, in the app's prompt or at a terminal's question, or a rule they set refused it, so nothing was done.</summary>
+    /// <remarks>Its own code so a script can tell a refusal from a usage error and from a failure, and need not retry one.</remarks>
+    internal const int ExitRefused = 8;
+
     /// <summary>
     /// The command <c>run</c> was given exists but could not be executed. The shell convention,
     /// used because scripts already branch on it.

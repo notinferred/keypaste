@@ -195,7 +195,7 @@ internal static class OwnerEdit
         }
 
         context.Stderr.WriteLine($"keypaste {verb}: not saved: {said}");
-        return reply.Method == AuditMethod.Prompt ? CliApp.ExitUsageError : CliApp.ExitInternalError;
+        return EditLines.IsRefusal(reply.Method) ? CliApp.ExitRefused : CliApp.ExitInternalError;
     }
 
     /// <summary>
