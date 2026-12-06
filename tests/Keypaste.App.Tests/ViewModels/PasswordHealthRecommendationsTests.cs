@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.App.Navigation;
 using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
@@ -103,7 +104,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
 
             foreach (var row in shell.Recommendations.Passwords.ToList())
             {
-                row.DismissCommand.Press();
+                ((IAsyncRelayCommand)row.DismissCommand).Press();
             }
 
             Assert.Equal(string.Empty, Settings(shell).Count);
@@ -129,7 +130,7 @@ public sealed class PasswordHealthRecommendationsTests : IDisposable
             Assert.Contains("all of Security's checks", weak.DismissTip, StringComparison.Ordinal);
             Assert.Equal("Dismiss", shell.Recommendations.Passwords.First(row => row.Finding.Problem == PasswordProblem.Reused).DismissLabel);
 
-            weak.DismissCommand.Press();
+            ((IAsyncRelayCommand)weak.DismissCommand).Press();
 
             Assert.Equal("3", Settings(shell).Count);
             Assert.DoesNotContain(shell.Recommendations.Passwords, row => row.Finding.Entry == _mail);

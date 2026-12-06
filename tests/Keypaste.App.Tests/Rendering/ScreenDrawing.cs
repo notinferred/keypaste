@@ -1074,7 +1074,7 @@ internal static class ScreenDrawing
         Granted(demo.Home, clock, new EntryName("env/acme-api", ".env.staging"), "claude-code", vaultKey, TimeSpan.FromHours(3));
         Granted(demo.Home, clock, new EntryName("Work", "github"), "claude-code", vaultKey, TimeSpan.FromDays(2));
 
-        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: OnTheWindowsThread);
+        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock);
         var window = new MainWindow { Width = _width, Height = _height };
         var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null });
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell, Commands = commands };
@@ -3020,19 +3020,6 @@ internal static class ScreenDrawing
         Thread.Sleep(TimeSpan.FromMilliseconds(250));
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         WindowInput.Drain();
-    }
-
-    /// <summary>What a save off the window's thread raises comes back to the window as the app posts it; the rest runs where it is raised.</summary>
-    private static void OnTheWindowsThread(Action action)
-    {
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            action();
-        }
-        else
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(action);
-        }
     }
 
     /// <summary>Draws the window and checks the frame; writes it to a file unless a walk for reach is under way, which keeps no frame.</summary>

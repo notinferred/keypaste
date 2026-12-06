@@ -38,37 +38,71 @@ internal sealed partial class KeePassInterop
     /// <summary>The vault as KDBX bytes, proven to open again, under the new key for a key change, before they can replace the file.</summary>
     /// <remarks>
     /// <para>
-    /// The bytes are made under <paramref name="state"/>, the vault's lock, so an edit on another thread waits for them
-    /// rather than changing the tree while it is written; KeePassLib derives the key inside its save, so the hold lasts
-    /// that derivation too. The read-back derives the key again on its own, so a wrong derivation is caught rather than
-    /// passing its own check (SECURITY law 12), and it and the comparison run after,
-    /// outside the lock, against digests taken with the bytes; <c>asWritten</c> reads the vault under the same hold.
+    /// The bytes are made outside <paramref name="state"/>, the vault's lock, because KeePassLib derives the key, and asks a
+    /// hardware key for its touch, inside its save, and nothing reading the vault should wait for either. They are kept only
+    /// if <paramref name="version"/>, read under the lock, says no edit changed the vault while they were made; otherwise they
+    /// are made again, and the last of <see cref="ProduceAttempts"/> is made under the lock. The entries, the save count,
+    /// the digests the comparison uses and <c>asWritten</c> are read under the lock at the moment the bytes are kept, so
+    /// they describe exactly what the bytes hold. The read-back derives the key again on its own, so a wrong derivation is
+    /// caught rather than passing its own check (SECURITY law 12).
     /// </para>
     /// <para>A hardware key is asked once: the bytes open on the answer it gave the save, which <see cref="HardwareKey"/> keeps for the same challenge.</para>
     /// </remarks>
     /// <exception cref="VaultException">The bytes did not open, or must not replace the file.</exception>
-    private Produced Produce(KeyChange? keyChange, Lock state, Action? asWritten, SaveClock clock)
+    private Produced Produce(KeyChange? keyChange, Lock state, Func<long> version, Action? asWritten, SaveClock clock)
     {
-        CompositeKey key;
+        CompositeKey key = _database.MasterKey;
         var digestKey = RandomNumberGenerator.GetBytes(32);
-        byte[] bytes;
-        Produced produced;
-        List<string> fingerprint;
+        byte[]? bytes = null;
+        Produced produced = null!;
+        List<string> fingerprint = [];
 
         try
         {
             using ContentDigests digests = new(digestKey);
 
-            lock (state)
+            for (var attempt = 1; bytes is null; attempt++)
             {
-                key = _database.MasterKey;
-                _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
-                KeepInferredKinds();
-                MarkRecords();
-                bytes = Serialize();
-                produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
-                fingerprint = Fingerprint(_database, digests);
-                asWritten?.Invoke();
+                long seen;
+                byte[]? made = null;
+
+                lock (state)
+                {
+                    key = _database.MasterKey;
+                    _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
+                    KeepInferredKinds();
+                    MarkRecords();
+                    seen = version();
+
+                    if (attempt == ProduceAttempts)
+                    {
+                        made = Serialize();
+                    }
+                }
+
+                try
+                {
+                    made ??= Serialize();
+                }
+                catch (InvalidOperationException) when (Changed(state, version, seen))
+                {
+                    // An edit changed a collection the serializer was reading; the next attempt reads the vault again.
+                    continue;
+                }
+
+                lock (state)
+                {
+                    if (version() == seen)
+                    {
+                        bytes = made;
+                        produced = new Produced(bytes, EntryIds(_database), SaveCountOf(_database));
+                        fingerprint = Fingerprint(_database, digests);
+                        asWritten?.Invoke();
+                        continue;
+                    }
+                }
+
+                CryptographicOperations.ZeroMemory(made);
             }
 
             if (AfterSerializing is { } change)
@@ -111,6 +145,17 @@ internal sealed partial class KeePassInterop
         finally
         {
             CryptographicOperations.ZeroMemory(digestKey);
+        }
+    }
+
+    /// <summary>How many times a save makes its bytes outside the vault's lock before it makes them under it.</summary>
+    internal const int ProduceAttempts = 3;
+
+    private static bool Changed(Lock state, Func<long> version, long seen)
+    {
+        lock (state)
+        {
+            return version() != seen;
         }
     }
 
@@ -348,7 +393,8 @@ internal sealed partial class KeePassInterop
     /// </param>
     /// <param name="keyChange">A key change this save commits, verifying the bytes before they replace the vault; null for an ordinary save.</param>
     /// <param name="state">The vault's lock, which every edit takes, held while the bytes are made.</param>
-    /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are made, so the caller reads the vault as they hold it.</param>
+    /// <param name="version">Read under <paramref name="state"/>: a number every edit of the vault raises, so bytes made while one landed are made again.</param>
+    /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are kept, so the caller reads the vault as they hold it.</param>
     /// <param name="cancellationToken">
     /// Fails an attempt still waiting for the gate, or about to wait for it, with
     /// <see cref="OperationCanceledException"/>, so a save queued behind another writes nothing once
@@ -363,6 +409,7 @@ internal sealed partial class KeePassInterop
         Action<int>? duringAttempt = null,
         Action<string>? beforeReplacing = null,
         KeyChange? keyChange = null,
+        Func<long>? version = null,
         Action? asWritten = null,
         CancellationToken cancellationToken = default)
     {
@@ -378,7 +425,7 @@ internal sealed partial class KeePassInterop
         Produced produced;
         try
         {
-            produced = clock.Produce(() => Produce(keyChange, state, asWritten, clock));
+            produced = clock.Produce(() => Produce(keyChange, state, version ?? (() => 0), asWritten, clock));
         }
         catch (Exception ex) when (ex is not VaultException)
         {

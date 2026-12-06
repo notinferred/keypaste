@@ -5,12 +5,13 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A save makes its bytes under the vault's lock, so an edit on another thread waits for them and stays out of them, unsaved; and
-/// its read-back derives the key again on its own, so a hardware key, which keeps its answer for the same challenge, is still asked once (D.6).
+/// A save makes its bytes outside the vault's lock and keeps them only if no edit landed meanwhile, so an edit on another thread
+/// neither waits for a key derivation or a hardware key's touch nor goes missing; and its read-back derives the key again on its own,
+/// so a hardware key, which keeps its answer for the same challenge, is still asked once (D.6).
 /// </summary>
 [Trait("Level", "Integration")]
 [Trait("Needs", "CultureFree")]
-public sealed class SaveUnderTheVaultLockTests : IDisposable
+public sealed class SaveAndConcurrentEditsTests : IDisposable
 {
     private const string _master = "correct horse battery staple";
 
@@ -39,7 +40,7 @@ public sealed class SaveUnderTheVaultLockTests : IDisposable
     }
 
     [Fact]
-    public async Task An_edit_made_while_the_bytes_are_made_waits_for_them_and_stays_unsaved()
+    public async Task An_edit_made_while_the_bytes_are_made_does_not_wait_and_has_them_made_again()
     {
         var path = Path.Combine(_directory, "edit-during-bytes.kdbx");
         var cancel = TestContext.Current.CancellationToken;
@@ -54,16 +55,17 @@ public sealed class SaveUnderTheVaultLockTests : IDisposable
 
             Assert.True(device.Asked.Wait(_patience, cancel), "the save never asked the hardware key for its new seed");
             var edit = Task.Run(() => vault.AddEntry(new VaultEntry { Title = "Added while saving", Password = "p" }), cancel);
+            var editFinished = await Task.WhenAny(edit, Task.Delay(_patience, cancel)) == edit;
             device.Release();
             await save.WaitAsync(_patience, cancel);
-            await edit.WaitAsync(_patience, cancel);
 
-            Assert.Equal(VaultSaveStatus.Unsaved, vault.SaveState().Status);
+            Assert.True(editFinished, "the edit waited for the hardware key's touch, so the vault's lock was held through it");
+            Assert.Equal(VaultSaveStatus.Saved, vault.SaveState().Status);
         }
 
         using HardwareKey again = new(new SoftwareYubiKey(_keySecret), 2);
         using var reopened = ClaimedVault.Open(path, _master, null, again);
-        Assert.DoesNotContain(reopened.ReadEntries(), entry => entry.Title == "Added while saving");
+        Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Added while saving");
     }
 
     [Fact]
