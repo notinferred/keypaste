@@ -90,9 +90,9 @@ internal static class RunCommand
     private const int _shownReferences = 3;
     private const string _pressReturn = "Press Return to finish.";
 
-    /// <summary>How long to wait for the owner's answer: its longest window, and time for the reply to arrive.</summary>
-    /// <remarks>The owner decides the timeout; this only bounds an owner that never answers.</remarks>
-    private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds(ApprovalLimits.MaximumWindowSeconds + 15);
+    /// <summary>How long to wait for the owner's answers: the run's own prompt, and for each missing variable another stage's offer and the value prompt, each its longest window, and time for the reply to arrive.</summary>
+    /// <remarks>The owner decides each timeout; this only bounds an owner that never answers.</remarks>
+    private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * ((2 * SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
     private static int Execute(ParseResult line, CliContext context)
     {
@@ -197,7 +197,7 @@ internal static class RunCommand
                 path,
                 line,
                 context,
-                (vault, canSave) => FromFolder(vault, canSave, path, folder, set, context),
+                (vault, canSave) => FromFolder(vault, canSave, path, folder, set, command, context),
                 resolved => Start(command, resolved, set, context));
         }
 
@@ -205,7 +205,9 @@ internal static class RunCommand
             path,
             line,
             context,
-            vault => Admit(Resolve(vault, set, context), set, refusal: null, context),
+            vault => Typed(vault, canSave: false, Resolve(vault, set, context), Again(vault, set, context), command, context) is { } typed
+                ? Admit(typed, set, refusal: null, context)
+                : (CliApp.ExitUsageError, null),
             resolved => Start(command, resolved, set, context));
     }
 
@@ -213,7 +215,7 @@ internal static class RunCommand
     /// Opens a folder's sealed file in the vault opened here: verified first, then the folder's Yes, asked in this terminal the first
     /// time, then its literals listed, and only then resolved. An unsealed or changed file is never used.
     /// </summary>
-    private static (int Exit, EnvResolved? Loaded) FromFolder(Vault vault, bool canSave, string vaultPath, SealedFolder folder, RunSet set, CliContext context)
+    private static (int Exit, EnvResolved? Loaded) FromFolder(Vault vault, bool canSave, string vaultPath, SealedFolder folder, RunSet set, IReadOnlyList<string> command, CliContext context)
     {
         var shownPath = OneLine(folder.Found.Path);
 
@@ -301,8 +303,46 @@ internal static class RunCommand
             context.Stderr.WriteLine($"keypaste run: literal {Literal(literal)}");
         }
 
-        return Admit(verified.Resolve(vault, set.Profile, context.Clock), set with { Project = project }, refusal: null, context);
+        return Typed(vault, canSave, verified.Resolve(vault, set.Profile, context.Clock), without => verified.Resolve(vault, set.Profile, context.Clock, without), command, context) is { } typed
+            ? Admit(typed, set with { Project = project }, refusal: null, context)
+            : (CliApp.ExitUsageError, null);
     }
+
+    /// <summary>
+    /// A set the vault opened here lacks only some variables of: asked for in this terminal (<see cref="TerminalValuePrompt"/>), then read
+    /// again, leaving out the values typed with Use once, which go into this one command alone.
+    /// </summary>
+    /// <returns>The set with what was typed, or null once the refusal saying why nothing starts is printed.</returns>
+    private static EnvResolved? Typed(Vault vault, bool canSave, EnvResolved resolved, Func<IReadOnlySet<string>, EnvResolved>? again, IReadOnlyList<string> command, CliContext context)
+    {
+        if (!resolved.LacksOnlyMissing || again is null)
+        {
+            return resolved;
+        }
+
+        // Without a terminal nobody can type a value: the run is refused as any unresolved file is, naming what it lacks.
+        if (!context.Prompt.IsInteractive)
+        {
+            context.Stderr.WriteLine("keypaste run: keypaste asks for a missing value only in a terminal");
+            return resolved;
+        }
+
+        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvReleasePrompt.CommandLine(command), context);
+
+        if (answered.Refusal is { } refusal)
+        {
+            context.Stderr.WriteLine($"keypaste run: {Shown(refusal)}, so nothing was started");
+            return null;
+        }
+
+        return again(new HashSet<string>(answered.Typed.Select(value => value.Key), StringComparer.Ordinal)).Including(answered.Typed);
+    }
+
+    /// <summary>A reference file's set read again without the lines of names typed for this command; null for a set no line names.</summary>
+    private static Func<IReadOnlySet<string>, EnvResolved>? Again(Vault vault, RunSet set, CliContext context) =>
+        set.Named is null && set.File is { } file
+            ? without => EnvReferenceResolution.Resolve(vault, file with { Lines = [.. file.Lines.Where(line => !without.Contains(line.Name))] }, context.Clock)
+            : null;
 
     /// <summary>Every project the line names: its operands and <c>--project</c>'s value, which is taken whole even when it starts with <c>-</c>.</summary>
     internal static IReadOnlyList<string> Projects(ParseResult line)

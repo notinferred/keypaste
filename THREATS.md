@@ -26,7 +26,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-76 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-78 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56 |
@@ -123,7 +123,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A retrying or malicious client floods the person with prompts, or a click aimed elsewhere lands on Allow, so approval stops being a deliberate act.
 
-**Mitigation.** One prompt shows at a time across every open vault; at most three wait per agent, and the rest are refused as `BUSY`. A refusal starts a 60-second cooldown for each field it covered, a prompt expires after 45 seconds, and on the desktop a click on an allow counts only once the prompt has had focus for 0.3 seconds: a click on a prompt without focus, or one as it appears, only brings it forward. Keys wait a second after it gains focus. The search shortcut and Show the prompt bring a waiting prompt forward on Deny, its keys disarmed for a second again. Linked sets, saves and item changes share the slot and cooldown.
+**Mitigation.** One prompt shows at a time across every open vault; at most three wait per agent, and the rest are refused as `BUSY`. A refusal starts a 60-second cooldown for each field it covered, a prompt expires after 45 seconds, and on the desktop a click on an allow counts only once the prompt has had focus for 0.3 seconds: a click on a prompt without focus, or one as it appears, only brings it forward. Keys wait a second after it gains focus. The search shortcut and Show the prompt bring a waiting prompt forward on Deny, its keys disarmed for a second again. Linked sets, saves and item changes share the slot and cooldown. Unreleased: requests for values share the slot; a refusal holds that agent's next request for a value back whatever it names, and a name the person denied is refused unasked until the vault locks (T-77).
 
 **Limit.** There is no cap across different items: twenty items can mean twenty prompts. The pause is Block, or turning an agent's run off ([approvals](docs/approvals.md#when-you-say-no)). With several vaults open, a prompt names its vault in its window title, not yet on the card.
 
@@ -147,7 +147,19 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Limit.** A persuaded person has stored the value, and the agent's later request for it meets its category's setting. A crash between the line and the save records a value the vault does not hold.
 
-**Status.** 1.0.0.
+Unreleased: `request_value` asks for a value by what it is for, and one the vault does not hold is typed in keypaste's prompt, where a save, a link and another stage's value are each asked every time and never covered by an Always allow; the agent is told saved, linked or used once, and a `kp://` reference when saved, never the value (T-77, T-78).
+
+**Status.** 1.0.0; `request_value` unreleased.
+
+### T-77 — An agent fishes for values through missing-value asks
+
+**Threat.** An agent, or a prompt injected into it, asks for values the vault does not hold, so the person types a secret where the agent can read it (OWASP's agentic top ten, ASI09, human-agent trust exploitation), names a variable that sounds routine to collect a real credential, or asks again and again until a tired person answers.
+
+**Mitigation.** A value is typed only in keypaste's own prompt, never in the conversation, and never reaches the agent: Use once puts it into one command the agent then starts with the `run` tool, within 2 minutes, for that agent's name, project, stage and variable only, and keypaste keeps nothing; a save or a link writes the vault and tells the agent only that, with a reference. Use once is offered only to an agent with a name that may run commands, through a bridge started with `--allow-run`, and a run's output is scrubbed of the value as of every value it injects (T-35). The prompt leads with the agent, project, stage and variable, and sets the agent's words apart as its own; nothing in it is filled in by the agent; focus starts on Deny and Return can only use once. When the variable or field, or a site the agent's words name, matches the title or website of a login the vault holds, the prompt says a login for that site already exists and this is a request for a new value, not that login. The category's Block refuses without a prompt. One prompt at a time, 45 seconds, a refusal holding that agent's next request for a value back 60 seconds whatever it names, and a name the person denied refused without a prompt for that agent until the vault locks, each refusal logged and none shown. `keypaste run` is one requester whatever its command and folder, so a script starting runs is held the same way: a refusal holds the next run's question back 60 seconds, and a denied name is refused unasked for every run until the vault locks. Activity's Let it ask again ends one such denial. Every request, answer, save and link is logged before the reply, its origin `typed by the person`, never the value.
+
+**Limit.** A person who believes the agent can still type a real secret into Use once or Save; the command the agent starts with it can send it anywhere, as any run can (T-35), and a value saved is then the agent's to ask for under its category's rule. A value held for Use once is bound to the agent's name, not its bridge: another bridge started with the same `--client-label`, or a same-user process speaking as it (T-3, T-73), can take it with its own run within the 2 minutes, though that run is still asked. The login warning matches words, so a login named unlike its site, or a request worded around it, is not flagged. An agent can ask once for each name it invents, and an unnamed bridge's refusals are held per connection. A run or the shell hook asks the same prompt for a variable its folder's file names and the stage lacks, and a script can start a run.
+
+**Status.** Unreleased.
 
 ### T-55 — A search maps the person's infrastructure
 
@@ -270,6 +282,16 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Limit.** Exposure and protection are per item, not per stage; a value that must stay out of a stage belongs on its own item.
 
 **Status.** 1.0.0.
+
+### T-78 — A value reused across stages
+
+**Threat.** A stage that lacks a variable gets another stage's value, so a development credential reaches staging or production, or a production one leaks down, without the person meaning it.
+
+**Mitigation.** A value saved for one stage is offered for another, never assumed: "STRIPE_KEY is saved for dev. Use the same value for staging?", where Return types another value and reuse takes a click on the left. A protected stage, such as `prod`, is never offered another stage's value; its prompt says so and asks for its own. Nor is a protected stage's value ever offered to another stage, so a production credential never leaks down through an offer. A reuse saves a copy in the stage's own item, asked every time and logged with its origin, never the value; the agent is told only that it was saved.
+
+**Limit.** A person who clicks reuse has the same secret in two stages, and changing one later does not change the other. A non-protected stage named like a production one is offered values; keypaste knows a stage is protected only by its name (`prod`, `production`, `prod-…`, `production-…`).
+
+**Status.** Unreleased.
 
 ### T-41 — An agent asks for more access
 

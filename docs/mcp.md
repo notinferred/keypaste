@@ -59,12 +59,32 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 | `request_linked_set` | Asks for two to four related fields at once: all or none ([Approvals](approvals.md#linked-sets), T-56). |
 | `request_attachment` | Asks for one attachment, up to 5 MiB. |
 | `request_save` | Asks you to save a value; the agent learns only whether it was saved (T-54). |
+| `request_value` | Asks for a value by what it is for, a project's variable in one stage or an item's field. One the vault holds is asked for as `request_credential` asks; one it doesn't hold you type in keypaste's prompt, and the agent is told only what became of it ([below](#a-value-keypaste-doesnt-hold), T-77). |
 | `request_item_change` | Asks to move an item to Trash, mark it expired or delete one it created; tags `needs-update` without asking ([Approvals](approvals.md#item-changes), T-57). |
 | `run` | Runs a command with secrets, with `--allow-run` ([below](#running-a-command-with-secrets---allow-run)). |
 
 With several vaults, through `--vault`s or `--all-vaults`, results name each item's vault, and a request takes `vault` when a name is in more than one.
 
 Item names are data: anyone who can edit the vault can use them for prompt injection ([THREATS](../THREATS.md) T-1).
+
+## A value keypaste doesn't hold
+
+`request_value` takes `project`, `stage` and `variable`, with the variable's `id` when a `kp://` reference gives one, or `item` and `field`, and a `reason` shown to you apart from keypaste's own words. When the vault holds the value, the request is a request for that field, under the same rules, Always allow included, and the agent gets the value if you allow it.
+
+When it doesn't, keypaste asks you in its own prompt, never in the conversation. The prompt names the agent, the project, the stage and the variable first, then the agent's words. What you type is masked, revealed only by its eye, and never filled in by the agent. You choose:
+
+- **Use once**, the primary: the value waits, in keypaste's memory only, for the next `run` that same agent starts for that project and stage, within 2 minutes, goes into that one command's environment and is dropped. The agent isn't shown the value, but that command can use it as it likes. The run is still asked. Use once is offered only to an agent with a name whose run is on, through a bridge started with `--allow-run`; otherwise the prompt says why not. The value is held for the agent's name, so another bridge with the same `--client-label` could take it in its own run within those 2 minutes ([THREATS](../THREATS.md) T-77).
+- **Save as a field…**: a second step picks the stage's own item, made when it has none, or an item already in the stage; the field takes the variable's name, stored hidden. The agent is told the `kp://<project>/<VARIABLE>?id=<ID>` reference.
+- **Link to a project variable…**: an item outside the stage that already holds a field of that name joins the stage, and nothing is typed. The step names the item's other variables, which join with it.
+- **Deny**: the agent is told not to ask again, and keypaste refuses that name for that agent without asking until the vault locks, or until you choose **Let it ask again** on that refusal's line in Activity. A refusal also holds that agent's next request for a value, whatever it names, back for a minute.
+
+When the variable or field, or a site the agent's words name, matches the title or website of a login in the vault, the prompt adds: "A login for dashboard.stripe.com already exists in Personal — this is a request for a new value, not that login." An agent can name a variable after a real login to collect its password; nothing in the request is that login.
+
+A stage that lacks the variable while another stage of the project holds it is offered that value first: "STRIPE_KEY is saved for dev. Use the same value for staging?". **Enter another value** answers Return and opens the prompt above; **Use for staging** is a click on the left and saves dev's value as staging's. A protected stage such as `prod` is never offered another stage's value, and its own value is never offered to another stage.
+
+The agent never receives what you type: the tool's result says used once, saved, linked or denied, and a reference when saved. A save, a link and another stage's value are asked every time and never covered by an Always allow. Every request and answer is in the audit log before the reply, with `origin` `typed by the person` on a value you typed, never the value ([THREATS](../THREATS.md) T-77, T-78).
+
+The call waits for your answer, and a stage another stage could fill asks twice, the offer and then the prompt, each with its own 45 seconds. A client that gives a tool call less time than that ends the call while you are still answering; the bridge sends progress while it waits to a client that asked for it, which keeps such a client waiting, but one that asked for none may still give up. Raise the client's tool timeout if you see the call end before the prompt does.
 
 ## Running a command with secrets (`--allow-run`)
 

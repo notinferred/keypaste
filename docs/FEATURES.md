@@ -89,6 +89,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Bridge, holding no vault and never asking for a master password | `v0.3.0` | `keypaste mcp` in 1.0.0; `doctor` flags a client still on `keypaste-mcp` |
 | Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
+| Tool: `request_value`, a value by what it is for; one keypaste doesn't hold typed in keypaste's prompt (Use once for the agent's next run within 2 minutes, Save as a field, Link to a project variable), another stage's value offered and never to a protected stage; `run` and the hook ask the same prompt, and `run` with no app asks in its terminal with hidden input | 1.0.1 | The agent never receives a typed value; a denied name refused unasked until the lock ([T-77], [T-78]) |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent is told to ask the person to open keypaste |
 | Approvals: Deny, Allow once, and Always allow for a named agent's field, in the desktop app | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
 | Moving 1.0.0's `projects.json`: at a vault's first unlock in the app, each folder it linked gets a sealed `.env.keypaste` (a new one, or its old file given a project line when that file names only the project) and is allowed on this computer; one summary lists folders sealed, folders that load `dev` now, folders left and why, and folders waiting for another vault; the emptied list stays as `projects.json.1.0.0` for one release | 1.0.1 | The CLI never moves them; a file naming another project, several projects or items, a link, or a missing folder is left as it is; a folder that loaded another stage loads `dev` ([T-31], [T-76]) |
@@ -220,3 +221,5 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-74]: ../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone
 [T-75]: ../THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key
 [T-76]: ../THREATS.md#t-76--a-sealed-file-copied-to-another-folder
+[T-77]: ../THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
+[T-78]: ../THREATS.md#t-78--a-value-reused-across-stages

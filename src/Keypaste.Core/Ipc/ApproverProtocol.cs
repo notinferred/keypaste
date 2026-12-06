@@ -502,6 +502,7 @@ public static partial class ApproverProtocol
                 BrowserSaveKind => ApproverMessageKind.BrowserSave,
                 BrowserCodeKind => ApproverMessageKind.BrowserCode,
                 SaveKind => ApproverMessageKind.Save,
+                ValueKind => ApproverMessageKind.Value,
                 ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 SetKind => ApproverMessageKind.Set,

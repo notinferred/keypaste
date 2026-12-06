@@ -34,8 +34,8 @@ internal static class HookCommand
     /// <summary>The variables AI agents' command line tools set in the shells they run, which the hook takes as theirs.</summary>
     internal static IReadOnlyList<string> AgentMarkers { get; } = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"];
 
-    /// <summary>How long a load waits for the person's answer, the approver's own prompt window.</summary>
-    private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds(45);
+    /// <summary>How long a load waits for the person's answers: the load's own prompt, and for each missing variable another stage's offer and the value prompt.</summary>
+    private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((Core.Approval.ApprovalLimits.MaximumWindowSeconds * ((2 * Core.Ownership.SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
     /// <summary>How long reaching the approver and asking whether a grant stands may take.</summary>
     private static readonly TimeSpan _checkBound = TimeSpan.FromSeconds(5);

@@ -751,6 +751,7 @@ public sealed class AuditLog : IDisposable
             WriteOptional(writer, "session", record.Session);
             WriteOptional(writer, "vault", record.Vault);
             WriteOptional(writer, "released_from", record.ReleasedFrom);
+            WriteOptional(writer, "origin", record.Origin);
 
             if (record.Entries is { } entries)
             {
@@ -907,6 +908,7 @@ public sealed class AuditLog : IDisposable
         AuditMethod.Answered => "answered",
         AuditMethod.UntilLocked => "until-locked",
         AuditMethod.UntilLockedEnded => "until-locked-ended",
+        AuditMethod.NameDenied => "name-denied",
         _ => "unknown",
     };
 

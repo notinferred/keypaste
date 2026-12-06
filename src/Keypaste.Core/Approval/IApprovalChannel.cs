@@ -50,6 +50,26 @@ public interface IApprovalChannel
     ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken) =>
         ValueTask.FromResult(SaveAnswer.NoChannel);
 
+    /// <summary>Asks the person to type a value keypaste does not hold, and what to do with it: Use once, Save as a field…, Link, or Deny.</summary>
+    /// <param name="prompt">Who asks, the project, stage and variable, and what is offered. Already sanitized; render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the person chose, with the value only for Use once or a save.</returns>
+    /// <remarks>
+    /// Nothing is typed for them and no answer but Deny works until the prompt is armed; focus starts on Deny, Return can only use once,
+    /// and a save or a link takes a deliberate click. An answer the prompt did not offer is a no. A channel that cannot show this has
+    /// asked nobody, which is a no.
+    /// </remarks>
+    ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(ValueAnswer.NoChannel);
+
+    /// <summary>Offers another stage's value for a stage that lacks the variable: Use for the stage, Enter another value, or Deny.</summary>
+    /// <param name="offer">The offer. Already sanitized; render it as inert text.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>What the person chose; Return enters another value, and reuse takes a click.</returns>
+    /// <remarks>A channel that cannot show this has asked nobody, which is a no.</remarks>
+    ValueTask<StageReuseAnswer> AskAsync(StageReuseOffer offer, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(StageReuseAnswer.NoChannel);
+
     /// <summary>Shows an agent's request to change an item and waits for the person to allow it once or deny it.</summary>
     /// <param name="prompt">The item, the change and why. Already sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>

@@ -71,6 +71,12 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>Who a set released to <c>keypaste run --session</c> is listed as given to.</summary>
     public const string RunnerClient = "keypaste run";
 
+    // Every `keypaste run` is one requester for a value: an agent's shell can start as many as it likes, with any command and folder.
+    private const string _runRequester = "run";
+
+    // What each terminal's key as a requester for a value starts with, before its shell's process and start time.
+    private const string _hookRequester = "hook\0";
+
     private const string _lockedReason = "the vault is locked";
     private const string _unrecordedNarration = "the audit log could not be written, so nothing was sent";
     private const string _launchSpent = "the run you started in the app expired or was already used";
@@ -85,6 +91,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     private readonly SessionEditor? _editor;
     private readonly SessionSaver? _saver;
     private readonly SessionItemChanger? _changer;
+    private readonly SessionValues? _values;
     private readonly IBrowserRequests? _browsers;
     private readonly Action? _lockNow;
     private readonly TimeProvider _clock;
@@ -109,6 +116,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="browsers">What decides a browser's pairing, pairing check and fill, or null to refuse every one.</param>
     /// <param name="saver">Saves a value an agent asks the person to save; null where this owner saves none.</param>
     /// <param name="changer">Makes a change to an item an agent asks the person to allow; null where this owner changes none.</param>
+    /// <param name="values">Asks the person for a value nobody holds and makes what they chose; null where this owner asks for none.</param>
     public SessionAuthority(
         VaultIdentity vault,
         Func<SessionLifetime?> lifetime,
@@ -120,7 +128,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         SessionEditor? editor = null,
         IBrowserRequests? browsers = null,
         SessionSaver? saver = null,
-        SessionItemChanger? changer = null)
+        SessionItemChanger? changer = null,
+        SessionValues? values = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(lifetime);
@@ -135,6 +144,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         _editor = editor;
         _saver = saver;
         _changer = changer;
+        _values = values;
         _browsers = browsers;
         _lockNow = lockNow;
         _clock = clock ?? TimeProvider.System;
@@ -1137,6 +1147,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var requestLines = request.FileLines ?? folderFile?.ShownLines;
+        var typedCount = 0;
 
         // Every run is a new connection, so the cooldown names the request and not the connection:
         // a loop that asks again after a refusal is refused without a second prompt (T-11).
@@ -1162,6 +1173,12 @@ public sealed partial class SessionAuthority : IApproverHandler
             {
                 refused = unrecordable;
                 return false;
+            }
+
+            // Nothing left to ask about: the person typed every value this run gets, for it alone, in the prompt just answered.
+            if (preview.Keys.Count == 0 && typedCount > 0)
+            {
+                return true;
             }
 
             // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
@@ -1191,11 +1208,44 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
-        var resolved = folderFile is not null
-            ? await resolver.ResolveSealedAsync(folderFile, request.Profile, Confirm, cancellationToken).ConfigureAwait(false)
-            : References(request) is { } document
-                ? await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false)
-                : await resolver.ResolveAsync(request.Project, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false);
+        async ValueTask<EnvResolved> ResolveWithout(IReadOnlySet<string> typedNames) =>
+            folderFile is not null
+                ? await resolver.ResolveSealedAsync(folderFile, request.Profile, typedNames, Confirm, cancellationToken).ConfigureAwait(false)
+                : References(request) is { } document
+                    ? await resolver.ResolveReferencesAsync(document with { Lines = [.. document.Lines.Where(line => !typedNames.Contains(line.Name))] }, Confirm, cancellationToken).ConfigureAwait(false)
+                    : await resolver.ResolveAsync(
+                        request.Project,
+                        request.Profile,
+                        request.Keys is { } keys ? [.. keys.Where(key => !typedNames.Contains(key))] : null,
+                        Confirm,
+                        cancellationToken).ConfigureAwait(false);
+
+        var resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
+
+        // A variable the set names and its stage lacks is asked for in keypaste's prompt; a run started in the app is not asked again.
+        if (resolved.LacksOnlyMissing && launch is null && source(admitted) is { } holding)
+        {
+            var asked = await AskMissingAsync(
+                resolved.Missing,
+                ValueRequester.Run,
+                RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
+                EnvReleasePrompt.CommandLine(request.Command),
+                request.Directory,
+                _runRequester,
+                AuditClient.Of(RunnerClient, CoreInfo.Version, null),
+                admitted,
+                holding,
+                writes: releasingVault is null,
+                cancellationToken).ConfigureAwait(false);
+
+            if (asked.Refusal is { } valueRefused)
+            {
+                return (valueRefused.Method, Refused(request.Project, request.Profile, EnvOutcome.Declined, valueRefused.Reason), launch);
+            }
+
+            typedCount = asked.Typed.Count;
+            resolved = (await ResolveWithout(new HashSet<string>(asked.Typed.Select(value => value.Key), StringComparer.Ordinal)).ConfigureAwait(false)).Including(asked.Typed);
+        }
 
         var reason = resolved.Outcome switch
         {
@@ -1357,6 +1407,15 @@ public sealed partial class SessionAuthority : IApproverHandler
         string? refused = null;
         var refusedMethod = AuditMethod.InvalidRequest;
 
+        // A value the person typed with Use once for this agent's request is taken by its first run of that stage, whatever the run's
+        // answer, so it goes into one command at most; one the run does not name stays out and is gone.
+        var typed = document is null && request.Project is { } typedProject && AgentNames.IsNamed(request.ClientLabel) && _values is { } values
+            ? values.OneUse.TakeFor(request.ClientLabel!, typedProject, request.Profile, admitted.Id)
+                .Where(value => request.Keys is not { } named || named.Contains(value.Key, StringComparer.Ordinal))
+                .ToList()
+            : [];
+        var typedNames = new HashSet<string>(typed.Select(value => value.Key), StringComparer.Ordinal);
+
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
             var entries = EntriesOf(preview);
@@ -1374,7 +1433,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
-            if (RunRequestRules.NameProblem(preview.Keys) is { } names)
+            if (RunRequestRules.NameProblem([.. preview.Keys, .. typed.Select(value => value.Key).Where(key => !preview.Keys.Contains(key, StringComparer.Ordinal))]) is { } names)
             {
                 (refused, refusedMethod) = ($"the set's variables {names}", AuditMethod.InvalidRequest);
                 return false;
@@ -1412,7 +1471,10 @@ public sealed partial class SessionAuthority : IApproverHandler
                 request,
                 preview.Project,
                 preview.Profile,
-                [.. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field))]);
+                [
+                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field)),
+                    .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => new RunPromptVariable(value.Key, RunPromptVariable.TypedForThisRun, value.Key)),
+                ]);
 
             answer = await environments.Gate.AskAsync(cooldownKeys, prompt, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
@@ -1427,13 +1489,41 @@ public sealed partial class SessionAuthority : IApproverHandler
             environments.VaultFor,
             environments.Clock);
 
-        var resolved = document is null
-            ? await resolver.ResolveAsync(request.Project!, request.Profile, request.Keys, Confirm, cancellationToken).ConfigureAwait(false)
-            : await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false);
+        EnvResolved resolved;
+
+        if (document is not null)
+        {
+            resolved = await resolver.ResolveReferencesAsync(document, Confirm, cancellationToken).ConfigureAwait(false);
+        }
+        else if (typed.Count > 0 && request.Keys is { } keys && keys.All(typedNames.Contains))
+        {
+            // Every name the run asks for was typed for it, so no item is read; the run itself is still asked (T-35).
+            var preview = new EnvPreview(request.Project!, []) { Profile = request.Profile, RequiresLiveApproval = EnvProfileNames.IsProtected(request.Profile) };
+            resolved = await Confirm(preview, cancellationToken).ConfigureAwait(false)
+                ? EnvResolved.Released(request.Project!, [], request.Profile, requiresLiveApproval: preview.RequiresLiveApproval)
+                : EnvResolved.Refused(request.Project!, EnvOutcome.Declined, profile: request.Profile);
+        }
+        else
+        {
+            var stage = await resolver.ResolveAsync(
+                request.Project!,
+                request.Profile,
+                request.Keys is { } named ? [.. named.Where(key => !typedNames.Contains(key))] : null,
+                Confirm,
+                cancellationToken).ConfigureAwait(false);
+
+            // A whole stage's run gets a typed value only for a name the stage still lacks; one saved meanwhile is the stage's own.
+            resolved = stage;
+            typed = [.. typed.Where(value => !stage.Variables.Any(variable => string.Equals(variable.Key, value.Key, StringComparison.Ordinal)))];
+        }
+
+        resolved = resolved.Including(typed);
 
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
-            return new RunReply(resolved, AuditMethod.Prompt, "a person approved this one run")
+            return new RunReply(resolved, AuditMethod.Prompt, typed.Count == 0
+                ? "a person approved this one run"
+                : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it")
             {
                 Entries = shown,
             };

@@ -54,6 +54,14 @@ public enum EnvOutcome
 /// <param name="Reason">What is wrong with it, ending with the entries it concerns in parentheses.</param>
 public sealed record EnvProblem(string Key, string Reason);
 
+/// <summary>A variable a set names that its stage does not hold, which the person may be asked to type. Holds no value.</summary>
+/// <param name="Name">The name the set gives it: a file's line's name, or the key.</param>
+/// <param name="Project">The project.</param>
+/// <param name="Stage">The stage.</param>
+/// <param name="Key">The variable.</param>
+/// <param name="Id">The variable's ID a reference carries, or null.</param>
+public sealed record EnvMissing(string Name, string Project, string Stage, string Key, string? Id = null);
+
 /// <summary>Where one variable released from the vault lives. Holds no value.</summary>
 /// <param name="Key">The variable's name as the child gets it.</param>
 /// <param name="Entry">The entry holding its value.</param>
@@ -144,13 +152,38 @@ public sealed class EnvResolved
     /// <summary>Each reference of a file that resolved by its ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; empty for any other set.</summary>
     public IReadOnlyList<EnvReferenceWarning> Warnings { get; private init; } = [];
 
+    /// <summary>Each variable the set names that its stage does not hold; empty for a released set, and for one refused for any other reason alone.</summary>
+    public IReadOnlyList<EnvMissing> Missing { get; private init; } = [];
+
+    /// <summary>Whether nothing but missing variables refused the set, so typing them is all it lacks.</summary>
+    public bool LacksOnlyMissing =>
+        Missing.Count > 0
+        && (Outcome is EnvOutcome.NoProfile
+            || (Outcome == EnvOutcome.Unusable && Problems.All(problem => Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)))));
+
     /// <summary>This set, with the warnings its file's references gave.</summary>
     internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
-        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings };
+        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing };
+
+    /// <summary>This refused set, naming the variables its stage lacks.</summary>
+    internal EnvResolved WithMissing(IReadOnlyList<EnvMissing> missing) =>
+        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing };
 
     /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
     internal EnvResolved Labelled(string project, string profile) =>
-        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing };
+
+    /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
+    /// <param name="typed">Each typed value under the name the set gives it.</param>
+    /// <returns>The set with them; a refused set, or none typed, as it is.</returns>
+    public EnvResolved Including(IReadOnlyList<EnvVariable> typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+
+        return typed.Count == 0 || Outcome != EnvOutcome.Resolved
+            ? this
+            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+    }
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
     public IReadOnlyList<EntryName> Entries => [.. Sources.Select(source => source.Entry).Distinct()];
@@ -324,9 +357,15 @@ public static class EnvResolution
 
         if (!exists)
         {
-            return EnvResolved.Refused(project, ProjectExists(snapshot, project) ? EnvOutcome.NoProfile : EnvOutcome.NoProject, profile: profile);
+            var absent = EnvResolved.Refused(project, ProjectExists(snapshot, project) ? EnvOutcome.NoProfile : EnvOutcome.NoProject, profile: profile);
+
+            // A stage with nothing in it yet lacks every key asked of it; a project with none does not, since its name could be anything.
+            return absent.Outcome == EnvOutcome.NoProfile && keys is not null
+                ? absent.WithMissing([.. keys.Distinct(StringComparer.Ordinal).Select(key => new EnvMissing(key, project, profile, key))])
+                : absent;
         }
 
+        List<EnvMissing> gaps = [];
         var problems = new SortedSet<EnvProblem>(Comparer<EnvProblem>.Create(static (a, b) =>
             string.CompareOrdinal(a.Key, b.Key) is var byKey and not 0 ? byKey : string.CompareOrdinal(a.Reason, b.Reason)));
 
@@ -338,6 +377,7 @@ public static class EnvResolution
             foreach (var missing in keys.Where(key => !members.Any(member => string.Equals(member.Key, key, StringComparison.Ordinal))))
             {
                 problems.Add(new EnvProblem(missing, _notInSet));
+                gaps.Add(new EnvMissing(missing, project, profile, missing));
             }
         }
 
@@ -367,7 +407,7 @@ public static class EnvResolution
 
         if (problems.Count > 0)
         {
-            return EnvResolved.Refused(project, EnvOutcome.Unusable, [.. problems], profile);
+            return EnvResolved.Refused(project, EnvOutcome.Unusable, [.. problems], profile).WithMissing(gaps);
         }
 
         if (keys is null)

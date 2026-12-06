@@ -242,6 +242,14 @@ internal sealed record LogRow
                 "undo" => entry.Granted ? "Undid a save or update" : "Asked to undo a save or update",
                 _ => entry.Granted ? "Paired a browser" : "Asked to pair",
             },
+            AuditTools.Value => entry.Reason.Contains("for one command", StringComparison.Ordinal) ? "Typed a value for one command"
+                : entry.Granted ? entry.Origin switch
+                {
+                    Keypaste.Core.Approval.ValueRequestRules.TypedByThePerson => "Saved a value you typed",
+                    Keypaste.Core.Approval.ValueRequestRules.FromAnotherStage => "Used another stage's value",
+                    _ => "Linked a field",
+                }
+                : "Asked for a value",
             "vault_merge" => "Merged another program's save",
             AuditTools.TokenBundle => "Made a bundle",
             "" => _none,
@@ -314,6 +322,8 @@ internal sealed record LogRow
             {
                 "timed-out" => ("No answer", LogTone.Muted),
                 "unchanged" => ("Unchanged", LogTone.Muted),
+                // Refused without a prompt: the person denied the same name earlier in this unlock (DESIGN screen 8A).
+                "name-denied" => ("Refused unasked · until the vault locks", LogTone.Muted),
                 _ => ("Denied", LogTone.Danger),
             };
         }

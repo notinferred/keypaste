@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
 
 namespace Keypaste.Mcp.Tools;
 
@@ -22,6 +23,9 @@ internal static class ToolText
 
     /// <summary>The tool that asks the person to save a value the agent never receives.</summary>
     internal const string SaveToolName = AuditTools.Save;
+
+    /// <summary>The tool an agent asks for a value by what it is for.</summary>
+    internal const string ValueToolName = AuditTools.Value;
 
     /// <summary>The tool that asks the person to allow a change to an item, named as the other requests a person answers are.</summary>
     internal const string ItemChangeToolName = AuditTools.ItemChange;
@@ -71,6 +75,8 @@ internal static class ToolText
         kp://<project>/<stage>/<KEY>, or kp:///<group>/<title>#field. No shell is used: `command`
         is the program followed by its arguments, and the person sees it exactly.
         A bare program name is looked up on PATH only.
+        A run refused because a variable is missing can be retried after request_value: a value the
+        user types there with Use once goes into your next run of that project's stage, within two minutes.
         """;
 
     /// <summary>Why a run was refused because another is still going on this connection.</summary>
@@ -304,6 +310,57 @@ internal static class ToolText
         keypaste: NOT SAVED. The user did not save a value there. Do not ask again for the same place
         unless they tell you to. This call was recorded in the audit log.
         """;
+
+    /// <summary>The description a client shows for <c>request_value</c>.</summary>
+    internal const string ValueDescription = """
+        Asks for a value by what it is for: a project's variable in one stage (`project`, `stage`,
+        `variable`, and `id` when a kp:// reference gives one), or an item's field (`item`, `field`).
+        Use it when a command needs a value you do not have, such as a run refused because a variable
+        is missing. Never ask the user to paste a secret into the conversation.
+
+        If the vault holds it, it is asked for as request_credential asks, under the same rules, and
+        released to you if the user allows it. If it does not, the user types it in keypaste's own
+        prompt, and you are NEVER given what they type. They may use it once, save it, or link a field
+        they already have; you are told which, and given a kp:// reference when it is saved. Use once
+        holds the value for your next run of that project's stage, through the run tool, within two
+        minutes, and puts it into that one command only. A user's denial is final for that name
+        until the vault locks: do not ask again. Default is deny.
+        """;
+
+    /// <summary>What the agent is told once the person typed a value for one run.</summary>
+    /// <param name="variable">The variable.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <returns>The sentence, holding no value.</returns>
+    internal static string UsedOnce(string variable, string project, string stage) =>
+        $"keypaste: USE ONCE. The user typed a value for {variable}. You were not given it. Start your command now with the run tool, project {project}, stage {stage}, naming {variable}: keypaste puts the value into that one run within 2 minutes and keeps nothing.";
+
+    /// <summary>What the agent is told once the person saved or linked a value, or chose another stage's.</summary>
+    /// <param name="outcome">What became of it.</param>
+    /// <param name="variable">The variable or field.</param>
+    /// <param name="reference">The reference it is found by.</param>
+    /// <returns>The sentence, holding no value.</returns>
+    internal static string ValueKept(ValueOutcome outcome, string variable, string? reference) =>
+        (outcome switch
+        {
+            ValueOutcome.Linked => $"keypaste: LINKED. The user linked a field they already had as {variable}.",
+            ValueOutcome.Reused => $"keypaste: SAVED. The user chose to use another stage's value for {variable}, and it is saved for this stage.",
+            _ => $"keypaste: SAVED. The user typed a value for {variable} and it is saved.",
+        })
+        + " You were not given it."
+        + (reference is { Length: > 0 } ? $" It is {reference}; a run or a .env.keypaste line can name it." : string.Empty);
+
+    /// <summary>What the agent is told when the person gave no value.</summary>
+    internal const string NoValue = """
+        keypaste: DENIED. The user did not give a value. Do not ask again for the same name: keypaste
+        refuses it without asking until the vault locks. This call was recorded in the audit log.
+        """;
+
+    /// <summary>What the agent is told when a request for a value is refused for a name the person denied earlier.</summary>
+    /// <param name="reason">keypaste's words, naming when.</param>
+    /// <returns>The sentence.</returns>
+    internal static string DeniedEarlier(string reason) =>
+        $"keypaste: REFUSED. keypaste refused this without asking: {reason}. Ask the user in the conversation if you need it.";
 
     /// <summary>The description a client shows for <c>request_item_change</c>.</summary>
     internal const string ItemChangeDescription = """

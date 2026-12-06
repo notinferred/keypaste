@@ -180,6 +180,7 @@ public sealed partial class SessionAuthority
         var fileLines = (request.FileLines ?? folderFile?.ShownLines ?? []).Select(ShownLine).ToList();
         var answer = ApprovalAnswer.NoChannel;
         var underGrant = false;
+        var typedCount = 0;
         EnvPreview? shown = null;
         (AuditMethod Method, string Reason)? refused = null;
 
@@ -201,6 +202,12 @@ public sealed partial class SessionAuthority
             {
                 refused = (AuditMethod.Protected, _protectedStage);
                 return false;
+            }
+
+            // Nothing left to ask about: the person typed every value this load gets, for this terminal alone, in the prompt just answered.
+            if (preview.Keys.Count == 0 && typedCount > 0)
+            {
+                return true;
             }
 
             // The person allowed exactly these names, items and protection in this shell, under this unlock.
@@ -233,6 +240,33 @@ public sealed partial class SessionAuthority
         var resolved = folderFile is not null
             ? await resolver.ResolveSealedAsync(folderFile, request.Stage, confirm, cancellationToken).ConfigureAwait(false)
             : await resolver.ResolveAsync(request.Project, request.Stage, keys: null, confirm, cancellationToken).ConfigureAwait(false);
+
+        // A variable the folder's file names and its stage lacks is asked for in keypaste's prompt; a value typed with Use once loads into
+        // this terminal alone, until it leaves the folder, and a name denied is not asked again for this shell until the vault locks.
+        if (folderFile is not null && resolved.LacksOnlyMissing && source(admitted) is { } holding)
+        {
+            var asked = await AskMissingAsync(
+                resolved.Missing,
+                ValueRequester.Hook,
+                RequesterIdentity.Current(ShellLoadPrompt.HookName) with { App = shell.App },
+                string.Empty,
+                request.Directory,
+                string.Create(CultureInfo.InvariantCulture, $"{_hookRequester}{shell.Pid}\0{shell.Started}"),
+                AuditClient.Of(RequestRecords.ShellHook(request.Shell), CoreInfo.Version, null),
+                admitted,
+                holding,
+                writes: releasingVault is null,
+                cancellationToken).ConfigureAwait(false);
+
+            if (asked.Refusal is { } valueRefused)
+            {
+                return (valueRefused.Method, Refused(request.Project, request.Stage, EnvOutcome.Declined, valueRefused.Reason), new ShellDecision(shell, null, into, fileDigest, releasingVault));
+            }
+
+            typedCount = asked.Typed.Count;
+            resolved = (await resolver.ResolveSealedAsync(folderFile, request.Stage, new HashSet<string>(asked.Typed.Select(value => value.Key), StringComparer.Ordinal), confirm, cancellationToken).ConfigureAwait(false))
+                .Including(asked.Typed);
+        }
 
         if (refused is { } before)
         {

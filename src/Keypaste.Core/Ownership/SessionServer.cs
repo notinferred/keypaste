@@ -185,6 +185,10 @@ public sealed class SessionServer : IDisposable
                 ? new SessionItemChanger(gate, options.UnlockedFor, change, options.Clock, options.Narrate)
                 : null;
 
+            var values = options.WriteEdit is { } typed
+                ? new SessionValues(gate, typed, options.Clock, options.Narrate)
+                : null;
+
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
                 ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate)
                 : null;
@@ -206,7 +210,8 @@ public sealed class SessionServer : IDisposable
                 editor,
                 browsers,
                 saver,
-                changer)
+                changer,
+                values)
             {
                 Unexpected = options.Unexpected,
             };

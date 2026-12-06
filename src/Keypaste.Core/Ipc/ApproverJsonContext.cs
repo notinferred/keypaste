@@ -32,6 +32,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(RulesChangeReplyFrame))]
 [JsonSerializable(typeof(SaveRequestFrame))]
 [JsonSerializable(typeof(SaveReplyFrame))]
+[JsonSerializable(typeof(ValueRequestFrame))]
+[JsonSerializable(typeof(ValueReplyFrame))]
 [JsonSerializable(typeof(ItemChangeRequestFrame))]
 [JsonSerializable(typeof(ItemChangeReplyFrame))]
 [JsonSerializable(typeof(RunRequestFrame))]
@@ -813,6 +815,41 @@ internal sealed class SaveReplyFrame(SaveReply reply)
     public bool Recorded => reply.Recorded;
     public string? Where => reply.Where;
     public string? Session => reply.Session;
+}
+
+internal sealed class ValueRequestFrame(ValueRequest request)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.ValueKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Project => request.Project;
+    public string Stage => request.Stage;
+    public string Variable => request.Variable;
+    public string VariableId => request.VariableId;
+    public string Item => request.Item;
+    public string Field => request.Field;
+    public string Reason => request.Reason;
+    public IReadOnlyList<string> Exposure => request.Exposure;
+    public string? Client => request.ClientName;
+    public string? ClientVersion => request.ClientVersion;
+    public string? ClientLabel => request.ClientLabel;
+    public bool AllowRun => request.AllowRun;
+}
+
+internal sealed class ValueReplyFrame(ValueReply reply)
+{
+    public int V { get; } = ApproverProtocol.Version;
+    public string Kind { get; } = ApproverProtocol.ValueKind;
+    public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
+    public int Method => (int)reply.Method;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public bool Recorded => reply.Recorded;
+    public string? Session => reply.Session;
+    public string? Reference => reply.Reference;
+    public string? Where => reply.Where;
+    public string? Value => reply.Decision == AuditDecision.Granted && reply.Outcome == ValueOutcome.Released ? reply.Value : null;
 }
 
 internal sealed class ItemChangeRequestFrame(ItemChangeRequest request)

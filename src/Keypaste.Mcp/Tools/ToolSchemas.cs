@@ -319,6 +319,66 @@ internal static class ToolSchemas
         }
         """;
 
+    /// <summary>The arguments of <c>request_value</c>: a project's variable in one stage, or an item's field, and why.</summary>
+    /// <remarks>The bounds are <c>ValueRequestRules</c>'s, which the owner applies again.</remarks>
+    internal const string ValueInputJson = """
+        {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "The project the value is for. Give it with stage and variable instead of item and field."
+            },
+            "stage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "With project: the stage, such as dev, staging or prod."
+            },
+            "variable": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "With project: the variable's name, such as STRIPE_KEY."
+            },
+            "id": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 16,
+              "description": "With project: the variable's ID from its kp:// reference (?id=), when you have one; it keeps finding the variable after a rename."
+            },
+            "item": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "An item's full path, such as work/github, for one of its fields instead of a project's variable. Give it with field."
+            },
+            "field": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "With item: password, or the name of a custom field."
+            },
+            "vault": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "The vault to ask, by the name find_access gives it; needed only when this agent can reach several vaults and the project or item is in none of them or more than one."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "Shown verbatim to the human, apart from keypaste's own words. Say what the value is for and where they will find it."
+            }
+          },
+          "required": ["reason"],
+          "additionalProperties": false
+        }
+        """;
+
     /// <summary>The arguments of <c>request_item_change</c>: which item, which change, the day an expiry names, and why.</summary>
     /// <remarks>The bounds are <c>ItemChangeRules</c>'s, which the owner applies again.</remarks>
     internal const string ItemChangeInputJson = """
@@ -484,6 +544,9 @@ internal static class ToolSchemas
 
     /// <summary><see cref="SaveInputJson"/>, parsed once.</summary>
     internal static readonly JsonElement SaveInput = Parse(SaveInputJson);
+
+    /// <summary><see cref="ValueInputJson"/>, parsed once.</summary>
+    internal static readonly JsonElement ValueInput = Parse(ValueInputJson);
 
     /// <summary><see cref="ItemChangeInputJson"/>, parsed once.</summary>
     internal static readonly JsonElement ItemChangeInput = Parse(ItemChangeInputJson);

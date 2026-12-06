@@ -1,0 +1,262 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Keypaste.App.Session;
+using Keypaste.App.Tests.Rendering;
+using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Tests;
+using Xunit;
+using static Keypaste.App.Tests.Session.DesktopApprovalTests;
+
+namespace Keypaste.App.Tests.Session;
+
+/// <summary>
+/// The value prompt and the stage offer in the app's own windows (DESIGN screens 4B, 5A and 7B): focus on Deny, nothing typed for
+/// the person, Return only ever Use once, Use in this terminal or Enter another value, a save and another stage's value a deliberate
+/// click, a protected stage saying why nothing else is offered, and a login of the site named saying the request is not for it.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class ValuePromptTests
+{
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    internal static ValuePrompt AgentPrompt(string stage = "dev") =>
+        ValuePrompt.ForAgent("claude-code", "claude-code", "myapp", stage, "STRIPE_KEY", string.Empty, "I need the Stripe test key to seed the local database with sample customers and invoices.") with
+        {
+            Identity = new RequesterIdentity("claude-code", "Claude Code"),
+            SaveTargets =
+            [
+                new ValueSaveTarget(string.Empty, $".env.{stage}", "env › myapp"),
+                new ValueSaveTarget("Personal/Dev/Stripe (test)", "Stripe (test)", "Personal › Dev"),
+            ],
+            LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", ["STRIPE_WEBHOOK_SECRET"])],
+        };
+
+    internal static ValuePrompt RunPrompt() =>
+        ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity("keypaste run", "Terminal"), "myapp", "dev", "STRIPE_KEY", "npm run seed", "~/code/myapp") with
+        {
+            SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
+        };
+
+    internal static ValuePrompt HookPrompt() =>
+        ValuePrompt.ForTerminal(ValueRequester.Hook, new RequesterIdentity("keypaste hook", "Terminal"), "myapp", "dev", "STRIPE_KEY", string.Empty, "~/code/myapp") with
+        {
+            SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
+        };
+
+    internal static StageReuseOffer Offer() =>
+        StageReuseOffer.For(AgentPrompt("staging") with { Reason = "Running the staging smoke tests; they call Stripe's test API." }, "dev", "Stripe (test)");
+
+    [Fact]
+    public Task An_agent_s_prompt_starts_on_Deny_and_Return_uses_the_typed_value_once() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = Assert.IsType<ValuePromptWindow>(shown[0]);
+            var prompt = (ValuePromptViewModel)window.DataContext!;
+
+            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            Assert.Equal("A value for STRIPE_KEY?", Text(window, "TitleText"));
+            Assert.Equal(0, prompt.Value.MaskedLength);
+            Assert.Equal("claude-code isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes.", Text(window, "NeverText"));
+            Assert.False(window.FindControl<TextBlock>("ExistingLoginText")!.IsEffectivelyVisible);
+            Assert.Equal("Use once", window.FindControl<Button>("AllowOnce")!.Content);
+            Assert.True(window.FindControl<Button>("SaveStep")!.IsVisible);
+            Assert.Equal("Save as a field…", window.FindControl<Button>("SaveStep")!.Content);
+
+            Key(window, PhysicalKey.Enter);
+            Assert.False(prompt.IsAnswered, "Return answered a prompt with no value typed");
+
+            Type(prompt, "sk_test_typed");
+            prompt.Arm();
+            Key(window, PhysicalKey.Enter);
+
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseOnce, "sk_test_typed", null), await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
+    public Task Save_as_a_field_opens_its_own_step_and_saves_in_the_item_chosen() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+            var prompt = (ValuePromptViewModel)window.DataContext!;
+            Type(prompt, "sk_test_saved");
+            Click(window, "SaveStep");
+            WindowInput.Drain();
+
+            Assert.True(prompt.OnSaveStep);
+            Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
+            Assert.True(window.FindControl<ListBox>("SaveTargets")!.IsVisible);
+            Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            prompt.ChosenSave = prompt.SaveRows[1];
+            Click(window, "AllowOnce");
+
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "sk_test_saved", 1), await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
+    public Task A_link_carries_no_value_and_starts_with_no_item_chosen() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+            var prompt = (ValuePromptViewModel)window.DataContext!;
+            Type(prompt, "ignored");
+            Click(window, "LinkStep");
+            WindowInput.Drain();
+
+            Assert.True(prompt.OnLinkStep);
+            Assert.Null(prompt.ChosenLink);
+            Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
+            prompt.ChosenLink = prompt.LinkRows[0];
+            WindowInput.Drain();
+            Assert.Contains("also brings STRIPE_WEBHOOK_SECRET", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Click(window, "AllowOnce");
+
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Link, null, 0), await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
+    public Task Use_once_is_not_on_the_card_when_the_agent_may_not_run_and_the_card_says_why() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            _ = channel.AskForValueAsync(AgentPrompt() with { UseOnce = UseOnceOffer.RunOff }, Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+
+            Assert.False(window.FindControl<Button>("AllowOnce")!.IsVisible);
+            Assert.Contains("may not run commands", Text(window, "NoUseOnceText"), StringComparison.Ordinal);
+            Assert.Equal("claude-code never receives what you type here.", Text(window, "NeverText"));
+            Click(window, "Deny");
+        });
+
+    [Fact]
+    public Task A_run_s_prompt_shows_its_command_in_a_box_where_an_agent_s_words_would_be() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(RunPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+
+            Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "TitleText"));
+            Assert.Equal("$ npm run seed in ~/code/myapp", Text(window, "BoxText"));
+            Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
+            Assert.Equal("Only this command gets it.", Text(window, "NeverText"));
+            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            Click(window, "Deny");
+
+            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
+        });
+
+    [Fact]
+    public Task The_hook_s_prompt_calls_its_primary_use_in_this_terminal() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(HookPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+
+            Assert.Equal("Load STRIPE_KEY into this terminal?", Text(window, "TitleText"));
+            Assert.Equal("Use in this terminal", window.FindControl<Button>("AllowOnce")!.Content);
+            Assert.Equal("Only this terminal gets it.", Text(window, "NeverText"));
+            Assert.StartsWith("Use in this terminal: it stays until the terminal leaves the folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Click(window, "Deny");
+
+            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
+        });
+
+    [Fact]
+    public Task A_request_naming_a_site_with_a_login_in_the_vault_says_it_is_not_that_login() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            _ = channel.AskForValueAsync(AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+            var line = Text(window, "ExistingLoginText");
+
+            Assert.StartsWith("A login for dashboard.stripe.com already exists in ", line, StringComparison.Ordinal);
+            Assert.EndsWith(" — this is a request for a new value, not that login.", line, StringComparison.Ordinal);
+            Click(window, "Deny");
+        });
+
+    [Fact]
+    public Task A_protected_stage_says_why_no_other_stage_s_value_is_offered() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            _ = channel.AskForValueAsync(AgentPrompt("prod"), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = shown[0];
+
+            Assert.Equal("STRIPE_KEY for prod needs its own value", Text(window, "TitleText"));
+            Assert.Equal("Protected · asked every time. A value saved for another stage is never offered for prod.", Text(window, "ProtectedText"));
+            Click(window, "Deny");
+        });
+
+    [Fact]
+    public Task The_stage_offer_answers_Return_with_enter_another_value_and_reuse_only_with_a_click() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var returned = channel.AskAsync(Offer(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var window = Assert.IsType<StageReuseWindow>(shown[0]);
+            var offer = (StageReuseViewModel)window.DataContext!;
+
+            Assert.True(window.FindControl<Button>("Deny")!.IsFocused);
+            Assert.Equal("STRIPE_KEY is saved for dev. Use the same value for staging?", Text(window, "TitleText"));
+            Assert.Equal("Use for staging", window.FindControl<Button>("Reuse")!.Content);
+            offer.Arm();
+            Key(window, PhysicalKey.Enter);
+
+            Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.EnterAnother), await returned.WaitAsync(_wait, Token));
+
+            var clicked = channel.AskAsync(Offer(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 2 && IsInFront(shown[1]));
+            Click(shown[1], "Reuse");
+
+            Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.Reuse), await clicked.WaitAsync(_wait, Token));
+        });
+
+    private static (WindowApprovalChannel Channel, List<Window> Shown) Channel()
+    {
+        var channel = new WindowApprovalChannel(new ManualClock(AppClock.Start), ApprovalLimits.Default.Window);
+        List<Window> shown = [];
+        channel.Shown += (_, window) => shown.Add(window);
+        return (channel, shown);
+    }
+
+    private static void Type(ValuePromptViewModel prompt, string text)
+    {
+        foreach (var key in text)
+        {
+            prompt.Value.Type(key);
+        }
+
+        WindowInput.Drain();
+    }
+}
