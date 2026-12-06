@@ -145,7 +145,11 @@ public enum McpSetupStatus
 /// <param name="Status">What happened.</param>
 /// <param name="Said">The client's first line when it refused, or keypaste's reason for a refused edit or a failed link.</param>
 /// <param name="Backup">The copy of the first original this run made, or null when it made none.</param>
-public sealed record McpSetupResult(McpSetupStatus Status, string? Said, string? Backup);
+public sealed record McpSetupResult(McpSetupStatus Status, string? Said, string? Backup)
+{
+    /// <summary>Gets whether an earlier keypaste entry was removed before a later step failed, so the tool now holds none.</summary>
+    public bool Removed { get; init; }
+}
 
 /// <summary>
 /// Connects keypaste to a client and removes it again, for <c>keypaste setup</c> and the desktop.
@@ -361,6 +365,7 @@ public static class McpClientSetup
         }
 
         string? backup = null;
+        var removed = false;
 
         foreach (var step in plan.Steps)
         {
@@ -379,13 +384,16 @@ public static class McpClientSetup
 
                     if (!result.ToolFound)
                     {
-                        return new McpSetupResult(McpSetupStatus.NotInstalled, Said: null, backup);
+                        return new McpSetupResult(McpSetupStatus.NotInstalled, Said: null, backup) { Removed = removed };
                     }
 
                     if (!result.Succeeded && !command.MayFail)
                     {
-                        return new McpSetupResult(McpSetupStatus.Refused, FirstLine(result.StandardError) ?? FirstLine(result.StandardOutput), backup);
+                        return new McpSetupResult(McpSetupStatus.Refused, FirstLine(result.StandardError) ?? FirstLine(result.StandardOutput), backup) { Removed = removed };
                     }
+
+                    // Only a connect's first command may fail, and it is the removal of the earlier entry.
+                    removed |= command.MayFail && result.Succeeded;
 
                     break;
 

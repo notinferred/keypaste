@@ -123,9 +123,12 @@ public sealed class LockScreenTests : IDisposable
         Assert.Equal(Path.GetFullPath(moved), Core.Settings.ChosenVault.Read(_vault.Home));
     }
 
-    /// <summary>Locate… also points the AI tools pinned to the missing vault's old place at the new one, and says which (BACKLOG, founder, 2026-11-30).</summary>
+    /// <summary>
+    /// Locate… names the AI tools pinned to the missing vault's old place and hands them on to be moved only once the vault opens
+    /// at the new one, since a KeePass file carries nothing that says it is the same vault (BACKLOG, founder, 2026-11-30).
+    /// </summary>
     [Fact]
-    public async Task A_missing_vault_located_elsewhere_moves_the_AI_tools_pinned_to_it_and_says_so()
+    public async Task A_located_vault_hands_on_the_AI_tools_pinned_to_its_old_place_only_once_it_opens()
     {
         var gone = Path.Combine(_vault.Home, "gone.kdbx");
         RememberWithGone(gone);
@@ -147,12 +150,24 @@ public sealed class LockScreenTests : IDisposable
         using var model = new UnlockViewModel(session, _vault.Home, new FakeVaultFilePicker { ExistingPath = moved }, () => { }, tools: () => connector);
         model.SelectedRecent = model.Recent.Single(row => row.Path == gone);
 
+        var before = File.ReadAllText(config);
+
         await model.LocateMissingAsync();
 
-        Assert.Equal("Cursor now reaches this vault in its new place.", model.Message);
-        using var written = System.Text.Json.JsonDocument.Parse(File.ReadAllText(config));
-        List<string?> arguments = [.. written.RootElement.GetProperty("mcpServers").GetProperty("keypaste").GetProperty("args").EnumerateArray().Select(argument => argument.GetString())];
-        Assert.Equal(Registration(machine, moved).CommandLine().Skip(1), arguments);
+        Assert.Equal("Once it opens, keypaste points Cursor at this new place.", model.Message);
+        Assert.Null(model.ToolsToMove);
+        Assert.Equal(before, File.ReadAllText(config));
+
+        foreach (var c in "moved")
+        {
+            model.Type(c);
+        }
+
+        await model.UnlockAsync();
+
+        Assert.True(session.IsUnlocked, model.Message);
+        Assert.Equal((gone, Path.GetFullPath(moved)), model.ToolsToMove);
+        Assert.Equal(before, File.ReadAllText(config));
 
         McpServerRegistration Registration(McpClientMachine on, string vault)
         {
@@ -169,11 +184,16 @@ public sealed class LockScreenTests : IDisposable
         var codex = McpClientCatalog.Find("codex")!;
         var cursor = McpClientCatalog.Find("cursor")!;
 
-        Assert.Null(UnlockViewModel.ToolsMoved([], "/v/moved.kdbx"));
+        var gemini = McpClientCatalog.Find("gemini-cli")!;
+
+        Assert.Null(ShellViewModel.ToolsMoved([], "/v/moved.kdbx"));
         Assert.Equal(
-            "Claude Code and Cursor now reach this vault in its new place. "
-                + "Codex still names its old place, since Codex refused; run keypaste setup --tool codex --vault \"/v/moved.kdbx\".",
-            UnlockViewModel.ToolsMoved([new(claude, null), new(codex, "Codex refused"), new(cursor, null)], "/v/moved.kdbx"));
+            "Claude Code and Cursor now reach this vault in its new place. The first original of Cursor's file is kept as /h/.cursor/mcp.json.keypaste-backup. "
+                + "Codex still names this vault's old place, since Codex refused; run keypaste setup --tool codex --vault \"/v/moved.kdbx\". "
+                + "Gemini CLI starts no keypaste now: keypaste removed its entry, then adding it back failed, since it said no; run keypaste setup --tool gemini-cli --vault \"/v/moved.kdbx\".",
+            ShellViewModel.ToolsMoved(
+                [new(claude, null), new(codex, "Codex refused"), new(cursor, null) { Backup = "/h/.cursor/mcp.json.keypaste-backup" }, new(gemini, "it said no") { Removed = true }],
+                "/v/moved.kdbx"));
     }
 
     private sealed class StartsNothing : Core.Processes.IProcessRunner

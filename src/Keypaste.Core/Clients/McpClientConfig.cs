@@ -157,7 +157,16 @@ internal static class CodexConfigScan
     /// </param>
     /// <param name="launch">What keypaste's table starts, when it is present and its <c>command</c> and <c>args</c> read; otherwise null.</param>
     /// <returns>Present, Absent, or Unknown.</returns>
-    internal static McpEntryPresence Scan(ReadOnlySpan<byte> text, string serversKey, out string? problem, out McpEntryLaunch? launch)
+    internal static McpEntryPresence Scan(ReadOnlySpan<byte> text, string serversKey, out string? problem, out McpEntryLaunch? launch) =>
+        Scan(text, serversKey, out problem, out launch, out _);
+
+    /// <summary>As the scan above, and says whether keypaste's table holds more than its command and arguments.</summary>
+    /// <param name="text">The file's bytes.</param>
+    /// <param name="serversKey">The top-level table holding the tool's servers.</param>
+    /// <param name="problem">Why it is <see cref="McpEntryPresence.Unknown"/>.</param>
+    /// <param name="launch">What keypaste's table starts, when it reads; otherwise null.</param>
+    /// <param name="holdsMore">Whether keypaste's table has a key other than <c>command</c> and <c>args</c>, or a sub-table such as its <c>env</c>.</param>
+    internal static McpEntryPresence Scan(ReadOnlySpan<byte> text, string serversKey, out string? problem, out McpEntryLaunch? launch, out bool holdsMore)
     {
         ArgumentException.ThrowIfNullOrEmpty(serversKey);
 
@@ -167,6 +176,7 @@ internal static class CodexConfigScan
         var entry = new EntryLines();
         problem = null;
         launch = null;
+        holdsMore = false;
 
         while (!rest.IsEmpty)
         {
@@ -191,6 +201,7 @@ internal static class CodexConfigScan
             {
                 case Header.Keypaste or Header.KeypastePart:
                     presence = McpEntryPresence.Present;
+                    holdsMore |= header == Header.KeypastePart;
                     break;
                 case Header.Escaped:
                     problem = "has a table header with an escaped name, which keypaste does not read";
@@ -212,6 +223,7 @@ internal static class CodexConfigScan
         }
 
         launch = presence == McpEntryPresence.Present ? entry.Launch : null;
+        holdsMore |= entry.HoldsMore;
         return presence;
     }
 
@@ -497,6 +509,8 @@ internal static class CodexConfigScan
         private bool _entered;
         private bool _inside;
 
+        internal bool HoldsMore { get; private set; }
+
         internal McpEntryLaunch? Launch =>
             !_unreadable && _command is { Length: > 0 } command ? new McpEntryLaunch(command, _arguments ?? []) : null;
 
@@ -521,6 +535,7 @@ internal static class CodexConfigScan
 
             if (!escaped && !isCommand && !key.SequenceEqual("args"u8))
             {
+                HoldsMore = true;
                 return;
             }
 

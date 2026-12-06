@@ -1385,6 +1385,11 @@ internal sealed partial class App : Application, IDisposable
         {
             vaults.HoldAccount();
             ShowShell(vaults.InView, _unlock?.Notice);
+
+            if (_unlock?.ToolsToMove is { } move && _shell is { } shell)
+            {
+                _ = shell.MoveToolsAsync(move.From, move.To);
+            }
         }
     }
 
