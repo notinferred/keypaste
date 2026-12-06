@@ -269,7 +269,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal("1 item matches", editor.MatchCount);
         editor.AddConditionCommand.Execute(null);
         editor.Conditions[1].Value = "github";
-        editor.SaveCommand.Execute(null);
+        editor.SaveCommand.Press();
 
         Assert.Null(shell.SmartGroupEditor);
         var saved = Assert.Single(_session.Unlocked!.ReadSmartGroups());
@@ -291,7 +291,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         using var shell = Shell();
 
         shell.BeginSmartGroup(shell.VaultInView, null);
-        shell.SmartGroupEditor!.SaveCommand.Execute(null);
+        shell.SmartGroupEditor!.SaveCommand.Press();
 
         Assert.NotNull(shell.SmartGroupEditor.Problem);
         Assert.Empty(_session.Unlocked!.ReadSmartGroups());
