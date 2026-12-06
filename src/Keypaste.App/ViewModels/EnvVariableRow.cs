@@ -81,7 +81,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>The new value typed in the row's editor; empty keeps the value it has.</summary>
     internal SecretField ReplacementValue => _owner.ReplacementValue;
 
-    internal RelayCommand ConfirmReplaceCommand => _owner.ConfirmReplaceCommand;
+    internal AsyncRelayCommand ConfirmReplaceCommand => _owner.ConfirmReplaceCommand;
 
     internal RelayCommand CancelReplaceCommand => _owner.CancelReplaceCommand;
 
@@ -93,7 +93,7 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>What the row asks before removing.</summary>
     internal string RemovePrompt => _owner.RemovePrompt;
 
-    internal RelayCommand ConfirmRemoveCommand => _owner.ConfirmRemoveCommand;
+    internal AsyncRelayCommand ConfirmRemoveCommand => _owner.ConfirmRemoveCommand;
 
     internal RelayCommand CancelRemoveCommand => _owner.CancelRemoveCommand;
 

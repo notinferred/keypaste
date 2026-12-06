@@ -136,6 +136,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal("Work/AWS", entries.Selected?.GroupPath);
 
         toast.ActSecondCommand.Execute(null);
+        (entries.UndoCommand.ExecutionTask ?? Task.CompletedTask).Finish();
 
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName(string.Empty, "gmail")));
@@ -159,7 +160,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         // An empty folder's deletion touches no item, so the move's Undo is still offered.
         Assert.Equal(GroupOutcome.Recycled, _session.Unlocked.DeleteGroup("Solo"));
         Assert.True(entries.CanUndo);
-        entries.UndoCommand.Execute(null);
+        entries.UndoCommand.Press();
 
         Assert.NotNull(entries.Error);
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Personal", "gmail")));
@@ -176,7 +177,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
 
         entries.NewFolderForChosenItemsCommand.Execute(null);
         shell.FolderPrompt!.Name = ".Keypaste";
-        shell.FolderPrompt.ConfirmCommand.Execute(null);
+        shell.FolderPrompt.ConfirmCommand.Press();
 
         Assert.NotNull(shell.FolderPrompt?.Problem);
         Assert.DoesNotContain(_session.Unlocked!.ReadGroupPaths(includeReserved: true), path => path.Equals(".Keypaste", StringComparison.Ordinal));
@@ -226,11 +227,11 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         shell.NewFolder(vault);
         var prompt = shell.FolderPrompt!;
         prompt.Name = "Shared/Team";
-        prompt.ConfirmCommand.Execute(null);
+        prompt.ConfirmCommand.Press();
         Assert.NotNull(prompt.Problem);
 
         prompt.Name = "Archive";
-        prompt.ConfirmCommand.Execute(null);
+        prompt.ConfirmCommand.Press();
         Assert.Null(shell.FolderPrompt);
         Assert.Equal(string.Empty, Folder(shell, "Archive").Count);
         Assert.Contains("Archive", _session.Unlocked!.ReadGroupPaths());
@@ -238,7 +239,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         shell.RenameFolder(Folder(shell, "Work / AWS"));
         Assert.Equal("AWS", shell.FolderPrompt!.Name);
         shell.FolderPrompt.Name = "Cloud";
-        shell.FolderPrompt.ConfirmCommand.Execute(null);
+        shell.FolderPrompt.ConfirmCommand.Press();
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work/Cloud", "console")));
         Assert.Contains(shell.SidebarRows.OfType<FolderRow>(), row => row.Name == "Work / Cloud");
 
@@ -249,7 +250,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Contains("2 items", asked.Detail, StringComparison.Ordinal);
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work", "github")));
 
-        asked.ConfirmCommand.Execute(null);
+        asked.ConfirmCommand.Press();
 
         Assert.Null(_session.Unlocked.Find(new EntryName("Work", "github")));
         Assert.Contains(_session.Unlocked.ReadRecycled(), row => row.Title == "github");

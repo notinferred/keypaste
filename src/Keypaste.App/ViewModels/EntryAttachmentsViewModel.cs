@@ -127,7 +127,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
 
         if (await PickAsync(picker => picker.PickAttachmentAsync()).ConfigureAwait(true) is { } path)
         {
-            Attach(path, row.Name, replacing: true);
+            await AttachAsync(path, row.Name, replacing: true).ConfigureAwait(true);
         }
     }
 
@@ -232,7 +232,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     }
 
     /// <summary>Attaches a file dropped on the window under its own name, as Add does the one a picker gives.</summary>
-    internal void AddDropped(string path)
+    internal async Task AddDroppedAsync(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -244,7 +244,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         Note = null;
         Removing = null;
         _report(null);
-        Attach(path, Path.GetFileName(path), replacing: false);
+        await AttachAsync(path, Path.GetFileName(path), replacing: false).ConfigureAwait(true);
     }
 
     /// <summary>Asks for a file and attaches it under its own name.</summary>
@@ -253,7 +253,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     {
         if (await PickAsync(picker => picker.PickAttachmentAsync()).ConfigureAwait(true) is { } path)
         {
-            Attach(path, Path.GetFileName(path), replacing: false);
+            await AttachAsync(path, Path.GetFileName(path), replacing: false).ConfigureAwait(true);
         }
     }
 
@@ -282,7 +282,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     }
 
     /// <summary>Adds the file at <paramref name="path"/> as <paramref name="attachment"/>, or replaces what that attachment holds with it.</summary>
-    private void Attach(string path, string attachment, bool replacing)
+    private async Task AttachAsync(string path, string attachment, bool replacing)
     {
         var kept = true;
         WriteResult<bool> write;
@@ -290,13 +290,13 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         try
         {
             using var content = File.OpenRead(path);
-            write = _session.Write(
+            write = await _session.WriteAsync(
                 vault => replacing
 #pragma warning disable RS0030 // Core reads the file the person chose into the item.
                     ? vault.ReplaceAttachment(_item, attachment, content, out kept)
                     : vault.AddAttachment(_item, attachment, content, out kept),
 #pragma warning restore RS0030
-                attached => attached);
+                attached => attached).ConfigureAwait(true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -313,7 +313,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     }
 
     [RelayCommand(CanExecute = nameof(IsRemoving))]
-    private void ConfirmRemove()
+    private async Task ConfirmRemoveAsync()
     {
         if (Removing is not { } row)
         {
@@ -322,7 +322,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
 
         var kept = true;
 #pragma warning disable RS0030 // The removal the person confirmed.
-        var write = _session.Write(vault => vault.RemoveAttachment(_item, row.Name, out kept), removed => removed);
+        var write = await _session.WriteAsync(vault => vault.RemoveAttachment(_item, row.Name, out kept), removed => removed).ConfigureAwait(true);
 #pragma warning restore RS0030
         Finish(write, $"{row.DisplayName} is no longer on this item.", $"{row.DisplayName} is removed for good: {_notKept}", kept);
     }

@@ -660,7 +660,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         project.OpenGeneratorCommand.Execute(project.ReplacementValue);
         project.ReplacementGenerator!.Generator.Length = 32;
         project.ReplacementGenerator!.UseCommand.Execute(null);
-        project.ConfirmReplaceCommand.Execute(null);
+        project.ConfirmReplaceCommand.Press();
 
         var vault = shell.Session.Unlocked!;
         var kept = Assert.Single(vault.ReadGeneratorHistory());
@@ -719,7 +719,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         window.Close();
 
-        history.Rows[0].ForgetCommand.Execute(null);
+        history.Rows[0].ForgetCommand.Press();
         Assert.Equal(2, history.Rows.Count);
         Assert.Equal(2, session.Unlocked!.ReadGeneratorHistory().Count);
 
@@ -727,7 +727,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(history.IsConfirmingClear);
         Assert.Equal(2, session.Unlocked!.ReadGeneratorHistory().Count);
 
-        history.ConfirmClearCommand.Execute(null);
+        history.ConfirmClearCommand.Press();
         Assert.True(history.IsEmpty);
         Assert.Empty(session.Unlocked!.ReadGeneratorHistory());
 

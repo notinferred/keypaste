@@ -308,8 +308,12 @@ public sealed class ExistingSecretTests : IDisposable
             // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
             project.Paste.BeginSet("DATABASE_URL");
             await project.Paste.NewValue.Paste();
-            project.Paste.SaveNewCommand.Execute(null);
-            project.Paste.ConfirmCommand.Execute(null);
+            project.Paste.SaveNewCommand.Press();
+
+            if (project.Paste.CanSave)
+            {
+                project.Paste.ConfirmCommand.Press();
+            }
 
             Assert.Null(context.EnvSets.Error);
         }

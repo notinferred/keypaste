@@ -1614,17 +1614,28 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
     /// <returns>What happened.</returns>
     /// <remarks>Writes started here run one at a time in the order they were started, so a later change never lands before an earlier one.</remarks>
-    internal async Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
+    internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
+        WritingAsync(() => Write(edit, changed));
+
+    /// <summary>
+    /// Runs <paramref name="work"/>, which saves through <see cref="Write{T}(Func{Vault, T}, Func{T, bool})"/> one or more times,
+    /// as <see cref="WriteAsync{T}"/> runs one write: on the thread pool, after the writes started before it, with <see cref="IsWriting"/> set until it returns.
+    /// </summary>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <param name="work">The work, which reads nothing the window owns.</param>
+    /// <returns>What the work returned.</returns>
+    internal async Task<T> WritingAsync<T>(Func<T> work)
     {
-        Task<WriteResult<T>> queued;
+        Task<T> queued;
 
         lock (_writeQueue)
         {
-            queued = _queuedWrites.ContinueWith(_ => Write(edit, changed), CancellationToken.None, TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
+            queued = _queuedWrites.ContinueWith(_ => work(), CancellationToken.None, TaskContinuationOptions.DenyChildAttach, TaskScheduler.Default);
             _queuedWrites = queued;
         }
 
         Interlocked.Increment(ref _writesInFlight);
+        Interlocked.Increment(ref _writesInFlightEverywhere);
         WritingChanged?.Invoke(this, EventArgs.Empty);
 
         try
@@ -1634,6 +1645,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         finally
         {
             Interlocked.Decrement(ref _writesInFlight);
+            Interlocked.Decrement(ref _writesInFlightEverywhere);
             WritingChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -1662,6 +1674,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Whether a write <see cref="WriteAsync{T}"/> started is still being made and saved.</summary>
     internal bool IsWriting => Volatile.Read(ref _writesInFlight) > 0;
+
+    private static int _writesInFlightEverywhere;
+
+    /// <summary>Whether a write <see cref="WriteAsync{T}"/> started for any vault in this process is still being made and saved.</summary>
+    internal static bool AnyWriting => Volatile.Read(ref _writesInFlightEverywhere) > 0;
 
     /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>
     internal event EventHandler? WritingChanged;

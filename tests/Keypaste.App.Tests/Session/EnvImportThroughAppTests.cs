@@ -69,7 +69,7 @@ public sealed class EnvImportThroughAppTests : IDisposable
         Assert.True(folder.ImportKeepCommand.CanExecute(null));
         Assert.True(folder.ConfirmMoveCommand.CanExecute(null));
 
-        folder.ImportKeepCommand.Execute(null);
+        folder.ImportKeepCommand.Press();
 
         Assert.False(folder.IsReviewingMove);
         Assert.Null(screen.Error);
@@ -96,7 +96,7 @@ public sealed class EnvImportThroughAppTests : IDisposable
         var folder = screen.OpenProject!.Folder;
 
         await folder.ChooseFileCommand.PressAsync();
-        folder.ConfirmMoveCommand.Execute(null);
+        folder.ConfirmMoveCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.False(File.Exists(file));

@@ -78,7 +78,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal("Found a .env in this folder with 1 variable that isn't in dev yet.", folder.BannerText);
         Assert.DoesNotContain(_folderValue, folder.BannerText, StringComparison.Ordinal);
 
-        folder.DismissCommand.Execute(null);
+        folder.DismissCommand.Press();
         Assert.False(folder.OffersMove);
         screen.Dispose();
     }
@@ -113,7 +113,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
         Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains(_folderValue, StringComparison.Ordinal));
 
-        project.Folder.ConfirmMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("Imported .env and converted it to references in .env.keypaste.", screen.Notice);
@@ -143,7 +143,7 @@ public sealed class ProjectFolderTests : IDisposable
         var project = Open(screen);
 
         project.Folder.BeginMoveCommand.Execute(null);
-        project.Folder.ConfirmMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Press();
 
         var (message, undo) = Assert.Single(offered);
         Assert.Equal("Imported .env and converted it to references in .env.keypaste.", message);
@@ -166,7 +166,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.False(File.Exists(dotenv));
 
         project.Folder.RemovesVariables = true;
-        project.Folder.ConfirmUndoCommand.Execute(null);
+        project.Folder.ConfirmUndoCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("Undid importing .env.", screen.Notice);
@@ -188,7 +188,7 @@ public sealed class ProjectFolderTests : IDisposable
         File.WriteAllText(dotenv, $"FOLDER_KEY={_folderValue}\n");
         var project = Mapped(out var screen);
         project.Folder.BeginMoveCommand.Execute(null);
-        project.Folder.ConfirmMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Press();
         var references = Path.Combine(_folder, EnvReferenceFile.FileName);
         File.AppendAllText(references, "# edited\n");
         var edited = File.ReadAllBytes(references);
@@ -196,7 +196,7 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.BeginUndoCommand.Execute(null);
 
         Assert.Contains(Resources.Strings.UndoReferencesChanged, project.Folder.UndoNotes);
-        project.Folder.ConfirmUndoCommand.Execute(null);
+        project.Folder.ConfirmUndoCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.True(File.Exists(dotenv));
@@ -214,7 +214,7 @@ public sealed class ProjectFolderTests : IDisposable
         var project = Mapped(out var screen);
 
         project.Folder.BeginMoveCommand.Execute(null);
-        project.Folder.ImportKeepCommand.Execute(null);
+        project.Folder.ImportKeepCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("Imported .env. The file is as it was.", screen.Notice);
@@ -234,7 +234,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         project.Folder.BeginMoveCommand.Execute(null);
         File.AppendAllText(dotenv, "# edited\n");
-        project.Folder.ConfirmMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Press();
 
         Assert.Contains("changed after keypaste read it", screen.Error, StringComparison.Ordinal);
         Assert.True(File.Exists(dotenv));
@@ -344,7 +344,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal("live-eu", project.Folder.NewReviewStage);
         Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu" }], project.Folder.MoveRows);
 
-        project.Folder.ConfirmMoveCommand.Execute(null);
+        project.Folder.ConfirmMoveCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("prod-value", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "live-eu"), "API_KEY"));
@@ -385,7 +385,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.False(project.ConfirmRenameStageCommand.CanExecute(null));
         project.StageRenameTo = "q-a";
 
-        project.ConfirmRenameStageCommand.Execute(null);
+        project.ConfirmRenameStageCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Equal("q-a", project.SelectedProfile);

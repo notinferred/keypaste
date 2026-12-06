@@ -155,7 +155,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     [Fact]
-    public void An_entry_deleted_in_the_gui_makes_keypaste_get_report_it_is_gone()
+    public async Task An_entry_deleted_in_the_gui_makes_keypaste_get_report_it_is_gone()
     {
         using var fixture = new VaultFixture(("github", "gh-password"), ("keep", "keep-password"));
         using var screen = Entries(fixture);
@@ -164,7 +164,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
 
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
-        screen.Model.DeleteCommand.Execute(null);
+        await screen.Model.DeleteCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(CliApp.ExitNotFound, fixture.Run("get", "github", "--reveal"));
@@ -250,7 +250,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
         project.BeginRemove(project.Variables.Single());
-        project.ConfirmRemoveCommand.Execute(null);
+        await project.ConfirmRemoveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 

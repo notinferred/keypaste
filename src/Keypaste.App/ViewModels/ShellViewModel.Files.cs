@@ -40,7 +40,7 @@ internal sealed partial class ShellViewModel
         }
 
         return ItemTakingFiles is { Selected: { } item, Detail: { } detail } && detail.Attachments.RefusalOfDropped(path) is null
-            ? new FileDrop($"Attach {name} to {item.DisplayTitle}", () => detail.Attachments.AddDropped(path), OnItem: true)
+            ? new FileDrop($"Attach {name} to {item.DisplayTitle}", () => _ = detail.Attachments.AddDroppedAsync(path), OnItem: true)
             : null;
     }
 
