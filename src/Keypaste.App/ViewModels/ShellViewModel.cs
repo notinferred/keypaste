@@ -128,9 +128,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts = new ToastStack(_clock, Post);
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
+            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory) or nameof(HasTour))
             {
-                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory;
+                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasTour;
             }
 
             if (e.PropertyName is nameof(SearchPlaceholder) or nameof(SelectedSidebarRow))

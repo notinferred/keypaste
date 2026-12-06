@@ -335,6 +335,7 @@ internal sealed class AppCommands
 
         var help = new AppMenuGroup(Strings.HelpMenu,
         [
+            new AppCommand(Strings.TakeTheTour, [], () => Unmodal() is not null, () => Unmodal()?.ShowTour()),
             new AppCommand(Strings.KeypasteHelp, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(HelpAddress))),
             new AppCommand(Strings.ReportAProblem, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(ProblemAddress))),
         ]);
@@ -570,7 +571,7 @@ internal sealed class AppCommands
     }
 
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, HasTour: false } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 

@@ -36,6 +36,9 @@ public sealed class SearchFromAnyAppTests
             Attach(lifetime);
             var system = new FakeGlobalShortcut();
             var preferences = Tray(fixture, stays: true);
+
+            // A person who has seen the tour, whose dialog would hold the keyboard the search shortcut takes.
+            preferences.KeepTourSeen();
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, GlobalShortcutFor = () => system };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;

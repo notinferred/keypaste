@@ -121,6 +121,8 @@ public sealed record AppSettings
     internal const string KindsUsedKey = "kinds";
     internal const string UpdatesSectionName = "updates";
     internal const string CheckForUpdatesKey = "check_automatically";
+    internal const string TourSectionName = "tour";
+    internal const string TourSeenKey = "seen";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -234,6 +236,10 @@ public sealed record AppSettings
 
     /// <summary>The kinds New item made last in each vault, most recent first; none until it makes one.</summary>
     public IReadOnlyList<VaultKinds> KindsUsed { get; init; } = [];
+
+    /// <summary>Whether the desktop app has shown its tour on this computer on its own, after a vault was first created or opened here; off until then.</summary>
+    /// <remarks>Kept here and never in a vault, since other KeePass apps open the vault. In its own section, <c>[[tour]]</c>, written only once seen.</remarks>
+    public bool TourSeen { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -385,6 +391,12 @@ public sealed record AppSettings
             && updates.TryGet(CheckForUpdatesKey, out var check) && check.Value.Kind == TomlValueKind.Number)
         {
             settings = settings with { CheckForUpdates = check.Value.Number != 0 };
+        }
+
+        if (document.Tables.FirstOrDefault(IsTourSection) is { } tour
+            && tour.TryGet(TourSeenKey, out var seen) && seen.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { TourSeen = seen.Value.Number != 0 };
         }
 
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
@@ -542,6 +554,7 @@ public sealed record AppSettings
         var appearance = existing.Tables.FirstOrDefault(IsAppearanceSection);
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
+        var tour = existing.Tables.FirstOrDefault(IsTourSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -616,6 +629,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (tour is not null || settings.TourSeen)
+            {
+                writer.BlankLine().Table(TourSectionName).Number(TourSeenKey, settings.TourSeen ? 1 : 0, "1 once the desktop app has shown its tour on its own");
+
+                if (tour is not null && !TryWrite(writer, tour.Pairs.Where(pair => !string.Equals(pair.Key, TourSeenKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
@@ -626,7 +649,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tour) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -708,6 +731,8 @@ public sealed record AppSettings
     private static bool IsAppearanceSection(TomlTable table) => string.Equals(table.Name, AppearanceSectionName, StringComparison.Ordinal);
 
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
+
+    private static bool IsTourSection(TomlTable table) => string.Equals(table.Name, TourSectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
 

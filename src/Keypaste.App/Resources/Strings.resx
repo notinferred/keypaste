@@ -1193,4 +1193,21 @@
   <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Confirm no longer trusting sign-in from {0}</value></data>
   <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
   <data name="RemoveTrustValue" xml:space="preserve"><value>Remove the trust of sign-in from {0}</value></data>
+  <data name="TakeTheTour" xml:space="preserve"><value>Take the tour</value></data>
+  <data name="SkipTour" xml:space="preserve"><value>Skip tour</value></data>
+  <data name="Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Example" xml:space="preserve"><value>Example</value></data>
+  <data name="TourStepOfValue" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="TourItemTitle" xml:space="preserve"><value>An item keeps one login or key</value></data>
+  <data name="TourItemText" xml:space="preserve"><value>Each item holds one login, API key, card or note. Agents can see its title and website, never a value you haven't allowed.</value></data>
+  <data name="TourProjectTitle" xml:space="preserve"><value>A project gives your code its variables</value></data>
+  <data name="TourProjectText" xml:space="preserve"><value>A project holds one codebase's variables, such as DATABASE_URL, for each stage: dev, staging and prod. Commands in your terminal get them from keypaste, and prod asks every time.</value></data>
+  <data name="TourAgentTitle" xml:space="preserve"><value>Your agent asks keypaste, not the chat</value></data>
+  <data name="TourAgentText" xml:space="preserve"><value>Connect an AI tool and its agent asks keypaste for a value instead of you pasting it into the chat. You answer each request in keypaste's prompt.</value></data>
+  <data name="TourAgentHint" xml:space="preserve"><value>Agents › Connect an AI tool… connects one when you are ready.</value></data>
+  <data name="TourLockTitle" xml:space="preserve"><value>Lock when you step away</value></data>
+  <data name="TourLockText" xml:space="preserve"><value>Lock locks every vault: nothing is read or given to an agent until you unlock. keypaste also locks on its own when idle.</value></data>
+  <data name="TourLockHintValue" xml:space="preserve"><value>Lock in the rail or the toolbar, or {0}.</value></data>
+  <data name="TourSkipped" xml:space="preserve"><value>Tour skipped. Help › Take the tour shows it again.</value></data>
+  <data name="TourDone" xml:space="preserve"><value>You've seen the four ideas. Help › Take the tour shows them again.</value></data>
 </root>
