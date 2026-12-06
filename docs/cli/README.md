@@ -69,7 +69,7 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `get --show` | `get --reveal` |
 | `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; see [keypaste token](token.md) |
 
-While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `access`, `import`, `share` and `project use` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `access`, `import` and `project use` are refused instead: make the change in the app, or run `keypaste lock` first.
 
 A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice naming the new one: `share --print` is `--reveal`, and `project export --dotenv` and `--force` are `--reveal` and `--yes`. `--yes` answers every question a command asks, and `--reveal` is the only flag that lets a value out.
 
