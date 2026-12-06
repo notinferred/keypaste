@@ -1,0 +1,458 @@
+{
+  "schema": 1,
+  "components": {
+    "cli": {
+      "projects": [
+        "src/Keypaste.Cli/Keypaste.Cli.csproj"
+      ],
+      "runtime_identifiers": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "declared_not_packaged": {},
+      "archive_pattern": "keypaste-{version}-{rid}.{ext}",
+      "publishes": "archives",
+      "origin": "https://dl.keypaste.com/v{version}/",
+      "workflow": ".github/workflows/release.yml",
+      "provenance": {
+        "repository": "notinferred/keypaste",
+        "workflow": ".github/workflows/release.yml",
+        "manifest_pattern": "keypaste-{version}-manifest.json",
+        "bundle_pattern": "keypaste-{version}-provenance.sigstore.jsonl"
+      },
+      "signing": {
+        "policy": "authenticode",
+        "macos": "developer-id"
+      },
+      "defects_disclosed_in": [
+        "docs/install.md",
+        "SECURITY.md"
+      ],
+      "upgrade_notice_on": [
+        "SECURITY.md"
+      ],
+      "targets": [
+        {
+          "rid": "linux-x64",
+          "runner": "ubuntu-22.04",
+          "archive": "tar.gz",
+          "cpu": "x64",
+          "advertised": true,
+          "os_floor": "glibc 2.35",
+          "floor_evidence": "container-check",
+          "install_check": "linux",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "ubuntu-24.04"
+        },
+        {
+          "rid": "linux-arm64",
+          "runner": "ubuntu-22.04-arm",
+          "archive": "tar.gz",
+          "cpu": "arm64",
+          "advertised": true,
+          "os_floor": "glibc 2.35",
+          "floor_evidence": "unverified",
+          "floor_caveat": "the equivalent container check is not implemented for arm64",
+          "install_check": "linux-arm64",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "ubuntu-22.04-arm",
+          "install_block": "linux",
+          "install_block_reason": "The install page publishes one Linux block naming linux-x64 and tells an arm64 reader to substitute the filename. A second block would be a second thing to keep correct, so the page is checked for that instruction and for this rid rather than for an arm64 archive name it deliberately does not print."
+        },
+        {
+          "rid": "osx-arm64",
+          "runner": "macos-15",
+          "archive": "tar.gz",
+          "cpu": "arm64",
+          "advertised": true,
+          "os_floor": "macOS 14 or later",
+          "floor_evidence": "cited",
+          "install_check": "macos",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "macos-15",
+          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md",
+          "floor_caveat": "no run backs this floor"
+        },
+        {
+          "rid": "win-x64",
+          "runner": "windows-2025",
+          "archive": "zip",
+          "cpu": "x64",
+          "advertised": true,
+          "os_floor": "Windows 10 1809 or later",
+          "floor_evidence": "cited",
+          "install_check": "windows",
+          "advertised_on": [
+            "docs/install.md"
+          ],
+          "install_runner": "windows-2025",
+          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md",
+          "floor_caveat": "no run backs this floor"
+        }
+      ]
+    },
+    "app": {
+      "projects": [
+        "src/Keypaste.App/Keypaste.App.csproj",
+        "src/Keypaste.Cli/Keypaste.Cli.csproj"
+      ],
+      "runtime_identifiers": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "declared_not_packaged": {
+        "linux-arm64": "No desktop arm64 package job exists. 3.9d owns adding one; docs/RELEASE.md records the RID as declared but absent from the package matrix."
+      },
+      "archive_pattern": "keypaste-app-{version}-{rid}.{ext}",
+      "publishes": "packages",
+      "origin": "https://dl.keypaste.com/v{version}/",
+      "workflow": ".github/workflows/ci.yml",
+      "provenance": {
+        "repository": "notinferred/keypaste",
+        "workflow": ".github/workflows/release.yml",
+        "manifest_pattern": "keypaste-app-{version}-manifest.json",
+        "bundle_pattern": "keypaste-app-{version}-provenance.sigstore.jsonl"
+      },
+      "signing": {
+        "policy": "authenticode",
+        "macos": "developer-id"
+      },
+      "targets": [
+        {
+          "rid": "linux-x64",
+          "runner": "ubuntu-24.04",
+          "archive": "tar.gz",
+          "cpu": "x64",
+          "packages": [
+            {
+              "kind": "appimage",
+              "pattern": "keypaste-app-{version}-{rid}.AppImage",
+              "internal": false,
+              "signed": false,
+              "unsigned_basis": "attestation",
+              "unsigned_disclosed_in": [
+                "CHANGELOG.md",
+                "docs/RELEASE.md"
+              ],
+              "tool": "appimagetool",
+              "tool_version": "1.9.1",
+              "tool_sha256": "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
+              "runtime": "type2-runtime",
+              "runtime_version": "20251108",
+              "runtime_sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+            }
+          ],
+          "advertised": false,
+          "os_floor": "glibc 2.39",
+          "floor_evidence": "runner-image",
+          "install_check": null,
+          "install_check_absent": "There is no public desktop release to install. 4.7a packages candidates and 4.7b exercises them."
+        },
+        {
+          "rid": "osx-arm64",
+          "runner": "macos-15",
+          "archive": "tar.gz",
+          "cpu": "arm64",
+          "packages": [
+            {
+              "kind": "dmg",
+              "pattern": "keypaste-app-{version}-{rid}.dmg",
+              "internal": false,
+              "signed": true
+            }
+          ],
+          "advertised": false,
+          "os_floor": null,
+          "floor_evidence": "none",
+          "install_check": null,
+          "install_check_absent": "There is no public desktop release to install. 4.7a packages candidates and 4.7e1 exercises the DMG."
+        },
+        {
+          "rid": "win-x64",
+          "runner": "windows-2025",
+          "archive": "zip",
+          "cpu": "x64",
+          "advertised": false,
+          "packages": [
+            {
+              "kind": "msi",
+              "pattern": "keypaste-app-{version}-{rid}.msi",
+              "internal": false,
+              "signed": true,
+              "project": "packaging/windows/Keypaste.Installer.wixproj",
+              "tool": "WixToolset.Sdk",
+              "tool_version": "5.0.2",
+              "tool_sha512": "V6RzTWKEi35XdXySYygQ6YSuai9eaF3dPN+ADLN6+dORyqOdJ2uGOA0R/velRLtbiRHdOp+cYwHtKt2zM0396w=="
+            }
+          ],
+          "os_floor": null,
+          "floor_evidence": "none",
+          "install_check": null,
+          "install_check_absent": "There is no public desktop release to install. 4.7a packages candidates and 4.7b exercises them."
+        }
+      ]
+    }
+  },
+  "signing": {
+    "dlib": {
+      "package": "Microsoft.ArtifactSigning.Client",
+      "version": "1.0.128",
+      "sha512": "mPBqaR9Pwvoi8Z3PhVZzPphgf775GjEsRTubB5jMkIja4KyzbjibVSoRtNIyAyR4W4VBwrUQkackwFvF31y/lQ==",
+      "project": "packaging/windows/signing/Keypaste.Signing.csproj",
+      "path": "bin/x64/Azure.CodeSigning.Dlib.dll",
+      "path_sha256": "2d4c1bbc87467b3ac25bbc49df58cc8b36a0f92b3e21aa98bbbad08a4d7c98ba"
+    }
+  },
+  "shared_projects": [
+    "src/Keypaste.Core/Keypaste.Core.csproj",
+    "src/Keypaste.Mcp/Keypaste.Mcp.csproj",
+    "src/Keypaste.Browser/Keypaste.Browser.csproj"
+  ],
+  "source_only": [
+    "osx-x64",
+    "win-arm64",
+    "linux-musl-x64"
+  ],
+  "published": [
+    {
+      "version": "0.1.0-rc.1",
+      "tag": "v0.1.0-rc.1",
+      "component": "cli",
+      "date": "2026-07-28",
+      "origin": "https://dl.keypaste.com/v0.1.0-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false
+    },
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "component": "cli",
+      "date": "2026-07-28",
+      "origin": "https://dl.keypaste.com/v0.1.0/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "known_defects": [
+        {
+          "id": "F.1b",
+          "phrase": "env export can delete your vault"
+        },
+        {
+          "id": "F.1a",
+          "phrase": "env rm and env set can act on the wrong entry"
+        },
+        {
+          "id": "F.1e",
+          "phrase": "get can return the wrong password"
+        },
+        {
+          "id": "F.1c",
+          "phrase": "env pull can delete an edit it never imported"
+        },
+        {
+          "id": "F.3a",
+          "phrase": "moving the clock back can revive an expired approval"
+        },
+        {
+          "id": "F.3d",
+          "phrase": "an approved credential too large to send costs you every other grant"
+        },
+        {
+          "id": "F.3c",
+          "phrase": "listing a large vault costs you every other grant"
+        },
+        {
+          "id": "F.3b",
+          "phrase": "an agent can queue approval prompts"
+        },
+        {
+          "phrase": "entry names can render unescaped"
+        },
+        {
+          "phrase": "saving while another program saves the same vault can undo its change"
+        },
+        {
+          "phrase": "on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time"
+        }
+      ]
+    },
+    {
+      "version": "0.2.0-rc.1",
+      "tag": "v0.2.0-rc.1",
+      "component": "cli",
+      "date": "2026-09-10",
+      "origin": "https://dl.keypaste.com/v0.2.0-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false
+    },
+    {
+      "version": "0.2.0",
+      "tag": "v0.2.0",
+      "component": "cli",
+      "date": "2026-09-10",
+      "origin": "https://dl.keypaste.com/v0.2.0/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "known_defects": [
+        {
+          "phrase": "saving while another program saves the same vault can undo its change"
+        },
+        {
+          "phrase": "on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time"
+        },
+        {
+          "id": "F.9",
+          "phrase": "an agent asking for entry names on a loaded machine can be told to start keypaste agent for a process that is already running"
+        }
+      ]
+    },
+    {
+      "version": "0.2.1-rc.2",
+      "tag": "v0.2.1-rc.2",
+      "component": "cli",
+      "date": "2026-09-14",
+      "origin": "https://dl.keypaste.com/v0.2.1-rc.2/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "0.2.1-rc.3",
+      "tag": "v0.2.1-rc.3",
+      "component": "cli",
+      "date": "2026-09-14",
+      "origin": "https://dl.keypaste.com/v0.2.1-rc.3/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "0.3.0",
+      "tag": "v0.3.0",
+      "component": "cli",
+      "date": "2026-09-16",
+      "origin": "https://dl.keypaste.com/v0.3.0/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "0.3.1-rc.1",
+      "tag": "v0.3.1-rc.1",
+      "component": "cli",
+      "date": "2026-09-16",
+      "origin": "https://dl.keypaste.com/v0.3.1-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "0.3.1-rc.2",
+      "tag": "v0.3.1-rc.2",
+      "component": "cli",
+      "date": "2026-09-17",
+      "origin": "https://dl.keypaste.com/v0.3.1-rc.2/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "0.5.0-rc.1",
+      "tag": "v0.5.0-rc.1",
+      "component": "cli",
+      "date": "2026-10-12",
+      "origin": "https://dl.keypaste.com/v0.5.0-rc.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "1.0.0",
+      "tag": "v1.0.0",
+      "component": "app",
+      "date": "2026-12-01",
+      "origin": "https://dl.keypaste.com/v1.0.0/",
+      "rids": [
+        "linux-x64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": true,
+      "provenance": true
+    },
+    {
+      "version": "1.0.0",
+      "tag": "v1.0.0",
+      "component": "cli",
+      "date": "2026-12-01",
+      "origin": "https://dl.keypaste.com/v1.0.0/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": true,
+      "provenance": true
+    }
+  ]
+}
