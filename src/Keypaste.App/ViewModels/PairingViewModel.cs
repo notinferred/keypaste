@@ -63,9 +63,6 @@ internal sealed class PairingViewModel : PromptViewModel
         identity is null ? null : new(identity.Browser, "keypaste extension");
 
     /// <inheritdoc/>
-    internal override bool AnswersReturn => false;
-
-    /// <inheritdoc/>
     protected override bool CanAllow => NameProblem is null;
 
     /// <inheritdoc/>

@@ -39,12 +39,6 @@ internal sealed class TerminalEditViewModel : PromptViewModel
 
     internal string AllowLabel => DeletesForGood ? "Delete for good" : "Allow";
 
-    /// <summary>The key that presses the allow button, which a delete for good has none of.</summary>
-    internal string AllowKey => DeletesForGood ? string.Empty : "↩";
-
-    /// <inheritdoc/>
-    internal override bool AnswersReturn => !DeletesForGood;
-
     /// <summary>Where the request came from, which never proves the person asked, and what to check, on one line.</summary>
     internal string Warning { get; } = "Any program you run could have sent this. Allow only a change you made.";
 }

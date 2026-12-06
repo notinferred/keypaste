@@ -14,7 +14,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// The value prompt and the stage offer in the app's own windows (DESIGN screens 4B, 5A and 7B): nothing focused, nothing typed for
-/// the person, Return only ever Use once, Use in this terminal or Enter another value, a save and another stage's value a deliberate
+/// the person, Return in the field only ever Use once or Use in this terminal, else only the focused button, a save and another stage's value a deliberate
 /// click, a protected stage saying why nothing else is offered, and a login of the site named saying the request is not for it.
 /// </summary>
 [Trait("Level", "UI")]
@@ -254,7 +254,7 @@ public sealed class ValuePromptTests
         });
 
     [Fact]
-    public Task The_stage_offer_answers_Return_with_enter_another_value_and_reuse_only_with_a_click() =>
+    public Task The_stage_offer_answers_Return_on_a_focused_enter_another_value_and_reuse_with_a_click() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
@@ -270,7 +270,7 @@ public sealed class ValuePromptTests
             offer.Arm();
             Key(window, PhysicalKey.Enter);
             Assert.False(offer.IsAnswered, "Return with nothing focused answered the offer");
-            Tap(window, PhysicalKey.Tab);
+            window.FindControl<Button>("AllowOnce")!.Focus();
             Key(window, PhysicalKey.Enter);
 
             Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.EnterAnother), await returned.WaitAsync(_wait, Token));

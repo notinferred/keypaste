@@ -129,7 +129,7 @@ public sealed class SystemNotificationTests
 
             app.Clock.Advance(PromptViewModel.ArmingDelay);
             await PromptedApp.UntilAsync(() => IsArmed(window));
-            Tap(window, Avalonia.Input.PhysicalKey.Tab);
+            window.FindControl<Button>("AllowOnce")!.Focus();
             Key(window, Avalonia.Input.PhysicalKey.Enter);
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
         });

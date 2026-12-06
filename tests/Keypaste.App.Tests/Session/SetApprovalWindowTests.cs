@@ -15,7 +15,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// An agent's linked set on a claim card: the agent, each field and its item, the agent's words as its claim, and only Deny and
-/// Allow once, opening with nothing focused, and Return with it once a control has focus, armed a second after the prompt has focus, as the single prompt's.
+/// Allow once, opening with nothing focused, and Return pressing the focused button, an allow only once armed a second after the prompt has focus, as the single prompt's.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SetApprovalWindowTests
@@ -61,7 +61,7 @@ public sealed class SetApprovalWindowTests
         });
 
     [Fact]
-    public Task Return_allows_the_set_once_armed_and_Escape_and_Deny_refuse_it() =>
+    public Task Return_on_Allow_once_allows_the_set_once_armed_and_Escape_and_Deny_refuse_it() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel(out var clock);
@@ -74,7 +74,7 @@ public sealed class SetApprovalWindowTests
             await PromptedApp.UntilAsync(() => IsArmed(shown[0]));
             Key(shown[0], PhysicalKey.Enter);
             Assert.False(IsAnswered(shown[0]), "Return with nothing focused answered the armed prompt");
-            Tap(shown[0], PhysicalKey.Tab);
+            shown[0].FindControl<Button>("AllowOnce")!.Focus();
             Key(shown[0], PhysicalKey.Enter);
             Assert.Equal(ApprovalAnswer.ApprovedOnce, await entered.WaitAsync(_wait, Token));
 

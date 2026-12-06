@@ -62,12 +62,6 @@ internal sealed class ItemChangeViewModel : PromptViewModel
 
     internal string AllowLabel => DeletesForGood ? "Delete for good" : "Allow";
 
-    /// <summary>The key that presses the allow button, which a delete for good has none of.</summary>
-    internal string AllowKey => DeletesForGood ? string.Empty : "↩";
-
-    /// <inheritdoc/>
-    internal override bool AnswersReturn => !DeletesForGood;
-
     /// <summary>What allowing does, in one plain line.</summary>
     internal string Explainer { get; }
 

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
@@ -13,7 +14,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// An agent's value in the app's own window (DESIGN screen 6A): the question first, the value masked until Reveal, the origin and the
-/// rotation on the warning line, Deny focused, Save only by a click once armed, never by Return, and, where it replaces a value, only
+/// rotation on the warning line, Deny focused, Save only once armed, by a click or by Return on a focused Save, never by Return alone, and, where it replaces a value, only
 /// once that replace, naming the field and when its value last changed, is confirmed.
 /// </summary>
 [Trait("Level", "UI")]
@@ -43,7 +44,7 @@ public sealed class SuppliedValuePromptTests
         };
 
     [Fact]
-    public Task It_asks_first_shows_the_value_masked_marks_where_it_came_from_and_Return_saves_nothing() =>
+    public Task It_asks_first_shows_the_value_masked_marks_where_it_came_from_and_Return_with_nothing_focused_saves_nothing() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
@@ -62,12 +63,12 @@ public sealed class SuppliedValuePromptTests
             Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.Null(window.FindControl<Button>("AlwaysAllow"));
 
-            prompt.Return();
+            Key(window, PhysicalKey.Enter);
             Assert.False(prompt.IsAnswered, "Return answered before the card was armed");
 
             prompt.Arm();
-            prompt.Return();
-            Assert.False(prompt.IsAnswered, "Return saved a value an agent supplied");
+            Key(window, PhysicalKey.Enter);
+            Assert.False(prompt.IsAnswered, "Return with nothing focused saved a value an agent supplied");
             Click(window, "AllowOnce");
 
             Assert.Equal(new SuppliedAnswer(ApprovalAnswer.ApprovedOnce, 0, false), await asking.WaitAsync(_wait, Token));

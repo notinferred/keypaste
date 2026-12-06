@@ -89,9 +89,6 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
         $"keypaste can't check that {_prompt.Identity.Browser} is asking: any program on this computer can name keypaste's extension.";
 
     /// <inheritdoc/>
-    internal override bool AnswersReturn => false;
-
-    /// <inheritdoc/>
     /// <remarks>Save as new login writes as Update does, so it waits for the card to arm too.</remarks>
     internal override bool IsAllow(System.Windows.Input.ICommand? command) => base.IsAllow(command) || (command is not null && command == SaveNewCommand);
 

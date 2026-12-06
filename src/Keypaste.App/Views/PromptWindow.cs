@@ -14,8 +14,9 @@ namespace Keypaste.App.Views;
 /// moved by dragging the card, drawn inactive while another window has focus, and answered with a denial however it
 /// closes. A prompt that answers a request opens, comes forward and is activated with nothing focused, so a keystroke meant
 /// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window
-/// with a Deny starts on it. A claim card answers Escape itself wherever focus is, and Return once a control has focus
-/// (<see cref="PromptViewModel.Return"/>), and no key presses a focused allow until the prompt is armed. A click presses an allow only once the window has had focus for
+/// with a Deny starts on it. A claim card answers Escape with Deny wherever focus is; Return and Space press only the focused
+/// button, and Return in the value field presses Allow once (<see cref="PromptViewModel.ReturnInField"/>), so with nothing
+/// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click presses an allow only once the window has had focus for
 /// <see cref="FrontDelay"/>, and a screen reader's invoke only while it has focus (<see cref="PromptViewModel.IsInFront"/>);
 /// a press on a window that is not in front only brings it forward.
 /// </summary>
@@ -90,7 +91,7 @@ internal abstract class PromptWindow : Window
             SetInFront(false);
         };
 
-        // Before any focused control sees the key, so Return on a focused Deny or Details still means the primary.
+        // Before any focused control sees the key, so a focused allow never sees Return or Space before the prompt is armed.
         AddHandler(KeyDownEvent, OnClaimKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => e.Handled |= PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
 
@@ -118,9 +119,9 @@ internal abstract class PromptWindow : Window
             return;
         }
 
-        if (e.Key == Key.Enter && prompt.AnswersReturn && HasFocusedControl)
+        if (e.Key == Key.Enter && IsInValueField(e.Source))
         {
-            prompt.Return();
+            prompt.ReturnInField();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -150,6 +151,10 @@ internal abstract class PromptWindow : Window
     /// <summary>Whether a key would press the focused allow, Return or Space on it, before the prompt is armed.</summary>
     private bool PressesUnarmedAllow(KeyEventArgs e) =>
         e.Key is Key.Enter or Key.Space && DataContext is PromptViewModel { IsArmed: false } && IsOnAllow(e.Source);
+
+    /// <summary>Whether <paramref name="source"/> is the card's value field or inside it.</summary>
+    private bool IsInValueField(object? source) =>
+        source is Visual visual && this.FindControl<Control>("ValueInput") is { } field && visual.GetSelfAndVisualAncestors().Contains(field);
 
     /// <summary>Whether <paramref name="source"/> is an allow button or inside one.</summary>
     private bool IsOnAllow(object? source) =>

@@ -1960,6 +1960,9 @@ internal static class ScreenDrawing
 
         window.Show();
         Save(window, output, name);
+
+        // Return presses only the focused button, so no button claims it with the Return key's sign.
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Text is "\u21A9" or "\u21B5");
         window.Close();
     }
 

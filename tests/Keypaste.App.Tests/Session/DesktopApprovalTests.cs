@@ -467,12 +467,12 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// The prompt opens with nothing focused, and Return answers nothing until the person Tabs or clicks to a control, armed or not;
-    /// Tab's first stop is Deny, and Return then means the allow once the prompt is armed, so a reflex Return never allows.
+    /// The prompt opens with nothing focused, and Return and Space answer nothing, armed or not; Tab's first stop is Deny, and
+    /// Return there denies, as Return presses only the focused button, so a reflex Return never allows.
     /// </summary>
     [Theory]
     [MemberData(nameof(PromptedKinds))]
-    public Task Return_answers_nothing_until_a_control_has_focus_and_the_prompt_is_armed_and_then_allows_once(string kind) =>
+    public Task Return_answers_nothing_with_nothing_focused_and_on_a_focused_Deny_denies(string kind) =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -491,6 +491,27 @@ public sealed class DesktopApprovalTests
 
             Tap(window, PhysicalKey.Tab);
             Assert.True(window.FindControl<Button>("Deny")!.IsFocused, "Tab from nothing focused did not reach Deny");
+            Key(window, PhysicalKey.Enter);
+
+            AssertDenied(await reply.WaitAsync(_wait, Token));
+        });
+
+    /// <summary>Return on a focused Allow once does nothing until the prompt is armed, and allows once after it.</summary>
+    [Theory]
+    [MemberData(nameof(PromptedKinds))]
+    public Task Return_on_a_focused_allow_waits_for_the_arming_and_then_allows_once(string kind) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var app = await PromptedApp.StartAsync();
+            var reply = app.AskAsync(kind);
+            var window = await app.PromptAsync();
+
+            window.FindControl<Button>("AllowOnce")!.Focus();
+            WindowInput.Drain();
+            Key(window, PhysicalKey.Enter);
+            Assert.False(IsAnswered(window), "Return on Allow once before the prompt was armed answered it");
+
+            await app.ArmAsync();
             Key(window, PhysicalKey.Enter);
 
             AssertAllowed(await reply.WaitAsync(_wait, Token));
@@ -653,7 +674,8 @@ public sealed class DesktopApprovalTests
             AssertNothingFocused(window, "the prompt came forward with a control focused");
             Assert.Equal(places, Places(window));
 
-            Tap(window, PhysicalKey.Tab);
+            window.FindControl<Button>("AllowOnce")!.Focus();
+            WindowInput.Drain();
             Key(window, PhysicalKey.Enter);
             await PromptedApp.AdvanceAsync(app.Clock, PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
             Key(window, PhysicalKey.Enter);
@@ -696,7 +718,8 @@ public sealed class DesktopApprovalTests
             Assert.DoesNotContain("inactive", window.Classes);
             AssertNothingFocused(window, "the prompt came back with a control focused");
             AssertDisarmed(window);
-            Tap(window, PhysicalKey.Tab);
+            window.FindControl<Button>("AllowOnce")!.Focus();
+            WindowInput.Drain();
             Key(window, PhysicalKey.Enter);
 
             await PromptedApp.AdvanceAsync(app.Clock, PromptViewModel.ArmingDelay - TimeSpan.FromMilliseconds(1));
@@ -989,7 +1012,7 @@ public sealed class DesktopApprovalTests
             AutomationSurface.AssertNothingExposes(third, ApiKeySentinel);
         });
 
-    /// <summary>Return, and Space on a focused Allow once, press nothing until the prompt has been up a second; after it, Return on a focused control allows once.</summary>
+    /// <summary>Return and Space on a focused Allow once press nothing until the prompt has been up a second; after it, Return there allows once.</summary>
     [Fact]
     public Task A_key_allows_only_after_the_arming_second() =>
         HeadlessSession.On(async () =>
