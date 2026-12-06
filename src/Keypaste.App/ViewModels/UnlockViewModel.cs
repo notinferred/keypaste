@@ -81,6 +81,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     private readonly Func<IReadOnlyList<string>>? _keePassXcConfigs;
     private readonly Func<SecretBuffer, Task<PasteOutcome>>? _paste;
     private readonly Func<ClientConnector?>? _tools;
+    private (string From, string To)? _toolsToMove;
 
     private SecretBuffer _master = new();
     private SecretBuffer _new = new();
@@ -1234,21 +1235,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             return;
         }
 
-        string? toolsMoved = null;
+        var located = KdbxHeader.IsVaultFile(path);
 
         // Moved before it is offered, so the selection reads the key file the missing entry was opened with.
-        if (KdbxHeader.IsVaultFile(path))
+        if (located)
         {
             RememberedVaults.Relocate(_home, missing, path);
             _remembered = RecentVaults.Load(KeypasteHome.RecentPath(_home));
             Project();
-
-            if (_tools?.Invoke() is { } tools)
-            {
-                var home = _home;
-                var repointed = await Task.Run(() => McpVaultMove.Repoint(tools.Machine, tools.Runner, home, tools.ApproverOverride, missing, path)).ConfigureAwait(true);
-                toolsMoved = ToolsMoved(repointed, System.IO.Path.GetFullPath(path));
-            }
         }
 
         if (Offer(path))
@@ -1256,32 +1250,43 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             FileChosen?.Invoke(this, EventArgs.Empty);
         }
 
-        if (toolsMoved is not null)
+        if (located && _tools?.Invoke() is { } tools)
         {
-            Message = Message.Length > 0 ? $"{Message} {toolsMoved}" : toolsMoved;
+            await NoteToolsToMoveAsync(tools, missing, System.IO.Path.GetFullPath(path)).ConfigureAwait(true);
         }
     }
 
-    /// <summary>Which AI tools now reach a moved vault at <paramref name="vault"/>, and what to run for each that still names its old place; null for none.</summary>
-    internal static string? ToolsMoved(IReadOnlyList<McpRepointing> tools, string vault)
+    /// <summary>
+    /// The AI tools pinned to a located vault's old place, which the shell points at the new one once this vault opens there,
+    /// so a different file picked by mistake never takes their pin; null when there are none or another file was opened.
+    /// </summary>
+    internal (string From, string To)? ToolsToMove =>
+        _toolsToMove is { } move && ChosenVault.Same(_session.VaultPath, move.To) ? move : null;
+
+    // Finding the pinned tools only reads their files; a file that can't be read leaves the tools to keypaste doctor.
+    private async Task NoteToolsToMoveAsync(ClientConnector tools, string from, string to)
     {
-        List<string> said = [];
+        IReadOnlyList<McpClient> pinned;
 
-        if (tools.Where(tool => tool.Repointed).Select(tool => tool.Client.DisplayName).ToList() is { Count: > 0 } repointed)
+        try
         {
-            said.Add($"{Listed(repointed)} now {(repointed.Count == 1 ? "reaches" : "reach")} this vault in its new place.");
+            pinned = await Task.Run(() => McpVaultMove.Pinned(tools.Machine, from)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
         }
 
-        foreach (var tool in tools.Where(tool => !tool.Repointed))
+        if (_disposed || pinned.Count == 0)
         {
-            said.Add($"{tool.Client.DisplayName} still names its old place, since {tool.Problem}; run {McpVaultMove.SetupCommand(tool.Client, vault)}.");
+            return;
         }
 
-        return said.Count > 0 ? string.Join(' ', said) : null;
-
-        static string Listed(List<string> names) =>
-            names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+        _toolsToMove = (from, to);
+        var said = $"Once it opens, keypaste points {ShellViewModel.Listed([.. pinned.Select(tool => tool.DisplayName)])} at this new place.";
+        Message = Message.Length > 0 ? $"{Message} {said}" : said;
     }
+
 
     private void ForgetMissing()
     {

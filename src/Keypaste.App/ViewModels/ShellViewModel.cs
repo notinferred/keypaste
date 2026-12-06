@@ -7,6 +7,7 @@ using Keypaste.App.Session;
 using Keypaste.App.Terms;
 using Keypaste.Core;
 using Keypaste.Core.Account;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -1988,6 +1989,64 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Notice = null;
         _noticeStays = false;
     }
+
+    /// <summary>
+    /// Points the AI tools pinned to a moved vault's old place at <paramref name="to"/>, where it just opened, saying so while
+    /// it runs and naming afterwards each tool changed and each left with what to run (founder, 2026-12-06: "No, tell after").
+    /// </summary>
+    internal async Task MoveToolsAsync(string from, string to)
+    {
+        if (Tools() is not { } tools)
+        {
+            return;
+        }
+
+        Say("Pointing AI tools at this vault's new place…", stays: false);
+        string said;
+
+        try
+        {
+            var home = Home;
+            said = ToolsMoved(await Task.Run(() => McpVaultMove.Repoint(tools.Machine, tools.Runner, home, tools.ApproverOverride, from, to)).ConfigureAwait(true), to)
+                ?? "No AI tool names this vault's old place any more.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            said = $"keypaste couldn't point AI tools at this vault's new place: {ex.Message}. Agents › Connect connects a tool again.";
+        }
+
+        Say(said, stays: true);
+    }
+
+    /// <summary>Which AI tools now reach a moved vault at <paramref name="vault"/>, where their files' originals are kept, and what to run for each left behind; null for none.</summary>
+    internal static string? ToolsMoved(IReadOnlyList<McpRepointing> tools, string vault)
+    {
+        List<string> said = [];
+
+        if (tools.Where(tool => tool.Repointed).Select(tool => tool.Client.DisplayName).ToList() is { Count: > 0 } repointed)
+        {
+            said.Add($"{Listed(repointed)} now {(repointed.Count == 1 ? "reaches" : "reach")} this vault in its new place.");
+        }
+
+        foreach (var tool in tools.Where(tool => tool.Repointed && tool.Backup is not null))
+        {
+            said.Add($"The first original of {tool.Client.DisplayName}'s file is kept as {tool.Backup}.");
+        }
+
+        foreach (var tool in tools.Where(tool => !tool.Repointed))
+        {
+            var run = McpVaultMove.SetupCommand(tool.Client, vault);
+            said.Add(tool.Removed
+                ? $"{tool.Client.DisplayName} starts no keypaste now: keypaste removed its entry, then adding it back failed, since {tool.Problem}; run {run}."
+                : $"{tool.Client.DisplayName} still names this vault's old place, since {tool.Problem}; run {run}.");
+        }
+
+        return said.Count > 0 ? string.Join(' ', said) : null;
+    }
+
+    /// <summary>Names as a sentence lists them: "A", "A and B", "A, B and C".</summary>
+    internal static string Listed(IReadOnlyList<string> names) =>
+        names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
     /// <summary>Shows <paramref name="said"/>, after a standing notice that must stay until dismissed rather than in its place.</summary>
     private void Say(string said, bool stays)
