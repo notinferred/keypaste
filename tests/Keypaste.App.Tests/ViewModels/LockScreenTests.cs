@@ -150,8 +150,9 @@ public sealed class LockScreenTests : IDisposable
         await model.LocateMissingAsync();
 
         Assert.Equal("Cursor now reaches this vault in its new place.", model.Message);
-        Assert.Contains(Path.GetFullPath(moved), File.ReadAllText(config), StringComparison.Ordinal);
-        Assert.DoesNotContain("gone.kdbx", File.ReadAllText(config), StringComparison.Ordinal);
+        using var written = System.Text.Json.JsonDocument.Parse(File.ReadAllText(config));
+        List<string?> arguments = [.. written.RootElement.GetProperty("mcpServers").GetProperty("keypaste").GetProperty("args").EnumerateArray().Select(argument => argument.GetString())];
+        Assert.Equal(Registration(machine, moved).CommandLine().Skip(1), arguments);
 
         McpServerRegistration Registration(McpClientMachine on, string vault)
         {
