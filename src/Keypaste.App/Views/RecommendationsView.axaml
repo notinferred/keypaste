@@ -17,6 +17,7 @@
       <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
     <!-- Dismiss shows while its row is pointed at or holds focus; it stays in the row's menu. -->
+    <!-- A row's actions show on the row under the pointer or the keyboard, so the screen says each action once rather than on every row (Q.19, D.6); each is also on the row's menu. -->
     <Style Selector="ctl|FieldRow.wide Button.on-point">
       <Setter Property="Opacity" Value="0" />
     </Style>
@@ -186,10 +187,10 @@
                         <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
                       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
-                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
+                        <Button Classes="sm on-point" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
+                        <Button Classes="sm on-point" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
                         <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                        <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                       </StackPanel>
                     </Grid>
                     <!-- Each key, ticked to move with the rest. -->
@@ -253,9 +254,9 @@
                         <TextBlock Classes="caption" Text="{Binding Where}" TextWrapping="Wrap" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Classes="sm" Content="{x:Static res:Strings.RestoreTag}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.RestoreValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding RestoreCommand}" />
+                        <Button Classes="sm on-point" Content="{x:Static res:Strings.RestoreTag}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.RestoreValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding RestoreCommand}" />
                         <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                        <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                       </StackPanel>
                     </Grid>
                     <Border Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding CancelRestoreCommand}">
@@ -313,10 +314,10 @@
                             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Classes="sm" Content="{x:Static res:Strings.ChangePasswordLabel}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersChangePassword}" Command="{Binding ChangePasswordCommand}" />
+                            <Button Classes="sm on-point" Content="{x:Static res:Strings.ChangePasswordLabel}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersChangePassword}" Command="{Binding ChangePasswordCommand}" />
                             <!-- On a weak password it leaves the item out of every check, in the vault, so it says so before it is pressed. -->
                             <Button Classes="sm ghost on-point" Content="{Binding DismissLabel}" ToolTip.Tip="{Binding DismissTip}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                            <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                            <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
                           <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
                         </Grid>
@@ -344,7 +345,7 @@
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                     <ctl:Monogram Title="{Binding Entry}" Id="{Binding Hue}" Mark="{Binding Mark}" Size="30" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="sm ghost" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="sm ghost on-point" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}" VerticalAlignment="Center" />
                   </Grid>
                 </ctl:FieldRow>
               </DataTemplate>
@@ -385,10 +386,10 @@
                             <TextBlock Classes="caption" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
                           </StackPanel>
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Name="OpenReminderPage" Classes="sm ghost" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
+                            <Button Name="OpenReminderPage" Classes="sm ghost on-point" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
                                     ToolTip.Tip="{Binding PageAddress}" AutomationProperties.Name="{Binding PageDescription}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
-                            <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                            <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
                           <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
                         </Grid>

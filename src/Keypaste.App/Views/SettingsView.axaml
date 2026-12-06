@@ -44,15 +44,17 @@
               <StackPanel Classes="section">
                 <Border Classes="group">
                   <ctl:GroupedRows>
-                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.VaultForAgentsAndTheCLI}">
-                      <ctl:FieldRow.Actions>
+                    <!-- GL-006: the default vault, with a line saying who uses it. -->
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.DefaultVault}">
+                      <StackPanel Spacing="4">
                         <ComboBox Name="AgentVault"
                                   ItemsSource="{Binding AgentVaultChoices}"
                                   SelectedItem="{Binding AgentVault}"
-                                  AutomationProperties.Name="{x:Static res:Strings.VaultForAgentsAndTheCLI}"
+                                  AutomationProperties.Name="{x:Static res:Strings.DefaultVault}"
                                   ToolTip.Tip="{x:Static res:Strings.AToolAlreadyRunningKeepsItsVault}"
                                   MinWidth="160" />
-                      </ctl:FieldRow.Actions>
+                        <TextBlock Name="DefaultVaultLine" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsAndTheCliUseItWhenNoVaultIsNamed}" />
+                      </StackPanel>
                     </ctl:FieldRow>
                     <!-- The keypaste a terminal finds, which is this computer's and no vault's. -->
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.KeypasteInATerminal}" IsVisible="{Binding CliLinkSupported}">

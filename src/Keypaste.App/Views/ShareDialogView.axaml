@@ -311,10 +311,15 @@
                                AllowsPaste="True"
                                Sink="{Binding Passphrase}"
                                MaskedLength="{Binding Passphrase.MaskedLength}"
-                               ToolTip.Tip="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}"
                                AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
+              <!-- Said under the field, not in a tooltip, which lay over the field as it was typed in. -->
               <TextBlock Classes="caption"
+                         TextWrapping="Wrap"
                          Text="{x:Static res:Strings.SixGeneratedWordsShownWithTheLink}" />
+              <TextBlock Name="SharePassphraseNote"
+                         Classes="caption"
+                         TextWrapping="Wrap"
+                         Text="{x:Static res:Strings.NotStoredSendItAnotherWayThanXdd068f}" />
             </StackPanel>
           </StackPanel>
 
