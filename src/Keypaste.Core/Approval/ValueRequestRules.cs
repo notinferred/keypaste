@@ -64,6 +64,9 @@ public static class ValueRequestRules
     /// <summary>Where a typed value came from, as its audit line records it.</summary>
     public const string TypedByThePerson = "typed by the person";
 
+    /// <summary>Where a value the person chose among a prompt's suggestions came from, as its audit line records it.</summary>
+    public const string HeldUnderAnotherName = "a value the vault holds under another name, chosen by the person";
+
     /// <summary>Where a value copied from another stage came from, as its audit line records it.</summary>
     public const string FromAnotherStage = "another stage's value, chosen by the person";
 

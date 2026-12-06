@@ -15,7 +15,8 @@ namespace Keypaste.App.Tests.Session;
 /// <summary>
 /// The value prompt and the stage offer in the app's own windows (DESIGN screens 4B, 5A and 7B): nothing focused, nothing typed for
 /// the person, Return in the field only ever Use once or Use in this terminal, else only the focused button, a save and another stage's value a deliberate
-/// click, a protected stage saying why nothing else is offered, and a login of the site named saying the request is not for it.
+/// click, a protected stage saying why nothing else is offered, and values the vault holds under other names suggested by item and
+/// field, Use this an allow armed as Use once is, a login of the site named marked as that login.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ValuePromptTests
@@ -34,6 +35,16 @@ public sealed class ValuePromptTests
                 new ValueSaveTarget("Personal/Dev/Stripe (test)", "Stripe (test)", "Personal › Dev"),
             ],
             LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", ["STRIPE_WEBHOOK_SECRET"])],
+        };
+
+    internal static ValuePrompt SuggestingPrompt() =>
+        AgentPrompt() with
+        {
+            Suggestions =
+            [
+                new ValueSuggestion("Personal/Stripe", "password", "Stripe", "Personal", "dashboard.stripe.com"),
+                new ValueSuggestion("Personal/Work/Stripe live", "secret key", "Stripe live", "Personal › Work", string.Empty),
+            ],
         };
 
     internal static ValuePrompt RunPrompt() =>
@@ -68,7 +79,7 @@ public sealed class ValuePromptTests
             Assert.Equal("claude-code wants to use STRIPE_KEY", Text(window, "TitleText"));
             Assert.Equal(0, prompt.Value.MaskedLength);
             Assert.Equal("claude-code isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes.", Text(window, "NeverText"));
-            Assert.False(window.FindControl<TextBlock>("ExistingLoginText")!.IsEffectivelyVisible);
+            Assert.False(window.FindControl<StackPanel>("Suggestions")!.IsEffectivelyVisible);
             Assert.Equal("Use once", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.True(window.FindControl<Button>("SaveStep")!.IsVisible);
             Assert.Equal("Save as a field…", window.FindControl<Button>("SaveStep")!.Content);
@@ -223,19 +234,48 @@ public sealed class ValuePromptTests
         });
 
     [Fact]
-    public Task A_request_naming_a_site_with_a_login_in_the_vault_says_it_is_not_that_login() =>
+    public Task Values_held_under_other_names_are_suggested_by_item_and_field_and_Use_this_answers_with_one_and_a_copy() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
 
-            _ = channel.AskForValueAsync(AgentPrompt() with { ExistingLogin = "dashboard.stripe.com" }, Token).AsTask();
+            var asking = channel.AskForValueAsync(SuggestingPrompt(), Token).AsTask();
             await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
-            var line = Text(window, "ExistingLoginText");
+            var prompt = (ValuePromptViewModel)window.DataContext!;
 
-            Assert.StartsWith("A login for dashboard.stripe.com already exists in ", line, StringComparison.Ordinal);
-            Assert.EndsWith(" — this is a request for a new value, not that login.", line, StringComparison.Ordinal);
-            Click(window, "Deny");
+            Assert.True(window.FindControl<StackPanel>("Suggestions")!.IsEffectivelyVisible);
+            Assert.Equal(["Stripe › password", "Stripe live › secret key"], prompt.SuggestionRows.Select(row => row.Title));
+            Assert.Equal("Your login for dashboard.stripe.com", prompt.SuggestionRows[0].Note);
+            Assert.Equal("Keep a copy as STRIPE_KEY for myapp · dev", Text(window, "KeepCopyText"));
+            Assert.True(prompt.KeepsCopy, "the copy box was not ticked to start");
+            Assert.Equal("Use this gives claude-code that value, as Allow once would.", Text(window, "SuggestionsText"));
+
+            var useThis = window.GetVisualDescendants().OfType<Button>().Where(button => Equals(button.Content, "Use this")).ToList();
+            Assert.Equal(2, useThis.Count);
+            Assert.True(prompt.IsAllow(useThis[1].Command), "Use this is not armed as an allow");
+            prompt.Arm();
+            WindowInput.Drain();
+            WindowInput.Press(window, useThis[1]);
+            WindowInput.Release(window, useThis[1]);
+
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseExisting, null, 1) { KeepsCopy = true }, await asking.WaitAsync(_wait, Token));
+        });
+
+    [Fact]
+    public Task Use_this_without_the_copy_answers_with_the_suggestion_alone() =>
+        HeadlessSession.On(async () =>
+        {
+            var (channel, shown) = Channel();
+
+            var asking = channel.AskForValueAsync(SuggestingPrompt(), Token).AsTask();
+            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            var prompt = (ValuePromptViewModel)shown[0].DataContext!;
+            prompt.Arm();
+            prompt.KeepsCopy = false;
+            prompt.UseThisCommand.Execute(prompt.SuggestionRows[0]);
+
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseExisting, null, 0), await asking.WaitAsync(_wait, Token));
         });
 
     [Fact]

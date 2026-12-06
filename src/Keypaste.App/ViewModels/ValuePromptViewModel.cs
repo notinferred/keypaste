@@ -22,6 +22,16 @@ internal enum ValuePromptStep
 /// <param name="Note">What choosing it does beyond the obvious, or empty.</param>
 internal sealed record ValueTargetRow(int Index, string Title, string Place, string Note);
 
+/// <summary>One value the vault holds under another name that a value prompt suggests, by item and field, never by value.</summary>
+/// <param name="Index">Its place in the prompt's suggestions, which the answer names.</param>
+/// <param name="Title">The item's title and the field.</param>
+/// <param name="Place">Where the item is.</param>
+/// <param name="Note">For a login the request names by its site, which login it is; empty otherwise.</param>
+internal sealed record ValueSuggestionRow(int Index, string Title, string Place, string Note)
+{
+    internal bool HasNote => Note.Length > 0;
+}
+
 /// <summary>
 /// A value nobody holds, asked for by an agent, a run or the shell hook, in front of the person: they type it, and Use once, the
 /// primary, puts it into one command; Save as a field… and Link to a project variable… each open a second step of their own.
@@ -29,6 +39,8 @@ internal sealed record ValueTargetRow(int Index, string Title, string Place, str
 /// <remarks>
 /// Nothing is typed for them, and the agent never receives what they type. It opens with nothing focused and nothing but Deny works until
 /// the card is armed; Return answers only once a control has focus, and can only use once, and a save or a link is a deliberate click away from that habit (DESIGN Interaction 8).
+/// Values the vault holds under other names that the request likely means are listed with Use this, an allow like Use once, which
+/// releases that value as Allow once would and keeps a copy for the stage while its box is ticked.
 /// </remarks>
 internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposable
 {
@@ -51,6 +63,27 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         SaveStepCommand = new RelayCommand(() => Show(ValuePromptStep.Save), () => !IsAnswered && OffersSave && Value.HasValue);
         LinkStepCommand = new RelayCommand(() => Show(ValuePromptStep.Link), () => !IsAnswered && OffersLink);
         BackCommand = new RelayCommand(() => Show(ValuePromptStep.Value), () => !IsAnswered);
+        UseThisCommand = new RelayCommand<ValueSuggestionRow>(
+            row =>
+            {
+                ChosenSuggestion = row;
+
+                if (AllowOnceCommand.CanExecute(null))
+                {
+                    AllowOnceCommand.Execute(null);
+                }
+                else
+                {
+                    ChosenSuggestion = null;
+                }
+            },
+            _ => IsInFront && !IsAnswered && OnValueStep);
+        SuggestionRows = [.. prompt.Suggestions.Select((suggestion, index) => new ValueSuggestionRow(
+            index,
+            $"{suggestion.Title} › {suggestion.FieldShown}",
+            suggestion.Place,
+            suggestion.IsLogin ? $"Your login for {suggestion.Login}" : string.Empty))];
+        KeepsCopy = OffersCopy;
 
         SaveRows = [.. prompt.SaveTargets.Select((target, index) => new ValueTargetRow(
             index,
@@ -101,6 +134,35 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     /// <summary>Back to the value.</summary>
     internal RelayCommand BackCommand { get; }
 
+    /// <summary>Use this: answers with the suggested value instead of a typed one, once the prompt is armed.</summary>
+    internal RelayCommand<ValueSuggestionRow> UseThisCommand { get; }
+
+    /// <summary>The values the vault holds under other names that the request likely means, at most three.</summary>
+    internal IReadOnlyList<ValueSuggestionRow> SuggestionRows { get; }
+
+    /// <summary>The suggestion Use this answered with, or null.</summary>
+    internal ValueSuggestionRow? ChosenSuggestion { get; private set; }
+
+    internal bool HasSuggestions => SuggestionRows.Count > 0;
+
+    /// <summary>Whether Use this can keep a copy as the stage's variable: for a project's variable the stage may save.</summary>
+    internal bool OffersCopy => !_prompt.ForField && _prompt.SaveTargets.Count > 0;
+
+    /// <summary>Whether Use this also keeps a copy as the stage's variable; ticked to start where it is offered.</summary>
+    [ObservableProperty]
+    internal partial bool KeepsCopy { get; set; }
+
+    /// <summary>The copy box's words.</summary>
+    internal string KeepCopyLabel => $"Keep a copy as {Variable} for {_prompt.Project} · {_prompt.Stage}";
+
+    /// <summary>What Use this does, under the suggestions.</summary>
+    internal string SuggestionsLine => _prompt.Requester switch
+    {
+        ValueRequester.Agent => $"Use this gives {Agent} that value, as Allow once would.",
+        ValueRequester.Hook => "Use this loads that value into this terminal.",
+        _ => "Use this puts that value into this command.",
+    };
+
     /// <summary>The items Save may write.</summary>
     internal IReadOnlyList<ValueTargetRow> SaveRows { get; }
 
@@ -130,15 +192,16 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     {
         ValuePromptStep.Save => ValueAction.Save,
         ValuePromptStep.Link => ValueAction.Link,
+        _ when ChosenSuggestion is not null => ValueAction.UseExisting,
         _ => ValueAction.UseOnce,
     };
 
-    /// <summary>The item chosen for a save or a link, read once they answered.</summary>
+    /// <summary>The item chosen for a save or a link, or the suggestion used, read once they answered.</summary>
     internal int? Target => Step switch
     {
         ValuePromptStep.Save => ChosenSave?.Index,
         ValuePromptStep.Link => ChosenLink?.Index,
-        _ => null,
+        _ => ChosenSuggestion?.Index,
     };
 
     /// <summary>The variable, or the field asked for.</summary>
@@ -166,13 +229,6 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         : string.Empty;
 
     internal bool IsProtected => _prompt.Protected;
-
-    /// <summary>A login the vault already holds for the site the request names, so a request for a new value is not taken for it; or empty.</summary>
-    internal string ExistingLoginLine => _prompt.ExistingLogin.Length > 0
-        ? $"A login for {_prompt.ExistingLogin} already exists in {Vault ?? "this vault"} — this is a request for a new value, not that login."
-        : string.Empty;
-
-    internal bool HasExistingLogin => ExistingLoginLine.Length > 0;
 
     /// <summary>A run's whole command or the hook's folder, in its fixed box; empty for an agent.</summary>
     internal string Box => _prompt.Command.Length > 0 ? $"$ {_prompt.Command}"
@@ -281,8 +337,12 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     {
         ValuePromptStep.Save => Value.HasValue && ChosenSave is not null,
         ValuePromptStep.Link => ChosenLink is not null,
+        _ when ChosenSuggestion is not null => true,
         _ => OffersUseOnce && Value.HasValue,
     };
+
+    /// <inheritdoc/>
+    internal override bool IsAllow(System.Windows.Input.ICommand? command) => base.IsAllow(command) || command == UseThisCommand;
 
     /// <inheritdoc/>
     protected override void OnAllowsChanged()
@@ -290,11 +350,12 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         SaveStepCommand.NotifyCanExecuteChanged();
         LinkStepCommand.NotifyCanExecuteChanged();
         BackCommand.NotifyCanExecuteChanged();
+        UseThisCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>The value as typed, read once the person used or saved it; a link carries none.</summary>
+    /// <summary>The value as typed, read once the person used or saved it; a link or a suggestion carries none.</summary>
     /// <returns>The value, or null.</returns>
-    internal string? Composed() => Action == ValueAction.Link ? null : Value.Compose();
+    internal string? Composed() => Action is ValueAction.Link or ValueAction.UseExisting ? null : Value.Compose();
 
     /// <summary>Shows another step, which only a click opens.</summary>
     private void Show(ValuePromptStep step)

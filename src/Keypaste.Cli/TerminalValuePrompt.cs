@@ -15,7 +15,8 @@ namespace Keypaste.Cli;
 /// <remarks>
 /// Only when standard input is a terminal, so a script or an agent piping in answers cannot type a value; anything else refuses. The
 /// value is read without echo and never printed, and a stage another stage's value could fill is offered it first, never assumed,
-/// and never for a protected stage.
+/// and never for a protected stage. Values the vault holds under other names that the variable likely means are listed by item and
+/// field, never by value, to use instead of typing one, as the app's prompt suggests them.
 /// </remarks>
 internal static class TerminalValuePrompt
 {
@@ -58,12 +59,13 @@ internal static class TerminalValuePrompt
 
             var variable = Named(survey.Variable);
             var place = $"{Named(survey.Project)} · {Named(survey.Stage)}";
-            var existingLogin = ExistingLogins.Matching(vault, survey.Variable, string.Empty);
+            var suggestions = EnvProfileNames.IsProtected(survey.Stage)
+                ? []
+                : ExistingValues.Matching(vault, survey.Variable, string.Empty, (item, _) => !EnvProfileNames.RequiresLiveApproval(vault.Tags(item) ?? []));
 
             EditLines.Box(context, [
                 $"{RunCommand.OneLine(command)} needs {variable}, which {place} doesn't have",
                 .. EnvProfileNames.IsProtected(survey.Stage) ? [$"{Named(survey.Stage)} is protected: a value saved for another stage is never offered for it."] : Array.Empty<string>(),
-                .. existingLogin.Length > 0 ? [$"A login for {existingLogin} already exists in this vault — this is a request for a new value, not that login."] : Array.Empty<string>(),
                 "What you type isn't shown or kept in shell history."]);
 
             if (survey is { Holding: ValueHolding.HeldInOtherStage, ReuseStage: { } from })
@@ -84,6 +86,23 @@ internal static class TerminalValuePrompt
                     }
 
                     wrote = true;
+                    continue;
+                }
+            }
+
+            if (suggestions.Count > 0)
+            {
+                var used = UseExisting(vault, canSave, survey, gap, suggestions, context);
+
+                if (used.Refusal is { } notUsed)
+                {
+                    return new Answered([], wrote, notUsed);
+                }
+
+                if (used.Chosen)
+                {
+                    typed.AddRange(used.Typed);
+                    wrote |= used.Wrote;
                     continue;
                 }
             }
@@ -233,6 +252,104 @@ internal static class TerminalValuePrompt
         using (log)
         {
             var record = RequestRecords.Pick(AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, "keypaste run's terminal", session: null, vault: null);
+            return log.TryAppend(record, out _);
+        }
+    }
+
+    /// <summary>
+    /// Lists the values the vault holds under other names that the variable likely means and reads which one to use, if any: Return
+    /// types a new value instead. The chosen value goes into this command, or the stage keeps a copy unless the person says no, and its
+    /// line names the item and the field, never the value.
+    /// </summary>
+    private static (bool Chosen, IReadOnlyList<EnvVariable> Typed, bool Wrote, string? Refusal) UseExisting(
+        Vault vault,
+        bool canSave,
+        ValueSurvey survey,
+        EnvMissing gap,
+        IReadOnlyList<ValueSuggestion> suggestions,
+        CliContext context)
+    {
+        var variable = Named(survey.Variable);
+        context.Stderr.WriteLine("  Already in keypaste:");
+
+        for (var i = 0; i < suggestions.Count; i++)
+        {
+            context.Stderr.WriteLine($"  {i + 1} {EntryNameSanitizer.SanitizeProse(SuggestionShown(suggestions[i]), 200).Text}");
+        }
+
+        var answer = context.Prompt.ReadLine(EditLines.Ask(context, $"Use one for {variable}? [1-{suggestions.Count}, or Return to type a value] "))?.Trim();
+
+        if (string.IsNullOrEmpty(answer))
+        {
+            return (false, [], false, null);
+        }
+
+        if (!int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) || number < 1 || number > suggestions.Count)
+        {
+            return (true, [], false, $"'{RunCommand.OneLine(answer)}' is not one of 1-{suggestions.Count}, so nothing was used");
+        }
+
+        var chosen = suggestions[number - 1];
+
+        if (SessionValues.ValueOf(vault, chosen) is not { } value)
+        {
+            return (true, [], false, $"{chosen.Path} no longer holds {Named(chosen.Field)}, so nothing was used");
+        }
+
+        if (!RecordUse(survey, chosen, context))
+        {
+            return (true, [], false, $"{variable} was not used: the audit log could not be written");
+        }
+
+        var place = $"{Named(survey.Project)} · {Named(survey.Stage)}";
+
+        if (canSave && survey.SaveTargets.Count > 0
+            && !string.Equals(context.Prompt.ReadLine(EditLines.Ask(context, $"Keep a copy as {variable} for {place}? [Y/n] "))?.Trim(), "n", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Write(vault, new EnvSetKey(survey.Project, survey.Stage, survey.Variable, null, NewSecret.Of(value)), survey, null, context) is { } failed)
+            {
+                return (true, [], false, failed);
+            }
+
+            SessionValues.CarryTypedMark(vault, chosen, survey.Project, survey.Stage, survey.Variable);
+            vault.Save();
+            return (true, [], true, null);
+        }
+
+        EditLines.Done(context, $"used {Named(chosen.Field)}", EditLines.Shown(chosen.Path), $"for {variable} this time");
+        return (true, [new EnvVariable(gap.Name, value)], false, null);
+    }
+
+    /// <summary>A suggestion as the terminal lists it: the item, the field and the place, and the site for a login; never a value.</summary>
+    internal static string SuggestionShown(ValueSuggestion suggestion) =>
+        $"{suggestion.Title} › {suggestion.FieldShown} · {suggestion.Place}{(suggestion.IsLogin ? $" · your login for {suggestion.Login}" : string.Empty)}";
+
+    /// <summary>Writes the line for a suggested value used in this terminal, naming the item and the field and never the value; whether it was written.</summary>
+    private static bool RecordUse(ValueSurvey survey, ValueSuggestion chosen, CliContext context)
+    {
+        var path = KeypasteHome.AuditPath(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+
+        if (!AuditLog.TryOpen(path, context.Clock, out var log, out _))
+        {
+            return false;
+        }
+
+        using (log)
+        {
+            var record = RequestRecords.Value(
+                AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null),
+                $"{survey.Project}/{survey.Stage}",
+                survey.Variable,
+                string.Empty,
+                AuditDecision.Granted,
+                AuditMethod.Prompt,
+                "a person chose a value the vault holds under another name in keypaste run's terminal",
+                chosen.Path,
+                ValueRequestRules.HeldUnderAnotherName,
+                ValueRequester.Run,
+                [],
+                session: null,
+                vault: null);
             return log.TryAppend(record, out _);
         }
     }

@@ -11,7 +11,8 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// A request for a value end to end: a real vault, the owner's own authority and log, and only the person faked. A value the person
 /// types never reaches the agent's reply or the log; Use once waits for one run of the same agent, project and stage; a save, a link
-/// and another stage's value are written and found by reference; a denial is final for that name until the vault locks.
+/// and another stage's value are written and found by reference; a denial is final for that name until the vault locks; values held
+/// under other names are suggested to the person alone, and the agent's reply is the same whether or not one is.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ApproverValueProtocolTests : IDisposable
@@ -220,7 +221,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task A_request_naming_a_site_the_vault_holds_a_login_for_says_so_in_the_prompt()
+    public async Task A_request_naming_a_site_the_vault_holds_a_login_for_suggests_that_login_first()
     {
         _vault.AddEntry(new VaultEntry { GroupPath = "Personal", Title = "Stripe", Url = "https://dashboard.stripe.com/login", Password = "SENTINEL-LOGIN-PASSWORD" });
         _vault.Save();
@@ -232,7 +233,104 @@ public sealed class ApproverValueProtocolTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
         await AskAsync("acme", "dev", "OTHER_KEY");
 
-        Assert.Equal(["dashboard.stripe.com", "dashboard.stripe.com", string.Empty], _channel.ValuePrompts.Select(prompt => prompt.ExistingLogin));
+        Assert.Equal(["dashboard.stripe.com", "dashboard.stripe.com", null], _channel.ValuePrompts.Select(prompt => prompt.Suggestions.Count > 0 ? prompt.Suggestions[0].Login : null));
+        Assert.Equal(("Personal/Stripe", "password"), (_channel.ValuePrompts[0].Suggestions[0].Path, _channel.ValuePrompts[0].Suggestions[0].Field));
+        Assert.Equal("work/Stripe (test)", _channel.ValuePrompts[0].Suggestions[1].Path);
+        Assert.Empty(_channel.ValuePrompts[2].Suggestions);
+    }
+
+    [Fact]
+    public async Task A_variable_is_suggested_the_field_of_an_item_its_name_names_never_a_protected_stage_s_and_at_most_three()
+    {
+        AddGitHub();
+        ProjectVariables.Set(_vault, "acme", "prod", "GITHUB_TOKEN", "SENTINEL-PROD-TOKEN");
+        foreach (var other in new[] { "GitHub (old)", "GitHub (bot)", "GitHub (ci)" })
+        {
+            _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = other });
+            Assert.True(_vault.SetFields(new EntryName("work", other), [new FieldWrite("token", "SENTINEL-OTHER-TOKEN")]));
+        }
+
+        _vault.Save();
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        await AskAsync("acme", "dev", "GITHUB_TOKEN");
+
+        var suggestions = Assert.Single(_channel.ValuePrompts).Suggestions;
+        Assert.Equal(ExistingValues.MaximumShown, suggestions.Count);
+        Assert.Equal(("work/GitHub", "token", "GitHub", "work"), (suggestions[0].Path, suggestions[0].Field, suggestions[0].Title, suggestions[0].Place));
+        Assert.DoesNotContain(suggestions, suggestion => suggestion.Path.Contains("prod", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_agent_s_reply_is_the_same_whether_or_not_the_vault_holds_a_likely_match()
+    {
+        // T-77: a suggestion is the person's alone; nothing in the reply, refused or used once, tells the agent one was found.
+        _channel.Answer = ApprovalAnswer.Denied;
+        var deniedWithout = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "codex");
+        Typing(ValueAction.UseOnce);
+        var onceWithout = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "cursor");
+
+        AddGitHub();
+        _channel.Answer = ApprovalAnswer.Denied;
+        var deniedWith = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "gemini");
+        Typing(ValueAction.UseOnce);
+        var onceWith = await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "windsurf");
+
+        Assert.Equal([0, 0, 1, 1], _channel.ValuePrompts.Select(prompt => prompt.Suggestions.Count));
+        Assert.Equal(ApproverProtocol.Encode(deniedWithout), ApproverProtocol.Encode(deniedWith));
+        Assert.Equal(ApproverProtocol.Encode(onceWithout), ApproverProtocol.Encode(onceWith));
+        Assert.Equal(AuditDecision.Denied, deniedWith.Decision);
+        Assert.Equal(ValueOutcome.UseOnce, onceWith.Outcome);
+        LogHoldsNo(_gitHubToken);
+    }
+
+    [Fact]
+    public async Task Use_this_gives_the_agent_the_suggested_value_as_an_approved_read_and_keeps_a_copy_for_the_stage()
+    {
+        AddGitHub();
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
+        _channel.KeepsCopy = true;
+
+        var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, ValueOutcome.Released, _gitHubToken), (used.Decision, used.Method, used.Outcome, used.Value));
+        Assert.Equal(_gitHubToken, Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "GITHUB_TOKEN")));
+        var line = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value);
+        Assert.Equal(ValueRequestRules.HeldUnderAnotherName, line.GetProperty("origin").GetString());
+        LogHoldsNo(_gitHubToken);
+    }
+
+    [Fact]
+    public async Task Use_this_without_a_copy_releases_the_value_and_writes_nothing()
+    {
+        AddGitHub();
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
+
+        var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
+
+        Assert.Equal((AuditDecision.Granted, _gitHubToken), (used.Decision, used.Value));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "GITHUB_TOKEN")));
+    }
+
+    [Fact]
+    public async Task A_copy_of_a_value_typed_for_this_agent_is_still_asked_every_time()
+    {
+        AddGitHub();
+        _vault.MarkTypedFor(new EntryName("work", "GitHub"), "token", new TypedMark(_agent, "Claude Code", DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)));
+        _vault.Save();
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
+        _channel.KeepsCopy = true;
+        await AskAsync("acme", "dev", "GITHUB_TOKEN");
+        AllowUnasked("GITHUB_TOKEN");
+        var asked = _channel.Asked;
+
+        var again = await AskAsync("acme", "dev", "GITHUB_TOKEN");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (again.Decision, again.Method));
+        Assert.Equal(asked + 1, _channel.Asked);
     }
 
     [Fact]
@@ -477,6 +575,15 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Null(savedBack.Value);
         Assert.Equal(saved.Reference, savedBack.Reference);
         Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(saved)), StringComparison.Ordinal);
+    }
+
+    private const string _gitHubToken = "SENTINEL-GITHUB-TOKEN";
+
+    private void AddGitHub()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "GitHub", Url = "https://github.com" });
+        Assert.True(_vault.SetFields(new EntryName("work", "GitHub"), [new FieldWrite("token", _gitHubToken)]));
+        _vault.Save();
     }
 
     private void Typing(ValueAction action, int? target = null)

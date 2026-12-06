@@ -40,6 +40,9 @@ public enum ValueAction
 
     /// <summary>Not typed: an existing item that holds a field of the variable's name is put in the project's stage.</summary>
     Link = 3,
+
+    /// <summary>Not typed: a value the vault holds under another name, which the prompt suggested, released as an approved read is.</summary>
+    UseExisting = 4,
 }
 
 /// <summary>An item the person may save a typed value in, as Save as a field… lists it.</summary>
@@ -124,8 +127,8 @@ public sealed record ValuePrompt
     /// <summary>The items Link to a project variable… lists; empty offers no link.</summary>
     public IReadOnlyList<ValueLinkTarget> LinkTargets { get; init; } = [];
 
-    /// <summary>The site of a login the vault already holds that the request names, sanitized, or empty (<see cref="ExistingLogins"/>).</summary>
-    public string ExistingLogin { get; init; } = string.Empty;
+    /// <summary>The values the vault holds under other names that the request likely means, for Use this (<see cref="ExistingValues"/>).</summary>
+    public IReadOnlyList<ValueSuggestion> Suggestions { get; init; } = [];
 
     /// <summary>Whether it asks for an item's field rather than a project's variable.</summary>
     public bool ForField => Item.Length > 0;
@@ -208,10 +211,13 @@ public sealed record ValuePrompt
 /// <summary>The person's answer to a value prompt: what to do, the value they typed for Use once or a save, and the item they chose.</summary>
 /// <param name="Answer">What they said, or why they were not asked; only an allow with an action does anything.</param>
 /// <param name="Action">What they chose.</param>
-/// <param name="Value">The value they typed or pasted, for Use once and a save; null for a link or a denial.</param>
-/// <param name="Target">The index of the save or link target they chose, or null.</param>
+/// <param name="Value">The value they typed or pasted, for Use once and a save; null for a link, a suggestion or a denial.</param>
+/// <param name="Target">The index of the save or link target, or of the suggestion, they chose, or null.</param>
 public readonly record struct ValueAnswer(ApprovalAnswer Answer, ValueAction Action, string? Value, int? Target)
 {
+    /// <summary>With <see cref="ValueAction.UseExisting"/>, whether the stage also keeps a copy of the value as its variable.</summary>
+    public bool KeepsCopy { get; init; }
+
     /// <summary>A value prompt nobody could be shown.</summary>
     public static ValueAnswer NoChannel { get; } = new(ApprovalAnswer.NoChannel, ValueAction.None, null, null);
 
