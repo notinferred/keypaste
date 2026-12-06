@@ -114,10 +114,13 @@ internal static class Program
         "KEYPASTE_HOME must be set. KEYPASTE_DRIVER_PASSWORD is the password typed (empty for none),\n" +
         "KEYPASTE_DRIVER_KEYFILE the keyfile chosen, KEYPASTE_DRIVER_NEW_PASSWORD a new password, entry password or field value.\n" +
         "KEYPASTE_DRIVER_BROWSER_PROGRAM is the keypaste the browsers start, and KEYPASTE_DRIVER_BROWSER_ followed by HOME, USERPROFILE,\n" +
-        "XDG_CONFIG_HOME, APPDATA, LOCALAPPDATA and REGISTRY_ROOT the folders and the key under HKCU they are set up in.";
+        "XDG_CONFIG_HOME, APPDATA, LOCALAPPDATA and REGISTRY_ROOT the folders and the key under HKCU they are set up in.\n" +
+        "KEYPASTE_DRIVER_NETWORK_LOG is a file every outbound connection, name lookup and HTTP request of this process is recorded in,\n" +
+        "and KEYPASTE_DRIVER_NETWORK_PROBE an address sent one GET first, so the record is seen working.";
 
     private static async Task<int> Main(string[] args)
     {
+        NetworkWatch.StartFromEnvironment();
         IcuFallback.Apply();
 
         var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
