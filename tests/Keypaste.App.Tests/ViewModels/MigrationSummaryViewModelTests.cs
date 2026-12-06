@@ -40,13 +40,13 @@ public sealed class MigrationSummaryViewModelTests
         Assert.Equal("keypaste 1.0.1 moved Personal's project folders from this computer's list into each folder's .env.keypaste.", summary.Line);
         Assert.Equal("Sealed and allowed · 3", summary.SealedHeading);
         Assert.Equal(
-            [new MigrationSummaryRow("~/code/myapp", "myapp", null), new MigrationSummaryRow("~/code/api", "api · header added", null), new MigrationSummaryRow("~/code/site", "site · didn't load on its own", null)],
+            [new MigrationSummaryRow(Shown("code", "myapp"), "myapp", null), new MigrationSummaryRow(Shown("code", "api"), "api · header added", null), new MigrationSummaryRow(Shown("code", "site"), "site · didn't load on its own", null)],
             summary.Sealed);
         Assert.Equal("Now loads dev · 1", summary.NowDevHeading);
-        Assert.Equal(new MigrationSummaryRow("~/code/billing", "billing", "It loaded staging. In that folder, keypaste stage staging picks it again."), Assert.Single(summary.NowDev));
+        Assert.Equal(new MigrationSummaryRow(Shown("code", "billing"), "billing", "It loaded staging. In that folder, keypaste stage staging picks it again."), Assert.Single(summary.NowDev));
         Assert.Equal("Left alone · 2", summary.LeftHeading);
         Assert.Equal(["its file names project legacy-old", "its file holds item references"], summary.Left.Select(row => row.End));
-        Assert.Equal(new MigrationSummaryRow("~/work/infra", "vault Work · sealed when you unlock it", null), Assert.Single(summary.Waiting));
+        Assert.Equal(new MigrationSummaryRow(Shown("work", "infra"), "vault Work · sealed when you unlock it", null), Assert.Single(summary.Waiting));
         Assert.Equal("The old list stays as projects.json.1.0.0 until the next release.", summary.KeptNote);
     }
 
@@ -82,7 +82,7 @@ public sealed class MigrationSummaryViewModelTests
             var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
             Assert.Contains("Project folders now link by a sealed file", texts);
             Assert.Contains("Now loads dev · 1", texts);
-            Assert.Contains("~/code/billing", texts);
+            Assert.Contains(Shown("code", "billing"), texts);
             Assert.Contains("vault Work · sealed when you unlock it", texts);
             Assert.Equal(["Open Projects", "Done"], window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).Select(button => button.Content as string));
 
@@ -100,4 +100,6 @@ public sealed class MigrationSummaryViewModelTests
     private static void Press(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
     private static string Code(string name) => Path.Combine(_home, "code", name);
+
+    private static string Shown(string parent, string name) => Path.Combine("~", parent, name);
 }
