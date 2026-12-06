@@ -110,10 +110,20 @@ jobs:
           set -euo pipefail
           adv="$(jq -r -f scripts/lib/advertised-release.jq release-targets.json | jq -r '.version' | tr -d '\r')"
 
+          # With every release withdrawn docs/install.md holds no install block, so a named version's blocks are read
+          # from the install page its tag published, and the weekly blank run has nothing to install.
+          withdrawn=false
+          if jq -e -f scripts/lib/all-withdrawn.jq release-targets.json >/dev/null; then withdrawn=true; fi
+          echo "doc=docs/install.md" >> "$GITHUB_OUTPUT"
+
           if [ -z "${REQUESTED:-}" ]; then
-            # With every release withdrawn the pages offer only a source build (docs/RELEASE.md), so there is nothing to install.
+            if [ "$withdrawn" = true ]; then
+              echo "::notice::every release is withdrawn and the pages offer only a source build, so a blank version installs nothing"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             case "$adv" in
-              ''|null) echo "::error::release-targets.json advertises no published release, so a blank version installs nothing; name a published one"; exit 1 ;;
+              ''|null) echo "::error::release-targets.json advertises no published release, and not every release is withdrawn"; exit 1 ;;
             esac
             v="$adv"
             echo "the advertised release is $v"
@@ -124,7 +134,14 @@ jobs:
             case "$n" in ''|*[!0-9]*) echo "::error::could not count published entries for $REQUESTED"; exit 1 ;; esac
             [ "$n" -ge 1 ] || { echo "::error::$REQUESTED is not in release-targets.json published[]; nothing was installed"; exit 1; }
             v="$REQUESTED"
-            if [ "$v" = "$adv" ]; then
+            if [ "$withdrawn" = true ]; then
+              tag="$(jq -r --arg v "$v" '[.published[] | select(.version == $v)] | last | .tag // empty' release-targets.json | tr -d '\r')"
+              [ -n "$tag" ] || { echo "::error::$v records no tag, so its install page cannot be read"; exit 1; }
+              git fetch --quiet --depth=1 origin "refs/tags/$tag:refs/tags/$tag"
+              git show "$tag:docs/install.md" > "$RUNNER_TEMP/install.md"
+              echo "doc=$RUNNER_TEMP/install.md" >> "$GITHUB_OUTPUT"
+              echo "::notice::installing $v, WITHDRAWN, from the install page its tag $tag published"
+            elif [ "$v" = "$adv" ]; then
               echo "installing $v, which is also the advertised release"
             else
               echo "::notice::installing $v, an UNADVERTISED release. docs/install.md names $adv and still should."
@@ -134,7 +151,7 @@ jobs:
 
       # Gh is deliberately not logged in: the bundle published beside the release is all it needs.
       - name: Verify the release was built and attested by this repository's release workflow
-        if: matrix.target == 'linux'
+        if: matrix.target == 'linux' && steps.v.outputs.skip != 'true'
         shell: bash
         env:
           VERSION: ${{ steps.v.outputs.version }}
@@ -152,9 +169,11 @@ jobs:
       # uses Invoke-WebRequest. The Linux and macOS runs both carry it, so the assertion that the
       # checksum line fails closed is made on every scheduled run and not only on request.
       - name: Run the documented install commands, verbatim
+        if: steps.v.outputs.skip != 'true'
         shell: bash
         env:
           KEYPASTE_EXPECT_VERSION: ${{ steps.v.outputs.version }}
+          KEYPASTE_INSTALL_DOC: ${{ steps.v.outputs.doc }}
         run: |
           set -euo pipefail
           # --version is always passed and is a no-op when the page already names it; the script
