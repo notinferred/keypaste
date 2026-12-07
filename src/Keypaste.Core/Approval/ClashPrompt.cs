@@ -18,8 +18,15 @@ public sealed class RevealableValue(string text)
 /// <param name="Changed">When the item last changed, in keypaste's words, such as <c>item changed 3 Dec 2026</c>; KeePass keeps no time per field.</param>
 /// <param name="Origin">The origin its field records, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</param>
 /// <param name="Value">Its value as the run would get it.</param>
-/// <param name="ChangedAt">When the item last changed, which chooses the item the picker opens with; null when the vault does not say.</param>
-public sealed record ClashOption(string Title, string Place, string Changed, string Origin, RevealableValue Value, DateTimeOffset? ChangedAt = null);
+/// <param name="ChangedAt">
+/// When the item last changed, which chooses the item the picker opens with; null when the vault does not say. KeePass keeps no time
+/// per field, so this is the item's own last change, which any of its fields may have made.
+/// </param>
+public sealed record ClashOption(string Title, string Place, string Changed, string Origin, RevealableValue Value, DateTimeOffset? ChangedAt = null)
+{
+    /// <summary>Whether its field holds a value an agent supplied, as <see cref="Origin"/> says.</summary>
+    public bool AgentSupplied => Origin.Length > 0;
+}
 
 /// <summary>
 /// What a person is shown when a run needs a variable its stage has on two items with different values: which one should the stage
@@ -58,21 +65,26 @@ public sealed record ClashPrompt
     /// <summary>The command the run starts, sanitized; empty for the hook.</summary>
     public string Command { get; init; } = string.Empty;
 
+    /// <summary>The item the picker opens with chosen, from <see cref="ChosenToStart"/>; null opens with none.</summary>
+    public int? Preselected { get; init; }
 
     /// <summary>
-    /// The item a picker opens with chosen: the one changed most recently, the first of those changed at once; null when none says when it
-    /// changed. Choosing is not answering: Use still takes the person's click, or Return on a Use they focused (founder, 2026-12-06).
+    /// The item a picker opens with chosen: of the values the person entered, the one whose item changed most recently, the first of those
+    /// changed at once; never one an agent supplied, whose save is often the newest change (T-79), nor one dated after now, which a clock
+    /// or another app could have set; null when none is left. Choosing is not answering: Use still takes the person's click, or Return on a
+    /// Use they focused (founder, 2026-12-06).
     /// </summary>
     /// <param name="options">The items, in the picker's order.</param>
+    /// <param name="now">This computer's time.</param>
     /// <returns>The index of the item, or null.</returns>
-    public static int? ChangedMostRecently(IReadOnlyList<ClashOption> options)
+    public static int? ChosenToStart(IReadOnlyList<ClashOption> options, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        return options.Select((option, index) => (option.ChangedAt, Index: index))
-            .Where(option => option.ChangedAt is not null)
-            .OrderByDescending(option => option.ChangedAt)
-            .Select(option => (int?)option.Index)
+        return options.Select((option, index) => (Option: option, Index: index))
+            .Where(candidate => !candidate.Option.AgentSupplied && candidate.Option.ChangedAt is { } at && at <= now)
+            .OrderByDescending(candidate => candidate.Option.ChangedAt)
+            .Select(candidate => (int?)candidate.Index)
             .FirstOrDefault();
     }
 

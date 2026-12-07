@@ -66,7 +66,10 @@ public sealed partial class SessionAuthority
                 return (AuditMethod.VaultChanged, $"{clash.Key}: the items holding it changed while keypaste read them");
             }
 
-            var prompt = ClashPrompt.For(requester, identity, clash.Project, clash.Stage, clash.Key, options, reason, command);
+            var prompt = ClashPrompt.For(requester, identity, clash.Project, clash.Stage, clash.Key, options, reason, command) with
+            {
+                Preselected = ClashPrompt.ChosenToStart(options, _clock.GetUtcNow()),
+            };
 
             bool Record(AuditDecision decision, AuditMethod method, string said, string? item) =>
                 _recorder.Recorded(RequestRecords.Pick(client, where, clash.Key, decision, method, said, item, lifetime.Id, _vault.Key));

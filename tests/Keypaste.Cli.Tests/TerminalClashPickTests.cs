@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// A run with no app, the vault opened here, whose stage holds a variable on two items (S-0001j): equal values run silently; with
-/// different values the person picks one in this terminal, by number and never by default, the item changed most recently marked as the
+/// different values the person picks one in this terminal, by number and never by default, the value entered most recently marked as the
 /// app's picker chooses it, the pick is kept in the project's record,
 /// and the next run uses it without asking; no value is printed.
 /// </summary>
@@ -49,13 +49,15 @@ public sealed class TerminalClashPickTests : IDisposable
     [Fact]
     public void Different_values_are_picked_here_and_the_next_run_uses_the_pick_without_asking()
     {
+        // The items were changed now; a clock behind them would make every change look like it came from the future.
+        _harness.Clock.Now = DateTimeOffset.UtcNow.AddMinutes(1);
         _harness.Prompt.Enqueue(_master, "y", "2");
 
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Equal(_other, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Contains("npm run seed needs STRIPE_KEY, which two items in myapp · dev hold with different values", _harness.Err, StringComparison.Ordinal);
-        Assert.Single(_harness.Err.Split('\n'), line => line.Contains("changed most recently", StringComparison.Ordinal));
+        Assert.Single(_harness.Err.Split('\n'), line => line.Contains("your most recent", StringComparison.Ordinal));
         Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("Which STRIPE_KEY should myapp · dev use? [1-2] ", StringComparison.Ordinal));
         Assert.DoesNotContain(_other, _harness.Err + _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_mine, _harness.Err + _harness.Out, StringComparison.Ordinal);
@@ -71,6 +73,24 @@ public sealed class TerminalClashPickTests : IDisposable
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         Assert.Single(ProjectRecords.Find(vault, "myapp")!.Picks);
+    }
+
+    [Fact]
+    public void The_mark_never_falls_on_a_value_an_agent_supplied()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new Core.Approval.TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(DateTime.Now)));
+            vault.Save();
+        }
+
+        _harness.Clock.Now = DateTimeOffset.UtcNow.AddMinutes(1);
+        _harness.Prompt.Enqueue(_master, "y", string.Empty);
+
+        _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed");
+
+        var marked = Assert.Single(_harness.Err.Split('\n'), line => line.Contains("your most recent", StringComparison.Ordinal));
+        Assert.DoesNotContain("supplied by", marked, StringComparison.Ordinal);
     }
 
     [Fact]
