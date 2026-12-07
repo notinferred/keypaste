@@ -312,6 +312,80 @@ public sealed partial class ApproverHandler
         return await DecideAsync(request, rules, exposure, name, connectionId, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Releases the item's field a person chose among a value prompt's suggestions with Use this, as an approved request for it is released:
+    /// the person's click is the answer, so nobody is asked again, but everything else is checked again now, after it. The item is found
+    /// by its ID, never its path; the field must be one an agent may ever be given; a protected stage's item is refused, being asked only in
+    /// its own prompt; for an agent, the bridge must reach the field and no Block may cover it; and the read is of the saved file, with
+    /// placeholders filled as any release fills them.
+    /// </summary>
+    /// <param name="request">The field as a request for it, with the asking agent's bridge, or none for a run or the hook.</param>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="forAgent">Whether an agent asked, whose bridge and rules apply; a run or the hook is the person's own terminal.</param>
+    /// <param name="cancellationToken">Withdraws it.</param>
+    /// <returns>The release, or why not.</returns>
+    public CredentialReply ReleaseChosen(CredentialRequest request, string item, bool forAgent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (!ExistingValues.IsOffered(request.Field))
+        {
+            return Refused(AuditMethod.InvalidRequest, "that field is never given to an agent or a command");
+        }
+
+        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        {
+            return Refused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
+        }
+
+        if (!_rules.TryRead(out var rules, out var unusable))
+        {
+            return Refused(AuditMethod.Failed, Unusable(unusable));
+        }
+
+        if (_source.ItemNamed(item) is not { } name)
+        {
+            return Refused(AuditMethod.VaultChanged, "the item the person chose is no longer in the vault, or no longer one item");
+        }
+
+        var display = ApprovalPrompt.Shown(name);
+
+        if (RequiresLiveApproval(name))
+        {
+            return Refused(AuditMethod.VaultChanged, "the item the person chose is now in a protected stage, which is asked about only in its own prompt", display) with { Item = item };
+        }
+
+        if (forAgent)
+        {
+            if (!Reaches(exposure, name, request.Field))
+            {
+                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge") with { Item = item };
+            }
+
+            var category = Category(name, request.Field);
+            var decided = rules.Decide(Named(request), item, Subject(request), category);
+
+            if (decided.Rule == CategoryRule.Block)
+            {
+                return Refused(AuditMethod.Blocked, Blocked(category, decided.Level), display) with { Item = item };
+            }
+        }
+
+        var client = ApprovalPrompt.For(request.ClientName, name, Shown(request), request.Reason, request.ClientLabel).Client;
+        return Answered(
+            request,
+            name,
+            item,
+            display,
+            ApprovalGate.FieldKey(EntryHandle.For(name), Subject(request)),
+            client,
+            ApprovalAnswer.ApprovedOnce,
+            string.Empty,
+            "a person chose this item's field in a value prompt's suggestions",
+            cancellationToken);
+    }
+
     /// <summary>A request that named no single item refused, saying why.</summary>
     /// <remarks>
     /// A name that resolves to nothing and one outside what the agent sees get the same answer:

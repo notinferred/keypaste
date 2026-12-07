@@ -468,6 +468,19 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        return await RequestThroughAsync(request, connectionId, token => _inner.RequestAsync(request, connectionId, token), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Admits, decides, commits and records a request for one field as <see cref="RequestAsync"/> does, with <paramref name="decide"/>
+    /// deciding it: the owner's handler asking under the rules, or releasing a field the person already chose in a value prompt.
+    /// </summary>
+    private async ValueTask<CredentialReply> RequestThroughAsync(
+        CredentialRequest request,
+        string connectionId,
+        Func<CancellationToken, ValueTask<CredentialReply>> decide,
+        CancellationToken cancellationToken)
+    {
         CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(
             reply,
             RequestRecords.Credential(
@@ -497,7 +510,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         Withdrawals.AddOwner(waiting);
 
         var reply = await Decided(
-            token => _inner.RequestAsync(request, connectionId, token),
+            decide,
             lifetime,
             CredentialRefused,
             waiting,
