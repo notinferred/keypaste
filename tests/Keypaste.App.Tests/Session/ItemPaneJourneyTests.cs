@@ -54,6 +54,9 @@ public sealed class ItemPaneJourneyTests
             }
 
             var launcher = new RecordingLauncher();
+
+            // A person who has seen the tour, whose dialog would cover the list this journey picks from.
+            new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)).KeepTourSeen();
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Pickers = _ => new FakeVaultFilePicker(), WebLaunchers = _ => launcher, KeePassXcConfigs = () => [] };
