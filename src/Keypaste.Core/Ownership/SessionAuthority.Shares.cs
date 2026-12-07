@@ -27,15 +27,18 @@ public sealed partial class SessionAuthority
     internal int PendingReceipts => _receipts.Count;
 
     /// <inheritdoc/>
-    /// <remarks>Taken only on the connection the link was handed over on, and only for that link.</remarks>
+    /// <remarks>
+    /// Taken only on the connection the link was handed over on, and only for that link. Not admitted again: the connection and
+    /// the link's id already prove the terminal is the one handed the link, and a lock between the Allow and the receipt must
+    /// not end a link the terminal holds.
+    /// </remarks>
     public ValueTask<ShareReceivedReply> ShareReceivedAsync(ShareReceivedRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
         PendingReceipt? pending = null;
-        var taken = TryAdmit(request.Vault, request.Session, connectionId, out _, out _)
-            && _receipts.TryGetValue(connectionId, out pending)
+        var taken = _receipts.TryGetValue(connectionId, out pending)
             && string.Equals(pending.Id, request.Id, StringComparison.Ordinal)
             && _receipts.TryRemove(new KeyValuePair<string, PendingReceipt>(connectionId, pending));
 
@@ -59,13 +62,13 @@ public sealed partial class SessionAuthority
             return;
         }
 
-        var timer = _clock.CreateTimer(_ => Unreceived(connectionId, id), null, ReceiptWait, Timeout.InfiniteTimeSpan);
-
-        if (_receipts.TryRemove(connectionId, out var earlier))
+        // A link still waiting on this connection was never confirmed before the next one came, so it is ended as unreceived.
+        if (_receipts.TryGetValue(connectionId, out var earlier))
         {
-            earlier.Timer.Dispose();
+            Unreceived(connectionId, earlier.Id);
         }
 
+        var timer = _clock.CreateTimer(_ => Unreceived(connectionId, id), null, ReceiptWait, Timeout.InfiniteTimeSpan);
         _receipts[connectionId] = new PendingReceipt(request, id, timer);
     }
 
