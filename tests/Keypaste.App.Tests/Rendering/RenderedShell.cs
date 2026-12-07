@@ -383,7 +383,10 @@ internal sealed class RenderedShell : IDisposable
         history.Selected = history.Rows[0];
         Drain();
 
-        return Named<RevealedValue>("RevisionPassword");
+        // The revision's rows open at the pane's foot, which a system face taller than macOS's, as Windows' is, leaves below the window's fold.
+        var cell = Named<RevealedValue>("RevisionPassword");
+        WindowInput.Reveal(Window, cell.FindAncestorOfType<FieldRow>()!);
+        return cell;
     }
 
     internal EnvProjectViewModel OpenProject()
