@@ -2258,6 +2258,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseReceived();
         CloseGenerator();
         CloseGeneratorHistory();
+        StopWaitingForTour();
 
         _statusTimer?.Dispose();
         Toasts.Dispose();

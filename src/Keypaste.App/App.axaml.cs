@@ -1464,9 +1464,9 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // Seen once it shows, which waits for any dialog, sheet or agent's prompt already up.
         _tourDue = false;
-        preferences.KeepTourSeen();
-        shell.ShowTour();
+        shell.ShowTour(preferences.KeepTourSeen);
     }
 
     /// <summary>
