@@ -531,6 +531,45 @@ public sealed class ApproverListenerTests
     }
 
     /// <summary>
+    /// A reply whose write the pipe refused never reached its peer; one whose bytes were written reached it, though the flush
+    /// after them failed, as a Windows pipe's can once a pending read saw the peer close, so only the first is undelivered.
+    /// </summary>
+    [Theory]
+    [InlineData("write", false)]
+    [InlineData("flush", true)]
+    public async Task AFailedWriteIsUndelivered_AndAFailedFlushAfterTheBytesIsNot(string failing, bool delivered)
+    {
+        await using var counted = new WriteCountingStream(new BrokenPipe(failing));
+        using var framer = new MessageFramer(counted, ownsStream: false);
+
+        var failed = await ApproverListener.DeliverAsync(framer, counted, [1, 2, 3], MessageFramer.MaximumFrameBytes, Token);
+
+        Assert.NotNull(failed);
+        Assert.IsType<IOException>(failed.Value.Error);
+        Assert.Equal(delivered, failed.Value.Delivered);
+    }
+
+    [Fact]
+    public async Task AReplyWrittenAndFlushed_IsNoFailure()
+    {
+        await using var counted = new WriteCountingStream(new MemoryStream());
+        using var framer = new MessageFramer(counted, ownsStream: false);
+
+        Assert.Null(await ApproverListener.DeliverAsync(framer, counted, [1, 2, 3], MessageFramer.MaximumFrameBytes, Token));
+        Assert.Equal(1, counted.Writes);
+    }
+
+    /// <summary>A pipe whose peer went: its write, or only its flush after the bytes, fails as "pipe is broken".</summary>
+    private sealed class BrokenPipe(string failing) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            failing == "write" ? ValueTask.FromException(new IOException("Pipe is broken.")) : base.WriteAsync(buffer, cancellationToken);
+
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            failing == "flush" ? Task.FromException(new IOException("Pipe is broken.")) : base.FlushAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// A bridge whose client gives up withdraws the request it sent and still reads the owner's reply,
     /// which says whether the owner recorded it; the connection then ends (THREATS.md T-6).
     /// </summary>
