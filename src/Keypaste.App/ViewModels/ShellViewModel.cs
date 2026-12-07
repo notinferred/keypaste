@@ -1995,21 +1995,24 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     internal async Task MoveToolsAsync(string from, string to)
     {
-        if (Tools() is not { } tools)
-        {
-            return;
-        }
-
-        Say("Pointing AI tools at this vault's new place…", stays: false);
+        var home = Home;
         string said;
 
         try
         {
-            var home = Home;
+            if (Tools() is not { } tools
+                || (await Task.Run(() => McpVaultMove.Pinned(tools.Machine, from)).ConfigureAwait(true)).Count == 0)
+            {
+                return;
+            }
+
+            Say("Pointing AI tools at this vault's new place…", stays: false);
             said = ToolsMoved(await Task.Run(() => McpVaultMove.Repoint(tools.Machine, tools.Runner, home, tools.ApproverOverride, from, to)).ConfigureAwait(true), to)
                 ?? "No AI tool names this vault's old place any more.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+#pragma warning disable CA1031 // Nothing awaits this move, so whatever fails ends in a notice rather than unobserved.
+        catch (Exception ex)
+#pragma warning restore CA1031
         {
             said = $"keypaste couldn't point AI tools at this vault's new place: {ex.Message}. Agents › Connect connects a tool again.";
         }
