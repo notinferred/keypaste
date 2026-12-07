@@ -5,15 +5,19 @@ on:
   # needs. The workflow runs on every push so that ci ok reports on every commit, as main's ruleset requires; the plan job
   # filters within it. A version tag's run is the release's evidence: it runs every job, the tools jobs included, and
   # signs the desktop candidates release.yml takes.
-  # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run.
+  # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run, and a merge queue's
+  # branch by its merge_group run alone.
   push:
-    branches: ['**', '!dependabot/**']
+    branches: ['**', '!dependabot/**', '!gh-readonly-queue/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
   # A fork's or Dependabot's pull request is tested by this run; any other branch's pull request reports its push run's
   # verdict (see plan).
   pull_request:
+  # main's merge queue: its group's commit is what main will hold, so ci ok must pass on it before the queue merges.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       tools:
@@ -64,7 +68,8 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # branch push compares with its merge-base with main and main's push with the commit main held; every other event
+  # branch push compares with its merge-base with main, main's push with the commit main held and a merge group with the
+  # commit its queue builds on; every other event
   # plans everything, because a release counts only a ci run that skipped none.
   # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
   # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
@@ -99,7 +104,7 @@ jobs:
         id: plan
         shell: bash
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
         run: bash scripts/verify.sh plan --before "$BEFORE"
 
   checks:
