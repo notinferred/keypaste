@@ -19,6 +19,8 @@
 #   - main's push: --before, the commit main held before it. main's runs are never cancelled, so each one covers its own
 #     push. A change of documents alone plans nothing there, and any other change plans everything, so main still runs
 #     every job after a merge;
+#   - a merge group in main's merge queue: --before, the queue's base, the commit main holds under the group, compared as
+#     main's push compares;
 #   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none.
 # --base names the commit to compare with instead; --paths reads the changed paths from a file instead of git.
 set -euo pipefail
@@ -136,6 +138,7 @@ run_plan() {
     case "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" in
       push:refs/tags/*) plan_everything "a tag's run is its release's evidence" ;;
       push:refs/heads/main) mode=main why="the commit main held before this push" ;;
+      merge_group:*) mode=main why="the commit main's merge queue builds this group on" ;;
       push:*) mode=branch why="the merge-base with origin/main" ;;
       *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
@@ -317,6 +320,10 @@ selftest() {
   check 'comparing with the previous push alone, as before, sees only documents' docs_only \
     in_repo refs/heads/task/example --base "$code_commit"
   check "main's push compares with the commit main held" docs_only in_repo refs/heads/main --before "$code_commit"
+  in_group() { (cd "$repo" && GITHUB_EVENT_NAME=merge_group GITHUB_REF=refs/heads/gh-readonly-queue/main/pr-1-x bash "$SELF" "$@"); }
+  check "a merge group compares with the commit its queue builds on" docs_only in_group --before "$code_commit"
+  check 'a merge group whose base this clone lacks plans everything' full \
+    in_group --before 0000000000000000000000000000000000000000
   g mv src/Keypaste.Core/Vault.cs docs/FEATURES.md
   g commit -qm move
   check 'a file moved out of Core still plans Core' 'backend desktop extension' in_repo refs/heads/task/example --base HEAD~1
