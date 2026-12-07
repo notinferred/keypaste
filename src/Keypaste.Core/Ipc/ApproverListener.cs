@@ -193,7 +193,8 @@ public sealed class ApproverListener : IDisposable
 
     private async Task ServeAsync(NamedPipeServerStream pipe, string connectionId, CancellationToken cancellationToken)
     {
-        var framer = new MessageFramer(pipe);
+        var counted = new WriteCountingStream(pipe);
+        var framer = new MessageFramer(counted);
         Task<byte[]?>? next = null;
 
         try
@@ -229,15 +230,15 @@ public sealed class ApproverListener : IDisposable
                     using var delivery = new CancellationTokenSource();
                     using var stopping = cancellationToken.Register(
                         static state => ((CancellationTokenSource)state!).CancelAfter(_deliveryBound), delivery);
-                    try
-                    {
-                        await framer.WriteAsync(reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false);
-                    }
-                    catch (Exception)
+                    if (await DeliverAsync(framer, counted, reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false) is { } failed)
                     {
                         // A peer can go between the decision and the write without its read ending first, as on a Windows pipe.
-                        Undelivered(connectionId, frame, reply);
-                        throw;
+                        if (!failed.Delivered)
+                        {
+                            Undelivered(connectionId, frame, reply);
+                        }
+
+                        throw failed.Error;
                     }
                 }
                 finally
@@ -259,6 +260,9 @@ public sealed class ApproverListener : IDisposable
         finally
         {
             framer.Dispose();
+
+            // The framer's stream owns the pipe; disposed here as well, so no path leaves it open.
+            await pipe.DisposeAsync().ConfigureAwait(false);
 
             // Closing the pipe ends a read still pending; its outcome is nobody's to act on.
             _ = next?.ContinueWith(static read => read.Exception, TaskScheduler.Default);
@@ -326,6 +330,27 @@ public sealed class ApproverListener : IDisposable
         }
 
         return await answering.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes a reply, saying when that failed whether its bytes still reached the peer: a write the pipe accepted did, though
+    /// the flush after it failed, as a Windows pipe's can once a pending read saw the peer close.
+    /// </summary>
+    /// <returns>Null once written and flushed; otherwise the failure, and whether the reply reached the peer before it.</returns>
+    internal static async Task<(Exception Error, bool Delivered)?> DeliverAsync(
+        MessageFramer framer, WriteCountingStream counted, byte[] reply, int maximumFrameBytes, CancellationToken cancellationToken)
+    {
+        var before = counted.Writes;
+
+        try
+        {
+            await framer.WriteAsync(reply, maximumFrameBytes, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception failed)
+        {
+            return (failed, counted.Writes > before);
+        }
     }
 
     /// <summary>Tells the handler a reply never reached its peer; what it does then is never the connection's problem.</summary>
