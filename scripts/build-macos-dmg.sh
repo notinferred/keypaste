@@ -45,12 +45,15 @@ copy_out() {
 
 # open -W waits for the app to quit, which a start that hangs never does, so perl's alarm bounds it, as verify.sh's
 # timeouts do without GNU timeout; the copy's processes are ended if it fires.
+# Usage: open_bounded <seconds> <app> <stdout-file> <stderr-file> [argument...], the arguments going to the app.
 open_bounded() {
-  local seconds="$1" app="$2"
-  shift 2
-  perl -e 'alarm shift; exec @ARGV' "$seconds" open -W -n -g "$@" "$app" && return
+  local seconds="$1" app="$2" stdout="$3" stderr="$4" code=0
+  shift 4
+  perl -e 'alarm shift; exec @ARGV' "$seconds" open -W -n -g --stdout "$stdout" --stderr "$stderr" "$app" --args "$@" || code=$?
+  [ "$code" -ne 0 ] || return 0
   pkill -f "$app/Contents/MacOS/" || true
-  die "LaunchServices did not start and finish $app within $seconds seconds"
+  [ "$code" -ne 142 ] || die "LaunchServices did not start and finish $app within $seconds seconds"
+  die "open could not start $app (exit $code): $(cat "$stderr")"
 }
 
 # A service still reading the filled volume can make its eject busy, so it is asked again before being forced; the checks
@@ -100,7 +103,7 @@ selftest() {
   trap cleanup EXIT
   local stage="$work/stage" app="$work/stage/keypaste.app" copy="$work/copy.app" tool
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  printf '#include <stdio.h>\nint main(void) { puts("selftest bundle ran"); return 0; }\n' > "$work/main.c"
+  printf '#include <stdio.h>\nint main(int argc, char **argv) { printf("selftest bundle ran with %%s\\n", argc > 1 ? argv[1] : "nothing"); return 0; }\n' > "$work/main.c"
   for tool in keypaste-app keypaste; do cc -o "$app/Contents/MacOS/$tool" "$work/main.c"; done
   plutil -create xml1 "$app/Contents/Info.plist"
   plutil -insert CFBundleExecutable -string keypaste-app "$app/Contents/Info.plist"
@@ -132,8 +135,8 @@ selftest() {
   # Started as the build starts keypaste.app: copied out of the image, then by LaunchServices within a bound.
   copy_out "$volume/keypaste.app" "$work/opened/keypaste.app"
   : > "$work/launched"
-  open_bounded 60 "$work/opened/keypaste.app" --stdout "$work/launched"
-  grep -qx 'selftest bundle ran' "$work/launched" || die "selftest: LaunchServices did not start the bundle copied out of the image"
+  open_bounded 60 "$work/opened/keypaste.app" "$work/launched" "$work/launched.err" --selftest
+  grep -qx 'selftest bundle ran with --selftest' "$work/launched" || die "selftest: LaunchServices did not start the bundle copied out of the image"
   hdiutil detach "$volume" > /dev/null || die "selftest: the image did not detach from $volume"
   echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified, without attributes and, copied out, started by LaunchServices; a FinderInfo and a stray attribute refused"
 }
@@ -200,7 +203,7 @@ case "$("$contents/MacOS/keypaste" mcp --help 2>&1)" in "the MCP server your AI 
 
 copy_out "$volume/keypaste.app" "$work/opened/keypaste.app"
 : > "$work/launched"
-open_bounded 180 "$work/opened/keypaste.app" --stdout "$work/launched" --stderr "$work/launched.err" --args --selftest
+open_bounded 180 "$work/opened/keypaste.app" "$work/launched" "$work/launched.err" --selftest
 grep -q '^keypaste-app: selftest ok ' "$work/launched" \
   || die "the bundle copied out of $name and started through LaunchServices did not pass --selftest: $(cat "$work/launched" "$work/launched.err")"
 grep -q '^keypaste-app: Argon2 derived natively by .*/keypaste\.app/Contents/MacOS/libargon2\.1\.dylib$' "$work/launched" \
