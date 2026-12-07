@@ -215,8 +215,6 @@ public sealed record ValuePrompt
 /// <param name="Target">The index of the save or link target, or of the suggestion, they chose, or null.</param>
 public readonly record struct ValueAnswer(ApprovalAnswer Answer, ValueAction Action, string? Value, int? Target)
 {
-    /// <summary>With <see cref="ValueAction.UseExisting"/>, whether the stage also keeps a copy of the value as its variable.</summary>
-    public bool KeepsCopy { get; init; }
 
     /// <summary>A value prompt nobody could be shown.</summary>
     public static ValueAnswer NoChannel { get; } = new(ApprovalAnswer.NoChannel, ValueAction.None, null, null);

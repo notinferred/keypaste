@@ -120,7 +120,7 @@ internal sealed class WindowApprovalChannel(
         {
             var answer = await ShowAsync(request, () => new ValuePromptWindow(request), cancellationToken).ConfigureAwait(false);
             return answer == ApprovalAnswer.ApprovedOnce
-                ? new ValueAnswer(answer, request.Action, request.Composed(), request.Target) { KeepsCopy = request.Action == ValueAction.UseExisting && request.KeepsCopy }
+                ? new ValueAnswer(answer, request.Action, request.Composed(), request.Target)
                 : ValueAnswer.Refused(answer);
         }
         finally

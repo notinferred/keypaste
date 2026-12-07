@@ -100,8 +100,9 @@
           <TextBlock Name="ValueNote" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" />
         </StackPanel>
 
-        <!-- Values the vault holds under other names, by item and field and never by value; a login the request names by its site says
-             so, since an agent can name a variable after one to collect its password. Use this is an allow, armed as Use once is. -->
+        <!-- Values the vault holds under other names, by item and field and never by value, with the marks their fields carry; a login says
+             plainly that Use this gives its password away. Use this is an allow, armed as Use once is; a row's own button is DESIGN's
+             accepted exception to three buttons a prompt (founder, 2026-12-06). -->
         <StackPanel Name="Suggestions" Spacing="6">
           <StackPanel.IsVisible>
             <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -119,10 +120,10 @@
                       <TextBlock Classes="size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextSecondary}" />
                       </TextBlock>
-                      <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasNote}">
-                        <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" VerticalAlignment="Center" />
-                        <TextBlock Classes="claim-muted size-11" Text="{Binding Note}" VerticalAlignment="Center" />
-                      </StackPanel>
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{Binding HasNote}">
+                        <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Name="SuggestionNote" Classes="claim-muted size-11" Text="{Binding Note}" TextWrapping="Wrap" />
+                      </Grid>
                     </StackPanel>
                     <Button Grid.Column="1" Classes="claim sm" Content="Use this" VerticalAlignment="Center"
                             Command="{Binding $parent[ItemsControl].((vm:ValuePromptViewModel)DataContext).UseThisCommand}" CommandParameter="{Binding}"
@@ -132,10 +133,6 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-          <!-- The words in a TextBlock of their own, so an underscore in the variable's name is not taken for an access key. -->
-          <CheckBox Name="KeepCopy" IsChecked="{Binding KeepsCopy}" IsVisible="{Binding OffersCopy}" AutomationProperties.Name="{Binding KeepCopyLabel}">
-            <TextBlock Name="KeepCopyText" Classes="size-13" Text="{Binding KeepCopyLabel}" TextWrapping="Wrap" />
-          </CheckBox>
           <TextBlock Name="SuggestionsText" Classes="claim-muted size-13" Text="{Binding SuggestionsLine}" TextWrapping="Wrap" />
         </StackPanel>
 

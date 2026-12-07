@@ -61,7 +61,7 @@ internal static class TerminalValuePrompt
             var place = $"{Named(survey.Project)} · {Named(survey.Stage)}";
             var suggestions = EnvProfileNames.IsProtected(survey.Stage)
                 ? []
-                : ExistingValues.Matching(vault, survey.Variable, string.Empty, (item, _) => !EnvProfileNames.RequiresLiveApproval(vault.Tags(item) ?? []));
+                : ExistingValues.Matching(vault, survey.Variable, (item, _) => !EnvProfileNames.RequiresLiveApproval(vault.Tags(item) ?? []));
 
             EditLines.Box(context, [
                 $"{RunCommand.OneLine(command)} needs {variable}, which {place} doesn't have",
@@ -92,17 +92,16 @@ internal static class TerminalValuePrompt
 
             if (suggestions.Count > 0)
             {
-                var used = UseExisting(vault, canSave, survey, gap, suggestions, context);
+                var used = UseExisting(vault, survey, gap, suggestions, context);
 
                 if (used.Refusal is { } notUsed)
                 {
                     return new Answered([], wrote, notUsed);
                 }
 
-                if (used.Chosen)
+                if (used.Typed is { } chosen)
                 {
-                    typed.AddRange(used.Typed);
-                    wrote |= used.Wrote;
+                    typed.Add(chosen);
                     continue;
                 }
             }
@@ -258,12 +257,11 @@ internal static class TerminalValuePrompt
 
     /// <summary>
     /// Lists the values the vault holds under other names that the variable likely means and reads which one to use, if any: Return
-    /// types a new value instead. The chosen value goes into this command, or the stage keeps a copy unless the person says no, and its
-    /// line names the item and the field, never the value.
+    /// types a new value instead. The chosen value is read as a release reads it and goes into this command only; nothing is copied, so
+    /// the next run asks again. Its line, naming the item and the field and never the value, is written once the value was read.
     /// </summary>
-    private static (bool Chosen, IReadOnlyList<EnvVariable> Typed, bool Wrote, string? Refusal) UseExisting(
+    private static (EnvVariable? Typed, string? Refusal) UseExisting(
         Vault vault,
-        bool canSave,
         ValueSurvey survey,
         EnvMissing gap,
         IReadOnlyList<ValueSuggestion> suggestions,
@@ -281,48 +279,36 @@ internal static class TerminalValuePrompt
 
         if (string.IsNullOrEmpty(answer))
         {
-            return (false, [], false, null);
+            return (null, null);
         }
 
         if (!int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) || number < 1 || number > suggestions.Count)
         {
-            return (true, [], false, $"'{RunCommand.OneLine(answer)}' is not one of 1-{suggestions.Count}, so nothing was used");
+            return (null, $"'{RunCommand.OneLine(answer)}' is not one of 1-{suggestions.Count}, so nothing was used");
         }
 
         var chosen = suggestions[number - 1];
+        using var value = ExistingValues.Read(new VaultCredentialSource(() => vault, context.Clock), chosen, out var refusal);
 
-        if (SessionValues.ValueOf(vault, chosen) is not { } value)
+        if (value is null)
         {
-            return (true, [], false, $"{chosen.Path} no longer holds {Named(chosen.Field)}, so nothing was used");
+            return (null, $"{Named(chosen.Field)} of {EditLines.Shown(chosen.Path)} was not used: {refusal}");
         }
 
         if (!RecordUse(survey, chosen, context))
         {
-            return (true, [], false, $"{variable} was not used: the audit log could not be written");
-        }
-
-        var place = $"{Named(survey.Project)} · {Named(survey.Stage)}";
-
-        if (canSave && survey.SaveTargets.Count > 0
-            && !string.Equals(context.Prompt.ReadLine(EditLines.Ask(context, $"Keep a copy as {variable} for {place}? [Y/n] "))?.Trim(), "n", StringComparison.OrdinalIgnoreCase))
-        {
-            if (Write(vault, new EnvSetKey(survey.Project, survey.Stage, survey.Variable, null, NewSecret.Of(value)), survey, null, context) is { } failed)
-            {
-                return (true, [], false, failed);
-            }
-
-            SessionValues.CarryTypedMark(vault, chosen, survey.Project, survey.Stage, survey.Variable);
-            vault.Save();
-            return (true, [], true, null);
+            return (null, $"{variable} was not used: the audit log could not be written");
         }
 
         EditLines.Done(context, $"used {Named(chosen.Field)}", EditLines.Shown(chosen.Path), $"for {variable} this time");
-        return (true, [new EnvVariable(gap.Name, value)], false, null);
+        return (new EnvVariable(gap.Name, value.Value.ToString()), null);
     }
 
-    /// <summary>A suggestion as the terminal lists it: the item, the field and the place, and the site for a login; never a value.</summary>
+    /// <summary>A suggestion as the terminal lists it: the item, the field and the place, what a login's use gives away, and the field's marks; never a value.</summary>
     internal static string SuggestionShown(ValueSuggestion suggestion) =>
-        $"{suggestion.Title} › {suggestion.FieldShown} · {suggestion.Place}{(suggestion.IsLogin ? $" · your login for {suggestion.Login}" : string.Empty)}";
+        $"{suggestion.Title} › {suggestion.FieldShown} · {suggestion.Place}"
+        + (suggestion.IsLogin ? $" · your login's password for {suggestion.Login}" : string.Empty)
+        + (suggestion.Mark.Length > 0 ? $" · {suggestion.Mark}" : string.Empty);
 
     /// <summary>Writes the line for a suggested value used in this terminal, naming the item and the field and never the value; whether it was written.</summary>
     private static bool RecordUse(ValueSurvey survey, ValueSuggestion chosen, CliContext context)
@@ -343,14 +329,14 @@ internal static class TerminalValuePrompt
                 string.Empty,
                 AuditDecision.Granted,
                 AuditMethod.Prompt,
-                "a person chose a value the vault holds under another name in keypaste run's terminal",
+                $"a person chose the field {chosen.FieldShown} of an item in keypaste run's terminal, and it went into the command",
                 chosen.Path,
                 ValueRequestRules.HeldUnderAnotherName,
                 ValueRequester.Run,
                 [],
                 session: null,
                 vault: null);
-            return log.TryAppend(record, out _);
+            return log.TryAppend(record with { Args = record.Args with { Item = chosen.Item } }, out _);
         }
     }
 

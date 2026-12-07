@@ -316,9 +316,6 @@ internal sealed class FakeChannel : IApprovalChannel
     /// <summary>How a value prompt is answered: the answer comes from <see cref="Answer"/>, then this picks the action, value and target.</summary>
     internal Func<ValuePrompt, (ValueAction Action, string? Value, int? Target)> AnswerValue { get; set; } = _ => (ValueAction.None, null, null);
 
-    /// <summary>Whether a value prompt's Use this keeps a copy for the stage.</summary>
-    internal bool KeepsCopy { get; set; }
-
     /// <summary>Every value prompt shown, in order.</summary>
     internal List<ValuePrompt> ValuePrompts { get; } = [];
 
@@ -327,7 +324,7 @@ internal sealed class FakeChannel : IApprovalChannel
         ValuePrompts.Add(prompt);
         var answer = await AnswerAsync(cancellationToken).ConfigureAwait(false);
         var (action, value, target) = AnswerValue(prompt);
-        return new ValueAnswer(answer, action, value, target) { KeepsCopy = KeepsCopy };
+        return new ValueAnswer(answer, action, value, target);
     }
 
     /// <summary>What a stage reuse offer is answered with; Deny unless a test says otherwise.</summary>

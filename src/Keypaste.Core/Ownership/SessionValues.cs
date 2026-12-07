@@ -66,16 +66,16 @@ public sealed record ValueSurvey(ValueHolding Holding)
 /// <param name="DeniedKey">What a denial holds back until the vault locks.</param>
 /// <param name="Reason">The agent's words, for a field's save request.</param>
 /// <param name="ClientLabel">The bridge's label, which marks an item an agent's save created.</param>
-internal sealed record ValueAsk(ValuePrompt Prompt, ValueSurvey Survey, ValuePlan Plan, string CooldownKey, string? Asker, string DeniedKey, string Reason, string? ClientLabel)
-{
-    /// <summary>The vault the prompt's suggestions were found in, which Use this reads; null offers none.</summary>
-    public Vault? Vault { get; init; }
-}
+internal sealed record ValueAsk(ValuePrompt Prompt, ValueSurvey Survey, ValuePlan Plan, string CooldownKey, string? Asker, string DeniedKey, string Reason, string? ClientLabel);
 
 /// <summary>What one question for a value came to: the reply, its line already written, and a value typed with Use once.</summary>
 /// <param name="Reply">The reply, never carrying a typed value.</param>
 /// <param name="UseOnce">The value typed with Use once, for the caller to put into one command, or null.</param>
-internal sealed record ValueDecided(ValueReply Reply, string? UseOnce);
+internal sealed record ValueDecided(ValueReply Reply, string? UseOnce)
+{
+    /// <summary>The suggestion the person chose with Use this, for the caller to release as an approved read; its line is not written yet.</summary>
+    public ValueSuggestion? Chosen { get; init; }
+}
 
 /// <summary>
 /// Puts a request for a value nobody holds to the person, in keypaste's prompt: another stage's value first where one is offered,
@@ -327,8 +327,9 @@ public sealed partial class SessionValues
                         item: null,
                         waiting);
 
-            case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.UseExisting, Target: { } suggested } when suggested < prompt.Suggestions.Count && ask.Vault is { } held:
-                return UseExisting(ask, held, prompt.Suggestions[suggested], said.KeepsCopy && survey.SaveTargets.Count > 0, lifetime, record, waiting);
+            // Released by the caller as an approved read of that field, which checks it again and writes its own line (SECURITY.md law 3).
+            case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.UseExisting, Target: { } suggested } when suggested < prompt.Suggestions.Count:
+                return new ValueDecided(new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, string.Empty), null) { Chosen = prompt.Suggestions[suggested] };
 
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.Link, Target: { } linked }:
                 var link = survey.LinkTargets[linked];
@@ -460,140 +461,6 @@ public sealed partial class SessionValues
 
         _narrate?.Invoke($"{(outcome == ValueOutcome.Linked ? "linked" : "saved")} {survey.Variable} for {survey.Project} · {survey.Stage}; {ask.Prompt.Client} was not given it");
         return new ValueDecided(made with { Recorded = true }, null);
-    }
-
-    /// <summary>
-    /// Releases a value the vault holds under another name, which the person chose among the prompt's suggestions, as an approved read of
-    /// that field is: to the agent in its reply, or into the run's or the hook's one command; its line names the item and the field and
-    /// never the value. With a copy kept, the stage's own item holds it as the variable, marked as the original is if the person typed it
-    /// for an agent, and the line is written before the vault is saved.
-    /// </summary>
-    private ValueDecided UseExisting(ValueAsk ask, Vault held, ValueSuggestion chosen, bool keepsCopy, SessionLifetime lifetime, Func<ValueReply, string?, bool> record, CancellationToken waiting)
-    {
-        var survey = ask.Survey;
-        var forAgent = ask.Asker is not null;
-
-        ValueDecided Refusing(ValueReply refused) => new(refused with { Recorded = record(refused, null) }, null);
-
-        if (!lifetime.TryCommitAfter(waiting))
-        {
-            return Refusing(Withdrawn(lifetime));
-        }
-
-        if (ValueOf(held, chosen) is not { } value)
-        {
-            return Refusing(Refused(AuditMethod.VaultChanged, "nothing was used: the item no longer holds the value the person chose"));
-        }
-
-        var made = new ValueReply(
-            AuditDecision.Granted,
-            AuditMethod.Prompt,
-            forAgent ? "a person chose a value the vault holds under another name, and the agent was given it" : "a person chose a value the vault holds under another name for one command")
-        {
-            Outcome = forAgent ? ValueOutcome.Released : ValueOutcome.UseOnce,
-            Value = forAgent ? value : null,
-            Where = chosen.Path,
-        };
-
-        if (!keepsCopy)
-        {
-            _narrate?.Invoke($"{ask.Prompt.Client} got {chosen.Path}'s {chosen.Field} for {survey.Variable}, as you chose");
-            return record(made, ValueRequestRules.HeldUnderAnotherName)
-                ? new ValueDecided(made with { Recorded = true }, forAgent ? null : value)
-                : new ValueDecided(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), null);
-        }
-
-        var home = TerminalEdit.PathOf(EnvStore.HomeEntry(survey.Project, survey.Stage));
-        string? refusal = null;
-        var written = LoggedWrite.Run(
-            _write,
-            lifetime,
-            open =>
-            {
-                try
-                {
-                    var result = TerminalEdits.Apply(open, new EnvSetKey(survey.Project, survey.Stage, survey.Variable, null, NewSecret.Of(value)), new EditScene(_clock.GetUtcNow()), shown: null);
-
-                    if (result.Refusal is { } refused)
-                    {
-                        refusal = SessionEditor.Said(refused);
-                        return false;
-                    }
-
-                    CarryTypedMark(open, chosen, survey.Project, survey.Stage, survey.Variable);
-                    made = made with { Reference = ReferenceOf(open, survey.Project, survey.Variable, home) };
-                    return true;
-                }
-                catch (VaultException failure)
-                {
-                    refusal = failure.Message;
-                    return false;
-                }
-            },
-            () => record(made, ValueRequestRules.HeldUnderAnotherName));
-
-        if (written.Late || refusal is not null && !written.Applied)
-        {
-            return Refusing(Refused(AuditMethod.VaultChanged, $"nothing was used or written: {refusal ?? "the vault changed while the person was asked"}"));
-        }
-
-        if (written.Unrecorded)
-        {
-            return new ValueDecided(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), null);
-        }
-
-        if (!written.Made)
-        {
-            return Refusing(Refused(SessionEditor.MethodOf(written.Saved), $"the vault was not saved, so nothing was used or written: {written.Saved.Reason}"));
-        }
-
-        _narrate?.Invoke($"{ask.Prompt.Client} got {chosen.Path}'s {chosen.Field} for {survey.Variable}, and {survey.Project} · {survey.Stage} keeps a copy");
-
-        // A run's or the hook's set is read again and finds the copy, so it carries no value of its own.
-        return new ValueDecided(made with { Recorded = true }, null);
-    }
-
-    /// <summary>The value a suggestion names, read from the vault now; null when the item or the field is gone or empty.</summary>
-    /// <param name="vault">The open vault.</param>
-    /// <param name="chosen">The suggestion the person chose.</param>
-    /// <returns>The value, or null.</returns>
-    public static string? ValueOf(Vault vault, ValueSuggestion chosen)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(chosen);
-
-        var source = EntryName.Parse(chosen.Path);
-
-        try
-        {
-            var value = string.Equals(chosen.Field, SaveRequestRules.Password, StringComparison.Ordinal) ? vault.Find(source)?.Password : vault.ReadField(source, chosen.Field);
-            return value is { Length: > 0 } ? value : null;
-        }
-        catch (VaultException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Marks a stage's copy of a suggested value as its original is marked, when the person typed that for an agent, so the copy is asked
-    /// about every time as the original is and a rule never hands it to that agent (T-77). The caller saves.
-    /// </summary>
-    /// <param name="vault">The open vault, already holding the copy.</param>
-    /// <param name="chosen">The suggestion the copy was made from.</param>
-    /// <param name="project">The project.</param>
-    /// <param name="stage">The stage.</param>
-    /// <param name="variable">The variable the copy is held as.</param>
-    /// <exception cref="VaultException">The copy's item can't be marked.</exception>
-    public static void CarryTypedMark(Vault vault, ValueSuggestion chosen, string project, string stage, string variable)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(chosen);
-
-        if (vault.TypedFor(EntryName.Parse(chosen.Path), chosen.Field) is { } mark && Holder(vault, project, stage, variable) is { } holder)
-        {
-            vault.MarkTypedFor(holder.Entry, holder.Field, mark);
-        }
     }
 
     /// <summary>Saves an item's field the agent named, as a request to save it is saved, its line first.</summary>

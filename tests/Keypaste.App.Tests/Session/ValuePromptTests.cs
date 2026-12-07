@@ -42,8 +42,11 @@ public sealed class ValuePromptTests
         {
             Suggestions =
             [
-                new ValueSuggestion("Personal/Stripe", "password", "Stripe", "Personal", "dashboard.stripe.com"),
-                new ValueSuggestion("Personal/Work/Stripe live", "secret key", "Stripe live", "Personal › Work", string.Empty),
+                new ValueSuggestion("0A1B", "Personal/Stripe", "password", "Stripe", "Personal", "dashboard.stripe.com"),
+                new ValueSuggestion("2C3D", "Personal/Work/Stripe live", "secret key", "Stripe live", "Personal › Work", string.Empty)
+                {
+                    Mark = SuppliedValuePrompt.OriginOf("claude-code"),
+                },
             ],
         };
 
@@ -234,7 +237,7 @@ public sealed class ValuePromptTests
         });
 
     [Fact]
-    public Task Values_held_under_other_names_are_suggested_by_item_and_field_and_Use_this_answers_with_one_and_a_copy() =>
+    public Task Values_held_under_other_names_are_suggested_by_item_and_field_and_Use_this_answers_with_one() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
@@ -246,10 +249,10 @@ public sealed class ValuePromptTests
 
             Assert.True(window.FindControl<StackPanel>("Suggestions")!.IsEffectivelyVisible);
             Assert.Equal(["Stripe › password", "Stripe live › secret key"], prompt.SuggestionRows.Select(row => row.Title));
-            Assert.Equal("Your login for dashboard.stripe.com", prompt.SuggestionRows[0].Note);
-            Assert.Equal("Keep a copy as STRIPE_KEY for myapp · dev", Text(window, "KeepCopyText"));
-            Assert.True(prompt.KeepsCopy, "the copy box was not ticked to start");
-            Assert.Equal("Use this gives claude-code that value, as Allow once would.", Text(window, "SuggestionsText"));
+            Assert.Equal("Your login for dashboard.stripe.com: Use this gives claude-code its password", prompt.SuggestionRows[0].Note);
+            Assert.Equal("supplied by claude-code; a model has seen it", prompt.SuggestionRows[1].Note);
+            Assert.Equal("Use this gives claude-code that value once, as Allow once would; nothing is copied.", Text(window, "SuggestionsText"));
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<CheckBox>(), box => box.IsEffectivelyVisible);
 
             var useThis = window.GetVisualDescendants().OfType<Button>().Where(button => Equals(button.Content, "Use this")).ToList();
             Assert.Equal(2, useThis.Count);
@@ -259,23 +262,7 @@ public sealed class ValuePromptTests
             WindowInput.Press(window, useThis[1]);
             WindowInput.Release(window, useThis[1]);
 
-            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseExisting, null, 1) { KeepsCopy = true }, await asking.WaitAsync(_wait, Token));
-        });
-
-    [Fact]
-    public Task Use_this_without_the_copy_answers_with_the_suggestion_alone() =>
-        HeadlessSession.On(async () =>
-        {
-            var (channel, shown) = Channel();
-
-            var asking = channel.AskForValueAsync(SuggestingPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
-            var prompt = (ValuePromptViewModel)shown[0].DataContext!;
-            prompt.Arm();
-            prompt.KeepsCopy = false;
-            prompt.UseThisCommand.Execute(prompt.SuggestionRows[0]);
-
-            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseExisting, null, 0), await asking.WaitAsync(_wait, Token));
+            Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseExisting, null, 1), await asking.WaitAsync(_wait, Token));
         });
 
     [Fact]
