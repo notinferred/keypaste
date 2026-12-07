@@ -871,7 +871,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             waiting,
             withdrawn.Token).ConfigureAwait(false);
 
-        return Answer(folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided);
+        var answered = Answer(folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided);
+        AwaitReceipt(connectionId, request, answered);
+        return answered;
     }
 
     /// <inheritdoc/>
@@ -2191,6 +2193,12 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         _attached.TryRemove(connectionId, out _);
         DiscardStaged(connectionId);
+
+        // A terminal that went before its receipt never had the link, as far as anyone can tell, so the link is ended now.
+        if (_receipts.TryGetValue(connectionId, out var pending))
+        {
+            Unreceived(connectionId, pending.Id);
+        }
     }
 
     private SessionLifetime? Live() => _lifetime() is { IsLive: true } lifetime ? lifetime : null;

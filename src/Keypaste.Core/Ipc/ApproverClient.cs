@@ -352,6 +352,19 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<EditReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Tells the owner this terminal received the share link a reply on this connection handed it.</summary>
+    /// <param name="request">The receipt.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    public async ValueTask<ShareReceivedReply?> ShareReceivedAsync(ShareReceivedRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<ShareReceivedReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Sends the owner one part of the file a terminal's <c>set --attach</c> sends ahead of its edit on this connection.</summary>
     /// <param name="request">The part, and the attachment it is sent under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>

@@ -132,6 +132,14 @@ public interface IApproverHandler
     ValueTask<EditReply> EditAsync(EditRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new EditReply(Audit.AuditDecision.Denied, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
 
+    /// <summary>Takes a terminal's receipt for a share link a reply on this connection handed it.</summary>
+    /// <param name="request">The receipt.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the peer goes or the listener stops.</param>
+    /// <returns>Whether a link was waiting for it.</returns>
+    ValueTask<ShareReceivedReply> ShareReceivedAsync(ShareReceivedRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ShareReceivedReply(false));
+
     /// <summary>Holds one part of the file a terminal's <c>set --attach</c> sends ahead of its edit on the same connection.</summary>
     /// <param name="request">The part, and the attachment it is sent under.</param>
     /// <param name="connectionId">Who is sending it.</param>

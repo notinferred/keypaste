@@ -61,6 +61,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
 [JsonSerializable(typeof(AttachmentPartReplyFrame))]
+[JsonSerializable(typeof(ShareReceivedRequestFrame))]
+[JsonSerializable(typeof(ShareReceivedReplyFrame))]
 internal sealed partial class ApproverJsonContext : JsonSerializerContext
 {
 }
@@ -526,6 +528,7 @@ internal sealed class EditRequestFrame(EditRequest request)
     // A passphrase the terminal typed goes to the holder that seals the link with it, and is never recorded.
     public string? Passphrase => (_edit as CreateShare)?.Passphrase;
     public string? Recipient => (_edit as CreateShare)?.Recipient;
+    public bool? Receipt => _edit is CreateShare { Receipt: true } ? true : null;
 
     private static EntryName? NameOf(TerminalEdit edit) => edit switch
     {

@@ -221,11 +221,11 @@ internal static class ShareCommand
 
             if (seal != ShareSeal.Typed)
             {
-                return new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, null, recipient);
+                return new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, null, recipient) { Receipt = true };
             }
 
             using var typed = ReadPassphrase(asked);
-            return typed is null ? null : new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, new string(typed.Value), recipient);
+            return typed is null ? null : new CreateShare(item, field, (int)ttl.TotalSeconds, views, seal, new string(typed.Value), recipient) { Receipt = true };
         }
 
         int RoutedDone(EditDone done, CliContext asked)

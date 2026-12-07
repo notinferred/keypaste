@@ -452,6 +452,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.EditAsync(editRequest, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.ShareReceived when ApproverProtocol.TryDecode(frame, out ShareReceivedRequest? received):
+                return ApproverProtocol.Encode(
+                    await _handler.ShareReceivedAsync(received, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.AttachmentPart when ApproverProtocol.TryDecode(frame, out AttachmentPartRequest? part):
                 try
                 {

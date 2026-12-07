@@ -87,6 +87,9 @@ public enum ApproverMessageKind
 
     /// <summary>One part of a file a terminal's <c>set --attach</c> sends ahead of its edit, held by the owner only for that edit on the same connection.</summary>
     AttachmentPart = 33,
+
+    /// <summary>A terminal's receipt for a share link the owner handed it in an edit's reply, without which the owner ends the link.</summary>
+    ShareReceived = 34,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>
@@ -561,6 +564,21 @@ public sealed record EditReply(AuditDecision Decision, AuditMethod Method, strin
     /// <summary>What was changed, or what the vault already held; null when nothing was decided.</summary>
     public EditDone? Done { get; init; }
 }
+
+/// <summary>A terminal's receipt for the share link a reply on this connection handed it, by the link's id.</summary>
+/// <param name="Id">The link's id.</param>
+public sealed record ShareReceivedRequest(string Id)
+{
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+}
+
+/// <summary>Whether the owner took a terminal's receipt for a link it was waiting on.</summary>
+/// <param name="Taken">Whether a link handed over on this connection was waiting for it.</param>
+public sealed record ShareReceivedReply(bool Taken);
 
 /// <summary>
 /// One part of the file a terminal's <c>set --attach</c> writes, sent ahead of its edit on the same connection because the

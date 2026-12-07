@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
@@ -14,8 +15,74 @@ public sealed partial class SessionAuthority
     /// <summary>Makes the share service a terminal's share and share revoke go through, which saves through the save it is given; null when this owner ends none.</summary>
     public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
 
+    /// <summary>How long a terminal that asked for a receipt has to send it once its link's reply is written, before the link is ended.</summary>
+    internal static readonly TimeSpan ReceiptWait = TimeSpan.FromSeconds(10);
+
+    private readonly ConcurrentDictionary<string, PendingReceipt> _receipts = new(StringComparer.Ordinal);
+
     /// <summary>Completes once the last link ended for want of a terminal to hand it to is ended or left; for a test to wait on.</summary>
     internal Task Ending { get; private set; } = Task.CompletedTask;
+
+    /// <summary>How many links wait for their terminal's receipt.</summary>
+    internal int PendingReceipts => _receipts.Count;
+
+    /// <inheritdoc/>
+    /// <remarks>Taken only on the connection the link was handed over on, and only for that link.</remarks>
+    public ValueTask<ShareReceivedReply> ShareReceivedAsync(ShareReceivedRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        PendingReceipt? pending = null;
+        var taken = TryAdmit(request.Vault, request.Session, connectionId, out _, out _)
+            && _receipts.TryGetValue(connectionId, out pending)
+            && string.Equals(pending.Id, request.Id, StringComparison.Ordinal)
+            && _receipts.TryRemove(new KeyValuePair<string, PendingReceipt>(connectionId, pending));
+
+        if (taken)
+        {
+            pending!.Timer.Dispose();
+        }
+
+        return ValueTask.FromResult(new ShareReceivedReply(taken));
+    }
+
+    /// <summary>
+    /// Waits for the receipt of a link a reply hands a terminal that said it sends one: none by <see cref="ReceiptWait"/>, or the
+    /// connection ending first, ends the link as undelivered. A terminal older than receipts asks for none, and its link counts
+    /// as received once the reply is written.
+    /// </summary>
+    private void AwaitReceipt(string connectionId, EditRequest request, EditReply reply)
+    {
+        if (request.Edit is not CreateShare { Receipt: true } || reply.Done is not { Handover: not null, Names: [var id, ..] })
+        {
+            return;
+        }
+
+        var timer = _clock.CreateTimer(_ => Unreceived(connectionId, id), null, ReceiptWait, Timeout.InfiniteTimeSpan);
+
+        if (_receipts.TryRemove(connectionId, out var earlier))
+        {
+            earlier.Timer.Dispose();
+        }
+
+        _receipts[connectionId] = new PendingReceipt(request, id, timer);
+    }
+
+    /// <summary>Ends the link a connection's receipt never came for.</summary>
+    private void Unreceived(string connectionId, string id)
+    {
+        if (_receipts.TryGetValue(connectionId, out var pending)
+            && string.Equals(pending.Id, id, StringComparison.Ordinal)
+            && _receipts.TryRemove(new KeyValuePair<string, PendingReceipt>(connectionId, pending)))
+        {
+            pending.Timer.Dispose();
+            EndUnhanded(pending.Asked, id);
+        }
+    }
+
+    /// <summary>A link handed over on a connection, waiting for its terminal's receipt.</summary>
+    private sealed record PendingReceipt(EditRequest Asked, string Id, ITimer Timer);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -31,6 +98,23 @@ public sealed partial class SessionAuthority
             || asked.Edit is not CreateShare
             || !ApproverProtocol.TryDecode(reply, out EditReply? answered)
             || answered.Done is not { Handover: not null, Names: [var id, ..] })
+        {
+            return;
+        }
+
+        // A reply that never left takes its wait for a receipt with it.
+        if (_receipts.TryRemove(connectionId, out var pending))
+        {
+            pending.Timer.Dispose();
+        }
+
+        EndUnhanded(asked, id);
+    }
+
+    /// <summary>Records a link no terminal received as undeliverable and ends it, or says it stays open once the vault is locked.</summary>
+    private void EndUnhanded(EditRequest asked, string id)
+    {
+        if (_editor is null || Shares is not { } shares)
         {
             return;
         }
