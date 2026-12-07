@@ -32,9 +32,10 @@
 # tests ...` and `package-signed (...)` jobs and every one of them succeeded, `scripts + workflows` succeeded, and
 # every other job succeeded or is one a tag's run skips or may fail by design: `workflow rules`, which runs only when
 # no backend job does; the unsigned `package`, which a tag replaces with package-signed; `advisory-report`, which
-# runs on main only; and the advisory `install-acts` and `branded-browsers`, which a tag's run skips. A matrix job its
-# condition skipped is listed once, with its name unexpanded and its conclusion skipped. release.yml's guard leaves
-# most release selftests to this run's `scripts + workflows`, so that job is named rather than left to the rest.
+# runs on main only; `cultures-full` and `scaled-tests (...)`, which run on the weekly schedule only; and the advisory
+# `install-acts` and `branded-browsers`, which a tag's run skips. A matrix job its condition skipped is listed once,
+# with its name unexpanded and its conclusion skipped. release.yml's guard leaves most release selftests to this run's
+# `scripts + workflows`, so that job is named rather than left to the rest.
 #
 # A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
@@ -193,7 +194,7 @@ ci_run_is_whole() {
   gaps="$(printf '%s' "$jobs" | jq -r '
     def all_green(f): [.[] | select(f)] | length > 0 and all(.conclusion == "success");
     def kept: .name | test("^(tools \\(|desktop tests|package-signed \\(|scripts \\+ workflows$)");
-    def skipped_by_design: .conclusion == "skipped" and (.name | test("^(workflow rules|package \\(.*\\)|advisory-report)$"));
+    def skipped_by_design: .conclusion == "skipped" and (.name | test("^(workflow rules|package \\(.*\\)|advisory-report|cultures-full|scaled-tests \\(.*\\))$"));
     def advisory: .name | test("^(install-acts|branded-browsers)( |$)");
     .jobs
     | if type == "array" and length > 0 then . else error("no jobs") end

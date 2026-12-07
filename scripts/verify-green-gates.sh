@@ -162,6 +162,8 @@ readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"
 readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
 # shellcheck disable=SC2016 # the fixtures hold workflow ${{ }} text literally
 readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+readonly WEEKLY_ONLY_SKIPPED='{"name":"cultures-full","conclusion":"skipped"},{"name":"scaled-tests (${{ matrix.os }})","conclusion":"skipped"}'
 readonly WHOLE="$BLOCKING,$DESKTOP,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"
 # The jobs of run 22, the tag's, with run 11's whole, so a refusal can only come from which run is the evidence.
 jobs_of_the_tag_run() { printf '{"11":[%s],"22":[%s]}' "$WHOLE" "$1"; }
@@ -177,11 +179,15 @@ PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"p
 NO_SIGNED_JOB="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS,$SKIPPED_BY_DESIGN")"
 CHECKS_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"scripts + workflows","conclusion":"success"/"scripts + workflows","conclusion":"skipped"/')")"
 A_BLOCKING_JOB_FAILED="$(jobs_of_the_tag_run "$WHOLE"',{"name":"backend, integration and compat (macos-15)","conclusion":"failure"}')"
+WEEKLY_ONLY_JOBS_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED")"
+# shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+AN_UNKNOWN_JOB_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"nightly-depth (${{ matrix.os }})","conclusion":"skipped"}')"
 A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
 readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED \
-  NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
+  NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED WEEKLY_ONLY_JOBS_SKIPPED AN_UNKNOWN_JOB_SKIPPED \
+  A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
 JOBS="$WHOLE_RUN"
 PENDING=0
 
@@ -233,6 +239,10 @@ JOBS="$CHECKS_SKIPPED"
 run_case "checks-skipped"       ok "$GREEN" "$SUBJECT" 1 "its scripts + workflows job did not pass" "$SHA" "$REF"
 JOBS="$A_BLOCKING_JOB_FAILED"
 run_case "a-blocking-job-failed" ok "$GREEN" "$SUBJECT" 1 "backend, integration and compat (macos-15) ended failure" "$SHA" "$REF"
+JOBS="$WEEKLY_ONLY_JOBS_SKIPPED"
+run_case "weekly-only-jobs-skipped" ok "$GREEN" "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$AN_UNKNOWN_JOB_SKIPPED"
+run_case "an-unknown-job-skipped" ok "$GREEN" "$SUBJECT" 1 "nightly-depth (\${{ matrix.os }}) ended skipped" "$SHA" "$REF"
 JOBS="$A_BLOCKING_JOB_SKIPPED"
 run_case "a-blocking-job-skipped" ok "$GREEN" "$SUBJECT" 1 "aot publish (linux-x64) ended skipped" "$SHA" "$REF"
 JOBS="$ADVISORY_FAILED"
@@ -292,8 +302,8 @@ echo "  the widened copy accepts a green dispatch with no tag run, so taking onl
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 8 ] \
-  || die "$accepted cases were accepted, expected exactly 8 (the tag run green, ci and extra green at the tag, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
+[ "$accepted" -eq 9 ] \
+  || die "$accepted cases were accepted, expected exactly 9 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - each required workflow's own push run

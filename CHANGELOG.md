@@ -170,6 +170,10 @@ A `.env.keypaste` can now serve every stage. A stage-free reference, `kp://acme-
 
 On a Mac, quick unlock after a lock now works when no fingerprint can be read, such as with the lid closed on an external display: the button at the end of the password field says Unlock with your Mac password and macOS asks for the password you log in to the Mac with, where keypaste offered nothing but the master password. With a fingerprint to read it says Unlock with Touch ID as before, and Windows Hello is unchanged. The Mac's password in Touch ID's place has not yet been tried on a real Mac.
 
+## 1.0.1-rc.2
+
+Unadvertised candidate built from the source listed under 1.0.1, the same as 1.0.1-rc.1 but for the release gate. 1.0.1-rc.1's release refused its tag because the tag's ci run skips `cultures-full` and `scaled-tests`, which run on the weekly schedule only, and the gate counted a skipped job as a missing check; it now accepts those two skipped, as it does the other jobs a tag's run skips by design, and still refuses any other job a tag skips. Its files stay at their address and no page offers them.
+
 ## 1.0.1-rc.1
 
 Unadvertised candidate built from the source listed under 1.0.1. It exists to take that source through the release pipeline as it changed after 1.0.0, from the tag's own ci run, with the desktop packages built and signed in ci.yml and the DMG written without makehybrid, before 1.0.1 is tagged. Its files stay at their address and no page offers them.
