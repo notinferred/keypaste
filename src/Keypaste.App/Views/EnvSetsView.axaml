@@ -513,7 +513,7 @@
                   <StackPanel Spacing="6">
                     <Border Name="VariablesCard" Classes="group" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                       <ctl:GroupedRows>
-                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="160">
+                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="140">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>

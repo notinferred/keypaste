@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
@@ -14,13 +15,82 @@ using Xunit;
 namespace Keypaste.App.Tests.Rendering;
 
 /// <summary>How a control draws text: what a reference rendering has to match.</summary>
-internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0)
+/// <param name="Typeface">The face.</param>
+/// <param name="Size">The size.</param>
+/// <param name="LetterSpacing">The tracking.</param>
+/// <param name="Shades">How strongly a shown value's letters, digits and symbols stand off their ground, where they take colours of their own; null for one ink.</param>
+internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null)
 {
-    /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in.</summary>
-    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize);
+    /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
+    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell));
 
     internal static TextStyle Of(TextBlock block) =>
         new(new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, block.LetterSpacing);
+}
+
+/// <summary>
+/// A shown value's letters, digits and symbols as grey levels on white, each as far from white as its colour is from the ground it is drawn on,
+/// so a reference drawn in them has the frame's picture: correlation ignores one scale and offset, not a run that is fainter than the rest.
+/// </summary>
+internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
+{
+    /// <summary>The shades <paramref name="cell"/> draws a shown value in, or null where its digits and symbols take the letters' colour.</summary>
+    internal static RunShades? Of(RevealedValue cell)
+    {
+        if (cell.Foreground is not ISolidColorBrush letters || (cell.DigitBrush is null && cell.SymbolBrush is null) || Ground(cell) is not { } ground)
+        {
+            return null;
+        }
+
+        var contrasts = new[] { letters, cell.DigitBrush as ISolidColorBrush ?? letters, cell.SymbolBrush as ISolidColorBrush ?? letters }
+            .Select(brush => Math.Abs(Level(brush.Color) - Level(ground)))
+            .ToArray();
+        var strongest = contrasts.Max();
+
+        if (strongest <= 0)
+        {
+            return null;
+        }
+
+        IBrush Shade(double contrast)
+        {
+            var level = (byte)Math.Round(255 * (1 - (contrast / strongest)));
+            return new ImmutableSolidColorBrush(Color.FromRgb(level, level, level));
+        }
+
+        return new RunShades(Shade(contrasts[0]), Shade(contrasts[1]), Shade(contrasts[2]));
+    }
+
+    /// <summary>What the frame measures a colour as: the mean of its channels, as <see cref="DrawnFrame"/> reads a pixel.</summary>
+    private static double Level(Color color) => (color.R + color.G + color.B) / (3 * 255d);
+
+    /// <summary>The colour the cell is drawn on: its own face while it has one, else the nearest opaque ground under it.</summary>
+    private static Color? Ground(RevealedValue cell)
+    {
+        if (cell.RevealBackground is ISolidColorBrush { Color.A: 255 } face)
+        {
+            return face.Color;
+        }
+
+        foreach (var visual in cell.GetVisualAncestors())
+        {
+            var background = visual switch
+            {
+                Border border => border.Background,
+                Panel panel => panel.Background,
+                Avalonia.Controls.Presenters.ContentPresenter presenter => presenter.Background,
+                Avalonia.Controls.Primitives.TemplatedControl control => control.Background,
+                _ => null,
+            };
+
+            if (background is ISolidColorBrush { Color.A: 255, Opacity: 1 } solid)
+            {
+                return solid.Color;
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>
@@ -258,7 +328,13 @@ internal sealed class DrawnFrame
                 FlowDirection.LeftToRight,
                 style.Typeface,
                 style.Size,
-                Brushes.Black);
+                style.Shades?.Letters ?? Brushes.Black);
+
+            // A shown value's runs are coloured as the cell colours them; its dots never are.
+            if (style.Shades is { } shades && text.Any(character => character != '•'))
+            {
+                RevealedValue.Colour(layout, text, shades.Digits, shades.Symbols);
+            }
 
             var size = new PixelSize(
                 (int)Math.Ceiling((tracked?.WidthIncludingTrailingWhitespace ?? layout.WidthIncludingTrailingWhitespace) * scaling) + 2,
