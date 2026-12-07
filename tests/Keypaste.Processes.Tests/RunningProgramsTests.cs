@@ -184,9 +184,11 @@ public sealed partial class RunningProgramsTests
     /// <summary>The app's list as Activity reads it, one line per program.</summary>
     private static List<string> Listing(HeldApp app)
     {
+        // Counted before the command, since its answer can arrive before a count taken after it.
         var before = app.Driver.Output.Count;
+        var ends = app.Driver.Output.Count(line => line == "running-end");
         app.Send("running");
-        app.WaitFor("^running-end$", app.Driver.Output.Count(line => line == "running-end") + 1);
+        app.WaitFor("^running-end$", ends + 1);
         return [.. app.Driver.Output.Skip(before).TakeWhile(line => line != "running-end").Where(line => line.StartsWith("running pid=", StringComparison.Ordinal))];
     }
 

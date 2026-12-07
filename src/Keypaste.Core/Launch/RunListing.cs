@@ -58,7 +58,7 @@ public sealed class RunListing(Func<int, long, Task> tell, Func<int, long, Task>
             _job = NamedJob(process, RunningPrograms.JobName(process.Id, started));
         }
 
-        _told = Task.Run(() => Bounded(tell(process.Id, started)));
+        _told = Task.Run(() => Bounded(() => tell(process.Id, started)));
     }
 
     /// <inheritdoc/>
@@ -73,7 +73,7 @@ public sealed class RunListing(Func<int, long, Task> tell, Func<int, long, Task>
         Settled = Task.Run(async () =>
         {
             await told.ConfigureAwait(false);
-            await Bounded(untell(child.Pid, child.Started)).ConfigureAwait(false);
+            await Bounded(() => untell(child.Pid, child.Started)).ConfigureAwait(false);
         });
     }
 
@@ -88,15 +88,15 @@ public sealed class RunListing(Func<int, long, Task> tell, Func<int, long, Task>
         }
     }
 
-    private static async Task Bounded(Task telling)
+    private static async Task Bounded(Func<Task> telling)
     {
         try
         {
-            await telling.WaitAsync(_bound).ConfigureAwait(false);
+            await telling().WaitAsync(_bound).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception)
         {
-            // Not listed: the run goes on as if no app listed programs.
+            // Whatever telling the app threw, the run goes on as if no app listed programs: its outcome must not change.
         }
     }
 
