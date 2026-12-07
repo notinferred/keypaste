@@ -1243,6 +1243,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             RememberedVaults.Relocate(_home, missing, path);
             _remembered = RecentVaults.Load(KeypasteHome.RecentPath(_home));
             Project();
+
+            // Handed on before any scan, so an unlock faster than the scan still moves the tools; the shell finds which.
+            _toolsToMove = _tools is null ? null : (missing, System.IO.Path.GetFullPath(path));
         }
 
         if (Offer(path))
@@ -1282,7 +1285,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _toolsToMove = (from, to);
         var said = $"Once it opens, keypaste points {ShellViewModel.Listed([.. pinned.Select(tool => tool.DisplayName)])} at this new place.";
         Message = Message.Length > 0 ? $"{Message} {said}" : said;
     }
