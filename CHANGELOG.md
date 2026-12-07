@@ -170,6 +170,10 @@ A `.env.keypaste` can now serve every stage. A stage-free reference, `kp://acme-
 
 On a Mac, quick unlock after a lock now works when no fingerprint can be read, such as with the lid closed on an external display: the button at the end of the password field says Unlock with your Mac password and macOS asks for the password you log in to the Mac with, where keypaste offered nothing but the master password. With a fingerprint to read it says Unlock with Touch ID as before, and Windows Hello is unchanged. The Mac's password in Touch ID's place has not yet been tried on a real Mac.
 
+## 1.0.1-rc.1
+
+Unadvertised candidate built from the source listed under 1.0.1. It exists to take that source through the release pipeline as it changed after 1.0.0, from the tag's own ci run, with the desktop packages built and signed in ci.yml and the DMG written without makehybrid, before 1.0.1 is tagged. Its files stay at their address and no page offers them.
+
 ## 1.0.0
 
 A value you click to copy, in an item or an environment, now says Copied with a check where it was for about a second, as Apple's Passwords does, and nothing on the screen moves; with Reduce motion on, the change is instant, and the clipboard's toast with its countdown shows as before. A copied secret now clears after 15 seconds instead of 20, in the app and `keypaste get`.
