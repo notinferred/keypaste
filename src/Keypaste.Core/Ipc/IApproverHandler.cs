@@ -250,4 +250,15 @@ public interface IApproverHandler
     /// <summary>Tells the handler a connection has gone, so what it had can go with it.</summary>
     /// <param name="connectionId">The connection that ended.</param>
     void Disconnected(string connectionId);
+
+    /// <summary>
+    /// A reply this handler made that never reached its peer: the peer went before it could be written, or the write failed. What
+    /// a reply hands over can then be taken back, such as a share link made for a terminal that has gone.
+    /// </summary>
+    /// <param name="connectionId">The connection.</param>
+    /// <param name="request">The request's frame.</param>
+    /// <param name="reply">The reply's frame, zeroed by the caller once this returns.</param>
+    void Undelivered(string connectionId, ReadOnlySpan<byte> request, ReadOnlySpan<byte> reply)
+    {
+    }
 }
