@@ -468,6 +468,89 @@ public sealed class RoutedShareTests : IDisposable
         Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
     }
 
+    /// <summary>A connection attached to the owner as a terminal's is, for sending it edits and receipts by hand.</summary>
+    private async Task<(ApproverClient Client, string Session)> TerminalAsync()
+    {
+        var client = await ApproverClient.TryConnectAsync(_pipe, _ownerWait, CancellationToken.None)
+            ?? throw new InvalidOperationException("the owner's pipe did not answer");
+        var attached = await client.AttachAsync(new AttachRequest(_harness.VaultPath), CancellationToken.None);
+        return (client, attached!.Session!);
+    }
+
+    /// <summary>Has the app make a link for a terminal that says it sends a receipt, and returns the link's id, sending none.</summary>
+    private async Task<string> MadeAwaitingReceiptAsync(ApproverClient client, string session)
+    {
+        var edit = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null) { Receipt = true };
+        var reply = await client.EditAsync(new EditRequest(edit) { Vault = _harness.VaultPath, Session = session }, CancellationToken.None);
+        return Assert.Single(reply!.Done!.Names);
+    }
+
+    private ShareReceivedRequest Receipt(string id, string session) => new(id) { Vault = _harness.VaultPath, Session = session };
+
+    /// <summary>A receipt naming another link, or sent on another connection, is refused and leaves the waiting link to its own receipt.</summary>
+    [Fact]
+    public async Task A_receipt_for_another_link_or_from_another_connection_is_refused_and_leaves_the_wait()
+    {
+        var clock = new ManualClock();
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
+        using var claim = HoldAsApp();
+        var (terminal, session) = await TerminalAsync();
+        var (other, otherSession) = await TerminalAsync();
+        await using var holding = terminal;
+        await using var elsewhere = other;
+        var id = await MadeAwaitingReceiptAsync(terminal, session);
+
+        Assert.False((await other.ShareReceivedAsync(Receipt(id, otherSession), CancellationToken.None))!.Taken);
+        Assert.False((await terminal.ShareReceivedAsync(Receipt("not-" + id, session), CancellationToken.None))!.Taken);
+        Assert.Equal(1, owner.PendingReceipts);
+
+        Assert.True((await terminal.ShareReceivedAsync(Receipt(id, session), CancellationToken.None))!.Taken);
+        clock.Advance(SessionAuthority.ReceiptWait * 2);
+
+        Assert.Equal(0, owner.PendingReceipts);
+        Assert.True(_server.Shares.ContainsKey(id));
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
+    }
+
+    /// <summary>A lock between the Allow and the receipt doesn't refuse the receipt, so a link the terminal holds is never ended for it.</summary>
+    [Fact]
+    public async Task A_receipt_after_a_lock_is_taken_and_the_link_is_never_ended()
+    {
+        var clock = new ManualClock();
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
+        using var claim = HoldAsApp();
+        var (terminal, session) = await TerminalAsync();
+        await using var holding = terminal;
+        var id = await MadeAwaitingReceiptAsync(terminal, session);
+
+        owner.Lifetime.End();
+
+        Assert.True((await terminal.ShareReceivedAsync(Receipt(id, session), CancellationToken.None))!.Taken);
+        clock.Advance(SessionAuthority.ReceiptWait * 2);
+
+        Assert.True(_server.Shares.ContainsKey(id), "a link whose receipt came after a lock was ended");
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
+    }
+
+    /// <summary>A second link on a connection whose first was never confirmed ends the first as unreceived rather than forgetting it.</summary>
+    [Fact]
+    public async Task A_second_link_before_the_first_receipt_ends_the_first_as_unreceived()
+    {
+        var clock = new ManualClock();
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
+        using var claim = HoldAsApp();
+        var (terminal, session) = await TerminalAsync();
+        await using var holding = terminal;
+
+        var first = await MadeAwaitingReceiptAsync(terminal, session);
+        var second = await MadeAwaitingReceiptAsync(terminal, session);
+
+        Eventually.Holds(() => !_server.Shares.ContainsKey(first), _ownerWait, "the first link, never confirmed, still opens after a second was made");
+        Assert.True(_server.Shares.ContainsKey(second));
+        Assert.Equal(1, owner.PendingReceipts);
+        Assert.Contains(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+    }
+
     /// <summary>A terminal older than receipts asks for none, so its link counts as received once the reply is written and is never ended.</summary>
     [Fact]
     public async Task Share_from_a_terminal_older_than_receipts_is_never_ended()
