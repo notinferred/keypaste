@@ -30,15 +30,15 @@ public sealed partial class SessionAuthority
             || !ApproverProtocol.TryDecode(request, out EditRequest? asked)
             || asked.Edit is not CreateShare
             || !ApproverProtocol.TryDecode(reply, out EditReply? answered)
-            || answered.Done is not { Handover: not null, Names: [var id, ..] }
-            || Live() is not { } lifetime)
+            || answered.Done is not { Handover: not null, Names: [var id, ..] })
         {
             return;
         }
 
+        // Recorded whatever happens next: a lock or a shutdown during the delivery leaves the link open, which the line and the narration say.
         var client = AuditClient.Of($"keypaste {asked.Edit.Verb}", CoreInfo.Version, null);
         _recorder.Recorded(RequestRecords.Edit(client, asked.Edit, AuditDecision.Denied, AuditMethod.Undeliverable, asked.Session, VaultNamed(asked.Vault), created: false));
-        Ending = _editor.EndUndeliveredAsync(lifetime, shares, id);
+        Ending = _editor.EndUndeliveredAsync(Live(), shares, id);
     }
 
     /// <summary>The terminal edits this owner takes, by wire word: none without an editor, and no link made or ended without <see cref="Shares"/>.</summary>

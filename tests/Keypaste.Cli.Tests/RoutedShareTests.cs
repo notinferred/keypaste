@@ -471,6 +471,57 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Empty(Recorded());
     }
 
+    /// <summary>A reply that hands over no link, or answers anything but a link's making, takes nothing back and records nothing.</summary>
+    [Theory]
+    [InlineData("revoke")]
+    [InlineData("no link")]
+    public async Task An_undelivered_reply_that_hands_over_no_link_changes_nothing(string kind)
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var made = MadeThroughTheApp();
+        var lines = owner.AuditLines().Count;
+
+        TerminalEdit edit = kind == "revoke" ? new RevokeShare(made) : new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null);
+        var request = ApproverProtocol.Encode(new EditRequest(edit) { Vault = _harness.VaultPath, Session = "a session the terminal had" });
+        var reply = ApproverProtocol.Encode(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it")
+        {
+            Done = new EditDone(edit.Action, kind == "revoke" ? EditOutcome.ShareRevoked : EditOutcome.ShareCreated, "Work/github") { Names = [made] },
+            Recorded = true,
+        });
+
+        await owner.UndeliveredAsync(request, reply).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        Assert.True(_server.Shares.ContainsKey(made), "a link was ended for a reply that handed none over");
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
+        Assert.Equal(lines, owner.AuditLines().Count);
+    }
+
+    /// <summary>A lock during the delivery leaves the link open, and the undeliverable line still says what happened (#73).</summary>
+    [Fact]
+    public async Task An_undelivered_link_after_a_lock_is_recorded_and_left_open()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var made = MadeThroughTheApp();
+        owner.Lifetime.End();
+
+        var request = ApproverProtocol.Encode(new EditRequest(new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null)) { Vault = _harness.VaultPath, Session = "a session the terminal had" });
+        var reply = ApproverProtocol.Encode(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link was made")
+        {
+            Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github")
+            {
+                Names = [made],
+                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, DateTimeOffset.UtcNow.AddHours(1), null),
+            },
+            Recorded = true,
+        });
+
+        await owner.UndeliveredAsync(request, reply).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        Assert.True(_server.Shares.ContainsKey(made));
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+    }
+
     /// <summary>Makes a link through the app as a terminal would, and returns its id.</summary>
     private string MadeThroughTheApp()
     {
