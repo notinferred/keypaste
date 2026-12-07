@@ -201,6 +201,12 @@ internal static class OwnerEdit
             return CliApp.ExitInternalError;
         }
 
+        // Said at once, before anything is done with the link, so the app ends only a link no terminal holds.
+        if (request.Edit is CreateShare { Receipt: true } && reply.Done is { Handover: not null, Names: [var link, ..] })
+        {
+            await ReceivedAsync(client, request, link);
+        }
+
         if (reply.Done is { } done && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Unchanged))
         {
             var exit = said(done, context);
@@ -313,6 +319,13 @@ internal static class OwnerEdit
 
     internal static string ClosedUnanswered(string verb, string who) =>
         $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.";
+
+    /// <summary>Tells the app this terminal has the link it handed over; an app that does not answer in time ends the link itself.</summary>
+    private static async Task ReceivedAsync(ApproverClient client, EditRequest request, string link)
+    {
+        using var bound = new CancellationTokenSource(_attachBound);
+        await client.ShareReceivedAsync(new ShareReceivedRequest(link) { Vault = request.Vault, Session = request.Session }, bound.Token);
+    }
 
     private static int MoreInput(CliContext context, string verb)
     {

@@ -26,7 +26,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     private readonly ServedOwner _served;
 
     private UnlockedOwner(
-        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport, AttachmentStaging? staging)
+        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport, AttachmentStaging? staging, TimeProvider? receiptClock)
     {
         var releasesOn = clock ?? TimeProvider.System;
         _vault = ClaimedVault.Open(harness.VaultPath, master, null, hardwareKey);
@@ -63,6 +63,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                     Save = folderHome is null ? null : edit => Write(Lifetime, edit),
                     Home = folderHome,
                 },
+                clock: receiptClock,
                 editor: editor)
             {
                 Staging = staging ?? new AttachmentStaging(),
@@ -85,6 +86,9 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// <summary>How many connections hold parts of a terminal's file.</summary>
     internal int StagedFiles => _served.Authority.StagedFiles;
 
+    /// <summary>How many share links wait for their terminal's receipt.</summary>
+    internal int PendingReceipts => _served.Authority.PendingReceipts;
+
     /// <summary>Tells the owner a reply never reached its terminal, as its listener does, and completes once what that ends is ended.</summary>
     internal Task UndeliveredAsync(byte[] request, byte[] reply)
     {
@@ -100,7 +104,8 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// </remarks>
     /// <remarks>
     /// With <paramref name="shareTransport"/> it ends a terminal's share links on that share service, as the app does; with
-    /// <paramref name="staging"/> it holds a terminal's file where another owner holds its own, as the app's vaults do.
+    /// <paramref name="staging"/> it holds a terminal's file where another owner holds its own, as the app's vaults do; with
+    /// <paramref name="receiptClock"/> it times its wait for a share link's receipt, and anything else its own clock times, on that clock.
     /// </remarks>
     internal static UnlockedOwner Start(
         CliHarness harness,
@@ -112,8 +117,9 @@ internal sealed class UnlockedOwner : IAsyncDisposable
         TimeProvider? clock = null,
         string? folderHome = null,
         HttpMessageHandler? shareTransport = null,
-        AttachmentStaging? staging = null) =>
-        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport, staging);
+        AttachmentStaging? staging = null,
+        TimeProvider? receiptClock = null) =>
+        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport, staging, receiptClock);
 
     /// <summary>The command the run Terminal starts for a Run in the app sends: Terminal's fixed script around the person's command, the only one the owner issues a pass for.</summary>
     internal static string[] InTerminal(string command) => ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", command];

@@ -37,6 +37,8 @@
     <Compile Include="../Keypaste.Core.Tests/Kdbx31.cs" Link="Kdbx31.cs" />
     <!-- A folder the system cannot flush a rename into, for a save that says so. -->
     <Compile Include="../Keypaste.Core.Tests/UnflushableFolder.cs" Link="UnflushableFolder.cs" />
+    <!-- The core's hand-turned clock, whose timers fire when a test advances it, for an owner's wait timed without waiting. -->
+    <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
   </ItemGroup>
 
   <ItemGroup>

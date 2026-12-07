@@ -166,6 +166,28 @@ public sealed class ApproverProtocolTests
         Assert.Equal(AuditMethod.Failed, future.Refusal);
     }
 
+    /// <summary>A terminal's receipt for a share link survives the round trip, and a share edit carries whether its terminal sends one, an older terminal's none.</summary>
+    [Fact]
+    public void AShareReceiptAndItsRequestSurviveTheRoundTrip_AndAnOlderEditAsksForNone()
+    {
+        var receipt = new ShareReceivedRequest("AbCdEf123") { Vault = "/v.kdbx", Session = "session-one" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(receipt), out ShareReceivedRequest? decoded));
+        Assert.Equal(("AbCdEf123", "/v.kdbx", "session-one"), (decoded.Id, decoded.Vault, decoded.Session));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShareReceivedReply(true)), out ShareReceivedReply? taken));
+        Assert.True(taken.Taken);
+
+        var asking = new Editing.CreateShare("Work/github", "password", 3600, 1, Editing.ShareSeal.None, null, null) { Receipt = true };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new EditRequest(asking) { Vault = "/v.kdbx", Session = "s" }), out EditRequest? sent));
+        Assert.True(Assert.IsType<Editing.CreateShare>(sent.Edit).Receipt);
+
+        var older = asking with { Receipt = false };
+        var olderFrame = ApproverProtocol.Encode(new EditRequest(older) { Vault = "/v.kdbx", Session = "s" });
+        Assert.True(ApproverProtocol.TryDecode(olderFrame, out EditRequest? old));
+        Assert.False(Assert.IsType<Editing.CreateShare>(old.Edit).Receipt);
+        Assert.DoesNotContain("receipt", Encoding.UTF8.GetString(olderFrame), StringComparison.Ordinal);
+    }
+
     /// <summary>An attachment lists the edits its owner takes, so a terminal asks rather than infers from a version; an older owner's lists none.</summary>
     [Fact]
     public void AnAttachmentCarriesTheEditsItsOwnerTakes_AndAnOlderOnesReadsAsNone()

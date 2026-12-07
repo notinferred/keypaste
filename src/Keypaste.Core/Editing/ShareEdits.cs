@@ -90,6 +90,12 @@ public sealed record CreateShare(string Item, string Field, int TtlSeconds, int 
     /// <summary>How long the link works.</summary>
     public TimeSpan Ttl => TimeSpan.FromSeconds(TtlSeconds);
 
+    /// <summary>
+    /// Whether the terminal sends a receipt once it has the link, so the owner ends a link no receipt follows; false from a terminal
+    /// older than receipts, whose link counts as received once its reply is written.
+    /// </summary>
+    public bool Receipt { get; init; }
+
     /// <inheritdoc/>
     public override EditAction Action => EditAction.CreateShare;
 
