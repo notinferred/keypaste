@@ -176,6 +176,7 @@
                          Sink="{Binding}"
                          AllowsPaste="True"
                          MaskedLength="{Binding PasswordLength}"
+                         RevealSource="{Binding Revealed}"
                          FontFamily="{DynamicResource KpMono}"
                          Classes="size-14"
                          AutomationProperties.Name="{x:Static res:Strings.PasswordForThisFile}" />

@@ -272,6 +272,11 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
     /// <summary>How many characters of the file's password have been typed, which is all a screen may know.</summary>
     internal int PasswordLength => Disposed ? 0 : _password.Length;
 
+    /// <summary>What the password's eye shows: what was typed, read only while shown.</summary>
+    internal TypedReveal Revealed => _revealed ??= new(this, nameof(PasswordLength), () => Disposed ? null : _password);
+
+    private TypedReveal? _revealed;
+
     /// <summary>The file's keyfile, prefilled from one found beside it.</summary>
     internal string? KeyfilePath
     {

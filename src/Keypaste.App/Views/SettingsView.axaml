@@ -588,6 +588,7 @@
               <ctl:MaskedInput x:Name="CurrentPassword"
                                AllowsPaste="True"
                                MaskedLength="{Binding CurrentMaskedLength}"
+                               RevealSource="{Binding CurrentRevealed}"
                                AutomationProperties.Name="{x:Static res:Strings.CurrentMasterPassword}"
                                IsEnabled="{Binding IsEditing}" />
             </StackPanel>
@@ -621,6 +622,7 @@
                 <ctl:MaskedInput x:Name="AccessNewPassword"
                                  AllowsPaste="True"
                                  MaskedLength="{Binding NewMaskedLength}"
+                                 RevealSource="{Binding NewRevealed}"
                                  AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
               </StackPanel>
               <StackPanel Spacing="6">
@@ -628,6 +630,7 @@
                 <ctl:MaskedInput x:Name="AccessConfirmPassword"
                                  AllowsPaste="True"
                                  MaskedLength="{Binding ConfirmMaskedLength}"
+                                 RevealSource="{Binding ConfirmRevealed}"
                                  AutomationProperties.Name="{x:Static res:Strings.ConfirmNewMasterPassword}" />
               </StackPanel>
             </StackPanel>

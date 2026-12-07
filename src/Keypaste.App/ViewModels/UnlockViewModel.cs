@@ -561,6 +561,19 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>How many characters have been typed. The control renders this many dots.</summary>
     internal int MaskedLength => _master.Length;
 
+    /// <summary>What the master password's eye shows: what was typed, read only while shown.</summary>
+    internal TypedReveal MasterRevealed => _masterRevealed ??= new(this, nameof(MaskedLength), () => _master);
+
+    /// <summary>What the new master password's eye shows.</summary>
+    internal TypedReveal NewRevealed => _newRevealed ??= new(this, nameof(NewMaskedLength), () => _new);
+
+    /// <summary>What the confirmation's eye shows.</summary>
+    internal TypedReveal ConfirmRevealed => _confirmRevealed ??= new(this, nameof(ConfirmMaskedLength), () => _confirm);
+
+    private TypedReveal? _masterRevealed;
+    private TypedReveal? _newRevealed;
+    private TypedReveal? _confirmRevealed;
+
     /// <summary>One calm sentence, or nothing: a note, or with <see cref="IsError"/> what was refused.</summary>
     internal string Message
     {

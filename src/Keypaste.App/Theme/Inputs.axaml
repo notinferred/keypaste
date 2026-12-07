@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.App.Controls">
+        xmlns:ctl="using:Keypaste.App.Controls"
+        xmlns:res="using:Keypaste.App.Resources">
 
   <!--
     Fields and choices. A field, a masked field and a pop-up button are 32px tall on the surface with the control edge
@@ -15,7 +16,19 @@
                            Lists.axaml, after the generic ListBoxItem rules they must override
   -->
 
+  <Styles.Resources>
+    <!-- Every text field's menu, as text edits everywhere: Cut, Copy, Paste and Select all, each off while it cannot act (DESIGN Interaction 25). -->
+    <MenuFlyout x:Key="KpTextMenu">
+      <MenuItem Header="{x:Static res:Strings.Cut}" Command="{Binding $parent[TextBox].Cut}" IsEnabled="{Binding $parent[TextBox].CanCut}" InputGesture="{x:Static TextBox.CutGesture}" />
+      <MenuItem Header="{x:Static res:Strings.Copy}" Command="{Binding $parent[TextBox].Copy}" IsEnabled="{Binding $parent[TextBox].CanCopy}" InputGesture="{x:Static TextBox.CopyGesture}" />
+      <MenuItem Header="{x:Static res:Strings.Paste}" Command="{Binding $parent[TextBox].Paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" InputGesture="{x:Static TextBox.PasteGesture}" />
+      <Separator />
+      <MenuItem Header="{x:Static res:Strings.SelectAll}" Command="{Binding $parent[TextBox].SelectAll}" />
+    </MenuFlyout>
+  </Styles.Resources>
+
   <Style Selector="TextBox">
+    <Setter Property="ContextFlyout" Value="{StaticResource KpTextMenu}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalContentAlignment" Value="Center" />

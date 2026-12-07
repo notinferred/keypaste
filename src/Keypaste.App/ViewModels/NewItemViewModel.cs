@@ -258,6 +258,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         _typeChosen = isProtected;
         Name = presetName;
         Secret = new SecretField(clipboard);
+        Revealed = new SecretFieldReveal(Secret);
         RemoveCommand = new RelayCommand(() => _remove(this));
     }
 
@@ -276,8 +277,19 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>A named field's type, which its type menu chooses; a template's own field keeps its template's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice))]
+    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice), nameof(TakesCell), nameof(TypeMenu))]
     internal partial FieldType Type { get; private set; }
+
+    /// <summary>Whether its value is typed in the row's input cell, as text or a secret; a date, a checkbox and a built value draw their own.</summary>
+    internal bool TakesCell => TakesSecret || TakesText;
+
+    /// <summary>The field's menu's types, the one it has marked; only a field the person named offers them.</summary>
+    internal IReadOnlyList<FieldTypeMenuItem> TypeMenu => [.. FieldTypeChoice.All.Select(choice => new FieldTypeMenuItem(choice, choice.Type == Type, ChooseTypeCommand))];
+
+    /// <summary>Sets the field's type from its menu.</summary>
+    internal RelayCommand<FieldTypeChoice> ChooseTypeCommand => _chooseType ??= new RelayCommand<FieldTypeChoice>(choice => TypeChoice = choice!, _ => !IsPreset);
+
+    private RelayCommand<FieldTypeChoice>? _chooseType;
 
     /// <summary>The type menu's choice.</summary>
     internal FieldTypeChoice TypeChoice
@@ -367,6 +379,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     internal partial string Preview { get; set; } = string.Empty;
 
     internal SecretField Secret { get; }
+
+    /// <summary>What its eye shows: what was typed.</summary>
+    internal SecretFieldReveal Revealed { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNameProblem))]
