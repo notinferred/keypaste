@@ -34,7 +34,7 @@ A release carries one field, or a linked set of up to four that you allowed whol
 
 ### Values stay out of the chat
 
-A value the agent lacks you type in keypaste, never in the conversation, and it goes into one command (Use once) or your vault without the agent seeing it, while a key the agent hands over is shown to you masked before you save it and marked as supplied by that agent.
+A value the agent lacks you type in keypaste, never in the conversation, and it goes into one command (Use once) or your vault, and keypaste never gives it to the agent, while a key the agent hands over is shown to you masked before you save it and marked as supplied by that agent.
 
 New in 1.0.1.
 

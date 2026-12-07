@@ -1,7 +1,9 @@
 # keypaste documentation
 
+keypaste is one place for all your access: logins, API keys and project values in a KeePass file you own, on your computer, with no account. The app fills logins in your browser, hands a project's values to the commands you run, shares an item through a link, and answers the AI agents you connect.
+
 - [Help](help/README.md): using the keypaste app, one task per page, from installing it to sharing and backups.
-- [Developers](developers/README.md): connecting AI tools, a project's variables, CI, and the reference for the `keypaste` command.
+- [Developers](developers/README.md): a project's variables, CI, connecting AI tools, and the reference for the `keypaste` command.
 
 Both are also published at [keypaste.com/help](https://keypaste.com/help/) and [keypaste.com/developers](https://keypaste.com/developers/).
 
