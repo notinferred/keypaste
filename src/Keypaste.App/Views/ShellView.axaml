@@ -826,6 +826,11 @@
       <views:ExportImportView DataContext="{Binding ExportImport}" />
     </Border>
 
+    <!-- The tour, modal over the whole window: after a vault is first created or opened on this computer, and from Help › Take the tour. Under the YubiKey's touch and every dialog after it, which a save or the person raises over it. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasTour}">
+      <views:TourView DataContext="{Binding Tour}" />
+    </Border>
+
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}" Padding="24">
       <Border Name="TouchDialog" Classes="dialog" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
@@ -913,11 +918,6 @@
           </StackPanel>
         </StackPanel>
       </Border>
-    </Border>
-
-    <!-- The tour, modal over the whole window: after a vault is first created or opened on this computer, and from Help › Take the tour. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasTour}">
-      <views:TourView DataContext="{Binding Tour}" />
     </Border>
 
     <!-- Toasts, at the window's foot over the content and just above the notices there, so no first row or table head is covered (F.130). The clipboard countdown is one; Toasts says anything else. -->

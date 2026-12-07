@@ -6,9 +6,14 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.App.Navigation;
 using Keypaste.App.Resources;
+using Keypaste.App.Session;
+using Keypaste.App.Tests.Clipboard;
 using Keypaste.App.Tests.Rendering;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
+using Keypaste.Core;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.App.Tests.Views;
@@ -83,6 +88,90 @@ public sealed class TourViewTests
         shell.Tap(shell.Named<Button>("CancelFolder"));
 
         Assert.True(shell.Shell.HasTour, "the tour did not follow once the dialog closed");
+        Assert.Equal("TourNext", Focused(shell)?.Name);
+    });
+
+    [Fact]
+    public Task An_agents_prompt_keeps_the_window_and_the_tour_shows_and_counts_as_seen_only_once_it_ends() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45));
+        using var authority = new AppAuthority(session, approverOverride: null, () => channel);
+        using var shell = new ShellViewModel(session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock);
+        using var withdraw = new CancellationTokenSource();
+        var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);
+        Assert.True(authority.IsAsking, "the agent's request is not up, so this test proves nothing");
+        var seen = 0;
+
+        shell.ShowTour(() => seen++);
+        clock.Advance(TimeSpan.FromSeconds(3));
+        RenderedShell.Drain();
+
+        Assert.False(shell.HasTour, "the tour covered an agent's prompt");
+        Assert.Equal(0, seen);
+
+        await withdraw.CancelAsync();
+        await answer;
+        RenderedShell.Drain();
+        Assert.False(authority.IsAsking);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        RenderedShell.Drain();
+
+        Assert.True(shell.HasTour, "the tour did not show once the prompt ended");
+        Assert.Equal(1, seen);
+    });
+
+    [Fact]
+    public Task New_item_keeps_the_window_and_the_tour_follows_once_it_closes() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        using var shell = new ShellViewModel(session, fixture.Home, null, clipboard: new FakeClipboard(), clock: clock)
+        {
+            Current = Destinations.Of(DestinationKind.Entries),
+        };
+        var items = shell.EntriesInView!;
+        items.BeginAddCommand.Execute(null);
+        Assert.True(shell.HasSheet, "New item did not open, so this test proves nothing");
+
+        shell.ShowTour();
+        clock.Advance(TimeSpan.FromSeconds(3));
+        RenderedShell.Drain();
+        Assert.False(shell.HasTour, "the tour covered New item");
+
+        items.CancelAddCommand.Execute(null);
+        Assert.False(shell.HasSheet);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        RenderedShell.Drain();
+
+        Assert.True(shell.HasTour, "the tour did not follow once New item closed");
+    });
+
+    [Fact]
+    public Task The_search_shortcut_does_nothing_while_the_tour_is_up() => HeadlessSession.On(() =>
+    {
+        using var shell = Touring("keypaste-tour-search-");
+
+        shell.Commands.StartSearch(handsBack: true);
+        RenderedShell.Drain();
+
+        Assert.True(shell.Shell.HasTour);
+        Assert.False(shell.Shell.SearchBar.IsDropdownOpen, "the search opened under the tour");
         Assert.Equal("TourNext", Focused(shell)?.Name);
     });
 
