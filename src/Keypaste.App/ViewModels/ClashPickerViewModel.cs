@@ -43,8 +43,9 @@ internal sealed partial class ClashOptionRow : ObservableObject
 /// use. Each item is a radio row with what tells it apart and its value masked; picking keeps the choice and lets the run go on.
 /// </summary>
 /// <remarks>
-/// Only the person picks (THREATS.md T-13). It opens with the item changed most recently chosen, as screen 10A draws it, and with nothing
-/// focused, so a habitual Return answers nothing: Use takes the person's click, or Return once they focus it (T-79).
+/// Only the person picks (THREATS.md T-13). It opens with the value the person entered most recently chosen, as screen 10A draws it,
+/// never one an agent supplied, and with nothing focused, so a habitual Return answers nothing: Use takes the person's click, or Return
+/// once they focus it (T-79).
 /// </remarks>
 internal sealed partial class ClashPickerViewModel : PromptViewModel
 {
@@ -58,7 +59,7 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
         _prompt = prompt;
         Options = [.. prompt.Options.Select((option, index) => new ClashOptionRow(index, option))];
         PickCommand = new RelayCommand<ClashOptionRow>(row => Picked = row, _ => !IsAnswered);
-        Picked = ClashPrompt.ChangedMostRecently(prompt.Options) is { } latest ? Options[latest] : null;
+        Picked = prompt.Preselected is { } chosen && chosen >= 0 && chosen < Options.Count ? Options[chosen] : null;
     }
 
     /// <summary>The items, in the order the prompt gives them.</summary>
@@ -67,7 +68,7 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     /// <summary>Picks one row.</summary>
     internal RelayCommand<ClashOptionRow> PickCommand { get; }
 
-    /// <summary>The row picked: the item changed most recently until the person picks another.</summary>
+    /// <summary>The row picked: the one the prompt chose to start, if any, until the person picks another.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PrimaryLabel))]
     internal partial ClashOptionRow? Picked { get; set; }
