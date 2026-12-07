@@ -15,7 +15,7 @@ namespace Keypaste.App.Tests.Controls;
 
 /// <summary>
 /// A field's value copies by its copy icon, by Tab and a key as by a pointer, through the existing clipboard path; the icon
-/// confirms for about a second, the icons show on hover and keyboard focus, and nothing they say names the value. A click on
+/// confirms for about a second, the icons are faint at rest and full on hover and keyboard focus, and nothing they say names the value. A click on
 /// the value itself copies nothing: it selects, as in any text view.
 /// </summary>
 [Trait("Level", "UI")]
@@ -31,7 +31,9 @@ public sealed class CopyableValueTests
         return shell.Named<CopyableValue>(name);
     }
 
-    private static Control Icons(CopyableValue value) => value.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "RowIcons");
+    private const double _faint = 0.35;
+
+    private static Control Icons(CopyableValue value) => value.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Slot");
 
     [Fact]
     public Task The_copy_icon_copies_the_secret_through_the_clearing_clipboard_and_turns_to_a_check() => HeadlessSession.On(() =>
@@ -112,17 +114,18 @@ public sealed class CopyableValueTests
     });
 
     [Fact]
-    public Task The_icons_show_only_while_the_row_is_pointed_at_or_holds_the_keyboard() => HeadlessSession.On(() =>
+    public Task The_icons_are_faint_at_rest_and_full_while_the_row_is_pointed_at() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-copy-hover-");
         var value = Open(shell, new ManualClock(), "CopyPasswordValue");
 
-        Assert.Equal(0, Icons(value).Opacity);
+        Assert.Equal(_faint, Icons(value).Opacity, 2);
+        Assert.True(Icons(value).IsEffectivelyVisible && value.CopyButton.IsHitTestVisible, "the icons at rest are not there to press");
         shell.Hover(value.FindAncestorOfType<FieldRow>()!);
         Assert.Equal(1, Icons(value).Opacity);
 
         WindowInput.Leave(shell.Window);
-        Assert.Equal(0, Icons(value).Opacity);
+        Assert.Equal(_faint, Icons(value).Opacity, 2);
     });
 
     [Fact]
@@ -180,11 +183,11 @@ public sealed class CopyableValueTests
     });
 
     [Fact]
-    public Task Every_values_right_edge_lines_up_at_rest_and_the_icons_shift_nothing() => HeadlessSession.On(() =>
+    public Task Every_value_starts_at_one_place_at_rest_and_the_icons_shift_nothing() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-copy-edges-");
         Open(shell, new ManualClock(), "CopyPasswordValue");
-        double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), shell.Window)!.Value.X;
+        double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
         var values = new Dictionary<string, Control>
         {
             ["plain with icons"] = shell.Named<Control>("UsernameText"),
@@ -193,14 +196,14 @@ public sealed class CopyableValueTests
             ["plain without icons"] = shell.Named<Control>("ModifiedText"),
         };
 
-        var atRest = values.ToDictionary(pair => pair.Key, pair => Right(pair.Value));
+        var atRest = values.ToDictionary(pair => pair.Key, pair => Left(pair.Value));
         var edge = atRest["plain without icons"];
-        Assert.All(atRest, pair => Assert.True(Math.Abs(pair.Value - edge) <= 0.5, $"{pair.Key} ends at {pair.Value}, not at the rows' edge {edge}"));
+        Assert.All(atRest, pair => Assert.True(Math.Abs(pair.Value - edge) <= 0.5, $"{pair.Key} starts at {pair.Value}, not where every value starts, {edge}"));
 
         var password = shell.Named<CopyableValue>("CopyPasswordValue");
         shell.Hover(password);
         shell.Frame();
         Assert.Equal(1, Icons(password).Opacity);
-        Assert.All(values, pair => Assert.True(Math.Abs(Right(pair.Value) - atRest[pair.Key]) <= 0.5, $"{pair.Key} moved when the icons appeared"));
+        Assert.All(values, pair => Assert.True(Math.Abs(Left(pair.Value) - atRest[pair.Key]) <= 0.5, $"{pair.Key} moved when the icons appeared"));
     });
 }

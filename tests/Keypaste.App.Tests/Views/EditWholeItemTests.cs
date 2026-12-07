@@ -74,8 +74,8 @@ public sealed class EditWholeItemTests
         added.Text = "DEPLOY_KEY";
         RenderedShell.Drain();
         TypeInto(shell, FieldValue(shell, "DEPLOY_KEY"), "deploy-secret");
-        PressButton(shell, RowControl<Button>(shell, "Region", "EditedFieldRemove"));
-        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Text);
+        ChooseInRowMenu(shell, "Region", "EditedFieldRemove");
+        ChooseType(shell, "API_TOKEN", FieldType.Text);
         RenderedShell.Drain();
         WindowInput.Click(shell.Window, shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First());
         WindowInput.Type(shell.Window, "work");
@@ -207,7 +207,8 @@ public sealed class EditWholeItemTests
         PressEdit(shell);
         var token = FieldValue(shell, "API_TOKEN");
         Assert.Equal(0, token.MaskedLength);
-        Assert.Equal("Unchanged", token.PlaceholderText);
+        Assert.Null(token.PlaceholderText);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), token.Display);
         TypeInto(shell, token, "typed-secret");
         Assert.Equal("typed-secret".Length, token.MaskedLength);
 
@@ -355,7 +356,7 @@ public sealed class EditWholeItemTests
         RenderedShell.Drain();
         Assert.True(RowControl<TextBox>(shell, "Zone", "EditedFieldText").IsEffectivelyVisible, "a field named Zone did not start as text");
 
-        RowControl<ComboBox>(shell, "Zone", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Url);
+        ChooseType(shell, "Zone", FieldType.Url);
         FieldName(shell, "Zone").Text = "Console key";
         RenderedShell.Drain();
         Assert.Equal(FieldType.Url, entries.Detail!.EditedFields.Single(row => row.Name == "Console key").Type);
@@ -387,13 +388,13 @@ public sealed class EditWholeItemTests
         var note = RowControl<TextBlock>(shell, "API_TOKEN", "LosesProtection");
         Assert.False(note.IsEffectivelyVisible, "the note shows before the type changed");
 
-        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Text);
+        ChooseType(shell, "API_TOKEN", FieldType.Text);
         RenderedShell.Drain();
 
         Assert.True(note.IsEffectivelyVisible, "a protected field made plain says nothing before Save");
         Assert.Equal(Resources.Strings.FieldNoLongerProtected, note.Text);
 
-        RowControl<ComboBox>(shell, "API_TOKEN", "EditedFieldType").SelectedItem = FieldTypeChoice.Of(FieldType.Hidden);
+        ChooseType(shell, "API_TOKEN", FieldType.Hidden);
         RenderedShell.Drain();
         Assert.False(note.IsEffectivelyVisible, "the note stays once the field is hidden again");
     });
@@ -407,9 +408,9 @@ public sealed class EditWholeItemTests
         Assert.Equal(["API_TOKEN", "Region"], entries.Detail!.ListedFields.Select(row => row.Name));
 
         PressEdit(shell);
-        PressButton(shell, RowControl<Button>(shell, "API_TOKEN", "EditedFieldDown"));
+        ChooseInRowMenu(shell, "API_TOKEN", "EditedFieldDown");
         Assert.Equal(["Region", "API_TOKEN"], entries.Detail!.EditedFields.Select(row => row.Name));
-        Assert.True(RowControl<Button>(shell, "API_TOKEN", "EditedFieldDown").IsFocused || RowControl<Button>(shell, "API_TOKEN", "EditedFieldUp").IsFocused, "the keyboard did not follow the moved row");
+        Assert.True(RowControl<Button>(shell, "API_TOKEN", "EditedFieldMenu").IsFocused, "the keyboard did not follow the moved row");
         PressButton(shell, "SaveEdit");
 
         Assert.False(entries.Detail!.IsEditing, $"the pane stayed in edit after Save: {entries.Error}");
@@ -439,6 +440,26 @@ public sealed class EditWholeItemTests
     {
         WindowInput.Reveal(shell.Window, button);
         shell.Tap(button);
+    }
+
+    /// <summary>Chooses <paramref name="item"/> in the ⋯ menu in the slot of <paramref name="field"/>'s row.</summary>
+    private static void ChooseInRowMenu(RenderedShell shell, string field, string item)
+    {
+        var (menu, _) = Menus.Open(RowControl<Button>(shell, field, "EditedFieldMenu"));
+        Menus.Choose(menu, Menus.Item(menu, item));
+        RenderedShell.Drain();
+    }
+
+    /// <summary>Gives <paramref name="field"/> a type from its ⋯ menu's Type.</summary>
+    private static void ChooseType(RenderedShell shell, string field, FieldType type)
+    {
+        var (menu, _) = Menus.Open(RowControl<Button>(shell, field, "EditedFieldMenu"));
+        var types = Menus.Item(menu, "EditedFieldType");
+        var row = Assert.IsType<EditedFieldRow>(types.DataContext);
+        Assert.Contains(row.TypeMenu, choice => choice.Choice.Type == type);
+        row.ChooseTypeCommand.Execute(FieldTypeChoice.Of(type));
+        menu.Hide();
+        RenderedShell.Drain();
     }
 
     private static void PressEdit(RenderedShell shell)

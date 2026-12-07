@@ -50,13 +50,13 @@ public sealed class HistoryRevealAutomationTests
     {
         using var screen = new HistoryScreen();
 
-        Assert.Equal(new string('•', _superseded.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
 
         screen.Show();
         Assert.Equal(_superseded, screen.Cell.Rendered);
 
         screen.Hide();
-        Assert.Equal(new string('•', _superseded.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
         Assert.Empty(screen.History.RevealedWhen);
     });
 

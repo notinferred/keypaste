@@ -34,7 +34,7 @@ public sealed class RevealButtonTests
 
         WindowInput.Press(screen.Window, screen.Button);
         WindowInput.Release(screen.Window, screen.Button);
-        Assert.Equal(new string('•', _value.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
         Assert.False(screen.Cell.IsRevealed);
     });
 

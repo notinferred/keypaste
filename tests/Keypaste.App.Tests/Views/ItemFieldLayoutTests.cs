@@ -16,9 +16,9 @@ using Xunit;
 namespace Keypaste.App.Tests.Views;
 
 /// <summary>
-/// An item's field reads as Passwords' does: its label, then its value flush with the row's end and nothing between, and
-/// Tab meets the values in reading order; a right-to-left window mirrors all of it, and Edit's rows put each input after
-/// the same label column with its quiet controls after it.
+/// An item's field reads label, value, icons (DESIGN Information 4): its label in a fixed column, its value starting at one place after it, and its icons
+/// in a slot at the row's end that never lies over the value; Tab meets the values in reading order; a right-to-left window mirrors all of it, and Edit's
+/// rows put each input in the value's cell with its quiet controls in the same slot.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemFieldLayoutTests
@@ -60,9 +60,12 @@ public sealed class ItemFieldLayoutTests
 
     private static CopyableValue ValueOf(FieldRow row) => row.GetVisualDescendants().OfType<CopyableValue>().Single();
 
-    /// <summary>The room a value is drawn in: its content, short of its icons.</summary>
+    /// <summary>The cell a value is drawn in, short of its icons' slot.</summary>
     private static Rect RoomOf(RenderedShell shell, FieldRow row) =>
-        At(shell, ValueOf(row).GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Value"));
+        At(shell, ValueOf(row).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Cell"));
+
+    private static Rect SlotOf(RenderedShell shell, FieldRow row) =>
+        At(shell, ValueOf(row).GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "Slot"));
 
     /// <summary>
     /// Where the value is drawn: a plain value's text, or the ink of a masked one, whose cell keeps the room's whole width so a reveal moves nothing.
@@ -99,66 +102,38 @@ public sealed class ItemFieldLayoutTests
 
     [Theory]
     [MemberData(nameof(Fields))]
-    public Task A_fields_label_comes_first_then_its_value_at_the_rows_end_and_nothing_between(string field) => HeadlessSession.On(() =>
+    public Task A_fields_label_comes_first_then_its_value_from_one_place_and_its_icons_at_the_rows_end(string field) => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
         var row = RowOf(shell, field);
         Assert.Empty(ActionsOf(row));
         var label = At(shell, LabelOf(row));
-        var value = At(shell, ValueOf(row));
-        var end = At(shell, ColumnsOf(row)).Right;
+        var cell = RoomOf(shell, row);
+        var slot = SlotOf(shell, row);
 
-        var after = label.Right;
-
-        foreach (var action in ActionsOf(row).Select(action => At(shell, action)).OrderBy(action => action.Left))
-        {
-            Assert.True(after <= action.Left + 0.5, $"{field}'s action at {action} starts before what comes ahead of it, which ends at {after}");
-            after = action.Right;
-        }
-
-        Assert.True(after <= value.Left + 0.5, $"{field}'s value at {value} starts before its label and actions end at {after}");
-        Assert.Equal(end, value.Right, 0.5);
+        Assert.True(label.Right <= cell.Left + 0.5, $"{field}'s value at {cell} starts before its label ends at {label.Right}");
+        Assert.True(cell.Right <= slot.Left + 0.5, $"{field}'s icons at {slot} lie over its value at {cell}");
+        Assert.Equal(At(shell, ColumnsOf(row)).Right, slot.Right, 0.5);
+        Assert.Equal(RoomOf(shell, RowOf(shell, "Username")).Left, cell.Left, 0.5);
         var drawn = DrawnOf(shell, row);
-        Assert.True(Math.Abs(RoomOf(shell, row).Right - drawn.Right) <= 4, $"{field}'s value is drawn at {drawn}, not at the end of its room {RoomOf(shell, row)}");
+        Assert.True(drawn.Left - cell.Left is >= 0 and <= 12, $"{field}'s value is drawn at {drawn}, not at its cell's start {cell}");
     });
 
+    /// <summary>Notes start where every value starts, and their wrapped lines start level.</summary>
     [Fact]
-    public Task A_short_value_is_drawn_at_the_rows_end_not_by_its_label() => HeadlessSession.On(() =>
+    public Task Notes_start_where_every_value_starts_with_their_wrapped_lines_level() => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
-        var row = RowOf(shell, "Username");
-        var value = DrawnOf(shell, row);
-
-        Assert.True(value.Left > At(shell, LabelOf(row)).Right + 100, $"the username at {value} sits by its label, not at the row's end");
-        Assert.Equal(RoomOf(shell, row).Right, value.Right, 0.5);
-    });
-
-    /// <summary>Notes keep to the row's end, where the values' icons end, but their wrapped lines start level, since prose aligned to the right reads badly.</summary>
-    [Fact]
-    public Task Notes_keep_to_the_rows_end_with_their_wrapped_lines_starting_level() => HeadlessSession.On(() =>
-    {
-        var (shell, entries) = OnGithub();
-        using var _ = shell;
         var notes = shell.Named<SelectableTextBlock>("NotesText");
         var row = notes.FindAncestorOfType<FieldRow>()!;
-        var valuesEnd = At(shell, ValueOf(RowOf(shell, "Username"))).Right;
-        Assert.Equal(valuesEnd, At(shell, notes).Right, 0.5);
+        Assert.Equal(At(shell, shell.Named<SelectableTextBlock>("UsernameText")).Left, At(shell, notes).Left, 0.5);
         Assert.True(At(shell, LabelOf(row)).Right <= At(shell, notes).Left, "the notes run into their label");
 
         var lines = notes.TextLayout.TextLines;
         Assert.True(lines.Count > 2, $"the notes take {lines.Count} lines, too few to show how a wrapped line aligns");
         Assert.All(lines, line => Assert.Equal(0, line.Start, 0.5));
-
-        // A note of one line sits at the row's end, as a short value does.
-        entries.Selected = entries.Rows.Single(entry => entry.Title == "wifi");
-        RenderedShell.Drain();
-        notes = shell.Named<SelectableTextBlock>("NotesText");
-        row = notes.FindAncestorOfType<FieldRow>()!;
-        var note = At(shell, notes);
-        Assert.Equal(valuesEnd, note.Right, 0.5);
-        Assert.True(note.Left > At(shell, LabelOf(row)).Right + 50, $"the one-line note at {note} sits by its label, not at the row's end");
     });
 
     [Theory]
@@ -173,19 +148,12 @@ public sealed class ItemFieldLayoutTests
         var row = RowOf(shell, field);
 
         var label = At(shell, LabelOf(row));
-        var value = At(shell, ValueOf(row));
-        var before = label.Left;
+        var cell = RoomOf(shell, row);
+        var slot = SlotOf(shell, row);
 
-        foreach (var action in ActionsOf(row).Select(action => At(shell, action)).OrderByDescending(action => action.Right))
-        {
-            Assert.True(action.Right <= before + 0.5, $"{field}'s action at {action} runs past what comes ahead of it, which starts at {before}");
-            before = action.Left;
-        }
-
-        Assert.True(value.Right <= before + 0.5, $"{field}'s value at {value} runs into its label and actions, which start at {before}");
-        Assert.Equal(At(shell, ColumnsOf(row)).Left, value.Left, 0.5);
-        var drawn = DrawnOf(shell, row);
-        Assert.True(Math.Abs(RoomOf(shell, row).Left - drawn.Left) <= 4, $"{field}'s value is drawn at {drawn}, not at the end of its room {RoomOf(shell, row)}");
+        Assert.True(cell.Right <= label.Left + 0.5, $"{field}'s value at {cell} runs into its label at {label}");
+        Assert.True(slot.Right <= cell.Left + 0.5, $"{field}'s icons at {slot} lie over its value at {cell}");
+        Assert.Equal(At(shell, ColumnsOf(row)).Left, slot.Left, 0.5);
     });
 
     /// <summary>Tab meets the values in reading order, and each copy icon's name says which field it copies.</summary>
@@ -205,7 +173,7 @@ public sealed class ItemFieldLayoutTests
     });
 
     [Fact]
-    public Task Edit_puts_each_inputs_quiet_controls_after_it_at_the_rows_end() => HeadlessSession.On(() =>
+    public Task Edit_puts_each_inputs_quiet_controls_after_it_in_the_rows_slot() => HeadlessSession.On(() =>
     {
         var (shell, entries) = OnGithub();
         using var _ = shell;
@@ -218,20 +186,18 @@ public sealed class ItemFieldLayoutTests
             Assert.True(TabsFrom(shell, input, action), $"Tab from {AutomationProperties.GetName(input)} does not reach {AutomationProperties.GetName(action)}");
         }
 
-        After(shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<Button>("ReplacementPasswordGenerate"));
+        After(shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<RevealButton>("ReplacementPasswordReveal"));
+        Assert.True(At(shell, shell.Named<RevealButton>("ReplacementPasswordReveal")).Right <= At(shell, shell.Named<Button>("ReplacementPasswordGenerate")).Left);
 
         var token = shell.Window.GetVisualDescendants().OfType<Control>()
             .First(row => row.Name == "EditedField" && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => token.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
-        After(In("EditedFieldName"), In("EditedFieldType"));
 
-        // A custom field's value has the row's width under its name and type, and Tab reaches it after the type.
-        Assert.True(At(shell, In("EditedFieldName")).Bottom <= At(shell, In("EditedFieldValue")).Top, "the value is not under the field's name");
-        Assert.True(TabsFrom(shell, In("EditedFieldType"), In("EditedFieldValue")), "Tab from the type does not reach the value");
-        After(In("EditedFieldValue"), In("EditedFieldGenerate"));
-        Assert.True(At(shell, In("EditedFieldGenerate")).Right <= At(shell, In("EditedFieldUp")).Left);
-        Assert.True(At(shell, In("EditedFieldUp")).Right <= At(shell, In("EditedFieldDown")).Left);
-        Assert.True(At(shell, In("EditedFieldDown")).Right <= At(shell, In("EditedFieldRemove")).Left);
+        // A custom field's name is typed where its label reads and its value in the value's cell beside it.
+        Assert.True(At(shell, In("EditedFieldName")).Right <= At(shell, In("EditedFieldValue")).Left, "the value is not after the field's name");
+        Assert.True(TabsFrom(shell, In("EditedFieldName"), In("EditedFieldValue")), "Tab from the name does not reach the value");
+        After(In("EditedFieldValue"), In("EditedFieldReveal"));
+        Assert.True(At(shell, In("EditedFieldReveal")).Right <= At(shell, In("EditedFieldMenu")).Left);
     });
 
     public static TheoryData<bool, int, double> EditSizes => new()
