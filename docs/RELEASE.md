@@ -26,7 +26,7 @@ keypaste.com's product labels map onto these states:
 
 ## Published releases
 
-The public release is 1.0.0, the desktop app and the CLI and MCP bridge, at `https://dl.keypaste.com/v1.0.0/`, published on 2026-12-01. Later source changes are under Unreleased in CHANGELOG.
+The public release is 1.0.0, the desktop app and the CLI and MCP bridge, at `https://dl.keypaste.com/v1.0.0/`, published on 2026-12-01. Later source changes are under 1.0.1 in CHANGELOG, which is not yet published.
 
 | Release | Implemented | Packaged | Published | Installation-verified |
 |---|---|---|---|---|
