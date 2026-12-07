@@ -4,6 +4,8 @@ Published versions are available at `https://dl.keypaste.com/v<version>/` with c
 
 ## Unreleased
 
+Security: an agent can no longer get KeePass 2's HOTP seed. 1.0.0 treated `HmacOtp-Secret`, its `-Hex`, `-Base32` and `-Base64` forms and `HmacOtp-Counter` as ordinary custom fields, so `request_credential` released them, without asking under a custom fields Allow, and listing and search named them. They are now refused before anything is read, as TOTP seeds always were, and no longer listed, found, shared or referenced. If an agent may have read one, reset that HOTP token at its issuer.
+
 [What keypaste sends](docs/network.md) lists every request the app, the command line, the MCP bridge and the browser extension can make, what starts each, what it sends and what stops it. The desktop app's update check stays on by default, and Settings › General turns it off; it sends dl.keypaste.com the running version, and your IP address as any request does, when the app opens and once a day. With it and crash reports off, keypaste sends nothing unless you ask, which a test now checks on every platform for the app, the command line and the MCP bridge. keypaste now refuses a vault or key file path that is a web address or a `data:` URI, which KeePassLib would otherwise read and write over the network; the paths the app and the commands take were already files.
 
 While the keypaste app has the vault open, `keypaste access` and `keypaste import` are still refused, since each would send a password across to the app, and now say where the app does the same: Settings › This vault › Vault access › Change… for the master password or key file, and File › Import… for an import.
