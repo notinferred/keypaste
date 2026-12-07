@@ -106,6 +106,22 @@ public sealed class ClashRuleTests : IDisposable
     }
 
     [Fact]
+    public async Task The_picker_never_starts_on_a_value_an_agent_supplied_even_when_it_is_the_newest()
+    {
+        // T-79: an agent's planted value is usually the newest change, so recency alone would choose it.
+        _vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(DateTime.Now)));
+        _vault.Save();
+        _clock.Advance(DateTimeOffset.UtcNow - _clock.GetUtcNow() + TimeSpan.FromMinutes(1));
+
+        await RunAsync();
+
+        var shown = Assert.Single(_channel.ClashPrompts);
+        var planted = shown.Options.ToList().FindIndex(option => option.Title == "Payments");
+        Assert.True(shown.Options[planted].AgentSupplied, "the planted value carries no agent origin");
+        Assert.Equal(1 - planted, shown.Preselected);
+    }
+
+    [Fact]
     public async Task A_terminal_run_waits_on_the_pick_too_and_the_next_one_uses_it()
     {
         _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title != "Payments"));

@@ -13,8 +13,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// The clash picker in the app's own window (DESIGN screen 10A): the question names the variable, project and stage; each item a radio
-/// row with what tells it apart and its value masked; the item changed most recently is chosen to start, as 10A draws it, and with
-/// nothing focused Use waits for a click, Return pressing it only when it is focused.
+/// row with what tells it apart and its value masked; the value the person entered most recently is chosen to start, as 10A draws it,
+/// never one an agent supplied, and with nothing focused Use waits for a click, Return pressing it only when it is focused.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ClashPickerTests
@@ -23,10 +23,14 @@ public sealed class ClashPickerTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static readonly DateTimeOffset _now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
+
     internal static ClashPrompt AgentPrompt(bool suppliedFirst = false)
     {
+        // The planted value is the newest change, as an agent's save usually is (T-79).
         ClashOption mine = new("Stripe (test)", "Personal › Dev", "item changed 3 Dec 2026", string.Empty, new RevealableValue("sk_test_mine"), new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero));
-        ClashOption supplied = new("Payments", "Personal › Work", "item changed 1 Dec 2026", SuppliedValuePrompt.OriginOf("claude-code"), new RevealableValue("sk_test_planted"), new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+        ClashOption supplied = new("Payments", "Personal › Work", "item changed 5 Dec 2026", SuppliedValuePrompt.OriginOf("claude-code"), new RevealableValue("sk_test_planted"), new DateTimeOffset(2026, 12, 5, 10, 0, 0, TimeSpan.Zero));
+        ClashOption[] options = suppliedFirst ? [supplied, mine] : [mine, supplied];
 
         return ClashPrompt.For(
             ValueRequester.Agent,
@@ -34,9 +38,24 @@ public sealed class ClashPickerTests
             "myapp",
             "dev",
             "STRIPE_KEY",
-            suppliedFirst ? [supplied, mine] : [mine, supplied],
+            options,
             "Running npm run seed for the local database.",
-            "npm run seed");
+            "npm run seed") with
+        {
+            Preselected = ClashPrompt.ChosenToStart(options, _now),
+        };
+    }
+
+    [Fact]
+    public void The_value_chosen_to_start_is_never_one_an_agent_supplied_nor_one_dated_after_now()
+    {
+        ClashOption Option(string title, int day, bool supplied) =>
+            new(title, "Personal", string.Empty, supplied ? SuppliedValuePrompt.OriginOf("claude-code") : string.Empty, new RevealableValue(title), new DateTimeOffset(2026, 12, day, 10, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(1, ClashPrompt.ChosenToStart([Option("planted", 5, supplied: true), Option("mine", 3, supplied: false)], _now));
+        Assert.Null(ClashPrompt.ChosenToStart([Option("planted", 5, supplied: true), Option("also planted", 4, supplied: true)], _now));
+        Assert.Equal(1, ClashPrompt.ChosenToStart([Option("from the future", 9, supplied: false), Option("mine", 3, supplied: false)], _now));
+        Assert.Equal(0, ClashPrompt.ChosenToStart([Option("newer", 4, supplied: false), Option("older", 2, supplied: false)], _now));
     }
 
     internal static ClashPrompt RunPrompt() =>
@@ -93,11 +112,11 @@ public sealed class ClashPickerTests
         });
 
     [Fact]
-    public Task Items_that_do_not_say_when_they_changed_start_with_none_chosen_and_Use_off() =>
+    public Task A_picker_with_none_chosen_to_start_keeps_Use_off() =>
         HeadlessSession.On(async () =>
         {
             var (channel, shown) = Channel();
-            var undated = AgentPrompt() with { Options = [.. AgentPrompt().Options.Select(option => option with { ChangedAt = null })] };
+            var undated = AgentPrompt() with { Preselected = null };
 
             var asking = channel.AskAsync(undated, Token).AsTask();
             await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
