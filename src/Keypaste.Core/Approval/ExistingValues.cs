@@ -3,13 +3,17 @@ using Keypaste.Core.Browser;
 namespace Keypaste.Core.Approval;
 
 /// <summary>A value the vault holds under another name that a request for a missing value may mean, as the person's prompt suggests it.</summary>
+/// <param name="Item">The item's UUID as hex, which Use this releases it by, so a rename or a second item of that name never redirects it.</param>
 /// <param name="Path">The item's path.</param>
 /// <param name="Field">The field: <c>password</c>, or a custom field's name.</param>
 /// <param name="Title">The item's title, sanitized.</param>
 /// <param name="Place">Its groups, sanitized.</param>
 /// <param name="Login">For a login the request names by its site, that site's host, or the login's title when it has no website, sanitized; empty otherwise.</param>
-public sealed record ValueSuggestion(string Path, string Field, string Title, string Place, string Login)
+public sealed record ValueSuggestion(string Item, string Path, string Field, string Title, string Place, string Login)
 {
+    /// <summary>What the field records of its origin, as a release's prompt says it, such as <c>supplied by claude-code; a model has seen it</c>; empty for none.</summary>
+    public string Mark { get; init; } = string.Empty;
+
     /// <summary>Whether it is a login's password that the request names by its site.</summary>
     public bool IsLogin => Login.Length > 0;
 
@@ -19,15 +23,17 @@ public sealed record ValueSuggestion(string Path, string Field, string Title, st
 
 /// <summary>
 /// Finds the values the vault holds under other names that a request for a missing value likely means, for the person's prompt only:
-/// GITHUB_TOKEN finds the field <c>token</c> of an item titled GitHub, and a login whose site the request names comes first.
+/// GITHUB_TOKEN finds the field <c>token</c> of an item titled GitHub, and a login whose site the variable names comes first.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A site is named by a word of the variable, such as GITHUB in GITHUB_TOKEN, or by a word or host in the agent's words; it matches an
+/// A site is named by a word of the variable, such as GITHUB in GITHUB_TOKEN, never by the agent's words, which would let it choose what
+/// the person is shown first; it matches an
 /// item whose website's host, the label before its public suffix, or a word of its title is that word. A field matches when it has
 /// the variable's exact name, or a word of the variable, such as <c>token</c>, on an item that matches the site. A login's password
 /// matches when the first word of its title or its website names the site, which also warns that an agent may have named a variable
-/// after a real login to collect its password (OWASP's agentic top ten, ASI09).
+/// after a real login to collect its password (OWASP's agentic top ten, ASI09). Only a field an agent may ever be given is offered: never
+/// a TOTP seed, which a release turns into the current code, nor a passkey's (<see cref="IsOffered"/>).
 /// </para>
 /// <para>
 /// What is found is shown only to the person, never to the requester, and the work done is the same whether anything matches: every
@@ -53,18 +59,16 @@ public static class ExistingValues
     /// <summary>The values the vault holds that the request likely means, a login its words name first, at most <see cref="MaximumShown"/>.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="variable">The variable or field asked for.</param>
-    /// <param name="reason">The agent's words, or empty for a run or the hook.</param>
     /// <param name="mayOffer">Whether an item's field may be offered to this requester: what it may see, never a blocked category or a protected stage's item.</param>
     /// <returns>The suggestions, in the order the prompt lists them.</returns>
-    public static IReadOnlyList<ValueSuggestion> Matching(Vault vault, string variable, string reason, Func<EntryName, string, bool> mayOffer)
+    public static IReadOnlyList<ValueSuggestion> Matching(Vault vault, string variable, Func<EntryName, string, bool> mayOffer)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(variable);
-        ArgumentNullException.ThrowIfNull(reason);
         ArgumentNullException.ThrowIfNull(mayOffer);
 
         var variableWords = Words(variable).ToHashSet(StringComparer.Ordinal);
-        var named = variableWords.Concat(Words(reason)).Where(IsSiteWord).ToHashSet(StringComparer.Ordinal);
+        var named = variableWords.Where(IsSiteWord).ToHashSet(StringComparer.Ordinal);
         var kinds = variableWords.Where(word => !IsSiteWord(word)).ToHashSet(StringComparer.Ordinal);
         List<(int Rank, int Order, ValueSuggestion Suggestion)> found = [];
         var order = 0;
@@ -73,7 +77,7 @@ public static class ExistingValues
         {
             order++;
 
-            if (ReservedGroups.IsReserved(entry.GroupPath))
+            if (ReservedGroups.IsReserved(entry.GroupPath) || entry.Uuid is not { } item)
             {
                 continue;
             }
@@ -99,14 +103,18 @@ public static class ExistingValues
 
             void Offer(int rank, string field, string login)
             {
-                if (mayOffer(name, field))
+                if (IsOffered(field) && mayOffer(name, field))
                 {
                     found.Add((rank, order, new ValueSuggestion(
+                        item,
                         Editing.TerminalEdit.PathOf(name),
                         field,
                         EntryNameSanitizer.Sanitize(entry.Title).Text,
                         PlaceOf(name),
-                        login.Length > 0 ? EntryNameSanitizer.Sanitize(login).Text : string.Empty)));
+                        login.Length > 0 ? EntryNameSanitizer.Sanitize(login).Text : string.Empty)
+                    {
+                        Mark = MarkOf(vault, name, field),
+                    }));
                 }
             }
 
@@ -129,6 +137,80 @@ public static class ExistingValues
         }
 
         return [.. found.OrderBy(match => match.Rank).ThenBy(match => match.Order).Select(match => match.Suggestion).Take(MaximumShown)];
+    }
+
+    /// <summary>
+    /// Whether a field may be offered at all: one an agent may name, never a TOTP seed nor a passkey's field, which no release hands over as
+    /// stored, and never the request word <c>totp</c> or an attachment.
+    /// </summary>
+    /// <param name="field">The field's name.</param>
+    /// <returns>True for the password or a custom field an agent may be given.</returns>
+    public static bool IsOffered(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        // KeePass's HOTP seeds (HmacOtp-Secret and its encodings) are seeds too, though no TOTP reader takes them.
+        return CredentialFields.IsRequestable(field)
+            && !field.StartsWith("HmacOtp-", StringComparison.Ordinal)
+            && !Agents.FieldCategories.IsPasskey(field)
+            && !string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal)
+            && !string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Reads a suggestion the person chose in a terminal with no app, as a release reads a field: by the item's ID, only a field that may be
+    /// offered, never a protected stage's item, from the saved file, with placeholders filled.
+    /// </summary>
+    /// <param name="source">The vault opened here, as a release reads it.</param>
+    /// <param name="chosen">The suggestion.</param>
+    /// <param name="refusal">Why nothing was read, or empty.</param>
+    /// <returns>The value, for the caller to dispose, or null.</returns>
+    public static ReleasedField? Read(ICredentialSource source, ValueSuggestion chosen, out string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(chosen);
+
+        if (!IsOffered(chosen.Field))
+        {
+            refusal = "that field is never given to a command";
+            return null;
+        }
+
+        if (source.ItemNamed(chosen.Item) is not { } name)
+        {
+            refusal = "the item is no longer in the vault, or no longer one item";
+            return null;
+        }
+
+        if (source.RequiresLiveApproval(name))
+        {
+            refusal = "the item is now in a protected stage, which is asked about only in its own prompt";
+            return null;
+        }
+
+        if (!source.TryRead(name, chosen.Field, out var value, out var failure, out _))
+        {
+            refusal = $"its field could not be read: {failure}";
+            return null;
+        }
+
+        refusal = string.Empty;
+        return value;
+    }
+
+    /// <summary>The origin the field records, as the row shows it: typed for an agent, or supplied by one; empty for none.</summary>
+    private static string MarkOf(Vault vault, EntryName name, string field)
+    {
+        try
+        {
+            return vault.SuppliedBy(name, field) is { } supplied ? SuppliedValuePrompt.OriginOf(EntryNameSanitizer.Sanitize(supplied.Agent.Length > 0 ? supplied.Agent : supplied.Client).Text)
+                : vault.TypedFor(name, field) is { } typed ? $"you typed this for {EntryNameSanitizer.Sanitize(typed.Client).Text} on {typed.On.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+                : string.Empty;
+        }
+        catch (VaultException)
+        {
+            return string.Empty;
+        }
     }
 
     private static bool IsSiteWord(string word) => word.Length >= _shortestSiteWord && !_generic.Contains(word);

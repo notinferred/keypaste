@@ -40,7 +40,7 @@ internal sealed record ValueSuggestionRow(int Index, string Title, string Place,
 /// Nothing is typed for them, and the agent never receives what they type. It opens with nothing focused and nothing but Deny works until
 /// the card is armed; Return answers only once a control has focus, and can only use once, and a save or a link is a deliberate click away from that habit (DESIGN Interaction 8).
 /// Values the vault holds under other names that the request likely means are listed with Use this, an allow like Use once, which
-/// releases that value as Allow once would and keeps a copy for the stage while its box is ticked.
+/// releases that value once as Allow once would; nothing is copied, so the next ask shows the suggestion again.
 /// </remarks>
 internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposable
 {
@@ -82,8 +82,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
             index,
             $"{suggestion.Title} › {suggestion.FieldShown}",
             suggestion.Place,
-            suggestion.IsLogin ? $"Your login for {suggestion.Login}" : string.Empty))];
-        KeepsCopy = OffersCopy;
+            string.Join(" · ", new[] { LoginNote(suggestion), suggestion.Mark }.Where(note => note.Length > 0))))];
 
         SaveRows = [.. prompt.SaveTargets.Select((target, index) => new ValueTargetRow(
             index,
@@ -145,20 +144,17 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
 
     internal bool HasSuggestions => SuggestionRows.Count > 0;
 
-    /// <summary>Whether Use this can keep a copy as the stage's variable: for a project's variable the stage may save.</summary>
-    internal bool OffersCopy => !_prompt.ForField && _prompt.SaveTargets.Count > 0;
-
-    /// <summary>Whether Use this also keeps a copy as the stage's variable; ticked to start where it is offered.</summary>
-    [ObservableProperty]
-    internal partial bool KeepsCopy { get; set; }
-
-    /// <summary>The copy box's words.</summary>
-    internal string KeepCopyLabel => $"Keep a copy as {Variable} for {_prompt.Project} · {_prompt.Stage}";
+    /// <summary>What Use this on a login gives away, said plainly, since an agent can name a variable after a real login to collect its password.</summary>
+    private string LoginNote(ValueSuggestion suggestion) => !suggestion.IsLogin ? string.Empty : _prompt.Requester switch
+    {
+        ValueRequester.Agent => $"Your login for {suggestion.Login}: Use this gives {Agent} its password",
+        _ => $"Your login for {suggestion.Login}: Use this puts its password into this command",
+    };
 
     /// <summary>What Use this does, under the suggestions.</summary>
     internal string SuggestionsLine => _prompt.Requester switch
     {
-        ValueRequester.Agent => $"Use this gives {Agent} that value, as Allow once would.",
+        ValueRequester.Agent => $"Use this gives {Agent} that value once, as Allow once would; nothing is copied.",
         ValueRequester.Hook => "Use this loads that value into this terminal.",
         _ => "Use this puts that value into this command.",
     };
