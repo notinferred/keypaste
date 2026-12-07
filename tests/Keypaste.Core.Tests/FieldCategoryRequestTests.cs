@@ -18,6 +18,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     private const string _agent = "claude-code";
     private const string _password = "SENTINEL-CATEGORY-PASSWORD";
     private const string _token = "SENTINEL-CATEGORY-TOKEN";
+    private const string _hotpSeed = "SENTINEL-HOTP-SEED";
     private const string _region = "eu-west-1";
     private const string _notes = "SENTINEL-CATEGORY-NOTES";
     private const string _database = "postgres://SENTINEL-CATEGORY-DB@db/app";
@@ -46,6 +47,11 @@ public sealed class FieldCategoryRequestTests : IDisposable
                 new FieldWrite("API_TOKEN", _token),
                 new FieldWrite("REGION_NAME", _region, Protect: false),
                 new FieldWrite("TimeOtp-Secret", "12345678901234567890"),
+                new FieldWrite("HmacOtp-Secret", _hotpSeed),
+                new FieldWrite("HmacOtp-Secret-Hex", _hotpSeed),
+                new FieldWrite("HmacOtp-Secret-Base32", _hotpSeed),
+                new FieldWrite("HmacOtp-Secret-Base64", _hotpSeed),
+                new FieldWrite("HmacOtp-Counter", "7", Protect: false),
                 new FieldWrite("Recovery codes", _codes),
                 new FieldWrite("api key", _token, Protect: false),
             ]));
@@ -207,6 +213,45 @@ public sealed class FieldCategoryRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>
+    /// KeePass 2's HOTP seed is a seed too, refused unasked under every rule; 1.0.0 released it as an ordinary custom field under a custom
+    /// fields Allow (THREATS.md T-8).
+    /// </summary>
+    [Theory]
+    [InlineData("HmacOtp-Secret")]
+    [InlineData("HmacOtp-Secret-Hex")]
+    [InlineData("HmacOtp-Secret-Base32")]
+    [InlineData("HmacOtp-Secret-Base64")]
+    [InlineData("HmacOtp-Counter")]
+    public async Task A_HOTP_seed_field_is_refused_unasked_under_every_rule(string field)
+    {
+        _rules.Rules = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
+
+        var reply = await RequestAsync("work/github", field);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(0, _channel.Asked);
+        Assert.DoesNotContain(_hotpSeed, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A listing and a search name an item's custom fields, never its HOTP seed fields.</summary>
+    [Fact]
+    public async Task A_HOTP_seed_field_is_never_listed_or_found()
+    {
+        var connection = $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
+
+        var names = await _authority.ListAsync(new NamesRequest(["**"]) { Vault = VaultPath, Session = attached.Session! }, connection, Token);
+        var found = await _authority.FindAsync(new FindRequest(["**"], "github", null, null, null) { Vault = VaultPath, Session = attached.Session! }, connection, Token);
+
+        var listed = Assert.Single(names.Names, entry => entry.Name == _github);
+        Assert.Contains("api key", listed.Fields);
+        Assert.DoesNotContain(listed.Fields, field => field.StartsWith("HmacOtp-", StringComparison.Ordinal));
+        var searched = Assert.Single(found.Found, result => result.Entry.Listing.Name == _github);
+        Assert.Contains("api key", searched.Entry.Listing.Fields);
+        Assert.DoesNotContain(searched.Entry.Listing.Fields, field => field.StartsWith("HmacOtp-", StringComparison.Ordinal));
     }
 
     /// <summary>An item's username reaches agents unasked until Settings hides it, and the switch hides nothing else.</summary>

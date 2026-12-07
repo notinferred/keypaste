@@ -57,7 +57,7 @@ public static class CredentialFields
     /// <summary>Whether an agent may name this as a custom field: any name an item can hold, whatever its shape, decided then by its category.</summary>
     /// <param name="field">The field name exactly as it arrived.</param>
     /// <returns>
-    /// <see langword="false"/> for a standard field's name in any case, a field a TOTP seed is read from, the request words
+    /// <see langword="false"/> for a standard field's name in any case, a one-time-password seed field (<see cref="TotpSpec.IsSeedField"/>), the request words
     /// <see cref="Totp"/> and <see cref="Attachment"/>, and a name empty, over <see cref="MaximumFieldLength"/> or holding a control character.
     /// </returns>
     public static bool IsAgentCustom(string field)
@@ -67,7 +67,7 @@ public static class CredentialFields
         return field.Length is > 0 and <= MaximumFieldLength
             && !field.Any(char.IsControl)
             && !FieldNameRules.IsStandard(field)
-            && !TotpSpec.IsSourceField(field)
+            && !TotpSpec.IsSeedField(field)
             && !string.Equals(field, Totp, StringComparison.Ordinal)
             && !string.Equals(field, Attachment, StringComparison.Ordinal);
     }
@@ -84,11 +84,11 @@ public static class CredentialFields
 
     /// <summary>Whether a field name is a custom field keypaste releases.</summary>
     /// <param name="field">The field name.</param>
-    /// <returns><see langword="true"/> when it is env-named, no standard name in any case and no field a TOTP seed is read from.</returns>
+    /// <returns><see langword="true"/> when it is env-named, no standard name in any case and no one-time-password seed field.</returns>
     public static bool IsCustom(string field)
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        return EnvConvention.IsEnvNamedField(field) && !FieldNameRules.IsStandard(field) && !TotpSpec.IsSourceField(field);
+        return EnvConvention.IsEnvNamedField(field) && !FieldNameRules.IsStandard(field) && !TotpSpec.IsSeedField(field);
     }
 }
