@@ -9,7 +9,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// <summary>
 /// An item follows its kind after Save as the New form does: its template's fields among its own rows in the template's order,
 /// a known plain field in the clear and every other masked, and Edit offering only the rows its kind uses, a plain value
-/// written out and a protected one "Unchanged".
+/// written out and a protected one kept behind its mask, with no placeholder.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ItemKindTests : IDisposable
@@ -233,7 +233,8 @@ public sealed class ItemKindTests : IDisposable
         Assert.True(rows["Cardholder name"].TakesText);
         Assert.Equal("M Okafor", rows["Cardholder name"].Text);
         Assert.True(rows["Number"].TakesSecret);
-        Assert.Equal(Resources.Strings.Unchanged, rows["Number"].ValuePlaceholder);
+        Assert.Null(rows["Number"].ValuePlaceholder);
+        Assert.True(rows["Number"].KeepsMask);
         Assert.Equal(string.Empty, rows["Number"].Text);
         Assert.False(rows["Number"].Value.HasValue);
         Assert.True(rows["Region"].TakesSecret);

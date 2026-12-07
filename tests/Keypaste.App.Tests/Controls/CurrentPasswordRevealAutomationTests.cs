@@ -37,7 +37,7 @@ public sealed class CurrentPasswordRevealAutomationTests
     public Task Space_on_the_eye_shows_it_and_a_second_hides_it() => HeadlessSession.On(() =>
     {
         using var screen = new EntryScreen();
-        var dots = new string('•', _current.Length);
+        var dots = new string('•', RevealedValue.MaskDots);
 
         Assert.Equal(dots, screen.Cell.Rendered);
 
@@ -86,7 +86,7 @@ public sealed class CurrentPasswordRevealAutomationTests
         WindowInput.Deactivate(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);
-        Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
     });
 
     /// <summary>The copy icon copies through the clipboard that clears itself and never shows the value.</summary>
@@ -101,7 +101,7 @@ public sealed class CurrentPasswordRevealAutomationTests
         WindowInput.Leave(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);
-        Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
         Assert.Equal(_current, screen.Clipboard.Content);
         Assert.True(screen.Clipboard.ContentWasSetAsASecret);
         Assert.True(screen.Countdown.IsCounting);
@@ -137,7 +137,7 @@ public sealed class CurrentPasswordRevealAutomationTests
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "gitlab");
         Drain();
 
-        Assert.Equal(new string('•', _neighbour.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
         AutomationSurface.AssertNothingExposes(screen.Window, _current);
     });
 
@@ -187,7 +187,7 @@ public sealed class CurrentPasswordRevealAutomationTests
         screen.Click();
 
         Assert.False(screen.Cell.IsRevealed);
-        Assert.Equal(new string('•', _current.Length), screen.Cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), screen.Cell.Rendered);
     });
 
     /// <summary>

@@ -26,7 +26,7 @@ public sealed class DrawnFrameTests
     public Task A_shown_value_is_in_the_frame_and_absent_before_and_after() => HeadlessSession.On(() =>
     {
         using var cell = new ShownCell(_first);
-        var dots = new string('•', _first.Length);
+        var dots = new string('•', RevealedValue.MaskDots);
 
         var atRest = cell.Frame();
         Report("at rest", atRest, cell, _first, dots);

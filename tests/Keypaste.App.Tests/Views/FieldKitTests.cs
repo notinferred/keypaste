@@ -1,0 +1,213 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.App.Controls;
+using Keypaste.App.Navigation;
+using Keypaste.App.Tests.Rendering;
+using Keypaste.App.ViewModels;
+using Keypaste.Core;
+using Xunit;
+
+namespace Keypaste.App.Tests.Views;
+
+/// <summary>
+/// Every field is one kit that never moves (DESIGN Information 4, Interaction 9, 18 and 19): a value starts at one x after its label and its row
+/// keeps its height whether it is at rest, pointed at, revealed, just copied or being edited, since the icons have a slot of their own at the row's
+/// end, a shown value starts where its mask did, and an edited value is typed in the cell it is read in.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class FieldKitTests
+{
+    private static readonly RawInputModifiers _command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    private const string _long = "Kp-9f3!a_long-secret-that-runs-on-past-the-cell-x7Q#2m-and-further-still";
+
+    private static (RenderedShell Shell, EntriesViewModel Entries) OnGithub(string? password = null)
+    {
+        var shell = new RenderedShell(
+            "keypaste-field-kit-",
+            seed: password is null ? null : vault => vault.UpdateEntry(new VaultEntry { Title = "github", Username = "me", Password = password, Url = "https://github.com/login" }));
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        return (shell, entries);
+    }
+
+    private static Rect At(RenderedShell shell, Visual control)
+    {
+        var origin = control.TranslatePoint(default, shell.Window)!.Value;
+        return new Rect(origin, control.Bounds.Size);
+    }
+
+    private static FieldRow RowOf(RenderedShell shell, string label) =>
+        shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.Label == label && row.IsEffectivelyVisible);
+
+    private static Border CellOf(FieldRow row) =>
+        row.GetVisualDescendants().OfType<Border>().First(border => border.Name == "Cell" && border.IsEffectivelyVisible);
+
+    /// <summary>Where the row's value starts and how tall the row is.</summary>
+    private static (double Left, double Height) Measure(RenderedShell shell, string label)
+    {
+        RenderedShell.Drain();
+        var row = RowOf(shell, label);
+        return (At(shell, CellOf(row)).Left, row.Bounds.Height);
+    }
+
+    private static void Settle(RenderedShell shell)
+    {
+        RenderedShell.Drain();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+        RenderedShell.Drain();
+    }
+
+    public static TheoryData<string> Fields => new() { "Password", "API_TOKEN", "Username" };
+
+    [Theory]
+    [MemberData(nameof(Fields))]
+    public Task A_value_starts_at_one_place_and_its_row_keeps_its_height_at_rest_hovered_revealed_copied_and_edited(string label) => HeadlessSession.On(() =>
+    {
+        var (shell, entries) = OnGithub(_long);
+        using var _ = shell;
+        var rest = Measure(shell, label);
+        Settle(shell);
+
+        var row = RowOf(shell, label);
+        shell.Hover(row);
+        Settle(shell);
+        Assert.Equal(rest, Measure(shell, label));
+
+        var value = row.GetVisualDescendants().OfType<CopyableValue>().Single();
+
+        if (value.Masked)
+        {
+            shell.Tap(value.RevealToggle);
+            Settle(shell);
+            Assert.True(row.GetVisualDescendants().OfType<RevealedValue>().Single().IsRevealed, $"{label}'s eye showed nothing");
+            Assert.Equal(rest, Measure(shell, label));
+        }
+
+        shell.Tap(value.CopyButton);
+        Settle(shell);
+        Assert.True(value.ShowsCheck, $"{label}'s copy icon did not turn into a check");
+        Assert.Equal(rest, Measure(shell, label));
+
+        entries.Detail!.EditCommand.Press();
+        Settle(shell);
+        var edited = label == "API_TOKEN"
+            ? shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(candidate => candidate.IsEffectivelyVisible && candidate.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
+            : RowOf(shell, label);
+        Assert.Equal(rest.Left, At(shell, CellOf(edited)).Left, 0.5);
+        Assert.Equal(rest.Height, edited.Bounds.Height, 0.5);
+    });
+
+    [Fact]
+    public Task A_revealed_value_starts_where_its_mask_did_and_a_long_one_is_cut_on_one_line() => HeadlessSession.On(() =>
+    {
+        var (shell, _) = OnGithub(_long);
+        using var _ = shell;
+        var cell = shell.Named<RevealedValue>("CurrentPassword");
+        var before = At(shell, cell);
+        shell.Tap(RowOf(shell, "Password").GetVisualDescendants().OfType<CopyableValue>().Single().RevealToggle);
+        Settle(shell);
+
+        Assert.True(cell.IsRevealed);
+        Assert.Equal(before, At(shell, cell));
+        Assert.True(cell.IsCut, "a value longer than its cell was not cut");
+        Assert.NotNull(ToolTip.GetTip(cell));
+        Assert.IsNotType<string>(ToolTip.GetTip(cell));
+    });
+
+    [Fact]
+    public Task Every_mask_is_twelve_dots_whatever_the_values_length() => HeadlessSession.On(() =>
+    {
+        var (shell, _) = OnGithub(_long);
+        using var _ = shell;
+
+        var masks = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Where(cell => cell.IsEffectivelyVisible && !cell.IsRevealed).ToList();
+        Assert.NotEmpty(masks);
+        Assert.All(masks, cell => Assert.Equal(new string('•', RevealedValue.MaskDots), cell.Rendered));
+        Assert.Equal(12, RevealedValue.MaskDots);
+    });
+
+    [Fact]
+    public Task An_edited_password_shows_the_mask_it_keeps_with_no_placeholder_and_its_eye_in_the_slot() => HeadlessSession.On(() =>
+    {
+        var (shell, entries) = OnGithub();
+        using var _ = shell;
+        entries.Detail!.EditCommand.Press();
+        Settle(shell);
+
+        var input = shell.Named<MaskedInput>("ReplacementPassword");
+        Assert.Equal(new string('•', RevealedValue.MaskDots), input.Display);
+        Assert.Null(input.PlaceholderText);
+
+        shell.Tap(shell.Named<RevealButton>("ReplacementPasswordReveal"));
+        Settle(shell);
+        Assert.True(input.RevealCell!.IsRevealed);
+        Assert.Equal(RenderedShell.Current, input.RevealCell.Rendered);
+
+        input.Focus();
+        shell.Window.KeyTextInput("n");
+        Settle(shell);
+        Assert.Equal("n", input.RevealCell.Rendered);
+    });
+
+    [Fact]
+    public Task A_shown_secrets_digits_and_symbols_take_their_own_colours() => HeadlessSession.On(() =>
+    {
+        var (shell, _) = OnGithub("ab12!?");
+        using var _ = shell;
+        var cell = shell.Named<RevealedValue>("CurrentPassword");
+        Assert.NotNull(cell.DigitBrush);
+        Assert.NotNull(cell.SymbolBrush);
+        Assert.NotEqual(cell.Foreground?.ToString(), cell.DigitBrush!.ToString());
+        Assert.NotEqual(cell.DigitBrush.ToString(), cell.SymbolBrush!.ToString());
+        shell.Tap(RowOf(shell, "Password").GetVisualDescendants().OfType<CopyableValue>().Single().RevealToggle);
+        Settle(shell);
+        Assert.Equal("ab12!?", cell.Rendered);
+    });
+
+    public static TheoryData<string> CopyRoutes => new() { "icon", "menu", "shortcut" };
+
+    /// <summary>Whichever way a field is copied, its copy icon turns into a check and the toast names it; a secret's toast counts down, a plain value's does not.</summary>
+    [Theory]
+    [MemberData(nameof(CopyRoutes))]
+    public Task Every_copy_route_checks_the_fields_icon_and_names_it_in_the_toast(string route) => HeadlessSession.On(() =>
+    {
+        var (shell, entries) = OnGithub();
+        using var _ = shell;
+        var password = RowOf(shell, "Password").GetVisualDescendants().OfType<CopyableValue>().Single();
+        var username = RowOf(shell, "Username").GetVisualDescendants().OfType<CopyableValue>().Single();
+
+        switch (route)
+        {
+            case "icon":
+                shell.Tap(password.CopyButton);
+                break;
+            case "menu":
+                Assert.Single(shell.Commands.All, command => command.Header == Resources.Strings.CopyPassword).Run();
+                break;
+            default:
+                shell.Named<ListBox>("Rows").Focus();
+                shell.Window.KeyPressQwerty(PhysicalKey.C, _command);
+                shell.Window.KeyReleaseQwerty(PhysicalKey.C, _command);
+                break;
+        }
+
+        Settle(shell);
+        Assert.True(password.ShowsCheck, $"a copy by {route} left the password's icon as it was");
+        Assert.False(username.ShowsCheck);
+        Assert.True(shell.Shell.Clipboard.IsCounting);
+        Assert.True(shell.Shell.Clipboard.ShowsLabel);
+        Assert.Equal(Resources.Strings.Password, shell.Shell.Clipboard.Label);
+
+        entries.Detail!.CopyUsernameCommand.Execute(null);
+        Settle(shell);
+        Assert.True(username.ShowsCheck, "a copy of the username by its menu left its icon as it was");
+        Assert.False(shell.Shell.Clipboard.IsCounting);
+        Assert.True(shell.Shell.Clipboard.ShowsLabel, "a plain copy showed no toast");
+        Assert.Equal(entries.Detail.UsernameLabel, shell.Shell.Clipboard.Label);
+    });
+}

@@ -45,7 +45,7 @@ public sealed class DrawnRevealTests
         shell.Window.Width = _roomForValues;
         var (cell, value) = shell.Open(surface);
         var style = TextStyle.Of(cell);
-        var dots = new string('•', cell.MaskedLength);
+        var dots = new string('•', RevealedValue.MaskDots);
         var toggle = shell.ToggleOf(cell);
 
         // The env cell sits in a panel with a tooltip, whose 400 ms show timer starts at the hover on the
@@ -149,7 +149,7 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(shell.Frame(), style);
         Calm(shell);
         var hidden = shell.Frame();
-        Assert.True(hidden.Shows(new string('•', cell.MaskedLength), style, hidden.Of(cell, shell.Window)), "the dots are not drawn after the second Space");
+        Assert.True(hidden.Shows(new string('•', RevealedValue.MaskDots), style, hidden.Of(cell, shell.Window)), "the dots are not drawn after the second Space");
         AssertNoSecretIn(hidden, style);
         AssertNoSecretExposed(shell);
     });
@@ -172,7 +172,7 @@ public sealed class DrawnRevealTests
         Assert.False(cell.IsRevealed);
         Assert.Null(RevealedValue.Shown);
         Assert.Null(shell.Clipboard.Content);
-        Assert.True(frame.Shows(new string('•', cell.MaskedLength), style, frame.Of(cell, shell.Window)), "the cell's dots are not drawn after a click on it");
+        Assert.True(frame.Shows(new string('•', RevealedValue.MaskDots), style, frame.Of(cell, shell.Window)), "the cell's dots are not drawn after a click on it");
         AssertNoSecretIn(frame, style);
     });
 
@@ -273,9 +273,9 @@ public sealed class DrawnRevealTests
         Assert.False(hidden.Shows(value, style, hidden.Everywhere), "the value is still drawn after the second click");
     });
 
-    /// <summary>A value longer than its cell wraps inside the cell, so none of it is cut and the cell keeps its width at rest.</summary>
+    /// <summary>A value longer than its cell is cut on its one line, so the cell keeps its width and height, and its tooltip draws it whole without publishing it.</summary>
     [Fact]
-    public Task A_long_revealed_value_wraps_within_its_cell() => HeadlessSession.On(() =>
+    public Task A_long_revealed_value_is_cut_within_its_cell_and_drawn_whole_in_its_tooltip() => HeadlessSession.On(() =>
     {
         var longValue = new string('x', 150);
         using var shell = new RenderedShell(seed: vault => vault.AddEntry(new Core.VaultEntry { Title = "long", Username = "me", Password = longValue }));
@@ -290,9 +290,13 @@ public sealed class DrawnRevealTests
         shell.Frame();
 
         Assert.Equal(longValue, cell.Rendered);
-        Assert.Equal(atRest.Width, cell.Bounds.Width);
-        Assert.True(cell.Bounds.Height > atRest.Height, "the value did not wrap");
+        Assert.Equal(atRest.Size, cell.Bounds.Size);
+        Assert.True(cell.IsCut, "a value longer than its cell was not cut");
+        var tip = Assert.IsAssignableFrom<Avalonia.Controls.Control>(Avalonia.Controls.ToolTip.GetTip(cell));
+        Assert.Null(Avalonia.Automation.AutomationProperties.GetName(tip));
+        AutomationSurface.AssertNothingExposes(shell.Window, longValue);
         cell.EndReveal();
+        Assert.Null(Avalonia.Controls.ToolTip.GetTip(cell));
     });
 
     public static TheoryData<string, string> WaysOut()

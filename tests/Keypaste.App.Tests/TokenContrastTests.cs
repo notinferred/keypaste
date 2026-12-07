@@ -56,6 +56,8 @@ public sealed class TokenContrastTests
         ("KpOk", _raisedAtMost, _text),
         ("KpDanger", _raisedAtMost, _text),
         ("KpInfo", _raisedAtMost, _text),
+        ("KpRevealDigit", _raisedAtMost, _text),
+        ("KpRevealSymbol", _raisedAtMost, _text),
         ("KpTextPrimary", ["KpBgRaised"], _text),
         ("KpOnAccent", ["KpAccent", "KpAccentHover", "KpAccentPress"], _text),
         ("KpGrey3", _terminal, _text),

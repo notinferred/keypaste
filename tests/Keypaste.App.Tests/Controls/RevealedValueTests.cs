@@ -35,7 +35,7 @@ public sealed class RevealedValueTests
     {
         var cell = New(out _);
 
-        Assert.Equal(new string('•', Value.Length), cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), cell.Rendered);
         Assert.DoesNotContain(Value, cell.Rendered, StringComparison.Ordinal);
         Assert.False(cell.IsRevealed);
     });
@@ -61,7 +61,7 @@ public sealed class RevealedValueTests
         cell.EndReveal();
 
         Assert.False(cell.IsRevealed);
-        Assert.Equal(new string('•', Value.Length), cell.Rendered);
+        Assert.Equal(new string('•', RevealedValue.MaskDots), cell.Rendered);
         Assert.Equal(1, source.ConcealCount);
     });
 

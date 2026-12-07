@@ -201,6 +201,8 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "ReplacementPassword":
+                // A value is typed in the cell it is read in, which only a wide window gives a whole long mask's room.
+                Window.Width = 1400;
                 var editing = Show<EntriesViewModel>(DestinationKind.Entries);
                 editing.Selected = editing.Rows.Single(row => row.Title == "github");
                 Drain();
@@ -208,6 +210,7 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "EditedFieldValue":
+                Window.Width = 1400;
                 OpenPane().EditCommand.Press();
                 Drain();
 
