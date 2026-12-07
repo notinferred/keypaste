@@ -85,6 +85,13 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     /// <summary>How many connections hold parts of a terminal's file.</summary>
     internal int StagedFiles => _served.Authority.StagedFiles;
 
+    /// <summary>Tells the owner a reply never reached its terminal, as its listener does, and completes once what that ends is ended.</summary>
+    internal Task UndeliveredAsync(byte[] request, byte[] reply)
+    {
+        _served.Authority.Undelivered("conn-gone", request, reply);
+        return _served.Authority.Ending;
+    }
+
     /// <summary>Holds the harness's vault on <paramref name="pipe"/>; a vault that also needs <paramref name="hardwareKey"/> has it asked by every save the owner makes, as the app's saves do, and the caller disposes it after the owner.</summary>
     /// <remarks>
     /// It records in the harness home's log unless <paramref name="auditPath"/> names another, and times its releases and
