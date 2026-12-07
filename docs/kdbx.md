@@ -105,7 +105,7 @@ A person cannot give a custom field a name another app reserves, because that ap
 
 ### One-time codes
 
-keypaste writes an item's one-time code as the protected `otp` field holding an `otpauth://` URI, as KeePassXC does. It reads one as KeePassXC 2.7 does: KeePassXC's older `TOTP Seed` and `TOTP Settings` pair, then `otp` holding an `otpauth://totp/` URI or KeeOTP's `key=` form, then KeePass 2's `TimeOtp-Secret`, `TimeOtp-Secret-Hex`, `TimeOtp-Secret-Base32` or `TimeOtp-Secret-Base64` with `TimeOtp-Algorithm`, `TimeOtp-Length` and `TimeOtp-Period`. Removing an item's code removes `otp`, `TOTP Seed` and `TOTP Settings`, as KeePassXC does.
+keypaste writes an item's one-time code as the protected `otp` field holding an `otpauth://` URI, as KeePassXC does. It reads one as KeePassXC 2.7 does: KeePassXC's older `TOTP Seed` and `TOTP Settings` pair, then `otp` holding an `otpauth://totp/` URI or KeeOTP's `key=` form, then KeePass 2's `TimeOtp-Secret`, `TimeOtp-Secret-Hex`, `TimeOtp-Secret-Base32` or `TimeOtp-Secret-Base64` with `TimeOtp-Algorithm`, `TimeOtp-Length` and `TimeOtp-Period`. Removing an item's code removes `otp`, `TOTP Seed` and `TOTP Settings`, as KeePassXC does. KeePass 2's HOTP fields, `HmacOtp-Secret` in any of its forms and `HmacOtp-Counter`, are kept as they are and computed into no code; like every seed field, no agent, share or reference is given them.
 
 ### Passkeys
 

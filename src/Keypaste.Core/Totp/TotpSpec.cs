@@ -34,6 +34,9 @@ public sealed class TotpSpec : IDisposable
     public const int LongestPeriod = 86_400;
 
     private const string _keePass2Prefix = "TimeOtp-";
+
+    // KeePass 2's HOTP: HmacOtp-Secret, its -Hex, -Base32 and -Base64 forms, and HmacOtp-Counter. keypaste computes no HOTP code.
+    private const string _keePass2HotpPrefix = "HmacOtp-";
     private const string _scheme = "otpauth://";
     private const string _decimal = "0123456789";
     private const string _steam = "23456789BCDFGHJKMNPQRTVWXY";
@@ -184,6 +187,20 @@ public sealed class TotpSpec : IDisposable
         || string.Equals(name, _legacySeed, StringComparison.Ordinal)
         || string.Equals(name, _legacySettings, StringComparison.Ordinal)
         || name.StartsWith(_keePass2Prefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a custom field holds a one-time-password seed or its settings, which no agent, share or reference is ever given as stored:
+    /// a field a TOTP is read from (<see cref="IsSourceField"/>), or KeePass 2's HOTP fields, starting <c>HmacOtp-</c>, which keypaste
+    /// computes no code from. 1.0.0 released the HOTP fields as ordinary custom fields.
+    /// </summary>
+    /// <param name="name">The field's name.</param>
+    /// <returns><see langword="true"/> for a seed field.</returns>
+    public static bool IsSeedField(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return IsSourceField(name) || name.StartsWith(_keePass2HotpPrefix, StringComparison.Ordinal);
+    }
 
     /// <summary>The fields KeePassXC 2.8 clears when it sets or removes an item's TOTP: <c>otp</c>, <c>TOTP Seed</c> and <c>TOTP Settings</c>.</summary>
     internal static IReadOnlyList<string> KeePassXcFields { get; } = [OtpField, _legacySeed, _legacySettings];
