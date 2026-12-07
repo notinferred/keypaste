@@ -54,6 +54,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private bool _owns;
     private byte[]? _expected;
     private ITimer? _timer;
+    private ITimer? _plainShown;
     private DateTimeOffset _startedWall;
     private long _startedStamp;
     private string _label = string.Empty;
@@ -79,8 +80,17 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
     internal bool IsCounting => _timer is not null;
 
+    /// <summary>How long the toast names a copy that is not counted down, such as a username's.</summary>
+    internal static readonly TimeSpan PlainShownFor = TimeSpan.FromSeconds(3);
+
     /// <summary>Whether the toast should be on screen.</summary>
-    internal bool IsVisible => IsCounting || _failure is not null;
+    internal bool IsVisible => IsCounting || _failure is not null || _plainShown is not null;
+
+    /// <summary>Whether the toast names what was copied: for a secret while it counts down, for anything else for <see cref="PlainShownFor"/>.</summary>
+    internal bool ShowsLabel => IsCounting || _plainShown is not null;
+
+    /// <summary>A copy reached the clipboard, with what it was, the field's label, never its value.</summary>
+    internal event Action<string>? Landed;
 
     /// <summary>What was copied — a field name, never a value.</summary>
     internal string Label => _label;
@@ -285,6 +295,8 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _epoch++;
         _timer?.Dispose();
         _timer = null;
+        _plainShown?.Dispose();
+        _plainShown = null;
 
         var owned = (_owns, _expected);
         _owns = false;
@@ -359,6 +371,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
             TimeSpan.FromSeconds(1));
 
         RaiseEverything();
+        Landed?.Invoke(label);
     }
 
     private async Task PlainCoreAsync(string text, string label)
@@ -386,8 +399,22 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
         if (!Stale(epoch))
         {
+            _plainShown = _clock.CreateTimer(_ => _post(() => EndPlain(epoch)), null, PlainShownFor, Timeout.InfiniteTimeSpan);
             RaiseEverything();
+            Landed?.Invoke(label);
         }
+    }
+
+    private void EndPlain(long epoch)
+    {
+        if (Stale(epoch) || _plainShown is null)
+        {
+            return;
+        }
+
+        _plainShown.Dispose();
+        _plainShown = null;
+        RaiseEverything();
     }
 
     private void Tick()
@@ -419,6 +446,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(IsCounting));
         OnPropertyChanged(nameof(IsVisible));
+        OnPropertyChanged(nameof(ShowsLabel));
         OnPropertyChanged(nameof(Label));
         OnPropertyChanged(nameof(SecondsLeft));
         OnPropertyChanged(nameof(Fraction));

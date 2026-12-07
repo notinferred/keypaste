@@ -148,6 +148,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         NewPassword = new SecretField(clipboard);
+        NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
         _restored = restored;
@@ -1202,6 +1203,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     internal SecretField NewPassword { get; }
 
+    /// <summary>What the password's eye shows while the item is edited: the replacement typed, or while there is none, the password it keeps.</summary>
+    internal SecretFieldReveal NewPasswordRevealed { get; }
+
     /// <summary>The entry's earlier values, and the way back to one of them.</summary>
     /// <remarks>
     /// Always here and never null, so the section can bind whether or not it has been opened; it
@@ -1511,7 +1515,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (Filled(vault => vault.FillPlaceholders(Name, stored), "The password", "copied") is { } password)
         {
-            await CopyCountedAsync(() => _clipboard.CopyAsync(password, "Password")).ConfigureAwait(true);
+            await CopyCountedAsync(() => _clipboard.CopyAsync(password, Strings.Password)).ConfigureAwait(true);
         }
     }
 
@@ -1520,7 +1524,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal Task CopyNotesSelectionAsync(string selection) => CopyCountedAsync(() => _clipboard.CopyAsync(selection, "Notes"));
 
     private async Task CopyUsernameAsync() =>
-        await CopyFilledAsync(Username, "The username", "Username").ConfigureAwait(true);
+        await CopyFilledAsync(Username, "The username", UsernameLabel).ConfigureAwait(true);
 
     /// <summary>Opens the URL in the default browser, its placeholders filled in.</summary>
     [RelayCommand(CanExecute = nameof(OpensUrl))]
@@ -1559,7 +1563,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private async Task CopyUrlAsync() =>
-        await CopyFilledAsync(Url, "The URL", "URL").ConfigureAwait(true);
+        await CopyFilledAsync(Url, "The URL", Strings.URL).ConfigureAwait(true);
 
     /// <summary>Copies a field that is not a secret as it leaves keypaste; once it filled in another field it may carry one, so it gets the countdown.</summary>
     private async Task CopyFilledAsync(string stored, string what, string label)
@@ -2059,8 +2063,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
     }
 
-    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind);
+    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null, IRevealSource? kept = null) =>
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind, kept);
 
     /// <summary>Moves one of the person's own fields up or down among them, which Save writes as the item's field order.</summary>
     private void MoveEditedField(EditedFieldRow row, int step)

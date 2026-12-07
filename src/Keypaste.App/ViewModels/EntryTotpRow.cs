@@ -93,7 +93,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     {
         if (_owner.ReadTotpCode() is { } code)
         {
-            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, "One-time code")).ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, Resources.Strings.TOTP)).ConfigureAwait(true);
         }
     }
 

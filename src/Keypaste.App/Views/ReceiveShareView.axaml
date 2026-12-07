@@ -155,7 +155,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ReceivedFieldRow">
                     <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
-                    <ctl:FieldRow Classes="item-field" ActionsFirst="True" Label="{Binding Label}">
+                    <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
                                          Masked="{Binding IsProtected}"
                                          Command="{Binding CopyCommand}"
@@ -168,12 +168,7 @@
                                              Source="{Binding}"
                                              MaskedLength="{Binding MaskedLength}"
                                              AutomationProperties.Name="{Binding Label}"
-                                             FontFamily="{DynamicResource KpMono}"
-                                             Width="{Binding $parent[ctl:CopyableValue].ValueWidth}"
-                                             WrapsShownValue="True"
-                                             HorizontalAlignment="Left"
-                                             VerticalAlignment="Center"
-                                             ClipToBounds="True" />
+                                             VerticalAlignment="Center" />
                         </Panel>
                       </ctl:CopyableValue>
                     </ctl:FieldRow>

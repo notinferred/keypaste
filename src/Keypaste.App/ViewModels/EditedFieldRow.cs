@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Keypaste.App.Clipboard;
 using Keypaste.Core;
 using Keypaste.Core.Totp;
@@ -34,6 +35,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
     /// <param name="text">The value of a field shown in the clear, which the row starts with; null for every other field.</param>
     /// <param name="kind">The item's kind, whose set may name the field plain.</param>
+    /// <param name="kept">The field's own value as the pane reads it, which its eye shows while nothing is typed over it; null for a field with none hidden.</param>
     internal EditedFieldRow(
         EntryField? field,
         ClipboardCountdown clipboard,
@@ -43,7 +45,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Action<EditedFieldRow, int> move,
         PresetField? preset = null,
         string? text = null,
-        ItemKind kind = ItemKind.None)
+        ItemKind kind = ItemKind.None,
+        IRevealSource? kept = null)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(changed);
@@ -65,6 +68,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
         Value = new SecretField(clipboard);
+        Revealed = new SecretFieldReveal(Value, kept);
         Value.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NameProblem));
@@ -106,7 +110,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder))]
+    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType value)
@@ -144,6 +148,17 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     internal bool TakesLines => Type == FieldType.Multiline;
 
     internal bool TakesDate => Type == FieldType.Date;
+
+    /// <summary>Whether its value is typed in the row's input cell, as text or a secret; a date and a checkbox draw their own control.</summary>
+    internal bool TakesCell => TakesSecret || TakesText;
+
+    /// <summary>The field's menu's types, the one it has marked; choosing one sets <see cref="TypeChoice"/>.</summary>
+    internal IReadOnlyList<FieldTypeMenuItem> TypeMenu => [.. TypeChoices.Select(choice => new FieldTypeMenuItem(choice, choice.Type == Type, ChooseTypeCommand))];
+
+    /// <summary>Sets the field's type from its menu.</summary>
+    internal RelayCommand<FieldTypeChoice> ChooseTypeCommand => _chooseType ??= new RelayCommand<FieldTypeChoice>(choice => TypeChoice = choice!, _ => IsNamed && !IsReadOnly);
+
+    private RelayCommand<FieldTypeChoice>? _chooseType;
 
     internal bool TakesCheckbox => Type == FieldType.Checkbox;
 
@@ -207,8 +222,14 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>The new value of a masked row; empty keeps the one the field has.</summary>
     internal SecretField Value { get; }
 
-    /// <summary>What an empty value box says: that an existing field whose value was not read keeps its value.</summary>
-    internal string? ValuePlaceholder => IsNew || (TakesText && _openedText is not null) ? Example : Resources.Strings.Unchanged;
+    /// <summary>What its eye shows: what was typed, or while nothing is, the value the field keeps.</summary>
+    internal SecretFieldReveal Revealed { get; }
+
+    /// <summary>Whether its empty value box stands for a hidden value the field keeps, so it shows the mask a held value shows.</summary>
+    internal bool KeepsMask => Revealed.Keeps;
+
+    /// <summary>What an empty text box says, an example; a secret's box says nothing (DESIGN Interaction 5), and an empty one that keeps a value shows its mask.</summary>
+    internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
 
     /// <summary>The name as a screen reader and a menu say it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name.Trim().Length > 0 ? Name.Trim() : OpenedName ?? "new field").Text;
@@ -281,20 +302,42 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     public void Dispose() => Value.Dispose();
 }
 
+/// <summary>One type in a field's menu: its words, whether the field has it, and what chooses it.</summary>
+internal sealed record FieldTypeMenuItem(FieldTypeChoice Choice, bool IsChosen, ICommand Command)
+{
+    internal string Label => Choice.Label;
+
+    internal string Mark => IsChosen ? "check" : string.Empty;
+}
+
 /// <summary>One field type as the type menu offers it: the type and its words.</summary>
-internal sealed record FieldTypeChoice(FieldType Type, string Label)
+/// <remarks>The words are read when asked, not when the list is first made, so the list never keeps the words of the language it was first read in.</remarks>
+internal sealed record FieldTypeChoice(FieldType Type)
 {
     internal static IReadOnlyList<FieldTypeChoice> All { get; } =
     [
-        new(FieldType.Text, Resources.Strings.FieldTypeText),
-        new(FieldType.Hidden, Resources.Strings.FieldTypeHidden),
-        new(FieldType.Url, Resources.Strings.FieldTypeUrl),
-        new(FieldType.Email, Resources.Strings.FieldTypeEmail),
-        new(FieldType.Date, Resources.Strings.FieldTypeDate),
-        new(FieldType.Multiline, Resources.Strings.FieldTypeMultiline),
-        new(FieldType.OneTimeCode, Resources.Strings.FieldTypeOneTimeCode),
-        new(FieldType.Checkbox, Resources.Strings.FieldTypeCheckbox),
+        new(FieldType.Text),
+        new(FieldType.Hidden),
+        new(FieldType.Url),
+        new(FieldType.Email),
+        new(FieldType.Date),
+        new(FieldType.Multiline),
+        new(FieldType.OneTimeCode),
+        new(FieldType.Checkbox),
     ];
+
+    internal string Label => Type switch
+    {
+        FieldType.Text => Resources.Strings.FieldTypeText,
+        FieldType.Hidden => Resources.Strings.FieldTypeHidden,
+        FieldType.Url => Resources.Strings.FieldTypeUrl,
+        FieldType.Email => Resources.Strings.FieldTypeEmail,
+        FieldType.Date => Resources.Strings.FieldTypeDate,
+        FieldType.Multiline => Resources.Strings.FieldTypeMultiline,
+        FieldType.OneTimeCode => Resources.Strings.FieldTypeOneTimeCode,
+        FieldType.Checkbox => Resources.Strings.FieldTypeCheckbox,
+        _ => Type.ToString(),
+    };
 
     internal static FieldTypeChoice Of(FieldType type) => All.First(choice => choice.Type == type);
 

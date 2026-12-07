@@ -27,24 +27,43 @@
                   BorderThickness="1"
                   CornerRadius="{DynamicResource KpRadiusField}"
                   Padding="{TemplateBinding Padding}">
-            <Panel>
-              <TextBlock Text="{TemplateBinding PlaceholderText}"
-                         FontFamily="{DynamicResource KpSans}"
-                         FontSize="13"
-                         VerticalAlignment="Center"
-                         Foreground="{DynamicResource KpTextMuted}"
-                         IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-              <!-- A long value, such as a generated passphrase, wraps onto more lines rather than drawing past the field. -->
-              <TextBlock Text="{TemplateBinding Display}"
-                         TextWrapping="Wrap"
-                         VerticalAlignment="Center"
-                         Foreground="{DynamicResource KpTextPrimary}"
-                         IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-              <ctl:DrawnText Text="{TemplateBinding Shown}"
-                             VerticalAlignment="Center"
-                             Foreground="{DynamicResource KpTextPrimary}"
-                             IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            </Panel>
+            <Grid ColumnDefinitions="*,Auto">
+              <Panel>
+                <TextBlock Text="{TemplateBinding PlaceholderText}"
+                           FontFamily="{DynamicResource KpSans}"
+                           FontSize="13"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource KpTextMuted}"
+                           IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <!-- A long value, such as a generated passphrase, wraps onto more lines rather than drawing past the field. -->
+                <TextBlock Name="Dots"
+                           Text="{TemplateBinding Display}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource KpTextPrimary}"
+                           IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <ctl:DrawnText Text="{TemplateBinding Shown}"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource KpTextPrimary}"
+                               IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
+                <ctl:RevealedValue Name="PART_Revealed"
+                                   FontFamily="{TemplateBinding FontFamily}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{DynamicResource KpTextPrimary}"
+                                   VerticalAlignment="Center"
+                                   ClipToBounds="True"
+                                   KeepsMaskRoom="True"
+                                   IsHitTestVisible="False" />
+              </Panel>
+              <ctl:RevealButton Name="PART_Eye"
+                                Grid.Column="1"
+                                Classes="icon ghost sm"
+                                Width="24"
+                                Height="24"
+                                Margin="4,0,-8,0"
+                                VerticalAlignment="Center" />
+            </Grid>
           </Border>
         </Panel>
       </ControlTemplate>
@@ -65,6 +84,22 @@
 
     <Style Selector="^:disabled /template/ Border#Frame">
       <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="^:revealed /template/ TextBlock#Dots">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- Bare inside an input cell, which draws its edge, ground and padding (Groups.axaml, FieldCell.input). -->
+    <Style Selector="^.bare">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="^.bare /template/ Border#Frame">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^.bare:focus /template/ Border#FocusRing">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
   </ControlTheme>
 
