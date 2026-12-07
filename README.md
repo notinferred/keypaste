@@ -21,7 +21,7 @@ keypaste is a password manager for your logins, API keys and project values. The
 - **Share into a vault, not a chat.** A share link is encrypted on your computer and opens in the other person's keypaste a set number of times.
 - **Local.** Using your vault sends nothing. The app checks for updates unless you turn that off; [What keypaste sends](docs/network.md) lists every request it can make.
 
-What an agent is given goes to that AI tool and its model's provider. A run hands values to the command, not to the agent, but the command can print or send them, and a run is no sandbox; [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.
+What an agent is given goes to that AI tool and its model's provider. A run hands a project's values to one command once, not to the agent, and keypaste doesn't track the command afterwards: it can print or send them, a run is no sandbox, and locking stops only future releases; [Running agents safely](docs/safe-agents.md) sets up your tool's sandbox, and [Security features](docs/security-features.md) says what each safeguard gives you and where it stops.
 
 ## Install
 
