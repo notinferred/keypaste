@@ -229,7 +229,16 @@ public sealed class ApproverListener : IDisposable
                     using var delivery = new CancellationTokenSource();
                     using var stopping = cancellationToken.Register(
                         static state => ((CancellationTokenSource)state!).CancelAfter(_deliveryBound), delivery);
-                    await framer.WriteAsync(reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false);
+                    try
+                    {
+                        await framer.WriteAsync(reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        // A peer can go between the decision and the write without its read ending first, as on a Windows pipe.
+                        Undelivered(connectionId, frame, reply);
+                        throw;
+                    }
                 }
                 finally
                 {
@@ -307,10 +316,29 @@ public sealed class ApproverListener : IDisposable
                 && await peer.ConfigureAwait(false) is { } next
                 && ApproverProtocol.KindOf(next) == ApproverMessageKind.Withdraw;
 
+            if (!withdrew && settled is not null)
+            {
+                Undelivered(connectionId, frame, settled);
+                CryptographicOperations.ZeroMemory(settled);
+            }
+
             return withdrew ? settled : null;
         }
 
         return await answering.ConfigureAwait(false);
+    }
+
+    /// <summary>Tells the handler a reply never reached its peer; what it does then is never the connection's problem.</summary>
+    private void Undelivered(string connectionId, byte[] request, byte[] reply)
+    {
+        try
+        {
+            _handler.Undelivered(connectionId, request, reply);
+        }
+        catch (Exception)
+        {
+            // As every handler failure at this boundary: one connection's problem, never the approver's (law 7).
+        }
     }
 
     private static async Task<byte[]?> Settled(Task<byte[]?> answering)

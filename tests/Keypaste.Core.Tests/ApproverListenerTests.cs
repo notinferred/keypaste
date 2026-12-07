@@ -505,6 +505,32 @@ public sealed class ApproverListenerTests
     }
 
     /// <summary>
+    /// A reply decided after its peer hung up never reaches it, and the handler is told, with the reply, so what it handed over
+    /// can be taken back, such as a share link made for a terminal that went.
+    /// </summary>
+    [Fact]
+    public async Task AReplyToAPeerThatHungUp_IsToldToTheHandlerAsUndelivered()
+    {
+        var handler = new RecordingHandler { HoldRequests = true };
+        await using var host = Host.Start(handler);
+
+        await using var peer = new NamedPipeClientStream(
+            ".", host.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await peer.ConnectAsync(Token);
+        byte[] request = [.. ApproverProtocol.Encode(Request()), (byte)'\n'];
+        await peer.WriteAsync(request, Token);
+        await peer.FlushAsync(Token);
+        await handler.Asking.Task.WaitAsync(_connectTimeout, Token);
+
+        await peer.DisposeAsync();
+
+        var (asked, answered) = await handler.Unsent.Task.WaitAsync(_connectTimeout, Token);
+        Assert.True(ApproverProtocol.TryDecode(asked, out CredentialRequest? decoded));
+        Assert.Equal("env/dev/STRIPE_KEY", decoded.Entry);
+        Assert.Contains("\"withdrawn\"", System.Text.Encoding.UTF8.GetString(answered), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// A bridge whose client gives up withdraws the request it sent and still reads the owner's reply,
     /// which says whether the owner recorded it; the connection then ends (THREATS.md T-6).
     /// </summary>
@@ -758,6 +784,9 @@ public sealed class ApproverListenerTests
 
         internal TaskCompletionSource Listed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>The first request whose reply never reached its peer, and that reply, copied before the listener zeroes them.</summary>
+        internal TaskCompletionSource<(byte[] Request, byte[] Reply)> Unsent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         /// <summary>What the approver has to say. One ordinary entry unless a test says otherwise.</summary>
         internal IReadOnlyList<ListedEntry> Names { get; set; } = [new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password"], [])];
 
@@ -826,6 +855,9 @@ public sealed class ApproverListenerTests
             return ValueTask.FromResult(
                 new EnvReply(EnvResolved.Released(request.Project, [new EnvVariable("STRIPE_KEY", Value)]), string.Empty));
         }
+
+        public void Undelivered(string connectionId, ReadOnlySpan<byte> request, ReadOnlySpan<byte> reply) =>
+            Unsent.TrySetResult((request.ToArray(), reply.ToArray()));
 
         public void Disconnected(string connectionId)
         {

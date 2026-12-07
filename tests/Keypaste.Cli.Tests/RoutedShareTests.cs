@@ -434,12 +434,51 @@ public sealed class RoutedShareTests : IDisposable
         Eventually.Holds(
             () => _server.Shares.Count == 0 && _server.Requests.Any(seen => seen.Method == HttpMethod.Delete),
             _ownerWait,
-            $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
+            () => $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
         Eventually.Holds(
             () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"cancelled\"", StringComparison.Ordinal)),
             _ownerWait,
             "no line records that the link was ended because its terminal went away:\n" + string.Join("\n", owner.AuditLines()));
         Assert.Equal(1, owner.Channel.EditsAsked);
+    }
+
+    /// <summary>
+    /// A link whose reply never reached its terminal, as when the terminal goes between the decision and the write and the pipe
+    /// says so only then, as a Windows pipe can, is recorded as undelivered and ended (#73).
+    /// </summary>
+    [Fact]
+    public async Task Share_whose_reply_never_reaches_its_terminal_is_ended_and_recorded()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var made = MadeThroughTheApp();
+
+        var request = ApproverProtocol.Encode(new EditRequest(new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null)) { Vault = _harness.VaultPath, Session = "a session the terminal had" });
+        var reply = ApproverProtocol.Encode(new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link was made")
+        {
+            Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github")
+            {
+                Names = [made],
+                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, DateTimeOffset.UtcNow.AddHours(1), null),
+            },
+            Recorded = true,
+        });
+
+        await owner.UndeliveredAsync(request, reply).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        Assert.False(_server.Shares.ContainsKey(made), "the link whose reply never reached its terminal still opens");
+        Assert.Contains(_server.Requests, seen => seen.Method == HttpMethod.Delete && seen.Uri.AbsolutePath.EndsWith(made, StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Empty(Recorded());
+    }
+
+    /// <summary>Makes a link through the app as a terminal would, and returns its id.</summary>
+    private string MadeThroughTheApp()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, Held("Work/github", "--reveal", "--no-passphrase"));
+        Assert.True(ShareLink.TryParse(_harness.Out.Trim(), out var id, out _));
+        Assert.True(_server.Shares.ContainsKey(id));
+        _harness.ResetOutput();
+        return id;
     }
 
     [Fact]
