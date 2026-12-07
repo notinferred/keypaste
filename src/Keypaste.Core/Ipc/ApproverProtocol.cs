@@ -511,6 +511,7 @@ public static partial class ApproverProtocol
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
                 ShellAliveKind => ApproverMessageKind.ShellAlive,
                 AttachmentPartKind => ApproverMessageKind.AttachmentPart,
+                ShareReceivedKind => ApproverMessageKind.ShareReceived,
                 _ => ApproverMessageKind.Unknown,
             };
         }
@@ -1590,7 +1591,7 @@ public static partial class ApproverProtocol
                 && TryInteger(root, "ttl_seconds", out var ttl)
                 && TryInteger(root, "views", out var views)
                 && TryInteger(root, "seal", out var seal):
-                edit = new CreateShare(item, field, ttl, views, (ShareSeal)seal, Optional(root, "passphrase"), Optional(root, "recipient"));
+                edit = new CreateShare(item, field, ttl, views, (ShareSeal)seal, Optional(root, "passphrase"), Optional(root, "recipient")) { Receipt = TrueOnly(root, "receipt") };
                 return true;
 
             default:

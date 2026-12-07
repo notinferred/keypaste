@@ -400,13 +400,18 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Empty(Recorded());
     }
 
-    /// <summary>A terminal that goes away while the app makes the link would never be handed it, so the app ends it and records why.</summary>
+    /// <summary>
+    /// A terminal that goes away while the app makes the link never sends its receipt, so the app ends the link and records why,
+    /// whether it sees the terminal go before the link is made, at the connection's end, or only when the wait for the receipt
+    /// runs out, as on a Windows pipe that reports the terminal gone late (#73).
+    /// </summary>
     [Fact]
     public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded()
     {
+        var clock = new ManualClock();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var posted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
         using var claim = HoldAsApp();
 
         var client = await ApproverClient.TryConnectAsync(_pipe, _ownerWait, CancellationToken.None)
@@ -421,7 +426,7 @@ public sealed class RoutedShareTests : IDisposable
         };
         _server.Held = release.Task;
 
-        var edit = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null);
+        var edit = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null) { Receipt = true };
         var asking = client.EditAsync(new EditRequest(edit) { Vault = _harness.VaultPath, Session = attached!.Session! }, CancellationToken.None).AsTask();
         await posted.Task.WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
 
@@ -431,15 +436,64 @@ public sealed class RoutedShareTests : IDisposable
         _server.Held = null;
         release.SetResult();
 
+        bool Ended() => _server.Requests.Any(seen => seen.Method == HttpMethod.Delete);
+        Eventually.Holds(() => Ended() || owner.PendingReceipts == 1, _ownerWait, "the app neither ended the link nor waited for its receipt");
+        clock.Advance(SessionAuthority.ReceiptWait);
+
+        Eventually.Holds(() => Ended() && _server.Shares.Count == 0, _ownerWait, () => $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
         Eventually.Holds(
-            () => _server.Shares.Count == 0 && _server.Requests.Any(seen => seen.Method == HttpMethod.Delete),
+            () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal)
+                && (line.Contains("\"undeliverable\"", StringComparison.Ordinal) || line.Contains("\"cancelled\"", StringComparison.Ordinal))),
             _ownerWait,
-            () => $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
-        Eventually.Holds(
-            () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"cancelled\"", StringComparison.Ordinal)),
-            _ownerWait,
-            "no line records that the link was ended because its terminal went away:\n" + string.Join("\n", owner.AuditLines()));
+            () => "no line records that the link was ended because its terminal went away:\n" + string.Join("\n", owner.AuditLines()));
         Assert.Equal(1, owner.Channel.EditsAsked);
+        Assert.Equal(0, owner.PendingReceipts);
+    }
+
+    /// <summary>A link the terminal received and said so is never ended, however long the app then waits.</summary>
+    [Fact]
+    public async Task Share_whose_terminal_confirms_the_link_is_never_ended()
+    {
+        var clock = new ManualClock();
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
+
+        _harness.AssertExit(CliApp.ExitSuccess, Held("Work/github", "--reveal", "--no-passphrase"));
+        Assert.True(ShareLink.TryParse(_harness.Out.Trim(), out var id, out _));
+
+        Assert.Equal(0, owner.PendingReceipts);
+        clock.Advance(SessionAuthority.ReceiptWait * 2);
+
+        Assert.True(_server.Shares.ContainsKey(id), "a link its terminal confirmed was ended");
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
+        Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>A terminal older than receipts asks for none, so its link counts as received once the reply is written and is never ended.</summary>
+    [Fact]
+    public async Task Share_from_a_terminal_older_than_receipts_is_never_ended()
+    {
+        var clock = new ManualClock();
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
+        using var claim = HoldAsApp();
+
+        var client = await ApproverClient.TryConnectAsync(_pipe, _ownerWait, CancellationToken.None)
+            ?? throw new InvalidOperationException("the owner's pipe did not answer");
+        string id;
+
+        await using (client)
+        {
+            var attached = await client.AttachAsync(new AttachRequest(_harness.VaultPath), CancellationToken.None);
+            var edit = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null);
+            var reply = await client.EditAsync(new EditRequest(edit) { Vault = _harness.VaultPath, Session = attached!.Session! }, CancellationToken.None);
+
+            id = Assert.Single(reply!.Done!.Names);
+            Assert.Equal(0, owner.PendingReceipts);
+        }
+
+        clock.Advance(SessionAuthority.ReceiptWait * 2);
+
+        Assert.True(_server.Shares.ContainsKey(id), "an older terminal's link was ended");
+        Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
     }
 
     /// <summary>
