@@ -2,7 +2,6 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -14,10 +13,10 @@ using Keypaste.App.Resources;
 namespace Keypaste.App.Controls;
 
 /// <summary>
-/// A field's value with its copy icon at its end, and for a masked value its reveal eye before it. The icons show while the
-/// pointer is over the row or the keyboard is in it, take Tab, and are named by their action and the field's label, never the
-/// value. A click on the value's text selects it, as in any text view; only the copy icon, the Copy command on a selection
-/// and the row's menu copy.
+/// A field's value in its cell, with its icons in the slot at the row's end: for a masked value its eye, for a web address its open
+/// icon, then copy. The icons are faint at rest and full while the pointer is over the row or the keyboard is in it, take Tab, and are
+/// named by their action and the field's label, never the value. A click on the value's text selects it, as in any text view; only
+/// the copy icon, the Copy command on a selection, the row's menu and the copy shortcuts copy.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,11 +25,12 @@ namespace Keypaste.App.Controls;
 /// the characters itself and publishes nothing, and is never selectable text.
 /// </para>
 /// <para>
-/// The copy icon runs <see cref="Command"/>, the row's existing copy command, so the clipboard clears as it always has, and
-/// gives way to a check for <see cref="CheckShownFor"/> once the copy reached the clipboard, beside the clipboard's toast.
+/// The copy icon runs <see cref="Command"/>, the row's existing copy command, so the clipboard clears as it always has. Whichever way
+/// the field was copied, by its icon, the menus, a shortcut or a selection, its copy lands under the field's label, and the icon gives
+/// way to a check for <see cref="CheckShownFor"/> beside the clipboard's toast naming the field.
 /// </para>
 /// </remarks>
-internal sealed class CopyableValue : ContentControl
+internal sealed class CopyableValue : FieldCell
 {
     internal static readonly TimeSpan CheckShownFor = TimeSpan.FromSeconds(1.2);
 
@@ -38,7 +38,7 @@ internal sealed class CopyableValue : ContentControl
     internal static readonly StyledProperty<ICommand?> CommandProperty =
         AvaloniaProperty.Register<CopyableValue, ICommand?>(nameof(Command));
 
-    /// <summary>The field's label, which the icons' names and tooltips say after their action: never the value.</summary>
+    /// <summary>The field's label, which the icons' names and tooltips say after their action and its copies land under: never the value.</summary>
     internal static readonly StyledProperty<string?> SubjectProperty =
         AvaloniaProperty.Register<CopyableValue, string?>(nameof(Subject));
 
@@ -50,7 +50,7 @@ internal sealed class CopyableValue : ContentControl
     internal static readonly StyledProperty<bool> MaskedProperty =
         AvaloniaProperty.Register<CopyableValue, bool>(nameof(Masked));
 
-    /// <summary>What a ⌘-click on the value's text, or a Ctrl-click off macOS, runs, such as opening a website.</summary>
+    /// <summary>What a ⌘-click on the value's text, a Ctrl-click off macOS, or the open icon before copy runs, such as opening a website.</summary>
     internal static readonly StyledProperty<ICommand?> CommandClickProperty =
         AvaloniaProperty.Register<CopyableValue, ICommand?>(nameof(CommandClick));
 
@@ -58,25 +58,42 @@ internal sealed class CopyableValue : ContentControl
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
 
-    /// <summary>The clipboard copies are judged by, inherited from the shell, so the check shows only once a copy reached it.</summary>
+    /// <summary>The clipboard copies go through, inherited from the shell, so the check shows only once a copy reached it.</summary>
     internal static readonly AttachedProperty<ClipboardCountdown?> ClipboardProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, ClipboardCountdown?>("Clipboard", null, inherits: true);
 
-    /// <summary>The room its value has, for a masked value drawn at a width a reveal cannot change.</summary>
-    internal static readonly DirectProperty<CopyableValue, double> ValueWidthProperty =
-        AvaloniaProperty.RegisterDirect<CopyableValue, double>(nameof(ValueWidth), control => control.ValueWidth);
-
-    private Button? _copy;
-    private RevealButton? _reveal;
-    private Control? _value;
+    private readonly Button _copy;
+    private readonly RevealButton _reveal;
+    private readonly Button _open;
+    private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Size = 14 };
+    private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Size = 14, IsVisible = false };
+    private ClipboardCountdown? _clipboard;
     private ITimer? _check;
-    private double _valueWidth;
 
     public CopyableValue()
     {
+        _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
+        _open = new Button { Name = "OpenButton", Classes = { "icon", "ghost", "sm" }, IsVisible = false, Content = new KpIcon { Icon = "external-link", Size = 14 } };
+        _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = new Panel { Children = { _copyGlyph, _copiedGlyph } } };
+        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpOk"));
+        Grid.SetColumn(_copy, 1);
+
+        // Copy keeps the slot's end whatever comes before it, so it is always in the same place.
+        Actions = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("24,24"),
+            ColumnSpacing = 4,
+            Children = { _reveal, _open, _copy },
+        };
+
+        _copy.Click += OnCopyClicked;
+        _open.Click += OnOpenClicked;
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
+        NameIcons();
     }
+
+    protected override Type StyleKeyOverride => typeof(FieldCell);
 
     internal ICommand? Command
     {
@@ -108,17 +125,17 @@ internal sealed class CopyableValue : ContentControl
         set => SetValue(CommandClickProperty, value);
     }
 
-    internal double ValueWidth
-    {
-        get => _valueWidth;
-        private set => SetAndRaise(ValueWidthProperty, ref _valueWidth, value);
-    }
-
     /// <summary>The copy icon, which takes Tab.</summary>
-    internal Button? CopyButton => _copy;
+    internal Button CopyButton => _copy;
 
     /// <summary>The reveal eye, shown for a masked value.</summary>
-    internal RevealButton? RevealToggle => _reveal;
+    internal RevealButton RevealToggle => _reveal;
+
+    /// <summary>The open icon, shown for a value its <see cref="CommandClick"/> opens.</summary>
+    internal Button OpenButton => _open;
+
+    /// <summary>Whether the copy icon shows its check.</summary>
+    internal bool ShowsCheck => _copiedGlyph.IsVisible;
 
     /// <summary>The masked cell it holds, which the eye shows and hides.</summary>
     private RevealedValue? MaskedCell =>
@@ -128,57 +145,31 @@ internal sealed class CopyableValue : ContentControl
 
     public static void SetClipboard(Control control, ClipboardCountdown? value) => control.SetValue(ClipboardProperty, value);
 
-    /// <summary>Runs the copy icon's command, and shows its check once the copy reached the clipboard.</summary>
+    /// <summary>Runs the copy icon's command; its check shows once the copy reached the clipboard.</summary>
     internal void Copy()
     {
-        if (Command is not { } command || !command.CanExecute(null))
+        if (Command is { } command && command.CanExecute(null))
         {
-            return;
-        }
-
-        var clipboard = GetValue(ClipboardProperty);
-        var landedBefore = clipboard?.Landings;
-        command.Execute(null);
-
-        if (clipboard is not null && command is IAsyncRelayCommand { ExecutionTask: { } copying })
-        {
-            _ = ShowCheckOnceCopiedAsync(copying, clipboard, landedBefore);
+            command.Execute(null);
         }
     }
 
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        ArgumentNullException.ThrowIfNull(e);
+        base.OnAttachedToVisualTree(e);
+        Listen(GetValue(ClipboardProperty));
 
-        base.OnApplyTemplate(e);
-
-        if (_copy is not null)
-        {
-            _copy.Click -= OnCopyClicked;
-        }
-
-        _copy = e.NameScope.Find<Button>("CopyButton");
-        _reveal = e.NameScope.Find<RevealButton>("RevealToggle");
-        if (_value is not null)
-        {
-            _value.SizeChanged -= OnValueSized;
-        }
-
-        // The value's own column, which the grid sizes after the icons and the gap between them.
-        _value = e.NameScope.Find<Control>("Value");
-
-        if (_value is not null)
-        {
-            _value.SizeChanged += OnValueSized;
-        }
-
-        if (_copy is not null)
-        {
-            _copy.Click += OnCopyClicked;
-        }
-
-        NameIcons();
+        // A value built inside its content after the content was set, as a template's is, is found once it is in the tree.
         AimReveal();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _check?.Dispose();
+        _check = null;
+        Listen(null);
+        HideCheck();
+        base.OnDetachedFromVisualTree(e);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -195,33 +186,107 @@ internal sealed class CopyableValue : ContentControl
         {
             AimReveal();
         }
+        else if (change.Property == CommandClickProperty)
+        {
+            if (change.OldValue is ICommand old)
+            {
+                old.CanExecuteChanged -= OnOpenChanged;
+            }
+
+            if (change.NewValue is ICommand opens)
+            {
+                opens.CanExecuteChanged += OnOpenChanged;
+            }
+
+            ShowOpen();
+        }
+        else if (change.Property == ClipboardProperty && this.IsAttachedToVisualTree())
+        {
+            Listen(change.GetNewValue<ClipboardCountdown?>());
+        }
     }
 
-    private void OnValueSized(object? sender, SizeChangedEventArgs e) => MeasureValue();
+    private void Listen(ClipboardCountdown? clipboard)
+    {
+        if (_clipboard is not null)
+        {
+            _clipboard.Landed -= OnLanded;
+        }
 
-    // A value takes the whole column, so every row's value ends on one edge and the icons lie over its end.
-    private void MeasureValue() => ValueWidth = Math.Max(0, _value?.Bounds.Width ?? 0);
+        _clipboard = clipboard;
+
+        if (_clipboard is not null)
+        {
+            _clipboard.Landed += OnLanded;
+        }
+    }
+
+    // A copy lands under the label it was made with, which is the field's own, so whichever route copied it the field's icon says so.
+    private void OnLanded(string label)
+    {
+        if (Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        {
+            Dispatcher.UIThread.Post(ShowCheck);
+        }
+    }
+
+    private void ShowCheck()
+    {
+        PseudoClasses.Set(":copied", true);
+        _copyGlyph.IsVisible = false;
+        _copiedGlyph.IsVisible = true;
+        _check?.Dispose();
+        _check = GetValue(ClockProperty).CreateTimer(
+            _ => Dispatcher.UIThread.Post(HideCheck),
+            null,
+            CheckShownFor,
+            Timeout.InfiniteTimeSpan);
+    }
+
+    private void HideCheck()
+    {
+        PseudoClasses.Set(":copied", false);
+        _copyGlyph.IsVisible = true;
+        _copiedGlyph.IsVisible = false;
+    }
 
     private void NameIcons()
     {
         var subject = Subject is { Length: > 0 } said ? said : null;
-
-        if (_copy is not null)
-        {
-            var name = subject is null ? Strings.Copy : ViewModels.UseText.Copy(subject);
-            AutomationProperties.SetName(_copy, name);
-            ToolTip.SetTip(_copy, CopyTip ?? name);
-        }
-
-        _reveal?.Subject = subject;
+        var copy = subject is null ? Strings.Copy : ViewModels.UseText.Copy(subject);
+        AutomationProperties.SetName(_copy, copy);
+        ToolTip.SetTip(_copy, CopyTip ?? copy);
+        var open = subject is null ? Strings.Open : ViewModels.UseText.Open(subject);
+        AutomationProperties.SetName(_open, open);
+        ToolTip.SetTip(_open, open);
+        _reveal.Subject = subject;
     }
 
-    private void AimReveal() => _reveal?.Target = Masked ? MaskedCell : null;
+    private void AimReveal()
+    {
+        _reveal.Target = Masked ? MaskedCell : null;
+        _reveal.IsVisible = Masked;
+        ShowOpen();
+    }
+
+    private void OnOpenChanged(object? sender, EventArgs e) => ShowOpen();
+
+    private void ShowOpen() => _open.IsVisible = !Masked && CommandClick?.CanExecute(null) == true;
 
     private void OnCopyClicked(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
         Copy();
+    }
+
+    private void OnOpenClicked(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+
+        if (CommandClick is { } open && open.CanExecute(null))
+        {
+            open.Execute(null);
+        }
     }
 
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.
@@ -248,31 +313,5 @@ internal sealed class CopyableValue : ContentControl
                 ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
-    }
-
-    private async Task ShowCheckOnceCopiedAsync(Task copying, ClipboardCountdown clipboard, int? landedBefore)
-    {
-        await Task.WhenAny(copying).ConfigureAwait(true);
-
-        if (!copying.IsCompletedSuccessfully || clipboard.Landings == landedBefore)
-        {
-            return;
-        }
-
-        PseudoClasses.Set(":copied", true);
-        _check?.Dispose();
-        _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(() => PseudoClasses.Set(":copied", false)),
-            null,
-            CheckShownFor,
-            Timeout.InfiniteTimeSpan);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _check?.Dispose();
-        _check = null;
-        PseudoClasses.Set(":copied", false);
-        base.OnDetachedFromVisualTree(e);
     }
 }

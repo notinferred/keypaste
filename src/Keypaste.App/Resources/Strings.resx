@@ -77,7 +77,6 @@
   <data name="StrengthStrong" xml:space="preserve"><value>Strong</value></data>
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
-  <data name="Unchanged" xml:space="preserve"><value>Unchanged</value></data>
   <data name="ValueChangedElsewhere" xml:space="preserve"><value>{0} changed elsewhere. Agents are refused until you reload it.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
@@ -262,7 +261,12 @@
   <data name="NotStoredSendItAnotherWayThanXdd068f" xml:space="preserve"><value>Not stored. Send it another way than the link.</value></data>
   <data name="Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="NothingInThisLogMatchesThisFilter" xml:space="preserve"><value>Nothing in this log matches this filter.</value></data>
+  <data name="FieldType" xml:space="preserve"><value>Type</value></data>
+  <data name="MoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="MoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="MoreForValue" xml:space="preserve"><value>More for {0}</value></data>
   <data name="Open" xml:space="preserve"><value>Open</value></data>
+  <data name="OpenValue" xml:space="preserve"><value>Open {0}</value></data>
   <data name="OpenAKeypasteVault" xml:space="preserve"><value>Open a keypaste vault</value></data>
   <data name="OpenAVault" xml:space="preserve"><value>Open a vault…</value></data>
   <data name="OpenItem" xml:space="preserve"><value>Open item</value></data>

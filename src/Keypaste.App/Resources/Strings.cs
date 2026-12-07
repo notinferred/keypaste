@@ -336,6 +336,7 @@ public static class Strings
     public static string FieldNoLongerProtected => Manager.GetString("FieldNoLongerProtected", CultureInfo.CurrentUICulture)!;
     public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
     public static string FieldToAdd => Manager.GetString("FieldToAdd", CultureInfo.CurrentUICulture)!;
+    public static string FieldType => Manager.GetString("FieldType", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeDate => Manager.GetString("FieldTypeDate", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeEmail => Manager.GetString("FieldTypeEmail", CultureInfo.CurrentUICulture)!;
@@ -559,9 +560,11 @@ public static class Strings
     public static string Modified => Manager.GetString("Modified", CultureInfo.CurrentUICulture)!;
     public static string ModifiedValue => Manager.GetString("ModifiedValue", CultureInfo.CurrentUICulture)!;
     public static string MoreActions => Manager.GetString("MoreActions", CultureInfo.CurrentUICulture)!;
+    public static string MoreForValue => Manager.GetString("MoreForValue", CultureInfo.CurrentUICulture)!;
     public static string MoreKinds => Manager.GetString("MoreKinds", CultureInfo.CurrentUICulture)!;
     public static string MoreTemplatesLabel => Manager.GetString("MoreTemplatesLabel", CultureInfo.CurrentUICulture)!;
     public static string Move => Manager.GetString("Move", CultureInfo.CurrentUICulture)!;
+    public static string MoveDown => Manager.GetString("MoveDown", CultureInfo.CurrentUICulture)!;
     public static string MoveIgnoresDotEnv => Manager.GetString("MoveIgnoresDotEnv", CultureInfo.CurrentUICulture)!;
     public static string MoveIntoKeypasteLabel => Manager.GetString("MoveIntoKeypasteLabel", CultureInfo.CurrentUICulture)!;
     public static string MoveKeepsReferences => Manager.GetString("MoveKeepsReferences", CultureInfo.CurrentUICulture)!;
@@ -572,6 +575,7 @@ public static class Strings
     public static string MoveToFolder => Manager.GetString("MoveToFolder", CultureInfo.CurrentUICulture)!;
     public static string MoveToStage => Manager.GetString("MoveToStage", CultureInfo.CurrentUICulture)!;
     public static string MoveToTrash => Manager.GetString("MoveToTrash", CultureInfo.CurrentUICulture)!;
+    public static string MoveUp => Manager.GetString("MoveUp", CultureInfo.CurrentUICulture)!;
     public static string MoveValueDown => Manager.GetString("MoveValueDown", CultureInfo.CurrentUICulture)!;
     public static string MoveValueUp => Manager.GetString("MoveValueUp", CultureInfo.CurrentUICulture)!;
     public static string MoveWritesReferences => Manager.GetString("MoveWritesReferences", CultureInfo.CurrentUICulture)!;
@@ -663,6 +667,7 @@ public static class Strings
     public static string OpenTheLinkWeSentToValueOnThisComputer => Manager.GetString("OpenTheLinkWeSentToValueOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string OpenThisUser => Manager.GetString("OpenThisUser", CultureInfo.CurrentUICulture)!;
     public static string OpenUrl => Manager.GetString("OpenUrl", CultureInfo.CurrentUICulture)!;
+    public static string OpenValue => Manager.GetString("OpenValue", CultureInfo.CurrentUICulture)!;
     public static string OpenVault => Manager.GetString("OpenVault", CultureInfo.CurrentUICulture)!;
     public static string OpenedItOnAnotherComputer => Manager.GetString("OpenedItOnAnotherComputer", CultureInfo.CurrentUICulture)!;
     public static string OpeningTheLink => Manager.GetString("OpeningTheLink", CultureInfo.CurrentUICulture)!;
@@ -1025,7 +1030,6 @@ public static class Strings
     public static string TurnTheSwitchOffHereToStopIt => Manager.GetString("TurnTheSwitchOffHereToStopIt", CultureInfo.CurrentUICulture)!;
     public static string TypeASearchToSave => Manager.GetString("TypeASearchToSave", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
-    public static string Unchanged => Manager.GetString("Unchanged", CultureInfo.CurrentUICulture)!;
     public static string UndidImportValue => Manager.GetString("UndidImportValue", CultureInfo.CurrentUICulture)!;
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
     public static string UndoDotEnvChangedValue => Manager.GetString("UndoDotEnvChangedValue", CultureInfo.CurrentUICulture)!;

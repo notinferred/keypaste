@@ -11,10 +11,14 @@
       Border.group           a group's surface, a step off the window with no line round it and radius 10, filling its column and holding a
                              ctl:GroupedRows of rows with hairlines between them; each row insets itself 14
       Border.group.padded    the same surface round content that is not rows, a notice or a form, inset 14 by 12
-      ctl:FieldRow           a row: label, value, quiet actions, and an optional Detail under the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row that goes on from the one above,
-                             ActionsFirst for label, actions, then the value at the row's end;
+      ctl:FieldRow           a row 40 high: its label 12/500 in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
+                             the label; add stacked to put the label above, adaptive to put it above only while the row is narrow, mono-label for a machine name, continues for a row
+                             that goes on from the one above; LabelContent puts a control, such as a field's name being typed, in the label's place;
                              ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
-      ctl:FieldRow.item-field  an item's row as Passwords reads one: its label in the primary text at the left, its value in the secondary text at the row's end
+      ctl:FieldCell          a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
+                             the keyboard; input draws the control edge round the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
+      ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
+      ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
       StackPanel.edit-actions  an Edit row's actions before its input, in a column the form shares under Grid.IsSharedSizeScope so its inputs line up
       ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
   -->
@@ -49,12 +53,16 @@
         <Panel>
         <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpBorderSubtle}" IsVisible="False" />
         <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpTextSecondary}" IsVisible="False" />
-        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,6">
+        <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,6">
           <TextBlock Name="Label"
                      Classes="label"
                      Text="{TemplateBinding Label}"
                      TextTrimming="CharacterEllipsis"
                      VerticalAlignment="Center" />
+          <ContentPresenter Name="LabelContent"
+                            Content="{TemplateBinding LabelContent}"
+                            VerticalAlignment="Center"
+                            IsVisible="False" />
           <Border Name="LabelGrip"
                   Grid.RowSpan="2"
                   Width="8"
@@ -62,16 +70,20 @@
                   Background="Transparent"
                   Cursor="SizeWestEast"
                   IsVisible="False" />
+          <!-- The 8 between the columns is each column's own margin, so a row with no actions gives its value the whole width to the row's end. -->
           <ContentPresenter Name="PART_ContentPresenter"
                             Grid.Column="1"
+                            Margin="8,0,0,0"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
           <ContentPresenter Name="Actions"
                             Grid.Column="2"
+                            Margin="8,0,0,0"
                             VerticalAlignment="Center"
-                            Content="{TemplateBinding Actions}" />
+                            Content="{TemplateBinding Actions}"
+                            IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <ContentPresenter Name="Detail"
                             Grid.Row="1"
                             Content="{TemplateBinding Detail}"
@@ -86,10 +98,18 @@
   <Style Selector="ctl|FieldRow.changed /template/ Ellipse#ChangedDot">
     <Setter Property="IsVisible" Value="True" />
   </Style>
-  <!-- A row's label, as System Settings draws one: 12/400 in the secondary text. -->
+  <!-- Every field's label, one style everywhere: 12/500 in the secondary text (DESIGN Type, Label). -->
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+  </Style>
+  <!-- A row named by a control, such as a custom field's name being typed, keeps its value where the label's row keeps it. -->
+  <Style Selector="ctl|FieldRow:named /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow:named /template/ ContentPresenter#LabelContent">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="ctl|FieldRow.changed /template/ TextBlock#Label">
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -117,6 +137,7 @@
   <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#PART_ContentPresenter, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.Row" Value="1" />
     <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
   <Style Selector="ctl|FieldRow.stacked /template/ ContentPresenter#Actions, ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#Actions">
@@ -125,6 +146,7 @@
   <!-- A narrow row with no value gives its actions the whole line under its label, so a long action never runs past the row. -->
   <Style Selector="ctl|FieldRow.adaptive:narrow:no-value /template/ ContentPresenter#Actions">
     <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="3" />
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
@@ -151,78 +173,85 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
-  <!-- A field's value with its icons at its end: the eye for a masked value, then copy. The value takes the row's whole text column, so every
-       value ends on the same edge whatever its row holds; the icons lie over that end, on the group's own ground so the value under them does
-       not show through, and fade in while the pointer is over the row or the keyboard is in it. Only their opacity changes, so nothing moves when they
-       appear; a reveal changes neither, so nothing outside the eye says a value is shown. -->
-  <Style Selector="ctl|CopyableValue">
+  <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
+       so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when
+       they light, when a value is revealed or copied, or when the item is edited (DESIGN Information 4, Interaction 9, 18 and 19). -->
+  <Style Selector="ctl|FieldCell">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Panel>
-          <ContentPresenter Name="Value"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                            VerticalContentAlignment="Center" />
-          <StackPanel Name="RowIcons" Orientation="Horizontal" Spacing="0" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource KpBgPanel}">
-            <ctl:RevealButton Name="RevealToggle" Classes="icon ghost sm" IsVisible="{TemplateBinding Masked}" />
-            <Button Name="CopyButton" Classes="icon ghost sm">
-              <Panel>
-                <ctl:KpIcon Name="CopyGlyph" Icon="copy" Size="14" />
-                <ctl:KpIcon Name="CopiedGlyph" Icon="check" Size="14" Foreground="{DynamicResource KpOk}" IsVisible="False" />
-              </Panel>
-            </Button>
-          </StackPanel>
-        </Panel>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <Border Name="Cell"
+                  MinHeight="28"
+                  Padding="8,0"
+                  BorderThickness="1"
+                  BorderBrush="Transparent"
+                  Background="Transparent"
+                  CornerRadius="{DynamicResource KpRadiusField}">
+            <ContentPresenter Name="Value"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <ContentPresenter Name="Slot"
+                            Grid.Column="1"
+                            Width="52"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            Content="{TemplateBinding Actions}" />
+        </Grid>
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector="ctl|CopyableValue /template/ StackPanel#RowIcons">
-    <Setter Property="Opacity" Value="0" />
-    <Setter Property="IsHitTestVisible" Value="False" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.08" Easing="CubicEaseOut" />
-      </Transitions>
-    </Setter>
+  <!-- A value being typed: the control edge and the card's ground round the same cell, its bare input inside it. -->
+  <Style Selector="ctl|FieldCell.input /template/ Border#Cell">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
+    <Setter Property="Background" Value="{DynamicResource TextControlBackground}" />
   </Style>
-  <Style Selector="ctl|FieldRow:pointerover ctl|CopyableValue /template/ StackPanel#RowIcons,
-                   ctl|CopyableValue:pointerover /template/ StackPanel#RowIcons,
-                   ctl|CopyableValue:focus-within /template/ StackPanel#RowIcons,
-                   ctl|CopyableValue:copied /template/ StackPanel#RowIcons">
+  <Style Selector="ctl|FieldCell.input:pointerover /template/ Border#Cell">
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.input:focus-within /template/ Border#Cell">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="ctl|FieldCell /template/ ContentPresenter#Slot Button.icon">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+  </Style>
+  <!-- The slot's icons are faint at rest and full while the row is pointed at or holds the keyboard, or a copy just landed; only their opacity changes. -->
+  <Style Selector="ctl|FieldCell /template/ ContentPresenter#Slot">
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="ctl|FieldRow:pointerover ctl|FieldCell /template/ ContentPresenter#Slot,
+                   ctl|FieldRow:focus-within ctl|FieldCell /template/ ContentPresenter#Slot,
+                   ctl|FieldCell:pointerover /template/ ContentPresenter#Slot,
+                   ctl|FieldCell:focus-within /template/ ContentPresenter#Slot,
+                   ctl|FieldCell:copied /template/ ContentPresenter#Slot">
     <Setter Property="Opacity" Value="1" />
-    <Setter Property="IsHitTestVisible" Value="True" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
-      </Transitions>
-    </Setter>
   </Style>
-  <Style Selector="ctl|CopyableValue:copied /template/ ctl|KpIcon#CopyGlyph">
-    <Setter Property="IsVisible" Value="False" />
+
+  <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
+  <Style Selector="TextBox.bare">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="ctl|CopyableValue:copied /template/ ctl|KpIcon#CopiedGlyph">
-    <Setter Property="IsVisible" Value="True" />
+  <Style Selector="TextBox.bare /template/ Border#PART_BorderElement,
+                   TextBox.bare:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.bare:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
-  <!-- An item's field reads label, actions, value, the value kept to the row's end; a masked value keeps its width, so a reveal moves nothing.
-       After the value's own style, which it overrides. -->
-  <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#Actions">
-    <Setter Property="Grid.Column" Value="1" />
-  </Style>
-  <Style Selector="ctl|FieldRow:actions-first /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Grid.Column" Value="2" />
-  </Style>
-  <Style Selector="ctl|FieldRow:actions-first ctl|RevealedValue">
-    <Setter Property="KeepsToEnd" Value="True" />
-  </Style>
-  <!-- A shown value keeps clear of the eye and copy icon, which stay over the cell's end while it shows. -->
-  <Style Selector="ctl|CopyableValue ctl|RevealedValue">
-    <Setter Property="ShownEndInset" Value="56" />
-  </Style>
+
   <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
   <Style Selector="Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
@@ -234,19 +263,27 @@
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
   </Style>
 
-  <!-- An item's row, as Passwords reads one: the label in the primary text, the value at the row's end in the secondary text, nothing between. -->
-  <Style Selector="ctl|FieldRow.item-field /template/ TextBlock#Label">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
-  </Style>
+  <!-- A field's value: 13/400 in the primary text from the cell's start; a hidden one in the monospace at 14, masked, shown and typed alike, its digits and
+       symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="TextAlignment" Value="Left" />
   </Style>
-  <Style Selector="ctl|FieldRow.item-field ctl|RevealedValue">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+  <Style Selector="ctl|RevealedValue">
+    <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
+  </Style>
+  <Style Selector="ctl|FieldCell ctl|RevealedValue">
+    <Setter Property="KeepsMaskRoom" Value="True" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="True" />
   </Style>
 
   <!-- A row of the two-line list: a tile, title and one secondary line, and an optional time. -->

@@ -513,13 +513,13 @@
                   <StackPanel Spacing="6">
                     <Border Name="VariablesCard" Classes="group" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                       <ctl:GroupedRows>
-                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="180">
+                        <ItemsControl Name="VariableRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}" ctl:FieldRow.LabelWidth="160">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:EnvKeyRow">
-                              <ctl:FieldRow Classes="item-field variable-row" Classes.flagged="{Binding IsFlagged}" ActionsFirst="True" Label="{Binding DisplayKey}">
+                              <ctl:FieldRow Classes="item-field variable-row" Classes.flagged="{Binding IsFlagged}" Label="{Binding DisplayKey}">
                                 <ctl:FieldRow.Detail>
                                   <StackPanel Spacing="2" Margin="0,2,0,0" IsVisible="{Binding HasDetail}">
                                     <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsFlagged}">
@@ -557,10 +557,10 @@
                                                              Subject="{Binding DisplayKey}"
                                                              CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                                              AutomationProperties.AutomationId="{Binding Key, StringFormat='CopyVariable:{0}'}">
-                                            <Panel Width="{Binding $parent[ctl:CopyableValue].ValueWidth}" HorizontalAlignment="Right">
+                                            <Panel>
                                               <!-- "Same as" stands where the dots would, and a shown value covers it. -->
                                               <!-- Docked, not stacked, so a narrow row trims the note instead of drawing it past the value's room. -->
-                                              <DockPanel VerticalAlignment="Center" HorizontalAlignment="Right"
+                                              <DockPanel VerticalAlignment="Center" HorizontalAlignment="Left"
                                                          IsVisible="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).IsSameAs, FallbackValue={x:False}}">
                                                 <ctl:KpIcon DockPanel.Dock="Left" Icon="link" Size="14" Margin="0,0,6,0" Foreground="{DynamicResource KpTextMuted}" />
                                                 <TextBlock Classes="muted size-13" Text="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).SameAsNote, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
@@ -568,9 +568,6 @@
                                               <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
                                               <ctl:RevealedValue Source="{Binding}"
                                                                  MaskedLength="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).MaskedLength, FallbackValue=10}"
-                                                                 Width="{Binding $parent[ctl:CopyableValue].ValueWidth}"
-                                                                 FontFamily="{DynamicResource KpMono}"
-                                                                 WrapsShownValue="True"
                                                                  HugsShownValue="True"
                                                                  VerticalAlignment="Center"
                                                                  RevealBackground="{DynamicResource KpBgActive}" />

@@ -50,6 +50,9 @@ internal static class UseText
     /// <summary>A copy icon's name: Copy and the field's label.</summary>
     internal static string Copy(string label) => string.Format(CultureInfo.CurrentCulture, Strings.CopyValue, label);
 
+    /// <summary>An open icon's name: Open and the field's label.</summary>
+    internal static string Open(string label) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, label);
+
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 

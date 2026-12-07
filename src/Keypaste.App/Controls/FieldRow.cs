@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -14,7 +13,7 @@ namespace Keypaste.App.Controls;
 /// <c>Classes="stacked"</c> puts the label above the value, as a field a person types in keeps it.
 /// A custom field's name takes <c>Classes="mono-label"</c>. The value is the row's content; a row without one gives its label the value's room.
 /// <c>Classes="adaptive"</c> keeps the label at the left and puts it above while the row is under <see cref="NarrowBelow"/> wide.
-/// <see cref="ActionsFirst"/> puts the actions straight after the label and the value at the row's end, as an item's fields read, for a row whose label stays at its left.
+/// <see cref="LabelContent"/> takes the label's place with a control, such as a custom field's name being typed, so its value keeps the value's place.
 /// The label's tooltip names it only while the label is trimmed.
 /// Where an ancestor sets <see cref="LabelWidthProperty"/>, the rows under it share that label column and dragging the edge after a label resizes it.
 /// </remarks>
@@ -35,9 +34,9 @@ internal sealed class FieldRow : ContentControl
     internal static readonly StyledProperty<object?> DetailProperty =
         AvaloniaProperty.Register<FieldRow, object?>(nameof(Detail));
 
-    /// <summary>Whether the row reads label, actions, then the value at its end.</summary>
-    internal static readonly StyledProperty<bool> ActionsFirstProperty =
-        AvaloniaProperty.Register<FieldRow, bool>(nameof(ActionsFirst));
+    /// <summary>What sits in the label's column in place of the label's words, such as the name of a custom field being edited; none by default.</summary>
+    internal static readonly StyledProperty<object?> LabelContentProperty =
+        AvaloniaProperty.Register<FieldRow, object?>(nameof(LabelContent));
 
     /// <summary>The label column's width the rows under an ancestor share, or NaN for the fixed one, which no drag changes.</summary>
     public static readonly AttachedProperty<double> LabelWidthProperty =
@@ -49,8 +48,6 @@ internal sealed class FieldRow : ContentControl
 
     private TextBlock? _label;
     private Grid? _columns;
-    private ContentPresenter? _actions;
-    private ContentPresenter? _value;
     private Control? _grip;
     private (double X, double Width)? _dragFrom;
 
@@ -67,8 +64,6 @@ internal sealed class FieldRow : ContentControl
         base.OnApplyTemplate(e);
         _label = e.NameScope.Find<TextBlock>("Label");
         _columns = e.NameScope.Find<Grid>("Columns");
-        _actions = e.NameScope.Find<ContentPresenter>("Actions");
-        _value = e.NameScope.Find<ContentPresenter>("PART_ContentPresenter");
 
         if (_grip is not null)
         {
@@ -87,29 +82,17 @@ internal sealed class FieldRow : ContentControl
         }
 
         ShowLabelWidth();
-        ShowActionsFirst();
+        ShowNamed();
     }
 
-    private void ShowActionsFirst()
+    // A row names itself by its control only while that control shows, so one template serves a named field and a labelled one.
+    private void ShowNamed() => PseudoClasses.Set(":named", LabelContent is Control { IsVisible: true } or (not null and not Control));
+
+    private void OnLabelContentChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        var first = GetValue(ActionsFirstProperty);
-        PseudoClasses.Set(":actions-first", first);
-
-        if (_columns is not { ColumnDefinitions.Count: 3 } columns || _actions is null || _value is null)
+        if (e.Property == IsVisibleProperty)
         {
-            return;
-        }
-
-        columns.ColumnDefinitions[1].Width = first ? GridLength.Auto : GridLength.Star;
-        columns.ColumnDefinitions[2].Width = first ? GridLength.Star : GridLength.Auto;
-
-        // Tab follows the children's order, so the actions come before the value whenever they sit before it.
-        var actionsAt = columns.Children.IndexOf(_actions);
-        var valueAt = columns.Children.IndexOf(_value);
-
-        if (first == actionsAt > valueAt)
-        {
-            columns.Children.Move(actionsAt, valueAt);
+            ShowNamed();
         }
     }
 
@@ -181,9 +164,19 @@ internal sealed class FieldRow : ContentControl
         {
             ShowLabelWidth();
         }
-        else if (change.Property == ActionsFirstProperty)
+        else if (change.Property == LabelContentProperty)
         {
-            ShowActionsFirst();
+            if (change.OldValue is Control old)
+            {
+                old.PropertyChanged -= OnLabelContentChanged;
+            }
+
+            if (change.NewValue is Control named)
+            {
+                named.PropertyChanged += OnLabelContentChanged;
+            }
+
+            ShowNamed();
         }
         else if (change.Property == GroupedRows.FollowsARowProperty)
         {
@@ -209,10 +202,10 @@ internal sealed class FieldRow : ContentControl
         set => SetValue(LabelProperty, value);
     }
 
-    internal bool ActionsFirst
+    internal object? LabelContent
     {
-        get => GetValue(ActionsFirstProperty);
-        set => SetValue(ActionsFirstProperty, value);
+        get => GetValue(LabelContentProperty);
+        set => SetValue(LabelContentProperty, value);
     }
 
     internal object? Actions

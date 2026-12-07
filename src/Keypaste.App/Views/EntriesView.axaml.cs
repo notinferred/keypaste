@@ -354,9 +354,8 @@ internal sealed partial class EntriesView : UserControl
     // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
     private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");
 
-    // The row moved under the keyboard, so the keyboard follows it to its new place on the button it pressed.
-    private void FocusMovedField(EditedFieldRow moved) =>
-        FocusInRow(moved, TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { Name: "EditedFieldDown" } ? "EditedFieldDown" : "EditedFieldUp");
+    // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
+    private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");
 
     private void FocusInRow(EditedFieldRow row, string control) =>
         Dispatcher.UIThread.Post(
@@ -375,7 +374,7 @@ internal sealed partial class EntriesView : UserControl
         Dispatcher.UIThread.Post(
             () => this.GetVisualDescendants().OfType<CopyableValue>()
                 .FirstOrDefault(value => value.Name == "CopyFieldValue" && value.DataContext is EntryFieldRow row && row.Name == field)
-                ?.CopyButton?.Focus(NavigationMethod.Tab),
+                ?.CopyButton.Focus(NavigationMethod.Tab),
             DispatcherPriority.Loaded);
 
     private void OnEntriesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

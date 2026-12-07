@@ -286,7 +286,7 @@ internal sealed partial class EntryDetailViewModel
     }
 
     private EditedFieldRow EditedRow(EntryFieldRow row, PresetField? preset) =>
-        NewEditedField(new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType }, preset, row.Value);
+        NewEditedField(new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType }, preset, row.Value, row.IsMasked ? row : null);
 
     /// <summary>The expiry the edit writes, or null when it keeps the one the item has: the day chosen is the last it works, so it expires as that day ends, where the person is.</summary>
     private ItemExpiry? ComposeExpiry() =>

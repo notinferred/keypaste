@@ -68,6 +68,9 @@
       <SolidColorBrush x:Key="KpDanger" Color="#FF6961" />
       <!-- Indigo, a hue apart from system blue, so information never reads as the view's accent. -->
       <SolidColorBrush x:Key="KpInfo" Color="#A09EFF" />
+      <!-- A shown secret's digits and symbols, apart from its letters so 0 and O, 1, l and | never read alike; 4.5:1 on the panel and the card. -->
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#6CB4FF" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#FF9F5A" />
       <SolidColorBrush x:Key="KpDangerTint" Color="#24FF6961" />
       <!-- An added line's ground, as a removed one takes the danger tint. -->
       <SolidColorBrush x:Key="KpOkTint" Color="#243DD06B" />
@@ -122,6 +125,8 @@
       <SolidColorBrush x:Key="KpOk" Color="#1A7A35" />
       <SolidColorBrush x:Key="KpDanger" Color="#C4261F" />
       <SolidColorBrush x:Key="KpInfo" Color="#5856D6" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#0A5FC2" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#A0410D" />
       <SolidColorBrush x:Key="KpDangerTint" Color="#1AC4261F" />
       <SolidColorBrush x:Key="KpOkTint" Color="#1A1A7A35" />
       <SolidColorBrush x:Key="KpDangerTintHover" Color="#2BC4261F" />
@@ -147,6 +152,8 @@
       <SolidColorBrush x:Key="KpTextSecondary" Color="#F5F5F7" />
       <SolidColorBrush x:Key="KpTextMuted" Color="#D1D1D6" />
       <SolidColorBrush x:Key="KpTextDisabled" Color="#A1A1A6" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#A8D2FF" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#FFC896" />
       <SolidColorBrush x:Key="KpIdle" Color="#C7C7CC" />
       <SolidColorBrush x:Key="KpLine1" Color="#6E7076" />
       <SolidColorBrush x:Key="KpLine2" Color="#74767C" />
@@ -166,6 +173,8 @@
       <SolidColorBrush x:Key="KpTextSecondary" Color="#1D1D1F" />
       <SolidColorBrush x:Key="KpTextMuted" Color="#3A3A3C" />
       <SolidColorBrush x:Key="KpTextDisabled" Color="#545458" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#003A85" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#6E2A00" />
       <SolidColorBrush x:Key="KpIdle" Color="#3A3A3C" />
       <SolidColorBrush x:Key="KpLine1" Color="#6E7076" />
       <SolidColorBrush x:Key="KpLine2" Color="#74767C" />

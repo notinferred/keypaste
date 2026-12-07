@@ -90,6 +90,21 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<bool> KeepsToEndProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsToEnd));
 
+    /// <summary>What a shown value's digits are drawn in, so a 0 never reads as an O; letters keep <see cref="Foreground"/>.</summary>
+    internal static readonly StyledProperty<IBrush?> DigitBrushProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(DigitBrush));
+
+    /// <summary>What a shown value's symbols are drawn in, so a | never reads as an l.</summary>
+    internal static readonly StyledProperty<IBrush?> SymbolBrushProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(SymbolBrush));
+
+    /// <summary>Whether a value shown on one line asks only for its mask's room, cut at the cell's end, so a reveal changes nothing around the cell.</summary>
+    internal static readonly StyledProperty<bool> KeepsMaskRoomProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsMaskRoom));
+
+    /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
+    internal const int MaskDots = 12;
+
     private const double _revealInset = 6;
     private const double _revealEdge = 16;
 
@@ -101,7 +116,7 @@ internal sealed class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty);
         AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
     }
 
@@ -177,6 +192,24 @@ internal sealed class RevealedValue : Control
         set => SetValue(WrapsShownValueProperty, value);
     }
 
+    internal bool KeepsMaskRoom
+    {
+        get => GetValue(KeepsMaskRoomProperty);
+        set => SetValue(KeepsMaskRoomProperty, value);
+    }
+
+    internal IBrush? DigitBrush
+    {
+        get => GetValue(DigitBrushProperty);
+        set => SetValue(DigitBrushProperty, value);
+    }
+
+    internal IBrush? SymbolBrush
+    {
+        get => GetValue(SymbolBrushProperty);
+        set => SetValue(SymbolBrushProperty, value);
+    }
+
     internal IBrush? RevealBackground
     {
         get => GetValue(RevealBackgroundProperty);
@@ -194,7 +227,10 @@ internal sealed class RevealedValue : Control
     /// than assert that a method was called. <c>internal</c>, so it is reachable through
     /// <c>InternalsVisibleTo</c> and by nothing else.
     /// </remarks>
-    internal string Rendered => _shown ?? new string('•', Math.Max(0, MaskedLength));
+    internal string Rendered => _shown ?? (MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
+
+    /// <summary>Whether a shown value is cut short of its end, so its tooltip draws it whole.</summary>
+    internal bool IsCut { get; private set; }
 
     /// <summary>Shows the value, or hides it if it is shown.</summary>
     internal void ToggleReveal()
@@ -271,6 +307,12 @@ internal sealed class RevealedValue : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (_shown is not null && KeepsMaskRoom && !WrapsShownValue)
+        {
+            var mask = Layout(MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
+            return new Size(mask.Width, mask.Height);
+        }
+
         var text = Layout();
 
         var wraps = (HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width) - ShownEndInset;
@@ -281,6 +323,20 @@ internal sealed class RevealedValue : Control
         }
 
         return new Size(text.Width, text.Height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var arranged = base.ArrangeOverride(finalSize);
+        var cut = _shown is not null && !WrapsShownValue && Layout().WidthIncludingTrailingWhitespace > Room(finalSize.Width) - ShownEndInset + 1;
+
+        if (cut != IsCut)
+        {
+            IsCut = cut;
+            ToolTip.SetTip(this, cut ? new WholeValueTip(this) : null);
+        }
+
+        return arranged;
     }
 
     public override void Render(DrawingContext context)
@@ -297,7 +353,7 @@ internal sealed class RevealedValue : Control
             // A cell narrower than the mask draws as many whole dots as it holds, never half of one.
             if (MaskedLength > 0 && text.Width > bounds.Width && bounds.Width > 0)
             {
-                text = Layout(new string('•', (int)(bounds.Width / (text.Width / MaskedLength))));
+                text = Layout(new string('•', (int)(bounds.Width / (text.Width / MaskDots))));
             }
 
             // Inside a mirrored cell the mask keeps to the cell's start, as its note expects; only the letters stay left to right.
@@ -365,6 +421,12 @@ internal sealed class RevealedValue : Control
     private void StopShowing()
     {
         _shown = null;
+
+        if (IsCut)
+        {
+            IsCut = false;
+            ToolTip.SetTip(this, null);
+        }
 
         if (_reading is { } read)
         {
@@ -482,12 +544,95 @@ internal sealed class RevealedValue : Control
     /// </remarks>
     protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
 
-    private FormattedText Layout(string? drawn = null) =>
-        new(
+    private FormattedText Layout(string? drawn = null)
+    {
+        var text = new FormattedText(
             drawn ?? Rendered,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
             new Typeface(FontFamily),
             FontSize,
             Foreground);
+
+        if (drawn is null && _shown is { } shown)
+        {
+            Colour(text, shown, DigitBrush, SymbolBrush);
+        }
+
+        return text;
+    }
+
+    /// <summary>Draws each run of digits and of symbols in its own brush, leaving letters and spaces in the text's.</summary>
+    internal static void Colour(FormattedText text, string shown, IBrush? digits, IBrush? symbols)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(shown);
+
+        var start = 0;
+
+        while (start < shown.Length)
+        {
+            var kind = KindOf(shown[start]);
+            var end = start + 1;
+
+            while (end < shown.Length && KindOf(shown[end]) == kind)
+            {
+                end++;
+            }
+
+            if ((kind == CharacterKind.Digit ? digits : kind == CharacterKind.Symbol ? symbols : null) is { } brush)
+            {
+                text.SetForegroundBrush(brush, start, end - start);
+            }
+
+            start = end;
+        }
+    }
+
+    private static CharacterKind KindOf(char character) =>
+        char.IsDigit(character) ? CharacterKind.Digit
+        : char.IsLetter(character) || char.IsWhiteSpace(character) || char.IsSurrogate(character) || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark ? CharacterKind.Letter
+        : CharacterKind.Symbol;
+
+    private enum CharacterKind
+    {
+        Letter,
+        Digit,
+        Symbol,
+    }
+
+    /// <summary>
+    /// A cut value's tooltip, which draws the cell's own value from the cell and holds none of it.
+    /// </summary>
+    /// <remarks>A string tooltip would be a TextBlock, whose peer publishes its text (T-22); this has no peer and no text property.</remarks>
+    private sealed class WholeValueTip(RevealedValue cell) : Control
+    {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (cell._shown is null)
+            {
+                return default;
+            }
+
+            var text = cell.Layout();
+            text.MaxTextWidth = Math.Min(480, double.IsInfinity(availableSize.Width) ? 480 : availableSize.Width);
+            return new Size(text.WidthIncludingTrailingWhitespace, text.Height);
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (cell._shown is null)
+            {
+                return;
+            }
+
+            var text = cell.Layout();
+            text.MaxTextWidth = Math.Max(1, Bounds.Width);
+            context.DrawText(text, default);
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
+    }
 }

@@ -4,58 +4,91 @@
 
   <!--
     Where an item is written, New item's form and the item pane edited in place alike, and a project's variables: one design for creating and
-    editing. Each input keeps its control edge at 3:1, so a person sees what can be typed in and where the caret is, and its row a step lighter
-    while it is typed in. Each container carries the item-sheet class; an input in a row carries in-row.
+    editing. Each value is typed in the cell it is read in (Groups.axaml, FieldCell.input), which draws the control edge at 3:1 round a bare input,
+    so nothing moves between reading and editing (DESIGN Interaction 19). Each container carries the item-sheet class.
   -->
-  <Style Selector="Border.item-sheet ctl|FieldRow.item-field">
-    <Setter Property="Margin" Value="6,0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSm}" />
+
+  <!-- A suggesting box set bare inside an input cell, as TextBox.bare is. -->
+  <Style Selector="AutoCompleteBox.bare /template/ TextBox#PART_TextBox, ctl|UsernameBox.bare /template/ TextBox#PART_TextBox">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.item-sheet ctl|FieldRow.item-field /template/ Grid#Columns">
-    <Setter Property="Margin" Value="8,6" />
+  <Style Selector="AutoCompleteBox.bare /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement,
+                   ctl|UsernameBox.bare /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
-  <Style Selector="Border.item-sheet ctl|FieldRow.item-field /template/ Border#Rule">
-    <Setter Property="Margin" Value="8,0" />
-  </Style>
-  <Style Selector="Border.item-sheet ctl|FieldRow.item-field:focus-within">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+  <!-- A date keeps its own picker's edge, at the cell's height. -->
+  <Style Selector="CalendarDatePicker.in-cell">
+    <Setter Property="MinHeight" Value="28" />
   </Style>
 
-  <Style Selector="TextBox.in-row, ctl|UsernameBox.in-row /template/ TextBox#PART_TextBox, AutoCompleteBox.in-row /template/ TextBox#PART_TextBox">
+  <!-- The title as the item heads its pane, in the same cell, size and place as read: a value's cell round heading text, centred, sized to the title; its size is its class, size-20. -->
+  <Style Selector="Border.title-cell">
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ctl|FieldRow.title-row">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|FieldRow.title-row /template/ Grid#Columns">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="ColumnSpacing" Value="0" />
+  </Style>
+  <Style Selector="ctl|FieldRow.title-row /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow.title-row /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="3" />
+  </Style>
+  <Style Selector="TextBox.title-input">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="LetterSpacing" Value="-0.2" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A custom field's name, typed where its label reads: the label's weight, and its size, size-12, in a cell's edge. -->
+  <Style Selector="TextBox.name-input">
+    <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
   </Style>
-  <Style Selector="ctl|MaskedInput.in-row">
-    <Setter Property="MinHeight" Value="28" />
+
+  <!-- A card's last row that adds one, such as Add field: its button where the label starts, across the label's column and the value's. -->
+  <Style Selector="ctl|FieldRow.add-row /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow.add-row /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="Button.add-field /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+  </Style>
+
+  <!-- New item's and a form's inputs where a row is still 32 high, as every form's are. -->
+  <Style Selector="TextBox.in-row, ctl|UsernameBox.in-row /template/ TextBox#PART_TextBox, AutoCompleteBox.in-row /template/ TextBox#PART_TextBox">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="8,4" />
   </Style>
   <Style Selector="ctl|MaskedInput.in-row /template/ Border#Frame">
     <Setter Property="Padding" Value="8,4" />
-  </Style>
-
-  <!-- The title, as the item heads its pane: large, bold and centred, with no box. -->
-  <Style Selector="TextBox.title-field">
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-  </Style>
-  <!-- A label at the left reads level with its input's first line, whatever caption the input has under it. -->
-  <Style Selector="Border.item-sheet ctl|FieldRow.adaptive:not(:narrow) /template/ TextBlock#Label">
-    <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Margin" Value="0,6,0,0" />
-  </Style>
-  <!-- Every row keeps the room of Generate, so the values' ends line up. -->
-  <Style Selector="Border.item-sheet ctl|FieldRow.adaptive /template/ ContentPresenter#Actions">
-    <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="MinWidth" Value="28" />
-  </Style>
-  <!-- A custom field names itself in its row, so its name takes the label's room. -->
-  <Style Selector="Border.item-sheet ctl|FieldRow.named /template/ TextBlock#Label">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.item-sheet ctl|FieldRow.named /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Grid.Column" Value="0" />
-    <Setter Property="Grid.ColumnSpan" Value="2" />
-  </Style>
-  <Style Selector="Border.item-sheet Button.add-field /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
   </Style>
 </Styles>

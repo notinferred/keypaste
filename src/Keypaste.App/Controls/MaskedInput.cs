@@ -1,7 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Keypaste.App.Resources;
 using Keypaste.App.ViewModels;
 
 namespace Keypaste.App.Controls;
@@ -35,10 +38,49 @@ namespace Keypaste.App.Controls;
 /// it is not nothing; SECURITY.md says so rather than implying the GUI matches
 /// <c>ConsoleSecretPrompt</c>.
 /// </para>
+/// <para>
+/// <b>Its eye.</b> Every hidden input has an eye inside its end (DESIGN Interaction 9). It shows the value through a
+/// <see cref="RevealedValue"/> asking <see cref="RevealSource"/>, or a <see cref="SecretField"/> sink's own buffer, only while
+/// shown, so the control still holds nothing and publishes nothing; where a row draws the eye in its slot instead,
+/// <see cref="ShowsEye"/> is off and that eye asks the same source.
+/// </para>
 /// </remarks>
 internal sealed class MaskedInput : TemplatedControl
 {
-    public MaskedInput() => FlowDirection = Avalonia.Media.FlowDirection.LeftToRight;
+    public MaskedInput()
+    {
+        FlowDirection = Avalonia.Media.FlowDirection.LeftToRight;
+
+        // Interaction 25: a hidden field's menu, with no Cut or Copy while it is masked.
+        var paste = new MenuItem { Header = Strings.Paste };
+        paste.Click += (_, _) => Paste();
+        ContextMenu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = Strings.Cut, IsEnabled = false },
+                new MenuItem { Header = Strings.Copy, IsEnabled = false },
+                paste,
+            },
+        };
+        ContextMenu.Opening += (_, _) => paste.IsEnabled = CanPaste;
+    }
+
+    /// <summary>What the eye shows, read only while shown; a <see cref="SecretField"/> sink's buffer when unset.</summary>
+    internal static readonly StyledProperty<IRevealSource?> RevealSourceProperty =
+        AvaloniaProperty.Register<MaskedInput, IRevealSource?>(nameof(RevealSource));
+
+    /// <summary>Whether its own eye shows inside its end; off where the row's slot holds the eye.</summary>
+    internal static readonly StyledProperty<bool> ShowsEyeProperty =
+        AvaloniaProperty.Register<MaskedInput, bool>(nameof(ShowsEye), true);
+
+    /// <summary>Whether an empty field stands for a value it keeps, such as an item's password being edited, so it shows that value's mask.</summary>
+    internal static readonly StyledProperty<bool> KeepsMaskProperty =
+        AvaloniaProperty.Register<MaskedInput, bool>(nameof(KeepsMask));
+
+    private RevealedValue? _revealed;
+    private RevealButton? _eye;
+    private SecretFieldReveal? _sinkReveal;
 
 
     /// <summary>How many characters the buffer holds, which is all this control knows.</summary>
@@ -125,6 +167,76 @@ internal sealed class MaskedInput : TemplatedControl
         set => SetValue(AllowsPasteProperty, value);
     }
 
+    internal IRevealSource? RevealSource
+    {
+        get => GetValue(RevealSourceProperty);
+        set => SetValue(RevealSourceProperty, value);
+    }
+
+    internal bool ShowsEye
+    {
+        get => GetValue(ShowsEyeProperty);
+        set => SetValue(ShowsEyeProperty, value);
+    }
+
+    internal bool KeepsMask
+    {
+        get => GetValue(KeepsMaskProperty);
+        set => SetValue(KeepsMaskProperty, value);
+    }
+
+    /// <summary>The cell its eye shows the value in.</summary>
+    internal RevealedValue? RevealCell => _revealed;
+
+    /// <summary>Its own eye, inside its end.</summary>
+    internal RevealButton? Eye => _eye;
+
+    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into a <see cref="SecretField"/> sink.</summary>
+    private IRevealSource? Revealing => RevealSource ?? (Sink is SecretField typed ? _sinkReveal ??= new SecretFieldReveal(typed) : null);
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnApplyTemplate(e);
+        _revealed = e.NameScope.Find<RevealedValue>("PART_Revealed");
+        _eye = e.NameScope.Find<RevealButton>("PART_Eye");
+        AimEye();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RevealedValue.ShownChanged += OnShownChanged;
+        OnShownChanged();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        RevealedValue.ShownChanged -= OnShownChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnShownChanged() => PseudoClasses.Set(":revealed", _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed));
+
+    private void AimEye()
+    {
+        if (_revealed is not null)
+        {
+            _revealed.Source = Revealing;
+        }
+
+        if (_eye is not null)
+        {
+            _eye.Target = _revealed;
+            _eye.Subject = AutomationProperties.GetName(this);
+            _eye.IsVisible = ShowsEye && Revealing is not null;
+        }
+    }
+
+    private void ShowMask() =>
+        Display = new string('•', MaskedLength > 0 ? MaskedLength : KeepsMask ? RevealedValue.MaskDots : 0);
+
     /// <summary>What the paste gesture runs for a field with no <see cref="Sink"/>, or null for nothing.</summary>
     /// <remarks>Not a styled property: it holds a delegate, never anything the field was given.</remarks>
     internal Func<Task>? Pasting { get; set; }
@@ -141,10 +253,18 @@ internal sealed class MaskedInput : TemplatedControl
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == MaskedLengthProperty)
+        if (change.Property == MaskedLengthProperty || change.Property == KeepsMaskProperty)
         {
-            var length = Math.Max(0, MaskedLength);
-            Display = new string('•', length);
+            ShowMask();
+        }
+        else if (change.Property == SinkProperty)
+        {
+            _sinkReveal = null;
+            AimEye();
+        }
+        else if (change.Property == RevealSourceProperty || change.Property == ShowsEyeProperty || change.Property == AutomationProperties.NameProperty)
+        {
+            AimEye();
         }
     }
 
