@@ -32,6 +32,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     // Counts the values shown, so a keep that ends after the value changed neither marks nor lets out the new one.
     private int _shown;
 
+    // The keep under way for the value shown, or null.
+    private Task<bool>? _keeping;
+
     /// <summary>Generate password…, on its own: a value to copy, kept in the generator history when copied.</summary>
     /// <param name="clipboard">The clipboard that clears itself.</param>
     /// <param name="keep">Keeps a value in the generator history, and says what stopped it, or null once kept.</param>
@@ -191,6 +194,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     private void ValueMoved()
     {
         _kept = false;
+        _keeping = null;
         _shown++;
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
@@ -206,13 +210,24 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     internal partial string? KeepProblem { get; private set; }
 
     // A value leaves the popover only once the history holds it, and is kept once however often it leaves.
-    private async Task<bool> KeepAsync()
+    private Task<bool> KeepAsync()
     {
         if (_kept)
         {
-            return true;
+            return Task.FromResult(true);
         }
 
+        // Copy and Use pressed while one keep is saving share it, so the history holds the value once.
+        if (_keeping is null || _keeping.IsCompleted)
+        {
+            _keeping = KeepOnceAsync();
+        }
+
+        return _keeping;
+    }
+
+    private async Task<bool> KeepOnceAsync()
+    {
         var shown = _shown;
         var problem = await _keep(Value).ConfigureAwait(true);
 

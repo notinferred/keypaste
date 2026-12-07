@@ -2148,7 +2148,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal void Forget(Task? saving)
     {
         saving?.ContinueWith(
-            _ => Post(() => ShowToast(Resources.Strings.ThatCouldntBeSavedTryAgain, ToastTone.Warning)),
+            failed =>
+            {
+                // Read, so the failure is observed here and not raised again as unobserved when the task is collected.
+                _ = failed.Exception;
+                Post(() => ShowToast(Resources.Strings.ThatCouldntBeSavedTryAgain, ToastTone.Warning));
+            },
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
