@@ -3,8 +3,8 @@
 # declares: the bundle beside a link to /Applications, built by hdiutil and signed with KEYPASTE_MACOS_IDENTITY, which
 # the workflow then notarizes; an ad-hoc build leaves the image unsigned. The image is then attached read-only and checked as a person would open it: its entries,
 # the bundle's bytes and modes against the zip's, its seal verified strictly with no extended attribute added, the plist
-# versions, the binary's version, the bridge, and a --selftest started through LaunchServices from the image, which is
-# detached afterwards.
+# versions, the binary's version and the bridge from the image, and a --selftest started through LaunchServices from a
+# copy dragged out of it, as a person installs it; the image is detached afterwards.
 #
 # Build logs go to stderr; the path of the image is the only line on stdout.
 #
@@ -33,18 +33,24 @@ cleanup() {
   attached "$fill" || attached "$volume" || rm -rf "$work"
 }
 
-readonly LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+# The image is the filled volume converted, so it mounts with the fill volume's UUID and file IDs, and LaunchServices keeps
+# a record of the fill volume as still mounted: a bundle started from the image can resolve to the fill mount point,
+# gone by then ("its executable is missing"), and registering it there can fail (-9499). A copy dragged out of the image,
+# as a person installs it, shares neither, so LaunchServices starts that copy.
+copy_out() {
+  local app="$1" copy="$2"
+  ditto "$app" "$copy"
+  codesign --verify --deep --strict "$copy" >&2 || die "the copy of $(basename "$app") dragged out of the image does not verify strictly"
+}
 
-# The image is the filled volume converted, so it mounts with the fill volume's UUID and file IDs, and LaunchServices
-# can resolve a bundle it recorded there to the fill mount point, gone by then: open says the executable is missing. So
-# LaunchServices forgets the fill copy before its volume goes, and records the image's copy where it is mounted, which
-# its database must show before anything opens it.
-forget_registration() { "$LSREGISTER" -u "$1" > /dev/null 2>&1 || true; }
-register_at() {
-  local app="$1"
-  "$LSREGISTER" -f "$app" >&2 || die "LaunchServices did not register $app"
-  grep -qF "$app (0x" < <("$LSREGISTER" -dump 2> /dev/null | grep '^path:') \
-    || die "LaunchServices does not list $app after registering it, so open could start another copy or none"
+# open -W waits for the app to quit, which a start that hangs never does, so perl's alarm bounds it, as verify.sh's
+# timeouts do without GNU timeout; the copy's processes are ended if it fires.
+open_bounded() {
+  local seconds="$1" app="$2"
+  shift 2
+  perl -e 'alarm shift; exec @ARGV' "$seconds" open -W -n -g "$@" "$app" && return
+  pkill -f "$app/Contents/MacOS/" || true
+  die "LaunchServices did not start and finish $app within $seconds seconds"
 }
 
 # A service still reading the filled volume can make its eject busy, so it is asked again before being forced; the checks
@@ -70,8 +76,6 @@ write_image() {
   mkdir -p "$fill"
   hdiutil attach "$work/blank.dmg" -nobrowse -noautoopen -mountpoint "$fill" >&2
   ditto --norsrc --noextattr --noqtn --noacl "$folder" "$fill"
-  local bundle
-  for bundle in "$fill"/*.app; do forget_registration "$bundle"; done
   detach_filled
   hdiutil convert "$work/blank.dmg" -format UDZO -o "$image" >&2
   rm -f "$work/blank.dmg"
@@ -125,13 +129,13 @@ selftest() {
   mkdir -p "$volume"
   hdiutil attach "$work/image.dmg" -readonly -nobrowse -noautoopen -mountpoint "$volume" > /dev/null
   sealed_without_attributes "$volume/keypaste.app" 'the selftest image'
-  # Opened as the build opens keypaste.app: registered where the image is mounted, then started by LaunchServices.
-  register_at "$volume/keypaste.app"
+  # Started as the build starts keypaste.app: copied out of the image, then by LaunchServices within a bound.
+  copy_out "$volume/keypaste.app" "$work/opened/keypaste.app"
   : > "$work/launched"
-  open -W -n -g --stdout "$work/launched" "$volume/keypaste.app"
-  grep -qx 'selftest bundle ran' "$work/launched" || die "selftest: LaunchServices did not start the bundle from the image"
+  open_bounded 60 "$work/opened/keypaste.app" --stdout "$work/launched"
+  grep -qx 'selftest bundle ran' "$work/launched" || die "selftest: LaunchServices did not start the bundle copied out of the image"
   hdiutil detach "$volume" > /dev/null || die "selftest: the image did not detach from $volume"
-  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified, without attributes and opened by LaunchServices; a FinderInfo and a stray attribute refused"
+  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified, without attributes and, copied out, started by LaunchServices; a FinderInfo and a stray attribute refused"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -194,13 +198,13 @@ reported="$("$executable" --version | tr -d '[:space:]')"
 [ -x "$contents/MacOS/keypaste" ] || die "$name carries no executable keypaste"
 case "$("$contents/MacOS/keypaste" mcp --help 2>&1)" in "the MCP server your AI tools start"*) ;; *) die "the keypaste in $name does not answer mcp --help" ;; esac
 
+copy_out "$volume/keypaste.app" "$work/opened/keypaste.app"
 : > "$work/launched"
-register_at "$volume/keypaste.app"
-open -W -n -g --stdout "$work/launched" --stderr "$work/launched.err" "$volume/keypaste.app" --args --selftest
+open_bounded 180 "$work/opened/keypaste.app" --stdout "$work/launched" --stderr "$work/launched.err" --args --selftest
 grep -q '^keypaste-app: selftest ok ' "$work/launched" \
-  || die "the bundle started from $name through LaunchServices did not pass --selftest: $(cat "$work/launched" "$work/launched.err")"
+  || die "the bundle copied out of $name and started through LaunchServices did not pass --selftest: $(cat "$work/launched" "$work/launched.err")"
 grep -q '^keypaste-app: Argon2 derived natively by .*/keypaste\.app/Contents/MacOS/libargon2\.1\.dylib$' "$work/launched" \
-  || die "the bundle started from $name did not derive with the libargon2.1.dylib in its Contents/MacOS: $(cat "$work/launched")"
+  || die "the bundle copied out of $name did not derive with the libargon2.1.dylib in its Contents/MacOS: $(cat "$work/launched")"
 cat "$work/launched" >&2
 
 hdiutil detach "$volume" >&2 || die "$name did not detach from $volume after its checks"
