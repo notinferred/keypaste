@@ -621,6 +621,31 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.NotNull(clipboard.Content);
     }
 
+    /// <summary>Use pressed while Copy's keep is still saving waits for that keep rather than keeping the value a second time (D.6).</summary>
+    [Fact]
+    public async Task Use_while_Copys_keep_saves_shares_it_and_keeps_the_value_once()
+    {
+        var clipboard = new FakeClipboard();
+        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
+        using var field = new SecretField(countdown);
+        var keeping = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keeps = 0;
+        var closed = false;
+        using var popover = new GeneratorPopoverViewModel(countdown, new GeneratorViewModel(), field, _ => { keeps++; return keeping.Task; }, value => field.TakeFrom(value), () => closed = true);
+        popover.RegenerateCommand.Execute(null);
+
+        var copying = popover.CopyCommand.ExecuteAsync(null);
+        var using_ = popover.UseCommand.ExecuteAsync(null);
+        keeping.SetResult(null);
+        await copying;
+        await using_;
+
+        Assert.Equal(1, keeps);
+        Assert.NotNull(clipboard.Content);
+        Assert.True(field.HasValue);
+        Assert.True(closed);
+    }
+
     [Fact]
     public void Save_remembers_no_settings_when_the_popovers_password_was_typed_over_or_the_value_was_a_custom_field()
     {

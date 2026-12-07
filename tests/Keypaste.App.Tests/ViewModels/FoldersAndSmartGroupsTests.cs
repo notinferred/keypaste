@@ -297,6 +297,48 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Empty(_session.Unlocked!.ReadSmartGroups());
     }
 
+    private const string _forgottenFailure = "a save nothing waited for failed";
+
+    /// <summary>A save the window does not wait for that fails says so in a toast, and its failure is observed there rather than raised again as unobserved (D.6).</summary>
+    [Fact]
+    public void A_save_nothing_waits_for_that_fails_says_so_once()
+    {
+        using var shell = Shell();
+        var unobserved = 0;
+
+        void Count(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.InnerExceptions.Any(inner => inner.Message == _forgottenFailure))
+            {
+                Interlocked.Increment(ref unobserved);
+            }
+        }
+
+        TaskScheduler.UnobservedTaskException += Count;
+
+        try
+        {
+            ForgetAFailure(shell);
+            Eventually.Holds(
+                () => shell.Toasts.Shown.Any(toast => toast.Message == Resources.Strings.ThatCouldntBeSavedTryAgain),
+                TimeSpan.FromSeconds(20),
+                "the failure was never shown");
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.Equal(0, Volatile.Read(ref unobserved));
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Count;
+        }
+    }
+
+    // Not inlined, so the failed task is unreachable once it returns and a collection would finalize it.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void ForgetAFailure(ShellViewModel shell) => shell.Forget(Task.FromException(new InvalidOperationException(_forgottenFailure)));
+
     [Fact]
     public void A_tag_becomes_a_smart_group_in_one_click_and_a_second_click_shows_the_same_one()
     {
