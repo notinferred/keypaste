@@ -77,18 +77,10 @@
         <!-- The value: masked, revealed in place by the eye inside the field, never filled in by the requester. -->
         <StackPanel Spacing="6" IsVisible="{Binding OnValueStep}">
           <TextBlock Classes="label" Text="{Binding Variable, StringFormat='Value for {0}'}" />
-          <Panel>
-            <ctl:MaskedInput x:Name="ValueInput" Padding="12,0,40,0" AllowsPaste="True"
-                             Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}"
-                             AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
-            <!-- Draws nothing at rest, so the field's own dots show; shown, the value covers them on the field's ground. -->
-            <ctl:RevealedValue x:Name="RevealedText" Source="{Binding Revealed}" IsHitTestVisible="False" Margin="12,0,40,0" VerticalAlignment="Center"
-                               HugsShownValue="True" RevealBackground="{DynamicResource TextControlBackground}"
-                               FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextPrimary}"
-                               AutomationProperties.Name="The value you typed" />
-            <ctl:RevealButton Name="Reveal" Classes="icon ghost sm" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
-                              Target="{Binding #RevealedText}" Subject="the value you typed" />
-          </Panel>
+          <!-- Its eye, inside its end, shows what was typed in place of the dots. -->
+          <ctl:MaskedInput x:Name="ValueInput" AllowsPaste="True"
+                           Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" RevealSource="{Binding Revealed}"
+                           AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
             <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
             <WrapPanel Grid.Column="1">

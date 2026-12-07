@@ -152,6 +152,11 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
 
     internal int MaskedLength => _password.Length;
 
+    /// <summary>What the password's eye shows: what was typed, read only while shown.</summary>
+    internal TypedReveal Revealed => _revealed ??= new(this, nameof(MaskedLength), () => _password);
+
+    private TypedReveal? _revealed;
+
     internal bool IsChoosing => Validated is null;
 
     internal bool IsConfirming => Validated is not null;

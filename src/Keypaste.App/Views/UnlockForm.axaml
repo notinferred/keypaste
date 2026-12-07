@@ -147,6 +147,7 @@
                          Classes.quick="{Binding OffersQuickUnlock}"
                          AllowsPaste="True"
                          MaskedLength="{Binding MaskedLength}"
+                         RevealSource="{Binding MasterRevealed}"
                          IsEnabled="{Binding CanTypePassword}"
                          AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
         <Button Name="QuickUnlock" Classes="ghost in-field" IsVisible="{Binding OffersQuickUnlock}" IsDefault="{Binding ReturnAsksQuickUnlock}" Command="{Binding ResumeCommand}">
@@ -252,6 +253,7 @@
                          Classes="size-14"
                          AllowsPaste="True"
                          MaskedLength="{Binding NewMaskedLength}"
+                         RevealSource="{Binding NewRevealed}"
                          AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
       </StackPanel>
       <StackPanel Spacing="6">
@@ -260,6 +262,7 @@
                          Classes="size-14"
                          AllowsPaste="True"
                          MaskedLength="{Binding ConfirmMaskedLength}"
+                         RevealSource="{Binding ConfirmRevealed}"
                          AutomationProperties.Name="{x:Static res:Strings.ConfirmMasterPassword}" />
         <TextBlock Classes="form-message size-13" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
       </StackPanel>
@@ -370,6 +373,7 @@
                              Classes="size-14"
                              AllowsPaste="True"
                              MaskedLength="{Binding MaskedLength}"
+                             RevealSource="{Binding Revealed}"
                              ToolTip.Tip="{Binding Note}"
                              AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
             <TextBlock Classes="form-message size-13" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />

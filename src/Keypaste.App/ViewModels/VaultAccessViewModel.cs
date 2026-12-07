@@ -162,6 +162,19 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     internal int ConfirmMaskedLength => _confirm.Length;
 
+    /// <summary>What the current master password's eye shows: what was typed, read only while shown.</summary>
+    internal TypedReveal CurrentRevealed => _currentRevealed ??= new(this, nameof(CurrentMaskedLength), () => _current);
+
+    /// <summary>What the new master password's eye shows.</summary>
+    internal TypedReveal NewRevealed => _newRevealed ??= new(this, nameof(NewMaskedLength), () => _new);
+
+    /// <summary>What the confirmation's eye shows.</summary>
+    internal TypedReveal ConfirmRevealed => _confirmRevealed ??= new(this, nameof(ConfirmMaskedLength), () => _confirm);
+
+    private TypedReveal? _currentRevealed;
+    private TypedReveal? _newRevealed;
+    private TypedReveal? _confirmRevealed;
+
     /// <summary>Whether the form, rather than the confirmation, is showing.</summary>
     internal bool IsEditing => !IsConfirming && !Busy;
 
