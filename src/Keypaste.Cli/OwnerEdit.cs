@@ -202,9 +202,11 @@ internal static class OwnerEdit
         }
 
         // Said at once, before anything is done with the link, so the app ends only a link no terminal holds.
-        if (request.Edit is CreateShare { Receipt: true } && reply.Done is { Handover: not null, Names: [var link, ..] })
+        if (request.Edit is CreateShare { Receipt: true } && reply.Done is { Handover: not null, Names: [var link, ..] }
+            && !await ReceivedAsync(client, request, link))
         {
-            await ReceivedAsync(client, request, link);
+            context.Stderr.WriteLine($"keypaste {verb}: {who} did not take this terminal's receipt for the link, so it may have ended it; check keypaste share ls, and make another if it no longer opens");
+            return CliApp.ExitInternalError;
         }
 
         if (reply.Done is { } done && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Unchanged))
@@ -320,11 +322,12 @@ internal static class OwnerEdit
     internal static string ClosedUnanswered(string verb, string who) =>
         $"keypaste {verb}: {who} closed the connection without answering. A version older than this keypaste does that with a change it doesn't know, so update it. Check the item to see whether the change was saved.";
 
-    /// <summary>Tells the app this terminal has the link it handed over; an app that does not answer in time ends the link itself.</summary>
-    private static async Task ReceivedAsync(ApproverClient client, EditRequest request, string link)
+    /// <summary>Tells the app this terminal has the link it handed over, answering whether the app took it; one it did not take may already be ended.</summary>
+    private static async Task<bool> ReceivedAsync(ApproverClient client, EditRequest request, string link)
     {
         using var bound = new CancellationTokenSource(_attachBound);
-        await client.ShareReceivedAsync(new ShareReceivedRequest(link) { Vault = request.Vault, Session = request.Session }, bound.Token);
+        var reply = await client.ShareReceivedAsync(new ShareReceivedRequest(link) { Vault = request.Vault, Session = request.Session }, bound.Token);
+        return reply is { Taken: true };
     }
 
     private static int MoreInput(CliContext context, string verb)
