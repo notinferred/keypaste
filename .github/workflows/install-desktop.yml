@@ -272,8 +272,9 @@ jobs:
         shell: bash
         run: bash scripts/exercise-desktop-acts.sh --selftest
 
+      # Never with no version, which names the candidate the acts read, as when the rehearsal's could not be read.
       - name: Perform R.1a's acts in the installed app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (needs.inputs.outputs.version || steps.rv.outputs.version) != '' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
