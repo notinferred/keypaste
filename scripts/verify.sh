@@ -107,7 +107,7 @@ phase=all
 list=false
 from=''
 targets=()
-timeout_command=timeout
+timeout_command='timeout'
 if command -v gtimeout >/dev/null 2>&1; then timeout_command=gtimeout; fi
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -685,9 +685,9 @@ prepush_skip() { printf 'verify: skip %s\n' "$*"; }
 prepush_shellcheck() {
   [ "$#" -gt 0 ] || return 0
   if command -v shellcheck >/dev/null 2>&1; then
-    timed shellcheck run shellcheck "$@"
+    timed shellcheck run shellcheck -x "$@"
   elif docker info >/dev/null 2>&1; then
-    timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" "$@"
+    timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" -x "$@"
   else
     prepush_skip "shellcheck $*: no shellcheck installed and Docker is not running; ci's checks job runs it"
   fi
@@ -822,7 +822,7 @@ profile_prepush() {
     for path in $(printf '%s\n' ${changed[@]+"${changed[@]}"} | cut -d / -f 1-2 | sort -u | test_projects_using); do
       git grep -qE '\[Trait\("Level", "(Unit|Rules)"\)\]' -- "$path/*.cs" || continue
       # Browser's tests need the libsodium build, so they sweep only for Browser's own change; ci runs them for the rest.
-      if [ "$path" = tests/Keypaste.Browser.Tests ] && ! printf '%s\n' "${changed[@]}" | grep -qE '^(src/Keypaste\.Browser|tests/Keypaste\.Browser\.Tests)/'; then prepush_skip "$path's Unit and Rules tests: the change leaves Browser alone, and ci runs them"; continue; fi
+      if [ "$path" = tests/Keypaste.Browser.Tests ] && ! grep -qE '^(src/Keypaste\.Browser|tests/Keypaste\.Browser\.Tests)/' <<< "$(printf '%s\n' "${changed[@]}")"; then prepush_skip "$path's Unit and Rules tests: the change leaves Browser alone, and ci runs them"; continue; fi
       case "$path:$(uname -s)" in
         tests/Keypaste.App.Windows.Tests:MINGW*|tests/Keypaste.App.Windows.Tests:MSYS*) ;;
         tests/Keypaste.App.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;

@@ -27,6 +27,8 @@
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
+#   - a release branch's push: the merge-base with origin/main too, but on every runner, so each run warns about the
+#     whole release;
 #   - main's push: --before, the commit main held before it, unless --tested-by names the merge queue's run of the
 #     same commit. A push without it bypassed the queue, or its run was not found, so a change of documents alone plans
 #     nothing there and any other change plans everything;
@@ -189,6 +191,7 @@ run_plan() {
       push:refs/tags/*) plan_everything "a tag's run is its release's evidence" ;;
       push:refs/heads/main) mode=main why="the commit main held before this push" ;;
       merge_group:*) mode=queue why="the commit main's merge queue builds this group on" ;;
+      push:refs/heads/release/*) mode=release why="the merge-base with origin/main, so each push tests the whole release" ;;
       push:*) mode=branch why="the merge-base with origin/main" ;;
       *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
@@ -201,7 +204,7 @@ run_plan() {
   else
     if [ -n "$base" ]; then
       compare="$(git rev-parse --verify --quiet "$base^{commit}")" || bad_usage "--base $base names no commit here"
-    elif [ "$mode" != branch ]; then
+    elif [ "$mode" != branch ] && [ "$mode" != release ]; then
       is_commit "$before" || plan_everything "the run names no earlier commit that this clone holds"
       compare="$before"
     else
@@ -330,6 +333,7 @@ selftest() {
   check 'a dispatch plans everything on every runner, even on a branch' 'full every_runner' plan_paths workflow_dispatch refs/heads/task/example README.md
   check "documents alone plan nothing on main" 'docs_only every_runner' plan_paths push refs/heads/main README.md
   check 'an App change plans everything on main, on every runner' 'full every_runner' plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
+  check 'a release branch tests what the whole release affects, on every runner' 'backend desktop extension every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.App/App.axaml.cs
   check "main's push of a test alone, which bypassed the queue, still plans everything" 'full every_runner' \
     plan_paths push refs/heads/main tests/Keypaste.App.Tests/Views/UnlockFormTests.cs
   group() { plan_paths merge_group refs/heads/gh-readonly-queue/main/pr-1-x "$@"; }

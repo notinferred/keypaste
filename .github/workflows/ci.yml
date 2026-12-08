@@ -1,27 +1,21 @@
 name: ci
 
 on:
-  # Every run tests what the plan says the change can affect. A branch's push runs the backend's jobs on Linux alone,
-  # since macOS's 5 concurrent jobs otherwise queue branch pushes for hours, and every other job, the desktop's and the
-  # packages', which differ most by OS, on every runner. main's merge queue tests what the change affects on every
-  # runner, or only the backend's Windows and macOS legs when a branch's green run already tested the group's very
-  # files, and its run is the verdict a merge needs, so main's push of the commit it tested runs nothing again. The
-  # workflow runs on every push so that ci ok reports on every commit, as main's ruleset requires; the plan job filters
-  # within it. A version tag's run is the release's evidence: it runs every job, the tools jobs included, and signs the
-  # desktop candidates release.yml takes, as main's weekly schedule signs its packages.
-  # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run, and a merge queue's
-  # branch by its merge_group run alone.
+  # Every run tests what the plan says the change can affect. Only a version tag's run blocks anything: it is the
+  # release's evidence, runs every job, the tools jobs included, and signs the desktop candidates release.yml takes. A
+  # task branch's push runs nothing, and its pull request into a release branch merges on prepush alone. A release
+  # branch's push tests what the whole release affects on every runner, as a warning, so a failure shows the day its
+  # change lands; the release branch merges into main without waiting, and main's push runs nothing again. main's
+  # weekly schedule signs its packages between releases.
   push:
-    branches: ['**', '!dependabot/**', '!gh-readonly-queue/**']
+    branches: ['release/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
-  # A fork's or Dependabot's pull request is tested by this run; any other branch's pull request reports its push run's
-  # verdict (see plan).
+  # Only a pull request into main is tested. A fork's or Dependabot's runs everything; a release branch's reports its
+  # push run's verdict (see plan).
   pull_request:
-  # main's merge queue: its group's commit is what main will hold, so ci ok must pass on it before the queue merges.
-  merge_group:
-    types: [checks_requested]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tools:
@@ -63,11 +57,9 @@ env:
   MSBUILDDISABLENODEREUSE: '1'
 
 jobs:
-  # Every job but tools and the weekly branded browsers runs on every event its plan area is affected, on every runner
-  # but for a branch's push, whose backend jobs run on Linux alone (plan's every_runner), and a merge group a green
-  # branch run already tested, which runs only the backend on Windows and macOS (plan's tested); tools runs on a
-  # version tag, the schedule and a dispatch that asks for it. A release counts only its tag's own run, whole
-  # (scripts/require-green-gates.sh).
+  # Every job but tools and the weekly branded browsers runs on every event its plan area is affected, on every runner;
+  # tools runs on a version tag, the schedule and a dispatch that asks for it. A release counts only its tag's own run,
+  # whole (scripts/require-green-gates.sh).
   # .github/actions/setup keeps the caches every job on a runner OS shares: the NuGet packages, the pinned downloads and
   # the built native libraries. The package jobs keep only their pinned downloads, which fetch-pinned-asset.sh checks on
   # every use, so they restore NuGet fresh and build their native libraries; release.yml caches none.
@@ -109,8 +101,7 @@ jobs:
       signed_packages: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
       # Whether the change touched what a setup step reads, so ci ok calls a failed setup step a regression.
       setup: ${{ steps.plan.outputs.setup }}
-      # False for a branch's push alone, whose backend jobs then run on Linux and leave macOS and Windows to the
-      # merge queue.
+      # False only for a task branch's plan, which ci no longer runs: a local plan tests the backend on Linux alone.
       every_runner: ${{ steps.plan.outputs.every_runner }}
       # True when an earlier green run tested this commit's files, so checks, rules and every job that run ran skip,
       # and the backend, if planned, runs only its Windows and macOS legs.
