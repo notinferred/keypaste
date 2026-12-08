@@ -661,7 +661,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task A_file_keypaste_leaves_alone_keeps_the_link_offered()
+    public async Task A_file_keypaste_leaves_alone_keeps_the_link_answered()
     {
         const string Unreadable = """{ "mcpServers": [] }""";
         var file = Seed(Path.Combine(".cursor", "mcp.json"), Unreadable);

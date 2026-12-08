@@ -147,7 +147,8 @@
                                       IsChecked="{Binding StayInTray}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Label="{x:Static res:Strings.OpenAtLogin}" IsVisible="{Binding OpenAtLoginSupported}">
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.OpenAtLogin}" IsVisible="{Binding OpenAtLoginSupported}">
+                      <TextBlock Name="OpenAtLoginNote" Classes="caption" TextWrapping="Wrap" Text="{Binding OpenAtLoginNote}" IsVisible="{Binding HasOpenAtLoginNote}" />
                       <ctl:FieldRow.Actions>
                         <ToggleSwitch Name="OpenAtLogin"
                                       AutomationProperties.Name="{x:Static res:Strings.OpenAtLogin}"

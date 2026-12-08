@@ -77,6 +77,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
+    private Action? _terminalLinkAnswered;
     private readonly Action<string, string?, int?>? _openInPlace;
     private Action? _discard;
     private Action? _keep;
@@ -615,11 +616,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool OffersTerminalLink { get; private set; }
 
-    /// <summary>Shows the offer the app makes once on a Mac whose installed app Terminal can't find.</summary>
-    internal void OfferTerminalLink()
+    /// <summary>Shows the offer a Mac's installed app makes while Terminal can't find its keypaste, until the person answers it.</summary>
+    /// <param name="answered">Keeps the answer, so the offer never returns.</param>
+    internal void OfferTerminalLink(Action answered)
     {
         if (!_disposed)
         {
+            _terminalLinkAnswered = answered;
             OffersTerminalLink = true;
         }
     }
@@ -628,12 +631,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void UseKeypasteInTerminal()
     {
-        OffersTerminalLink = false;
+        AnswerTerminalLink();
         LinkCli();
     }
 
     [RelayCommand]
-    private void DismissTerminalLink() => OffersTerminalLink = false;
+    private void DismissTerminalLink() => AnswerTerminalLink();
+
+    private void AnswerTerminalLink()
+    {
+        OffersTerminalLink = false;
+        _terminalLinkAnswered?.Invoke();
+        _terminalLinkAnswered = null;
+    }
 
     /// <summary>Whether a terminal runs this app's keypaste: its link is in a folder on PATH, or, without a link, on Windows, whose installer puts it on PATH.</summary>
     private static bool TerminalRunsThisKeypaste(ICliLink? link) =>

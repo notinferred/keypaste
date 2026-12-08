@@ -1547,17 +1547,16 @@ internal sealed partial class App : Application, IDisposable
     internal static bool OffersTerminalLink(InstallRoute? route, CliLinkStatus? link) =>
         route is { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.MacBundle } && link is { NeedsLink: true };
 
-    /// <summary>Offers once on this computer to make <c>keypaste</c> a command in Terminal, kept as offered once it shows.</summary>
+    /// <summary>Offers to make <c>keypaste</c> a command in Terminal at each unlock until the person answers it on this computer.</summary>
     private void OfferTerminalLink(ShellViewModel shell)
     {
-        if (_preferences is not { Current.TerminalLinkOffered: false } preferences
+        if (_preferences is not { Current.TerminalLinkAnswered: false } preferences
             || !OffersTerminalLink(_updates?.Route, shell.CliLink?.Read()))
         {
             return;
         }
 
-        preferences.KeepTerminalLinkOffered();
-        shell.OfferTerminalLink();
+        shell.OfferTerminalLink(preferences.KeepTerminalLinkAnswered);
     }
 
     /// <summary>

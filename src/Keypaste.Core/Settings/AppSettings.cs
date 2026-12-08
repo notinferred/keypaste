@@ -128,7 +128,7 @@ public sealed record AppSettings
     internal const string TourSectionName = "tour";
     internal const string TourSeenKey = "seen";
     internal const string TerminalSectionName = "terminal";
-    internal const string TerminalLinkOfferedKey = "link_offered";
+    internal const string TerminalLinkAnsweredKey = "link_answered";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -258,9 +258,9 @@ public sealed record AppSettings
     /// <remarks>Kept here and never in a vault, since other KeePass apps open the vault. In its own section, <c>[[tour]]</c>, written only once seen.</remarks>
     public bool TourSeen { get; init; }
 
-    /// <summary>Whether the desktop app has offered, on this computer, to make <c>keypaste</c> a command in Terminal; off until then.</summary>
-    /// <remarks>In its own section, <c>[[terminal]]</c>, written only once offered, so the offer shows once.</remarks>
-    public bool TerminalLinkOffered { get; init; }
+    /// <summary>Whether the person answered, on this computer, the desktop app's offer to make <c>keypaste</c> a command in Terminal; off until then.</summary>
+    /// <remarks>In its own section, <c>[[terminal]]</c>, written only once answered; until then the offer returns at each unlock.</remarks>
+    public bool TerminalLinkAnswered { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -426,9 +426,9 @@ public sealed record AppSettings
         }
 
         if (document.Tables.FirstOrDefault(IsTerminalSection) is { } terminal
-            && terminal.TryGet(TerminalLinkOfferedKey, out var offered) && offered.Value.Kind == TomlValueKind.Number)
+            && terminal.TryGet(TerminalLinkAnsweredKey, out var answered) && answered.Value.Kind == TomlValueKind.Number)
         {
-            settings = settings with { TerminalLinkOffered = offered.Value.Number != 0 };
+            settings = settings with { TerminalLinkAnswered = answered.Value.Number != 0 };
         }
 
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
@@ -684,11 +684,11 @@ public sealed record AppSettings
                 }
             }
 
-            if (terminal is not null || settings.TerminalLinkOffered)
+            if (terminal is not null || settings.TerminalLinkAnswered)
             {
-                writer.BlankLine().Table(TerminalSectionName).Number(TerminalLinkOfferedKey, settings.TerminalLinkOffered ? 1 : 0, "1 once the desktop app has offered to make keypaste a command in Terminal");
+                writer.BlankLine().Table(TerminalSectionName).Number(TerminalLinkAnsweredKey, settings.TerminalLinkAnswered ? 1 : 0, "1 once the person answered the desktop app's offer to make keypaste a command in Terminal");
 
-                if (terminal is not null && !TryWrite(writer, terminal.Pairs.Where(pair => !string.Equals(pair.Key, TerminalLinkOfferedKey, StringComparison.Ordinal))))
+                if (terminal is not null && !TryWrite(writer, terminal.Pairs.Where(pair => !string.Equals(pair.Key, TerminalLinkAnsweredKey, StringComparison.Ordinal))))
                 {
                     return false;
                 }
