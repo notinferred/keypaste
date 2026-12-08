@@ -66,7 +66,8 @@ printf '%s\n' control md5sums | diff - "$work/control" >&2 || die "the .deb carr
 # Package contents.
 mkdir -p "$work/deb" "$work/rpm"
 dpkg-deb -x "$deb" "$work/deb"
-(cd "$work/rpm" && rpm2cpio "$rpm" | cpio -idm --quiet)
+# rpm2cpio reads the package before cpio changes folder, so a relative path still names it.
+rpm2cpio "$rpm" | (cd "$work/rpm" && cpio -idm --quiet)
 
 listing() { (cd "$1" && find . -type f -exec sha256sum {} + | sort -k2); }
 expected_desktop="$work/$ID.desktop"
