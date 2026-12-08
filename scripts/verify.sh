@@ -283,7 +283,8 @@ prepare_projects() {
 project_filter=()
 project_levels=()
 level_projects=()
-# Whether a project whose selected tests all skip or match none passes; Microsoft Testing Platform exits 8 for either.
+# Whether a project whose selected tests all skip passes; Microsoft Testing Platform exits 8 for that and for a filter
+# that matched no test, which still fails.
 zero_tests_pass=false
 test_projects() {
   local i=0 options name class level queries code
@@ -307,7 +308,9 @@ test_projects() {
     elif [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
     code=0
     run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}" || code=$?
-    if [ "$code" = 8 ] && [ "$zero_tests_pass" = true ]; then
+    # The TRX report lists a skipped test as NotExecuted and lists nothing when the filter matched no test.
+    if [ "$code" = 8 ] && [ "$zero_tests_pass" = true ] \
+      && grep -qs '<UnitTestResult' "artifacts/test-results/$current_profile/$name"/*.trx; then
       prepush_skip "$name's tests: it built, but no test selected for it runs on this machine"
     elif [ "$code" != 0 ]; then
       return "$code"
