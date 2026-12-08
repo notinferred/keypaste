@@ -106,7 +106,7 @@ Released 2026-12-01. The first release of the desktop app for macOS, Windows and
 
 ### Security
 
-- **Signed releases:** macOS apps and the CLI are signed and notarized, and Windows programs and the installer are signed. Linux builds are verified by checksum and build attestation ([how to verify](SECURITY.md#verifying-a-release)).
+- **Signed releases:** macOS apps and the CLI are signed and notarized, and Windows programs and the installer are signed. The Linux AppImage is not signed, and Linux builds are verified by checksum and build attestation ([how to verify](SECURITY.md#verifying-a-release)).
 - **.NET runtime:** Built with .NET 10.0.14, which fixes CVE-2026-111497.
 - **Memory:** Core dumps are off on Linux and macOS, and secrets stay out of swap where the system allows.
 - **Audit log:** The log is signed with a key kept in the vault, and `keypaste log verify --checkpoints` checks it.
