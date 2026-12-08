@@ -121,8 +121,17 @@ if [ "$public" = false ]; then
   fi
   python3 - "$root" <<'SERVE' > /tmp/origin.log 2>&1 &
 import functools, http.server, ssl, sys
+# OpenSSL 3 clients, such as Debian 13's apt, refuse a connection closed without TLS close_notify as a truncation.
+class Origin(http.server.ThreadingHTTPServer):
+    def shutdown_request(self, request):
+        try:
+            request.settimeout(5)
+            request.unwrap()
+        except (OSError, ValueError):
+            pass
+        super().shutdown_request(request)
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 443), handler)
+server = Origin(("127.0.0.1", 443), handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain("/tmp/origin.crt", "/tmp/origin.key")
 server.socket = context.wrap_socket(server.socket, server_side=True)
