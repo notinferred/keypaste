@@ -482,6 +482,35 @@
       ],
       "advertised": false,
       "provenance": true
+    },
+    {
+      "version": "1.0.1",
+      "tag": "v1.0.1",
+      "component": "app",
+      "date": "2026-12-08",
+      "origin": "https://dl.keypaste.com/v1.0.1/",
+      "rids": [
+        "linux-x64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "1.0.1",
+      "tag": "v1.0.1",
+      "component": "cli",
+      "date": "2026-12-08",
+      "origin": "https://dl.keypaste.com/v1.0.1/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
     }
   ]
 }
