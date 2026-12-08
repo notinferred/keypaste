@@ -41,7 +41,7 @@ To check a downloaded update before it installs, the app runs the system's own t
 
 ## The browser extension and relay
 
-keypaste's browser extension makes no request of its own: it talks only to keypaste on your computer, through the relay the browser starts by native messaging, and the relay only to the app over the local socket or pipe. Your browser updates the extension from its store, under the browser's own settings. A login you fill belongs to the page, which sends it where its form says when you sign in ([THREATS](../THREATS.md) T-60).
+keypaste's browser extension makes no request of its own: it talks only to keypaste on your computer, through the relay the browser starts by native messaging, and the relay only to the app over the local socket or pipe. Your browser updates the extension from its store, under the browser's own settings. Unreleased: the extension tells keypaste its version, which Settings › Browser shows beside the pairing, and keypaste compares it with the version it was built to expect, never asking a store. While the extension is older, it asks Chrome or Edge to check its store at most once an hour, which is the browser's own update check made sooner, not a request of keypaste's; Firefox has no such call. A login you fill belongs to the page, which sends it where its form says when you sign in ([THREATS](../THREATS.md) T-60).
 
 ## What keypaste never sends
 

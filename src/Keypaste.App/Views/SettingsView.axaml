@@ -407,17 +407,23 @@
                           <ctl:FieldRow Label="{Binding Name}">
                             <Panel>
                               <TextBlock ctl:MachineRuns.InText="True" Classes="size-13 secondary" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
-                                         ToolTip.Tip="{Binding Identity}" IsVisible="{Binding !IsConfirmingRemove}" />
+                                         ToolTip.Tip="{Binding Tip}" IsVisible="{Binding !IsConfirmingRemove}" />
                               <TextBlock Classes="size-13" Text="{Binding Name, StringFormat={x:Static res:Strings.UnpairValue}}" TextTrimming="CharacterEllipsis"
                                          IsVisible="{Binding IsConfirmingRemove}" />
                             </Panel>
                             <ctl:FieldRow.Actions>
                               <Panel>
-                                <Button Classes="sm" Content="{x:Static res:Strings.UnpairEllipsis}"
-                                        AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
-                                        IsVisible="{Binding !IsConfirmingRemove}"
-                                        Command="{Binding $parent[ItemsControl].((vm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
-                                        CommandParameter="{Binding}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsConfirmingRemove}">
+                                  <Button Classes="sm" Content="{x:Static res:Strings.UpdateEllipsis}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.UpdateTheExtensionOfValue}}"
+                                          IsVisible="{Binding CanUpdate}"
+                                          Command="{Binding $parent[ItemsControl].((vm:BrowserFillViewModel)DataContext).UpdateCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="sm" Content="{x:Static res:Strings.UnpairEllipsis}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
+                                          Command="{Binding $parent[ItemsControl].((vm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8"
                                             IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
                                   <Button Classes="ghost sm" Content="{x:Static res:Strings.Cancel}"

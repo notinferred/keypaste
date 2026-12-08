@@ -31,6 +31,17 @@ In the extension, choose Pair this browser…. keypaste asks "Pair Chrome with k
 
 A refusal holds the next pairing request back for a minute, up to an hour. Settings lists paired browsers, each with Unpair….
 
+### Keeping the extension up to date
+
+Your browser updates keypaste's extension from its store, once each store has approved the new version: Chrome and Edge look every few hours, Firefox once a day. Unreleased: once the extension has connected since keypaste started, Settings › Browser names its version beside the pairing, such as "Chrome · extension 1.0.3"; one from before 1.0.3, which doesn't say its version, shows "old extension", and pointing at its row says why. A browser host left from an earlier keypaste, which passes on no version, shows none.
+
+When the extension is older than keypaste expects, pointing at its row says which version keypaste expects, and the row has Update…. Meanwhile the extension asks Chrome or Edge to check its store each time it connects, at most once an hour, and restarts to apply an update once it holds nothing a restart would lose: no request waiting on keypaste or on your answer, no login waiting for its bar, no Undo still open, no draft login and no sign-in waiting for its next part; it looks again each minute. Update… says how to update now:
+
+- Chrome, Edge and Brave: open `chrome://extensions`, `edge://extensions` or `brave://extensions`, turn on Developer mode and press Update.
+- Firefox, which has no way for the extension to ask: open `about:addons`, press the gear button and choose Check for Updates.
+
+The version is the extension's own word, and keypaste asks no store which version is current. It expects a new version only once Chrome, Edge and Firefox all list it.
+
 ## 3. Fill a login
 
 Click in a login field, or on keypaste's key icon in it. It lists the page's logins from every unlocked vault by title, never a password. Pick one and it fills at once. Only your own click opens the list, on a field nothing covers; a page focusing the field, or its scripts clicking it, opens nothing.

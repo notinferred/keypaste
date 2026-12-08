@@ -925,9 +925,9 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Mitigation.** keypaste answers only its own extension's builds and binds each pairing to its build. A release carries only the picked item's username, password, title and UUID; unreleased, of the username and password only those the page shows, so a username-only page gets no password, and a code fill carries only the current one-time code, never its seed. The extension is keypaste's published fork and keeps no password after filling, except, unreleased, a generated one until it is used or closed and a submitted one, in background memory only, until its bar is answered, the tab closes or leaves its site, keypaste locks, or two minutes pass.
 
-**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Unreleased: a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
+**Limit.** Once released, the extension and the page hold the password, and an update could send it anywhere. keypaste cannot verify the code the browser runs. Unreleased: the version Settings › Browser shows is the extension's word, so a modified build can claim any version. Unreleased: a generated password and the login a save sends pass through the extension the same way, and a compromised extension can propose saves and updates (T-68).
 
-**Status.** 1.0.0; the extension is not yet in a store; one-time codes and the extension holding generated and submitted passwords unreleased.
+**Status.** 1.0.0; the extension is not yet in a store; one-time codes, the extension holding generated and submitted passwords, and its version in Settings unreleased.
 
 **Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
 

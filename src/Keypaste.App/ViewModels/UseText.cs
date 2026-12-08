@@ -20,6 +20,18 @@ internal static class UseText
         return use.State == EntryUseState.InUse ? Strings.TimeInUse : use.LastUsed is { } at ? Ago(at, now) : Strings.TimeNever;
     }
 
+    /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
+    internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
+
+    /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>
+    internal static string ExtensionOlderThan(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionOlderThanValue, version);
+
+    /// <summary>What keypaste expects of an older extension, in its row's tooltip.</summary>
+    internal static string KeypasteExpectsExtension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteExpectsExtensionValue, version);
+
+    /// <summary>How to update a Chromium-family browser's extension by hand, at its extensions page's address.</summary>
+    internal static string UpdateExtensionAt(string address) => string.Format(CultureInfo.CurrentCulture, Strings.UpdateExtensionAtValue, address);
+
     /// <summary>"Changed" and the moment, as an item's row says it in its tooltip and to a screen reader.</summary>
     internal static string Changed(DateTimeOffset at) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedValue, PersonTime.Moment(at.ToLocalTime()));
 

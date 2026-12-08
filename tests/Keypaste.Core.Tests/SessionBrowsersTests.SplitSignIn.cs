@@ -534,6 +534,6 @@ public sealed partial class SessionBrowsersTests
 
         var attached = await link.AttachAsync(new AttachRequest(VaultPath) { Browser = BrowserIdentity.ChromeWebStore.Caller }, Token);
 
-        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames], attached!.BrowserFeatures);
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version], attached!.BrowserFeatures);
     }
 }

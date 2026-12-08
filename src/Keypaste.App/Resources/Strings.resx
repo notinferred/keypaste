@@ -607,6 +607,14 @@
   <data name="BrowserFillIsNotAvailableHere" xml:space="preserve"><value>Browser fill isn&apos;t available, because nothing answers browsers for this vault.</value></data>
   <data name="UnpairValue" xml:space="preserve"><value>Unpair {0}?</value></data>
   <data name="UnpairEllipsis" xml:space="preserve"><value>Unpair…</value></data>
+  <data name="UpdateEllipsis" xml:space="preserve"><value>Update…</value></data>
+  <data name="UpdateTheExtensionOfValue" xml:space="preserve"><value>Update the extension of {0}</value></data>
+  <data name="ExtensionValue" xml:space="preserve"><value>extension {0}</value></data>
+  <data name="OldExtension" xml:space="preserve"><value>old extension</value></data>
+  <data name="ExtensionOlderThanValue" xml:space="preserve"><value>Its extension is older than {0}, which first says its version.</value></data>
+  <data name="KeypasteExpectsExtensionValue" xml:space="preserve"><value>keypaste expects extension {0} or later.</value></data>
+  <data name="UpdateExtensionAtValue" xml:space="preserve"><value>The browser updates the extension from its store within a few hours. To update now, open {0}, turn on Developer mode and press Update.</value></data>
+  <data name="UpdateFirefoxExtension" xml:space="preserve"><value>Firefox looks for add-on updates once a day. To look now, open about:addons in Firefox, press the gear button and choose Check for Updates.</value></data>
   <data name="Unpair" xml:space="preserve"><value>Unpair</value></data>
   <data name="NotInstalled" xml:space="preserve"><value>Not installed</value></data>
   <data name="KeypasteMovedTurnOnAgain" xml:space="preserve"><value>keypaste moved, so turn it on again</value></data>
