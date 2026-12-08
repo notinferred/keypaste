@@ -1,0 +1,74 @@
+# The .deb and .rpm of the desktop app, built by scripts/build-linux-packages.sh from the payload the AppImage carries.
+# nfpm expands the ${KEYPASTE_*} variables, which that script sets; nothing else here changes per release.
+name: keypaste
+arch: amd64
+platform: linux
+version: ${KEYPASTE_PACKAGE_VERSION}
+version_schema: none
+release: "1"
+maintainer: keypaste <contact@keypaste.com>
+vendor: keypaste
+homepage: https://keypaste.com
+license: AGPL-3.0-only
+section: utils
+priority: optional
+description: |-
+  AI agents get your secrets only when you say yes.
+  keypaste keeps passwords, API keys and project values in a KeePass file on your computer. This package holds the
+  desktop app and the keypaste command, which is also the bridge AI tools start as `keypaste mcp`. Your system's
+  updates update it.
+
+contents:
+  # /usr/lib/keypaste is the folder keypaste's own route check reads as a package manager's (InstallRoute.PackageSigns).
+  - src: ${KEYPASTE_PACKAGE_PAYLOAD}
+    dst: /usr/lib/keypaste
+    type: tree
+  - src: /usr/lib/keypaste/keypaste
+    dst: /usr/bin/keypaste
+    type: symlink
+  # The app turns off .NET's diagnostics port itself however it starts (THREATS T-18), so a link is all it needs.
+  - src: /usr/lib/keypaste/keypaste-app
+    dst: /usr/bin/keypaste-app
+    type: symlink
+  - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.desktop
+    dst: /usr/share/applications/com.keypaste.app.desktop
+  - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.links.desktop
+    dst: /usr/share/applications/com.keypaste.app.links.desktop
+  - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.appdata.xml
+    dst: /usr/share/metainfo/com.keypaste.app.appdata.xml
+  - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/com.keypaste.app.svg
+  - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.png
+    dst: /usr/share/icons/hicolor/256x256/apps/com.keypaste.app.png
+
+# docs/desktop.md's Linux prerequisites, the system libargon2 the payload derives keys with, the OpenSSL .NET reaches
+# HTTPS through, and the glibc the payload was linked against on its build runner (release-targets.json's os_floor).
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.39)
+      - libgcc-s1
+      - libstdc++6
+      - libssl3 | libssl3t64
+      - libx11-6
+      - libice6
+      - libsm6
+      - libfontconfig1
+      - libargon2-1
+  rpm:
+    depends:
+      - glibc >= 2.39
+      - libstdc++
+      - openssl-libs
+      - libX11
+      - libICE
+      - libSM
+      - fontconfig
+      - libargon2
+
+deb:
+  compression: xz
+rpm:
+  compression: xz
+  group: Applications/System
+  summary: AI agents get your secrets only when you say yes
