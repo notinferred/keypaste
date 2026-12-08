@@ -64,7 +64,7 @@ public sealed class Vault : IDisposable
         Projects.ProjectRecords.Repair(interop.ReadProjectRecords(), interop.ReadEnvEntries, interop.WriteProjectRecord);
     }
 
-    /// <summary>What each save judges import records' expiry by (<see cref="Projects.ImportRecords"/>).</summary>
+    /// <summary>What each save judges import records' expiry by (<see cref="Projects.ImportRecords"/>), and what dates a smart group's change.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>The path of the file backing this vault.</summary>
@@ -2785,7 +2785,7 @@ public sealed class Vault : IDisposable
         }
 
         // Each group changed here is dated now, so a merge with another copy that changed it too keeps the later.
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock.GetUtcNow();
         Change(() =>
         {
             var stored = SmartGroups.Read(_interop.ReadRootData(SmartGroups.CustomDataKey)).ToDictionary(group => group.Id, StringComparer.Ordinal);

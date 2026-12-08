@@ -1823,20 +1823,24 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Both copies changed one smart group: the later change wins, and the report names the version that lost.</summary>
-    [Fact]
-    public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther(bool mineIsLater)
     {
         var shared = SmartGroups.ForTag("work");
         SeedWithSmartGroups(shared);
+        var earlier = new ManualClock();
+        var later = new ManualClock(earlier.GetUtcNow().AddMinutes(1));
         using var open = ClaimedVault.Open(VaultPath, _password);
+        open.Clock = mineIsLater ? later : earlier;
         open.WriteSmartGroups([shared with { Name = "Mine" }]);
-        Thread.Sleep(20);
-        WriteSmartGroupsInFile(shared with { Name = "Theirs" });
+        WriteSmartGroupsInFile(mineIsLater ? earlier : later, shared with { Name = "Theirs" });
 
         using var merged = MergeKeeping(open, out var report);
 
-        Assert.Equal(["Theirs"], merged.ReadSmartGroups().Select(group => group.Name));
-        Assert.Equal(["Mine"], report.ReplacedSmartGroups);
+        Assert.Equal([mineIsLater ? "Mine" : "Theirs"], merged.ReadSmartGroups().Select(group => group.Name));
+        Assert.Equal([mineIsLater ? "Theirs" : "Mine"], report.ReplacedSmartGroups);
     }
 
     private void SeedWithSmartGroups(params SmartGroup[] groups)
@@ -1853,9 +1857,12 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Another device's keypaste saves these smart groups into the file.</summary>
-    private void WriteSmartGroupsInFile(params SmartGroup[] groups)
+    private void WriteSmartGroupsInFile(params SmartGroup[] groups) => WriteSmartGroupsInFile(TimeProvider.System, groups);
+
+    private void WriteSmartGroupsInFile(TimeProvider clock, params SmartGroup[] groups)
     {
         using var file = ClaimedVault.Open(FilePath, _password);
+        file.Clock = clock;
         file.WriteSmartGroups(groups);
         file.Save();
     }
