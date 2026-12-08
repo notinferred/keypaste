@@ -95,9 +95,6 @@ jobs:
       setup: ${{ steps.plan.outputs.setup }}
       # False only for a task branch's plan, which ci no longer runs: a local plan tests the backend on Linux alone.
       every_runner: ${{ steps.plan.outputs.every_runner }}
-      # True when an earlier green run tested this commit's files, so checks, rules and every job that run ran skip,
-      # and the backend, if planned, runs only its Windows and macOS legs.
-      tested: ${{ steps.plan.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -108,15 +105,13 @@ jobs:
       - name: Plan the areas the change can affect
         id: plan
         shell: bash
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: bash scripts/verify.sh plan --before "$BEFORE"
+        run: bash scripts/verify.sh plan
 
-  # It skips wherever plan skips, and wherever an earlier run tested the same files (plan's tested).
+  # It skips wherever plan skips.
   checks:
     name: scripts + workflows
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -155,7 +150,7 @@ jobs:
   rules:
     name: workflow rules
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -171,10 +166,10 @@ jobs:
         run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests Keypaste.Core.Tests.ScriptRulesTests
 
   # dotnet format reports what the build cannot, import order and this. qualification, once for every project. Its
-  # verdict depends on no runner, so it skips where an earlier run tested the same files (plan's tested).
+  # verdict depends on no runner.
   format:
     needs: plan
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -192,8 +187,7 @@ jobs:
         run: bash scripts/verify.sh format
 
   # One build per runner: the backend's tests, KeePassXC's namespace among them, then real CLI, agent and bridge processes and
-  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write. When
-  # an earlier run tested the same files on Linux (plan's tested), only the Windows leg runs.
+  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write.
   test:
     name: test (${{ matrix.os }})
     needs: plan
@@ -201,7 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.tested == 'true' && '["windows-2025"]' || needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -321,12 +315,11 @@ jobs:
           retention-days: 7
 
   # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them. KeePassXC's
-  # gates read the same binary in aot-keepassxc. Both run on Linux alone, as a branch push runs them, so both skip where
-  # an earlier run tested the same files (plan's tested).
+  # gates read the same binary in aot-keepassxc. Both run on Linux alone.
   aot:
     name: aot publish (linux-x64)
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, plus the app driver's build and the app gates it serves.
@@ -364,7 +357,7 @@ jobs:
   aot-keepassxc:
     name: aot KeePassXC (linux-x64)
     needs: [plan, aot]
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04
     # Unmeasured: above the install step's own limit and the gates, until its green runs give a slowest time to double.
     timeout-minutes: 15
@@ -952,9 +945,11 @@ jobs:
   # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
   # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
   # run's own longest path.
+  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
+  # skips there with every other job rather than failing for a run that was never meant to exist.
   ok:
     name: ci ok
-    if: always()
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) }}
     needs: [plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}

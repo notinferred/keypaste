@@ -299,7 +299,8 @@ run_case "publishable-app-half-signed" 1 "neither publishable nor in the one rec
   -- env KEYPASTE_RELEASE_DEFINITION="$HALF" bash "$ASSETS_CHECK" --component app --publishable
 run_case "publishable-app-msi-claims-attestation" 1 "1 of those unsigned" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_ATTESTED" bash "$ASSETS_CHECK" --component app --publishable
-run_case "publishable-app-appimage-unattested" 1 "1 of those unsigned" \
+# The AppImage, .deb, .rpm and repository metadata all rest on the provenance, so all four become unsigned.
+run_case "publishable-app-appimage-unattested" 1 "4 of those unsigned" \
   -- env KEYPASTE_RELEASE_DEFINITION="$APPIMAGE_UNATTESTED" bash "$ASSETS_CHECK" --component app --publishable
 
 WEAK_SIGNED="$WORK/weak-signed.sh"

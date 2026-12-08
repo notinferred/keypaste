@@ -17,8 +17,8 @@
 #               where the step runs verify.sh.
 # Each label is an ::error:: annotation and a line of the job summary. A failed advisory job, one that never fails ci ok,
 # gets its label as a ::warning:: titled advisory instead, with the reason it is advisory, unless it was cancelled, which
-# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on main,
-# up to the 10 that make it blocking.
+# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on
+# release branches and main's schedule, up to the 10 that make it blocking.
 #
 # Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with actions: read and checks: read, for gh api;
 # KEYPASTE_SETUP_CHANGED=true when the change touched what a setup step reads (plan's setup output);
@@ -65,27 +65,27 @@ job_result() {
     | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end'
 }
 
-# How many of main's latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
-# it runs on main, then each finished run before it, newest first. main's runs are its merge queue's, whose branches are
-# gh-readonly-queue/main/*, and its push and schedule runs; a push the queue's run tested runs no install-acts.
+# How many of the latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
+# it is one of them, then each finished run before it, newest first. They are a release branch's push runs, where each
+# release's changes land, and main's schedule runs.
 readonly STREAK_GOAL=10
 install_acts_streak() {
-  local run="$1" jobs="$2" n=0 result id ids queue_runs main_runs
+  local run="$1" jobs="$2" n=0 result id ids release_runs main_runs
   local runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=completed&per_page=50"
   case "${GITHUB_REF:-}" in
-    refs/heads/main | refs/heads/gh-readonly-queue/main/*)
+    refs/heads/main | refs/heads/release/*)
       result="$(job_result install-acts < "$jobs")"
       case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
       ;;
   esac
-  queue_runs="$(gh api "$runs&event=merge_group" \
-    --jq '.workflow_runs[] | select((.head_branch | startswith("gh-readonly-queue/main/")) and .conclusion != "cancelled")
+  release_runs="$(gh api "$runs&event=push" \
+    --jq '.workflow_runs[] | select((.head_branch | startswith("release/")) and .conclusion != "cancelled")
       | "\(.created_at) \(.id)"')" \
-    || die "could not list main's merge queue's ci runs"
+    || die "could not list the release branches' ci runs"
   main_runs="$(gh api "$runs&branch=main" \
-    --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | "\(.created_at) \(.id)"')" \
+    --jq '.workflow_runs[] | select(.event == "schedule") | "\(.created_at) \(.id)"')" \
     || die "could not list main's ci runs"
-  ids="$(printf '%s\n%s\n' "$queue_runs" "$main_runs" | tr -d '\r' | sort -r | awk 'NF == 2 { print $2 }')"
+  ids="$(printf '%s\n%s\n' "$release_runs" "$main_runs" | tr -d '\r' | sort -r | awk 'NF == 2 { print $2 }')"
   for id in $ids; do
     [ "$n" -lt "$STREAK_GOAL" ] || break
     [ "$id" != "$run" ] || continue
@@ -306,13 +306,13 @@ JSON
     'so is a failed checkout'
   expect "::error title=cancelled::desktop (ubuntu-24.04) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
     'a cancelled job stays cancelled whatever the change touched'
-  # main's runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
-  # The merge queue's and main's own runs come from two lists, merged by when each run was created.
+  # The counted runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
+  # The release branches' and main's runs come from two lists, merged by when each run was created.
   mkdir "$work/bin"
   cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$2" in
-  *workflows/ci.yml/runs*event=merge_group*) printf '%s\n' '2026-12-05T00:00:00Z 9' '2026-12-03T00:00:00Z 7' '2026-12-01T00:00:00Z 5' ;;
+  *workflows/ci.yml/runs*event=push*) printf '%s\n' '2026-12-05T00:00:00Z 9' '2026-12-03T00:00:00Z 7' '2026-12-01T00:00:00Z 5' ;;
   *workflows/ci.yml/runs*branch=main*) printf '2026-12-04T00:00:00Z 8\n2026-12-02T00:00:00Z 6\n' ;;
   */runs/9/jobs* | */runs/7/jobs* | */runs/5/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "success"}]}' ;;
   */runs/8/jobs*) echo '{"jobs": [{"name": "install-acts", "conclusion": "skipped"}]}' ;;
@@ -328,8 +328,8 @@ GH
     if [ "$got" = "$2" ]; then echo "ok: $3"; else failures=$((failures + 1)); echo "FAIL: $3: got $got, not $2"; fi
   }
   streak_case refs/heads/main 3 "main's streak counts this run, skips runs without install-acts and stops at a failure"
-  streak_case refs/heads/gh-readonly-queue/main/pr-1-abc 3 "a run in main's merge queue counts itself as on main"
-  streak_case refs/heads/task 2 "a branch's run reads main's streak without counting itself"
+  streak_case refs/heads/release/1.0.2 3 "a release branch's run counts itself"
+  streak_case refs/heads/task 2 "a task branch's run reads the streak without counting itself"
   echo "ci-verdict selftest: $((cases - failures)) of $cases cases passed"
   [ "$failures" = 0 ]
 }
@@ -363,8 +363,8 @@ mv "$jobs.labelled" "$jobs"
 label "$jobs" "$run" "$workflow"
 if advisory_job install-acts && [ "$(job_result install-acts < "$jobs")" != none ]; then
   streak="$(install_acts_streak "$run" "$jobs")"
-  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row on main"
+  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    echo "- install-acts: $streak of $STREAK_GOAL green in a row on main" >> "$GITHUB_STEP_SUMMARY"
+    echo "- install-acts: $streak of $STREAK_GOAL green in a row" >> "$GITHUB_STEP_SUMMARY"
   fi
 fi

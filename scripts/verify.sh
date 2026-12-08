@@ -9,7 +9,7 @@ usage() {
 Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh <profile> [--list] [--prepare-only|--test-only]
        bash scripts/verify.sh test <class or project>... [--list]
-       bash scripts/verify.sh plan [--base <rev>] [--before <commit>] [--paths <file>]
+       bash scripts/verify.sh plan [--base <rev>] [--paths <file>]
 
 With no profile, runs every profile but compat, tools, aot and extension: workflows and scripts beside the dotnet
 profiles, which run in sequence. A failed run names every failed profile, prints their held
