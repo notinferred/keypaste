@@ -684,20 +684,25 @@ prepush_skip() { printf 'verify: skip %s\n' "$*"; }
 
 prepush_shellcheck() {
   [ "$#" -gt 0 ] || return 0
-  if command -v shellcheck >/dev/null 2>&1; then
-    timed shellcheck run shellcheck -x "$@"
-  elif docker info >/dev/null 2>&1; then
+  # The pinned image first, so a local verdict is CI's; an installed copy is a fallback whose version may differ.
+  if docker info >/dev/null 2>&1; then
     timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" -x "$@"
+  elif command -v shellcheck >/dev/null 2>&1; then
+    printf 'verify: Docker is not running, so shellcheck %s installed here stands in for the pinned %s\n' \
+      "$(shellcheck --version | sed -n 's/^version: //p')" "$lint_image"
+    timed shellcheck run shellcheck -x "$@"
   else
     prepush_skip "shellcheck $*: no shellcheck installed and Docker is not running; ci's checks job runs it"
   fi
 }
 prepush_actionlint() {
   [ "$#" -gt 0 ] || return 0
-  if command -v actionlint >/dev/null 2>&1; then
-    timed actionlint run actionlint "$@"
-  elif docker info >/dev/null 2>&1; then
+  if docker info >/dev/null 2>&1; then
     timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo "$lint_image" -color "$@"
+  elif command -v actionlint >/dev/null 2>&1; then
+    printf 'verify: Docker is not running, so actionlint %s installed here stands in for the pinned %s\n' \
+      "$(actionlint -version | head -n 1)" "$lint_image"
+    timed actionlint run actionlint "$@"
   else
     prepush_skip "actionlint $*: no actionlint installed and Docker is not running; ci's checks job runs it"
   fi

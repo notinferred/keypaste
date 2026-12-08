@@ -184,7 +184,8 @@ package_payload() {
     if [ "${GITHUB_ACTIONS:-}" = true ]; then
       bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c rpm cpio
     fi
-    mapfile -t linux_packages < <(bash scripts/build-linux-packages.sh "$stage" "$VERSION" "$out")
+    linux_packages=()
+    while IFS= read -r package; do linux_packages+=("$package"); done < <(bash scripts/build-linux-packages.sh "$stage" "$VERSION" "$out")
     [ "${#linux_packages[@]}" -eq 3 ] || die "build-linux-packages.sh named ${#linux_packages[@]} files, not the .deb, the .rpm and the repository"
     bash scripts/verify-linux-packages.sh "${linux_packages[@]}" "$VERSION" "$REPORTED" "$stage"
     for package in "${linux_packages[@]}"; do write_sha256 "$out" "$(basename "$package")"; done
