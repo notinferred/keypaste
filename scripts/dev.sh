@@ -8,13 +8,14 @@ usage() {
 Usage: bash scripts/dev.sh [--wait]
 
 Pushes the current branch and follows the ci run the push starts, which runs every job the change can
-affect on every runner. Needs only git and gh; nothing builds on this machine, and no pull request is
-opened. Each job is printed as it finishes. The first failure ends the wait with that job's log and
-ci-verdict.sh's label for it: infra with the command that reruns it, or regression with the command that
-reproduces it. The run carries on until the next push cancels it. A failed advisory job is printed and
-never ends the wait. It follows only a run created after this push, waits at most 30 minutes for it to
-appear and 90 for it to finish, and exits 2 with the run's address when a wait runs out. It names
-bash scripts/verify.sh prepush when that has not passed at the commit it pushes, and never runs it.
+affect: the backend's on Linux alone, the rest on every runner. Needs only git and gh; nothing builds
+on this machine, and no pull request is opened. Each job is printed as it finishes. The first failure
+ends the wait with that job's log and ci-verdict.sh's label for it: infra with the command that reruns
+it, or regression with the command that reproduces it. The run carries on until the next push cancels
+it. A failed advisory job is printed and never ends the wait. It follows only a run created after this
+push, waits at most 30 minutes for it to appear and 90 for it to finish, and exits 2 with the run's
+address when a wait runs out. It names bash scripts/verify.sh prepush when that has not passed at the
+commit it pushes, and never runs it.
 
 --wait    wait for every job and print each failed one, rather than stopping at the first
 USAGE

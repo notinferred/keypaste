@@ -12,7 +12,9 @@
 # Prints one key=true|false line per area to stdout and appends them to $GITHUB_OUTPUT when it is set; the reasons go to
 # stderr. scripts/plan-areas.txt maps paths to areas, and a path it does not map plans everything. docs_only is true when
 # the change touches no area but documents. setup is true only when a changed path names it: no job runs for it, full
-# never implies it, and a run that plans everything without comparing never sets it.
+# never implies it, and a run that plans everything without comparing never sets it. every_runner is false only for a
+# branch push or --base, which tests the backend on Linux alone: macOS's few concurrent runners otherwise queue every
+# branch's run for hours, and main's merge queue, which runs every runner, is the verdict a merge needs.
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
@@ -29,7 +31,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 TABLE="$HERE/plan-areas.txt"
 readonly HERE SELF TABLE
-readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full setup'
+readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full setup every_runner'
 readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full setup'
 
 die() { echo "plan: $*" >&2; exit 1; }
@@ -76,6 +78,7 @@ print_areas() {
 }
 
 hit=' '
+every_runner=true
 add_areas() {
   local area
   for area in "$@"; do
@@ -97,6 +100,8 @@ emit() {
       if only_docs; then value=true; else value=false; fi
     elif [ "$key" = setup ]; then
       if has_area setup; then value=true; else value=false; fi
+    elif [ "$key" = every_runner ]; then
+      value="$every_runner"
     elif has_area full || has_area "$key"; then
       value=true
     else
@@ -153,6 +158,7 @@ run_plan() {
       *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
   fi
+  if [ "$mode" = branch ]; then every_runner=false; fi
 
   if [ -n "$paths_file" ]; then
     [ -f "$paths_file" ] || bad_usage "no paths file at $paths_file"
@@ -207,13 +213,13 @@ selftest() {
   trap "rm -rf '$work'" EXIT
   unset GITHUB_OUTPUT
 
-  # The output when exactly the areas named are true; full makes every area but docs_only and setup true.
+  # The output when exactly the areas named are true; full makes every area but docs_only, setup and every_runner true.
   expected() {
     local key value
     for key in $OUTPUTS; do
       value=false
       case " $1 " in
-        *" full "*) if [ "$key" != docs_only ] && [ "$key" != setup ]; then value=true; fi; case " $1 " in *" $key "*) value=true ;; esac ;;
+        *" full "*) case "$key" in docs_only|setup|every_runner) ;; *) value=true ;; esac; case " $1 " in *" $key "*) value=true ;; esac ;;
         *" $key "*) value=true ;;
       esac
       echo "$key=$value"
@@ -274,20 +280,20 @@ selftest() {
   check 'a shared build input plans the extension too' 'backend desktop extension' branch Directory.Packages.props
   check 'a workflow change plans everything, and setup' 'full setup' branch .github/workflows/ci.yml
   check 'an install script plans setup beside its areas' 'backend scripts setup' branch scripts/install-keepassxc.sh
-  check "a tag's run compares with nothing, so never plans setup" full plan_paths push refs/tags/v1.0.0 .github/actions/setup/action.yml
-  check "main's push plans setup when it touches what a setup step reads" 'full setup' plan_paths push refs/heads/main scripts/fetch-pinned-asset.sh
+  check "a tag's run compares with nothing, so never plans setup" 'full every_runner' plan_paths push refs/tags/v1.0.0 .github/actions/setup/action.yml
+  check "main's push plans setup when it touches what a setup step reads" 'full setup every_runner' plan_paths push refs/heads/main scripts/fetch-pinned-asset.sh
   check 'a change to the plan plans everything' full branch scripts/plan-areas.txt
   check "an extension pin plans the extension alone" extension branch extension
   check 'a package definition plans packaging' packaging branch packaging/linux/AppRun
   check 'a release script plans the scripts' scripts branch scripts/publish-release.sh docs/RELEASE.md
   check 'a path no rule names plans everything' full branch README.md notes/new-file.txt
 
-  check "a tag's run plans everything" full plan_paths push refs/tags/v1.0.0 README.md
-  check 'a pull request plans everything' full plan_paths pull_request refs/pull/1/merge README.md
-  check 'the schedule plans everything' full plan_paths schedule refs/heads/main README.md
-  check 'a dispatch plans everything' full plan_paths workflow_dispatch refs/heads/task/example README.md
-  check "documents alone plan nothing on main" docs_only plan_paths push refs/heads/main README.md
-  check 'an App change plans everything on main' full plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
+  check "a tag's run plans everything on every runner" 'full every_runner' plan_paths push refs/tags/v1.0.0 README.md
+  check 'a pull request plans everything on every runner' 'full every_runner' plan_paths pull_request refs/pull/1/merge README.md
+  check 'the schedule plans everything on every runner' 'full every_runner' plan_paths schedule refs/heads/main README.md
+  check 'a dispatch plans everything on every runner, even on a branch' 'full every_runner' plan_paths workflow_dispatch refs/heads/task/example README.md
+  check "documents alone plan nothing on main" 'docs_only every_runner' plan_paths push refs/heads/main README.md
+  check 'an App change plans everything on main, on every runner' 'full every_runner' plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
 
   : > "$work/output"
   echo tests/Keypaste.App.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
@@ -334,10 +340,10 @@ selftest() {
     in_repo refs/heads/task/example --before "$code_commit"
   check 'comparing with the previous push alone, as before, sees only documents' docs_only \
     in_repo refs/heads/task/example --base "$code_commit"
-  check "main's push compares with the commit main held" docs_only in_repo refs/heads/main --before "$code_commit"
+  check "main's push compares with the commit main held" 'docs_only every_runner' in_repo refs/heads/main --before "$code_commit"
   in_group() { (cd "$repo" && GITHUB_EVENT_NAME=merge_group GITHUB_REF=refs/heads/gh-readonly-queue/main/pr-1-x bash "$SELF" "$@"); }
-  check "a merge group compares with the commit its queue builds on" docs_only in_group --before "$code_commit"
-  check 'a merge group whose base this clone lacks plans everything' full \
+  check "a merge group compares with the commit its queue builds on" 'docs_only every_runner' in_group --before "$code_commit"
+  check 'a merge group whose base this clone lacks plans everything on every runner' 'full every_runner' \
     in_group --before 0000000000000000000000000000000000000000
   printf '%s\n' '{"components":{"app":{"targets":[1]}},"published":[]}' > "$repo/release-targets.json"
   g add -A && g commit -qm targets
@@ -345,8 +351,8 @@ selftest() {
   printf '%s\n' '{"components":{"app":{"targets":[1]}},"published":[{"version":"9.9.9","advertised":true}]}' > "$repo/release-targets.json"
   g commit -qam advertise
   check 'a release record that changes only published plans nothing on a branch' docs_only in_repo refs/heads/task/example
-  check "a release record that changes only published plans nothing in main's merge queue" docs_only in_group --before HEAD~1
-  check "a release record that changes only published plans nothing on main" docs_only in_repo refs/heads/main --before HEAD~1
+  check "a release record that changes only published plans nothing in main's merge queue" 'docs_only every_runner' in_group --before HEAD~1
+  check "a release record that changes only published plans nothing on main" 'docs_only every_runner' in_repo refs/heads/main --before HEAD~1
   printf '%s\n' '{"components":{"app":{"targets":[2]}},"published":[{"version":"9.9.9","advertised":true}]}' > "$repo/release-targets.json"
   g commit -qam targets
   check 'a release definition change beyond published still plans its areas' 'backend packaging setup' \
@@ -354,10 +360,10 @@ selftest() {
   g mv src/Keypaste.Core/Vault.cs docs/FEATURES.md
   g commit -qm move
   check 'a file moved out of Core still plans Core' 'backend desktop extension' in_repo refs/heads/task/example --base HEAD~1
-  check "main's push that names no commit before it plans everything" full \
+  check "main's push that names no commit before it plans everything" 'full every_runner' \
     in_repo refs/heads/main --before 0000000000000000000000000000000000000000
   g update-ref -d refs/remotes/origin/main
-  check 'a branch with no origin/main plans everything' full in_repo refs/heads/task/example
+  check 'a branch with no origin/main plans everything, on Linux alone' full in_repo refs/heads/task/example
 
   echo "plan selftest: $((cases - failures)) of $cases cases passed"
   [ "$failures" = 0 ]
