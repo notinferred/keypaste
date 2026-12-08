@@ -15,7 +15,7 @@
 
 ## How a change is verified
 
-Sixteen rules, each short enough to check a change against; the sections below hold the detail. Version 1, 2026-12-08: first written.
+Seventeen rules, each short enough to check a change against; the sections below hold the detail. Version 1, 2026-12-08: first written. Version 2, 2026-12-08: rule 17 adds how a change to CI is made, and rules 10, 11 and 13 point to it and to the install gate.
 
 Code
 
@@ -37,19 +37,20 @@ CI
 
 8. **What blocks.** Only a release tag's own `ci ok` blocks anything, and it requires every job to pass or be skipped by design. A new job starts advisory and blocks once it has gone green in 10 runs in a row, as `install-acts` does; a blocking job that flakes goes back to advisory until it is fixed.
 9. **Failure classes.** `ci-verdict.sh` labels each failed job: cancelled or infra (rerun), timed out, unconfirmed on a first attempt (rerun once), regression (fix the change), inherited (fails on the commit before too: revert or fix apart), and a job that passed on rerun is warned of as a flake ([CI](#ci)).
-10. **Merge rule.** A task branch merges into its release branch once `verify.sh prepush` passes on its commit; a release branch merges into `main` without waiting. A release branch that breaks is fixed by reverting the change first, and the fix follows in a new pull request.
+10. **Merge rule.** A task branch merges into its release branch once `verify.sh prepush` passes on its commit, and one that changes CI once its full run passes too (rule 17); a release branch merges into `main` without waiting. A release branch that breaks is fixed by reverting the change first, and the fix follows in a new pull request.
 
 Release
 
-11. **Release gate.** A tag's own ci run, on the exact tagged commit, runs every job on every runner, the tools jobs and full `Stress` counts included; `release.yml` publishes nothing until it is green. The desktop packages that run built are the ones published. One known exception: the CLI archives are built once more in `release.yml`, which runs the binary's gates on those exact bytes but not the full suites, since ci's native build runs on Linux alone; both builds come from the same commit and lock files ([RELEASE](docs/RELEASE.md#cutting-a-release)).
+11. **Release gate.** A tag's own ci run, on the exact tagged commit, runs every job on every runner, the tools jobs and full `Stress` counts included; `release.yml` publishes nothing until it is green. The desktop packages that run built are the ones published. One known exception: the CLI archives are built once more in `release.yml`, which runs the binary's gates on those exact bytes but not the full suites, since ci's native build runs on Linux alone; both builds come from the same commit and lock files ([RELEASE](docs/RELEASE.md#cutting-a-release)). Before anything uploads, `release.yml`'s `preinstall` installs the exact files publication uploads through Homebrew, Scoop, apt and dnf, and publishes nothing unless every route passes.
 12. **Branching.** Work for a release lands on `release/<version>`, cut from `main`, and the branch merges into `main` when the release ships. Published paths never change, so a fix to a published release is a new version.
-13. **Rollback.** A bad release is withdrawn from the pointer and replaced by a later version, as [Last known good and recovery](docs/RELEASE.md#last-known-good-and-recovery) describes; the procedure was rehearsed on the test bucket on 2026-12-04.
+13. **Rollback.** A bad release is withdrawn from the pointer and replaced by a later version, as [Last known good and recovery](docs/RELEASE.md#last-known-good-and-recovery) describes; the procedure was rehearsed on the test bucket on 2026-12-04. A release that fails to install through a public route after publication is withdrawn and its fix ships as the next patch version.
 
 Upkeep
 
 14. **Ownership.** The founder alone advertises, withdraws and overrides a gate, in a reviewed commit that says why. The author of a change that breaks a release branch reverts it.
 15. **Security.** Every job holds the least permission it needs; signing secrets reach only the signed packaging and release jobs; a fork's pull request waits for approval and gets no secret; third-party actions are pinned by commit.
 16. **Change process.** These rules change by a pull request that raises the version above and says what changed in one line.
+17. **Changing CI.** A change to CI goes through a pull request that states its area, tier and class and why, and merges after one full run on its final commit; related changes share one pull request, so the run is paid once ([Changing CI](#changing-ci)).
 
 ## Setup
 
@@ -153,8 +154,9 @@ A change lands first on its release branch, `release/<version>`, once `verify.sh
 
 Iterate a runner-only probe on a branch with `gh workflow run <workflow> --ref <branch>`, with no local run or commit on `main` per attempt, and integrate once it passes. A new workflow needs its file on `main` once before it can be dispatched; later attempts run the branch's copy.
 
-Two dispatches run what a push does not:
+Three dispatches run what a push does not:
 
+- `gh workflow run ci.yml --ref <branch> -f tag_tier=true` runs every job a version tag's run does, as a pull request that changes CI needs ([Changing CI](#changing-ci)).
 - `gh workflow run ci.yml --ref <branch> -f branded_browsers=true` also fills logins in each runner's own browsers, as the weekly run does.
 - `gh workflow run install-desktop.yml --ref <branch> -f ci_run_id=<run> -f rehearsal=true -f dev=true [-f runner=ubuntu-24.04]` installs an existing successful ci run's packages, built at any commit, and performs the install exercise and the desktop acts with the branch's scripts, with no new package build; never evidence.
 
@@ -198,13 +200,27 @@ The workflow files own the exact triggers.
 
 An area covers what its jobs build and read: the backend plans every file its solution and gates build and every repository file its tests read, all of `src/` among them; the desktop and the extension plan what their solutions and gate scripts build. `WorkflowRulesTests` checks how the workflows run the scripts, such as each one's executable bit; the backend jobs run it with Core's tests, and ci's `rules` job runs it alone for any change beyond documents that plans no backend. A `docs` line is for a file nothing reads but `checks`. `scripts/verify-demo.sh` checks the terminal transcripts in `docs/demo.md` and `docs/keepass-and-agents.md` against the built binaries, so those pages plan the backend, which the plan's selftest holds. Never add `docs/*` to the table: a new documentation page plans everything until it is listed. `WorkflowRulesTests` holds each area's built and read files to lines that name it.
 
+### Changing CI
+
+A change to CI, the workflows, the actions they use or what a job runs, is made as the founder set it out: "Any change to CI is a change like any other: it goes through a PR, gets one full run on that PR before merge, and states which layer, tier and class it affects and why", refined with "name the first field "area", not "layer". "Layer" is reserved for code, tests, local setup and CI. Each CI PR states area, tier and class." and "Batch related CI changes into one PR so the full run is paid once, and the run must be on the PR's final commit." (founder, 2026-12-08). A CI change fails in ways no local check shows, so its pull request names what it can break and is proven on the runners before it lands.
+
+| Field | What it says | Values |
+|---|---|---|
+| Area | What the change can affect, as [the plan](#the-plan) names it | The areas of [plan-areas.txt](scripts/plan-areas.txt): `backend`, `desktop`, `extension`, `packaging`, `scripts`, `tools`, `workflows` and `docs` |
+| Tier | Which tiers' runs the change alters ([Verification](#verification)) | Pre-push, per push, weekly, tag |
+| Class | Why the change is made | Product regression: a defect in what keypaste ships. Flake: a check that passes and fails on the same inputs. Platform: a runner, image, network or service outside the repository. Release gate: what decides whether a version publishes |
+
+A layer is something else: code, tests, local setup or CI, the four groups of [How a change is verified](#how-a-change-is-verified).
+
+The full run is a tag-tier `ci` run on the pull request's branch, started once its final commit is pushed: `gh workflow run ci.yml --ref <branch> -f tag_tier=true`. It runs every job a version tag's run does, on every runner, the tools jobs included, with each `Stress` class at its full count. Its packages are unsigned, since keypaste's identity signs only on `main` and tags, install-acts runs as on any dispatch, and it is never release evidence. `release.yml` stages, installs and publishes only for a tag, so a change to those jobs is first run by a release candidate ([Cutting a release](docs/RELEASE.md#cutting-a-release)).
+
 ### Spending
 
 CI spends nothing that cannot change a verdict.
 
 - A push carries only code that passed `verify.sh prepush`.
 - A branch is pushed when a piece of work is complete, not after each commit: each push starts a run, and a newer push cancels the one before it partway through.
-- A pull request into a release branch merges once `verify.sh prepush` passes on its commit, and no ci run starts for it. A release branch's pull request into `main` merges without waiting; its `ci ok` reports the release branch's latest push run, as a warning.
+- A pull request into a release branch merges once `verify.sh prepush` passes on its commit, and no ci run starts for it, except the one full run a CI change needs ([Changing CI](#changing-ci)). A release branch's pull request into `main` merges without waiting; its `ci ok` reports the release branch's latest push run, as a warning.
 - No run repeats what a run at the same commit already did: a release branch's pull request reports its push run's verdict instead of testing again, `main`'s push runs nothing, and no dispatch repeats a run. A change whose push ran ci gets its tools evidence from `-f only_tools=true`.
 - A failure only one runner shows is fixed on the branch and pushed again; the push reruns only what the change affects.
 - A suspected flake reruns only its failed jobs with `gh run rerun <id> --failed`, to confirm it, and is then fixed or quarantined as [Testing](#testing) says, since a passing retry does not close an intermittent defect.

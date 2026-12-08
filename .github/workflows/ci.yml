@@ -34,6 +34,10 @@ on:
         description: Also fill logins in each runner's own browsers, as the weekly run does; advisory
         type: boolean
         default: false
+      tag_tier:
+        description: Run every job a version tag's run does, the tools jobs and full Stress counts included, for a pull request that changes CI; packages stay unsigned, install-acts still runs, and it is never release evidence
+        type: boolean
+        default: false
   # Weekly, so a runner image or upstream change shows without a commit.
   schedule:
     - cron: '17 4 * * 1'
@@ -221,10 +225,11 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
-          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence, and a tag_tier
+          # dispatch, which stands in for one on a pull request that changes CI; the weekly
           # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
           # five with odds of 0.8^100, about 1 in 5 billion.
-          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && !inputs.tag_tier && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -290,10 +295,11 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
-          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence, and a tag_tier
+          # dispatch, which stands in for one on a pull request that changes CI; the weekly
           # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
           # five with odds of 0.8^100, about 1 in 5 billion.
-          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && !inputs.tag_tier && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -905,7 +911,7 @@ jobs:
   # and removed again; on Linux and macOS, Codex's sandbox refuses an agent's write to keypaste's home.
   tools:
     name: tools (${{ matrix.os }})
-    if: github.ref_type == 'tag' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools))
+    if: github.ref_type == 'tag' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools || inputs.tag_tier))
     strategy:
       fail-fast: false
       matrix:

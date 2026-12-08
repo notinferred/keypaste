@@ -466,8 +466,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
-    name: publish to R2
+  # Gathers, hashes, records and attests everything publish uploads, and keeps it as one artifact: preinstall installs
+  # those files and publish uploads them, so nothing is built or staged again between the two.
+  stage:
+    name: stage the release
     needs: [guard, build, keepassxc, notarized]
     # Runs past a skipped need so the step below decides: a plain skip would leave the run green with nothing published.
     if: ${{ !cancelled() && needs.guard.outputs.publish == 'true' }}
@@ -478,6 +480,8 @@ jobs:
       actions: read
       id-token: write
       attestations: write
+    outputs:
+      components: ${{ steps.components.outputs.list }}
     env:
       VERSION: ${{ needs.guard.outputs.version }}
     steps:
@@ -675,7 +679,7 @@ jobs:
           set -euo pipefail
           cp "$BUNDLE_PATH" "dist/$(scripts/release-completion.sh --component app bundle-name "$VERSION")"
 
-      - name: Check every component's attestation before anything uploads
+      - name: Check every component's attestation before anything is staged
         shell: bash
         env:
           COMPONENTS: ${{ steps.components.outputs.list }}
@@ -687,10 +691,142 @@ jobs:
 
       # The next step recursively uploads dist/ to a public origin, so its allowlist must pass first.
       # One call naming every component: asked about one, the others' assets read as strays.
-      - name: Refuse to publish anything that is not a whole release
+      - name: Refuse to stage anything that is not a whole release
         shell: bash
         env:
           COMPONENTS: ${{ steps.components.outputs.list }}
+        run: |
+          set -euo pipefail
+          args=()
+          for c in $COMPONENTS; do args+=(--component "$c"); done
+          scripts/require-release-assets.sh "${args[@]}" "$VERSION" dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # A published version can't be changed, so this is the blocking gate: "the before-publish install is the blocking gate
+  # and must use the exact files and checksums that will be published, with no rebuild in between" (founder, 2026-12-08).
+  # Each route installs from stage's artifact, through entries the writers that publish them render over those files.
+  preinstall:
+    name: install before publishing (${{ matrix.route }})
+    needs: [guard, stage]
+    if: needs.guard.outputs.publish == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - route: Homebrew
+            os: macos-15
+          - route: Scoop
+            os: windows-2025
+          - route: apt and dnf
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    # Unmeasured: two installs and uninstalls per route, or three container installs, until green runs give a time.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Laid out as the origin will serve them, in the version's own folder.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/origin/v${{ needs.guard.outputs.version }}
+
+      - name: Install through the Homebrew cask and formula, or the Scoop entries, rendered over these files
+        if: runner.os != 'Linux'
+        shell: bash
+        run: bash scripts/exercise-package-managers.sh local "$VERSION" "$RUNNER_TEMP/origin"
+
+      - name: Install the Linux packages through their repository metadata, signed with a throwaway key
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
+          FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
+        run: |
+          set -euo pipefail
+          for kind in deb rpm repository; do
+            name="$(scripts/verify-desktop-candidate.sh --name "$VERSION" linux-x64 "$kind")"
+            printf -v "$kind" '/release/%s' "$name"
+          done
+          container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$RUNNER_TEMP/origin/v$VERSION:/release:ro" -v "$PWD/scripts:/scripts:ro")
+          exercise=(bash /scripts/exercise-linux-packages.sh)
+          # shellcheck disable=SC2154 # the loop above sets deb, rpm and repository.
+          {
+            docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$VERSION" "$VERSION"
+            docker run "${container[@]}" "$DEBIAN_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$VERSION" "$VERSION"
+            docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "$rpm" "$repository" "$VERSION" "$VERSION"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: publish to R2
+    needs: [guard, stage, preinstall]
+    # Runs past a skipped need so the step below decides: a plain skip would leave the run green with nothing published.
+    if: ${{ !cancelled() && needs.guard.outputs.publish == 'true' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - name: Require the staged release to have installed through every route
+        shell: bash
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -c 'map_values(.result)' <<<"$NEEDS"
+          jq -e 'all(to_entries[]; .value.result == "success")' <<<"$NEEDS" >/dev/null \
+            || { echo "::error::the release was not staged, or did not install through every route, so nothing is published"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - name: Re-verify every checksum after transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *.sha256; do
+            sha256sum -c "$f" || { echo "::error::checksum mismatch for $f after transport"; exit 1; }
+          done
+          sha256sum -c SHA256SUMS
+
+      - name: Check every component's attestation before anything uploads
+        shell: bash
+        env:
+          COMPONENTS: ${{ needs.stage.outputs.components }}
+        run: |
+          set -euo pipefail
+          for c in $COMPONENTS; do
+            scripts/verify-provenance.sh --component "$c" --dir "$VERSION" dist
+          done
+
+      # The next step recursively uploads dist/ to a public origin, so its allowlist must pass first.
+      # One call naming every component: asked about one, the others' assets read as strays.
+      - name: Refuse to publish anything that is not a whole release
+        shell: bash
+        env:
+          COMPONENTS: ${{ needs.stage.outputs.components }}
         run: |
           set -euo pipefail
           args=()
@@ -709,7 +845,7 @@ jobs:
       - name: Verify the public origin serves what each manifest records, and that it is attested
         shell: bash
         env:
-          COMPONENTS: ${{ steps.components.outputs.list }}
+          COMPONENTS: ${{ needs.stage.outputs.components }}
         run: |
           set -euo pipefail
           for c in $COMPONENTS; do
@@ -730,7 +866,7 @@ jobs:
 
       - name: Say where it went
         env:
-          COMPONENTS: ${{ steps.components.outputs.list }}
+          COMPONENTS: ${{ needs.stage.outputs.components }}
           CI_RUN: ${{ needs.guard.outputs.ci_run_id }}
         run: |
           {
