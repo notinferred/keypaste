@@ -35,6 +35,10 @@ The share and account requests carry the running version as their `User-Agent`; 
 
 Help, the terms of use, an item's website, a tool's install page and a reminder's page open in your browser, and only when you click them. keypaste hands the address to your system's browser and sends nothing itself; the browser makes the request, under its own settings.
 
+## Updates your system makes
+
+Unreleased: a `.deb` or `.rpm` from keypaste's repository makes no request of its own for updates. Your system's apt or dnf asks dl.keypaste.com for the repository's signed metadata and the packages it names, on the schedule and settings your system keeps.
+
 ## Programs an update starts
 
 To check a downloaded update before it installs, the app runs the system's own tools: `hdiutil`, `codesign` and `spctl` on macOS, and PowerShell's `Get-AuthenticodeSignature` on Windows. They can ask Apple, or the authority that issued keypaste's signing certificate, whether the signature still stands. They run once a check finds a release, before anything installs.

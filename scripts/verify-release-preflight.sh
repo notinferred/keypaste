@@ -255,12 +255,14 @@ D="$WORK/desktop-not-asked-for"; stage "$D" "$SIGNED"; stage_desktop "$D" "$SIGN
 run_case "assets-desktop-not-asked-for" 1 "is not a release asset" \
   -- env KEYPASTE_RELEASE_DEFINITION="$SIGNED" bash "$ASSETS_CHECK" "$V" "$D"
 
-# The one unsigned package that publishes is the linux-x64 AppImage on its attestation, as the Linux
-# CLI does. The same basis claimed by the MSI or the DMG, or the AppImage without it, is refused.
+# The unsigned packages that publish are the linux-x64 AppImage on its attestation, as the Linux CLI does, and the
+# linux-x64 .deb, .rpm and repository metadata on the signed repository. Either basis claimed by the MSI, or the
+# AppImage without its own, is refused.
 unsign() { jq --arg rid "$2" "(.components.app.targets[] | select(.rid == \$rid) | .packages[0]) |= ($3)" "$SIGNED" > "$WORK/$1.json"; echo "$WORK/$1.json"; }
 MSI_UNSIGNED="$(unsign msi-unsigned win-x64 '.signed = false')"
 DMG_UNSIGNED="$(unsign dmg-unsigned osx-arm64 '.signed = false')"
 MSI_ATTESTED="$(unsign msi-attested win-x64 '.signed = false | .unsigned_basis = "attestation"')"
+MSI_REPOSITORY="$(unsign msi-repository win-x64 '.signed = false | .unsigned_basis = "repository"')"
 APPIMAGE_BARE="$(unsign appimage-bare linux-x64 'del(.unsigned_basis)')"
 APPIMAGE_UNATTESTED="$WORK/appimage-unattested.json"
 jq 'del(.components.app.provenance.workflow)' "$SIGNED" > "$APPIMAGE_UNATTESTED"
@@ -278,8 +280,11 @@ D="$WORK/unsigned-dmg"; stage "$D" "$DMG_UNSIGNED"; stage_desktop "$D" "$DMG_UNS
 run_case "assets-unsigned-dmg" 1 "the dmg package is offered for publication and is not recorded signed" \
   -- env KEYPASTE_RELEASE_DEFINITION="$DMG_UNSIGNED" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
 D="$WORK/attested-msi"; stage "$D" "$MSI_ATTESTED"; stage_desktop "$D" "$MSI_ATTESTED"
-run_case "assets-msi-claims-attestation" 1 "which only the attested linux-x64 AppImage may" \
+run_case "assets-msi-claims-attestation" 1 "which only the attested linux-x64 AppImage and" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_ATTESTED" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
+D="$WORK/repository-msi"; stage "$D" "$MSI_REPOSITORY"; stage_desktop "$D" "$MSI_REPOSITORY"
+run_case "assets-msi-claims-repository" 1 "the msi package claims repository in place of a signature" \
+  -- env KEYPASTE_RELEASE_DEFINITION="$MSI_REPOSITORY" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
 D="$WORK/appimage-bare"; stage "$D" "$APPIMAGE_BARE"; stage_desktop "$D" "$APPIMAGE_BARE"
 run_case "assets-appimage-without-basis" 1 "the appimage package is offered for publication and is not recorded signed" \
   -- env KEYPASTE_RELEASE_DEFINITION="$APPIMAGE_BARE" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
@@ -306,8 +311,8 @@ run_case "weakened-publishes-an-unsigned-package" 0 "advertised assets, their ch
 
 # The exception widened to any package must accept the unsigned MSI the repaired gate refuses.
 WEAK_EXCEPTION="$WORK/weak-exception.sh"
-sed 's/^attested_appimage() {$/attested_appimage() { return 0/' "$ASSETS_CHECK" > "$WEAK_EXCEPTION"
-grep -q '^attested_appimage() { return 0$' "$WEAK_EXCEPTION" || die "the weakened asset check still narrows the exception"
+sed 's/^unsigned_allowed() {$/unsigned_allowed() { return 0/' "$ASSETS_CHECK" > "$WEAK_EXCEPTION"
+grep -q '^unsigned_allowed() { return 0$' "$WEAK_EXCEPTION" || die "the weakened asset check still narrows the exception"
 D="$WORK/weak-exception"; stage "$D" "$MSI_ATTESTED"; stage_desktop "$D" "$MSI_ATTESTED"
 run_case "weakened-publishes-an-attested-msi" 0 "advertised assets, their checksums" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_ATTESTED" bash "$WEAK_EXCEPTION" --component cli --component app "$V" "$D"
@@ -324,7 +329,8 @@ echo "    a checksum with no asset, an asset with no checksum and a release miss
 echo "    or attestation bundle all refuse. So does a desktop package offered for publication"
 echo "    while nothing signs it, recorded unsigned, missing, left over under its old internal"
 echo "    name, or staged for a component the call never named; an unsigned MSI or DMG refuses"
-echo "    while the attested linux-x64 AppImage publishes, and no other package can claim its"
-echo "    basis. All four weakened copies accept what the repaired ones refuse."
+echo "    while the attested linux-x64 AppImage and the repository's .deb and .rpm publish, and"
+echo "    no other package can claim their bases. All four weakened copies accept what the"
+echo "    repaired ones refuse."
 echo "not proved here: that release.yml reaches these on a tag, which only a tag shows; and that"
 echo "    the bytes a real build stages are the bytes it published, which is R.0b."

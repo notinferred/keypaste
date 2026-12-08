@@ -155,6 +155,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Help › Uninstall keypaste…, over the window or the unlock screen; the MSI's uninstall removes browser fill's keys that name keypaste's own manifests, and Open at login's value only while it is the MSI copy's own | Unreleased. Never run on a real computer or from an installed MSI |
 | Updates: a check at launch and daily, Check now, a download and check of what it finds, a notice at the window's foot with What's new and Update now, and an install at a quit 48 hours after this computer found the release unless Install updates automatically is off | Installs only after the checksum and, on macOS and Windows, the signer match; unreleased; the first update from a real release is unproven ([T-67]) |
 | A copy that can't update itself says why: Move to Applications from the disk image or another disk, Get the installer for an archive's copy, and a package manager's command, its own updater off | Unreleased; Move to Applications has not run on a real disk image ([T-67]) |
+| A `.deb` and an `.rpm` of the app with the `keypaste` command, from keypaste's signed apt and dnf repository at dl.keypaste.com, which your system's updates update | Unreleased; x64 Ubuntu 24.04+, Debian 13+ and the Fedora releases Fedora still supports; each release installed through its repository, signed with a throwaway key, and removed on clean Ubuntu 24.04, Debian 13 and Fedora 43 containers, and the repository's signing not yet run ([T-67]) |
 
 ## Browser extension
 

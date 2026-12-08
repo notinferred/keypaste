@@ -24,10 +24,13 @@
 #   - a PACKAGE offered for publication that is not signed. A package is a thing a stranger
 #     double-clicks, so it is published signed or it is not published at all. The cli
 #     declares no packages, so this rule cannot reach it; it starts deciding the day the definition
-#     offers one. One exception, by name: the linux-x64 AppImage, which Linux gives no platform
+#     offers one. Two exceptions, by name: the linux-x64 AppImage, which Linux gives no platform
 #     signature to check, publishes unsigned when it records unsigned_basis "attestation" and its
-#     component names the provenance that attests it, as the Linux CLI archives do. Any other
-#     package claiming that basis is refused.
+#     component names the provenance that attests it, as the Linux CLI archives do; and the linux-x64
+#     .deb, .rpm and repository metadata, which record unsigned_basis "repository": apt and dnf check
+#     them against the repository metadata the founder signs after publication (docs/RELEASE.md), and
+#     their component names the provenance that attests them until then. Any other package claiming
+#     either basis is refused.
 #
 # One invocation covers every component being published, because they share one directory and one
 # upload: asked about the cli alone, this would see the desktop packages as strays. The allowlist is
@@ -38,7 +41,7 @@
 #   require-release-assets.sh --component <c> --publishable
 #
 # --publishable answers whether a component may be published at all, without looking at a directory:
-#   0  every package it offers is public and signed, or is the attested AppImage, or it publishes archives
+#   0  every package it offers is public and signed, or is one of the two exceptions, or it publishes archives
 #   2  it is declared and not yet publishable, in the one recorded shape: the policy is none, every
 #      package is internal and unsigned, and signing.until names the step that lifts it
 #   1  anything else, including a half-signed mixture. A component does not drop out of a release
@@ -91,12 +94,13 @@ if [ "$PUBLISHABLE" = true ]; then
   total="$(jqr --arg c "$c" "[$packages] | length" "$DEFINITION")"
   offered="$(jqr --arg c "$c" "[$packages | select(.internal == false)] | length" "$DEFINITION")"
   held="$(jqr --arg c "$c" "[$packages | select(.internal == true and .signed == false)] | length" "$DEFINITION")"
-  # The attested AppImage is the one unsigned package that counts as publishable; attested_appimage below is the same rule.
+  # The two exceptions are the only unsigned packages that count as publishable; unsigned_allowed below is the same rule.
   # shellcheck disable=SC2016 # the jq program names its own $variables
   unsigned="$(jqr --arg c "$c" '.components[$c] as $comp | [$comp.targets[] | .rid as $rid | (.packages // [])[]
     | select(.internal == false and .signed != true)
-    | select((.kind == "appimage" and $rid == "linux-x64" and .signed == false and .unsigned_basis == "attestation"
-              and ($comp.provenance.workflow // "") != "") | not)] | length' "$DEFINITION")"
+    | select(($rid == "linux-x64" and .signed == false and ($comp.provenance.workflow // "") != ""
+              and ((.kind == "appimage" and .unsigned_basis == "attestation")
+                   or ((.kind == "deb" or .kind == "rpm" or .kind == "repository") and .unsigned_basis == "repository"))) | not)] | length' "$DEFINITION")"
   # shellcheck disable=SC2016 # the jq program names its own $variables
   policy="$(jqr --arg c "$c" '.components[$c].signing.policy // ""' "$DEFINITION")"
   # shellcheck disable=SC2016 # the jq program names its own $variables
@@ -190,10 +194,14 @@ offered_packages() {
   done
 }
 
-# The one unsigned package that may publish: the linux-x64 AppImage, attested in place of a signature.
-attested_appimage() {
-  [ "$kind" = appimage ] && [ "$rid" = linux-x64 ] && [ "$signed" = false ] \
-    && [ "$basis" = attestation ] && [ -n "$attested_by" ]
+# The unsigned packages that may publish: the linux-x64 AppImage, attested in place of a signature, and the linux-x64
+# .deb, .rpm and repository metadata, which apt and dnf check against the signed repository.
+unsigned_allowed() {
+  [ "$rid" = linux-x64 ] && [ "$signed" = false ] && [ -n "$attested_by" ] || return 1
+  case "$kind:$basis" in
+    appimage:attestation | deb:repository | rpm:repository | repository:repository) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 bad=0
@@ -202,8 +210,8 @@ while IFS="$US" read -r c rid kind policy signed basis attested_by; do
   [ -n "$c" ] || continue
   # One line each, so a fixture can delete either and get a working script that fails open, rather
   # than a syntax error. A control that cannot reproduce the old answer proves nothing.
-  [ "$signed" = "true" ] || attested_appimage || { echo "::error::$c/$rid: the $kind package is offered for publication and is not recorded signed" >&2; bad=1; }
-  [ -z "$basis" ] || attested_appimage || { echo "::error::$c/$rid: the $kind package claims $basis in place of a signature, which only the attested linux-x64 AppImage may" >&2; bad=1; }
+  [ "$signed" = "true" ] || unsigned_allowed || { echo "::error::$c/$rid: the $kind package is offered for publication and is not recorded signed" >&2; bad=1; }
+  [ -z "$basis" ] || unsigned_allowed || { echo "::error::$c/$rid: the $kind package claims $basis in place of a signature, which only the attested linux-x64 AppImage and the linux-x64 .deb, .rpm and repository metadata may" >&2; bad=1; }
   [ "$policy" != none ] || { echo "::error::$c/$rid: the $kind package is offered for publication while the $c signing policy is none" >&2; bad=1; }
 done < <(offered_packages)
 

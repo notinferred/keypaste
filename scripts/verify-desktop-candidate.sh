@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # Refuses a desktop installation candidate unless it is the package ci.yml attested for its tag.
 #
-# ci.yml attests the MSI, AppImage and DMG it builds on a tag and uploads them with a .sha256 beside each,
+# ci.yml attests the MSI, AppImage, .deb, .rpm, repository metadata and DMG it builds on a tag and uploads them with a .sha256 beside each,
 # but publishes no Sigstore bundle, so `gh attestation verify` asks GitHub's attestation store and needs
 # a token. The .sha256 comes from the same job and proves only an intact transfer; the
 # attestation is what binds the bytes to the workflow that built them, this repository's ci.yml, at that tag.
 #
 # What it refuses, before anything is installed:
-#   - a file whose name is not the definition's package pattern for its version and RID;
+#   - a file whose name is none of the definition's package patterns for its version and RID;
 #   - a file whose bytes differ from the .sha256 beside it;
 #   - a file gh does not verify for this repository, the app's build workflow and tag;
 #   - a verifier that exits 0 without naming this file's digest.
 #
 # Usage:
 #   verify-desktop-candidate.sh <package-file> <version> <rid>
-#   verify-desktop-candidate.sh --name <version> <rid>    # prints the candidate's file name
+#   verify-desktop-candidate.sh --name <version> <rid> [kind]    # prints the candidate's file name: the RID's
+#                                                                # installer, or the package of that kind
 #   verify-desktop-candidate.sh --selftest    # fake gh; no network, no credential
 #
 # Environment:
@@ -40,13 +41,15 @@ sha256_of() {
 }
 
 expected_name() {
-  local version="$1" rid="$2" kind
-  case "$rid" in
-    win-x64) kind=msi ;;
-    linux-x64) kind=appimage ;;
-    osx-arm64) kind=dmg ;;
-    *) die "no installation candidate is declared for $rid" ;;
-  esac
+  local version="$1" rid="$2" kind="${3:-}"
+  if [ -z "$kind" ]; then
+    case "$rid" in
+      win-x64) kind=msi ;;
+      linux-x64) kind=appimage ;;
+      osx-arm64) kind=dmg ;;
+      *) die "no installation candidate is declared for $rid" ;;
+    esac
+  fi
   # shellcheck disable=SC2016 # jq expands these variables, not bash.
   jqr --arg rid "$rid" --arg kind "$kind" \
     '[.components.app.targets[] | select(.rid == $rid) | .packages[]? | select(.kind == $kind) | .pattern] | if length == 1 then .[0] else empty end' \
@@ -59,9 +62,10 @@ verify() {
   command -v jq >/dev/null 2>&1 || die "no jq"
   [ -f "$file" ] || die "no candidate at $file"
 
-  name="$(expected_name "$version" "$rid")"
-  [ -n "$name" ] || die "$(definition) does not declare exactly one installation package for app/$rid"
-  [ "$(basename "$file")" = "$name" ] || die "$(basename "$file") is not the declared candidate name $name"
+  # shellcheck disable=SC2016 # jq expands these variables, not bash.
+  name="$(jqr --arg rid "$rid" '.components.app.targets[] | select(.rid == $rid) | .packages[]? | .pattern' "$(definition)" \
+    | sed -e "s/{version}/$version/g" -e "s/{rid}/$rid/g" | grep -xF -- "$(basename "$file")" || true)"
+  [ -n "$name" ] || die "$(basename "$file") is not the declared candidate name of any app/$rid package for $version"
 
   [ -f "$file.sha256" ] || die "no $name.sha256 beside the candidate"
   digest="$(sha256_of "$file")"
@@ -122,11 +126,12 @@ FAKE
 
   export KEYPASTE_RELEASE_DEFINITION="$ROOT/release-targets.json"
   export KEYPASTE_FAKE_STORE="$work/store.json"
-  local msi appimage dmg
+  local msi appimage dmg deb
   msi="$(expected_name "$v" win-x64)"
   appimage="$(expected_name "$v" linux-x64)"
   dmg="$(expected_name "$v" osx-arm64)"
-  [ -n "$msi" ] && [ -n "$appimage" ] && [ -n "$dmg" ] || die "the definition declares no MSI, AppImage or DMG candidate"
+  deb="$(expected_name "$v" linux-x64 deb)"
+  [ -n "$msi" ] && [ -n "$appimage" ] && [ -n "$dmg" ] && [ -n "$deb" ] || die "the definition declares no MSI, AppImage, .deb or DMG candidate"
 
   # stage <file> [workflow] [ref] [repo]
   stage() {
@@ -162,6 +167,9 @@ FAKE
   expect accept genuine-appimage "was built by" -- bash "$SELF" "$work/dist/$appimage" "$v" linux-x64
   stage "$dmg"
   expect accept genuine-dmg "was built by" -- bash "$SELF" "$work/dist/$dmg" "$v" osx-arm64
+  stage "$deb"
+  expect accept genuine-deb "was built by" -- bash "$SELF" "$work/dist/$deb" "$v" linux-x64
+  expect refuse deb-for-another-rid "is not the declared candidate name" -- bash "$SELF" "$work/dist/$deb" "$v" win-x64
 
   stage "$msi"; printf 'the bytes Of %s\n' "$msi" > "$work/dist/$msi"
   expect refuse changed-byte "does not match its .sha256" -- bash "$SELF" "$work/dist/$msi" "$v" win-x64
@@ -199,7 +207,7 @@ FAKE
   expect accept weakened-believes-another-digest "was built by" -- env KEYPASTE_FAKE_GH=other-digest bash "$work/weak/scripts/verify-desktop-candidate.sh" "$work/dist/$msi" "$v" win-x64
 
   [ "$failures" -eq 0 ] || die "$failures of $cases desktop candidate cases failed"
-  echo "ok: $cases cases. A genuine MSI, AppImage and DMG verify. A changed byte, with or without a rewritten .sha256,"
+  echo "ok: $cases cases. A genuine MSI, AppImage, .deb and DMG verify. A changed byte, with or without a rewritten .sha256,"
   echo "    a missing .sha256, an undeclared name or version, the release workflow, another tag or repository and"
   echo "    a verifier that proves nothing all refuse; the weakened copy does not."
 }
@@ -207,8 +215,8 @@ FAKE
 case "${1:-}" in
   --selftest) [ $# -eq 1 ] || die "usage: verify-desktop-candidate.sh --selftest"; selftest ;;
   --name)
-    [ $# -eq 3 ] || die "usage: verify-desktop-candidate.sh --name <version> <rid>"
-    name="$(expected_name "$2" "$3")"
+    [ $# -eq 3 ] || [ $# -eq 4 ] || die "usage: verify-desktop-candidate.sh --name <version> <rid> [kind]"
+    name="$(expected_name "$2" "$3" "${4:-}")"
     [ -n "$name" ] || die "$(definition) does not declare exactly one installation package for app/$3"
     echo "$name" ;;
   '' | -*) die "usage: verify-desktop-candidate.sh <package-file> <version> <rid> | --selftest" ;;

@@ -6,8 +6,9 @@
 #   payload   The locked restore, the self-contained app with the libargon2 it carries and the NativeAOT bridge, and
 #             the checks before anything signs it: its native assets, its start with no ICU on linux-x64, its selftest,
 #             the bridge's doctor and the version it reports.
-#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, or the app
-#             bundle, its terminal link and the DMG, that the target declares. The workflow builds and signs the MSI.
+#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, .deb, .rpm and
+#             unsigned repository metadata, or the app bundle, its terminal link and the DMG, that the target declares.
+#             The workflow builds and signs the MSI.
 #
 # With no phase it runs both, unsigned, as on a development machine; a runner must name the phase. <rid> must be this
 # machine's.
@@ -177,6 +178,16 @@ package_payload() {
     bash scripts/verify-linux-appimage.sh "$image" "$VERSION" "$REPORTED" "$stage"
     bash scripts/verify-no-icu.sh "$image"
     write_sha256 "$out" "$(basename "$image")"
+  fi
+
+  if declares deb; then
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+      bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c rpm cpio
+    fi
+    mapfile -t linux_packages < <(bash scripts/build-linux-packages.sh "$stage" "$VERSION" "$out")
+    [ "${#linux_packages[@]}" -eq 3 ] || die "build-linux-packages.sh named ${#linux_packages[@]} files, not the .deb, the .rpm and the repository"
+    bash scripts/verify-linux-packages.sh "${linux_packages[@]}" "$VERSION" "$REPORTED" "$stage"
+    for package in "${linux_packages[@]}"; do write_sha256 "$out" "$(basename "$package")"; done
   fi
 
   if declares dmg; then

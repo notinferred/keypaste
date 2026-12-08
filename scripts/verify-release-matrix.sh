@@ -320,11 +320,18 @@ TARGETS
     case "$(jqr ".components.\"$c\".signing.macos // \"none\"" "$def")" in none | developer-id) ;; *) note "$c: macOS signing policy is neither none nor developer-id" ;; esac
     while IFS=$'\037' read -r rid kind pattern internal signed tool_version tool_sha runtime_version runtime_sha tool_sha512 basis disclosed; do
       [ -n "$rid" ] || continue
-      # The founder's one exception to signed-or-unpublished: the linux-x64 AppImage, attested as the Linux CLI is.
+      # The founder's exceptions to signed-or-unpublished: the linux-x64 AppImage, attested as the Linux CLI is, and the
+      # linux-x64 .deb, .rpm and repository metadata, which apt and dnf check against the repository the founder signs.
       if [ -n "$basis" ]; then
-        [ "$basis" = attestation ] || note "$c/$rid: $kind package names unsigned_basis '$basis'; the only basis is attestation"
-        [ "$kind" = appimage ] && [ "$rid" = linux-x64 ] \
-          || note "$c/$rid: $kind package claims attestation in place of a signature, which only the linux-x64 AppImage may"
+        case "$basis" in
+          attestation)
+            [ "$kind" = appimage ] && [ "$rid" = linux-x64 ] \
+              || note "$c/$rid: $kind package claims attestation in place of a signature, which only the linux-x64 AppImage may" ;;
+          repository)
+            case "$kind" in deb | rpm | repository) [ "$rid" = linux-x64 ] ;; *) false ;; esac \
+              || note "$c/$rid: $kind package claims repository in place of a signature, which only the linux-x64 .deb, .rpm and repository metadata may" ;;
+          *) note "$c/$rid: $kind package names unsigned_basis '$basis'; the only bases are attestation and repository" ;;
+        esac
         [ "$signed" = false ] || note "$c/$rid: $kind package names an unsigned_basis and is not recorded unsigned"
         [ -n "$attested_by" ] || note "$c/$rid: $kind package is published on its attestation and $c names no provenance workflow"
         [ "$disclosed" -ge 1 ] || note "$c/$rid: $kind package is published unsigned and names no page that discloses it"
@@ -760,16 +767,18 @@ EOF
   done
 
   # A package published unsigned says so on every page its record names, in the words a reader verifies it by.
-  local unsigned_kind
+  local unsigned_kind unsigned_basis disclosure
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  while IFS=$'\037' read -r c unsigned_kind page; do
+  while IFS=$'\037' read -r c unsigned_kind unsigned_basis page; do
     [ -n "$page" ] || continue
     [ -f "$root/$page" ] || { note "no page at $page to disclose that the $c $unsigned_kind package is unsigned"; continue; }
-    grep -qF "AppImage is not signed" "$root/$page" \
+    disclosure="AppImage is not signed"
+    if [ "$unsigned_basis" = repository ]; then disclosure='The `.deb` and `.rpm` are not signed themselves'; fi
+    grep -qF "$disclosure" "$root/$page" \
       || note "$page no longer says the $c $unsigned_kind package is not signed"
   done <<UNSIGNED
 $(jqr '.components | to_entries[] | .key as $c | .value.targets[] | (.packages // [])[]
-     | select(.unsigned_basis != null) | .kind as $k | (.unsigned_disclosed_in // [])[] | [$c, $k, .] | join("\u001f")' "$def" 2>/dev/null || true)
+     | select(.unsigned_basis != null) | .kind as $k | .unsigned_basis as $b | (.unsigned_disclosed_in // [])[] | [$c, $k, $b, .] | join("\u001f")' "$def" 2>/dev/null || true)
 UNSIGNED
 
   # What the advertised download is known to get wrong is disclosed where it is downloaded from, for
@@ -1428,8 +1437,16 @@ expect_refusal "attested-dmg" "claims attestation in place of a signature" \
   "$(mutate attested-dmg '(.components.app.targets[] | select(.rid == "osx-arm64") | .packages[] | select(.kind == "dmg")) |= (.signed = false | .unsigned_basis = "attestation" | .unsigned_disclosed_in = ["docs/RELEASE.md"])')"
 expect_refusal "attested-appimage-recorded-signed" "names an unsigned_basis and is not recorded unsigned" \
   "$(mutate attested-appimage-recorded-signed '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[0].signed) = true')"
-expect_refusal "attested-appimage-other-basis" "the only basis is attestation" \
+expect_refusal "attested-appimage-other-basis" "the only bases are attestation and repository" \
   "$(mutate attested-appimage-other-basis '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[0].unsigned_basis) = "checksum"')"
+expect_refusal "appimage-claims-repository" "claims repository in place of a signature" \
+  "$(mutate appimage-claims-repository '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[0].unsigned_basis) = "repository"')"
+expect_refusal "msi-claims-repository" "claims repository in place of a signature" \
+  "$(mutate msi-claims-repository '(.components.app.targets[] | select(.rid == "win-x64") | .packages[0]) |= (.signed = false | .unsigned_basis = "repository" | .unsigned_disclosed_in = ["docs/RELEASE.md"])')"
+expect_refusal "deb-claims-attestation" "claims attestation in place of a signature" \
+  "$(mutate deb-claims-attestation '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "deb") | .unsigned_basis) = "attestation"')"
+expect_refusal "deb-recorded-signed" "names an unsigned_basis and is not recorded unsigned" \
+  "$(mutate deb-recorded-signed '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "deb") | .signed) = true')"
 expect_refusal "attested-appimage-undisclosed" "names no page that discloses it" \
   "$(mutate attested-appimage-undisclosed '(.components.app.targets[] | select(.rid == "linux-x64") | .packages[0]) |= del(.unsigned_disclosed_in)')"
 expect_refusal "installer-sdk-unpinned" "WixToolset.Sdk is not pinned by SHA-512" \
