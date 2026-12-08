@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Sockets;
 using System.Reflection;
 using Avalonia.Controls;
@@ -27,6 +26,9 @@ public sealed class SecondStartTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _settle = TimeSpan.FromMilliseconds(500);
+
+    // Far past _wait, so a start that waits out its time cannot finish within it however long a slow runner stalls (#69).
+    private static readonly TimeSpan _outwaited = TimeSpan.FromMinutes(1);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -160,21 +162,20 @@ public sealed class SecondStartTests
         using var home = new TempHome();
         using var claim = Claim(home);
         AppClaim? taken = null;
-        var started = Stopwatch.GetTimestamp();
 
         var starting = Task.Run(
-            () => Program.Run([], home.Path, null, given => { taken = given; return 7; }, TextWriter.Null, _wait),
+            () => Program.Run([], home.Path, null, given => { taken = given; return 7; }, TextWriter.Null, _outwaited),
             Token);
         await Task.Delay(_settle, Token);
         claim.Dispose();
 
-        Assert.Equal(7, await starting.WaitAsync(_wait, Token));
-        Assert.True(Stopwatch.GetElapsedTime(started) < _wait / 2, "the start waited out its time instead of taking the freed home");
+        Assert.True(await Finishes(starting), "the start waited out its time instead of taking the freed home");
+        Assert.Equal(7, await starting);
         Assert.NotNull(taken);
     }
 
     [Fact]
-    public void A_start_the_runtime_refuses_at_a_squatted_socket_says_so_at_once()
+    public async Task A_start_the_runtime_refuses_at_a_squatted_socket_says_so_at_once()
     {
         if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
         {
@@ -194,9 +195,9 @@ public sealed class SecondStartTests
             File.SetUnixFileMode(path, UnixFileMode.None);
 
             using var stderr = new StringWriter();
-            var started = Stopwatch.GetTimestamp();
-            Assert.Equal(1, Program.Run([], home.Path, null, NoSecondApp, stderr, _wait));
-            Assert.True(Stopwatch.GetElapsedTime(started) < _wait / 2, "a refused start waited out its time");
+            var starting = Task.Run(() => Program.Run([], home.Path, null, NoSecondApp, stderr, _outwaited), Token);
+            Assert.True(await Finishes(starting), "a refused start waited out its time");
+            Assert.Equal(1, await starting);
             Assert.Contains("already running", stderr.ToString(), StringComparison.Ordinal);
         }
         finally
@@ -238,6 +239,9 @@ public sealed class SecondStartTests
         Assert.True(subscribe is not null, "Avalonia no longer has SubscribeGlobalEvents; attach the lifetime another way");
         subscribe.Invoke(lifetime, null);
     }
+
+    private static async Task<bool> Finishes(Task starting) =>
+        await Task.WhenAny(starting, Task.Delay(_wait, Token)) == starting;
 
     private static async Task Until(Func<bool> condition)
     {
