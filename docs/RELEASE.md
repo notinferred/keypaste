@@ -88,7 +88,7 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
 7. Dispatch `notarize.yml` with `mode=submit`, the tag's ci run as `ci_run` and the release run as `release_run`; once Apple has answered, dispatch `mode=finish` with that `submit_run`, again until nothing is pending. Then re-run the release run's failed jobs: it takes the stapled DMG, publishes, attests, and verifies what the public origin serves.
 8. Add the version to `published[]` in the definition by hand, unadvertised. A green run never promotes itself.
 9. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
-10. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it, and sign the Linux repository on your own computer, from a checkout of that commit: `keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>` ([Linux repository](#linux-repository)).
+10. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it, and sign the Linux repository on your own computer, from a checkout of that commit, with the keypaste app open: `keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>`, which hands the signatures to `publish-linux-repo.yml` ([Linux repository](#linux-repository)).
 11. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result.
 
 A release that includes the desktop app also needs the [manual desktop checklist](desktop-checklist.md), run on the packages being released, before step 10.
@@ -169,7 +169,7 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Publication
 
-[publish-release.sh](../scripts/publish-release.sh) is the only writer of version prefixes in the R2 bucket, and [publish-update-feed.sh](../scripts/publish-update-feed.sh) the only writer of `latest.json`; GitHub Releases are not a distribution channel.
+[publish-release.sh](../scripts/publish-release.sh) is the only writer of version prefixes in the R2 bucket, [publish-update-feed.sh](../scripts/publish-update-feed.sh) the only writer of `latest.json`, and [publish-linux-repo.sh](../scripts/publish-linux-repo.sh) the only writer of the Linux repository's metadata; GitHub Releases are not a distribution channel.
 
 - It rechecks hashes, adds source and licences, writes a manifest and Sigstore bundle per component into one version prefix, and limits which files upload.
 - It refuses unless a listing shows the prefix empty and a positive control lists an existing release. [verify-release-destination.sh](../scripts/verify-release-destination.sh) tests these refusals without credentials.
@@ -185,47 +185,64 @@ A signing claim needs a verified identity and delivered files. Package managers 
 
 ### Linux repository
 
-Unreleased. keypaste's apt and dnf repository serves the `.deb` and `.rpm` from dl.keypaste.com for x64 Ubuntu 24.04+, Debian 13+ and the Fedora releases Fedora still supports, 43 and later today: the systems with the glibc 2.39 the payload was linked against (founder, 2026-12-08: "Accept 2024+ for now"), less Fedora 40 to 42, which have glibc 2.39 but no longer get Fedora's own updates, so the system's updates cover the app and the `keypaste` it carries, and the app's own updater stays off in them. `ci.yml` builds both packages and their metadata, `keypaste-app-<version>-linux-x64-repository.tar.gz`, from the payload the AppImage carries, and `release.yml` publishes them in the version's folder like every asset. The metadata names the packages in that folder, so only these files change at each release: `dists/stable/` for apt (`Release`, `InRelease`, `Release.gpg`, `Packages`, `Packages.gz`), `rpm/repodata/` for dnf, and the public key as `keypaste.gpg` for apt and `keypaste.asc` for dnf. [sign-linux-repo.sh](../scripts/sign-linux-repo.sh) is their only writer.
+Unreleased. keypaste's apt and dnf repository serves the `.deb` and `.rpm` from dl.keypaste.com for x64 Ubuntu 24.04+, Debian 13+ and the Fedora releases Fedora still supports, 43 and later today: the systems with the glibc 2.39 the payload was linked against (founder, 2026-12-08: "Accept 2024+ for now"), less Fedora 40 to 42, which have glibc 2.39 but no longer get Fedora's own updates, so the system's updates cover the app and the `keypaste` it carries, and the app's own updater stays off in them. `ci.yml` builds both packages and their metadata, `keypaste-app-<version>-linux-x64-repository.tar.gz`, from the payload the AppImage carries, and `release.yml` publishes them in the version's folder like every asset. The metadata names the packages in that folder, so only these files change at each release: `dists/stable/` for apt (`Release`, `InRelease`, `Release.gpg`, `Packages`, `Packages.gz`), `rpm/repodata/` for dnf, and the public key as `keypaste.gpg` for apt and `keypaste.asc` for dnf. [publish-linux-repo.sh](../scripts/publish-linux-repo.sh) is their only writer, and it uploads only signatures that [sign-linux-repo.sh](../scripts/sign-linux-repo.sh) made.
 
 The packages rely on the app turning off .NET's diagnostics port itself on Linux ([THREATS](../THREATS.md) T-18), since nothing in them sets the variable: a commit without that change must not build them, so it merges before or with them.
 
-The repository key signs the metadata on the founder's computer, never in CI or by an agent. The secret key is a field in the founder's keypaste vault, and `keypaste run` hands it to the signing script's process alone. The script checks the release's attestation, refuses a version not recorded advertised or not later than the live one, imports the key into a GnuPG home on a RAM disk that it deletes on exit, signs, checks each signature with the public key, uploads, and reads back what dl.keypaste.com serves. The key is Ed25519, which apt's `gpgv` and `sqv` and dnf's repository check accept on every system the packages' glibc 2.39 floor reaches, and whose exported secret is short. It has no expiry, because a key that expired would stop every installed copy's updates until each person fetched a new one.
+The repository key signs the metadata on the founder's computer, never in CI or by an agent, and a workflow uploads it. The secret key is a field in the founder's keypaste vault, and `keypaste run` hands it to the signing script's process alone, once the founder allows the run in the keypaste app. The script checks the release's attestation, refuses a version not recorded advertised or not later than the live one, imports the key into a GnuPG home on a RAM disk that it deletes on exit, signs, checks each signature with the public key, and dispatches [publish-linux-repo.yml](../.github/workflows/publish-linux-repo.yml) on `main` with the three signatures (`InRelease`, `Release.gpg`, `repomd.xml.asc`) as its inputs, with the founder's own `gh` login. The workflow holds the bucket's credentials, as `release.yml` and `update-feed.yml` do, so the founder's computer needs none. Anyone who may dispatch it can write those inputs, so it trusts none of them: it takes the metadata from the release as `release.yml` attested it, refuses a version earlier than the live one, verifies every signature with the committed `packaging/linux/keypaste.asc` over exactly that metadata, uploads, and reads back what dl.keypaste.com serves. It can carry a signature but never make one. The same version again is accepted, so a publication that stopped part way runs again. The key is Ed25519, which apt's `gpgv` and `sqv` and dnf's repository check accept on every system the packages' glibc 2.39 floor reaches, and whose exported secret is short. It has no expiry, because a key that expired would stop every installed copy's updates until each person fetched a new one.
 
 dnf checks the signature on `repomd.xml` (`repo_gpgcheck=1`) and, through it, each package's SHA-256; the `.rpm` carries no signature of its own (`gpgcheck=0`), since signing it would change the bytes the release attested.
 
-**Creating the key, once.** On a Mac with GnuPG (`brew install gnupg`), from the repository's root, with the keypaste app quit so the command opens the vault itself. Piped, `keypaste project set` reads the master password and then the value as one line each from standard input, so the secret key goes from `gpg` to the vault without a clipboard, a terminal paste or a file on the drive:
+**The key.** Created on 2026-12-08: Ed25519, fingerprint `B7B828BFC6A72D4E39CB8B8672C6AE44B93394E3`, its public key committed as `packaging/linux/keypaste.asc`.
 
-```sh
-ram="$(hdiutil attach -nomount ram://32768 | awk '{print $1}')"
-diskutil erasevolume HFS+ kp-key "$ram"
-export GNUPGHOME=/Volumes/kp-key/gnupg && mkdir -m 700 "$GNUPGHOME"
-gpg --batch --passphrase '' --quick-generate-key 'keypaste repository <contact@keypaste.com>' ed25519 sign never
-fpr="$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" {print $10; exit}')"
-echo "$fpr"
-gpg --armor --export "$fpr" > packaging/linux/keypaste.asc
-read -rs -p 'Vault master password: ' pw && echo
-{ printf '%s\n' "$pw"; gpg --export-secret-keys "$fpr" | base64 | tr -d '\n'; echo; } |
-  keypaste project set keypaste-repository KEYPASTE_REPO_SIGNING_KEY --stage release
-unset pw
-keypaste set "keypaste repository revocation" --attach "$GNUPGHOME/openpgp-revocs.d/$fpr.rev"
-gpgconf --kill gpg-agent && hdiutil detach "$ram"
-```
+**Creating the key, once.** On a Mac with GnuPG (`brew install gnupg`), in a terminal at the repository's root. The keypaste app stays open with the vault unlocked: each command below sends its change to the app, which asks you to allow it, so no master password or key file is typed in the terminal. Two things come first. A terminal runs `keypaste` only once it is linked: Settings › keypaste in a terminal › Link. And the command reaches the vault Settings › Default vault names, so that must be the vault that is to hold the key; otherwise give `--vault <path>` to each command.
 
-Then add the bucket's credentials to the same stage, each asked at a hidden prompt: an R2 API token with Object Read & Write on `keypaste-public-dl` alone, made under R2 › Manage API tokens. R2 scopes a token to a bucket, not a folder, so this token could also write version folders, as the release workflow's can.
+Paste each block on its own and answer the app before pasting the next: a command waits about a minute for the app's answer, and lines pasted behind it can be read by that command rather than run by the shell.
 
-```sh
-keypaste project set keypaste-repository R2_ACCOUNT_ID --stage release
-keypaste project set keypaste-repository AWS_ACCESS_KEY_ID --stage release
-keypaste project set keypaste-repository AWS_SECRET_ACCESS_KEY --stage release
-```
+1. Create the item that will hold the revocation certificate. This also shows the app is reached: the terminal says the app has the vault open and will ask you to allow the change. If it asks for a master password instead, press Control-C: the app does not have this vault unlocked.
 
-Commit `packaging/linux/keypaste.asc` through a pull request; the first signing publishes the key at `https://dl.keypaste.com/keypaste.gpg` and `keypaste.asc`. [install.md](install.md) gains the apt and dnf blocks, with the key's fingerprint, together with the first signed repository (founder, 2026-12-08: "With the first signed repo").
+   ```sh
+   keypaste set "keypaste repository revocation" --generate --notes "Revocation certificate for keypaste's apt and dnf repository key"
+   ```
 
-**At each release** with the desktop app, after its install verification, step 10 of [Cutting a release](#cutting-a-release) runs, on the founder's computer with `gpg`, `aws`, `gh`, `jq` and `curl`:
+2. Make the key in a GnuPG home on a RAM disk, so the secret never touches the drive, and write the public key into the repository:
+
+   ```sh
+   ram="$(hdiutil attach -nomount ram://32768 | awk '{print $1}')"
+   diskutil erasevolume HFS+ kp-key "$ram"
+   export GNUPGHOME=/Volumes/kp-key/gnupg && mkdir -m 700 "$GNUPGHOME"
+   gpg --batch --passphrase '' --quick-generate-key 'keypaste repository <contact@keypaste.com>' ed25519 sign never
+   fpr="$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" {print $10; exit}')"
+   echo "$fpr"
+   gpg --armor --export "$fpr" > packaging/linux/keypaste.asc
+   ```
+
+3. Put the secret key in the vault. Piped, `keypaste project set` reads the value as one line from standard input, so it goes from `gpg` to the app without a clipboard, a terminal paste or a file on the drive:
+
+   ```sh
+   { gpg --export-secret-keys "$fpr" | base64 | tr -d '\n'; echo; } |
+     keypaste project set keypaste-repository KEYPASTE_REPO_SIGNING_KEY --stage release
+   ```
+
+4. Attach the revocation certificate GnuPG made, then take the RAM disk away:
+
+   ```sh
+   keypaste set "keypaste repository revocation" --attach "$GNUPGHOME/openpgp-revocs.d/$fpr.rev"
+   ```
+
+   ```sh
+   gpgconf --kill gpg-agent && hdiutil detach "$ram"
+   ```
+
+Commit `packaging/linux/keypaste.asc` through a pull request; the first publication puts the key at `https://dl.keypaste.com/keypaste.gpg` and `keypaste.asc`. [install.md](install.md) gains the apt and dnf blocks, with the key's fingerprint, together with the first signed repository (founder, 2026-12-08: "With the first signed repo").
+
+**At each release** with the desktop app, after its install verification, step 10 of [Cutting a release](#cutting-a-release) runs, on the founder's computer with `gpg`, `gh` logged in, `jq` and `curl`, the keypaste app open with the vault unlocked, from a checkout of `main`:
 
 ```sh
 keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>
 ```
+
+The app asks you to allow the run, then the script signs and dispatches `publish-linux-repo.yml`; the repository is live once that run passes, which the script's last line shows how to find.
 
 **Rotating or revoking the key.** No installed copy fetches the key again by itself: a person's keyring holds the key they downloaded. So a new key, after a compromise or a loss, means every person runs the install page's key step again; until then their updates fail with a signature error rather than installing anything. To rotate, create the new key as above, replace `packaging/linux/keypaste.asc`, the fingerprint on the install page and the vault field in one pull request, sign the next release with it, and say so in CHANGELOG and on keypaste.com's download page. To revoke a compromised key as well, in a RAM-disk GnuPG home save the vault's certificate with `keypaste get "keypaste repository revocation" --attachment <old fingerprint>.rev -o old.rev`, delete the colon GnuPG put at the start of its `-----BEGIN` line, import the old public key and then `old.rev`, and publish `gpg --armor --export <old fingerprint>` beside the new key, so a person who checks it sees the old one revoked; apt and dnf themselves never see the revocation.
 
@@ -253,7 +270,7 @@ The definition's `signing.policy` is `authenticode` for both components. The Win
 - **macOS.** The `signing.macos` policy is `developer-id`. [sign-macos.sh](../scripts/sign-macos.sh) signs the payload, the bundle inside-out and the DMG under the hardened runtime. A tag of `ci.yml`, and every `release.yml` run, refuses without the identity. Only `ci.yml`'s `package-signed` job, and a dispatch with `-f signing_rehearsal=true`, receive the Developer ID certificate; every other run, a branch push, a plain dispatch or a fork's pull request, signs its macOS code ad hoc. Neither workflow notarizes, and `release.yml` publishes only what `notarize.yml` notarized. [notarize.yml](../.github/workflows/notarize.yml) submits the ci run's bundle, DMG and code, and the release run's CLI code; a later dispatch collects Apple's verdicts, staples the bundle and DMG, and uploads the notarized packages. The archives' bare Mach-O cannot hold a ticket, so Gatekeeper looks it up online. While any verdict is pending, it uploads nothing and is dispatched again later. [verify-macos-signature.sh](../scripts/verify-macos-signature.sh) checks the result.
 - **macOS provisioning profile.** A Developer ID `keypaste.app` embeds [embedded.provisionprofile](../packaging/macos/embedded.provisionprofile), Apple's Developer ID profile for `com.keypaste.app`, and takes the keychain entitlements it authorizes, which Touch ID needs ([TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)). The profile holds nothing secret: every value in it is readable from the signed app. `sign-macos.sh` refuses a profile for another app or team, or one that has expired, and the bundle's `--selftest` fails when the keychain does not admit it. It also grants time-sensitive notices, which `sign-macos.sh` passes on. The profile made on 2026-11-23 expires on 2044-11-18; renewing it is a commit replacing the file before then, and `security cms -D -i packaging/macos/embedded.provisionprofile` shows its dates; no other build takes these entitlements, since a program that has them without a profile does not start.
 - **Windows.** [sign-windows.sh](../scripts/sign-windows.sh) signs the Windows files keypaste compiles and the MSI, and signs nothing while `signing.policy` is `none`. `ci.yml`'s `package-signed` job and `release.yml` sign in to Azure as the app registration `keypaste-signing`, named by the repository's `KEYPASTE_SIGNING_*` variables, whose federated credentials admit only `main` and each release tag, since Azure takes no wildcard: add the tag's credential before pushing it, at most 20. The repository sends GitHub's ID-based subject (`use_immutable_subject`), so each credential's subject is `repo:notinferred@128833665/keypaste@1358644975:ref:<ref>`, which a renamed or transferred repository cannot claim; the name-based form `repo:notinferred/keypaste:…` is refused (Azure's AADSTS700213). So keypaste's identity signs only on `main` and `v*` tags, and in `ci.yml` only for a tag's push and `main`'s weekly schedule, since its unsigned `package` job sets `KEYPASTE_SIGNS=false`; on any other ref, such as a branch or a pull request, the files stay unsigned with a notice, and nothing from that run is a release candidate. A `signing_rehearsal` dispatch of `ci.yml` on such a ref signs with a runner-trusted certificate, checks it with [verify-windows-signature.sh](../scripts/verify-windows-signature.sh), shows a changed byte refused, and uploads nothing.
-- **Linux.** Nothing signs Linux binaries. The Linux AppImage is not signed; verify it with its published hash and GitHub's build attestation ([SECURITY](../SECURITY.md#verifying-a-release)), as for the Linux CLI archives. The attestation shows which repository, workflow and tag built the bytes; it is not a publisher signature, and a desktop does not check it when the AppImage starts. Unreleased: the apt and dnf repository's metadata is signed with keypaste's repository key on the founder's computer, never in CI ([Linux repository](#linux-repository)).
+- **Linux.** Nothing signs Linux binaries. The Linux AppImage is not signed; verify it with its published hash and GitHub's build attestation ([SECURITY](../SECURITY.md#verifying-a-release)), as for the Linux CLI archives. The attestation shows which repository, workflow and tag built the bytes; it is not a publisher signature, and a desktop does not check it when the AppImage starts. Unreleased: the apt and dnf repository's metadata is signed with keypaste's repository key on the founder's computer, never in CI, and `publish-linux-repo.yml` uploads it after verifying each signature with the committed public key ([Linux repository](#linux-repository)).
 
 ## Checks only a tag reaches
 

@@ -1,0 +1,72 @@
+name: publish-linux-repo
+
+# Makes a release's apt and dnf metadata the live repository at https://dl.keypaste.com, with the signatures
+# scripts/sign-linux-repo.sh made on the founder's computer and dispatched here as inputs (docs/RELEASE.md). The
+# repository key never reaches this workflow; it holds the bucket's credentials, which the founder's computer does not.
+#
+# scripts/publish-linux-repo.sh holds the decision: an advertised release version, its metadata as release.yml attested
+# it, no earlier than the live repository, and every signature verified by the committed packaging/linux/keypaste.asc
+# over exactly that metadata. Whoever may dispatch this can write the inputs, so a signature is never trusted for
+# arriving here, and this workflow can upload a signature but never make one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The release, such as 1.0.2: published for the app and advertised in release-targets.json on main.'
+        required: true
+        type: string
+      in_release:
+        description: 'dists/stable/InRelease, as sign-linux-repo.sh signed it.'
+        required: true
+        type: string
+      release_gpg:
+        description: 'dists/stable/Release.gpg, as sign-linux-repo.sh signed it.'
+        required: true
+        type: string
+      repomd_asc:
+        description: 'rpm/repodata/repomd.xml.asc, as sign-linux-repo.sh signed it.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-linux-repo
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The definition and the public key read are main's, where advertising a version and changing the key are reviewed commits.
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the publisher's refusals still hold
+        shell: bash
+        run: scripts/publish-linux-repo.sh --selftest
+
+      - name: Publish the signed repository
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          VERSION: ${{ inputs.version }}
+          IN_RELEASE: ${{ inputs.in_release }}
+          RELEASE_GPG: ${{ inputs.release_gpg }}
+          REPOMD_ASC: ${{ inputs.repomd_asc }}
+        run: |
+          set -euo pipefail
+          signatures="$RUNNER_TEMP/signatures"
+          mkdir -p "$signatures"
+          printf '%s\n' "${IN_RELEASE%$'\n'}" > "$signatures/InRelease"
+          printf '%s\n' "${RELEASE_GPG%$'\n'}" > "$signatures/Release.gpg"
+          printf '%s\n' "${REPOMD_ASC%$'\n'}" > "$signatures/repomd.xml.asc"
+          scripts/publish-linux-repo.sh "$VERSION" "$signatures"

@@ -5,7 +5,7 @@
 # nfpm builds both packages from packaging/linux/nfpm.yaml without dpkg-deb or rpmbuild, fetched against the
 # definition's SHA-256 pin. The repository archive holds what apt and dnf read: dists/stable's Packages and Release,
 # and rpm/repodata, both naming the packages at the release's own immutable folder, v<version>/. Nothing here signs:
-# scripts/sign-linux-repo.sh signs the metadata on the founder's computer and publishes the live repository.
+# scripts/sign-linux-repo.sh signs the metadata on the founder's computer and scripts/publish-linux-repo.sh publishes the live repository.
 #
 # A package version is the release's with its prerelease '-' as '~', which apt and rpm both sort before the release.
 #
