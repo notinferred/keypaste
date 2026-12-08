@@ -225,6 +225,9 @@ internal sealed partial class App : Application, IDisposable
         _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, TimeProvider.System, action => Dispatcher.UIThread.Post(action))
         {
             Relaunch = QuitIntoUpdate,
+            Route = RouteFor?.Invoke(),
+            Web = WebLaunchers(_window),
+            MoveToApplications = MoveFor?.Invoke() is { } move ? move.Prepare : null,
         };
         _updates.Start();
 
@@ -342,6 +345,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
     internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
+
+    /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
+    internal Func<InstallRoute>? RouteFor { get; init; }
+
+    /// <summary>Move to Applications for a Mac copy on its disk image; Core's when <c>Program</c> starts the app, none unless a test gives one.</summary>
+    internal Func<MoveToApplications?>? MoveFor { get; init; }
 
     /// <summary>The app's updates, which the app menu and Settings draw; none before launch or after quitting.</summary>
     internal AppUpdates? Updates => _updates;
@@ -867,7 +876,7 @@ internal sealed partial class App : Application, IDisposable
             QuitNow();
         }
 
-        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go))
+        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go, () => _updates?.StayedOpen()))
         {
             Go();
         }
@@ -891,9 +900,9 @@ internal sealed partial class App : Application, IDisposable
     }
 
     // The question is in the receive sheet, so the window comes forward to show it.
-    private bool AskedBeforeDroppingShare(ShareLeave leave, Action then)
+    private bool AskedBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null)
     {
-        if (_shell?.AsksBeforeDroppingShare(leave, then) != true)
+        if (_shell?.AsksBeforeDroppingShare(leave, then, stayed) != true)
         {
             return false;
         }

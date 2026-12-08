@@ -910,6 +910,14 @@
   <data name="UpdateToValue" xml:space="preserve"><value>Update to {0}</value></data>
   <data name="KeypasteVersionValue" xml:space="preserve"><value>keypaste {0}</value></data>
   <data name="ThisCopyCannotUpdateItself" xml:space="preserve"><value>This copy of keypaste can't update itself. Get new versions from keypaste.com.</value></data>
+  <data name="ThisCopyRunsFromTheDiskImage" xml:space="preserve"><value>This copy runs from the disk image or from a temporary copy macOS made, so it can't update itself. Move it to Applications to get updates.</value></data>
+  <data name="ThisCopyRunsFromAnotherDisk" xml:space="preserve"><value>This copy runs from another disk, such as a USB drive or a network share, so it can't update itself. Move it to Applications to get updates.</value></data>
+  <data name="MoveToApplications" xml:space="preserve"><value>Move to Applications</value></data>
+  <data name="MovingKeypasteToApplications" xml:space="preserve"><value>Moving keypaste to Applications…</value></data>
+  <data name="KeypasteCouldntMoveItselfToApplications" xml:space="preserve"><value>keypaste couldn't move itself to Applications, so nothing changed. Drag keypaste to Applications in Finder, then open it from there.</value></data>
+  <data name="ThisCopyWasUnpackedFromAnArchive" xml:space="preserve"><value>This copy was unpacked from an archive, so it can't update itself. Install keypaste with its installer to get updates.</value></data>
+  <data name="GetTheInstaller" xml:space="preserve"><value>Get the installer</value></data>
+  <data name="ValueInstalledThisCopy" xml:space="preserve"><value>{0} installed this copy, so {0} updates it. To update, run:</value></data>
   <data name="CheckingForUpdates" xml:space="preserve"><value>Checking for updates…</value></data>
   <data name="KeypasteIsUpToDate" xml:space="preserve"><value>keypaste is up to date.</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Couldn't reach dl.keypaste.com. Check your connection, then choose Check now.</value></data>

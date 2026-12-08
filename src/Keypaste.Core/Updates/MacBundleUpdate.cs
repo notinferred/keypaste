@@ -95,7 +95,8 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
             ["-c", FinishScript, "keypaste-update", processId.ToString(CultureInfo.InvariantCulture), bundle, staged, previous, Opener]));
     }
 
-    private UpdateRefusal? Check(string staged, string bundle, SemanticVersion version)
+    /// <summary>Holds a staged copy to the running bundle's signer, Gatekeeper's notarized verdict and <paramref name="version"/>.</summary>
+    internal UpdateRefusal? Check(string staged, string bundle, SemanticVersion version)
     {
         if (!Run(Codesign, "--verify", "--deep", "--strict", staged).Succeeded)
         {

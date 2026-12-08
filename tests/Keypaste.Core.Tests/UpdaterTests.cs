@@ -56,6 +56,29 @@ public sealed class UpdaterTests : IDisposable
     }
 
     [Theory]
+    [InlineData("1.0.1", "1.0.1")]
+    [InlineData("1.0.2", "1.0.1")]
+    public async Task Asked_alone_the_feed_names_its_release_whether_or_not_it_is_newer_and_fetches_nothing_else(string running, string feed)
+    {
+        using var downloads = FakeDownloads.Release(_target, feed, _package);
+
+        var latest = await LatestRelease.AskAsync(new UpdateClient(downloads, UpdateClient.Origin, running), Token);
+
+        Assert.Equal(feed, latest?.Version.ToString());
+        var request = Assert.Single(downloads.Requests);
+        Assert.Equal("https://dl.keypaste.com/latest.json", request.Uri.ToString());
+        Assert.Equal($"User-Agent: keypaste/{running}", request.Headers);
+    }
+
+    [Fact]
+    public async Task Asked_alone_a_feed_that_does_not_answer_is_no_release()
+    {
+        using var downloads = new FakeDownloads();
+
+        Assert.Null(await LatestRelease.AskAsync(new UpdateClient(downloads, UpdateClient.Origin, "1.0.1"), Token));
+    }
+
+    [Theory]
     [InlineData("1.0.0", "1.0.0")]
     [InlineData("1.0.1", "1.0.0")]
     [InlineData("2.0.0", "1.9.9")]

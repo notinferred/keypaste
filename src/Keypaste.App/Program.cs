@@ -8,6 +8,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.App;
@@ -88,6 +89,8 @@ internal static class Program
                         SetsUpBrowsers = true,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
+                        RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
+                        MoveFor = MoveToApplications.ForThisProcess,
                     },
                     showsInDock: !hidden).StartWithClassicDesktopLifetime(args);
             }),

@@ -3,3 +3,6 @@ P:Keypaste.Core.EntryName.Uuid;only the desktop reaches an item by its UUID
 // Only Program.cs names the bridge, so no verb, and no verb that opens a vault, runs the MCP SDK's code.
 N:Keypaste.Mcp;only Program.cs hands keypaste mcp to the bridge
 N:ModelContextProtocol;only Program.cs hands keypaste mcp to the bridge
+// The CLI installs nothing, and asks the update feed only when the person runs keypaste update.
+T:Keypaste.Core.Updates.Updater;the CLI installs nothing, as whoever installed it updates it
+T:Keypaste.Core.Updates.LatestRelease;only keypaste update asks the update feed

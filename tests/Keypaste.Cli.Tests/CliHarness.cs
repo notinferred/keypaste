@@ -11,6 +11,7 @@ using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Updates;
 using Microsoft.Win32;
 
 namespace Keypaste.Cli.Tests;
@@ -86,6 +87,15 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database; by default the shipped ones.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; set; } = ExportImport.Readers;
 
+    /// <summary>How the copy under test was installed, which <c>update</c> names.</summary>
+    internal InstallRoute Route { get; set; } = new(InstalledBy.Archive, null, null);
+
+    /// <summary>The running version <c>update</c> reports; the build's own unless a test gives one.</summary>
+    internal string RunningVersion { get; set; } = CoreInfo.Version;
+
+    /// <summary>The feed <c>update</c> reads; none answers unless a test serves one, so no test reaches dl.keypaste.com.</summary>
+    internal UpdateFeed? LatestRelease { get; set; }
+
     internal int Run(params string[] args) => CliApp.Run(args, NewContext());
 
     /// <summary>The context <see cref="Run"/> uses, for tests that call below the verb layer.</summary>
@@ -112,6 +122,9 @@ internal sealed class CliHarness : IDisposable
         ExportReaders = ExportReaders,
         ShareTransport = shareTransport,
         HostRegistryRoot = HostRegistryRoot,
+        InstallRoute = () => Route,
+        RunningVersion = RunningVersion,
+        AskLatestRelease = (_, _) => Task.FromResult(LatestRelease),
         OnInterrupt = interrupted =>
         {
             Interrupt = interrupted;

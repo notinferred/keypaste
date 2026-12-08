@@ -216,6 +216,9 @@ internal static class CliApp
             root.Subcommands.Add(verb);
         }
 
+        // Listed beside version rather than in a group, as neither acts on what the groups hold.
+        root.Subcommands.Add(UpdateCommand.Command);
+
         return root;
     }
 
@@ -252,7 +255,7 @@ internal static class CliApp
         writer.WriteLine("  --json            machine-readable output from every command a script reads");
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
-        writer.WriteLine("  version prints the version.");
+        writer.WriteLine("  version prints the version, and update says how to update this copy.");
         writer.WriteLine();
         writer.WriteLine(Muted("EXIT CODES"));
         writer.WriteLine("  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered");

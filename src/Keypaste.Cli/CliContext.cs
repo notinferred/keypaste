@@ -9,6 +9,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.Cli;
 
@@ -87,6 +88,15 @@ internal sealed class CliContext
 #pragma warning disable RS0030 // share's transport, which tests replace.
     internal HttpMessageHandler? ShareTransport { get; init; }
 #pragma warning restore RS0030
+
+    /// <summary>How this copy was installed, which <c>update</c> names; a test gives its own.</summary>
+    internal Func<InstallRoute> InstallRoute { get; init; } = () => Core.Updates.InstallRoute.ForThisProcess(KeypasteProgram.Cli);
+
+    /// <summary>The running version <c>update</c> reports and compares; a test gives one it cannot read.</summary>
+    internal string RunningVersion { get; init; } = CoreInfo.Version;
+
+    /// <summary>What <c>update</c> asks for the latest release; null for dl.keypaste.com's feed.</summary>
+    internal Func<string, CancellationToken, Task<UpdateFeed?>>? AskLatestRelease { get; init; }
 
     /// <summary>Runs the action on Ctrl+C in place of ending the process, until the returned registration is disposed; tests press it themselves.</summary>
     internal Func<Action, IDisposable> OnInterrupt { get; init; } = TrapInterrupt;

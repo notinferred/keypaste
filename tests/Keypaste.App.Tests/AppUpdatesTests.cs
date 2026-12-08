@@ -143,6 +143,120 @@ public sealed class AppUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_mac_copy_on_its_disk_image_offers_move_to_applications_and_quits_into_the_moved_copy()
+    {
+        var moves = 0;
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () =>
+        {
+            moves++;
+            return Ready();
+        });
+
+        Assert.Contains("disk image", updates.Status, StringComparison.Ordinal);
+        Assert.True(updates.OffersMoveToApplications);
+        Assert.False(updates.OffersInstaller);
+        Assert.False(updates.OffersCheckNow);
+
+        await updates.MoveToApplicationsCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, moves);
+        Assert.Single(_relaunched);
+        Assert.Equal(UpdateState.Moving, updates.State);
+        Assert.False(updates.OffersMoveToApplications);
+    }
+
+    [Fact]
+    public async Task A_refused_move_says_how_to_move_by_hand_quits_nothing_and_can_be_tried_again()
+    {
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => Refused(UpdateRefusal.CannotReplace));
+
+        await updates.MoveToApplicationsCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.MoveRefused, updates.State);
+        Assert.Contains("Finder", updates.Status, StringComparison.Ordinal);
+        Assert.Empty(_relaunched);
+        Assert.True(updates.MoveToApplicationsCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_quit_the_person_takes_back_removes_the_moved_copy_and_offers_the_move_again()
+    {
+        var discarded = 0;
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => UpdateInstall.Ready(_ => { }, () => discarded++));
+
+        await updates.MoveToApplicationsCommand.ExecuteAsync(null);
+        updates.StayedOpen();
+
+        Assert.Equal(1, discarded);
+        Assert.Equal(UpdateState.MoveRefused, updates.State);
+        Assert.True(updates.OffersMoveToApplications);
+    }
+
+    [Fact]
+    public async Task A_move_that_throws_is_refused_and_quits_nothing()
+    {
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => throw new IOException("Applications is gone"));
+
+        await updates.MoveToApplicationsCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.MoveRefused, updates.State);
+        Assert.Empty(_relaunched);
+    }
+
+    [Fact]
+    public void A_mac_copy_on_another_disk_says_so_and_still_offers_the_move()
+    {
+        using var updates = Unavailable(new InstallRoute(InstalledBy.OtherVolume, null, null), move: Ready);
+
+        Assert.Contains("another disk", updates.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("disk image", updates.Status, StringComparison.Ordinal);
+        Assert.True(updates.OffersMoveToApplications);
+    }
+
+    [Fact]
+    public void An_archives_copy_opens_the_download_page_only_when_asked()
+    {
+        var web = new RecordingLauncher();
+        using var updates = Unavailable(new InstallRoute(InstalledBy.Archive, null, null), web: web);
+
+        Assert.Contains("archive", updates.Status, StringComparison.Ordinal);
+        Assert.True(updates.OffersInstaller);
+        Assert.False(updates.OffersMoveToApplications);
+        Assert.Empty(web.Opened);
+
+        updates.GetInstallerCommand.Execute(null);
+
+        Assert.Equal([new Uri("https://keypaste.com/download/")], web.Opened);
+    }
+
+    [Fact]
+    public void A_package_managers_copy_names_the_manager_and_its_command_and_offers_nothing_to_click()
+    {
+        using var updates = Unavailable(new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade --cask keypaste"), web: new RecordingLauncher());
+
+        Assert.Equal("Homebrew installed this copy, so Homebrew updates it. To update, run:", updates.Status);
+        Assert.Equal("brew upgrade --cask keypaste", updates.PackageUpdateCommand);
+        Assert.False(updates.OffersInstaller);
+        Assert.False(updates.OffersMoveToApplications);
+        Assert.False(updates.CheckNowCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void A_copy_that_updates_itself_shows_no_route()
+    {
+        using var updates = new AppUpdates(_updater, new DesktopPreferences(_home.Path), _clock, action => action())
+        {
+            Route = new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade --cask keypaste"),
+            Web = new RecordingLauncher(),
+            MoveToApplications = Ready,
+        };
+
+        Assert.Null(updates.PackageUpdateCommand);
+        Assert.False(updates.OffersInstaller);
+        Assert.False(updates.OffersMoveToApplications);
+    }
+
+    [Fact]
     public async Task The_app_menu_shows_update_to_only_while_a_release_is_offered_and_it_installs()
     {
         using var vault = new TempVault();
@@ -182,6 +296,30 @@ public sealed class AppUpdatesTests : IDisposable
 
     private AppUpdates Updates(DesktopPreferences preferences) =>
         new(_updater, preferences, _clock, action => action()) { Relaunch = _relaunched.Add };
+
+    private AppUpdates Unavailable(InstallRoute route, Func<UpdateInstall>? move = null, IWebLauncher? web = null) =>
+        new(null, new DesktopPreferences(_home.Path), _clock, action => action())
+        {
+            Relaunch = _relaunched.Add,
+            Route = route,
+            Web = web,
+            MoveToApplications = move,
+        };
+
+    private static UpdateInstall Ready() => UpdateInstall.Ready(_ => { });
+
+    private static UpdateInstall Refused(UpdateRefusal refusal) => UpdateInstall.Refused(refusal);
+
+    private sealed class RecordingLauncher : IWebLauncher
+    {
+        internal List<Uri> Opened { get; } = [];
+
+        public Task<bool> OpenAsync(Uri address)
+        {
+            Opened.Add(address);
+            return Task.FromResult(true);
+        }
+    }
 
     private sealed class FakeUpdater : IAppUpdater
     {

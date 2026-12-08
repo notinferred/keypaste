@@ -40,16 +40,9 @@ public sealed record UpdateTarget(UpdateKind Kind, string InstalledPath)
         _ => $"keypaste-app-{version}-{Rid}.AppImage",
     };
 
-    /// <summary>The running copy, when it is one an update can replace.</summary>
-    /// <returns>Null for a copy run from a disk image, a source build or an archive, which update the way they were installed.</returns>
-    public static UpdateTarget? ForThisProcess() => Find(
-        OperatingSystem.IsMacOS() ? UpdateKind.MacBundle : OperatingSystem.IsWindows() ? UpdateKind.WindowsInstaller : UpdateKind.LinuxAppImage,
-        RuntimeInformation.ProcessArchitecture,
-        Environment.ProcessPath,
-        AppContext.BaseDirectory,
-        Environment.GetEnvironmentVariable("APPIMAGE"),
-        Environment.GetEnvironmentVariable("APPDIR"),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    /// <summary>The running app, when it is one an update can replace.</summary>
+    /// <returns>Null for a copy a package manager installed, or one run from a disk image, a source build or an archive, which <see cref="InstallRoute"/> names.</returns>
+    public static UpdateTarget? ForThisProcess() => InstallRoute.ForThisProcess(KeypasteProgram.App).SelfUpdate;
 
     /// <summary>Decides from what the process sees whether it is a copy an update can replace.</summary>
     /// <param name="platform">The kind this operating system's packages are.</param>

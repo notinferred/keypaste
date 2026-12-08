@@ -53,11 +53,13 @@ public readonly record struct UpdateProgress(UpdateStage Stage, double? Fraction
 public sealed class UpdateInstall
 {
     private readonly Action<int>? _relaunch;
+    private readonly Action? _discard;
 
-    private UpdateInstall(UpdateRefusal? refusal, Action<int>? relaunch)
+    private UpdateInstall(UpdateRefusal? refusal, Action<int>? relaunch, Action? discard = null)
     {
         Refusal = refusal;
         _relaunch = relaunch;
+        _discard = discard;
     }
 
     /// <summary>Why it was refused, or null once it is ready.</summary>
@@ -72,7 +74,10 @@ public sealed class UpdateInstall
     public void Relaunch(int processId) =>
         (_relaunch ?? throw new InvalidOperationException("a refused update has nothing to relaunch"))(processId);
 
+    /// <summary>Removes what was readied, for an install the app will not quit into after all.</summary>
+    public void Discard() => _discard?.Invoke();
+
     internal static UpdateInstall Refused(UpdateRefusal refusal) => new(refusal, null);
 
-    internal static UpdateInstall Ready(Action<int> relaunch) => new(null, relaunch);
+    internal static UpdateInstall Ready(Action<int> relaunch, Action? discard = null) => new(null, relaunch, discard);
 }

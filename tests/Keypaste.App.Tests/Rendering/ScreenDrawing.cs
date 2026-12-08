@@ -28,6 +28,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Core.Updates;
 using Xunit;
 
 namespace Keypaste.App.Tests.Rendering;
@@ -125,6 +126,36 @@ internal static class ScreenDrawing
 
         _ = updates.UpdateCommand.ExecuteAsync(null);
         Save(window, output, "04e-settings-updating");
+        window.Close();
+
+        DrawCannotUpdateItself(session, demo.Home, output, "04f-settings-cannot-update", new InstallRoute(InstalledBy.Unknown, null, null));
+        DrawCannotUpdateItself(session, demo.Home, output, "04g-settings-on-disk-image", new InstallRoute(InstalledBy.DiskImage, null, null));
+        DrawCannotUpdateItself(session, demo.Home, output, "04h-settings-move-refused", new InstallRoute(InstalledBy.DiskImage, null, null), refuseMove: true);
+        DrawCannotUpdateItself(session, demo.Home, output, "04i-settings-from-archive", new InstallRoute(InstalledBy.Archive, null, null));
+        DrawCannotUpdateItself(session, demo.Home, output, "04j-settings-package-manager", new InstallRoute(InstalledBy.Apt, null, "sudo apt update && sudo apt install --only-upgrade keypaste"));
+        DrawCannotUpdateItself(session, demo.Home, output, "04k-settings-on-another-disk", new InstallRoute(InstalledBy.OtherVolume, null, null));
+    }
+
+    /// <summary>Settings › General's Updates for a copy that can't update itself, saying who updates it and offering what fixes it.</summary>
+    private static void DrawCannotUpdateItself(AppVaultSession session, string home, string output, string name, InstallRoute route, bool refuseMove = false)
+    {
+        var preferences = new DesktopPreferences(home);
+        using var updates = new AppUpdates(null, preferences, new ManualClock(AppClock.Start), action => action())
+        {
+            Route = route,
+            Web = new DrawnWebLauncher(),
+            MoveToApplications = () => UpdateInstall.Refused(UpdateRefusal.CannotReplace),
+        };
+        using var settings = new SettingsViewModel(session, home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+
+        if (refuseMove)
+        {
+            Wait(updates.MoveToApplicationsCommand.ExecuteAsync(null));
+        }
+
+        var window = Show(new SettingsView { DataContext = settings });
+        window.Height = 1900 * InterfaceZoom.Factor;
+        Save(window, output, name);
         window.Close();
     }
 
@@ -3166,6 +3197,12 @@ internal static class ScreenDrawing
     }
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
+
+    /// <summary>A browser that opens nothing, so a drawn Get the installer has something to offer.</summary>
+    private sealed class DrawnWebLauncher : IWebLauncher
+    {
+        public Task<bool> OpenAsync(Uri address) => Task.FromResult(true);
+    }
 
     /// <summary>A vault that looks lived in: logins in groups, and projects whose keys are fields of tagged entries.</summary>
     /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it.</summary>

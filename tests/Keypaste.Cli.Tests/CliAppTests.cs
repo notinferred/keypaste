@@ -286,7 +286,8 @@ public sealed class CliAppTests
         Assert.True(Program.StartsBridge(["mcp"]));
         Assert.True(Program.StartsBridge(["mcp", "--help"]));
 
-        foreach (var verb in verbs)
+        // update is named beside version, outside the groups.
+        foreach (var verb in verbs.Append("update"))
         {
             Assert.False(Program.StartsBridge([verb, "--help"]), verb);
 
@@ -342,7 +343,7 @@ public sealed class CliAppTests
             "  --json            machine-readable output from every command a script reads",
             "  -h, --help        help for any command",
             "",
-            "  version prints the version.",
+            "  version prints the version, and update says how to update this copy.",
             "",
             "EXIT CODES",
             "  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered",

@@ -20,7 +20,7 @@ A report waits on your computer until it can be sent, and you can see it under S
 
 ## Update checks
 
-The desktop app checks for updates by default: it asks dl.keypaste.com whether a newer version exists when it opens and once a day, until you turn off Check for updates automatically in Settings › General, and whenever you choose Check now there. That request tells us only the version you run and, as any request does, your IP address; downloading an update you chose also tells us which package your computer needs. The command line and the MCP bridge never check for updates.
+The desktop app checks for updates by default: it asks dl.keypaste.com whether a newer version exists when it opens and once a day, until you turn off Check for updates automatically in Settings › General, and whenever you choose Check now there. That request tells us only the version you run and, as any request does, your IP address; downloading an update you chose also tells us which package your computer needs. The MCP bridge never checks for updates, and the command line checks only when you run `keypaste update`, sending the same.
 
 ## Share links
 

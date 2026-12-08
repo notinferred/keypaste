@@ -76,14 +76,9 @@ public sealed class Updater : IDisposable
     /// <returns>The offer, none, or that nothing usable answered.</returns>
     public async Task<UpdateCheck> CheckAsync(CancellationToken ct)
     {
-        var bytes = await _client.ReadAsync(FeedPath, UpdateFeed.MaximumBytes, ct).ConfigureAwait(false);
+        var feed = await LatestRelease.AskAsync(_client, ct).ConfigureAwait(false);
 
-        if (bytes is null || !UpdateFeed.TryRead(bytes, out var feed))
-        {
-            return new UpdateCheck(false, null);
-        }
-
-        return new UpdateCheck(true, feed.IsOfferedTo(Running) ? feed : null);
+        return feed is null ? new UpdateCheck(false, null) : new UpdateCheck(true, feed.IsOfferedTo(Running) ? feed : null);
     }
 
     /// <summary>Downloads, verifies and readies <paramref name="offer"/>.</summary>

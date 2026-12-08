@@ -121,6 +121,151 @@ public sealed class PlatformUpdateTests : IDisposable
     }
 
     [Fact]
+    public void Move_to_applications_copies_the_running_app_unquarantined_and_checked_then_waits_for_it_to_quit()
+    {
+        var (running, applications, tools) = MoveFixture();
+
+        var install = Move(running, applications, tools).Prepare();
+        install.Relaunch(4242);
+
+        Assert.True(install.IsReady);
+        Assert.Contains(tools.Calls, call => call.StartsWith($"/usr/bin/ditto --noqtn {running} ", StringComparison.Ordinal));
+        Assert.Contains(tools.Calls, call => call.StartsWith("/usr/sbin/spctl --assess", StringComparison.Ordinal));
+        Assert.False(Directory.Exists(Path.Combine(applications, "keypaste.app")));
+        var (file, arguments) = Assert.Single(_launcher.Started);
+        Assert.Equal("/bin/sh", file);
+        Assert.Equal(["-c", MoveToApplications.MoveScript, "keypaste-move", "4242", Path.Combine(applications, "keypaste.app")], arguments.Take(5));
+        Assert.Equal("running", File.ReadAllText(Path.Combine(arguments[5], "marker")));
+        Assert.Equal(applications, Path.GetDirectoryName(arguments[5]));
+        Assert.Equal(applications, Path.GetDirectoryName(arguments[6]));
+        Assert.Equal(["/usr/bin/open", string.Empty, running], arguments[7..]);
+    }
+
+    [Theory]
+    [InlineData("/Volumes/keypaste", "/Volumes/keypaste")]
+    [InlineData("/Volumes/Other Image", "")]
+    public void Move_to_applications_ejects_the_volume_only_when_hdiutil_lists_it_as_a_disk_image(string listed, string ejected)
+    {
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        const string Running = "/Volumes/keypaste/keypaste.app";
+        var tools = new MacTools(Running, string.Empty) { MountedImages = [listed] };
+
+        var install = Move(Running, applications, tools).Prepare();
+        install.Relaunch(4242);
+
+        var (_, arguments) = Assert.Single(_launcher.Started);
+        Assert.Equal(ejected, arguments[^2]);
+    }
+
+    [Fact]
+    public void A_mounted_disk_image_is_read_from_hdiutils_listing_with_its_escapes()
+    {
+        var tools = new MacTools("/x", string.Empty) { MountedImages = ["/Volumes/A & B"] };
+
+        Assert.True(MoveToApplications.IsMountedDiskImage("/Volumes/A & B", tools));
+        Assert.False(MoveToApplications.IsMountedDiskImage("/Volumes/USB Stick", tools));
+        Assert.False(MoveToApplications.IsMountedDiskImage("/Volumes/A & B", new MacTools("/x", "no-hdiutil")));
+    }
+
+    [Theory]
+    [InlineData("newer-installed-foreign")]
+    [InlineData("newer-installed-unnotarized")]
+    [InlineData("older-installed")]
+    public void Move_to_applications_replaces_a_keypaste_there_that_is_older_or_fails_the_checks(string fault)
+    {
+        var (running, applications, tools) = MoveFixture(fault);
+        var installed = Bundle(applications, "keypaste.app", "there");
+
+        var install = Move(running, applications, tools).Prepare();
+        install.Relaunch(4242);
+
+        Assert.True(install.IsReady);
+        Assert.Contains(tools.Calls, call => call.StartsWith($"/usr/bin/ditto --noqtn {running} ", StringComparison.Ordinal));
+        var (_, arguments) = Assert.Single(_launcher.Started);
+        Assert.Equal(installed, arguments[4]);
+        Assert.Equal("running", File.ReadAllText(Path.Combine(arguments[5], "marker")));
+    }
+
+    [Fact]
+    public void A_readied_move_the_app_did_not_quit_into_removes_its_copy()
+    {
+        var (running, applications, tools) = MoveFixture();
+
+        var install = Move(running, applications, tools).Prepare();
+        Assert.Single(Directory.EnumerateDirectories(applications, ".keypaste-update-*.app"));
+
+        install.Discard();
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(applications));
+    }
+
+    [Fact]
+    public void The_move_opens_the_original_again_when_nothing_reached_applications()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the move runs under /bin/sh");
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var reopened = Path.Combine(_directory, "reopened");
+
+        Shell(MoveToApplications.MoveScript, Ended(), Path.Combine(applications, "keypaste.app"), Path.Combine(applications, ".keypaste-update-gone.app"), Path.Combine(applications, ".keypaste-previous-1.app"), "/usr/bin/touch", "/Volumes/never-ejected", reopened);
+
+        Assert.True(File.Exists(reopened));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(applications));
+    }
+
+    [Theory]
+    [InlineData("tampered", UpdateRefusal.SignatureInvalid)]
+    [InlineData("not-notarized", UpdateRefusal.NotNotarized)]
+    [InlineData("unsigned-running", UpdateRefusal.UnsignedRunningCopy)]
+    public void Move_to_applications_refuses_a_copy_failing_a_check_and_leaves_applications_as_it_was(string fault, UpdateRefusal expected)
+    {
+        var (running, applications, tools) = MoveFixture(fault);
+
+        var install = Move(running, applications, tools).Prepare();
+
+        Assert.Equal(expected, install.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(applications));
+        Assert.Empty(_launcher.Started);
+    }
+
+    [Fact]
+    public void Move_to_applications_opens_a_newer_keypaste_already_there_rather_than_replacing_it()
+    {
+        var (running, applications, tools) = MoveFixture("newer-installed");
+        var installed = Bundle(applications, "keypaste.app", "newer");
+
+        var install = Move(running, applications, tools).Prepare();
+        install.Relaunch(4242);
+
+        Assert.True(install.IsReady);
+        Assert.DoesNotContain(tools.Calls, call => call.StartsWith("/usr/bin/ditto", StringComparison.Ordinal));
+        var (_, arguments) = Assert.Single(_launcher.Started);
+        Assert.Equal([installed, string.Empty, string.Empty, "/usr/bin/open", string.Empty, running], arguments[4..]);
+        Assert.Contains(tools.Calls, call => call.StartsWith($"/usr/sbin/spctl --assess --type execute -vv {installed}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_move_puts_the_copy_in_applications_after_the_app_ends_and_replaces_an_older_one()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the move runs under /bin/sh");
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var installed = Path.Combine(applications, "keypaste.app");
+
+        Assert.Equal(0, Shell(MoveToApplications.MoveScript, Ended(), installed, Bundle(applications, ".keypaste-update-1.app", "first"), Path.Combine(applications, ".keypaste-previous-1.app"), "true", string.Empty, "/nowhere"));
+        Assert.Equal("first", File.ReadAllText(Path.Combine(installed, "marker")));
+
+        Assert.Equal(0, Shell(MoveToApplications.MoveScript, Ended(), installed, Bundle(applications, ".keypaste-update-2.app", "second"), Path.Combine(applications, ".keypaste-previous-2.app"), "true", string.Empty, "/nowhere"));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(installed, "marker")));
+        Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData("/Volumes/keypaste/keypaste.app", "/Volumes/keypaste")]
+    [InlineData("/Volumes/keypaste 1.0.1/keypaste.app", "/Volumes/keypaste 1.0.1")]
+    [InlineData("/private/var/folders/x/AppTranslocation/1/d/keypaste.app", null)]
+    public void The_move_ejects_only_the_disk_image_the_app_runs_from(string bundle, string? volume) =>
+        Assert.Equal(volume, MoveToApplications.VolumeOf(bundle));
+
+    [Fact]
     public void A_windows_installer_signed_by_the_running_programs_publisher_is_installed_after_the_app_quits()
     {
         var tools = new WindowsTools();
@@ -297,6 +442,15 @@ public sealed class PlatformUpdateTests : IDisposable
         return (new UpdateTarget(UpdateKind.MacBundle, bundle), new MacTools(bundle, fault));
     }
 
+    private (string Running, string Applications, MacTools Tools) MoveFixture(string fault = "")
+    {
+        var running = Bundle(Directory.CreateDirectory(Path.Combine(_directory, "Volume")).FullName, "keypaste.app", "running");
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        return (running, applications, new MacTools(running, fault));
+    }
+
+    private MoveToApplications Move(string running, string applications, MacTools tools) => new(tools, _launcher, running, applications, Version.Parsed);
+
     private static string Bundle(string parent, string name, string marker)
     {
         var bundle = Directory.CreateDirectory(Path.Combine(parent, name, "Contents")).Parent!.FullName;
@@ -339,6 +493,9 @@ public sealed class PlatformUpdateTests : IDisposable
     {
         internal List<string> Calls { get; } = [];
 
+        /// <summary>The volumes <c>hdiutil info</c> lists as mounted disk images.</summary>
+        internal string[] MountedImages { get; init; } = [];
+
         public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
         {
             Calls.Add($"{fileName} {string.Join(' ', arguments)}");
@@ -346,18 +503,23 @@ public sealed class PlatformUpdateTests : IDisposable
 
             return (fileName, arguments[0]) switch
             {
+                (MacBundleUpdate.Hdiutil, "info") when fault == "no-hdiutil" => new ProcessResult(false, -1, string.Empty, string.Empty),
+                (MacBundleUpdate.Hdiutil, "info") => Exit(0, output: Listing()),
                 (MacBundleUpdate.Hdiutil, "attach") when fault == "not-a-disk-image" => Exit(1, error: "hdiutil: attach failed - image not recognized"),
                 (MacBundleUpdate.Hdiutil, "attach") => Mount(path),
                 (MacBundleUpdate.Hdiutil, "detach") => Exit(0),
-                (MacBundleUpdate.Ditto, _) => Copy(arguments[0], arguments[1]),
+                (MacBundleUpdate.Ditto, _) => Copy(arguments[^2], arguments[^1]),
                 (MacBundleUpdate.Codesign, "--verify") => fault == "tampered" ? Exit(1, error: $"{path}: a sealed resource is missing or invalid") : Exit(0),
                 (MacBundleUpdate.Codesign, "-d") => Exit(0, error: Signature(path)),
+                (MacBundleUpdate.Spctl, _) when fault == "newer-installed-unnotarized" && IsInstalled(path) => Exit(3, error: $"{path}: rejected\nsource=Unnotarized Developer ID"),
                 (MacBundleUpdate.Spctl, _) => fault switch
                 {
                     "not-notarized" => Exit(0, error: $"{path}: accepted\nsource=Developer ID\norigin=Developer ID Application: Someone ({_team})"),
                     "rejected" => Exit(3, error: $"{path}: rejected\nsource=Unnotarized Developer ID"),
                     _ => Exit(0, error: $"{path}: accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: Dan Ochoa Barrios ({_team})"),
                 },
+                (MacBundleUpdate.Plutil, _) when fault.StartsWith("newer-installed", StringComparison.Ordinal) && IsInstalled(path) => Exit(0, output: "1.0.2\n"),
+                (MacBundleUpdate.Plutil, _) when fault == "older-installed" && IsInstalled(path) => Exit(0, output: "1.0.0\n"),
                 (MacBundleUpdate.Plutil, _) => Exit(0, output: fault == "older-bundle" ? "1.0.0\n" : "1.0.1\n"),
                 _ => Exit(127, error: "unexpected tool"),
             };
@@ -368,6 +530,7 @@ public sealed class PlatformUpdateTests : IDisposable
             var isRunning = string.Equals(path, running, StringComparison.Ordinal);
             var team = (isRunning, fault) switch
             {
+                (false, "newer-installed-foreign") when IsInstalled(path) => "ZZZZZ99999",
                 (true, "unsigned-running") => "not set",
                 (false, "wrong-team") => "ZZZZZ99999",
                 (false, "unsigned-update") => "not set",
@@ -376,6 +539,13 @@ public sealed class PlatformUpdateTests : IDisposable
             var identifier = !isRunning && fault == "wrong-identifier" ? "com.example.other" : "com.keypaste.app";
             return $"Executable={path}/Contents/MacOS/keypaste-app\nIdentifier={identifier}\nFormat=app bundle with Mach-O thin (arm64)\nTeamIdentifier={team}\n";
         }
+
+        private static bool IsInstalled(string path) => path.Contains($"Applications{Path.DirectorySeparatorChar}keypaste.app", StringComparison.Ordinal);
+
+        private string Listing() =>
+            "<plist><dict><key>images</key><array>"
+            + string.Concat(MountedImages.Select(volume => $"<dict><key>system-entities</key><array><dict><key>mount-point</key>\n\t<string>{System.Security.SecurityElement.Escape(volume)}</string></dict></array></dict>"))
+            + "</array></dict></plist>";
 
         private ProcessResult Mount(string mountPoint)
         {
@@ -389,6 +559,13 @@ public sealed class PlatformUpdateTests : IDisposable
 
         private static ProcessResult Copy(string source, string destination)
         {
+            // A running copy named by a path no test can create, such as one under /Volumes, copies as its marker alone.
+            if (!Directory.Exists(source))
+            {
+                Bundle(Path.GetDirectoryName(destination)!, Path.GetFileName(destination), "running");
+                return Exit(0);
+            }
+
             foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
             {
                 var copy = Path.Combine(destination, Path.GetRelativePath(source, file));

@@ -64,7 +64,7 @@ Both solutions write into `artifacts/`.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then the window with the title bar's search focused, handing back after a copy when pressed from another app. The search bar (`Views/SearchBarView.axaml`, `ViewModels/SearchBarViewModel.cs`) asks the shell, its `ISearchBarHost` (`ViewModels/ShellViewModel.Search.cs`), for suggestions from an `EntriesViewModel` over the scope's vaults, which matches through `Vault.Search`, and copies through that list's pane commands and the shell's `ClipboardCountdown`. Return fills Items' list (`EntriesViewModel.Search.cs`: scope, filter as smart group conditions, Top and All results); Save search writes a `SmartRule.SearchFinds` group through Core. With every vault locked it shows the unlock screen, which asks quick unlock at once, and searches once a vault opens; any lock ends it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
-- Updates: `App/AppUpdates.cs` checks at launch and every 24 hours while Settings › General's switch is on, and shows Update to … in the app menu and Settings; a click runs `Core/Updates/Updater.cs`, then quits into the update. It never needs a vault.
+- Updates: `App/AppUpdates.cs` checks at launch and every 24 hours while Settings › General's switch is on, and shows Update to … in the app menu and Settings; a click runs `Core/Updates/Updater.cs`, then quits into the update. A copy that can't update itself says who updates it from `Core/Updates/InstallRoute.cs`, and on a Mac's disk image offers Move to Applications (`MoveToApplications.cs`), which quits into the moved copy the same way. It never needs a vault.
 - Agents › Connect registers an AI tool through `Core/Clients/`. `App/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `App/CrashReporting.cs` sends crash reports only under the terms the person accepted.
 
 The [desktop guide](desktop.md) describes what the person sees.
@@ -120,6 +120,7 @@ A run's or the hook's folder file arrives as its folder and its exact bytes (`En
 
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
+- `keypaste update` (`Commands/UpdateCommand.cs`) asks the feed once through `Core/Updates/LatestRelease.cs` and names `InstallRoute.cs`'s route and command; it installs nothing, and the CLI's `BannedSymbols.txt` keeps the feed and the updater out of every other file.
 - `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Sharing/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `App/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
@@ -197,7 +198,7 @@ Paths are in `src/Keypaste.Core/`.
 | `keypaste doctor` checks | `Health/` |
 | Last used and release ledger | `Activity/` |
 | Running a program and capturing output | `Processes/` |
-| The desktop's updates: `latest.json`'s feed, the client pinned to dl.keypaste.com, the checksum, each platform's signature checks and swap (T-67) | `Updates/` |
+| The desktop's updates: `latest.json`'s feed (`LatestRelease.cs`), the client pinned to dl.keypaste.com, the checksum, each platform's signature checks and swap (T-67); how a copy was installed, which decides who updates it, for the app and `keypaste update` alike (`InstallRoute.cs`), and Move to Applications (`MoveToApplications.cs`) | `Updates/` |
 
 ### Front ends
 

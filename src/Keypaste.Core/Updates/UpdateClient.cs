@@ -60,6 +60,16 @@ internal sealed class UpdateClient
         ConnectTimeout = SmallRequestTime,
     };
 
+    /// <summary>Runs <paramref name="use"/> over a client on a transport of its own, closed once it is done.</summary>
+    /// <param name="runningVersion">The running copy's version, sent as its User-Agent.</param>
+    /// <param name="use">What reads through the client.</param>
+    /// <returns>What <paramref name="use"/> returned.</returns>
+    internal static async Task<T> OverOwnTransportAsync<T>(string runningVersion, Func<UpdateClient, Task<T>> use)
+    {
+        using var transport = CreateTransport();
+        return await use(new UpdateClient(transport, Origin, runningVersion)).ConfigureAwait(false);
+    }
+
     /// <summary>Reads a small file whole.</summary>
     /// <param name="path">Its path under the origin, such as <c>latest.json</c>.</param>
     /// <param name="maximumBytes">The most it may hold.</param>

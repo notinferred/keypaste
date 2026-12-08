@@ -47,6 +47,7 @@ keypaste <command> [flags]
 | `init` | Creates a new vault. | [Give an AI agent its first key](../start.md) |
 | `use` | Chooses the vault used when no `--vault` is given, or prints it. | |
 | `access` | Changes the master password or key file. | |
+| `update` | Says how to update this copy: the installed and latest versions, how it was installed and the command that updates it. It asks dl.keypaste.com only when you run it, and installs nothing. | [keypaste update](update.md) |
 
 ## Removed commands
 

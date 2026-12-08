@@ -22,6 +22,7 @@ public sealed class BanExemptionsTests
     private static readonly Dictionary<string, int> _exemptions = new(StringComparer.Ordinal)
     {
         ["src/Keypaste.App/App.axaml.cs"] = 1,
+        ["src/Keypaste.App/AppUpdates.cs"] = 1,
         ["src/Keypaste.App/Clipboard/AvaloniaClipboard.cs"] = 3,
         ["src/Keypaste.App/CrashReporting.cs"] = 2,
         ["src/Keypaste.App/DiagnosticsRelaunch.cs"] = 1,
@@ -38,6 +39,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Cli/Commands/AccountCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/ShareCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/ShareOpenCommand.cs"] = 1,
+        ["src/Keypaste.Cli/Commands/UpdateCommand.cs"] = 1,
         ["src/Keypaste.Cli/Program.cs"] = 1,
         ["src/Keypaste.Core/Account/AccountClient.cs"] = 1,
         ["src/Keypaste.Core/Account/AccountSignIn.cs"] = 1,

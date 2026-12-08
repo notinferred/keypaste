@@ -44,6 +44,9 @@ internal static class UseText
     /// <summary>A sentence of the app's updates naming a version, such as Update to 1.0.1.</summary>
     internal static string Version(string label, string version) => string.Format(CultureInfo.CurrentCulture, label, version);
 
+    /// <summary>Who updates a package manager's copy: "Homebrew installed this copy, so Homebrew updates it."</summary>
+    internal static string InstalledThisCopy(string packageManager) => string.Format(CultureInfo.CurrentCulture, Strings.ValueInstalledThisCopy, packageManager);
+
     /// <summary>A menu entry marked as the default Agents › Every agent sets.</summary>
     internal static string Default(string entry) => string.Format(CultureInfo.CurrentCulture, Strings.ValueDefault, entry);
 
