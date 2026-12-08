@@ -1526,10 +1526,38 @@ internal sealed partial class App : Application, IDisposable
             _shell.TakeLink(held);
         }
 
+        // One thing at a time: while the tour is due, Terminal's offer waits for a later unlock.
         if (_tourDue)
         {
             OfferTour();
         }
+        else
+        {
+            OfferTerminalLink(_shell);
+        }
+    }
+
+    /// <summary>
+    /// Whether a start offers to make <c>keypaste</c> a command in Terminal: the app a Mac installed from the disk image, which
+    /// updates itself and no package manager linked, while Terminal finds no keypaste and this copy can be linked.
+    /// </summary>
+    /// <param name="route">How the running copy was installed.</param>
+    /// <param name="link">What is at the terminal's link now.</param>
+    /// <returns>True when the offer is due.</returns>
+    internal static bool OffersTerminalLink(InstallRoute? route, CliLinkStatus? link) =>
+        route is { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.MacBundle } && link is { NeedsLink: true };
+
+    /// <summary>Offers once on this computer to make <c>keypaste</c> a command in Terminal, kept as offered once it shows.</summary>
+    private void OfferTerminalLink(ShellViewModel shell)
+    {
+        if (_preferences is not { Current.TerminalLinkOffered: false } preferences
+            || !OffersTerminalLink(_updates?.Route, shell.CliLink?.Read()))
+        {
+            return;
+        }
+
+        preferences.KeepTerminalLinkOffered();
+        shell.OfferTerminalLink();
     }
 
     /// <summary>

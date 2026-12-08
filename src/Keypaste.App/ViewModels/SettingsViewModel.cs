@@ -577,6 +577,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         { State: CliLinkState.OtherCopy } status => $"{status.LinkPath} runs keypaste from {status.LinkedTo}.",
         { State: CliLinkState.Foreign, LinkedTo: { } target } status => $"{status.LinkPath} is another program, not this app's keypaste. It links to {target}.",
         { State: CliLinkState.Foreign } status => $"{status.LinkPath} is another program, not this app's keypaste.",
+        { State: CliLinkState.Absent, ThisCopyAt: { } place } => $"A terminal runs this app's keypaste from {place}.",
         { } status => $"Link this app's keypaste at {status.LinkPath} so a terminal can run it.{AdministratorNote(status)}",
     };
 
@@ -622,8 +623,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     internal bool HasCliLinkNote => CliLinkNote.Length > 0;
 
-    /// <summary>Whether Link is offered: nothing is at the path, or another copy's link is.</summary>
-    internal bool OffersCliLink => CliStatus is { State: CliLinkState.Absent or CliLinkState.OtherCopy, Translocated: false };
+    /// <summary>Whether Link is offered: nothing is at the path, or another copy's link is, unless a terminal already runs this copy from elsewhere.</summary>
+    internal bool OffersCliLink => CliStatus is { State: CliLinkState.Absent or CliLinkState.OtherCopy, Translocated: false } and not { State: CliLinkState.Absent, ThisCopyAt: not null };
 
     /// <summary>Whether Replace is offered: something keypaste did not write is at the path, and nothing is at its backup's.</summary>
     internal bool OffersCliReplace => CliStatus is { State: CliLinkState.Foreign, BackupExists: false, Translocated: false };

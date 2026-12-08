@@ -611,6 +611,30 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Toasts.Show(Resources.Strings.RunCommandCopiedButATerminalCantFindKeypaste, ToastTone.Information, new ToastAction(Resources.Strings.LinkTheKeypasteCommandEllipsis, LinkCli));
     }
 
+    /// <summary>Whether the one offer to make <c>keypaste</c> a command in Terminal is showing, until it is answered or the vault locks.</summary>
+    [ObservableProperty]
+    internal partial bool OffersTerminalLink { get; private set; }
+
+    /// <summary>Shows the offer the app makes once on a Mac whose installed app Terminal can't find.</summary>
+    internal void OfferTerminalLink()
+    {
+        if (!_disposed)
+        {
+            OffersTerminalLink = true;
+        }
+    }
+
+    /// <summary>The offer's Use keypaste in Terminal: Settings' Link the keypaste command, so its outcome, and a replacement's confirmation, show there.</summary>
+    [RelayCommand]
+    private void UseKeypasteInTerminal()
+    {
+        OffersTerminalLink = false;
+        LinkCli();
+    }
+
+    [RelayCommand]
+    private void DismissTerminalLink() => OffersTerminalLink = false;
+
     /// <summary>Whether a terminal runs this app's keypaste: its link is in a folder on PATH, or, without a link, on Windows, whose installer puts it on PATH.</summary>
     private static bool TerminalRunsThisKeypaste(ICliLink? link) =>
         link is null ? OperatingSystem.IsWindows() : link.Read() is { State: CliLinkState.ThisCopy, DirectoryOnPath: true };

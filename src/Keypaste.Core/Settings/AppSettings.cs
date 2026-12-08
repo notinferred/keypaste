@@ -127,6 +127,8 @@ public sealed record AppSettings
     internal const string UpdateInstalledKey = "installed";
     internal const string TourSectionName = "tour";
     internal const string TourSeenKey = "seen";
+    internal const string TerminalSectionName = "terminal";
+    internal const string TerminalLinkOfferedKey = "link_offered";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -255,6 +257,10 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app has shown its tour on this computer on its own, after a vault was first created or opened here; off until then.</summary>
     /// <remarks>Kept here and never in a vault, since other KeePass apps open the vault. In its own section, <c>[[tour]]</c>, written only once seen.</remarks>
     public bool TourSeen { get; init; }
+
+    /// <summary>Whether the desktop app has offered, on this computer, to make <c>keypaste</c> a command in Terminal; off until then.</summary>
+    /// <remarks>In its own section, <c>[[terminal]]</c>, written only once offered, so the offer shows once.</remarks>
+    public bool TerminalLinkOffered { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -419,6 +425,12 @@ public sealed record AppSettings
             settings = settings with { TourSeen = seen.Value.Number != 0 };
         }
 
+        if (document.Tables.FirstOrDefault(IsTerminalSection) is { } terminal
+            && terminal.TryGet(TerminalLinkOfferedKey, out var offered) && offered.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { TerminalLinkOffered = offered.Value.Number != 0 };
+        }
+
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
         {
             if (TextOf(shortcut, SearchShortcutKey) is { } search)
@@ -575,6 +587,7 @@ public sealed record AppSettings
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tour = existing.Tables.FirstOrDefault(IsTourSection);
+        var terminal = existing.Tables.FirstOrDefault(IsTerminalSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -671,6 +684,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (terminal is not null || settings.TerminalLinkOffered)
+            {
+                writer.BlankLine().Table(TerminalSectionName).Number(TerminalLinkOfferedKey, settings.TerminalLinkOffered ? 1 : 0, "1 once the desktop app has offered to make keypaste a command in Terminal");
+
+                if (terminal is not null && !TryWrite(writer, terminal.Pairs.Where(pair => !string.Equals(pair.Key, TerminalLinkOfferedKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
@@ -681,7 +704,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tour) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tour) && !ReferenceEquals(other, terminal) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -789,6 +812,8 @@ public sealed record AppSettings
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
 
     private static bool IsTourSection(TomlTable table) => string.Equals(table.Name, TourSectionName, StringComparison.Ordinal);
+
+    private static bool IsTerminalSection(TomlTable table) => string.Equals(table.Name, TerminalSectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
 

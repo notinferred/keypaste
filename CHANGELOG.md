@@ -9,8 +9,11 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Improved
 
 - **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
+- **keypaste in Terminal on a Mac:** The app installed from the disk image offers Use keypaste in Terminal once, while a terminal can't find the `keypaste` command. It links the command as Settings does, after an administrator password. Settings no longer offers a link where Homebrew already links the app's own `keypaste`.
 
 ### Fixed
+
+- **Open at login on a Mac:** After keypaste.app was moved, Open at login started nothing and Settings showed it as off. The app now points it at its new place when you open it from there.
 
 - **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
 

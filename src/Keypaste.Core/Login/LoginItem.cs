@@ -37,6 +37,10 @@ public interface ILoginItem
     /// <summary>Removes the entry.</summary>
     /// <returns><see langword="false"/> when it could not be removed.</returns>
     bool Disable();
+
+    /// <summary>Re-points an entry keypaste wrote for a program that no longer exists, such as an app since moved, to this copy; each start asks.</summary>
+    /// <returns>Whether the entry was rewritten.</returns>
+    bool KeepCurrent() => false;
 }
 
 /// <summary>Chooses the login mechanism for this platform and the program it starts.</summary>
