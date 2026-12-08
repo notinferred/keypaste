@@ -66,25 +66,17 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # branch push compares with its merge-base with main, main's push with the commit main held and a merge group with the
-  # commit its queue builds on; every other event plans everything, because a release counts only a ci run that skipped
-  # none. main's ruleset lands a pull request through the merge queue by rebase, so main receives the very commit the
-  # queue's run tested, and main's push then runs nothing but ci ok; a push that bypassed the queue plans everything
-  # beyond documents. A merge group whose tree equals its pull request's head, a branch up to date with main, holds the
-  # very files that head's green push run tested, so plan's tested output leaves it the backend's Windows test leg and
-  # the macos job, the only work a branch push skips, when the change plans the backend, and ci ok alone otherwise.
-  # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
-  # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
-  # the push run's verdict. A fork's or Dependabot's pull request has no push run, so it runs everything.
+  # release branch's push compares with its merge-base with main, on every runner; every other event plans everything,
+  # because a release counts only a ci run that skipped none.
+  # A release branch's pull request into main tests nothing itself: the branch's push run already tested the same
+  # commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors the push run's verdict.
+  # A fork's or Dependabot's pull request has no push run, so it runs everything.
   plan:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    # Reading the runs and the pull request, to find the run that already tested this commit's files.
     permissions:
       contents: read
-      actions: read
-      pull-requests: read
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
@@ -113,55 +105,12 @@ jobs:
           # The merge-base with main and the commit main held are both in history.
           fetch-depth: 0
 
-      # Its ci ok, not the whole run, since the queue merges on ci ok while the run's advisory report may still run. For
-      # main's push, the merge queue's run at the same commit; for a merge group, the push run of the pull request's
-      # head when that head holds the group's very tree. Any failure or mismatch leaves the URL empty: the full plan.
-      # Only the newest such run counts, as the pull request's mirror reads it: a newer red run outranks an older green one.
-      - name: Find the run that already tested this commit's files
-        id: queue
-        if: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          url=''
-          ids=''
-          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
-            # The queue's branch, gh-readonly-queue/main/pr-<number>-<base>, names the pull request.
-            pr="$(sed -nE 's|^refs/heads/gh-readonly-queue/main/pr-([0-9]+)-.*$|\1|p' <<< "$GITHUB_REF")"
-            group_tree="$(git rev-parse 'HEAD^{tree}')"
-            head=''
-            tree=''
-            if [ -n "$pr" ]; then head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)" || head=''; fi
-            if [ -n "$head" ]; then tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" || tree=''; fi
-            echo "pull request ${pr:-none}, head ${head:-none}, tree ${tree:-none}; this group's tree $group_tree"
-            if [ -n "$tree" ] && [ "$tree" = "$group_tree" ]; then
-              ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&head_sha=$head&per_page=100" \
-                --jq '.workflow_runs[0].id // empty')" || ids=''
-            fi
-          else
-            ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&per_page=100" \
-              --jq '.workflow_runs[0].id // empty')" || ids=''
-          fi
-          for id in $ids; do
-            conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" \
-              --jq '.jobs[] | select(.name == "ci ok") | .conclusion')" || continue
-            if [ "$conclusion" = success ]; then
-              url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
-              break
-            fi
-          done
-          echo "run with a green ci ok on these files: ${url:-none}"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
       - name: Plan the areas the change can affect
         id: plan
         shell: bash
         env:
-          BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
-          TESTED_BY: ${{ steps.queue.outputs.url }}
-        run: bash scripts/verify.sh plan --before "$BEFORE" ${TESTED_BY:+--tested-by "$TESTED_BY"}
+          BEFORE: ${{ github.event.before }}
+        run: bash scripts/verify.sh plan --before "$BEFORE"
 
   # It skips wherever plan skips, and wherever an earlier run tested the same files (plan's tested).
   checks:
@@ -1126,11 +1075,11 @@ jobs:
           KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
 
-  # On main and its merge queue only, so a branch's failure opens no issue: one open issue per advisory job, labelled
+  # On main's schedule only, so a branch's failure opens no issue: one open issue per advisory job, labelled
   # ci-advisory, commented with each failed run and closed when the job passes again. Only it may write issues.
   advisory-report:
     needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
-    if: ${{ always() && (github.event_name == 'merge_group' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule'))) }}
+    if: ${{ always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
