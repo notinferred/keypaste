@@ -1,0 +1,65 @@
+# shellcheck shell=bash
+# Checks the signer and the publisher of keypaste's apt and dnf repository share, sourced by sign-linux-repo.sh and
+# publish-linux-repo.sh, so the computer that signs and the runner that uploads refuse the same things in the same words.
+# Each function fails through the caller's die.
+
+# The release's repository archive, with its unsigned metadata, as release-targets.json names it.
+linux_repo_archive() { # linux_repo_archive <definition> <version>
+  local name
+  name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "repository") | .pattern' "$1" \
+    | tr -d '\r' | sed -e "s/{version}/$2/g" -e 's/{rid}/linux-x64/g')"
+  [ -n "$name" ] || die "$1 declares no repository metadata for app/linux-x64"
+  printf '%s' "$name"
+}
+
+# A version the definition records published for the app and advertised; the repository carries no other.
+linux_repo_require_advertised() { # linux_repo_require_advertised <definition> <version>
+  [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+    || die "$2 is not a release version; the repository carries releases only, never a prerelease"
+  # shellcheck disable=SC2016 # jq expands these variables, not bash.
+  [ "$(jq -r --arg v "$2" '[.published[] | select(.version == $v and .component == "app" and .advertised == true)] | length' "$1" | tr -d '\r')" -ge 1 ] \
+    || die "$1 does not record $2 published for the app and advertised"
+}
+
+# The release as published, attested by release.yml for its tag, with its unsigned metadata unpacked into <work>.
+linux_repo_fetch() { # linux_repo_fetch <root> <definition> <version> <work>
+  local archive
+  archive="$(linux_repo_archive "$2" "$3")"
+  KEYPASTE_RELEASE_DEFINITION="$2" bash "$1/scripts/verify-provenance.sh" --component app "$3" "$4/release" >&2
+  [ -f "$4/release/$archive" ] || die "the published release holds no $archive"
+  tar -xzf "$4/release/$archive" -C "$4" dists rpm
+  [ ! -e "$4/dists/stable/InRelease" ] && [ ! -e "$4/dists/stable/Release.gpg" ] && [ ! -e "$4/rpm/repodata/repomd.xml.asc" ] \
+    || die "$archive already carries a signature"
+}
+
+# Only forward: the live Packages names an earlier version, or there is none yet. With "same", the version the live
+# Packages names may be this one, so a publication that stopped part way can run again; no older one is ever accepted,
+# since older metadata keeps its valid signature for good. Only a 404 means there is none; any other failure is no answer.
+linux_repo_require_forward() { # linux_repo_require_forward <origin> <version> <work> <later|same>
+  local status live
+  status="$(curl -sS -H 'Cache-Control: no-cache' -o "$3/live-Packages" -w '%{http_code}' "$1/dists/stable/main/binary-amd64/Packages")" \
+    || die "$1 did not answer for the live Packages; refusing without a verified answer"
+  if [ "$status" = 200 ]; then
+    live="$(sed -n 's|^Filename: v\([0-9.]*\)/.*|\1|p' "$3/live-Packages" | head -n 1)"
+    [ -n "$live" ] || die "the live Packages names no version; refusing without a verified answer"
+    [ "$live" != "$2" ] || [ "$4" = same ] || die "the live repository already carries $2"
+    [ "$(printf '%s\n%s\n' "$live" "$2" | sort -V | tail -n 1)" = "$2" ] || die "the live repository carries $live, later than $2"
+    echo "the live repository carries $live; moving it to $2" >&2
+  elif [ "$status" = 404 ]; then
+    echo "no live repository yet; publishing the first, $2" >&2
+  else
+    die "$1 answered $status for the live Packages; refusing without a verified answer"
+  fi
+}
+
+# Each signature verifies with <public-key> alone and covers exactly the metadata in <work>: InRelease's signed text is
+# Release as clear-signing carries it, without trailing blanks, so an InRelease signed over another Release is refused.
+linux_repo_verify_signatures() { # linux_repo_verify_signatures <public-key> <work>
+  local keyring="$2/verify-keyring.gpg"
+  gpg --batch --dearmor < "$1" > "$keyring"
+  gpgv --keyring "$keyring" "$2/dists/stable/Release.gpg" "$2/dists/stable/Release" 2>/dev/null || die "Release.gpg does not verify"
+  gpgv --keyring "$keyring" "$2/rpm/repodata/repomd.xml.asc" "$2/rpm/repodata/repomd.xml" 2>/dev/null || die "repomd.xml.asc does not verify"
+  gpgv --keyring "$keyring" --output - "$2/dists/stable/InRelease" 2>/dev/null > "$2/inrelease-text" || die "InRelease does not verify"
+  sed -e 's/[[:blank:]]*$//' "$2/dists/stable/Release" | cmp -s - "$2/inrelease-text" || die "InRelease signs another Release than this release's"
+  rm -f "$keyring" "$2/inrelease-text"
+}
