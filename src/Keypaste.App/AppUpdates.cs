@@ -1,4 +1,5 @@
 using Keypaste.App.Resources;
+using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
@@ -41,6 +42,12 @@ internal enum UpdateState
 
     /// <summary>The last update was refused; the release is still offered.</summary>
     Refused,
+
+    /// <summary>Copying a Mac copy from its disk image into Applications.</summary>
+    Moving,
+
+    /// <summary>Move to Applications did not copy or check the app; nothing in Applications changed.</summary>
+    MoveRefused,
 }
 
 /// <summary>
@@ -70,6 +77,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     private UpdateFeed? _offer;
     private UpdateRefusal? _refusal;
     private UpdateProgress _progress;
+    private UpdateInstall? _readiedMove;
 
     /// <summary>The updates of one run.</summary>
     /// <param name="updater">The running copy's updater, or null where it cannot update itself.</param>
@@ -87,8 +95,10 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _clock = clock;
         _post = post;
         _state = updater is null ? UpdateState.Unavailable : UpdateState.Unchecked;
-        CheckNowCommand = new AsyncRelayCommand(CheckAsync, () => _state is not (UpdateState.Unavailable or UpdateState.Checking or UpdateState.Updating));
+        CheckNowCommand = new AsyncRelayCommand(CheckAsync, () => _updater is not null && _state is not (UpdateState.Checking or UpdateState.Updating));
         UpdateCommand = new AsyncRelayCommand(UpdateAsync, () => IsAvailable);
+        MoveToApplicationsCommand = new AsyncRelayCommand(MoveAsync, () => OffersMoveToApplications);
+        GetInstallerCommand = new RelayCommand(OpenDownloadPage, () => OffersInstaller);
     }
 
     /// <summary>Raised when what the menu item says or whether it shows changes.</summary>
@@ -101,6 +111,19 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     internal AsyncRelayCommand UpdateCommand { get; }
 
+    internal AsyncRelayCommand MoveToApplicationsCommand { get; }
+
+    internal RelayCommand GetInstallerCommand { get; }
+
+    /// <summary>How this copy was installed, which says who updates a copy that cannot update itself; null where the app composed none.</summary>
+    internal InstallRoute? Route { get; init; }
+
+    /// <summary>Opens the download page for a copy unpacked from an archive.</summary>
+    internal IWebLauncher? Web { get; init; }
+
+    /// <summary>Readies Move to Applications for a Mac copy on its disk image; null for any other copy.</summary>
+    internal Func<UpdateInstall>? MoveToApplications { get; init; }
+
     internal UpdateState State
     {
         get => _state;
@@ -111,6 +134,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
                 OnPropertyChanged(string.Empty);
                 CheckNowCommand.NotifyCanExecuteChanged();
                 UpdateCommand.NotifyCanExecuteChanged();
+                MoveToApplicationsCommand.NotifyCanExecuteChanged();
                 Changed?.Invoke();
             }
         }
@@ -129,6 +153,18 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     /// <summary>Whether Check now shows, in place of the update's button.</summary>
     internal bool OffersCheckNow => CanUpdateItself && !IsAvailable && !IsUpdating;
+
+    /// <summary>Whether Settings offers Move to Applications: a Mac copy on its disk image or another disk, not already moving.</summary>
+    internal bool OffersMoveToApplications =>
+        _updater is null && MoveToApplications is not null && Route?.By is InstalledBy.DiskImage or InstalledBy.OtherVolume && _state is UpdateState.Unavailable or UpdateState.MoveRefused;
+
+    /// <summary>Whether Settings offers the installer: a copy unpacked from an archive on a system that has one.</summary>
+    internal bool OffersInstaller => _updater is null && Web is not null && Route?.By == InstalledBy.Archive;
+
+    /// <summary>The command that updates a package manager's copy, which Settings shows to copy; null for any other copy.</summary>
+    internal string? PackageUpdateCommand => _updater is null ? Route?.UpdateCommand : null;
+
+    internal bool HasPackageUpdateCommand => PackageUpdateCommand is not null;
 
     /// <summary>The download's share done, from 0 to 100, while its size is known.</summary>
     internal double Percent => (_progress.Fraction ?? 0) * 100;
@@ -150,7 +186,9 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>Where updates stand, in a sentence.</summary>
     internal string Status => _state switch
     {
-        UpdateState.Unavailable => Strings.ThisCopyCannotUpdateItself,
+        UpdateState.Unavailable => CannotUpdateItself(Route),
+        UpdateState.Moving => Strings.MovingKeypasteToApplications,
+        UpdateState.MoveRefused => Strings.KeypasteCouldntMoveItselfToApplications,
         UpdateState.Checking => Strings.CheckingForUpdates,
         UpdateState.Current => Strings.KeypasteIsUpToDate,
         UpdateState.CheckFailed => Strings.UpdateCheckFailed,
@@ -264,6 +302,75 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         OnPropertyChanged(string.Empty);
         Relaunch?.Invoke(install);
     }
+
+    private void OpenDownloadPage()
+    {
+#pragma warning disable RS0030 // The download page the person asked to open from Get the installer.
+        _ = Web?.OpenAsync(InstallRoute.DownloadPage);
+#pragma warning restore RS0030
+    }
+
+    private async Task MoveAsync()
+    {
+        if (MoveToApplications is not { } move || !OffersMoveToApplications)
+        {
+            return;
+        }
+
+        State = UpdateState.Moving;
+        UpdateInstall install;
+
+        try
+        {
+            install = await Task.Run(move).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            State = UpdateState.MoveRefused;
+            return;
+        }
+
+        if (!install.IsReady)
+        {
+            State = UpdateState.MoveRefused;
+            return;
+        }
+
+        _readiedMove = install;
+        Relaunch?.Invoke(install);
+    }
+
+    /// <summary>Takes back a readied move when the person chose not to quit after all: its copy is removed and Settings offers the move again.</summary>
+    internal void StayedOpen()
+    {
+        if (_state != UpdateState.Moving || _readiedMove is not { } readied)
+        {
+            return;
+        }
+
+        _readiedMove = null;
+        readied.Discard();
+        State = UpdateState.MoveRefused;
+    }
+
+    private static string CannotUpdateItself(InstallRoute? route) => route switch
+    {
+        { By: InstalledBy.DiskImage } => Strings.ThisCopyRunsFromTheDiskImage,
+        { By: InstalledBy.OtherVolume } => Strings.ThisCopyRunsFromAnotherDisk,
+        { By: InstalledBy.Archive } => Strings.ThisCopyWasUnpackedFromAnArchive,
+        { UpdateCommand: not null } => UseText.InstalledThisCopy(PackageManager(route.By)),
+        _ => Strings.ThisCopyCannotUpdateItself,
+    };
+
+    // Each package manager's own name, as it writes it.
+    private static string PackageManager(InstalledBy by) => by switch
+    {
+        InstalledBy.Homebrew => "Homebrew",
+        InstalledBy.Scoop => "Scoop",
+        InstalledBy.Winget => "winget",
+        InstalledBy.Apt => "apt",
+        _ => "dnf",
+    };
 
     private void Report(UpdateProgress progress) => _post(() =>
     {

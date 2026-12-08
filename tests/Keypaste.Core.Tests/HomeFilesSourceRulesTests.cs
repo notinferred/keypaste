@@ -32,6 +32,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["LinuxCliLink.cs"] = "the terminal's keypaste link",
         ["MacBundleUpdate.cs"] = "an update's keypaste.app beside the installed one",
         ["LinuxAppImageUpdate.cs"] = "an update's AppImage beside the installed one",
+        ["MoveToApplications.cs"] = "a moved keypaste.app staged in Applications",
     };
 
     [Fact]

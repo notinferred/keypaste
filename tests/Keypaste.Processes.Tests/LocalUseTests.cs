@@ -117,6 +117,24 @@ public sealed class LocalUseTests
         Assert.Contains(trap.Settled(), line => line.StartsWith("CONNECT api.keypaste.com:443 ", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Asked_keypaste_update_reaches_the_update_feed_and_nothing_else()
+    {
+        using var trap = new Trap();
+        using var workspace = new Workspace();
+        foreach (var (name, value) in trap.Proxies)
+        {
+            workspace.Also[name] = value;
+        }
+
+        // The listener answers 502, so the feed is unreachable and the command says so with exit 2.
+        Keypaste(workspace, [2], "update");
+
+        var settled = trap.Settled();
+        Assert.NotEmpty(settled);
+        Assert.All(settled, line => Assert.StartsWith("CONNECT dl.keypaste.com:443 ", line, StringComparison.Ordinal));
+    }
+
     /// <summary>Runs the built keypaste with the master password as its one line of input, and returns its standard output.</summary>
     private static string Keypaste(Workspace workspace, int[] exits, params string[] arguments)
     {

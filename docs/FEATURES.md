@@ -83,6 +83,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Opening a share link in keypaste: the app's sheet, which says how often the link opens and what opening tells the sender before a view is spent, then asks for a passphrase and names the sender once it opened, and asks before closing one that won't open again, or `keypaste share open <link> --reveal` / `--add`, which from 1.0.1 opens as your keypaste account when signed in, saying so before a view is spent; an item added from a link is tagged `shared`, says who shared it in its notes and is listed under Shared with me; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to; who sent and who opened a link is keypaste.com's word, not signed by the apps ([T-33]) |
 | keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
 | `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
+| `keypaste update`: the installed and latest versions, how this copy was installed and the command that updates it | Unreleased | Asks dl.keypaste.com only when run and installs nothing; Homebrew's formula, Scoop, winget's portable command, apt and dnf are recognised by where each installs keypaste and keypaste's record in it, before any of them publishes it ([T-9]) |
 | Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints`; 1.0.1 signs each line and checks the vault's anchor ([T-5]) |
 
 ## MCP bridge and approvals
@@ -151,6 +152,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Drag and drop, and Open With for `.kdbx` | Never run for real |
 | Crash reports, off unless chosen | The service that receives them is not switched on yet |
 | Updates: a check at launch and daily, Check now, and Update to … in the app menu and Settings | Installs only on a click, after the checksum and, on macOS and Windows, the signer match; the first update from a real release is unproven ([T-67]) |
+| A copy that can't update itself says why: Move to Applications from the disk image or another disk, Get the installer for an archive's copy, and a package manager's command, its own updater off | Unreleased; Move to Applications has not run on a real disk image ([T-67]) |
 
 ## Browser extension
 
@@ -195,6 +197,7 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 [T-4]: ../THREATS.md#t-4--over-exposure-of-the-listing-surface
 [T-5]: ../THREATS.md#t-5--audit-log-tampering
 [T-7]: ../THREATS.md#t-7--where-the-master-password-is-typed
+[T-9]: ../THREATS.md#t-9--exfiltration-and-telemetry
 [T-12]: ../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read
 [T-13]: ../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured
 [T-14]: ../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner

@@ -1454,7 +1454,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// Asks in the receive sheet before <paramref name="leave"/> drops a share whose link will not open again, running
     /// <paramref name="then"/> once the person agrees; false where nothing would be lost, and the caller goes ahead.
     /// </summary>
-    internal bool AsksBeforeDroppingShare(ShareLeave leave, Action then) => Received?.AskBeforeLeaving(leave, then) == true;
+    internal bool AsksBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null) => Received?.AskBeforeLeaving(leave, then, stayed) == true;
 
     /// <summary>Whether closing the shell now would lose a received share for good, which a lock that cannot ask then says.</summary>
     internal bool DropsShare => Received?.LosesOnClose == true;

@@ -124,6 +124,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private string? _sharedBy;
     private SignedInAccount? _opensAs;
     private Action? _afterLeave;
+    private Action? _afterStay;
     private bool _letGo;
     private bool _disposed;
 
@@ -176,10 +177,16 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         {
             var then = _afterLeave;
             _letGo = true;
+            _afterStay = null;
             CancelLeave();
             then?.Invoke();
         });
-        CancelLeaveCommand = new RelayCommand(CancelLeave);
+        CancelLeaveCommand = new RelayCommand(() =>
+        {
+            var stayed = _afterStay;
+            CancelLeave();
+            stayed?.Invoke();
+        });
         AddToVaultCommand = new AsyncRelayCommand(AddToVaultAsync, () => IsOpened && SaveIn is not null && Title.Trim().Length > 0);
         BeginAddToItemCommand = new RelayCommand(BeginAddToItem, () => IsOpened && SaveIn is not null);
         AddToItemCommand = new AsyncRelayCommand(AddToItemAsync, () => IsAddingToItem && TargetItem is not null && TargetField is not null);
@@ -467,7 +474,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// Asks before <paramref name="leave"/> drops a share that will not open again, running <paramref name="then"/> once the
     /// person agrees; false where nothing would be lost, and the caller goes ahead.
     /// </summary>
-    internal bool AskBeforeLeaving(ShareLeave leave, Action then)
+    internal bool AskBeforeLeaving(ShareLeave leave, Action then, Action? stayed = null)
     {
         ArgumentNullException.ThrowIfNull(then);
 
@@ -477,6 +484,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         _afterLeave = then;
+        _afterStay = stayed;
         IsAddingToItem = false;
         Leaving = leave;
         return true;
@@ -488,6 +496,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     private void CancelLeave()
     {
         _afterLeave = null;
+        _afterStay = null;
         Leaving = null;
     }
 
@@ -505,6 +514,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _held = null;
         _opensAs = null;
         _afterLeave = null;
+        _afterStay = null;
         TargetField = null;
         Passphrase.Dispose();
         SignIn?.Dispose();
