@@ -392,7 +392,9 @@ public sealed class WorkflowsTests
             create.AddRange(["--set-key-file", key.Keyfile]);
         }
 
-        Assert.Equal(0, KeePassXcCli.Try($"{key.Password}\n{key.Password}", ["import", "-q", .. create, seed, file.Path_]).Exit);
+        // Without -p the import reads no input and can exit before a write reaches it, which then fails with a broken pipe.
+        var passwords = key.Password is null ? null : $"{key.Password}\n{key.Password}";
+        Assert.Equal(0, KeePassXcCli.Try(passwords, ["import", "-q", .. create, seed, file.Path_]).Exit);
 
         var fixture = new Fixture(file, key);
         File.WriteAllBytes(Path.Combine(file.Directory_, "blob.bin"), System.Security.Cryptography.RandomNumberGenerator.GetBytes(4096));
