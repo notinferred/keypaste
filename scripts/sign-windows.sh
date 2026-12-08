@@ -277,9 +277,9 @@ selftest() {
   definition authenticode "$dlib_sha" "$(printf 'A%.0s' {1..88})"
   ENTRY=restore_dlib expect restore-refuses-another-package refuse "is not the pinned package" --
   definition authenticode "$dlib_sha"
-  sed -i 's/1.0.128/1.0.115/' "$work/Keypaste.Signing.csproj"
+  sed -i.bak 's/1.0.128/1.0.115/' "$work/Keypaste.Signing.csproj"
   ENTRY=restore_dlib expect restore-refuses-a-project-on-another-version refuse "does not download" --
-  sed -i 's/1.0.115/1.0.128/' "$work/Keypaste.Signing.csproj"
+  sed -i.bak 's/1.0.115/1.0.128/' "$work/Keypaste.Signing.csproj"
   definition authenticode "$(printf '%064d' 0)"
   ENTRY=restore_dlib expect restore-refuses-a-changed-dlib refuse "is not the dlib" --
   expect authenticode-dlib-changed refuse "is not the dlib" -- --component app "$work/payload"
