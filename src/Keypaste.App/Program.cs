@@ -45,15 +45,32 @@ internal static class Program
     private static int Main(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        IcuFallback.Apply();
 
-        if (OperatingSystem.IsWindows()
-            && DiagnosticsRelaunch.IsNeeded(Environment.GetEnvironmentVariable(DiagnosticsRelaunch.Variable), Environment.ProcessPath)
-            && DiagnosticsRelaunch.Run(Environment.ProcessPath!, args) is { } relaunched)
+        if ((OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+            && DiagnosticsRelaunch.IsNeeded(Environment.GetEnvironmentVariable(DiagnosticsRelaunch.Variable), Environment.ProcessPath, OperatingSystem.IsWindows()))
         {
-            return relaunched;
+            int? relaunched = null;
+            if (OperatingSystem.IsWindows())
+            {
+                relaunched = DiagnosticsRelaunch.Run(Environment.ProcessPath!, args);
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                // A successful replacement never returns here.
+                relaunched = DiagnosticsRelaunch.Replace(Environment.ProcessPath!, args);
+            }
+
+            if (relaunched is { } code)
+            {
+                return code;
+            }
+        }
+        else
+        {
+            _ = DiagnosticsRelaunch.ForgetOwnSetting(Environment.GetEnvironmentVariable, Environment.SetEnvironmentVariable);
         }
 
-        IcuFallback.Apply();
         _ = MemoryDumps.TryPrevent();
 
         if (TryRunHeadless(args, Console.Out, Console.Error, out var exitCode))

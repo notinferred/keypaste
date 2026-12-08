@@ -427,9 +427,9 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Threat.** A debugger, core dump, hibernation file or swap page reads plaintext from memory.
 
-**Mitigation.** Master passwords are read into clearable buffers, derived keys are zeroed, and the approver keeps no released value. Core dumps are off on Linux and macOS, the desktop app turns off .NET's diagnostics port where it can, and crash reports carry no memory.
+**Mitigation.** Master passwords are read into clearable buffers, derived keys are zeroed, and the approver keeps no released value. Core dumps are off on Linux and macOS, the desktop app turns off .NET's diagnostics port where it can, and crash reports carry no memory. Unreleased: on Linux the app started without the port's setting replaces itself, keeping its process ID, with a copy that has the port off, as the Windows app starts one and waits for it, so a start at login, a `keypaste:` link, the AppImage or an unpacked archive runs with no port too (founder, 2026-12-08: "App closes it itself"). The relaunched app takes that setting out of the environment of the programs it starts itself, unless the person set it; a program a native library starts, such as a GTK, X11 or D-Bus helper, may still inherit it.
 
-**Limit.** keypaste makes no claim of in-memory secrecy: garbage collection, strings and the OS leave copies, and resolution reads fields before approval. The diagnostics port stays open in some desktop starts, letting a same-user process read memory. Nothing tests memory erasure.
+**Limit.** keypaste makes no claim of in-memory secrecy: garbage collection, strings and the OS leave copies, and resolution reads fields before approval. The diagnostics port stays open in some desktop starts, letting a same-user process read memory: a Mac's `keypaste-app` run from inside the bundle rather than opened as an app, a copy renamed from `keypaste-app` or run by the `dotnet` host, and any start where the person set `DOTNET_EnableDiagnostics` themselves. On Windows the start that relaunches keeps its own port, holding no vault, for as long as the app runs. Nothing tests memory erasure.
 
 **Status.** 1.0.0; `v0.3.0` keeps each approved credential for its grant lifetime, at most `--max-ttl` (default 300 seconds).
 
