@@ -4,6 +4,12 @@ What changed in each keypaste release, newest first. Downloads are at `https://d
 
 Each version groups its changes the same way: **Security**, **New**, **Improved**, **Changed**, **Removed** and **Fixed**. Changed and Removed hold what may need you to do something, such as update a script.
 
+## Unreleased
+
+### Fixed
+
+- **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
+
 ## 1.0.1
 
 Released 2026-12-08. Fixes a security issue with HOTP seeds, adds one search across the app, and gives each job a single command, screen and name.
