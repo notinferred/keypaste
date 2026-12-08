@@ -1,3 +1,4 @@
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Mcp.Tests;
@@ -23,56 +24,71 @@ namespace Keypaste.Mcp.Tests;
 [Trait("Level", "Unit")]
 public sealed class HandshakeGraceTests
 {
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>Waits on a clock that moves only by polls, so what is asserted is how far it moved, never how long the runner took.</summary>
+    private static async Task<bool> WaitedAsync(ManualClock clock, Func<bool> complete, TimeSpan grace, CancellationToken cancellationToken)
+    {
+        var waiting = McpAudit.AwaitCompletionAsync(complete, grace, clock, cancellationToken).AsTask();
+
+        while (!waiting.IsCompleted)
+        {
+            await Eventually.HoldsAsync(
+                () => waiting.IsCompleted || clock.PendingTimers > 0,
+                TimeSpan.FromSeconds(10),
+                "the wait neither finished nor set a timer to poll again");
+
+            if (!waiting.IsCompleted)
+            {
+                clock.Advance(McpAudit.HandshakePoll);
+            }
+        }
+
+        return await waiting;
+    }
+
     [Fact]
     public async Task AnIdentityThatArrivesLate_IsWaitedFor()
     {
+        var clock = new ManualClock();
         var asked = 0;
 
-        var complete = await McpAudit.AwaitCompletionAsync(
-            () => ++asked >= 3,
-            McpAudit.HandshakeGrace,
-            TimeProvider.System,
-            TestContext.Current.CancellationToken);
+        var complete = await WaitedAsync(clock, () => ++asked >= 3, McpAudit.HandshakeGrace, Token);
 
         Assert.True(complete);
-        Assert.True(asked >= 3, $"the predicate was asked {asked} times, so nothing waited");
+        Assert.Equal(3, asked);
+        Assert.Equal(McpAudit.HandshakePoll * 2, clock.GetElapsedTime(0));
     }
 
     [Fact]
     public async Task AnIdentityThatNeverArrives_StillRefuses()
     {
+        var clock = new ManualClock();
         var grace = TimeSpan.FromMilliseconds(120);
-        var started = TimeProvider.System.GetTimestamp();
 
-        var complete = await McpAudit.AwaitCompletionAsync(
-            () => false,
-            grace,
-            TimeProvider.System,
-            TestContext.Current.CancellationToken);
+        var complete = await WaitedAsync(clock, () => false, grace, Token);
 
         Assert.False(complete);
 
-        // It waited rather than returning at once, and it stopped rather than waiting forever.
-        var elapsed = TimeProvider.System.GetElapsedTime(started);
+        // It waited rather than returning at once, and it stopped once the budget ran out rather than waiting on.
+        var elapsed = clock.GetElapsedTime(0);
         Assert.True(elapsed >= grace, $"gave up after {elapsed.TotalMilliseconds}ms of a {grace.TotalMilliseconds}ms budget");
-        Assert.True(elapsed < grace + TimeSpan.FromSeconds(5), $"waited {elapsed.TotalMilliseconds}ms, far past its budget");
+        Assert.True(elapsed < grace + McpAudit.HandshakePoll, $"waited {elapsed.TotalMilliseconds}ms, past its {grace.TotalMilliseconds}ms budget");
     }
 
+    // #67: timed on the wall clock, this failed on a slow Windows runner that took a second to run code that never waits.
     [Fact]
     public async Task AnIdentityAlreadyKnown_CostsNoWait()
     {
-        var started = TimeProvider.System.GetTimestamp();
+        var clock = new ManualClock();
+        var asked = 0;
 
-        var complete = await McpAudit.AwaitCompletionAsync(
-            () => true,
-            McpAudit.HandshakeGrace,
-            TimeProvider.System,
-            TestContext.Current.CancellationToken);
+        var waiting = McpAudit.AwaitCompletionAsync(() => ++asked > 0, McpAudit.HandshakeGrace, clock, Token).AsTask();
 
-        Assert.True(complete);
-        Assert.True(
-            TimeProvider.System.GetElapsedTime(started) < McpAudit.HandshakeGrace,
-            "the ordinary call paid the grace period it was not supposed to need");
+        Assert.True(waiting.IsCompleted, "the ordinary call waited for a clock that never moves");
+        Assert.True(await waiting);
+        Assert.Equal(1, asked);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Fact]
@@ -84,7 +100,7 @@ public sealed class HandshakeGraceTests
         var complete = await McpAudit.AwaitCompletionAsync(
             () => false,
             McpAudit.HandshakeGrace,
-            TimeProvider.System,
+            new ManualClock(),
             cancelled.Token);
 
         Assert.False(complete);
