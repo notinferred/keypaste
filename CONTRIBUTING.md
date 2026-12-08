@@ -41,7 +41,7 @@ CI
 
 Release
 
-11. **Release gate.** A tag's own ci run, on the exact tagged commit, runs every job on every runner, the tools jobs and full `Stress` counts included; `release.yml` publishes nothing until it is green. The desktop packages that run built are the ones published. The CLI archives are built once more in `release.yml`, which runs the binary's gates on those exact bytes ([RELEASE](docs/RELEASE.md#cutting-a-release)).
+11. **Release gate.** A tag's own ci run, on the exact tagged commit, runs every job on every runner, the tools jobs and full `Stress` counts included; `release.yml` publishes nothing until it is green. The desktop packages that run built are the ones published. One known exception: the CLI archives are built once more in `release.yml`, which runs the binary's gates on those exact bytes but not the full suites, since ci's native build runs on Linux alone; both builds come from the same commit and lock files ([RELEASE](docs/RELEASE.md#cutting-a-release)).
 12. **Branching.** Work for a release lands on `release/<version>`, cut from `main`, and the branch merges into `main` when the release ships. Published paths never change, so a fix to a published release is a new version.
 13. **Rollback.** A bad release is withdrawn from the pointer and replaced by a later version, as [Last known good and recovery](docs/RELEASE.md#last-known-good-and-recovery) describes; the procedure was rehearsed on the test bucket on 2026-12-04.
 
