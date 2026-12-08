@@ -13,6 +13,44 @@
 - A change's check is a test in the test project that owns its surface. A script is only for what a test cannot do ([Scripts](#scripts)).
 - Consult [RELEASE](docs/RELEASE.md) before changing a published installation claim.
 
+## How a change is verified
+
+Sixteen rules, each short enough to check a change against; the sections below hold the detail. Version 1, 2026-12-08: first written.
+
+Code
+
+1. **Portability.** keypaste supports Windows, macOS and Linux: the app on `win-x64`, `osx-arm64` and `linux-x64`, the CLI also on `linux-arm64` ([release-targets.json](release-targets.json)). Text is English with resources and pseudo-locales, and any culture may run it. Code assumes no OS, path separator, line ending, installed library, text length or culture, and a shell script runs on the bash 3.2 macOS ships (`ScriptRulesTests`).
+2. **Testability.** Time reaches code through a `TimeProvider` a test replaces; network calls go through a seam a test fakes; files live in a directory the test owns.
+
+Tests
+
+3. **Determinism.** No real clock, no network, no shared state, no order dependence: a test waits for a condition with a deadline, never for a fixed time, and passes alone and in any order.
+4. **Placement.** A check runs in the earliest tier that can run it ([Verification](#verification)): pre-push on this machine (about 30 seconds to 5 minutes), a release branch's push on every runner (17 minutes at p50, 33 at p95), the weekly schedule for depth, and the tag for the release.
+5. **Flake policy.** A flaky test is fixed or quarantined that day with a `flaky` issue naming an owner and a fix-by date, and is never retried until green and left ([Testing](#testing)). A test on the secret, injection, sync or bridge path is fixed, never quarantined.
+
+Local setup
+
+6. **The one command.** `bash scripts/verify.sh <profile>` runs every check, `prepush` before a push, and each CI job calls a profile by name.
+7. **Pinned versions.** The SDK in `global.json` with no roll-forward; packages in `Directory.Packages.props` and restored from lock files; actions by commit; container images and the lint image by digest. Dependabot proposes updates monthly, and a rule test refuses one tag pinned to two digests.
+
+CI
+
+8. **What blocks.** Only a release tag's own `ci ok` blocks anything, and it requires every job to pass or be skipped by design. A new job starts advisory and blocks once it has gone green in 10 runs in a row, as `install-acts` does; a blocking job that flakes goes back to advisory until it is fixed.
+9. **Failure classes.** `ci-verdict.sh` labels each failed job: cancelled or infra (rerun), timed out, unconfirmed on a first attempt (rerun once), regression (fix the change), inherited (fails on the commit before too: revert or fix apart), and a job that passed on rerun is warned of as a flake ([CI](#ci)).
+10. **Merge rule.** A task branch merges into its release branch once `verify.sh prepush` passes on its commit; a release branch merges into `main` without waiting. A release branch that breaks is fixed by reverting the change first, and the fix follows in a new pull request.
+
+Release
+
+11. **Release gate.** A tag's own ci run, on the exact tagged commit, runs every job on every runner, the tools jobs and full `Stress` counts included; `release.yml` publishes nothing until it is green. The desktop packages that run built are the ones published. The CLI archives are built once more in `release.yml`, which runs the binary's gates on those exact bytes ([RELEASE](docs/RELEASE.md#cutting-a-release)).
+12. **Branching.** Work for a release lands on `release/<version>`, cut from `main`, and the branch merges into `main` when the release ships. Published paths never change, so a fix to a published release is a new version.
+13. **Rollback.** A bad release is withdrawn from the pointer and replaced by a later version, as [Last known good and recovery](docs/RELEASE.md#last-known-good-and-recovery) describes; the procedure was rehearsed on the test bucket on 2026-12-04.
+
+Upkeep
+
+14. **Ownership.** The founder alone advertises, withdraws and overrides a gate, in a reviewed commit that says why. The author of a change that breaks a release branch reverts it.
+15. **Security.** Every job holds the least permission it needs; signing secrets reach only the signed packaging and release jobs; a fork's pull request waits for approval and gets no secret; third-party actions are pinned by commit.
+16. **Change process.** These rules change by a pull request that raises the version above and says what changed in one line.
+
 ## Setup
 
 Clone with the submodules. KeePassLib with Twofish, `Keypaste.Infrastructure` and the extension are each pinned to a commit ([projects](docs/ARCHITECTURE.md#projects)).
