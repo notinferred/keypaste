@@ -129,8 +129,12 @@ public sealed class MacCliLink : ICliLink
     public CliLinkStatus Read()
     {
         var (state, linkedTo) = Inspect();
+        var (earlierCopy, thisCopyAt) = EarlierPlaces();
 
-        return new CliLinkStatus(state, LinkPath, linkedTo, BackupPath, CliLinks.Occupied(BackupPath), DirectoryOnPath: true, RunsFromTemporaryLocation, EarlierCopy());
+        return new CliLinkStatus(state, LinkPath, linkedTo, BackupPath, CliLinks.Occupied(BackupPath), DirectoryOnPath: true, RunsFromTemporaryLocation, earlierCopy)
+        {
+            ThisCopyAt = thisCopyAt,
+        };
     }
 
     /// <inheritdoc/>
@@ -255,22 +259,34 @@ public sealed class MacCliLink : ICliLink
         return (number, text[(marker + _errorMarker.Length)..open]);
     }
 
-    private string? EarlierCopy()
+    // The first earlier place holding another keypaste, and the first one running this copy.
+    private (string? OtherCopy, string? ThisCopy) EarlierPlaces()
     {
         var target = PathIdentity.Canonical(_target);
+        string? other = null;
+        string? same = null;
 
         foreach (var place in _earlierPlaces)
         {
             // File.Exists counts a dangling link as a file, so it is asked of what the place finally names.
             var named = PathIdentity.Canonical(place);
 
-            if (File.Exists(named) && !string.Equals(named, target, PathIdentity.Comparison))
+            if (!File.Exists(named))
             {
-                return place;
+                continue;
+            }
+
+            if (string.Equals(named, target, PathIdentity.Comparison))
+            {
+                same ??= place;
+            }
+            else
+            {
+                other ??= place;
             }
         }
 
-        return null;
+        return (other, same);
     }
 
     private (CliLinkState State, string? LinkedTo) Inspect()

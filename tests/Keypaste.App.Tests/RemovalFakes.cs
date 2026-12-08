@@ -16,6 +16,8 @@ internal sealed class RecordingLoginItem : ILoginItem
 {
     internal int Disables { get; private set; }
 
+    internal int KeepCurrents { get; private set; }
+
     public bool IsEnabled => false;
 
     public LoginEntry Entry { get; set; } = LoginEntry.Keypaste;
@@ -23,6 +25,12 @@ internal sealed class RecordingLoginItem : ILoginItem
     public string Place => "/home/person/.config/autostart/keypaste.desktop";
 
     public bool Enable() => throw new InvalidOperationException("a removal never turns Open at login on");
+
+    public bool KeepCurrent()
+    {
+        KeepCurrents++;
+        return false;
+    }
 
     public bool Disable()
     {

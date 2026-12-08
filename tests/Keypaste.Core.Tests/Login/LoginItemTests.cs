@@ -236,6 +236,63 @@ public sealed class LoginItemTests : IDisposable
         Assert.Equal(new[] { "/bin/launchctl", "enable", "gui/501/com.keypaste.app" }, runner.Calls[^1]);
     }
 
+    // S-0007: a launch agent naming a bundle since moved started nothing at login and Settings read it as off.
+    [Fact]
+    public void A_launch_agent_naming_a_moved_bundle_is_re_pointed_to_this_one_and_reads_on()
+    {
+        var approval = new FakeApproval();
+        Assert.True(new MacLaunchAgent(_home, Path.Combine(_home, "Downloads", "key & paste.app", "Contents", "MacOS", "keypaste-app"), approval).Enable());
+        var moved = new MacLaunchAgent(_home, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", approval);
+        Assert.False(moved.IsEnabled);
+
+        Assert.True(moved.KeepCurrent());
+
+        Assert.True(moved.IsEnabled, File.ReadAllText(moved.FilePath));
+        Assert.False(moved.KeepCurrent());
+    }
+
+    [Fact]
+    public void A_launch_agent_launchd_turned_off_stays_off_when_re_pointed()
+    {
+        var approval = new FakeApproval();
+        Assert.True(new MacLaunchAgent(_home, Path.Combine(_home, "gone.app", "Contents", "MacOS", "keypaste-app"), approval).Enable());
+        approval.Disabled.Add(MacLaunchAgent.Label);
+        var moved = new MacLaunchAgent(_home, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", approval);
+
+        Assert.True(moved.KeepCurrent());
+
+        Assert.Contains(MacLaunchAgent.Label, approval.Disabled);
+        Assert.False(moved.IsEnabled);
+        Assert.Equal(moved.Document, File.ReadAllText(moved.FilePath));
+    }
+
+    [Fact]
+    public void A_launch_agent_for_a_copy_that_exists_one_keypaste_did_not_write_or_from_a_disk_image_is_left_as_it_is()
+    {
+        var other = Path.Combine(_home, "Other keypaste.app", "Contents", "MacOS", "keypaste-app");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, string.Empty);
+        var item = new MacLaunchAgent(_home, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", new FakeApproval());
+        Assert.True(new MacLaunchAgent(_home, other, new FakeApproval()).Enable());
+        var anotherCopys = File.ReadAllBytes(item.FilePath);
+
+        Assert.False(item.KeepCurrent());
+        Assert.Equal(anotherCopys, File.ReadAllBytes(item.FilePath));
+
+        var gone = new MacLaunchAgent(_home, Path.Combine(_home, "gone.app", "Contents", "MacOS", "keypaste-app"), new FakeApproval());
+        var persons = gone.Document.Replace("<string>Interactive</string>", "<string>Background</string>", StringComparison.Ordinal);
+        File.WriteAllText(item.FilePath, persons);
+
+        Assert.False(item.KeepCurrent());
+        Assert.Equal(persons, File.ReadAllText(item.FilePath));
+
+        Assert.True(gone.Enable());
+        var onTheImage = new MacLaunchAgent(_home, "/Volumes/keypaste/keypaste.app/Contents/MacOS/keypaste-app", new FakeApproval());
+
+        Assert.False(onTheImage.KeepCurrent());
+        Assert.Equal(gone.Document, File.ReadAllText(item.FilePath));
+    }
+
     [Fact]
     public void The_XDG_entry_quotes_the_program_for_the_desktop_entry_spec()
     {

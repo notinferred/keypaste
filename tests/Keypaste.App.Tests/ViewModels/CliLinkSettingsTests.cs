@@ -91,6 +91,21 @@ public sealed class CliLinkSettingsTests
         }
     }
 
+    /// <summary>Homebrew's cask links the app's own keypaste, so Settings says where a terminal runs it and offers no link of its own.</summary>
+    [Fact]
+    public void A_terminal_that_runs_this_copy_from_Homebrews_link_is_shown_as_linked()
+    {
+        const string Homebrew = "/opt/homebrew/bin/keypaste";
+        using var home = new TempHome();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
+        using var screen = Screen(home, session, FakeCliLink.At(CliLinkState.Absent, thisCopyAt: Homebrew));
+
+        Assert.Equal($"A terminal runs this app's keypaste from {Homebrew}.", screen.CliLinkText);
+        Assert.False(screen.OffersCliLink);
+        Assert.False(screen.LinkCliCommand.CanExecute(null));
+        Assert.False(screen.ShellHookNeedsLink);
+    }
+
     [Fact]
     public async Task Another_copys_link_is_named_and_Link_points_it_here()
     {

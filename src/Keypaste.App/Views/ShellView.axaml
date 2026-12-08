@@ -656,6 +656,22 @@
         </Grid>
       </Border>
 
+      <!-- Once on a Mac, when Terminal can't find the installed app's keypaste: the link Settings makes. -->
+      <Border Name="TerminalLinkOffer" Classes="toast" IsVisible="{Binding OffersTerminalLink}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                     ctl:Announcer.Says="{x:Static res:Strings.TerminalCantFindKeypasteYet}"
+                     Text="{x:Static res:Strings.TerminalCantFindKeypasteYet}"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Center" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button Name="UseKeypasteInTerminal" Classes="sm" Content="{x:Static res:Strings.UseKeypasteInTerminal}" Command="{Binding UseKeypasteInTerminalCommand}" />
+            <Button Classes="ghost sm" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissTerminalLinkCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
       <ContentControl Name="ScreenNotices" Content="{Binding Content}">
         <ContentControl.DataTemplates>

@@ -205,6 +205,8 @@
   <data name="Length" xml:space="preserve"><value>Length</value></data>
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
+  <data name="TerminalCantFindKeypasteYet" xml:space="preserve"><value>Terminal can't find the keypaste command yet. Adding it to /usr/local/bin asks for an administrator's password.</value></data>
+  <data name="UseKeypasteInTerminal" xml:space="preserve"><value>Use keypaste in Terminal</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
   <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
   <data name="LinksYouMadeFromAnItemsMenuXfaa446" xml:space="preserve"><value>Links you made from an item's ⋯ menu, end-to-end encrypted. The key lives in the link itself, so keypaste's servers never see it.</value></data>

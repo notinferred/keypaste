@@ -38,8 +38,9 @@ internal sealed class FakeCliLink(CliLinkStatus status) : ICliLink
         CliLinkResult? answer = null,
         SemaphoreSlim? gate = null,
         string location = Location,
-        string? earlierCopy = null) =>
-        new(new CliLinkStatus(state, location, linkedTo, location + ".keypaste-backup", backupExists, onPath, translocated, earlierCopy))
+        string? earlierCopy = null,
+        string? thisCopyAt = null) =>
+        new(new CliLinkStatus(state, location, linkedTo, location + ".keypaste-backup", backupExists, onPath, translocated, earlierCopy) { ThisCopyAt = thisCopyAt })
         {
             Answer = answer,
             Gate = gate,
