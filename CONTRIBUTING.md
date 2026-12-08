@@ -166,6 +166,8 @@ An area covers what its jobs build and read: the backend plans every file its so
 CI spends nothing that cannot change a verdict.
 
 - A push carries only code that passed `verify.sh prepush`.
+- A branch is pushed when a piece of work is complete, not after each commit: each push starts a run, and a newer push cancels the one before it partway through.
+- A pull request is opened once its branch's push run is green, so its `ci ok` reports that verdict at once instead of holding a runner while it waits.
 - No run repeats what a run at the same commit already did: a pull request from a branch of this repository reports its push run's verdict instead of testing again, `main`'s push of a commit its merge queue's run tested runs nothing but `ci ok`, and no dispatch repeats a run. A change whose push ran ci gets its tools evidence from `-f only_tools=true`.
 - A failure only one runner shows is fixed on the branch and pushed again; the push reruns only what the change affects.
 - A suspected flake reruns only its failed jobs with `gh run rerun <id> --failed`, to confirm it, and is then fixed or quarantined as [Testing](#testing) says, since a passing retry does not close an intermittent defect.
