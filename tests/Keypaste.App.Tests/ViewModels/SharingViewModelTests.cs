@@ -715,13 +715,6 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal("services/Mail", screen.Rows[0].What);
     }
 
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var i = 0; i < 200 && !condition(); i++)
-        {
-            await Task.Delay(10);
-        }
-
-        Assert.True(condition());
-    }
+    private static Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? expected = null) =>
+        Eventually.HoldsAsync(condition, TimeSpan.FromSeconds(10), $"never held: {expected}");
 }
