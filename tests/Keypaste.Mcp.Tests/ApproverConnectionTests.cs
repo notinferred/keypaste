@@ -1,5 +1,6 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Mcp.Tests;
@@ -140,10 +141,13 @@ public sealed class ApproverConnectionTests
         approver.Hold = true;
         approver.StartApproving();
 
-        // Longer than ConnectTimeout, so the bound cannot end the connect or the attach before the request is sent.
-        await using var connection = new ApproverConnection(approver.PipeName, _vault) { ReleaseBound = TimeSpan.FromSeconds(2) };
+        var clock = new ManualClock();
+        await using var connection = new ApproverConnection(approver.PipeName, _vault) { Clock = clock };
 
-        var (reply, outcome) = await connection.RequestAsync(Request(), Token).AsTask().WaitAsync(_promptly, Token);
+        var call = connection.RequestAsync(Request(), Token).AsTask();
+        await approver.Entered.Task.WaitAsync(_promptly, Token);
+        clock.Advance(connection.ReleaseBound);
+        var (reply, outcome) = await call.WaitAsync(_promptly, Token);
 
         Assert.Equal(ApproverOutcome.Answered, outcome);
         Assert.NotNull(reply);

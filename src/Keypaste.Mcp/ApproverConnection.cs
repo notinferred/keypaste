@@ -133,6 +133,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </summary>
     internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
 
+    /// <summary>The clock <see cref="AnswerBound"/> and <see cref="ReleaseBound"/> are kept on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>Asks the owner to release the secrets an agent's run would inject.</summary>
     /// <param name="request">The run. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
@@ -259,8 +262,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             // The client giving up, its closing standard input and the bound each withdraw the request
             // the same way, and the owner's reply to the withdrawal is still read.
-            using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded);
-            withdrawing.CancelAfter(bound);
+            using var bounded = new CancellationTokenSource(bound, Clock);
+            using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded, bounded.Token);
             var withdrawn = withdrawing.Token;
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
