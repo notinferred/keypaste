@@ -22,9 +22,11 @@ public sealed class DiagnosticsPortTests
         Assert.DoesNotContain(Invariant($"dotnet-diagnostic-{app}"), pipes);
     }
 
+    // By name, since a console process can also start a console host (conhost.exe) as its child.
     private static int ChildOf(int parent)
     {
-        using var query = RunningProcess.Start("powershell.exe", new Dictionary<string, string>(), "-NoProfile", "-Command", Invariant($"(Get-CimInstance Win32_Process -Filter 'ParentProcessId={parent}').ProcessId"));
+        var app = Path.GetFileName(Built.App);
+        using var query = RunningProcess.Start("powershell.exe", new Dictionary<string, string>(), "-NoProfile", "-Command", Invariant($"(Get-CimInstance Win32_Process -Filter \"ParentProcessId={parent} AND Name='{app}'\").ProcessId"));
         Assert.Equal(0, query.WaitForExit());
         return int.Parse(Assert.Single(query.Output, line => line.Length > 0), System.Globalization.CultureInfo.InvariantCulture);
     }
