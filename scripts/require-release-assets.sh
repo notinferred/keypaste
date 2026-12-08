@@ -217,15 +217,20 @@ done < <(offered_packages)
 
 expected=""
 source_archive="keypaste-${VERSION}-source.tar.gz"
-declare -A WANT=() FLOOR=() NAMES_OF=() RIDS_OF=()
+# macOS's bash 3.2 has no associative arrays, so each component's values are variables named after it.
+put() {
+  case "$2" in '' | *[!A-Za-z0-9_]*) die "component name $2 is not a plain word" ;; esac
+  printf -v "$1_$2" '%s' "$3"
+}
+got() { local name="$1_$2"; printf '%s' "${!name}"; }
 
 for c in "${COMPONENTS[@]}"; do
   pairs="$(pairs_of "$c")"
-  NAMES_OF["$c"]="$(printf '%s\n' "$pairs" | sed '/^$/d' | cut -f2)"
-  RIDS_OF["$c"]="$(printf '%s\n' "$pairs" | sed '/^$/d' | cut -f1)"
-  WANT["$c"]="$(want_of "$c")"
-  FLOOR["$c"]="$(floor_of "$c")"
-  for n in "${WANT[$c]}" "${FLOOR[$c]}"; do
+  put NAMES_OF "$c" "$(printf '%s\n' "$pairs" | sed '/^$/d' | cut -f2)"
+  put RIDS_OF "$c" "$(printf '%s\n' "$pairs" | sed '/^$/d' | cut -f1)"
+  put WANT "$c" "$(want_of "$c")"
+  put FLOOR "$c" "$(floor_of "$c")"
+  for n in "$(got WANT "$c")" "$(got FLOOR "$c")"; do
     case "$n" in '' | *[!0-9]*) die "$DEFINITION gave no count for $c; refusing without a verified answer" ;; esac
   done
 
@@ -234,7 +239,7 @@ for c in "${COMPONENTS[@]}"; do
   [ -n "$manifest" ] && [ -n "$bundle" ] \
     || die "$DEFINITION names no manifest or attestation bundle for $c $VERSION"
   expected="$(printf '%s\n%s\n%s' "$expected" "$manifest" "$bundle")"
-  [ -z "${NAMES_OF[$c]}" ] || expected="$(printf '%s\n%s' "$expected" "${NAMES_OF[$c]}")"
+  [ -z "$(got NAMES_OF "$c")" ] || expected="$(printf '%s\n%s' "$expected" "$(got NAMES_OF "$c")")"
 
   # The corresponding source and the aggregate SHA256SUMS belong to the release rather than to a
   # component, and ride with whichever one publishes the archives.
@@ -287,21 +292,21 @@ for c in "${COMPONENTS[@]}"; do
       shasum -a 256 -c "$a.sha256" >/dev/null 2>&1 || { echo "::error::$a does not match its checksum" >&2; bad=1; }
     fi
     present=$((present + 1))
-  done < <(printf '%s\n' "${NAMES_OF[$c]}")
+  done < <(printf '%s\n' "$(got NAMES_OF "$c")")
 
   covered=""
   while IFS= read -r r; do
     [ -n "$r" ] || continue
     case " $covered " in *" $r "*) ;; *) covered="$covered $r" ;; esac
-  done < <(printf '%s\n' "${RIDS_OF[$c]}")
+  done < <(printf '%s\n' "$(got RIDS_OF "$c")")
   rids=0
   for r in $covered; do rids=$((rids + 1)); done
 
   # Both on one line each, so verify-release-preflight.sh can delete the floor and get the shape
   # equality alone agrees with, rather than a syntax error. A control that cannot reproduce the old
   # answer proves nothing about the new one.
-  [ "$present" -eq "${WANT[$c]}" ] || { echo "::error::$present built $c assets, $DEFINITION advertises ${WANT[$c]}" >&2; bad=1; }
-  [ "$rids" -ge "${FLOOR[$c]}" ] || { echo "::error::$rids $c rids built; ${FLOOR[$c]} were already published and a release cannot shrink" >&2; bad=1; }
+  [ "$present" -eq "$(got WANT "$c")" ] || { echo "::error::$present built $c assets, $DEFINITION advertises $(got WANT "$c")" >&2; bad=1; }
+  [ "$rids" -ge "$(got FLOOR "$c")" ] || { echo "::error::$rids $c rids built; $(got FLOOR "$c") were already published and a release cannot shrink" >&2; bad=1; }
 done
 
 [ "$bad" -eq 0 ] || die "refusing to publish $DIR"
