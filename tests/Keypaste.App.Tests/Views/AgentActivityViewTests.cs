@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
@@ -33,7 +32,7 @@ public sealed class AgentActivityViewTests
         }
 
         var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: false);
-        using var model = new AgentActivityViewModel(authority, fixture.Home, new ManualClock(AppClock.Start), action => Dispatcher.UIThread.Post(action), tools.Connector());
+        using var model = new AgentActivityViewModel(authority, fixture.Home, new ManualClock(AppClock.Start), UiThread.Post, tools.Connector());
         var window = new Window { Content = new AgentActivityView { DataContext = model } };
         window.Show();
         await model.Looking;
@@ -81,7 +80,7 @@ public sealed class AgentActivityViewTests
         }
 
         var tools = new FakeTools(Path.Combine(fixture.Home, "computer"));
-        using var model = new AgentActivityViewModel(authority, fixture.Home, clock, action => Dispatcher.UIThread.Post(action), tools.Connector());
+        using var model = new AgentActivityViewModel(authority, fixture.Home, clock, UiThread.Post, tools.Connector());
         var window = new Window { Content = new AgentActivityView { DataContext = model } };
         window.Show();
         await model.Looking;

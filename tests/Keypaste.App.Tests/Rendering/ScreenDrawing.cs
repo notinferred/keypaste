@@ -964,7 +964,7 @@ internal static class ScreenDrawing
                 Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start, null, 2)]);
 
             using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home, hardwareKeys: device);
-            using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }, action => Avalonia.Threading.Dispatcher.UIThread.Post(action)))
+            using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
             {
                 var window = Show(new UnlockView { DataContext = unlock });
                 foreach (var c in "hunter22")
@@ -1005,7 +1005,7 @@ internal static class ScreenDrawing
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, null, 2));
             }
 
-            using var shell = new ShellViewModel(session, home, null, clipboard: new FakeClipboard(), post: action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
+            using var shell = new ShellViewModel(session, home, null, clipboard: new FakeClipboard(), post: UiThread.Post);
             var shellWindow = Show(new ShellView { DataContext = shell });
 
             device.NeverTouched = true;
@@ -1087,7 +1087,7 @@ internal static class ScreenDrawing
         browsers.Profile(Core.Browser.HostBrowser.Edge, withExtension: false);
         browsers.Hosts().TurnOn(Core.Browser.HostBrowser.Chrome);
         browsers.PlantOther(Core.Browser.HostBrowser.Firefox, "/opt/other/host");
-        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: action => Avalonia.Threading.Dispatcher.UIThread.Post(action))
+        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post)
         {
             Tools = () => tools.Connector(),
             BrowserHosts = browsers.Setup,

@@ -5,7 +5,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Navigation;
@@ -484,7 +483,7 @@ public sealed class ContextMenuTests
             }
 
             var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: true);
-            var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock, post: action => Dispatcher.UIThread.Post(action))
+            var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock, post: UiThread.Post)
             {
                 Tools = () => tools.Connector(),
             };
