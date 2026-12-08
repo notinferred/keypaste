@@ -392,7 +392,7 @@ public sealed class WorkflowsTests
             create.AddRange(["--set-key-file", key.Keyfile]);
         }
 
-        // Without -p the import reads no input and can exit before a write reaches it, which then fails with a broken pipe.
+        // Without -p the import reads no input and can exit before a write reaches it, which then fails with a broken pipe (#83).
         var passwords = key.Password is null ? null : $"{key.Password}\n{key.Password}";
         Assert.Equal(0, KeePassXcCli.Try(passwords, ["import", "-q", .. create, seed, file.Path_]).Exit);
 
