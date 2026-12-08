@@ -236,6 +236,32 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.Equal(PathIdentity.Canonical(bundled), target.Server.Path);
     }
 
+    [Fact]
+    public void A_homebrew_keypaste_is_registered_through_opt_which_outlives_an_upgrade()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Homebrew installs on macOS and Linux");
+
+        var keg = Directory.CreateDirectory(Path.Combine(_directory, "Cellar", "keypaste", "1.0.2")).FullName;
+        var cellar = Path.Combine(Directory.CreateDirectory(Path.Combine(keg, "libexec")).FullName, "keypaste");
+        File.WriteAllText(cellar, "");
+        Directory.CreateSymbolicLink(Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, "opt")).FullName, "keypaste"), keg);
+
+        Assert.True(McpServerLocator.TryForSetup(cellar, appImage: null, out var target, out var error), error);
+        Assert.Equal(Path.Combine(PathIdentity.Canonical(_directory), "opt", "keypaste", "libexec", "keypaste"), target.Server.Path);
+    }
+
+    [Fact]
+    public void A_homebrew_keypaste_without_opt_is_registered_where_it_is()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Homebrew installs on macOS and Linux");
+
+        var cellar = Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, "Cellar", "keypaste", "1.0.2", "libexec")).FullName, "keypaste");
+        File.WriteAllText(cellar, "");
+
+        Assert.True(McpServerLocator.TryForSetup(cellar, appImage: null, out var target, out var error), error);
+        Assert.Equal(PathIdentity.Canonical(cellar), target.Server.Path);
+    }
+
     [Theory]
     [InlineData("/private/var/folders/x/T/AppTranslocation/0A1B/d/keypaste.app/Contents/MacOS/keypaste")]
     [InlineData("/Volumes/keypaste/keypaste.app/Contents/MacOS/keypaste")]
