@@ -76,7 +76,7 @@ public sealed class ScriptRulesTests
         Assert.Equal(expected, OpensWithPurpose(text));
 
     [Fact]
-    public void Every_shell_script_runs_on_the_bash_macos_ships()
+    public void Every_shell_script_runs_on_the_bash_and_sed_macos_ships()
     {
         var files = TrackedTextFiles();
         List<string> found = [.. Scripts(files.Keys)
@@ -85,9 +85,9 @@ public sealed class ScriptRulesTests
 
         Assert.True(
             found.Count == 0,
-            "these lines need a bash newer than the 3.2 macOS ships, so they fail on a Mac and nowhere else:\n  "
+            "these lines need a bash newer than the 3.2 macOS ships, or GNU sed, so they fail on a Mac and nowhere else:\n  "
             + string.Join("\n  ", found)
-            + "\n\nUse what bash 3.2 has: named variables for a map, a while read loop for mapfile, tr for case.");
+            + "\n\nUse what bash 3.2 has: named variables for a map, a while read loop for mapfile, tr for case; and sed -i.bak, then remove the .bak.");
     }
 
     [Theory]
@@ -99,18 +99,20 @@ public sealed class ScriptRulesTests
     [InlineData("echo \"${name,,}\"", true)]
     [InlineData("local -n ref=$1", true)]
     [InlineData("cmd |& tee log", true)]
+    [InlineData("sed -i 's/a/b/' file", true)]
+    [InlineData("sed -i.bak 's/a/b/' file", false)]
     [InlineData("declare -a list=()", false)]
     [InlineData("echo \"${name:-default}\"", false)]
     [InlineData("# mapfile is not in bash 3.2", false)]
     public void A_line_needing_bash_4_or_later_is_found(string line, bool expected) =>
         Assert.Equal(expected, NewerBash(line).Count == 1);
 
-    // Each line that uses a feature bash 3.2 lacks: associative arrays and namerefs, mapfile, case expansions and |&.
+    // Each line that uses what bash 3.2 lacks, associative arrays and namerefs, mapfile, case expansions and |&, or GNU sed's bare -i.
     private static List<string> NewerBash(string text) =>
         [.. text.Split('\n')
             .Select(line => line.Trim())
             .Where(line => !line.StartsWith('#')
-                && Regex.IsMatch(line, @"\b(declare|local|typeset)\s+-[a-zA-Z]*[An]\b|\b(mapfile|readarray)\b|\$\{\w+(\^\^?|,,?)\}|\|&"))];
+                && Regex.IsMatch(line, @"\b(declare|local|typeset)\s+-[a-zA-Z]*[An]\b|\b(mapfile|readarray)\b|\$\{\w+(\^\^?|,,?)\}|\|&|\bsed\s+(-\w+\s+)*-i\s"))];
 
     // The programs a person or a job runs, as opposed to the data files and package manifests beside them.
     private static List<string> Scripts(IEnumerable<string> tracked) =>
