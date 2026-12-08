@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Installs the .deb or .rpm the way install instructions will: from the release's repository metadata, signed here with a
 # throwaway key and served as https://dl.keypaste.com from inside a throwaway container that install-desktop.yml starts
-# as root with that name pointed at itself. Then it checks what was installed and removes it.
+# as root with that name pointed at itself. Then it checks what was installed and removes it. With --public it installs
+# instead from the live repository at dl.keypaste.com, whose key must have the fingerprint given, for install.yml's record
+# of a published release.
 #
 # What it refuses:
 #   - metadata changed after signing that apt or dnf still accepts: the signature check must be real;
@@ -15,50 +17,107 @@
 #   - a removal that leaves any file the package installed.
 #
 # Usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version>
+#        exercise-linux-packages.sh --public <deb|rpm> <version> <key-fingerprint>
 set -euo pipefail
 
 die() { echo "::error::$*" >&2; exit 1; }
+usage() { die "usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version> | --public <deb|rpm> <version> <key-fingerprint>"; }
 
-[ $# -eq 5 ] || die "usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version>"
-kind="$1" package="$2" repository="$3" version="$4" binary_version="$5"
-[ -f "$package" ] && [ -f "$repository" ] || die "no package at $package or repository archive at $repository"
 [ "$(id -u)" = 0 ] || die "run as root inside a throwaway container"
-grep -q '^127\.0\.0\.1' <<<"$(getent hosts dl.keypaste.com)" || die "dl.keypaste.com must point at this container: start it with --add-host"
-
-# The tools that sign and serve, which keypaste does not need.
-case "$kind" in
-  deb)
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq
-    apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 ca-certificates >/dev/null ;;
-  rpm) dnf install -y -q gnupg2 openssl python3 ca-certificates >/dev/null ;;
-  *) die "no package kind $kind; use deb or rpm" ;;
-esac
-
-# The origin: the archive's metadata, the package in its version's folder, the public key, behind a certificate this
-# container trusts for dl.keypaste.com.
-root=/srv/dl
-mkdir -p "$root/v$version"
-tar -xzf "$repository" -C "$root" dists rpm
-cp "$package" "$root/v$version/"
-export GNUPGHOME=/tmp/gnupg
-mkdir -m 700 "$GNUPGHOME"
-gpg --batch --quiet --passphrase '' --quick-generate-key 'throwaway repository key' ed25519 sign 1d
-sign=(gpg --batch --yes --digest-algo SHA512)
-"${sign[@]}" --clearsign -o "$root/dists/stable/InRelease" "$root/dists/stable/Release"
-"${sign[@]}" --detach-sign --armor -o "$root/dists/stable/Release.gpg" "$root/dists/stable/Release"
-"${sign[@]}" --detach-sign --armor -o "$root/rpm/repodata/repomd.xml.asc" "$root/rpm/repodata/repomd.xml"
-gpg --batch --armor --export > "$root/keypaste.asc"
-gpg --batch --export > "$root/keypaste.gpg"
-
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=dl.keypaste.com \
-  -addext subjectAltName=DNS:dl.keypaste.com -keyout /tmp/origin.key -out /tmp/origin.crt 2>/dev/null
-if [ "$kind" = deb ]; then
-  cp /tmp/origin.crt /usr/local/share/ca-certificates/dl.keypaste.com.crt && update-ca-certificates >/dev/null
+if [ "${1:-}" = --public ]; then
+  [ $# -eq 4 ] || usage
+  public=true kind="$2" version="$3" binary_version="$3" fingerprint="$4"
 else
-  cp /tmp/origin.crt /etc/pki/ca-trust/source/anchors/dl.keypaste.com.crt && update-ca-trust
+  [ $# -eq 5 ] || usage
+  public=false kind="$1" package="$2" repository="$3" version="$4" binary_version="$5"
+  [ -f "$package" ] && [ -f "$repository" ] || die "no package at $package or repository archive at $repository"
+  grep -q '^127\.0\.0\.1' <<<"$(getent hosts dl.keypaste.com)" || die "dl.keypaste.com must point at this container: start it with --add-host"
 fi
-python3 - "$root" <<'SERVE' > /tmp/origin.log 2>&1 &
+
+# The source as the install page will write it.
+add_source() {
+  case "$kind" in
+    deb)
+      cat > /etc/apt/sources.list.d/keypaste.sources <<'SOURCE'
+Types: deb
+URIs: https://dl.keypaste.com
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/keypaste.gpg
+SOURCE
+      ;;
+    rpm)
+      cat > /etc/yum.repos.d/keypaste.repo <<'REPO'
+[keypaste]
+name=keypaste
+baseurl=https://dl.keypaste.com/rpm
+gpgcheck=0
+repo_gpgcheck=1
+gpgkey=https://dl.keypaste.com/keypaste.asc
+REPO
+      ;;
+  esac
+}
+
+if [ "$public" = true ]; then
+  case "$kind" in
+    deb)
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends gpg curl ca-certificates >/dev/null
+      curl -fsS --proto '=https' https://dl.keypaste.com/keypaste.gpg -o /usr/share/keyrings/keypaste.gpg
+      key=/usr/share/keyrings/keypaste.gpg ;;
+    rpm)
+      dnf install -y -q gnupg2 curl ca-certificates >/dev/null
+      curl -fsS --proto '=https' https://dl.keypaste.com/keypaste.asc -o /tmp/keypaste.asc
+      key=/tmp/keypaste.asc ;;
+    *) die "no package kind $kind; use deb or rpm" ;;
+  esac
+  served="$(gpg --batch --with-colons --show-keys "$key" | awk -F: '$1 == "fpr" {print $10; exit}')"
+  [ "$served" = "$fingerprint" ] || die "dl.keypaste.com serves the key $served, not $fingerprint"
+  add_source
+  case "$kind" in
+    deb) apt-get update -qq; apt-get install -y -qq --no-install-recommends keypaste; installed_by=apt; files="$(dpkg -L keypaste | sort)" ;;
+    rpm) dnf install -y -q keypaste; installed_by=dnf; files="$(rpm -ql keypaste | sort)" ;;
+  esac
+  package="keypaste $version from https://dl.keypaste.com"
+fi
+
+if [ "$public" = false ]; then
+  # The tools that sign and serve, which keypaste does not need.
+  case "$kind" in
+    deb)
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 ca-certificates >/dev/null ;;
+    rpm) dnf install -y -q gnupg2 openssl python3 ca-certificates >/dev/null ;;
+    *) die "no package kind $kind; use deb or rpm" ;;
+  esac
+
+  # The origin: the archive's metadata, the package in its version's folder, the public key, behind a certificate this
+  # container trusts for dl.keypaste.com.
+  root=/srv/dl
+  mkdir -p "$root/v$version"
+  tar -xzf "$repository" -C "$root" dists rpm
+  cp "$package" "$root/v$version/"
+  export GNUPGHOME=/tmp/gnupg
+  mkdir -m 700 "$GNUPGHOME"
+  gpg --batch --quiet --passphrase '' --quick-generate-key 'throwaway repository key' ed25519 sign 1d
+  sign=(gpg --batch --yes --digest-algo SHA512)
+  "${sign[@]}" --clearsign -o "$root/dists/stable/InRelease" "$root/dists/stable/Release"
+  "${sign[@]}" --detach-sign --armor -o "$root/dists/stable/Release.gpg" "$root/dists/stable/Release"
+  "${sign[@]}" --detach-sign --armor -o "$root/rpm/repodata/repomd.xml.asc" "$root/rpm/repodata/repomd.xml"
+  gpg --batch --armor --export > "$root/keypaste.asc"
+  gpg --batch --export > "$root/keypaste.gpg"
+
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=dl.keypaste.com \
+    -addext subjectAltName=DNS:dl.keypaste.com -keyout /tmp/origin.key -out /tmp/origin.crt 2>/dev/null
+  if [ "$kind" = deb ]; then
+    cp /tmp/origin.crt /usr/local/share/ca-certificates/dl.keypaste.com.crt && update-ca-certificates >/dev/null
+  else
+    cp /tmp/origin.crt /etc/pki/ca-trust/source/anchors/dl.keypaste.com.crt && update-ca-trust
+  fi
+  python3 - "$root" <<'SERVE' > /tmp/origin.log 2>&1 &
 import functools, http.server, ssl, sys
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=sys.argv[1])
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 443), handler)
@@ -67,58 +126,46 @@ context.load_cert_chain("/tmp/origin.crt", "/tmp/origin.key")
 server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 SERVE
-for _ in $(seq 1 50); do
-  if (echo > /dev/tcp/127.0.0.1/443) 2>/dev/null; then break; fi
-  sleep 0.1
-done
+  for _ in $(seq 1 50); do
+    if (echo > /dev/tcp/127.0.0.1/443) 2>/dev/null; then break; fi
+    sleep 0.1
+  done
 
-# The source as the install page will write it; then metadata changed after signing must be refused before it is accepted.
-tamper() { cp "$1" "$1.signed"; printf '\n' >> "$1"; }
-untamper() { mv "$1.signed" "$1"; }
-case "$kind" in
-  deb)
-    curl_key() { python3 -c 'import sys, urllib.request; sys.stdout.buffer.write(urllib.request.urlopen(sys.argv[1]).read())' "$1"; }
-    curl_key https://dl.keypaste.com/keypaste.gpg > /usr/share/keyrings/keypaste.gpg
-    cat > /etc/apt/sources.list.d/keypaste.sources <<'SOURCE'
-Types: deb
-URIs: https://dl.keypaste.com
-Suites: stable
-Components: main
-Signed-By: /usr/share/keyrings/keypaste.gpg
-SOURCE
-    tamper "$root/dists/stable/main/binary-amd64/Packages"
-    tamper "$root/dists/stable/InRelease"
-    tamper "$root/dists/stable/Release"
-    apt-get update -qq >/tmp/tampered.log 2>&1 || true
-    if grep -q 'Candidate: [0-9]' <<<"$(apt-cache policy keypaste 2>/dev/null)"; then
-      cat /tmp/tampered.log >&2; die "apt accepted a repository whose signed files were changed"
-    fi
-    untamper "$root/dists/stable/Release"; untamper "$root/dists/stable/InRelease"; untamper "$root/dists/stable/main/binary-amd64/Packages"
-    rm -rf /var/lib/apt/lists/dl.keypaste.com_*
-    apt-get update -qq
-    apt-get install -y -qq --no-install-recommends keypaste
-    installed_by=apt
-    files="$(dpkg -L keypaste | sort)" ;;
-  rpm)
-    cat > /etc/yum.repos.d/keypaste.repo <<'REPO'
-[keypaste]
-name=keypaste
-baseurl=https://dl.keypaste.com/rpm
-gpgcheck=0
-repo_gpgcheck=1
-gpgkey=https://dl.keypaste.com/keypaste.asc
-REPO
-    tamper "$root/rpm/repodata/repomd.xml"
-    if dnf makecache -y -q --repo keypaste >/tmp/tampered.log 2>&1; then
-      cat /tmp/tampered.log >&2; die "dnf accepted a repomd.xml changed after signing"
-    fi
-    untamper "$root/rpm/repodata/repomd.xml"
-    dnf clean all -q >/dev/null
-    dnf install -y -q keypaste
-    installed_by=dnf
-    files="$(rpm -ql keypaste | sort)" ;;
-esac
-grep -q "GET /v$version/$(basename "$package")" /tmp/origin.log || die "the package was not fetched from v$version/ at the origin"
+  # The source as the install page will write it; then metadata changed after signing must be refused before it is accepted.
+  tamper() { cp "$1" "$1.signed"; printf '\n' >> "$1"; }
+  untamper() { mv "$1.signed" "$1"; }
+  case "$kind" in
+    deb)
+      curl_key() { python3 -c 'import sys, urllib.request; sys.stdout.buffer.write(urllib.request.urlopen(sys.argv[1]).read())' "$1"; }
+      curl_key https://dl.keypaste.com/keypaste.gpg > /usr/share/keyrings/keypaste.gpg
+      add_source
+      tamper "$root/dists/stable/main/binary-amd64/Packages"
+      tamper "$root/dists/stable/InRelease"
+      tamper "$root/dists/stable/Release"
+      apt-get update -qq >/tmp/tampered.log 2>&1 || true
+      if grep -q 'Candidate: [0-9]' <<<"$(apt-cache policy keypaste 2>/dev/null)"; then
+        cat /tmp/tampered.log >&2; die "apt accepted a repository whose signed files were changed"
+      fi
+      untamper "$root/dists/stable/Release"; untamper "$root/dists/stable/InRelease"; untamper "$root/dists/stable/main/binary-amd64/Packages"
+      rm -rf /var/lib/apt/lists/dl.keypaste.com_*
+      apt-get update -qq
+      apt-get install -y -qq --no-install-recommends keypaste
+      installed_by=apt
+      files="$(dpkg -L keypaste | sort)" ;;
+    rpm)
+      add_source
+      tamper "$root/rpm/repodata/repomd.xml"
+      if dnf makecache -y -q --repo keypaste >/tmp/tampered.log 2>&1; then
+        cat /tmp/tampered.log >&2; die "dnf accepted a repomd.xml changed after signing"
+      fi
+      untamper "$root/rpm/repodata/repomd.xml"
+      dnf clean all -q >/dev/null
+      dnf install -y -q keypaste
+      installed_by=dnf
+      files="$(rpm -ql keypaste | sort)" ;;
+  esac
+  grep -q "GET /v$version/$(basename "$package")" /tmp/origin.log || die "the package was not fetched from v$version/ at the origin"
+fi
 
 reported="$(keypaste --version | tr -d '[:space:]')"
 [ "$reported" = "$binary_version" ] || die "keypaste reports $reported, expected $binary_version"
@@ -150,4 +197,8 @@ done <<<"$files"
 [ "$left" -eq 0 ] || die "removing the $kind left files it installed"
 
 system="$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
-echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed."
+if [ "$public" = true ]; then
+  echo "$package on $system: installed by $installed_by through the live signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed."
+else
+  echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed."
+fi
