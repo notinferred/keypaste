@@ -469,6 +469,13 @@ public sealed class McpServerLocatorTests : IDisposable
                 Stale = Stale,
             };
 
+        public CliLinkResult Unlink()
+        {
+            Log.Add("unlink");
+            _state = CliLinkState.Absent;
+            return new CliLinkResult(CliLinkOutcome.Removed);
+        }
+
         public CliLinkResult Link()
         {
             Log.Add("link");

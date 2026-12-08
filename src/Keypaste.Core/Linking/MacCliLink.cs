@@ -4,6 +4,19 @@ using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Linking;
 
+/// <summary>What the program run as root does to <see cref="MacCliLink.DefaultLinkPath"/>.</summary>
+internal enum MacLinkChange
+{
+    /// <summary>Links this copy where nothing, or another copy's link, is.</summary>
+    Link,
+
+    /// <summary>Moves what is there to the backup path, then links this copy.</summary>
+    Replace,
+
+    /// <summary>Removes a link to any app bundle's <c>keypaste</c>, and nothing else, then puts the backup back where nothing else is.</summary>
+    Remove,
+}
+
 /// <summary>Links the CLI on macOS as <c>/usr/local/bin/keypaste</c>, a symbolic link to the bundle's own <c>keypaste</c>.</summary>
 /// <remarks>
 /// <para>
@@ -24,21 +37,31 @@ public sealed class MacCliLink : ICliLink
     /// <summary>The program <c>osascript</c> runs as root, given the directory, the target, the link, the backup and the mode.</summary>
     internal const string Program = """
         dir=$1 target=$2 link=$3 backup=$4 mode=$5
+        if [ "$mode" = remove ]; then
+          if [ -e "$link" ] || [ -L "$link" ]; then
+            case "$(/usr/bin/readlink "$link")" in *.app/Contents/MacOS/keypaste) /bin/rm -f "$link" || exit 1 ;; *) exit 4 ;; esac
+          fi
+          if { [ -e "$backup" ] || [ -L "$backup" ]; } && [ ! -e "$link" ] && [ ! -L "$link" ]; then exec /bin/mv -n "$backup" "$link"; fi
+          exit 0
+        fi
         /bin/mkdir -p "$dir" || exit 1
         if [ "$mode" = replace ]; then
           if [ -e "$backup" ] || [ -L "$backup" ]; then exit 3; fi
           if [ -e "$link" ] || [ -L "$link" ]; then /bin/mv "$link" "$backup" || exit 1; fi
         elif [ -e "$link" ] || [ -L "$link" ]; then
-          case "$(/usr/bin/readlink "$link")" in */Contents/MacOS/keypaste) ;; *) exit 4 ;; esac
+          case "$(/usr/bin/readlink "$link")" in *.app/Contents/MacOS/keypaste) ;; *) exit 4 ;; esac
         fi
         exec /bin/ln -sfn "$target" "$link"
         """;
 
-    /// <summary>The words the administrator dialog shows.</summary>
+    /// <summary>The words the administrator dialog shows when linking.</summary>
     internal const string Prompt = "keypaste is linking its command into /usr/local/bin so a terminal can run it.";
 
+    /// <summary>The words the administrator dialog shows when removing.</summary>
+    internal const string RemovalPrompt = "keypaste is removing its command from /usr/local/bin.";
+
     private const string _osascript = "/usr/bin/osascript";
-    private const string _bundled = "/Contents/MacOS/keypaste";
+    private const string _bundled = ".app/Contents/MacOS/keypaste";
     private const string _translocated = "/AppTranslocation/";
     private const string _homebrew = "/opt/homebrew/bin/keypaste";
     private const string _errorMarker = "execution error: ";
@@ -47,8 +70,6 @@ public sealed class MacCliLink : ICliLink
         "do shell script \"/bin/sh -c \" & quoted form of (item 1 of argv) & \" keypaste-link \" & quoted form of (item 2 of argv)"
         + " & \" \" & quoted form of (item 3 of argv) & \" \" & quoted form of (item 4 of argv)"
         + " & \" \" & quoted form of (item 5 of argv) & \" \" & quoted form of (item 6 of argv)";
-
-    private const string _elevated = " with prompt \"" + Prompt + "\" with administrator privileges";
 
     private const int _userCancelled = -128;
     private const int _backupTaken = 3;
@@ -124,7 +145,7 @@ public sealed class MacCliLink : ICliLink
         {
             CliLinkState.Foreign => Refused(CliLinkRefusal.NotKeypaste),
             CliLinkState.ThisCopy => new CliLinkResult(CliLinkOutcome.Linked),
-            _ => Ask(replace: false),
+            _ => Ask(MacLinkChange.Link),
         };
     }
 
@@ -141,7 +162,31 @@ public sealed class MacCliLink : ICliLink
             return Link();
         }
 
-        return CliLinks.Occupied(BackupPath) ? Refused(CliLinkRefusal.BackupExists) : Ask(replace: true);
+        return CliLinks.Occupied(BackupPath) ? Refused(CliLinkRefusal.BackupExists) : Ask(MacLinkChange.Replace);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>The program checks again as root that the link names an app bundle's <c>keypaste</c> before it removes it.</remarks>
+    public CliLinkResult Unlink()
+    {
+        var state = Inspect().State;
+
+        if (state == CliLinkState.Absent)
+        {
+            return new CliLinkResult(CliLinkOutcome.Removed);
+        }
+
+        if (state == CliLinkState.Foreign)
+        {
+            return Refused(CliLinkRefusal.NotKeypaste);
+        }
+
+        var backedUp = CliLinks.Occupied(BackupPath);
+        var result = Ask(MacLinkChange.Remove);
+
+        return result.Outcome == CliLinkOutcome.Removed && backedUp && !CliLinks.Occupied(BackupPath)
+            ? result with { Restored = true }
+            : result;
     }
 
     /// <inheritdoc/>
@@ -164,26 +209,33 @@ public sealed class MacCliLink : ICliLink
     /// <summary>What <c>osascript</c> is given: a fixed script, <see cref="Program"/>, then each path as an argument.</summary>
     /// <param name="target">The bundle's <c>keypaste</c>.</param>
     /// <param name="linkPath">Where the link goes.</param>
-    /// <param name="replace">Whether to move what is there to the backup first.</param>
+    /// <param name="change">What the program does to the link.</param>
     /// <param name="administrator">Whether to run as root behind the dialog; only tests pass <see langword="false"/>.</param>
     /// <returns>The arguments.</returns>
-    internal static IReadOnlyList<string> Arguments(string target, string linkPath, bool replace, bool administrator) =>
+    internal static IReadOnlyList<string> Arguments(string target, string linkPath, MacLinkChange change, bool administrator) =>
     [
         "-e", "on run argv",
-        "-e", administrator ? _shellScript + _elevated : _shellScript,
+        "-e", administrator ? _shellScript + Elevated(change == MacLinkChange.Remove ? RemovalPrompt : Prompt) : _shellScript,
         "-e", "end run",
         Program,
         Path.GetDirectoryName(linkPath)!,
         target,
         linkPath,
         linkPath + CliLinks.BackupSuffix,
-        replace ? "replace" : "link",
+        change switch
+        {
+            MacLinkChange.Replace => "replace",
+            MacLinkChange.Remove => "remove",
+            _ => "link",
+        },
     ];
 
     // A link into a mounted disk image or a translocated copy dangles once it is ejected or quits.
     private bool RunsFromTemporaryLocation => McpServerLocator.IsTransient(_target, McpClientPlatform.MacOS);
 
     private static CliLinkResult Refused(CliLinkRefusal refusal) => new(CliLinkOutcome.Refused, refusal);
+
+    private static string Elevated(string prompt) => " with prompt \"" + prompt + "\" with administrator privileges";
 
     // osascript reports a script's error as "<range>: execution error: <message> (<number>)", the number being the program's exit status.
     private static (int? Number, string Message) ScriptError(string standardError)
@@ -238,15 +290,19 @@ public sealed class MacCliLink : ICliLink
         return (linkTarget.EndsWith(_bundled, StringComparison.Ordinal) ? CliLinkState.OtherCopy : CliLinkState.Foreign, linkTarget);
     }
 
-    private CliLinkResult Ask(bool replace)
+    private CliLinkResult Ask(MacLinkChange change)
     {
-        var result = _runner.Run(_osascript, Arguments(_target, LinkPath, replace, _administrator), stdin: null, _noPreamble, _answerWindow);
+        var result = _runner.Run(_osascript, Arguments(_target, LinkPath, change, _administrator), stdin: null, _noPreamble, _answerWindow);
 
         if (result.Succeeded)
         {
-            return Inspect().State == CliLinkState.ThisCopy
-                ? new CliLinkResult(replace ? CliLinkOutcome.Replaced : CliLinkOutcome.Linked)
-                : new CliLinkResult(CliLinkOutcome.Failed, Reason: "the link was not made");
+            return (change, Inspect().State) switch
+            {
+                (MacLinkChange.Remove, CliLinkState.Absent or CliLinkState.Foreign) => new CliLinkResult(CliLinkOutcome.Removed),
+                (MacLinkChange.Remove, _) => new CliLinkResult(CliLinkOutcome.Failed, Reason: "the link was not removed"),
+                (_, CliLinkState.ThisCopy) => new CliLinkResult(change == MacLinkChange.Replace ? CliLinkOutcome.Replaced : CliLinkOutcome.Linked),
+                _ => new CliLinkResult(CliLinkOutcome.Failed, Reason: "the link was not made"),
+            };
         }
 
         if (!result.ToolFound)

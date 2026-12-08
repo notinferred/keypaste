@@ -8,6 +8,8 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Linking;
+using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Updates;
 
@@ -81,6 +83,15 @@ internal sealed class CliContext
     /// <summary>The key under <c>HKCU</c> under which <c>browser</c> reads and writes the browsers' keys on Windows, which a test moves to its own.</summary>
     internal string HostRegistryRoot { get; init; } = HostPlaces.DefaultRegistryRoot;
 
+    /// <summary>The link a terminal finds <c>keypaste</c> through, or null where keypaste writes none; none unless the real program's context names it.</summary>
+    internal Func<ICliLink?> TerminalLink { get; init; } = () => null;
+
+    /// <summary>The entry that starts the app at login, or null where there is no per-user mechanism; none unless the real program's context names it.</summary>
+    internal Func<ILoginItem?> LoginItem { get; init; } = () => null;
+
+    /// <summary>The handler for <c>keypaste:</c> links on Linux, or null elsewhere; none unless the real program's context names it.</summary>
+    internal Func<XdgLinkHandler?> LinkHandler { get; init; } = () => null;
+
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; init; } = ExportImport.Readers;
 
@@ -143,6 +154,9 @@ internal sealed class CliContext
             StdoutIsTerminal = !Console.IsOutputRedirected,
             StderrIsTerminal = !Console.IsErrorRedirected,
             AppImage = McpAppImage.ForThisProcess,
+            TerminalLink = CliLinks.ForThisProcess,
+            LoginItem = LoginItems.ForThisProcess,
+            LinkHandler = XdgLinkHandler.ForThisProcess,
             KeyDerivation = KeyDerivationPolicy.Production,
         };
     }

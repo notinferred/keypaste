@@ -344,6 +344,7 @@ public sealed class CliAppTests
             "  -h, --help        help for any command",
             "",
             "  version prints the version, and update says how to update this copy.",
+            "  uninstall removes what keypaste added to this computer.",
             "",
             "EXIT CODES",
             "  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered",

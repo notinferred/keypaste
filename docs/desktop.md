@@ -348,31 +348,50 @@ Every command is also in the menus.
 
 ## Removing keypaste
 
-First run `keypaste setup --remove`, or Disconnect each tool in Agents, so no AI tool keeps starting keypaste. Then switch off Open at login and quit the app.
+Help › Uninstall keypaste…, which also works from the unlock screen with every vault locked, lists what keypaste added to this computer and removes it once you agree: keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, and on Linux the handler for `keypaste:` links. It removes only what keypaste wrote: a login entry or link handler you wrote yourself at keypaste's place is listed as left alone. Where Settings once moved another `keypaste` aside to link its own, it puts that one back. It says what it couldn't remove or check, and then quits. Browser fill is removed rather than turned off, so installing keypaste again sets it up again. From a terminal, quit the app first and run `keypaste uninstall`, which lists and removes the same things and asks once, or not at all with `--yes`; it exits 2 when anything is left or couldn't be checked.
 
-On macOS, delete the app and the LaunchAgent, and the link at `/usr/local/bin/keypaste` only while it names an app bundle's `keypaste`, so one you put there yourself stays:
+Then delete the app. On macOS, drag `keypaste.app` out of Applications. On Windows, uninstall keypaste from Settings › Apps, which also removes its Start menu shortcut, its PATH entry, Open at login's value while it starts this copy, and browser fill's keys that name keypaste's own files; the desktop ZIP has no uninstaller, so delete its folder. On Linux, delete the AppImage or the archive's folder.
+
+None of this touches your vault, `<vault>.backups` or `~/.keypaste`. An AI tool's configuration file that keypaste edited keeps its original as `<name>.keypaste-backup`. Delete `~/.keypaste` (`rm -rf ~/.keypaste`, or `Remove-Item -Recurse "$HOME\.keypaste"`) only when you want keypaste to forget this computer's settings and log.
+
+### When the app is already gone
+
+Without the app, remove each part by hand. First take keypaste out of each AI tool: in its own settings, or with `keypaste setup --remove` if you kept the command. Each step below removes a file only while it holds what keypaste writes, so one of your own at the same place stays.
+
+On macOS, delete the LaunchAgent, the link at `/usr/local/bin/keypaste` only while it names an app bundle's `keypaste`, putting back what Settings moved aside, and keypaste's file in each browser's `NativeMessagingHosts` folder:
 
 ```sh
-rm -rf /Applications/keypaste.app
-rm -f ~/Library/LaunchAgents/com.keypaste.app.plist
+agent=~/Library/LaunchAgents/com.keypaste.app.plist
+grep -q '<string>com.keypaste.app</string>' "$agent" && grep -q '<string>--background</string>' "$agent" && rm "$agent"
 case "$(readlink /usr/local/bin/keypaste)" in *.app/Contents/MacOS/keypaste) sudo rm /usr/local/bin/keypaste ;; esac
+[ -e /usr/local/bin/keypaste.keypaste-backup ] && [ ! -e /usr/local/bin/keypaste ] && sudo mv -n /usr/local/bin/keypaste.keypaste-backup /usr/local/bin/keypaste
+for f in ~/Library/Application\ Support/*/NativeMessagingHosts/com.keypaste.browser.json ~/Library/Application\ Support/*/*/NativeMessagingHosts/com.keypaste.browser.json; do grep -q 's browser fill"' "$f" 2>/dev/null && rm "$f"; done
 ```
 
-On Windows, uninstall keypaste from Settings › Apps, which also removes its Start menu shortcut, its PATH entry and Open at login's value. The desktop ZIP has no uninstaller: delete its folder, and Open at login's value with
+On Windows, after deleting the desktop ZIP's folder, delete Open at login's value while it is keypaste's, each browser's key while it names keypaste's own manifest, and the folder of those manifests:
 
 ```powershell
-Remove-ItemProperty -Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name keypaste
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if ((Get-ItemProperty $run -Name keypaste -ErrorAction SilentlyContinue).keypaste -like '"*" --background') { Remove-ItemProperty $run -Name keypaste }
+$manifests = "$env:LOCALAPPDATA\keypaste\NativeMessagingHosts"
+'Google\Chrome', 'Chromium', 'Microsoft\Edge', 'Mozilla' | ForEach-Object {
+  $key = Get-Item "HKCU:\Software\$_\NativeMessagingHosts\com.keypaste.browser" -ErrorAction SilentlyContinue
+  if ($key -and $key.GetValue('') -like "$manifests\*") { Remove-Item $key.PSPath }
+}
+Remove-Item -Recurse $manifests -ErrorAction SilentlyContinue
 ```
 
-On Linux, delete the AppImage or the archive's folder, the autostart entry, and `~/.local/bin/keypaste` only while it is the script Settings wrote:
+On Linux, delete the autostart entry, `~/.local/bin/keypaste` only while it is the script Settings wrote, putting back what Settings moved aside, the handler for `keypaste:` links and its default, and keypaste's file in each browser's `NativeMessagingHosts` folder:
 
 ```sh
-rm /path/to/keypaste-app-*.AppImage
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/keypaste.desktop"
+config="${XDG_CONFIG_HOME:-$HOME/.config}" data="${XDG_DATA_HOME:-$HOME/.local/share}"
+grep -q 'Comment=Starts keypaste locked in the tray' "$config/autostart/keypaste.desktop" && rm "$config/autostart/keypaste.desktop"
 grep -q 'wrote this; a newer keypaste re-points it' ~/.local/bin/keypaste && rm ~/.local/bin/keypaste
+[ -e ~/.local/bin/keypaste.keypaste-backup ] && [ ! -e ~/.local/bin/keypaste ] && mv -n ~/.local/bin/keypaste.keypaste-backup ~/.local/bin/keypaste
+grep -q 'Comment=Opens keypaste share links and sign-in links' "$data/applications/com.keypaste.app.links.desktop" && rm "$data/applications/com.keypaste.app.links.desktop"
+sed -i '/^x-scheme-handler\/keypaste=com\.keypaste\.app\.links\.desktop;*$/d' "$config/mimeapps.list"
+for f in ~/.mozilla/native-messaging-hosts/com.keypaste.browser.json "$config"/*/NativeMessagingHosts/com.keypaste.browser.json "$config"/*/*/NativeMessagingHosts/com.keypaste.browser.json; do grep -q 's browser fill"' "$f" 2>/dev/null && rm "$f"; done
 ```
-
-An AI tool's configuration file that setup or Connect edited keeps its original as `<name>.keypaste-backup`. None of this touches your vault, `<vault>.backups` or `~/.keypaste`. Delete `~/.keypaste` (`rm -rf ~/.keypaste`, or `Remove-Item -Recurse "$HOME\.keypaste"`) only when you want keypaste to forget this computer's settings and log.
 
 ## Build it from source
 

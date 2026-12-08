@@ -1,0 +1,244 @@
+using Keypaste.Core.Browser;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Linking;
+using Keypaste.Core.Login;
+using Keypaste.Core.Processes;
+
+namespace Keypaste.Core.Removal;
+
+/// <summary>What removing keypaste from this computer takes out.</summary>
+public enum RemovalKind
+{
+    /// <summary>keypaste's entry in an AI tool's configuration.</summary>
+    AiTool,
+
+    /// <summary>keypaste's manifest where a browser looks for the program its extension starts.</summary>
+    Browser,
+
+    /// <summary>The link a terminal finds <c>keypaste</c> through.</summary>
+    TerminalLink,
+
+    /// <summary>The entry that starts the app at login.</summary>
+    OpenAtLogin,
+
+    /// <summary>On Linux, the entry and default that hand <c>keypaste:</c> links to the app.</summary>
+    LinkHandler,
+}
+
+/// <summary>One thing keypaste added to this computer.</summary>
+/// <param name="Kind">What it is.</param>
+/// <param name="Name">How the person knows it: the AI tool's name, the browsers that share one manifest, the link's path, Open at login, or <c>keypaste:</c> links.</param>
+public sealed record RemovalStep(RemovalKind Kind, string Name)
+{
+    /// <summary>Gets where a replacement kept what was at the terminal link's path, which its removal puts back; otherwise null.</summary>
+    public string? Restores { get; init; }
+
+    internal McpSetupPlan? ToolPlan { get; init; }
+
+    internal HostBrowser? Browser { get; init; }
+}
+
+/// <summary>Something a removal leaves as it is, and why.</summary>
+/// <param name="Name">How the person knows it, as <see cref="RemovalStep.Name"/>.</param>
+/// <param name="Reason">Why keypaste leaves it.</param>
+public sealed record RemovalNote(string Name, string Reason);
+
+/// <summary>What a removal would take out, read when asked.</summary>
+/// <param name="Steps">What it removes, AI tools first, then browsers, the terminal link, Open at login and <c>keypaste:</c> links.</param>
+/// <param name="Unchecked">What keypaste could not read, so it cannot tell whether keypaste is there, and leaves.</param>
+/// <param name="LeftAlone">What sits where keypaste writes but is not what keypaste wrote, such as the person's own login entry, and stays.</param>
+public sealed record RemovalPlan(IReadOnlyList<RemovalStep> Steps, IReadOnlyList<RemovalNote> Unchecked, IReadOnlyList<RemovalNote> LeftAlone)
+{
+    /// <summary>Gets whether there is nothing to remove.</summary>
+    public bool IsEmpty => Steps.Count == 0;
+}
+
+/// <summary>What removing one step did.</summary>
+/// <param name="Step">The step.</param>
+/// <param name="Reason">Why it is still there, for the person; null when it is gone.</param>
+public sealed record RemovalResult(RemovalStep Step, string? Reason)
+{
+    /// <summary>Gets whether it is gone.</summary>
+    public bool Removed => Reason is null;
+
+    /// <summary>Gets whether the terminal link's removal put back what was at its path before keypaste.</summary>
+    public bool Restored { get; init; }
+}
+
+/// <summary>
+/// Removes what keypaste added to this computer outside its own folder: its entry in each AI tool, its manifest in each
+/// browser, the terminal link it wrote, Open at login, and on Linux the handler for <c>keypaste:</c> links. Vaults, their backups and <c>~/.keypaste</c> are never touched.
+/// </summary>
+/// <remarks>
+/// Each part is removed by the code that adds it, so a removal touches exactly what keypaste would: a tool's own command or
+/// keypaste's entry in its file, keypaste's manifest and never another program's, a link only while keypaste wrote it, and a
+/// login entry only while it is exactly what keypaste writes.
+/// </remarks>
+public sealed class ComputerRemoval
+{
+    private const string _openAtLogin = "Open at login";
+    private const string _links = "keypaste: links";
+
+    private readonly McpClientMachine _machine;
+    private readonly IProcessRunner _runner;
+
+    /// <summary>Initializes a removal from one user's computer.</summary>
+    /// <param name="machine">Where the AI tools and their files are.</param>
+    /// <param name="runner">Runs each AI tool's own command.</param>
+    public ComputerRemoval(McpClientMachine machine, IProcessRunner runner)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(runner);
+
+        _machine = machine;
+        _runner = runner;
+    }
+
+    /// <summary>Gets the browsers' manifests; null where there are none, or where <see cref="BrowsersUnreadable"/> says why they could not be read.</summary>
+    public BrowserHosts? Browsers { get; init; }
+
+    /// <summary>Gets why the browsers' manifests could not be read, which leaves browser fill unchecked; null when they could.</summary>
+    public string? BrowsersUnreadable { get; init; }
+
+    /// <summary>Gets the terminal link, or null where keypaste writes none.</summary>
+    public ICliLink? TerminalLink { get; init; }
+
+    /// <summary>Gets the login entry, or null where there is no per-user mechanism.</summary>
+    public ILoginItem? Login { get; init; }
+
+    /// <summary>Gets the handler for <c>keypaste:</c> links, or null where keypaste writes none.</summary>
+    public XdgLinkHandler? LinkHandler { get; init; }
+
+    /// <summary>Finds what keypaste added, starting each AI tool's own command to ask whether it holds keypaste.</summary>
+    /// <returns>What a removal would take out, and the tools it could not read.</returns>
+    public RemovalPlan Plan()
+    {
+        var steps = new List<RemovalStep>();
+        var unread = new List<RemovalNote>();
+        var leftAlone = new List<RemovalNote>();
+
+        foreach (var client in McpClientCatalog.For(_machine.Platform))
+        {
+            var detection = McpClientSetup.Detect(client, _machine, _runner);
+
+            if (!detection.Found)
+            {
+                continue;
+            }
+
+            if (detection.Problem is { } problem)
+            {
+                unread.Add(new RemovalNote(client.DisplayName, problem));
+                continue;
+            }
+
+            var reading = McpClientConfig.Read(client, _machine);
+
+            // A tool keypaste cannot read is left, since its own removal command refuses an entry that is not there.
+            if (reading.Presence == McpEntryPresence.Unknown)
+            {
+                unread.Add(new RemovalNote(client.DisplayName, reading.Reason ?? $"keypaste could not read {client.DisplayName}'s configuration"));
+            }
+            else if (reading.Presence == McpEntryPresence.Present)
+            {
+                steps.Add(new RemovalStep(RemovalKind.AiTool, client.DisplayName) { ToolPlan = McpClientSetup.Remove(client, detection, reading) });
+            }
+        }
+
+        // Browsers that read one manifest are one step, named together.
+        var named = new HashSet<HostBrowser>();
+
+        if (BrowsersUnreadable is { } unreadable)
+        {
+            unread.Add(new RemovalNote("browser fill", unreadable));
+        }
+
+        foreach (var status in Browsers?.Read() ?? [])
+        {
+            if (!named.Contains(status.Browser) && Browsers!.HoldsKeypastes(status.Browser))
+            {
+                named.Add(status.Browser);
+                named.UnionWith(status.SharesWith);
+                steps.Add(new RemovalStep(RemovalKind.Browser, string.Join(" and ", [status.Browser, .. status.SharesWith])) { Browser = status.Browser });
+            }
+        }
+
+        if (TerminalLink?.Read() is { State: CliLinkState.ThisCopy or CliLinkState.OtherCopy } link)
+        {
+            steps.Add(new RemovalStep(RemovalKind.TerminalLink, link.LinkPath) { Restores = link.BackupExists ? link.BackupPath : null });
+        }
+
+        Look(Login?.Entry, RemovalKind.OpenAtLogin, _openAtLogin, Login?.Place);
+        Look(LinkHandler?.Entry, RemovalKind.LinkHandler, _links, LinkHandler?.EntryPath);
+
+        void Look(LoginEntry? entry, RemovalKind kind, string name, string? place)
+        {
+            if (entry == LoginEntry.Keypaste)
+            {
+                steps.Add(new RemovalStep(kind, name));
+            }
+            else if (entry == LoginEntry.NotKeypaste)
+            {
+                leftAlone.Add(new RemovalNote(name, $"{place} is not an entry keypaste wrote"));
+            }
+        }
+
+        return new RemovalPlan(steps, unread, leftAlone);
+    }
+
+    /// <summary>Removes each step of <paramref name="plan"/>, going on past one that fails.</summary>
+    /// <param name="plan">What <see cref="Plan"/> found and the person agreed to remove.</param>
+    /// <returns>What happened to each step, in the plan's order. On macOS the terminal link waits for the person to answer the system's dialog.</returns>
+    public IReadOnlyList<RemovalResult> Remove(RemovalPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        return [.. plan.Steps.Select(Removing)];
+    }
+
+    private static string? ToolOutcome(RemovalStep step, McpSetupResult result) => result.Status switch
+    {
+        McpSetupStatus.Done or McpSetupStatus.NotConnected => null,
+        McpSetupStatus.NotInstalled => $"{step.Name} could not be started",
+        _ => result.Said is { } said ? $"{step.Name} refused: {said}" : $"{step.Name} refused",
+    };
+
+    private static string? BrowserOutcome(HostChange change) => change.Outcome switch
+    {
+        HostOutcome.Off or HostOutcome.Unchanged => null,
+        HostOutcome.LeftOther => "another program now answers it, so keypaste left it",
+        _ => change.Reason ?? "it could not be removed",
+    };
+
+    private static RemovalResult LinkOutcome(RemovalStep step, CliLinkResult result) => new(step, result switch
+    {
+        { Outcome: CliLinkOutcome.Removed } => null,
+        { Outcome: CliLinkOutcome.Cancelled } => "the administrator dialog was cancelled",
+        { Refusal: CliLinkRefusal.NotKeypaste } => "it is no longer keypaste's link, so keypaste left it",
+        _ => result.Reason ?? "it could not be removed",
+    })
+    {
+        Restored = result.Restored,
+    };
+
+    // Asked again as it is removed, since the person may have written their own entry since the plan was read.
+    private static string? EntryOutcome(LoginEntry entry, Func<bool> remove) => entry switch
+    {
+        LoginEntry.None => null,
+        LoginEntry.NotKeypaste => "it is no longer keypaste's entry, so keypaste left it",
+        _ => remove() ? null : "it could not be removed",
+    };
+
+    private RemovalResult Removing(RemovalStep step) => step.Kind switch
+    {
+        RemovalKind.TerminalLink when TerminalLink is not null => LinkOutcome(step, TerminalLink.Unlink()),
+        _ => new RemovalResult(step, step.Kind switch
+        {
+            RemovalKind.AiTool => ToolOutcome(step, McpClientSetup.Apply(step.ToolPlan!, _runner)),
+            RemovalKind.Browser when Browsers is not null => BrowserOutcome(Browsers.TakeOut(step.Browser!.Value)),
+            RemovalKind.OpenAtLogin when Login is not null => EntryOutcome(Login.Entry, Login.Disable),
+            RemovalKind.LinkHandler when LinkHandler is not null => EntryOutcome(LinkHandler.Entry, LinkHandler.Remove),
+            _ => "keypaste no longer knows where it is",
+        }),
+    };
+}

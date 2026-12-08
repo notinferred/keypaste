@@ -1014,6 +1014,11 @@
 
     </StackPanel>
 
+    <!-- Help › Uninstall keypaste…, as a dialog on the modal backdrop over the window. -->
+    <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <views:ComputerRemovalDialog DataContext="{Binding Removal}" />
+    </Panel>
+
   </Panel>
 
 </UserControl>

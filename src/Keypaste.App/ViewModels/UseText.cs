@@ -81,6 +81,27 @@ internal static class UseText
         ? derivation.Name
         : string.Format(CultureInfo.CurrentCulture, Strings.KeyDerivationArgon2Value, derivation.Name, derivation.Memory / (1024 * 1024), derivation.Iterations);
 
+    /// <summary>An AI tool a removal takes keypaste out of.</summary>
+    internal static string KeypasteIn(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteInValue, tool);
+
+    /// <summary>The browsers that read one manifest, whose browser fill a removal takes out.</summary>
+    internal static string BrowserFillIn(string browsers) => string.Format(CultureInfo.CurrentCulture, Strings.BrowserFillInValue, browsers);
+
+    /// <summary>The terminal link a removal takes out, by its path.</summary>
+    internal static string KeypasteCommandAt(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValue, path);
+
+    /// <summary>The terminal link a removal takes out, and the backup it puts back in its place.</summary>
+    internal static string KeypasteCommandAtPuttingBack(string path, string backup) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValuePuttingBackValue, path, backup);
+
+    /// <summary>Something a removal could not read, so it leaves it, and why.</summary>
+    internal static string CouldNotCheck(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteCouldNotCheckValueSoItLeavesItValue, what, reason);
+
+    /// <summary>Something at a place keypaste writes that keypaste did not write, which a removal leaves, and why.</summary>
+    internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
+
+    /// <summary>What a removal keeps: the vaults, their backups and keypaste's own folder.</summary>
+    internal static string VaultsAndFolderStay(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.YourVaultsTheirBackupsAndValueStay, folder);
+
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
     internal static string KeysInNotes(int count, string item) => string.Format(CultureInfo.CurrentCulture, Strings.NKeysInTheNotesOfValue, count, item);
 

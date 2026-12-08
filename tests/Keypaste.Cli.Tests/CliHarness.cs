@@ -9,6 +9,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Linking;
+using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
@@ -78,6 +80,15 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The AppImage <c>setup</c> runs from; by default none.</summary>
     internal McpAppImage? AppImage { get; set; }
 
+    /// <summary>The terminal link <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
+    internal ICliLink? TerminalLink { get; set; }
+
+    /// <summary>The login entry <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
+    internal ILoginItem? LoginItem { get; set; }
+
+    /// <summary>The handler for <c>keypaste:</c> links <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
+    internal XdgLinkHandler? LinkHandler { get; set; }
+
     /// <summary>Whether stdout is to be taken for a terminal; by default it is redirected.</summary>
     internal bool StdoutIsTerminal { get; set; }
 
@@ -117,6 +128,9 @@ internal sealed class CliHarness : IDisposable
         WorkingDirectory = WorkingDirectory,
         ProcessPath = ProcessPath ?? Path.Combine(Directory, McpServerLocator.ExecutableName),
         AppImage = () => AppImage,
+        TerminalLink = () => TerminalLink,
+        LoginItem = () => LoginItem,
+        LinkHandler = () => LinkHandler,
         StdoutIsTerminal = StdoutIsTerminal,
         StderrIsTerminal = StderrIsTerminal,
         ExportReaders = ExportReaders,

@@ -10,7 +10,9 @@ using Keypaste.App.Tests.Controls;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Internal;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -96,6 +98,8 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Contains("Forget recent vaults", file.OfType<AppCommand>().Select(command => command.Header));
         Assert.Contains("Replace the other keypaste", file.OfType<AppCommand>().Select(command => command.Header));
         Assert.Contains("Remove pairing", file.OfType<AppCommand>().Select(command => command.Header));
+        Assert.DoesNotContain("Uninstall keypaste…", file.OfType<AppCommand>().Select(command => command.Header));
+        Assert.Contains("Uninstall keypaste…", commands.Menus.Single(group => group.Header == "Help").Entries.OfType<AppCommand>().Select(command => command.Header));
 
         var item = commands.Menus.Single(group => group.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Security").Entries();
         Assert.Equal(
@@ -387,6 +391,47 @@ public sealed class AppCommandsTests : IDisposable
 
         Assert.True(unlock.IsCreating);
         Assert.False(create.CanRun());
+    }
+
+    [Fact]
+    public void Uninstall_keypaste_opens_over_the_window_while_a_vault_is_open()
+    {
+        var login = new RecordingLoginItem();
+        var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
+        using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start))
+        {
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, () => { }, () => { }, () => { }),
+        };
+        var uninstall = Find(Commands(shell), "Uninstall keypaste…");
+
+        Assert.True(uninstall.CanRun());
+        uninstall.Run();
+
+        Assert.True(shell.Removal?.IsOpen);
+        Assert.False(uninstall.CanRun());
+        Assert.Equal(0, login.Disables);
+    }
+
+    [Fact]
+    public void Uninstall_keypaste_opens_over_the_unlock_screen_with_every_vault_locked()
+    {
+        using var locked = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        var login = new RecordingLoginItem();
+        var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
+        using var unlock = new UnlockViewModel(locked, _vault.Home, new FakeVaultFilePicker(), () => { })
+        {
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, () => { }, () => { }, () => { }),
+        };
+        var commands = new AppCommands(new AppCommandHost { Session = locked, Shell = () => null, Unlock = () => unlock, Home = _vault.Home });
+        var remove = Find(commands, "Uninstall keypaste…");
+
+        Assert.True(remove.CanRun());
+        remove.Run();
+
+        Assert.NotNull(unlock.Removal);
+        Assert.True(unlock.Removal.IsOpen);
+        Assert.False(remove.CanRun());
+        Assert.Equal(0, login.Disables);
     }
 
     [Fact]

@@ -4,7 +4,11 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.App.Tests.Rendering;
+using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Login;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
@@ -19,7 +23,8 @@ namespace Keypaste.App.Tests.Session;
 /// </summary>
 /// <remarks>
 /// The mutation each must fail: the install called on any shutdown request, or on none; Update now quitting without
-/// finishing; a quit after Check for updates automatically was turned off installing. The app runs on the unlock screen,
+/// finishing; a quit after Check for updates automatically was turned off installing; the quit that finishes an
+/// uninstall installing, or marking every later session's quit too. The app runs on the unlock screen,
 /// with no shell, so the test can cancel its shutdown as ClosingTheMainWindowTests does.
 /// </remarks>
 [Trait("Level", "UI")]
@@ -75,6 +80,36 @@ public sealed class QuitIntoUpdateTests
     });
 
     /// <summary>
+    /// Finishing Help › Uninstall keypaste… quits without installing the ready update, which would put back the copy the person
+    /// is removing; the next session's own quit installs it again, so the removal's quit marks only its own session.
+    /// </summary>
+    [Fact]
+    public Task Finishing_uninstall_quits_without_installing_and_the_next_sessions_quit_still_installs() => HeadlessSession.On(async () =>
+    {
+        var login = new RecordingLoginItem();
+        using (var run = await Running.StartAsync(login))
+        {
+            run.App.Menus!.All.Single(command => command.Header == Resources.Strings.UninstallKeypasteEllipsis).Run();
+            var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(run.Lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content).DataContext);
+            var removal = Assert.IsType<ComputerRemovalViewModel>(unlock.Removal);
+            await ClosingTheMainWindowTests.Until(() => removal.IsConfirming);
+
+            await removal.RemoveCommand.ExecuteAsync(null);
+            WindowInput.Drain();
+
+            Assert.Equal(1, login.Disables);
+            Assert.True(run.QuitAsked);
+            Assert.Empty(run.Updater.Finished);
+        }
+
+        using var next = await Running.StartAsync();
+        next.App.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+        WindowInput.Drain();
+
+        Assert.Equal([(Environment.ProcessId, false)], next.Updater.Finished);
+    });
+
+    /// <summary>
     /// The ready notice sits at the window's foot with an × named Dismiss that the keyboard reaches; it hides the notice until
     /// the next start without dropping the update, and the next start shows it again.
     /// </summary>
@@ -112,13 +147,21 @@ public sealed class QuitIntoUpdateTests
     {
         private readonly TempHome _home = new();
 
-        private Running()
+        private Running(ILoginItem? login)
         {
+            var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home.Path : null, McpClientMachine.CurrentPlatform);
             Preferences = new DesktopPreferences(_home.Path);
             Preferences.KeepUpdateRecords(new FoundRelease("1.0.1", Clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(Lifetime);
-            App = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Preferences, Clock = Clock, UpdaterFor = _ => Updater };
+            App = new App
+            {
+                KeyDerivation = CheapKeyDerivation.Policy,
+                Preferences = Preferences,
+                Clock = Clock,
+                UpdaterFor = _ => Updater,
+                RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = login },
+            };
             App.Launch(Lifetime);
             Lifetime.ShutdownRequested += (_, e) =>
             {
@@ -139,9 +182,10 @@ public sealed class QuitIntoUpdateTests
 
         internal bool QuitAsked { get; private set; }
 
-        internal static async Task<Running> StartAsync()
+        /// <summary>Starts it; Uninstall keypaste… finds only <paramref name="login"/>, Open at login's entry, when one is given.</summary>
+        internal static async Task<Running> StartAsync(ILoginItem? login = null)
         {
-            var run = new Running();
+            var run = new Running(login);
             run.Lifetime.MainWindow!.Show();
             run.Clock.Advance(AppUpdates.FirstCheck);
             await ClosingTheMainWindowTests.Until(() => run.App.Updates!.IsReady);

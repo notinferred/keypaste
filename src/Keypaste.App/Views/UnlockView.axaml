@@ -205,6 +205,11 @@
       </Border>
     </Grid>
     <ctl:DropCue Name="Cue" />
+
+    <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
+    <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <views:ComputerRemovalDialog DataContext="{Binding Removal}" />
+    </Panel>
   </Panel>
 
 </UserControl>

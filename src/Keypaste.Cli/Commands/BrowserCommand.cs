@@ -214,6 +214,13 @@ internal static class BrowserCommand
         };
     }
 
+    /// <summary>The browsers' manifests for removing keypaste's, which never writes one, so any absolute program stands in for the one a manifest would name.</summary>
+    internal static BrowserHosts ForRemoval(CliContext context) => new(
+        Places(context),
+        OperatingSystem.IsWindows() ? new RegistryHostKeys() : null,
+        new HostProgram(context.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, McpServerLocator.ExecutableName)),
+        KeypasteHome.BrowserHostsPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)));
+
     private static bool TryHosts(CliContext context, string verb, [NotNullWhen(true)] out BrowserHosts? hosts)
     {
         if (!HostProgram.TryForTheCli(context.ProcessPath, context.AppImage(), out var program, out var error))

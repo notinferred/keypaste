@@ -75,6 +75,83 @@ public sealed class XdgLinkHandler(string dataHome, string configHome, string pr
         return WithDefault(held) is not { } changed || LoginItems.WriteFile(DefaultsPath, changed);
     }
 
+    /// <summary>Whose entry and default are there, as removing keypaste from this computer asks.</summary>
+    /// <remarks>The entry is keypaste's only while it is exactly what keypaste writes for the program it names, and the default only while it names that entry alone.</remarks>
+    public LoginEntry Entry
+    {
+        get
+        {
+            var entry = EntryState();
+
+            return entry == LoginEntry.None && NamesEntry(LoginItems.ReadFile(DefaultsPath)) ? LoginEntry.Keypaste : entry;
+        }
+    }
+
+    /// <summary>Removes the entry while it is keypaste's, and the scheme's default while it names keypaste's entry; leaves anything else.</summary>
+    /// <returns>Whether nothing of keypaste's is left.</returns>
+    public bool Remove()
+    {
+        var entry = EntryState();
+
+        // A default naming the person's own entry under keypaste's file name is the person's.
+        if (entry == LoginEntry.NotKeypaste)
+        {
+            return true;
+        }
+
+        if (entry == LoginEntry.Keypaste && !LoginItems.DeleteFile(EntryPath))
+        {
+            return false;
+        }
+
+        return LoginItems.ReadFile(DefaultsPath) is not { } held || WithoutDefault(held) is not { } changed || LoginItems.WriteFile(DefaultsPath, changed);
+    }
+
+    /// <summary><c>mimeapps.list</c> without the scheme's default where it names keypaste's entry alone, or null where it names none or another.</summary>
+    internal static string? WithoutDefault(string held)
+    {
+        var lines = held.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+        var ours = DefaultLine(lines);
+
+        if (ours < 0)
+        {
+            return null;
+        }
+
+        lines.RemoveAt(ours);
+        return string.Join('\n', lines);
+    }
+
+    private static bool NamesEntry(string? held) =>
+        held is not null && DefaultLine([.. held.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')]) >= 0;
+
+    // The line under [Default Applications] that hands the scheme to keypaste's entry and nothing else; -1 when there is none.
+    private static int DefaultLine(List<string> lines)
+    {
+        var section = lines.FindIndex(line => line.Trim() == _defaults);
+
+        for (var i = section + 1; section >= 0 && i < lines.Count && !lines[i].TrimStart().StartsWith('['); i++)
+        {
+            var line = lines[i].Trim();
+
+            if (line.StartsWith(SchemeType + "=", StringComparison.Ordinal))
+            {
+                var named = line[(SchemeType.Length + 1)..].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                return named is [FileName] ? i : -1;
+            }
+        }
+
+        return -1;
+    }
+
+    private LoginEntry EntryState() => LoginItems.ReadFile(EntryPath) switch
+    {
+        null => File.Exists(EntryPath) ? LoginEntry.NotKeypaste : LoginEntry.None,
+        var written when XdgAutostart.ProgramOf(written, "%u") is { } named
+            && string.Equals(written, new XdgLinkHandler(dataHome, configHome, named).Document, StringComparison.Ordinal) => LoginEntry.Keypaste,
+        _ => LoginEntry.NotKeypaste,
+    };
+
     /// <summary><c>mimeapps.list</c> with the scheme's default set to this entry, or null where the file already sets one.</summary>
     internal static string? WithDefault(string held)
     {

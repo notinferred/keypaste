@@ -46,6 +46,17 @@ public sealed class XdgAutostart : ILoginItem
     public bool IsEnabled => string.Equals(LoginItems.ReadFile(FilePath), Document, StringComparison.Ordinal);
 
     /// <inheritdoc/>
+    public LoginEntry Entry => LoginItems.ReadFile(FilePath) switch
+    {
+        null => File.Exists(FilePath) ? LoginEntry.NotKeypaste : LoginEntry.None,
+        var written when IsKeypastes(written) => LoginEntry.Keypaste,
+        _ => LoginEntry.NotKeypaste,
+    };
+
+    /// <inheritdoc/>
+    public string Place => FilePath;
+
+    /// <inheritdoc/>
     public bool Enable() => _quotable && LoginItems.WriteFile(FilePath, Document);
 
     /// <inheritdoc/>
@@ -57,9 +68,9 @@ public sealed class XdgAutostart : ILoginItem
     public bool KeepCurrent()
     {
         if (LoginItems.ReadFile(FilePath) is not { } written
-            || ProgramOf(written) is not { } named
+            || ProgramOf(written, LoginItems.BackgroundFlag) is not { } named
             || string.Equals(named, _program, StringComparison.Ordinal)
-            || !string.Equals(written, new XdgAutostart(_directory, named).Document, StringComparison.Ordinal)
+            || !IsKeypastes(written)
             || File.Exists(named))
         {
             return false;
@@ -67,6 +78,11 @@ public sealed class XdgAutostart : ILoginItem
 
         return Enable();
     }
+
+    // Exactly the entry keypaste writes for the program it names, so a file the person wrote is never taken for keypaste's.
+    private bool IsKeypastes(string written) =>
+        ProgramOf(written, LoginItems.BackgroundFlag) is { } named
+        && string.Equals(written, new XdgAutostart(_directory, named).Document, StringComparison.Ordinal);
 
     /// <summary>The autostart directory: <c>$XDG_CONFIG_HOME/autostart</c>, or <c>~/.config/autostart</c> when that is unset or relative.</summary>
     /// <param name="configHome">The <c>XDG_CONFIG_HOME</c> environment variable.</param>
@@ -77,12 +93,13 @@ public sealed class XdgAutostart : ILoginItem
             ? Path.Combine(configHome, "autostart")
             : Path.Combine(home, ".config", "autostart");
 
-    // The program an entry's Exec line names, undoing Quoted; null when the line is not one Quoted could have written.
-    private static string? ProgramOf(string document)
+    /// <summary>The program an entry's Exec line names before <paramref name="argument"/>, undoing <see cref="Quoted"/>.</summary>
+    /// <returns>The program, or null when the line is not one <see cref="Quoted"/> could have written.</returns>
+    internal static string? ProgramOf(string document, string argument)
     {
         var exec = document.Split('\n').FirstOrDefault(line => line.StartsWith(_execPrefix, StringComparison.Ordinal));
         var start = _execPrefix + '"';
-        var end = "\" " + LoginItems.BackgroundFlag;
+        var end = "\" " + argument;
 
         if (exec is null || exec.Length <= start.Length + end.Length || !exec.StartsWith(start, StringComparison.Ordinal) || !exec.EndsWith(end, StringComparison.Ordinal))
         {

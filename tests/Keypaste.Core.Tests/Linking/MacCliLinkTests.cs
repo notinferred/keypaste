@@ -38,7 +38,7 @@ public sealed class MacCliLinkTests : IDisposable
         const string Link = "/usr/local/odd \"bin\" $(x)/keypaste";
         var directory = Path.GetDirectoryName(Link)!;
 
-        var arguments = MacCliLink.Arguments(_awkward, Link, replace, administrator);
+        var arguments = MacCliLink.Arguments(_awkward, Link, replace ? MacLinkChange.Replace : MacLinkChange.Link, administrator);
 
         Assert.Equal(12, arguments.Count);
         Assert.Equal(["-e", "on run argv", "-e"], arguments.Take(3));
@@ -307,6 +307,103 @@ public sealed class MacCliLinkTests : IDisposable
         Assert.Equal("foreign", File.ReadAllText(linkPath));
         Assert.Null(new FileInfo(linkPath).LinkTarget);
         AssertNothingEvaluated();
+    }
+
+    [Fact]
+    public void Removing_asks_with_its_own_words_and_passes_every_path_as_an_argument()
+    {
+        var arguments = MacCliLink.Arguments(_awkward, "/usr/local/bin/keypaste", MacLinkChange.Remove, administrator: true);
+
+        Assert.Equal("remove", arguments[^1]);
+        Assert.Contains(MacCliLink.RemovalPrompt, arguments[3], StringComparison.Ordinal);
+        Assert.DoesNotContain(MacCliLink.Prompt, arguments[3], StringComparison.Ordinal);
+        Assert.DoesNotContain(_awkward, arguments[3], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_real_program_removes_a_link_to_any_bundle_and_leaves_a_file_keypaste_did_not_link()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
+
+        var (target, linkPath) = AwkwardBundle();
+        var link = new MacCliLink(target, linkPath, [], Real(), administrator: false);
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Linked), link.Link());
+
+        var another = new MacCliLink(Bundle("another.app"), linkPath, [], Real(), administrator: false);
+        Assert.Equal(CliLinkState.OtherCopy, another.Read().State);
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed), another.Unlink());
+        Assert.False(CliLinks.Occupied(linkPath));
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed), link.Unlink());
+
+        File.WriteAllText(linkPath, "foreign");
+        Assert.Equal(Refused(CliLinkRefusal.NotKeypaste), link.Unlink());
+        Assert.Equal("foreign", File.ReadAllText(linkPath));
+        AssertNothingEvaluated();
+    }
+
+    [Fact]
+    public void The_real_program_leaves_a_file_that_replaced_the_link_after_keypaste_looked()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
+
+        var (target, linkPath) = AwkwardBundle();
+        Assert.Equal(CliLinkOutcome.Linked, new MacCliLink(target, linkPath, [], Real(), administrator: false).Link().Outcome);
+        var link = new MacCliLink(
+            target,
+            linkPath,
+            [],
+            Real(() =>
+            {
+                File.Delete(linkPath);
+                File.WriteAllText(linkPath, "foreign");
+            }),
+            administrator: false);
+
+        Assert.Equal(Refused(CliLinkRefusal.NotKeypaste), link.Unlink());
+        Assert.Equal("foreign", File.ReadAllText(linkPath));
+        AssertNothingEvaluated();
+    }
+
+    [Fact]
+    public void The_real_program_puts_back_what_a_replacement_kept_once_it_removes_the_link()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
+
+        var (target, linkPath) = AwkwardBundle();
+        Directory.CreateDirectory(Path.GetDirectoryName(linkPath)!);
+        File.WriteAllText(linkPath, "the person's original");
+        var link = new MacCliLink(target, linkPath, [], Real(), administrator: false);
+        Assert.Equal(CliLinkOutcome.Replaced, link.Replace().Outcome);
+
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed) { Restored = true }, link.Unlink());
+        Assert.Equal("the person's original", File.ReadAllText(linkPath));
+        Assert.False(CliLinks.Occupied(linkPath + ".keypaste-backup"));
+        AssertNothingEvaluated();
+    }
+
+    [Fact]
+    public void A_link_to_a_keypaste_outside_an_app_bundle_is_not_keypastes_to_remove()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
+
+        var (target, linkPath) = AwkwardBundle();
+        var loose = Path.Combine(_root, "tools", "Contents", "MacOS", "keypaste");
+        Directory.CreateDirectory(Path.GetDirectoryName(loose)!);
+        File.WriteAllText(loose, "#!/bin/sh\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(linkPath)!);
+        File.CreateSymbolicLink(linkPath, loose);
+        var link = new MacCliLink(target, linkPath, [], Real(), administrator: false);
+
+        Assert.Equal(CliLinkState.Foreign, link.Read().State);
+        Assert.Equal(Refused(CliLinkRefusal.NotKeypaste), link.Unlink());
+        Assert.Equal(loose, new FileInfo(linkPath).LinkTarget);
+    }
+
+    [Fact]
+    public void The_root_program_removes_only_a_link_naming_an_app_bundles_keypaste()
+    {
+        Assert.Contains("*.app/Contents/MacOS/keypaste) /bin/rm -f", MacCliLink.Program, StringComparison.Ordinal);
+        Assert.DoesNotContain("in */Contents/MacOS/keypaste)", MacCliLink.Program, StringComparison.Ordinal);
     }
 
     private static ProcessResult Succeeds() => new(ToolFound: true, ExitCode: 0, string.Empty, string.Empty);

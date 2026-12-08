@@ -277,6 +277,29 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     internal bool IsRestoring => Restore is not null;
 
+    /// <summary>Help › Uninstall keypaste… over the unlock screen, made when asked; none offers no removal.</summary>
+    internal Func<ComputerRemovalViewModel?> ComputerRemoval { get; init; } = () => null;
+
+    /// <summary>The removal drawn over the unlock screen, from its first look until it is put away.</summary>
+    [ObservableProperty]
+    internal partial ComputerRemovalViewModel? Removal { get; private set; }
+
+    /// <summary>Whether a removal can be asked for here: no unlock or create is under way and none is already open.</summary>
+    internal bool CanAskRemoval => !Busy && Removal is not { IsOpen: true };
+
+    /// <summary>Opens Uninstall keypaste… over the unlock screen and starts its look.</summary>
+    internal void AskRemoval()
+    {
+        if (!CanAskRemoval || ComputerRemoval() is not { } removal)
+        {
+            return;
+        }
+
+        Removal?.Dispose();
+        Removal = removal;
+        removal.AskCommand.Press();
+    }
+
     /// <summary>Whether the selected vault has backups that keypaste's saves left beside it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersRestore), nameof(OffersRestoreLink))]
@@ -1837,6 +1860,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         _session.WaitingForTouch -= OnWaitingForTouch;
         _session.HolderLeft -= OnHolderLeft;
         Restore?.Dispose();
+        Removal?.Dispose();
         _master.Dispose();
         _new.Dispose();
         _confirm.Dispose();

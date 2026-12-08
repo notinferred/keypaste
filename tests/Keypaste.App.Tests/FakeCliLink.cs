@@ -27,6 +27,8 @@ internal sealed class FakeCliLink(CliLinkStatus status) : ICliLink
 
     internal int KeepCurrents { get; private set; }
 
+    internal int Unlinks { get; private set; }
+
     internal static FakeCliLink At(
         CliLinkState state,
         string? linkedTo = null,
@@ -55,6 +57,19 @@ internal sealed class FakeCliLink(CliLinkStatus status) : ICliLink
     {
         Replaces++;
         return Change(CliLinkOutcome.Replaced);
+    }
+
+    public CliLinkResult Unlink()
+    {
+        Unlinks++;
+
+        if (Answer is { } answer)
+        {
+            return answer;
+        }
+
+        Status = Status with { State = CliLinkState.Absent, LinkedTo = null };
+        return new CliLinkResult(CliLinkOutcome.Removed);
     }
 
     public bool KeepCurrent()

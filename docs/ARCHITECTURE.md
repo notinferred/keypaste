@@ -194,6 +194,7 @@ Paths are in `src/Keypaste.Core/`.
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |
 | Opening at login, and Linux's `keypaste:` link handler | `Login/` |
 | `keypaste` on a terminal's PATH | `Linking/` |
+| Removing what keypaste added to this computer: AI tools, browser manifests, the terminal link, Open at login and Linux's `keypaste:` link handler, for the app's Help › Uninstall keypaste… and `keypaste uninstall` | `Removal/ComputerRemoval.cs` |
 | Connecting AI tools | `Clients/` |
 | `keypaste doctor` checks | `Health/` |
 | Last used and release ledger | `Activity/` |
