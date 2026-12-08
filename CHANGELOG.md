@@ -6,6 +6,10 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ## Unreleased
 
+### Improved
+
+- **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
+
 ### Fixed
 
 - **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
