@@ -3,11 +3,12 @@ name: ci
 on:
   # Every run tests what the plan says the change can affect. A branch's push runs the backend's jobs on Linux alone,
   # since macOS's 5 concurrent jobs otherwise queue branch pushes for hours, and every other job, the desktop's and the
-  # packages', which differ most by OS, on every runner; main's merge queue runs every runner, and its run is the
-  # verdict a merge needs, so main's push of the commit it tested runs nothing again. The workflow runs on every push so
-  # that ci ok reports on every commit, as main's ruleset requires; the plan job filters within it. A version tag's run
-  # is the release's evidence: it runs every job, the tools jobs included, and signs the desktop candidates release.yml
-  # takes, as main's weekly schedule signs its packages.
+  # packages', which differ most by OS, on every runner. main's merge queue tests what the change affects on every
+  # runner, or only the backend's Windows and macOS legs when a branch's green run already tested the group's very
+  # files, and its run is the verdict a merge needs, so main's push of the commit it tested runs nothing again. The
+  # workflow runs on every push so that ci ok reports on every commit, as main's ruleset requires; the plan job filters
+  # within it. A version tag's run is the release's evidence: it runs every job, the tools jobs included, and signs the
+  # desktop candidates release.yml takes, as main's weekly schedule signs its packages.
   # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run, and a merge queue's
   # branch by its merge_group run alone.
   push:
@@ -63,8 +64,9 @@ env:
 
 jobs:
   # Every job but tools and the weekly branded browsers runs on every event its plan area is affected, on every runner
-  # but for a branch's push, whose backend jobs run on Linux alone (plan's every_runner); tools runs on a version tag,
-  # the schedule and a dispatch that asks for it. A release counts only its tag's own run, whole
+  # but for a branch's push, whose backend jobs run on Linux alone (plan's every_runner), and a merge group a green
+  # branch run already tested, which runs only the backend on Windows and macOS (plan's tested); tools runs on a
+  # version tag, the schedule and a dispatch that asks for it. A release counts only its tag's own run, whole
   # (scripts/require-green-gates.sh).
   # .github/actions/setup keeps the caches every job on a runner OS shares: the NuGet packages, the pinned downloads and
   # the built native libraries. The package jobs keep only their pinned downloads, which fetch-pinned-asset.sh checks on
@@ -75,7 +77,10 @@ jobs:
   # branch push compares with its merge-base with main, main's push with the commit main held and a merge group with the
   # commit its queue builds on; every other event plans everything, because a release counts only a ci run that skipped
   # none. main's ruleset lands a pull request through the merge queue by rebase, so main receives the very commit the
-  # queue's run tested, and main's push then runs nothing but ci ok; a push that bypassed the queue plans as before.
+  # queue's run tested, and main's push then runs nothing but ci ok; a push that bypassed the queue plans everything
+  # beyond documents. A merge group whose tree equals its pull request's head, a branch up to date with main, holds the
+  # very files that head's green push run tested, so plan's tested output leaves it the backend's Windows test leg and
+  # the macos job, the only work a branch push skips, when the change plans the backend, and ci ok alone otherwise.
   # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
   # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
   # the push run's verdict. A fork's or Dependabot's pull request has no push run, so it runs everything.
@@ -83,10 +88,11 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    # Reading the merge queue's runs, to find the one that tested main's commit.
+    # Reading the runs and the pull request, to find the run that already tested this commit's files.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
@@ -106,7 +112,8 @@ jobs:
       # False for a branch's push alone, whose backend jobs then run on Linux and leave macOS and Windows to the
       # merge queue.
       every_runner: ${{ steps.plan.outputs.every_runner }}
-      # True when main's push names the merge queue's run that tested its commit, so checks and rules skip too.
+      # True when an earlier green run tested this commit's files, so checks, rules and every job that run ran skip,
+      # and the backend, if planned, runs only its Windows and macOS legs.
       tested: ${{ steps.plan.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -115,19 +122,37 @@ jobs:
           # The merge-base with main and the commit main held are both in history.
           fetch-depth: 0
 
-      # Its ci ok, not the whole run, since the queue merges on ci ok while the run's advisory report may still run. No
-      # run found leaves the URL empty, so the push plans as if it bypassed the queue.
-      - name: Find the merge queue's run that tested this commit
+      # Its ci ok, not the whole run, since the queue merges on ci ok while the run's advisory report may still run. For
+      # main's push, the merge queue's run at the same commit; for a merge group, the push run of the pull request's
+      # head when that head holds the group's very tree. Any failure or mismatch leaves the URL empty: the full plan.
+      # Only the newest such run counts, as the pull request's mirror reads it: a newer red run outranks an older green one.
+      - name: Find the run that already tested this commit's files
         id: queue
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        if: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           url=''
-          ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&per_page=100" \
-            --jq '.workflow_runs[] | .id')" || ids=''
+          ids=''
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            # The queue's branch, gh-readonly-queue/main/pr-<number>-<base>, names the pull request.
+            pr="$(sed -nE 's|^refs/heads/gh-readonly-queue/main/pr-([0-9]+)-.*$|\1|p' <<< "$GITHUB_REF")"
+            group_tree="$(git rev-parse 'HEAD^{tree}')"
+            head=''
+            tree=''
+            if [ -n "$pr" ]; then head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)" || head=''; fi
+            if [ -n "$head" ]; then tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" || tree=''; fi
+            echo "pull request ${pr:-none}, head ${head:-none}, tree ${tree:-none}; this group's tree $group_tree"
+            if [ -n "$tree" ] && [ "$tree" = "$group_tree" ]; then
+              ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&head_sha=$head&per_page=100" \
+                --jq '.workflow_runs[0].id // empty')" || ids=''
+            fi
+          else
+            ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&per_page=100" \
+              --jq '.workflow_runs[0].id // empty')" || ids=''
+          fi
           for id in $ids; do
             conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" \
               --jq '.jobs[] | select(.name == "ci ok") | .conclusion')" || continue
@@ -136,7 +161,7 @@ jobs:
               break
             fi
           done
-          echo "merge queue run with a green ci ok at $GITHUB_SHA: ${url:-none}"
+          echo "run with a green ci ok on these files: ${url:-none}"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Plan the areas the change can affect
@@ -147,7 +172,7 @@ jobs:
           TESTED_BY: ${{ steps.queue.outputs.url }}
         run: bash scripts/verify.sh plan --before "$BEFORE" ${TESTED_BY:+--tested-by "$TESTED_BY"}
 
-  # It skips wherever plan skips, and on main's push that the merge queue's run tested.
+  # It skips wherever plan skips, and wherever an earlier run tested the same files (plan's tested).
   checks:
     name: scripts + workflows
     needs: plan
@@ -205,10 +230,11 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests Keypaste.Core.Tests.ScriptRulesTests
 
-  # dotnet format reports what the build cannot, import order and this. qualification, once for every project.
+  # dotnet format reports what the build cannot, import order and this. qualification, once for every project. Its
+  # verdict depends on no runner, so it skips where an earlier run tested the same files (plan's tested).
   format:
     needs: plan
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') && needs.plan.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -226,7 +252,8 @@ jobs:
         run: bash scripts/verify.sh format
 
   # One build per runner: the backend's tests, KeePassXC's namespace among them, then real CLI, agent and bridge processes and
-  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write.
+  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write. When
+  # an earlier run tested the same files on Linux (plan's tested), only the Windows leg runs.
   test:
     name: test (${{ matrix.os }})
     needs: plan
@@ -234,7 +261,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(needs.plan.outputs.tested == 'true' && '["windows-2025"]' || needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -270,7 +297,8 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh integration --test-only
 
-      # SECURITY.md law 14 requires this blocking gate on all three operating systems, which main's merge queue runs.
+      # SECURITY.md law 14 requires this blocking gate on all three operating systems: every merge runs it on each, on
+      # Linux in the branch's run or the queue's and on Windows and macOS in the queue's.
       - name: Verify what keypaste writes against real KeePassXC
         shell: bash
         run: bash scripts/verify.sh compat --test-only
@@ -353,11 +381,12 @@ jobs:
           retention-days: 7
 
   # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them. KeePassXC's
-  # gates read the same binary in aot-keepassxc.
+  # gates read the same binary in aot-keepassxc. Both run on Linux alone, as a branch push runs them, so both skip where
+  # an earlier run tested the same files (plan's tested).
   aot:
     name: aot publish (linux-x64)
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, plus the app driver's build and the app gates it serves.
@@ -395,7 +424,7 @@ jobs:
   aot-keepassxc:
     name: aot KeePassXC (linux-x64)
     needs: [plan, aot]
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     # Unmeasured: above the install step's own limit and the gates, until its green runs give a slowest time to double.
     timeout-minutes: 15
