@@ -11,6 +11,7 @@ using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -111,16 +112,20 @@ public sealed class SayWhatIsHappeningTests
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        using var key = new HeldKey(new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, hardwareKeys: key);
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = new Window { Content = new UnlockView { DataContext = model } };
         window.Show();
         WindowInput.Drain();
 
+        model.UseHardwareKeyCommand.Execute(null);
         Type(model, "not the password");
         var unlocking = model.UnlockAsync();
 
         AssertWaiting(window, "Unlocking…");
+        Assert.False(unlocking.IsCompleted, "the unlock finished before the key answered, so the wait was never held");
+        key.Answer();
         await unlocking;
     });
 
@@ -128,7 +133,8 @@ public sealed class SayWhatIsHappeningTests
     public Task Creating_a_vault_moves_and_says_so() => HeadlessSession.On(async () =>
     {
         using var home = new TempHome();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        using var key = new HeldKey(new SoftwareYubiKey(new byte[20]));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, hardwareKeys: key);
         var picker = new FakeVaultFilePicker { NewPath = home.FreeVaultPath };
         using var model = new UnlockViewModel(session, home.Path, picker, () => { });
         var window = new Window { Content = new UnlockView { DataContext = model } };
@@ -136,6 +142,7 @@ public sealed class SayWhatIsHappeningTests
         await model.StartCreateAsync();
         WindowInput.Drain();
 
+        model.UseHardwareKeyCommand.Execute(null);
         foreach (var c in "a long new password")
         {
             model.TypeNew(c);
@@ -145,6 +152,8 @@ public sealed class SayWhatIsHappeningTests
         var creating = model.CreateAsync();
 
         AssertWaiting(window, "Creating vault…");
+        Assert.False(creating.IsCompleted, "the vault was made before the key answered, so the wait was never held");
+        key.Answer();
         await creating;
     });
 
@@ -303,6 +312,24 @@ public sealed class SayWhatIsHappeningTests
         window.UpdateLayout();
         Assert.Contains(label, window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
         Assert.Contains(window.GetVisualDescendants().OfType<KpIcon>(), mark => mark.IsEffectivelyVisible && mark.Classes.Contains("spinning"));
+    }
+
+    /// <summary>A key that answers only once the test lets it, without asking for a touch, so a cheap unlock or create can't finish before its wait is seen (#75).</summary>
+    private sealed class HeldKey(SoftwareYubiKey inner) : IChallengeResponseDevice, IDisposable
+    {
+        private readonly ManualResetEventSlim _answer = new();
+
+        internal void Answer() => _answer.Set();
+
+        public IReadOnlyList<HardwareKeyInfo> Find() => inner.Find();
+
+        public byte[] Respond(int slot, byte[] challenge, Action touchNeeded, CancellationToken cancellationToken)
+        {
+            Assert.True(_answer.Wait(TimeSpan.FromSeconds(30), cancellationToken), "the test never let the key answer");
+            return inner.Respond(slot, challenge, touchNeeded, cancellationToken);
+        }
+
+        public void Dispose() => _answer.Dispose();
     }
 
     private sealed class HeldHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
