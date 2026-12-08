@@ -6,16 +6,18 @@ namespace Keypaste.Core.Updates;
 /// <summary>What one check of the feed found.</summary>
 /// <param name="Answered">Whether dl.keypaste.com answered with a feed this version reads.</param>
 /// <param name="Offer">The release offered, or null when the running copy is current or nothing answered.</param>
-public sealed record UpdateCheck(bool Answered, UpdateFeed? Offer);
+/// <param name="Named">The release the feed named, offered or not, such as the running one; null when nothing answered.</param>
+public sealed record UpdateCheck(bool Answered, UpdateFeed? Offer, UpdateFeed? Named = null);
 
 /// <summary>
-/// The desktop app's updater: asks dl.keypaste.com's feed whether a later release exists, and on the person's click
-/// downloads the package, holds it to the release's published SHA-256 and the platform's signature checks, and readies it.
+/// The desktop app's updater: asks dl.keypaste.com's feed whether a later release exists, downloads the package, holds it
+/// to the release's published SHA-256 and the platform's signature checks, and readies it for the app to quit into.
 /// </summary>
 /// <remarks>
 /// Nothing here opens a vault or reads a setting. A download goes to <c>updates/</c> under keypaste's home, which a
-/// refusal, an interrupted download and the next start empty; the installed app is replaced only by a package that
-/// passed every check (T-67).
+/// refusal and an interrupted download empty; a package that matched is kept there, so readying the same release again
+/// after a restart checks it again without downloading it again. The installed app is replaced only by a package that
+/// passed every check, and only once the app has quit (T-67).
 /// </remarks>
 public sealed class Updater : IDisposable
 {
@@ -78,15 +80,15 @@ public sealed class Updater : IDisposable
     {
         var feed = await LatestRelease.AskAsync(_client, ct).ConfigureAwait(false);
 
-        return feed is null ? new UpdateCheck(false, null) : new UpdateCheck(true, feed.IsOfferedTo(Running) ? feed : null);
+        return feed is null ? new UpdateCheck(false, null) : new UpdateCheck(true, feed.IsOfferedTo(Running) ? feed : null, feed);
     }
 
-    /// <summary>Downloads, verifies and readies <paramref name="offer"/>.</summary>
+    /// <summary>Downloads, verifies and readies <paramref name="offer"/>, leaving the installed app as it is until <see cref="UpdateInstall.Finish"/>.</summary>
     /// <param name="offer">A release a check offered.</param>
     /// <param name="progress">Told each stage and the download's progress.</param>
     /// <param name="ct">Cancels it, leaving the installed app as it was.</param>
-    /// <returns>Ready to relaunch, or why not; the installed app is unchanged on every refusal.</returns>
-    public async Task<UpdateInstall> InstallAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct)
+    /// <returns>Ready to finish once the app quits, or why not; the installed app is unchanged either way.</returns>
+    public async Task<UpdateInstall> PrepareAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(offer);
 
@@ -108,8 +110,6 @@ public sealed class Updater : IDisposable
             return UpdateInstall.Refused(UpdateRefusal.NoLongerOffered);
         }
 
-        ClearStaging();
-
         try
         {
             var install = await StageAsync(offer.Version, progress, ct).ConfigureAwait(false);
@@ -128,9 +128,14 @@ public sealed class Updater : IDisposable
         }
     }
 
-    /// <summary>Removes what an earlier download left: a refused or interrupted one, or an MSI already installed.</summary>
+    /// <summary>
+    /// Removes what an earlier download left, under keypaste's home and beside the installed app: a refused or interrupted
+    /// one, a release no longer offered, or an MSI already installed.
+    /// </summary>
     public void ClearStaging()
     {
+        _platform.RemovePrepared(Target);
+
         try
         {
             if (Directory.Exists(_staging))
@@ -186,36 +191,42 @@ public sealed class Updater : IDisposable
         }
 
         var folder = Path.Combine(_staging, version.ToString());
-        HomeFiles.CreateOwnerOnlyFolder(_staging);
-        HomeFiles.CreateOwnerOnlyFolder(folder);
         var package = Path.Combine(folder, name);
-        var partial = package + ".part";
-        bool whole;
 
-        await using (var file = HomeFiles.Create(partial))
+        // A package kept from an earlier run is used only if it still matches the checksum just read; anything else goes.
+        if (!await MatchesAsync(package, expected, ct).ConfigureAwait(false))
         {
-            whole = await _client.DownloadAsync(release + name, file, new Fraction(progress), ct).ConfigureAwait(false);
+            ClearStaging();
+            HomeFiles.CreateOwnerOnlyFolder(_staging);
+            HomeFiles.CreateOwnerOnlyFolder(folder);
+            var partial = package + ".part";
+            bool whole;
+
+            await using (var file = HomeFiles.Create(partial))
+            {
+                whole = await _client.DownloadAsync(release + name, file, new Fraction(progress), ct).ConfigureAwait(false);
+            }
+
+            if (!whole)
+            {
+                return UpdateInstall.Refused(UpdateRefusal.Unreachable);
+            }
+
+            progress?.Report(new UpdateProgress(UpdateStage.Verifying));
+
+            if (!await MatchesAsync(partial, expected, ct).ConfigureAwait(false))
+            {
+                return UpdateInstall.Refused(UpdateRefusal.ChecksumMismatch);
+            }
+
+            HomeFiles.MoveWithoutReplacing(partial, package);
+        }
+        else
+        {
+            progress?.Report(new UpdateProgress(UpdateStage.Verifying));
+            RemoveAllBut(package);
         }
 
-        if (!whole)
-        {
-            return UpdateInstall.Refused(UpdateRefusal.Unreachable);
-        }
-
-        progress?.Report(new UpdateProgress(UpdateStage.Verifying));
-        byte[] actual;
-
-        await using (var file = File.OpenRead(partial))
-        {
-            actual = await SHA256.HashDataAsync(file, ct).ConfigureAwait(false);
-        }
-
-        if (!CryptographicOperations.FixedTimeEquals(actual, expected))
-        {
-            return UpdateInstall.Refused(UpdateRefusal.ChecksumMismatch);
-        }
-
-        HomeFiles.MoveWithoutReplacing(partial, package);
         var work = Path.Combine(folder, "work");
         HomeFiles.CreateOwnerOnlyFolder(work);
         var install = await Task.Run(() => _platform.Prepare(package, version, Target, work), ct).ConfigureAwait(false);
@@ -226,6 +237,51 @@ public sealed class Updater : IDisposable
         }
 
         return install;
+    }
+
+    private static async Task<bool> MatchesAsync(string path, byte[] expected, CancellationToken ct)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        byte[] actual;
+
+        await using (var file = File.OpenRead(path))
+        {
+            actual = await SHA256.HashDataAsync(file, ct).ConfigureAwait(false);
+        }
+
+        return CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    // Everything under the staging folder but the package being readied again: other releases, and the last run's work folder.
+    private void RemoveAllBut(string package)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(_staging, "*", SearchOption.AllDirectories).OrderByDescending(entry => entry.Length))
+        {
+            if (string.Equals(entry, package, StringComparison.Ordinal) || string.Equals(entry, Path.GetDirectoryName(package), StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (Directory.Exists(entry))
+                {
+                    HomeFiles.DeleteFolder(entry);
+                }
+                else if (File.Exists(entry))
+                {
+                    HomeFiles.Delete(entry);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A file still held goes with the next release's download or on a later start.
+            }
+        }
     }
 
     private sealed class Fraction(IProgress<UpdateProgress>? progress) : IProgress<double>

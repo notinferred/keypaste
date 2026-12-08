@@ -101,7 +101,7 @@ internal sealed class AppCommandHost
     /// <summary>Brings keypaste forward with its search ready, as the search shortcut and the tray's Search… do.</summary>
     internal Action? Search { get; init; }
 
-    /// <summary>The app's updates, whose Update to … the app menu shows while a release is offered.</summary>
+    /// <summary>The app's updates, whose Update to … the app menu shows while a release is offered, installing it at once.</summary>
     internal AppUpdates? Updates { get; init; }
 }
 
@@ -166,11 +166,11 @@ internal sealed class AppCommands
 
         var about = new AppCommand(Strings.AboutKeypaste, [], () => host.About is not null, () => host.About?.Invoke());
 
-        // Shown only while a release is offered, and quiet: one menu item, nothing over the person's work.
+        // Shown only while a release is offered; it does what the notice's and Settings' Update now do, naming the version since a menu has no notice beside it.
         var update = new AppCommand(Strings.UpdateToValue, [], () => host.Updates?.UpdateCommand.CanExecute(null) == true, () => host.Updates?.UpdateCommand.Execute(null))
         {
             Says = () => host.Updates?.UpdateHeader ?? Strings.UpdateToValue,
-            Shows = () => host.Updates?.IsAvailable == true,
+            Shows = () => host.Updates?.IsOffered == true,
         };
 
         if (host.Updates is { } updates)

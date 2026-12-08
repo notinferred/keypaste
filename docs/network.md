@@ -6,7 +6,7 @@ keypaste keeps your vault in a file on your computer and works on it there. This
 
 keypaste is local: your vault is a file on your computer, and using it, unlocking it, reading and changing items, agents' requests through the bridge, `keypaste run`, the shell hook and browser fill, makes no request. keypaste's processes talk to each other over a local pipe on Windows or a Unix socket on macOS and Linux, which only your account can open and which never leaves the computer. keypaste doesn't call itself offline, because it isn't by default:
 
-- The desktop app's update check is on by default, and Settings › General › Check for updates automatically turns it off. It is the one request keypaste makes without your asking each time. The bridge never checks for updates, and the `keypaste` command checks only when you run `keypaste update` (Unreleased).
+- The desktop app's update check is on by default, and Settings › General › Check for updates automatically turns it off. It and the download of a release it finds are the requests keypaste makes without your asking each time. The bridge never checks for updates, and the `keypaste` command checks only when you run `keypaste update` (Unreleased).
 - Crash reports are off until you turn them on.
 - Everything else is a request you make yourself, such as making, checking or opening a share link or signing in to a keypaste account. Opening a share link someone sent you, and making one on your own server with `keypaste share --endpoint`, need no account.
 
@@ -20,7 +20,7 @@ With the update check and crash reports off, keypaste sends nothing unless you a
 |---|---|---|---|---|
 | Update check | The desktop app 10 seconds after it opens and every 24 hours while Check for updates automatically is on, at once when you turn it on, and Check now. Only an installed copy checks: on macOS the app outside its disk image, on Windows the MSI's install, on Linux the AppImage; a copy run from the disk image, an archive or a source build, or one a package manager installed, never does | `GET https://dl.keypaste.com/latest.json` | The running version, as its `User-Agent` | Settings › General › Check for updates automatically, on by default |
 | Update check from the command line | `keypaste update` | `GET https://dl.keypaste.com/latest.json` | The running version | Not running it |
-| Update download | Update to … | `GET https://dl.keypaste.com/v<version>/<package>.sha256`, then the package | The running version, and by the package's name which platform and processor your computer has | Not choosing Update |
+| Update download | A check that finds a release, or Update now | `GET https://dl.keypaste.com/v<version>/<package>.sha256`, then the package | The running version, and by the package's name which platform and processor your computer has | Turning off Check for updates automatically, and not choosing Update now |
 | Crash reports | The desktop app, after it stops working or hits an error it didn't expect, and at its next start for reports still waiting; the first send waits 30 seconds after a start | `POST https://api.keypaste.com/v1/crash` | The report, which [PRIVACY](../PRIVACY.md#crash-reports) lists and Settings › Advanced › Diagnostics shows before it is sent | Settings › Send crash reports, off until you turn it on and agree to the terms of use |
 | Account sign-in | Sign in in the app, or `keypaste account login` | `POST https://api.keypaste.com/v1/account/login`, then that sign-in's poll every 2 seconds until the link is used or expires; opening the emailed link on this computer, or typing its code, confirms it | Your email address; then the sign-in's id and its one-time secrets | Not signing in |
 | Account status, sign-out and deletion | `keypaste account status`, Sign out and Delete account in Settings › Account, `keypaste account logout` and `delete` | `https://api.keypaste.com/v1/account` | This computer's sign-in token | Not asking |
@@ -37,7 +37,7 @@ Help, the terms of use, an item's website, a tool's install page and a reminder'
 
 ## Programs an update starts
 
-To check a downloaded update before it installs, the app runs the system's own tools: `hdiutil`, `codesign` and `spctl` on macOS, and PowerShell's `Get-AuthenticodeSignature` on Windows. They can ask Apple, or the authority that issued keypaste's signing certificate, whether the signature still stands. They run only after you choose Update.
+To check a downloaded update before it installs, the app runs the system's own tools: `hdiutil`, `codesign` and `spctl` on macOS, and PowerShell's `Get-AuthenticodeSignature` on Windows. They can ask Apple, or the authority that issued keypaste's signing certificate, whether the signature still stands. They run once a check finds a release, before anything installs.
 
 ## The browser extension and relay
 

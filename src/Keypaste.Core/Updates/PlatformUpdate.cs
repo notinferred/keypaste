@@ -13,6 +13,10 @@ internal interface IPlatformUpdate
     /// <param name="staging">An empty folder of the updater's own, under keypaste's home, to work in.</param>
     /// <returns>Ready, with what finishes it once the app quits, or refused.</returns>
     UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging);
+
+    /// <summary>Removes what <see cref="Prepare"/> left beside the installed app, as when its release is dropped.</summary>
+    /// <param name="target">The installed copy the update would have replaced.</param>
+    void RemovePrepared(UpdateTarget target);
 }
 
 /// <summary>Starts a program that outlives the app, to finish an update once the app has quit.</summary>

@@ -49,35 +49,36 @@ public enum UpdateStage
 /// <param name="Fraction">How much of the download is done, from 0 to 1, while downloading a package whose size is known.</param>
 public readonly record struct UpdateProgress(UpdateStage Stage, double? Fraction = null);
 
-/// <summary>What installing an update came to: refused, or ready for the app to quit and the new version to open.</summary>
+/// <summary>What readying an update came to: refused, or verified and waiting for the app to quit into it.</summary>
 public sealed class UpdateInstall
 {
-    private readonly Action<int>? _relaunch;
+    private readonly Action<int, bool>? _finish;
     private readonly Action? _discard;
 
-    private UpdateInstall(UpdateRefusal? refusal, Action<int>? relaunch, Action? discard = null)
+    private UpdateInstall(UpdateRefusal? refusal, Action<int, bool>? finish, Action? discard = null)
     {
         Refusal = refusal;
-        _relaunch = relaunch;
+        _finish = finish;
         _discard = discard;
     }
 
     /// <summary>Why it was refused, or null once it is ready.</summary>
     public UpdateRefusal? Refusal { get; }
 
-    /// <summary>Whether everything was checked and the update waits only for the app to quit.</summary>
+    /// <summary>Whether everything was checked and the update waits only for the app to quit; the installed app is still as it was.</summary>
     public bool IsReady => Refusal is null;
 
-    /// <summary>Starts what finishes the update once process <paramref name="processId"/> has ended, and then opens the new version.</summary>
+    /// <summary>Starts what puts the update in place once process <paramref name="processId"/> has ended.</summary>
     /// <param name="processId">The running app's process, which quits next.</param>
+    /// <param name="reopen">Whether the new version then opens: after Update now, but not after a quit.</param>
     /// <exception cref="InvalidOperationException">The update was refused.</exception>
-    public void Relaunch(int processId) =>
-        (_relaunch ?? throw new InvalidOperationException("a refused update has nothing to relaunch"))(processId);
+    public void Finish(int processId, bool reopen) =>
+        (_finish ?? throw new InvalidOperationException("a refused update has nothing to finish"))(processId, reopen);
 
     /// <summary>Removes what was readied, for an install the app will not quit into after all.</summary>
     public void Discard() => _discard?.Invoke();
 
     internal static UpdateInstall Refused(UpdateRefusal refusal) => new(refusal, null);
 
-    internal static UpdateInstall Ready(Action<int> relaunch, Action? discard = null) => new(null, relaunch, discard);
+    internal static UpdateInstall Ready(Action<int, bool> finish, Action? discard = null) => new(null, finish, discard);
 }

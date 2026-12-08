@@ -474,6 +474,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     /// Asks before <paramref name="leave"/> drops a share that will not open again, running <paramref name="then"/> once the
     /// person agrees; false where nothing would be lost, and the caller goes ahead.
     /// </summary>
+    /// <param name="leave">What leaving would do.</param>
+    /// <param name="then">Runs once the person confirms.</param>
+    /// <param name="stayed">Runs if the person stays instead, or the share closes with the question unanswered.</param>
     internal bool AskBeforeLeaving(ShareLeave leave, Action then, Action? stayed = null)
     {
         ArgumentNullException.ThrowIfNull(then);
@@ -483,8 +486,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
             return false;
         }
 
+        var earlier = _afterStay;
         _afterLeave = then;
         _afterStay = stayed;
+        earlier?.Invoke();
         IsAddingToItem = false;
         Leaving = leave;
         return true;
@@ -514,7 +519,9 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         _held = null;
         _opensAs = null;
         _afterLeave = null;
+        var stayed = _afterStay;
         _afterStay = null;
+        stayed?.Invoke();
         TargetField = null;
         Passphrase.Dispose();
         SignIn?.Dispose();

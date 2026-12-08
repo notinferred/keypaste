@@ -128,7 +128,7 @@ public sealed partial class MoveToApplications
         // A newer keypaste already there opens instead, only once it passes the checks the copy would; one that fails is replaced.
         if (InstalledVersion(installed) is { } other && other > _running && checks.Check(installed, Bundle, other) is null)
         {
-            return UpdateInstall.Ready(processId => Finish(processId, installed, string.Empty, string.Empty, volume));
+            return UpdateInstall.Ready((processId, _) => Finish(processId, installed, string.Empty, string.Empty, volume));
         }
 
         var staged = Path.Combine(_applications, _updatePrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
@@ -147,7 +147,7 @@ public sealed partial class MoveToApplications
 
         var previous = Path.Combine(_applications, _previousPrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
 
-        return UpdateInstall.Ready(processId => Finish(processId, installed, staged, previous, volume), () => Delete(staged));
+        return UpdateInstall.Ready((processId, _) => Finish(processId, installed, staged, previous, volume), () => Delete(staged));
     }
 
     private void Finish(int processId, string installed, string staged, string previous, string volume) => _launcher.Start(

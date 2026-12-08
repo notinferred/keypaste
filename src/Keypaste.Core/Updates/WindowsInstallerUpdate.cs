@@ -49,16 +49,22 @@ internal sealed class WindowsInstallerUpdate(IProcessRunner runner, IUpdateLaunc
             return UpdateInstall.Refused(UpdateRefusal.WrongPublisher);
         }
 
-        return UpdateInstall.Ready(processId => launcher.Start(
+        return UpdateInstall.Ready((processId, reopen) => launcher.Start(
             PowerShell,
-            ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", FinishScript(processId, package, target.InstalledPath)]));
+            ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", FinishScript(processId, package, target.InstalledPath, reopen)]));
     }
 
-    /// <summary>Waits for the app to end, installs the MSI with progress and no questions, then opens the program, new or, if the install failed, old.</summary>
-    internal string FinishScript(int processId, string package, string program) =>
+    /// <inheritdoc/>
+    /// <remarks>The MSI waits under keypaste's home, which the updater empties itself; nothing is left beside the program.</remarks>
+    public void RemovePrepared(UpdateTarget target)
+    {
+    }
+
+    /// <summary>Waits for the app to end, installs the MSI with progress and no questions, then, when <paramref name="reopen"/>, opens the program, new or, if the install failed, old.</summary>
+    internal string FinishScript(int processId, string package, string program, bool reopen) =>
         $"Wait-Process -Id {processId.ToString(CultureInfo.InvariantCulture)} -ErrorAction SilentlyContinue; "
-        + $"Start-Process -FilePath {Quoted(Msiexec)} -ArgumentList @('/i', {Quoted("\"" + package + "\"")}, '/passive', '/norestart') -Wait; "
-        + $"Start-Process -FilePath {Quoted(program)}";
+        + $"Start-Process -FilePath {Quoted(Msiexec)} -ArgumentList @('/i', {Quoted("\"" + package + "\"")}, '/passive', '/norestart') -Wait"
+        + (reopen ? $"; Start-Process -FilePath {Quoted(program)}" : string.Empty);
 
     /// <summary>A PowerShell string literal of <paramref name="text"/>: single quotes, each quote character PowerShell reads as one doubled.</summary>
     internal static string Quoted(string text)

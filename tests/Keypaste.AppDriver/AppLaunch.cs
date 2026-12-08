@@ -182,7 +182,7 @@ internal static class AppLaunch
         input.Start();
     }
 
-    /// <summary>Core's own updater, over its own transport to dl.keypaste.com, as an installed AppImage's would be; only an Update click installs, which no test sends.</summary>
+    /// <summary>Core's own updater, over its own transport to dl.keypaste.com, as an installed AppImage's would be; only Update now, or a quit 48 hours after a check found a release, installs, and no test does either.</summary>
     private static CoreUpdater? RealUpdater(string home)
     {
         if (!Infrastructure.SemanticVersion.TryParse(CoreInfo.Version, out var running) || Environment.ProcessPath is not { } program)

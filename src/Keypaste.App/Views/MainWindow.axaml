@@ -31,6 +31,13 @@
             Background="Transparent"
             WindowDecorationProperties.ElementRole="TitleBar" />
 
+    <!-- The update notice at the unlock screen's foot, where the shell draws it among its own notices (F.130). -->
+    <views:UpdateNoticeView Name="UpdateNoticeHost"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Margin="{x:Static views:WindowChrome.NoticeMargin}"
+                            MaxWidth="560" />
+
     <!-- Windows and Linux have no menu bar, so the menus open from here, over the titlebar's empty first column
          and the drag strip alike; macOS draws its traffic lights where this would sit. -->
     <Panel Height="{x:Static views:WindowChrome.TitleBarHeight}" HorizontalAlignment="Left" VerticalAlignment="Top">

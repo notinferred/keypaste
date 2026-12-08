@@ -509,6 +509,28 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(1, searched);
     }
 
+    /// <summary>One toast shows at a time at the window's foot: a ready update's notice waits while a toast shows and comes back after it.</summary>
+    [Fact]
+    public async Task The_update_notice_gives_way_to_a_toast_and_comes_back_after_it()
+    {
+        using var updater = new Session.QuitIntoUpdateTests.ReadyUpdater();
+        using var updates = new AppUpdates(updater, new DesktopPreferences(_fixture.Home), _clock, action => action());
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock) { Updates = updates };
+        var told = 0;
+        shell.PropertyChanged += (_, e) => told += e.PropertyName == nameof(ShellViewModel.ShowsUpdateNotice) ? 1 : 0;
+        Assert.False(shell.ShowsUpdateNotice);
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(shell.ShowsUpdateNotice);
+
+        shell.ShowToast("Copied the username.", ToastTone.Success);
+        Assert.False(shell.ShowsUpdateNotice);
+
+        _clock.Advance(ToastStack.DurationOf("Copied the username."));
+        Assert.True(shell.ShowsUpdateNotice);
+        Assert.True(told >= 3);
+    }
+
     [Fact]
     public void A_toast_goes_away_on_its_own()
     {

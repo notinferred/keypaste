@@ -98,6 +98,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         // The preferences the app was composed from, not a second read of the same file: what is
         // shown here is what is in force.
         _settings = preferences.Current;
+        _preferences.Changed += FollowInstallUpdates;
         _theme = _settings.Theme;
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
@@ -351,6 +352,24 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             if (_settings.CheckForUpdates != value)
             {
                 Persist(_settings with { CheckForUpdates = value });
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(InstallUpdatesHeldOff));
+            }
+        }
+    }
+
+    /// <summary>Whether Install updates automatically is held off, and says why, because Check for updates automatically is off.</summary>
+    internal bool InstallUpdatesHeldOff => Updates?.CanUpdateItself == true && !CheckForUpdates;
+
+    /// <summary>Settings › General's Install updates automatically: a ready update installs at a quit 48 hours after this computer found it.</summary>
+    internal bool InstallUpdates
+    {
+        get => _settings.InstallUpdatesAutomatically;
+        set
+        {
+            if (_settings.InstallUpdatesAutomatically != value)
+            {
+                Persist(_settings with { InstallUpdatesAutomatically = value });
                 OnPropertyChanged();
             }
         }
@@ -740,9 +759,20 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Zeroes whatever the access form holds; the shell calls this on lock and on leaving.</summary>
     public void Dispose()
     {
+        _preferences.Changed -= FollowInstallUpdates;
         Access.Dispose();
         BrowserFill?.Dispose();
         Account?.Dispose();
+    }
+
+    // The update notice's Disable automatic updates turns the switch off behind this screen, which must not save it back on.
+    private void FollowInstallUpdates(object? sender, EventArgs e)
+    {
+        if (_settings.InstallUpdatesAutomatically != _preferences.Current.InstallUpdatesAutomatically)
+        {
+            _settings = _settings with { InstallUpdatesAutomatically = _preferences.Current.InstallUpdatesAutomatically };
+            OnPropertyChanged(nameof(InstallUpdates));
+        }
     }
 
     private static string When(VaultBackup backup) =>

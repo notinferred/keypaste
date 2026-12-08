@@ -904,7 +904,23 @@
   <data name="PasteStandardName" xml:space="preserve"><value>named like an item's standard field</value></data>
   <data name="Updates" xml:space="preserve"><value>Updates</value></data>
   <data name="CheckForUpdatesAutomatically" xml:space="preserve"><value>Check for updates automatically</value></data>
-  <data name="CheckForUpdatesHelp" xml:space="preserve"><value>Asks dl.keypaste.com for a new version when keypaste opens and once a day, sending only keypaste's version. Nothing installs until you choose Update.</value></data>
+  <data name="CheckForUpdatesHelp" xml:space="preserve"><value>Asks dl.keypaste.com for a new version when keypaste opens and once a day, sending only keypaste's version, and downloads and checks a version it finds.</value></data>
+  <data name="InstallUpdatesAutomatically" xml:space="preserve"><value>Install updates automatically</value></data>
+  <data name="InstallUpdatesHelp" xml:space="preserve"><value>Installs a checked update when you quit keypaste, once 48 hours have passed since keypaste found it and if dl.keypaste.com still offers it. Off, only Update now installs.</value></data>
+  <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
+  <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
+  <data name="DisableAutomaticUpdates" xml:space="preserve"><value>Disable automatic updates</value></data>
+  <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
+  <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypaste" xml:space="preserve"><value>It installs when you quit keypaste.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypasteFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0}.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypasteTodayFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0} today.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypasteTomorrowFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0} tomorrow.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypasteOnDayFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {1} on {0}.</value></data>
+  <data name="ItInstallsWhenYouQuitKeypasteAfterTheNextCheck" xml:space="preserve"><value>It installs when you quit keypaste, once a check confirms dl.keypaste.com still offers it.</value></data>
+  <data name="ANewerKeypasteValueIsReadyInstead" xml:space="preserve"><value>A newer keypaste, {0}, came out and is ready instead.</value></data>
+  <data name="InstallUpdatesNeedsChecks" xml:space="preserve"><value>Turn on Check for updates automatically to install updates automatically.</value></data>
+  <data name="ItInstallsWhenYouChooseUpdateNow" xml:space="preserve"><value>It installs when you choose Update now.</value></data>
   <data name="CheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="CheckForUpdatesNow" xml:space="preserve"><value>Check for updates now</value></data>
   <data name="UpdateToValue" xml:space="preserve"><value>Update to {0}</value></data>

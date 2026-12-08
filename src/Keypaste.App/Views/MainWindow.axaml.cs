@@ -13,6 +13,9 @@ namespace Keypaste.App.Views;
 
 internal sealed partial class MainWindow : Window
 {
+    /// <summary>Draws the app's updates in the notice at the window's foot while the shell, which draws its own, is not showing.</summary>
+    internal void ShowUpdates(AppUpdates updates) => this.FindControl<UpdateNoticeView>("UpdateNoticeHost")!.DataContext = updates;
+
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
@@ -28,11 +31,13 @@ internal sealed partial class MainWindow : Window
         // The shell's own titlebar is the drag area while it shows; a strip over it would take its
         // clicks.
         var leaving = this.FindControl<ContentControl>("Leaving")!;
+        var updateNotice = this.FindControl<UpdateNoticeView>("UpdateNoticeHost")!;
         root.PropertyChanged += (_, change) =>
         {
             if (change.Property == ContentControl.ContentProperty)
             {
                 strip.IsVisible = change.NewValue is not ShellView;
+                updateNotice.IsVisible = change.NewValue is not ShellView;
                 ShowVibrancy();
 
                 // A screen still fading is let go once another change comes, such as a lock right after the unlock.
