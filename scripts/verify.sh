@@ -47,7 +47,8 @@ prepush        What a development machine runs before each push: only what the c
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
                workflow, script, solution or project changed, ScriptRulesTests when a document did, and TestLabelRulesTests
                when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
-               changed project. It prints each check it skipped and why, never runs a whole suite, stops the build servers,
+               changed project; a project none of whose selected tests runs on this machine counts as built. It prints
+               each check it skipped and why, never runs a whole suite, stops the build servers,
                and on a clean tree records the commit it passed at for dev.sh. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
@@ -282,8 +283,10 @@ prepare_projects() {
 project_filter=()
 project_levels=()
 level_projects=()
+# Whether a project whose selected tests all skip or match none passes; Microsoft Testing Platform exits 8 for either.
+zero_tests_pass=false
 test_projects() {
-  local i=0 options name class level queries
+  local i=0 options name class level queries code
   # xunit refuses a run that mixes the levels' query filter with a simple filter such as project_filter's.
   if [ "${#project_levels[@]}" -gt 0 ] && [ "${#project_filter[@]}" -gt 0 ]; then
     echo "verify: project_levels and project_filter cannot be combined: ${project_filter[*]}" >&2
@@ -302,7 +305,13 @@ test_projects() {
       for class in ${project_classes[$i]}; do queries+=("/*/${class%.*}/${class##*.}/*"); done
       options+=(--filter-query "${queries[@]}")
     elif [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
-    run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}"
+    code=0
+    run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}" || code=$?
+    if [ "$code" = 8 ] && [ "$zero_tests_pass" = true ]; then
+      prepush_skip "$name's tests: it built, but no test selected for it runs on this machine"
+    elif [ "$code" != 0 ]; then
+      return "$code"
+    fi
     i=$((i + 1))
   done
 }
@@ -833,6 +842,8 @@ profile_prepush() {
   if planned_area packaging; then prepush_skip 'packaging: ci packages every target'; fi
   if [ "${#projects[@]}" -gt 0 ]; then
     prepare_projects
+    # A changed class may hold only tests that skip on this system, as a Windows-only one does elsewhere.
+    zero_tests_pass=true
     test_projects
   else
     prepush_skip 'tests: no changed file names a test class or compiles into a test project'
