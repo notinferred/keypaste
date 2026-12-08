@@ -967,7 +967,8 @@ internal sealed class Driver(string home)
             {
                 action();
                 Console.Out.WriteLine("locked");
-            })));
+            })),
+            PromptScreen.Unexpected);
 #pragma warning restore CA2000
         using var agents = new AgentsScreen(this, authority);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));
