@@ -1,4 +1,5 @@
 using Keypaste.App.Globalization;
+using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
@@ -7,17 +8,28 @@ namespace Keypaste.App.ViewModels;
 
 /// <summary>A browser's pairing as Settings lists it.</summary>
 /// <param name="name">The pairing's name, as the extension lists it.</param>
-/// <param name="browser">The browser the paired build runs in.</param>
-/// <param name="identity">The build that paired, with its extension ID.</param>
+/// <param name="browser">The build that paired.</param>
 /// <param name="used">When it was last proven here.</param>
-internal sealed partial class PairingItem(string name, string browser, string identity, string used) : ObservableObject
+/// <param name="extension">What its last check here said of the extension's version, or empty when it has not been checked since keypaste started.</param>
+/// <param name="note">What the row's tooltip adds of the extension's version, or empty.</param>
+/// <param name="canUpdate">Whether its extension is older than keypaste expects.</param>
+internal sealed partial class PairingItem(string name, BrowserIdentity browser, string used, string extension, string note, bool canUpdate) : ObservableObject
 {
     internal string Name { get; } = name;
 
-    internal string Identity { get; } = identity;
+    internal BrowserIdentity Browser { get; } = browser;
 
-    /// <summary>The browser and its last use: Chrome · last used 2026-11-17 14:02.</summary>
-    internal string Summary { get; } = $"{browser} · {used}";
+    /// <summary>The build that paired, with its extension ID.</summary>
+    internal string Identity { get; } = browser.Described;
+
+    /// <summary>The build, and what the summary leaves out of its version so the last use stays whole: shown on pointing at the row.</summary>
+    internal string Tip { get; } = note.Length == 0 ? browser.Described : $"{browser.Described}\n{note}";
+
+    /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · last used 2026-11-17 14:02.</summary>
+    internal string Summary { get; } = extension.Length == 0 ? $"{browser.Browser} · {used}" : $"{browser.Browser} · {extension} · {used}";
+
+    /// <summary>Whether Update… shows: its extension is older than keypaste expects.</summary>
+    internal bool CanUpdate { get; } = canUpdate;
 
     [ObservableProperty]
     internal partial bool IsConfirmingRemove { get; set; }
@@ -67,6 +79,7 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
         AskRemoveFrameCommand = new RelayCommand<FrameTrustItem>(row => SetConfirming(row, true), row => row is not null);
         CancelRemoveFrameCommand = new RelayCommand<FrameTrustItem>(row => SetConfirming(row, false), row => row is not null);
         RemoveFrameCommand = new RelayCommand<FrameTrustItem>(RemoveFrame, row => row is not null);
+        UpdateCommand = new RelayCommand<PairingItem>(row => Message = row is null ? Message : ByHand(row), row => row?.CanUpdate == true);
 
         Rows = Read();
         Frames = ReadFrames();
@@ -80,6 +93,9 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
 
     /// <summary>Removes one pairing, having been confirmed, so the browser holding it is refused from its next check.</summary>
     internal RelayCommand<PairingItem> RemoveCommand { get; }
+
+    /// <summary>Says how to have the pairing's browser update its extension now; the extension already asks its store whenever keypaste says it is behind.</summary>
+    internal RelayCommand<PairingItem> UpdateCommand { get; }
 
     /// <summary>The pairings this computer holds for the vaults open here, by name.</summary>
     [ObservableProperty]
@@ -167,8 +183,32 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
         Frames = ReadFrames();
     }
 
+    // The store's own check is the browser's: keypaste asks no store itself (docs/network.md), so it names the browser's own way to hurry it.
+    // A build from the Chrome Web Store may run in Brave or another Chromium browser, so its steps name Brave's address too.
+    private static string ByHand(PairingItem row) =>
+        ReferenceEquals(row.Browser, BrowserIdentity.FirefoxAddOns) ? Strings.UpdateFirefoxExtension
+        : ReferenceEquals(row.Browser, BrowserIdentity.EdgeAddOns) ? UseText.UpdateExtensionAt("edge://extensions")
+        : UseText.UpdateExtensionAt("chrome://extensions (brave://extensions in Brave)");
+
     private IReadOnlyList<PairingItem> Read() =>
-        [.. _authority.Pairings().Select(row => new PairingItem(row.Pairing.Id, row.Pairing.Identity.Browser, row.Pairing.Identity.Described, Used(row)))];
+        [.. _authority.Pairings().Select(row => Item(row, row.ExtensionVersion is { } version && ExtensionVersions.IsBehind(version)))];
+
+    private static PairingItem Item(PairingRow row, bool behind)
+    {
+        var (extension, note) = row.ExtensionVersion switch
+        {
+            null => (string.Empty, string.Empty),
+            "" => (Strings.OldExtension, UseText.ExtensionOlderThan(ExtensionVersions.Shown(ExtensionVersions.FirstReporting))),
+            var version => (UseText.Extension(version), string.Empty),
+        };
+
+        if (behind)
+        {
+            note = (note + " " + UseText.KeypasteExpectsExtension(ExtensionVersions.Shown(ExtensionVersions.Expected))).TrimStart();
+        }
+
+        return new PairingItem(row.Pairing.Id, row.Pairing.Identity, Used(row), extension, note, behind);
+    }
 
     private static string Used(PairingRow row) => row.LastUsed is { } at
         ? "last used " + PersonTime.Moment(at.ToLocalTime())

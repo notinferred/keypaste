@@ -132,6 +132,50 @@ public sealed partial class BrowserPairingTests
     });
 
     /// <summary>
+    /// Settings names each pairing's extension version once it is checked; one older than keypaste expects says so on pointing at
+    /// the row and offers Update…, which says how to update it by hand, and one too old to report is named as such.
+    /// </summary>
+    [Fact]
+    public Task Settings_shows_the_extension_s_version_and_Update_says_how_by_hand() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "work laptop");
+        await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
+        using var browserFill = new BrowserFillViewModel(app.Authority);
+        var expected = ExtensionVersions.Shown(ExtensionVersions.Expected);
+        var first = ExtensionVersions.Shown(ExtensionVersions.FirstReporting);
+        var older = new Version(ExtensionVersions.Expected.Major, ExtensionVersions.Expected.Minor, ExtensionVersions.Expected.Build - 1).ToString(3);
+
+        var unseen = Assert.Single(browserFill.Rows);
+        await link.CheckAsync(Check(app, "work laptop"), Token);
+        var throughOldRelay = Assert.Single(browserFill.Rows);
+        await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = string.Empty }, Token);
+        var tooOld = Assert.Single(browserFill.Rows);
+        await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token);
+        var behind = Assert.Single(browserFill.Rows);
+        browserFill.UpdateCommand.Press(behind);
+        await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = expected }, Token);
+        var current = Assert.Single(browserFill.Rows);
+
+        Assert.False(unseen.CanUpdate);
+        Assert.DoesNotContain("extension", unseen.Summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("extension", throughOldRelay.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Chrome · old extension · last used ", tooOld.Summary, StringComparison.Ordinal);
+        Assert.Contains($"\nIts extension is older than {first}, which first says its version.", tooOld.Tip, StringComparison.Ordinal);
+        Assert.Equal(BrowserIdentity.ChromeWebStore.Described, tooOld.Identity);
+        Assert.Equal(ExtensionVersions.FirstReporting <= ExtensionVersions.Expected, tooOld.CanUpdate);
+        Assert.True(behind.CanUpdate);
+        Assert.StartsWith($"Chrome · extension {older} · last used ", behind.Summary, StringComparison.Ordinal);
+        Assert.EndsWith($"\nkeypaste expects extension {expected} or later.", behind.Tip, StringComparison.Ordinal);
+        Assert.Equal(
+            "The browser updates the extension from its store within a few hours. To update now, open chrome://extensions (brave://extensions in Brave), turn on Developer mode and press Update.",
+            browserFill.Message);
+        Assert.False(current.CanUpdate);
+        Assert.StartsWith($"Chrome · extension {expected} · last used ", current.Summary, StringComparison.Ordinal);
+        Assert.Equal(BrowserIdentity.ChromeWebStore.Described, current.Identity);
+    });
+
+    /// <summary>
     /// A confirmation on screen when the desktop merges another program's save is withdrawn with what else waited on the person: its
     /// window closes, the browser is refused, and no pairing is saved.
     /// </summary>

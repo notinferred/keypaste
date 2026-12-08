@@ -54,6 +54,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Dictionary<(string Pairing, string Origin), BrowserLastWrite> _lastWrites = [];
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _uses = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _versions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ContinuedFill> _continued = new(StringComparer.Ordinal);
     private readonly Func<IReadOnlyList<PairingVault>> _unlocked = unlocked ?? (() => []);
     private readonly Func<IReadOnlyList<string>> _locked = locked ?? (() => []);
@@ -63,7 +64,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private int _refusals;
     private DateTimeOffset _refusedAt;
 
-    /// <summary>Raised, on whichever thread made it, once a pairing is made or removed.</summary>
+    /// <summary>Raised, on whichever thread made it, once a pairing is made or removed, or what Settings shows of one changes.</summary>
     public event EventHandler? Changed;
 
     /// <summary>This computer's pairings file.</summary>
@@ -80,6 +81,14 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <param name="pairing">The pairing's name.</param>
     /// <returns>The time, or null.</returns>
     public DateTimeOffset? LastUse(string pairing) => _uses.TryGetValue(pairing, out var at) ? at : null;
+
+    /// <summary>
+    /// The extension version the pairing's last check here reported, empty when the extension named none, as one before
+    /// <see cref="ExtensionVersions.FirstReporting"/> does, or null when no check since this process started came through a relay that forwards it.
+    /// </summary>
+    /// <param name="pairing">The pairing's name.</param>
+    /// <returns>The version as reported, empty, or null.</returns>
+    public string? ExtensionVersion(string pairing) => _versions.TryGetValue(pairing, out var version) ? version : null;
 
     /// <summary>The vaults unlocked in this process now.</summary>
     internal IReadOnlyList<PairingVault> Unlocked() => _unlocked();
@@ -116,9 +125,22 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
 
     internal void Used(string pairing, DateTimeOffset at) => _uses[pairing] = at;
 
+    /// <summary>Keeps the version a pairing's check reported, or empty for none, saying so when it changed.</summary>
+    internal void Reported(string pairing, string version)
+    {
+        if (_versions.TryGetValue(pairing, out var known) && known == version)
+        {
+            return;
+        }
+
+        _versions[pairing] = version;
+        Change();
+    }
+
     internal void Forget(string pairing)
     {
         _uses.TryRemove(pairing, out _);
+        _versions.TryRemove(pairing, out _);
 
         lock (_gate)
         {
@@ -356,7 +378,11 @@ internal sealed record BrowserLastWrite(string Uuid, string Vault, bool Created,
 /// <summary>A pairing as Settings lists it.</summary>
 /// <param name="Pairing">What this computer records.</param>
 /// <param name="LastUsed">When it was last paired or checked since this process started, or null.</param>
-public sealed record PairingRow(BrowserPairing Pairing, DateTimeOffset? LastUsed);
+public sealed record PairingRow(BrowserPairing Pairing, DateTimeOffset? LastUsed)
+{
+    /// <summary>What <see cref="OwnerPairings.ExtensionVersion"/> says of it.</summary>
+    public string? ExtensionVersion { get; init; }
+}
 
 /// <summary>What removing a pairing came to.</summary>
 /// <param name="Removed">Whether this computer no longer holds it.</param>
@@ -453,7 +479,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         try
         {
             return _unlockedFor(_lifetime) is { } vault
-                ? [.. _pairings.File.List(Vouching(vault)).Select(pairing => new PairingRow(pairing, _pairings.LastUse(pairing.Id)))]
+                ? [.. _pairings.File.List(Vouching(vault)).Select(pairing => new PairingRow(pairing, _pairings.LastUse(pairing.Id)) { ExtensionVersion = _pairings.ExtensionVersion(pairing.Id) })]
                 : [];
         }
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
@@ -674,14 +700,24 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var proof = Prove(request.Pairing, request.IdentificationKey, browser);
 
-        if (proof.Pairing is { } pairing)
+        if (proof.Pairing is not { } pairing)
         {
-            Adopt(pairing);
+            return ValueTask.FromResult(new BrowserReply(proof.Outcome, proof.Reason));
         }
 
-        return ValueTask.FromResult(proof.Pairing is not null
-            ? new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = request.Pairing }
-            : new BrowserReply(proof.Outcome, proof.Reason));
+        Adopt(pairing);
+
+        // A relay that forwards no version leaves what was known; only an extension that reports one can check for an update.
+        if (request.ExtensionVersion is { } version)
+        {
+            _pairings.Reported(pairing.Id, version);
+        }
+
+        return ValueTask.FromResult(new BrowserReply(BrowserOutcome.Done, string.Empty)
+        {
+            Pairing = request.Pairing,
+            CheckForUpdate = ExtensionVersions.TryParse(request.ExtensionVersion, out _) && ExtensionVersions.IsBehind(request.ExtensionVersion!),
+        });
     }
 
     /// <inheritdoc/>

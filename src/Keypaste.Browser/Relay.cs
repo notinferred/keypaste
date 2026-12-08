@@ -294,6 +294,16 @@ internal sealed class Relay : IAsyncDisposable
         writer.WriteEndArray();
     }
 
+    /// <summary>
+    /// The version a check names, forwarded only to an owner that decides it: as a manifest writes one, or empty when the extension
+    /// sent none or anything else, so the owner tells an extension too old to report from a relay that forwards nothing. The
+    /// extension sends it before it knows the features, so a check is never refused over it.
+    /// </summary>
+    private string? ReportedExtensionVersion(Dictionary<string, string> inner) =>
+        !Decides(BrowserFeatures.Version) ? null
+        : inner.GetValueOrDefault("version") is { } version && ExtensionVersions.TryParse(version, out _) ? version
+        : string.Empty;
+
     /// <summary>Whether the owner this relay attached to last decides a feature, so a request member that needs it may be forwarded.</summary>
     private bool Decides(string feature) => _features.Contains(feature, StringComparer.Ordinal);
 
@@ -342,13 +352,22 @@ internal sealed class Relay : IAsyncDisposable
             return Error(TestAssociate, ExtensionError.DatabaseNotOpened);
         }
 
-        var request = new BrowserCheckRequest(pairing, key) { Vault = VaultPath, Session = session };
+        var request = new BrowserCheckRequest(pairing, key) { ExtensionVersion = ReportedExtensionVersion(inner), Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.CheckAsync(request, token), stop).ConfigureAwait(false);
 
         if (reply is { Outcome: BrowserOutcome.Done })
         {
             _paired = new Pairing(pairing, key, session);
-            return Sealed(TestAssociate, replyNonce, writer => WritePaired(writer, pairing));
+            var checkForUpdate = reply.CheckForUpdate && Decides(BrowserFeatures.Version);
+            return Sealed(TestAssociate, replyNonce, writer =>
+            {
+                WritePaired(writer, pairing);
+
+                if (checkForUpdate)
+                {
+                    writer.WriteString("checkUpdate", True);
+                }
+            });
         }
 
         return Error(TestAssociate, reply is null or { Outcome: BrowserOutcome.Locked }

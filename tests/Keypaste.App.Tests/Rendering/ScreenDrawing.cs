@@ -1166,8 +1166,11 @@ internal static class ScreenDrawing
         var settingsScreen = Assert.IsType<SettingsViewModel>(shell.Content);
         settingsScreen.Section = SettingsSectionChoice.Browser;
         var browserFill = settingsScreen.BrowserFill!;
-        var pairing = new PairingItem("work laptop", "Chrome", "keypaste's extension from the Chrome Web Store (kabnajpeogcbndlfgibmhiichfkgpdla)", "last used 2 days ago");
-        SetDrawnState(browserFill, nameof(browserFill.Rows), new[] { pairing });
+        // A pairing's extension as new as keypaste expects, one older, and one too old to say its version (S-0007g).
+        var pairing = new PairingItem("work laptop", Core.Browser.BrowserIdentity.ChromeWebStore, "last used 2 days ago", "extension 1.0.3", string.Empty, canUpdate: false);
+        var behind = new PairingItem("studio", Core.Browser.BrowserIdentity.EdgeAddOns, "last used today", "extension 1.0.2", "keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        var older = new PairingItem("home", Core.Browser.BrowserIdentity.FirefoxAddOns, "last used 5 days ago", "old extension", "Its extension is older than 1.0.3, which first says its version. keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        SetDrawnState(browserFill, nameof(browserFill.Rows), new[] { pairing, behind, older });
         WindowInput.Drain();
         foreach (var toast in shell.Toasts.Shown.ToList())
         {
@@ -1181,6 +1184,10 @@ internal static class ScreenDrawing
         pairing.IsConfirmingRemove = true;
         Save(window, output, "04-settings-browser-fill-remove");
         pairing.IsConfirmingRemove = false;
+        WindowInput.Drain();
+        SetDrawnState(browserFill, nameof(browserFill.Message), UseText.UpdateExtensionAt("edge://extensions"));
+        Save(window, output, "04-settings-browser-fill-update");
+        SetDrawnState(browserFill, nameof(browserFill.Message), string.Empty);
         WindowInput.Drain();
         scroller.Offset = default;
         WindowInput.Drain();

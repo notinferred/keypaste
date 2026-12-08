@@ -921,6 +921,53 @@ public sealed class RelayTests
         Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Frames], paired.Message!["features"]!.AsArray().Select(feature => (string?)feature));
     }
 
+    /// <summary>
+    /// The extension sends its version before it knows what keypaste decides, so the check is answered whatever it says: an owner
+    /// that does not decide it gets nothing, and one that does gets an empty version for none or one no manifest writes, so it can
+    /// tell an extension too old to report from a relay that forwards nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "1.0.3", "1.0.3")]
+    [InlineData(false, "1.0.3", null)]
+    [InlineData(true, "1.0.3; a note", "")]
+    [InlineData(true, "", "")]
+    [InlineData(true, null, "")]
+    [InlineData(false, null, null)]
+    public async Task A_check_names_the_extension_s_version_only_to_an_owner_that_decides_it(bool decided, string? version, string? forwarded)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decided ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        var key = Key();
+        var fields = Pairing(key);
+
+        if (version is not null)
+        {
+            fields["version"] = version;
+        }
+
+        var check = await rig.Browser.RequestAsync("test-associate", fields, Token);
+
+        Assert.NotNull(check.Message);
+        Assert.Equal(
+            new BrowserCheckRequest(_pairing, key) { ExtensionVersion = forwarded, Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserCheckRequest>(rig.Owner.Asked[^1]));
+    }
+
+    [Theory]
+    [InlineData(true, true, "true")]
+    [InlineData(true, false, null)]
+    [InlineData(false, true, null)]
+    public async Task A_check_s_answer_asks_the_extension_to_check_for_an_update_only_when_the_owner_says_it_is_behind_and_decides_it(bool decided, bool behind, string? told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decided ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.CheckReply = new BrowserReply(BrowserOutcome.Done, string.Empty) { CheckForUpdate = behind };
+
+        var check = await CheckAsync(rig, Key());
+
+        Assert.Equal(told, (string?)check.Message!["checkUpdate"]);
+    }
+
     [Fact]
     public async Task A_fill_of_the_parts_a_page_shows_a_continuation_and_a_frame_reach_the_owner_and_where_it_continues_comes_back()
     {

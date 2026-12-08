@@ -332,6 +332,8 @@ public static class Strings
     public static string ExportEnvKeypasteLabel => Manager.GetString("ExportEnvKeypasteLabel", CultureInfo.CurrentUICulture)!;
     public static string ExportLabel => Manager.GetString("ExportLabel", CultureInfo.CurrentUICulture)!;
     public static string ExtensionNotInstalled => Manager.GetString("ExtensionNotInstalled", CultureInfo.CurrentUICulture)!;
+    public static string ExtensionOlderThanValue => Manager.GetString("ExtensionOlderThanValue", CultureInfo.CurrentUICulture)!;
+    public static string ExtensionValue => Manager.GetString("ExtensionValue", CultureInfo.CurrentUICulture)!;
     public static string FavoriteLabel => Manager.GetString("FavoriteLabel", CultureInfo.CurrentUICulture)!;
     public static string Favorites => Manager.GetString("Favorites", CultureInfo.CurrentUICulture)!;
     public static string Field => Manager.GetString("Field", CultureInfo.CurrentUICulture)!;
@@ -491,6 +493,7 @@ public static class Strings
     public static string KeypasteCouldNotCheckValueSoItLeavesItValue => Manager.GetString("KeypasteCouldNotCheckValueSoItLeavesItValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCouldNotRemoveAllOfIt => Manager.GetString("KeypasteCouldNotRemoveAllOfIt", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCouldntMoveItselfToApplications => Manager.GetString("KeypasteCouldntMoveItselfToApplications", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteExpectsExtensionValue => Manager.GetString("KeypasteExpectsExtensionValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteHasntOpenedThisFileBefore => Manager.GetString("KeypasteHasntOpenedThisFileBefore", CultureInfo.CurrentUICulture)!;
     public static string KeypasteHelp => Manager.GetString("KeypasteHelp", CultureInfo.CurrentUICulture)!;
     public static string KeypasteHome => Manager.GetString("KeypasteHome", CultureInfo.CurrentUICulture)!;
@@ -667,6 +670,7 @@ public static class Strings
     public static string NowLoadsDevValue => Manager.GetString("NowLoadsDevValue", CultureInfo.CurrentUICulture)!;
     public static string Off => Manager.GetString("Off", CultureInfo.CurrentUICulture)!;
     public static string OfferInBrowserFill => Manager.GetString("OfferInBrowserFill", CultureInfo.CurrentUICulture)!;
+    public static string OldExtension => Manager.GetString("OldExtension", CultureInfo.CurrentUICulture)!;
     public static string OldListStaysUntilNextRelease => Manager.GetString("OldListStaysUntilNextRelease", CultureInfo.CurrentUICulture)!;
     public static string Older => Manager.GetString("Older", CultureInfo.CurrentUICulture)!;
     public static string On => Manager.GetString("On", CultureInfo.CurrentUICulture)!;
@@ -1097,6 +1101,9 @@ public static class Strings
     public static string UnpairEllipsis => Manager.GetString("UnpairEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UnpairValue => Manager.GetString("UnpairValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateCheckFailed => Manager.GetString("UpdateCheckFailed", CultureInfo.CurrentUICulture)!;
+    public static string UpdateEllipsis => Manager.GetString("UpdateEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string UpdateExtensionAtValue => Manager.GetString("UpdateExtensionAtValue", CultureInfo.CurrentUICulture)!;
+    public static string UpdateFirefoxExtension => Manager.GetString("UpdateFirefoxExtension", CultureInfo.CurrentUICulture)!;
     public static string UpdateLogin => Manager.GetString("UpdateLogin", CultureInfo.CurrentUICulture)!;
     public static string UpdateNow => Manager.GetString("UpdateNow", CultureInfo.CurrentUICulture)!;
     public static string UpdateOneReferenceValue => Manager.GetString("UpdateOneReferenceValue", CultureInfo.CurrentUICulture)!;
@@ -1110,6 +1117,7 @@ public static class Strings
     public static string UpdateRefusedSignature => Manager.GetString("UpdateRefusedSignature", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedUnreachable => Manager.GetString("UpdateRefusedUnreachable", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedUnsignedCopy => Manager.GetString("UpdateRefusedUnsignedCopy", CultureInfo.CurrentUICulture)!;
+    public static string UpdateTheExtensionOfValue => Manager.GetString("UpdateTheExtensionOfValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateTheOtherUsersValue => Manager.GetString("UpdateTheOtherUsersValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateToValue => Manager.GetString("UpdateToValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateWhichLogin => Manager.GetString("UpdateWhichLogin", CultureInfo.CurrentUICulture)!;

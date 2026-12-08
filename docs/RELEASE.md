@@ -130,7 +130,7 @@ The withdrawn version's files stay at their paths, with their checksums and atte
 An upload that stopped partway was never advertised, so the pointer, the feed and the pages still name the last known good, and none of them moves. Its prefix keeps what it holds: `publish-release.sh` refuses a prefix that is not empty, so the version cannot be completed or retried. Leave it out of `published[]`, name it as never published under [Published releases](#published-releases), as 0.4.0 and 0.5.0 are, and cut the next version through [Cutting a release](#cutting-a-release).
 
 - **Package managers.** keypaste has no Homebrew, Scoop or winget entry. Once one exists, step 1 also moves its manifest back to the last known good, and step 5 forward.
-- **Browser extension stores.** The extension ships separately through the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons, and a browser updates it only to a higher version. A bad extension version is replaced by resubmitting the last known good extension at a higher version to each store, whose review sets how soon it arrives.
+- **Browser extension stores.** The extension ships separately through the Chrome Web Store, Microsoft Edge Add-ons and Firefox Add-ons, and a browser updates it only to a higher version. A bad extension version is replaced by resubmitting the last known good extension at a higher version to each store, whose review sets how soon it arrives. Once Chrome, Edge and Firefox all list a new extension version, one product commit raises the `extension` pin and `ExtensionVersions.Expected` to it, so Settings never calls an extension behind that a browser can't update yet.
 
 ### Rehearsal
 

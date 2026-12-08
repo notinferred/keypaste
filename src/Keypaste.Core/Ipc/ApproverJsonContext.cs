@@ -671,6 +671,7 @@ internal sealed class BrowserCheckRequestFrame(BrowserCheckRequest request)
     public string Session => request.Session;
     public string Pairing => request.Pairing;
     public string IdentificationKey => request.IdentificationKey;
+    public string? ExtensionVersion => request.ExtensionVersion;
 }
 
 internal sealed class BrowserListRequestFrame(BrowserListRequest request)
@@ -723,6 +724,9 @@ internal sealed class BrowserReplyFrame(BrowserReply reply)
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public string? Pairing => reply.Pairing;
+
+    // Written only when true, so every other answer is the frame it always was.
+    public bool? CheckForUpdate => reply.CheckForUpdate ? true : null;
 }
 
 internal sealed class BrowserListReplyFrame(BrowserListReply reply)

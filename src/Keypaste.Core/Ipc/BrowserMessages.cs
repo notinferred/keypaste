@@ -37,6 +37,13 @@ public sealed record BrowserPairRequest(string IdentificationKey)
 /// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
 public sealed record BrowserCheckRequest(string Pairing, string IdentificationKey)
 {
+    /// <summary>
+    /// The extension's own version as it reported it, such as <c>1.0.3</c>, which Settings shows; empty when the extension sent none,
+    /// as one before <see cref="Keypaste.Core.Browser.ExtensionVersions.FirstReporting"/> does; null through a relay that forwards no
+    /// version, as one older than this owner or one whose owner does not decide <see cref="BrowserFeatures.Version"/>, so nothing is known.
+    /// </summary>
+    public string? ExtensionVersion { get; init; }
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -45,7 +52,7 @@ public sealed record BrowserCheckRequest(string Pairing, string IdentificationKe
 
     /// <summary>A description with the key left out.</summary>
     /// <returns>The pairing, vault and session.</returns>
-    public override string ToString() => $"BrowserCheckRequest {{ Pairing = {Pairing}, Vault = {Vault}, Session = {Session} }}";
+    public override string ToString() => $"BrowserCheckRequest {{ Pairing = {Pairing}, ExtensionVersion = {ExtensionVersion}, Vault = {Vault}, Session = {Session} }}";
 }
 
 /// <summary>
@@ -133,11 +140,17 @@ public static class BrowserFeatures
     /// <summary>A list, a login's fill or a one-time code's may be for a frame of another origin than its tab (<see cref="BrowserListRequest.TopUrl"/>).</summary>
     public const string Frames = "frames";
 
+    /// <summary>
+    /// A pairing's check names the extension's version, and its answer may ask the extension to check its store for an update
+    /// (<see cref="BrowserCheckRequest.ExtensionVersion"/>, <see cref="BrowserReply.CheckForUpdate"/>).
+    /// </summary>
+    public const string Version = "version";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -218,6 +231,9 @@ public sealed record BrowserReply(BrowserOutcome Outcome, string Reason)
 {
     /// <summary>The pairing a pairing or a check answered for, or null.</summary>
     public string? Pairing { get; init; }
+
+    /// <summary>Whether a check's answer asks the extension to check its browser's store for an update, as it is older than this owner expects.</summary>
+    public bool CheckForUpdate { get; init; }
 }
 
 /// <summary>One login released to a browser: of an item's username and password those the page shows, its title and its UUID, and nothing else of it.</summary>
