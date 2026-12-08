@@ -117,6 +117,16 @@ plan_everything() {
 
 is_commit() { [ -n "${1//0/}" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
 
+# Whether release-targets.json differs from $1's only in its published list, which only the release scripts read: the
+# checks job, which runs on every push, and the install workflows, which are dispatched (no backend test reads it).
+only_published_changed() {
+  local before after
+  command -v jq >/dev/null 2>&1 || return 1
+  before="$(git show "$1:release-targets.json" 2>/dev/null | jq -S 'del(.published)' 2>/dev/null)" || return 1
+  after="$(jq -S 'del(.published)' release-targets.json 2>/dev/null)" || return 1
+  [ -n "$before" ] && [ "$before" = "$after" ]
+}
+
 run_plan() {
   local base='' before='' paths_file='' mode compare='' why path
   while [ "$#" -gt 0 ]; do
@@ -165,6 +175,11 @@ run_plan() {
   while IFS= read -r path || [ -n "$path" ]; do
     [ -n "$path" ] || continue
     match_path "$path"
+    if [ "$path" = release-targets.json ] && [ -n "$compare" ] && only_published_changed "$compare"; then
+      echo "plan:   $path: only its published list changed, which only the checks job reads, so documents" >&2
+      add_areas docs
+      continue
+    fi
     if [ -z "$matched" ]; then
       echo "plan:   $path: no rule names it, so everything" >&2
       add_areas full
@@ -324,6 +339,18 @@ selftest() {
   check "a merge group compares with the commit its queue builds on" docs_only in_group --before "$code_commit"
   check 'a merge group whose base this clone lacks plans everything' full \
     in_group --before 0000000000000000000000000000000000000000
+  printf '%s\n' '{"components":{"app":{"targets":[1]}},"published":[]}' > "$repo/release-targets.json"
+  g add -A && g commit -qm targets
+  g update-ref refs/remotes/origin/main HEAD
+  printf '%s\n' '{"components":{"app":{"targets":[1]}},"published":[{"version":"9.9.9","advertised":true}]}' > "$repo/release-targets.json"
+  g commit -qam advertise
+  check 'a release record that changes only published plans nothing on a branch' docs_only in_repo refs/heads/task/example
+  check "a release record that changes only published plans nothing in main's merge queue" docs_only in_group --before HEAD~1
+  check "a release record that changes only published plans nothing on main" docs_only in_repo refs/heads/main --before HEAD~1
+  printf '%s\n' '{"components":{"app":{"targets":[2]}},"published":[{"version":"9.9.9","advertised":true}]}' > "$repo/release-targets.json"
+  g commit -qam targets
+  check 'a release definition change beyond published still plans its areas' 'backend packaging setup' \
+    in_repo refs/heads/task/example --base HEAD~1
   g mv src/Keypaste.Core/Vault.cs docs/FEATURES.md
   g commit -qm move
   check 'a file moved out of Core still plans Core' 'backend desktop extension' in_repo refs/heads/task/example --base HEAD~1
