@@ -25,7 +25,7 @@ Security reports get the highest priority. Credit in the advisory and changelog 
 
 ## Supported versions
 
-The published release is 1.0.0, the desktop app's first release, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
+The published release is 1.0.1. The desktop app's first release was 1.0.0, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
 
 | Version | Supported | Status |
 |---|---|---|
@@ -37,7 +37,7 @@ The published release is 1.0.0, the desktop app's first release, with the CLI an
 
 There is no long-term support line before 1.0. Fixes go to `main` and the next release. Published archives never change, so an old download keeps its defects.
 
-**If you installed `v0.1.0` or `v0.2.0`, replace it with the current release, 1.0.0** ([changelog](CHANGELOG.md#100)). These are the recorded defects of the superseded versions:
+**If you installed `v0.1.0`, `v0.2.0` or 1.0.0, replace it with the current release, 1.0.1** ([changelog](CHANGELOG.md#101)). These are the recorded defects of the superseded versions:
 
 | Defect | In | Fixed in |
 |---|---|---|
@@ -53,6 +53,7 @@ There is no long-term support line before 1.0. Fixes go to `main` and the next r
 | saving while another program saves the same vault can undo its change, with no history entry | `v0.1.0`, `v0.2.0` | `v0.3.0` |
 | on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time; nothing is lost | `v0.1.0`, `v0.2.0` | `v0.3.0` |
 | an agent asking for entry names on a loaded machine can be told to start keypaste agent for a process that is already running; nothing is lost | `v0.2.0` | `v0.3.0` |
+| an agent can get a KeePass 2 HOTP seed (`HmacOtp-*` fields), on request or without asking under a custom fields Allow; reset that token at its issuer | `v1.0.0` | `v1.0.1` |
 
 ## Verifying a release
 

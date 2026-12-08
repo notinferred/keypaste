@@ -1,6 +1,6 @@
 # keypaste privacy policy
 
-Version 2026-11-30.
+Version 2026-12-08.
 
 Dan I Ochoa Barrios, an individual doing business as keypaste ("keypaste", "we", "us"), publishes keypaste and runs its services. This policy says what keypaste's app, command line, MCP bridge, browser extension, services and website send to us, what we keep, and what you can ask of us. Our [terms of use](https://keypaste.com/terms/) cover the rest.
 
