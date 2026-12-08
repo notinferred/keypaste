@@ -207,15 +207,16 @@ public sealed class FilesByDragTests
         }
 
         BackupBeside(fifo);
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         using var stop = new CancellationTokenSource();
+        var released = false;
 
         // Lets a read that wrongly opened the FIFO go on, so this fails rather than hanging the run.
-        var release = Task.Delay(TimeSpan.FromSeconds(5), stop.Token).ContinueWith(
+        var release = Task.Delay(TimeSpan.FromSeconds(10), stop.Token).ContinueWith(
             waited =>
             {
                 if (waited.IsCompletedSuccessfully)
                 {
+                    released = true;
                     using var writer = File.OpenWrite(fifo);
                 }
             },
@@ -226,7 +227,7 @@ public sealed class FilesByDragTests
         await stop.CancelAsync();
         await release;
 
-        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(4), "the screen opened the FIFO");
+        Assert.False(released, "the screen opened the FIFO, and waited for a writer");
         Assert.True(screen.Model.IsRestoreOnly);
         Finish(screen);
     });
