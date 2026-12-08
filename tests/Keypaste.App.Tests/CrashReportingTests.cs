@@ -384,12 +384,7 @@ public sealed partial class CrashReportingTests : IDisposable
         Assert.Equal(new Uri("https://api.keypaste.com/v1/crash"), sent.Uri);
         Assert.Equal(waiting.Json.ToArray(), sent.Body);
 
-        for (var i = 0; i < 100 && crashes.Waiting().Count > 0; i++)
-        {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
-
-        Assert.Empty(crashes.Waiting());
+        await Eventually.HoldsAsync(() => crashes.Waiting().Count == 0, TimeSpan.FromSeconds(10), "the sent report was still waiting");
 
         crashes.SetSending(false);
         Assert.False(crashes.HasSender);
