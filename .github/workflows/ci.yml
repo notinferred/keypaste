@@ -4,9 +4,10 @@ on:
   # Every run tests what the plan says the change can affect. A branch's push runs the backend's jobs on Linux alone,
   # since macOS's 5 concurrent jobs otherwise queue branch pushes for hours, and every other job, the desktop's and the
   # packages', which differ most by OS, on every runner; main's merge queue runs every runner, and its run is the
-  # verdict a merge needs. The workflow runs on every push so that ci ok reports on every commit, as main's ruleset
-  # requires; the plan job filters within it. A version tag's run is the release's evidence: it runs every job, the
-  # tools jobs included, and signs the desktop candidates release.yml takes.
+  # verdict a merge needs, so main's push of the commit it tested runs nothing again. The workflow runs on every push so
+  # that ci ok reports on every commit, as main's ruleset requires; the plan job filters within it. A version tag's run
+  # is the release's evidence: it runs every job, the tools jobs included, and signs the desktop candidates release.yml
+  # takes, as main's weekly schedule signs its packages.
   # A Dependabot branch is tested by its pull request's run alone, so its push starts no second run, and a merge queue's
   # branch by its merge_group run alone.
   push:
@@ -72,8 +73,9 @@ jobs:
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
   # branch push compares with its merge-base with main, main's push with the commit main held and a merge group with the
-  # commit its queue builds on; every other event
-  # plans everything, because a release counts only a ci run that skipped none.
+  # commit its queue builds on; every other event plans everything, because a release counts only a ci run that skipped
+  # none. main's ruleset lands a pull request through the merge queue by rebase, so main receives the very commit the
+  # queue's run tested, and main's push then runs nothing but ci ok; a push that bypassed the queue plans as before.
   # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
   # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
   # the push run's verdict. A fork's or Dependabot's pull request has no push run, so it runs everything.
@@ -81,6 +83,10 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    # Reading the merge queue's runs, to find the one that tested main's commit.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
@@ -91,14 +97,17 @@ jobs:
       # fails neither ci ok nor the run; 'true' makes it block like every other job, once ci-verdict.sh counts 10 green
       # runs in a row on main.
       install_acts_blocks: 'false'
-      # The one condition for signing and attesting packages: a push to main or a v* tag. A dispatch or the schedule
-      # packages unsigned, even on main or a tag; adding an event here signs its packages too.
-      signed_packages: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
+      # The one condition for signing and attesting packages: a push of a v* tag, and main's weekly schedule, which
+      # proves signing still works between releases. A push to main, a dispatch and every other event package unsigned;
+      # adding an event here signs its packages too.
+      signed_packages: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
       # Whether the change touched what a setup step reads, so ci ok calls a failed setup step a regression.
       setup: ${{ steps.plan.outputs.setup }}
       # False for a branch's push alone, whose backend jobs then run on Linux and leave macOS and Windows to the
       # merge queue.
       every_runner: ${{ steps.plan.outputs.every_runner }}
+      # True when main's push names the merge queue's run that tested its commit, so checks and rules skip too.
+      tested: ${{ steps.plan.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -106,16 +115,43 @@ jobs:
           # The merge-base with main and the commit main held are both in history.
           fetch-depth: 0
 
+      # Its ci ok, not the whole run, since the queue merges on ci ok while the run's advisory report may still run. No
+      # run found leaves the URL empty, so the push plans as if it bypassed the queue.
+      - name: Find the merge queue's run that tested this commit
+        id: queue
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url=''
+          ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&per_page=100" \
+            --jq '.workflow_runs[] | .id')" || ids=''
+          for id in $ids; do
+            conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | select(.name == "ci ok") | .conclusion')" || continue
+            if [ "$conclusion" = success ]; then
+              url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+              break
+            fi
+          done
+          echo "merge queue run with a green ci ok at $GITHUB_SHA: ${url:-none}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
       - name: Plan the areas the change can affect
         id: plan
         shell: bash
         env:
           BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
-        run: bash scripts/verify.sh plan --before "$BEFORE"
+          TESTED_BY: ${{ steps.queue.outputs.url }}
+        run: bash scripts/verify.sh plan --before "$BEFORE" ${TESTED_BY:+--tested-by "$TESTED_BY"}
 
+  # It skips wherever plan skips, and on main's push that the merge queue's run tested.
   checks:
     name: scripts + workflows
-    if: ${{ !inputs.only_tools && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -154,7 +190,7 @@ jobs:
   rules:
     name: workflow rules
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' && needs.plan.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -213,8 +249,8 @@ jobs:
           pinned-assets: ${{ runner.os != 'Linux' && 'keepassxc' || '' }}
           native-libraries: save
 
-      # Every push checks what KeePassXC reads of what keypaste writes (SECURITY.md law 14). A stalled apt mirror
-      # otherwise holds the job for its whole limit.
+      # Every run that tests the backend checks what KeePassXC reads of what keypaste writes (SECURITY.md law 14). A
+      # stalled apt mirror otherwise holds the job for its whole limit.
       - name: Install keepassxc-cli
         shell: bash
         timeout-minutes: 10
@@ -1060,11 +1096,11 @@ jobs:
           KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
 
-  # On main only, so a branch's failure opens no issue: one open issue per advisory job, labelled ci-advisory, commented
-  # with each failed run and closed when the job passes again. The only job that may write issues.
+  # On main and its merge queue only, so a branch's failure opens no issue: one open issue per advisory job, labelled
+  # ci-advisory, commented with each failed run and closed when the job passes again. Only it may write issues.
   advisory-report:
     needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
-    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    if: ${{ always() && (github.event_name == 'merge_group' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
