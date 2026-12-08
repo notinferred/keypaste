@@ -371,26 +371,26 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(AppSettings.Load(SettingsFile).TourSeen, File.ReadAllText(SettingsFile));
     }
 
-    /// <summary>Terminal's link is unoffered until a 1 says so, kept beside what its section holds, and written only once offered.</summary>
+    /// <summary>The Terminal offer is unanswered until a 1 says so, kept beside what its section holds, and written only once answered.</summary>
     [Fact]
-    public void Terminals_link_is_unoffered_until_a_1_says_so_and_is_written_only_once_offered()
+    public void Terminals_offer_is_unanswered_until_a_1_says_so_and_is_written_only_once_answered()
     {
-        Assert.False(AppSettings.Load(SettingsFile).TerminalLinkOffered);
+        Assert.False(AppSettings.Load(SettingsFile).TerminalLinkAnswered);
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[terminal]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[terminal]]\nlink_offered = 1\nnote = \"kept\"\n");
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkOffered);
+        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[terminal]]\nlink_answered = 1\nnote = \"kept\"\n");
+        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered);
 
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Theme = AppTheme.Light }));
         var text = File.ReadAllText(SettingsFile);
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkOffered, text);
+        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered, text);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
         Assert.Single(text.Split('\n'), line => line == "[[terminal]]");
 
         File.Delete(SettingsFile);
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { TerminalLinkOffered = true }));
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkOffered, File.ReadAllText(SettingsFile));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { TerminalLinkAnswered = true }));
+        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered, File.ReadAllText(SettingsFile));
     }
 
     /// <summary>The search shortcut is kept as the app writes it, in a section of its own; with nothing chosen the file has no section, and the app's default holds.</summary>

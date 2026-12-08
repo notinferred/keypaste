@@ -6,11 +6,8 @@ using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Login;
 
-/// <summary>Opens at login on macOS through a LaunchAgent in the person's own Library.</summary>
-/// <remarks>
-/// SMAppService would need Objective-C interop; a LaunchAgent is a plain file. It names the program by path, so a start from
-/// a bundle since moved re-points it (<see cref="KeepCurrent"/>).
-/// </remarks>
+/// <summary>The LaunchAgent in the person's own Library through which keypaste opened at login on macOS before <see cref="MacLoginItem"/>.</summary>
+/// <remarks>It names the program by path, so it started nothing once the bundle moved; <see cref="MacLoginItem"/> moves it over once and removes it.</remarks>
 public sealed class MacLaunchAgent : ILoginItem
 {
     /// <summary>The agent's label, which is also the app bundle's identifier.</summary>
@@ -92,26 +89,11 @@ public sealed class MacLaunchAgent : ILoginItem
     /// <inheritdoc/>
     public bool Disable() => LoginItems.DeleteFile(FilePath);
 
-    /// <inheritdoc/>
-    /// <remarks>
-    /// Only the file is rewritten: launchd's own switch is the person's, so an agent they turned off in System Settings stays off.
-    /// An agent for another copy that still exists is that copy's, and a property list keypaste did not write is the person's;
-    /// both are left alone, as is any agent while this copy runs from a disk image or a temporary copy.
-    /// </remarks>
-    public bool KeepCurrent()
-    {
-        if (RunsFromTemporaryLocation
-            || LoginItems.ReadFile(FilePath) is not { } written
-            || NamedProgram(written) is not { } named
-            || string.Equals(written, Document, StringComparison.Ordinal)
-            || !IsKeypastes(written)
-            || File.Exists(named))
-        {
-            return false;
-        }
+    /// <summary>Gets the program keypaste's own agent names, or null where no agent keypaste wrote is there.</summary>
+    internal string? WrittenProgram => LoginItems.ReadFile(FilePath) is { } written && IsKeypastes(written) ? NamedProgram(written) : null;
 
-        return LoginItems.WriteFile(FilePath, Document);
-    }
+    /// <summary>Gets whether launchd's own switch holds the agent off, as System Settings' Login Items turns it off.</summary>
+    internal bool TurnedOff => _approval.IsDisabled(Label);
 
     // Exactly the agent keypaste writes for the program it names, so a property list the person wrote is never taken for keypaste's.
     private bool IsKeypastes(string written) =>

@@ -17,7 +17,7 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// Each start keeps the terminal's link and Open at login current once, before the app runs, a start the running app takes
-/// included; Settings links it from the button the install exercise presses, and a Mac's installed app offers it once.
+/// included; Settings links it from the button the install exercise presses, and a Mac's installed app offers it until answered.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class TerminalLinkJourneyTests
@@ -69,7 +69,7 @@ public sealed class TerminalLinkJourneyTests
     }
 
     [Fact]
-    public Task A_Macs_installed_app_offers_Terminal_the_link_once_and_its_button_is_Settings_link() =>
+    public Task A_Macs_installed_app_offers_Terminal_the_link_until_answered_and_its_button_is_Settings_link() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -110,11 +110,12 @@ public sealed class TerminalLinkJourneyTests
             Assert.True(shell.OffersTerminalLink, $"the offer did not show for a Mac's installed app Terminal can't find; tour seen: {preferences.Current.TourSeen}");
             WindowInput.Drain();
             Assert.True(Named<Border>(main, "TerminalLinkOffer").IsVisible);
-            Assert.True(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(home.Path)).TerminalLinkOffered, "app.toml does not keep the offer as made");
+            Assert.False(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "the offer was kept as answered before the person answered it");
             Assert.Equal(0, link.Links);
 
             Press(main, Named<Button>(main, "UseKeypasteInTerminal"));
             await Until(() => link.Links == 1, () => $"links: {link.Links}");
+            Assert.True(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "app.toml does not keep the answer");
 
             Assert.IsType<SettingsViewModel>(shell.Content);
             Assert.False(shell.OffersTerminalLink, "the offer stayed after its button was pressed");

@@ -656,7 +656,7 @@
         </Grid>
       </Border>
 
-      <!-- Once on a Mac, when Terminal can't find the installed app's keypaste: the link Settings makes. -->
+      <!-- On a Mac, while Terminal can't find the installed app's keypaste, at each unlock until answered: the link Settings makes. -->
       <Border Name="TerminalLinkOffer" Classes="toast" IsVisible="{Binding OffersTerminalLink}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />

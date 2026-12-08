@@ -205,6 +205,7 @@
   <data name="Length" xml:space="preserve"><value>Length</value></data>
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
+  <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
   <data name="TerminalCantFindKeypasteYet" xml:space="preserve"><value>Terminal can't find the keypaste command yet. Adding it to /usr/local/bin asks for an administrator's password.</value></data>
   <data name="UseKeypasteInTerminal" xml:space="preserve"><value>Use keypaste in Terminal</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>

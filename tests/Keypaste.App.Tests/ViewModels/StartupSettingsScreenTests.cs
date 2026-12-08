@@ -60,6 +60,28 @@ public sealed class StartupSettingsScreenTests
         Assert.Equal(string.Empty, screen.Message);
     }
 
+    /// <summary>macOS's Login Items can hold a registered app until the person allows it there, so Settings shows it on and says where to allow it.</summary>
+    [Fact]
+    public void An_entry_waiting_for_the_systems_yes_shows_on_and_says_where_to_allow_it()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
+        var login = new FakeLoginItem { Approves = false };
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { }) { Login = login };
+        Assert.False(screen.HasOpenAtLoginNote);
+
+        screen.OpenAtLogin = true;
+
+        Assert.True(screen.OpenAtLogin, "a registered entry waiting for approval read as off");
+        Assert.True(screen.HasOpenAtLoginNote);
+        Assert.Contains("System Settings › General › Login Items", screen.OpenAtLoginNote, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, screen.Message);
+
+        screen.OpenAtLogin = false;
+        Assert.False(screen.OpenAtLogin);
+        Assert.False(screen.HasOpenAtLoginNote);
+    }
+
     [Fact]
     public void An_entry_that_cannot_be_written_stays_off_and_says_so()
     {
@@ -110,17 +132,24 @@ public sealed class StartupSettingsScreenTests
 
         public bool RunsFromTemporaryLocation { get; init; }
 
+        internal bool Approves { get; init; } = true;
+
         public bool IsEnabled { get; private set; }
+
+        public bool AwaitsApproval { get; private set; }
 
         public bool Enable()
         {
-            IsEnabled = !Refuses && !RunsFromTemporaryLocation;
-            return IsEnabled;
+            var registered = !Refuses && !RunsFromTemporaryLocation;
+            IsEnabled = registered && Approves;
+            AwaitsApproval = registered && !Approves;
+            return registered;
         }
 
         public bool Disable()
         {
             IsEnabled = false;
+            AwaitsApproval = false;
             return true;
         }
     }

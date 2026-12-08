@@ -62,9 +62,9 @@ When an agent asks for a locked vault, keypaste shows one notice. You see anothe
 
 ### Use keypaste in a terminal
 
-A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. A Mac's app installed from the disk image also offers it once, at the window's foot after an unlock, while a terminal finds no `keypaste`: Use keypaste in Terminal does what Settings' link does and shows its outcome there. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
+A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. A Mac's app installed from the disk image also offers it at the window's foot after each unlock while a terminal finds no `keypaste`, until you press Use keypaste in Terminal or Dismiss: Use keypaste in Terminal does what Settings' link does and shows its outcome there. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
 
-On a Mac, move keypaste.app to Applications and open it from there before you link the command or turn on Open at login. A copy run from the mounted disk image, or from the temporary copy macOS makes of a downloaded app, can't be linked or opened at login, because it is gone once you eject or quit it. If you move keypaste.app after turning on Open at login, the next time you open it from its new place it points Open at login there, unless the old copy is still there; one you turned off in System Settings stays off.
+On a Mac, move keypaste.app to Applications and open it from there before you link the command or turn on Open at login. A copy run from the mounted disk image, or from the temporary copy macOS makes of a downloaded app, can't be linked or opened at login, because it is gone once you eject or quit it. On a Mac, Open at login is keypaste's own entry in System Settings › General › Login Items, which follows keypaste.app when you move it. If macOS asks for your yes there, Settings says so and the switch stays on until you allow keypaste. Open at login that an earlier keypaste turned on moves there the next time you open keypaste; one you turned off in System Settings stays off, and one for another copy of keypaste that is still on this Mac is left to that copy.
 
 <a id="what-the-screens-show"></a>
 <a id="layout"></a>
@@ -358,7 +358,7 @@ None of this touches your vault, `<vault>.backups` or `~/.keypaste`. An AI tool'
 
 Without the app, remove each part by hand. First take keypaste out of each AI tool: in its own settings, or with `keypaste setup --remove` if you kept the command. Each step below removes a file only while it holds what keypaste writes, so one of your own at the same place stays.
 
-On macOS, delete the LaunchAgent, the link at `/usr/local/bin/keypaste` only while it names an app bundle's `keypaste`, putting back what Settings moved aside, and keypaste's file in each browser's `NativeMessagingHosts` folder:
+On macOS, turn keypaste off in System Settings › General › Login Items if it is still listed, delete the LaunchAgent an earlier keypaste wrote, the link at `/usr/local/bin/keypaste` only while it names an app bundle's `keypaste`, putting back what Settings moved aside, and keypaste's file in each browser's `NativeMessagingHosts` folder:
 
 ```sh
 agent=~/Library/LaunchAgents/com.keypaste.app.plist

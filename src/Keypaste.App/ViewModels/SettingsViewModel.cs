@@ -410,10 +410,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     internal bool OpenAtLoginSupported => Login is not null;
 
-    /// <summary>Whether the app opens at login; read from the platform's own entry, which is the only record of it.</summary>
+    /// <summary>Whether the app opens at login, or will once the system's settings allow it; read from the platform's own entry, which is the only record of it.</summary>
     internal bool OpenAtLogin
     {
-        get => _openAtLogin ??= Login?.IsEnabled == true;
+        get => _openAtLogin ??= IsOpenAtLoginOn();
         set
         {
             if (Login is null || value == OpenAtLogin)
@@ -422,8 +422,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             }
 
             var done = value ? Login.Enable() : Login.Disable();
-            _openAtLogin = Login.IsEnabled;
+            _openAtLogin = IsOpenAtLoginOn();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(OpenAtLoginNote));
+            OnPropertyChanged(nameof(HasOpenAtLoginNote));
 
             if (!done)
             {
@@ -436,6 +438,13 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             }
         }
     }
+
+    /// <summary>What still stands between the switch and a start at login: macOS's Login Items waiting for the person's yes.</summary>
+    internal string OpenAtLoginNote => Login?.AwaitsApproval == true ? Strings.OpenAtLoginAwaitsApproval : string.Empty;
+
+    internal bool HasOpenAtLoginNote => OpenAtLoginNote.Length > 0;
+
+    private bool IsOpenAtLoginOn() => Login is { } login && (login.IsEnabled || login.AwaitsApproval);
 
     /// <summary>The chord that searches keypaste from any app, which General chooses; null where the app composes none.</summary>
     internal SearchShortcut? SearchShortcut { get; init; }
