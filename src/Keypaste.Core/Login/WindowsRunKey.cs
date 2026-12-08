@@ -47,6 +47,8 @@ public sealed class WindowsRunKey : ILoginItem
     /// <summary>The value's name.</summary>
     public const string ValueName = "keypaste";
 
+    private static readonly string _tail = "\" " + LoginItems.BackgroundFlag;
+
     private readonly IRunKey _key;
     private readonly IStartupApproval _approval;
     private readonly string _program;
@@ -73,6 +75,20 @@ public sealed class WindowsRunKey : ILoginItem
     /// <inheritdoc/>
     public bool IsEnabled =>
         string.Equals(_key.Read(ValueName), Command, StringComparison.Ordinal) && !_approval.IsDisabled(ValueName);
+
+    /// <inheritdoc/>
+    /// <remarks>keypaste's value is a quoted program, which never holds a quote, then <see cref="LoginItems.BackgroundFlag"/>; any other value is the person's.</remarks>
+    public LoginEntry Entry => _key.Read(ValueName) switch
+    {
+        null => LoginEntry.None,
+        ['"', .. var quoted] when quoted.EndsWith(_tail, StringComparison.Ordinal)
+            && quoted[..^_tail.Length] is { Length: > 0 } program
+            && !program.Contains('"', StringComparison.Ordinal) => LoginEntry.Keypaste,
+        _ => LoginEntry.NotKeypaste,
+    };
+
+    /// <inheritdoc/>
+    public string Place => $@"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\{ValueName}";
 
     /// <inheritdoc/>
     /// <remarks>A program path holding a quote cannot be quoted on a Windows command line, so it is refused.</remarks>

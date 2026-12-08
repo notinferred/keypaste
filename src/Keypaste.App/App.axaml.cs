@@ -27,6 +27,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 
 namespace Keypaste.App;
@@ -86,6 +87,7 @@ internal sealed partial class App : Application, IDisposable
 
     // Set only by the person's own quit (the menus, the quit chord, the tray, closing the window), never by a logout or a system shutdown.
     private bool _quitByPerson;
+    private bool _quitAfterRemoval;
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -235,12 +237,7 @@ internal sealed partial class App : Application, IDisposable
         _window.ShowUpdates(_updates);
         _updates.Start();
 
-        if (SetsUpBrowsers && Claim is not null && BrowserHostsFor().Hosts is { } hosts)
-        {
-            _browserWatch = new BrowserHostWatch(hosts, Clock, action => Dispatcher.UIThread.Post(action));
-            _browserWatch.Checked += TakeBrowserCheck;
-            _browserWatch.Start();
-        }
+        StartSettingUpBrowsers();
 
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
@@ -388,6 +385,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The browsers' hosts Settings turns on and off; the user's own unless a test or <c>Program</c> gives others.</summary>
     internal Func<BrowserHostSetup> BrowserHostsFor { get; init; } = BrowserHostSetup.ForThisProcess;
+
+    /// <summary>The handler for <c>keypaste:</c> links that removing keypaste from this computer takes out; Linux's own unless a test gives another.</summary>
+    internal Func<XdgLinkHandler?> LinkHandlerFor { get; init; } = XdgLinkHandler.ForThisProcess;
+
+    /// <summary>What Help › Uninstall keypaste… looks through and removes; this computer's own unless a test gives another, so no test reaches the person's AI tools.</summary>
+    internal Func<ComputerRemoval>? RemovalFor { get; init; }
 
     /// <summary>Whether the app sets up each browser keypaste's extension is installed in, at start and every 30 seconds; only <c>Program</c> or a test turns it on, so no other test writes a browser's manifest.</summary>
     internal bool SetsUpBrowsers { get; init; }
@@ -886,6 +889,57 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
+    private ComputerRemovalViewModel Removal() => new(
+        RemovalFor ?? RemovalFromThisComputer,
+        KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
+        StopSettingUpBrowsers,
+        StartSettingUpBrowsers,
+        QuitAfterRemoval);
+
+    // Installing a ready update at this quit would put back the copy the person is removing.
+    private void QuitAfterRemoval()
+    {
+        _quitAfterRemoval = true;
+        Quit();
+    }
+
+    private ComputerRemoval RemovalFromThisComputer()
+    {
+        var tools = ClientConnector.ForThisProcess();
+        var (browsers, unreadable) = BrowserHostsFor().Hosts is { } hosts ? (hosts, null) : BrowserHostSetup.ForRemoval();
+
+        return new ComputerRemoval(tools.Machine, tools.Runner)
+        {
+            Browsers = browsers,
+            BrowsersUnreadable = unreadable,
+            TerminalLink = CliLinkFor(),
+            Login = LoginItemFor(),
+            LinkHandler = LinkHandlerFor(),
+        };
+    }
+
+    // The app checks the browsers every 30 seconds, setting up each one keypaste's extension is installed in.
+    private void StartSettingUpBrowsers()
+    {
+        if (_browserWatch is null && SetsUpBrowsers && Claim is not null && BrowserHostsFor().Hosts is { } hosts)
+        {
+            _browserWatch = new BrowserHostWatch(hosts, Clock, action => Dispatcher.UIThread.Post(action));
+            _browserWatch.Checked += TakeBrowserCheck;
+            _browserWatch.Start();
+        }
+    }
+
+    // Its next check would set each browser up again in the moments before the app quits.
+    private void StopSettingUpBrowsers()
+    {
+        if (_browserWatch is { } watch)
+        {
+            watch.Checked -= TakeBrowserCheck;
+            watch.Dispose();
+            _browserWatch = null;
+        }
+    }
+
     private void QuitNow()
     {
         _quitting = true;
@@ -1122,7 +1176,7 @@ internal sealed partial class App : Application, IDisposable
 
         // The person's own quit, now certain, installs a ready update when Settings' switches and its 48 hours allow, and the app
         // stays closed; a logout or a system shutdown never does, since the system may end the install before it is done.
-        if (_quitByPerson)
+        if (_quitByPerson && !_quitAfterRemoval)
         {
             _updates?.InstallAtQuit(Environment.ProcessId);
         }
@@ -1331,7 +1385,10 @@ internal sealed partial class App : Application, IDisposable
             next is null ? reason : null,
             KeePassXcConfigs,
             Clipboards(_window).TryPasteIntoAsync,
-            ClientConnector.ForThisProcess);
+            ClientConnector.ForThisProcess)
+        {
+            ComputerRemoval = Removal,
+        };
 
         if (next is { } file)
         {
@@ -1453,6 +1510,7 @@ internal sealed partial class App : Application, IDisposable
             HandBack = HandBackToBrowser,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
+            ComputerRemoval = Removal,
             Crashes = Crashes,
             Updates = _updates,
             Terms = _terms,
@@ -1689,12 +1747,7 @@ internal sealed partial class App : Application, IDisposable
         _searchShortcut = null;
         _updates?.Dispose();
         _updates = null;
-        if (_browserWatch is { } watch)
-        {
-            watch.Checked -= TakeBrowserCheck;
-            watch.Dispose();
-            _browserWatch = null;
-        }
+        StopSettingUpBrowsers();
 
         _browserTaken?.Remove();
         _browserTaken = null;

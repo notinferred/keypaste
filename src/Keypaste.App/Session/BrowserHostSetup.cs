@@ -23,4 +23,21 @@ internal sealed record BrowserHostSetup(BrowserHosts? Hosts, string Unavailable)
         var choices = KeypasteHome.BrowserHostsPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
         return new BrowserHostSetup(new BrowserHosts(HostPlaces.ForThisUser(), OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, program, choices), string.Empty);
     }
+
+    /// <summary>The hosts for removing keypaste's manifests, which never writes one, so this program stands in for the one a manifest would name.</summary>
+    /// <returns>The hosts, or why they could not be read.</returns>
+    internal static (BrowserHosts? Hosts, string? Unreadable) ForRemoval()
+    {
+        var program = Environment.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, McpServerLocator.ExecutableName);
+        var choices = KeypasteHome.BrowserHostsPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+        try
+        {
+            return (new BrowserHosts(HostPlaces.ForThisUser(), OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, new HostProgram(program), choices), null);
+        }
+        catch (ArgumentException ex)
+        {
+            return (null, ex.Message);
+        }
+    }
 }

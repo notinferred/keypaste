@@ -1236,4 +1236,22 @@
   <data name="TourLockText" xml:space="preserve"><value>Lock locks every vault: nothing is read or given to an agent until you unlock. keypaste also locks on its own when idle.</value></data>
   <data name="TourSkipped" xml:space="preserve"><value>Tour skipped. Help › Take the tour shows it again.</value></data>
   <data name="TourDone" xml:space="preserve"><value>You've seen the four ideas. Help › Take the tour shows them again.</value></data>
+  <data name="RemoveKeypasteFromThisComputerHelp" xml:space="preserve"><value>Removes keypaste from your AI tools and removes browser fill, the keypaste command's link and Open at login, then quits. Installing keypaste later sets browser fill up again.</value></data>
+  <data name="LookingForWhatKeypasteAddedToThisComputer" xml:space="preserve"><value>Looking for what keypaste added to this computer…</value></data>
+  <data name="RemovingKeypasteFromThisComputer" xml:space="preserve"><value>Removing keypaste from this computer…</value></data>
+  <data name="KeypasteAddedNothingHereThatNeedsRemoving" xml:space="preserve"><value>keypaste added nothing here that needs removing. Quit keypaste and delete the app to finish.</value></data>
+  <data name="RemoveTheseFromThisComputerThenQuit" xml:space="preserve"><value>Remove these from this computer, then quit keypaste?</value></data>
+  <data name="KeypasteCouldNotCheckValueSoItLeavesItValue" xml:space="preserve"><value>keypaste couldn't check {0}, so it leaves it. {1}</value></data>
+  <data name="YourVaultsTheirBackupsAndValueStay" xml:space="preserve"><value>Your vaults, their backups and {0} stay. Delete the app afterwards to finish.</value></data>
+  <data name="MacOSAsksForAnAdministratorsPasswordToRemoveTheLink" xml:space="preserve"><value>macOS asks for an administrator's password to remove the keypaste command's link.</value></data>
+  <data name="RemoveAndQuit" xml:space="preserve"><value>Remove and quit</value></data>
+  <data name="BrowserFillInValue" xml:space="preserve"><value>Browser fill in {0}</value></data>
+  <data name="TheKeypasteCommandAtValue" xml:space="preserve"><value>The keypaste command at {0}</value></data>
+  <data name="UninstallKeypaste" xml:space="preserve"><value>Uninstall keypaste</value></data>
+  <data name="UninstallKeypasteEllipsis" xml:space="preserve"><value>Uninstall keypaste…</value></data>
+  <data name="KeypasteInValue" xml:space="preserve"><value>keypaste in {0}</value></data>
+  <data name="TheKeypasteCommandAtValuePuttingBackValue" xml:space="preserve"><value>The keypaste command at {0}, putting back what was there before from {1}</value></data>
+  <data name="KeypasteLinksOpeningInKeypaste" xml:space="preserve"><value>keypaste: links opening in keypaste</value></data>
+  <data name="KeypasteLeavesValueValue" xml:space="preserve"><value>keypaste leaves {0}: {1}</value></data>
+  <data name="KeypasteCouldNotRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it. Remove what's left by hand as keypaste's guide says, then delete the app.</value></data>
 </root>

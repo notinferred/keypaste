@@ -44,4 +44,39 @@ public sealed class XdgLinkHandlerTests : IDisposable
             "[Default Applications]\nx-scheme-handler/keypaste=com.keypaste.app.links.desktop\ntext/html=firefox.desktop\n",
             XdgLinkHandler.WithDefault(other));
     }
+
+    [Fact]
+    public void A_removal_takes_out_keypastes_entry_and_its_default_and_keeps_every_other_line()
+    {
+        var handler = Handler("/home/sam/Apps/keypaste.AppImage");
+        Assert.Equal(LoginEntry.None, handler.Entry);
+        Assert.True(handler.KeepCurrent());
+        File.AppendAllText(handler.DefaultsPath, "text/html=firefox.desktop\n");
+
+        // The entry is keypaste's whichever program it names, as one an AppImage since moved wrote.
+        var removing = Handler("/opt/elsewhere/keypaste");
+        Assert.Equal(LoginEntry.Keypaste, removing.Entry);
+        Assert.True(removing.Remove());
+
+        Assert.False(File.Exists(handler.EntryPath));
+        Assert.Equal("[Default Applications]\ntext/html=firefox.desktop\n", File.ReadAllText(handler.DefaultsPath));
+        Assert.Equal(LoginEntry.None, removing.Entry);
+    }
+
+    [Fact]
+    public void A_persons_own_entry_under_keypastes_name_and_a_default_naming_another_app_stay()
+    {
+        var handler = Handler("/home/sam/Apps/keypaste.AppImage");
+        Assert.True(handler.KeepCurrent());
+        var own = handler.Document.Replace("NoDisplay=true", "NoDisplay=false", StringComparison.Ordinal);
+        File.WriteAllText(handler.EntryPath, own);
+
+        Assert.Equal(LoginEntry.NotKeypaste, handler.Entry);
+        Assert.True(handler.Remove());
+        Assert.Equal(own, File.ReadAllText(handler.EntryPath));
+        Assert.Contains("x-scheme-handler/keypaste=com.keypaste.app.links.desktop", File.ReadAllText(handler.DefaultsPath), StringComparison.Ordinal);
+
+        Assert.Null(XdgLinkHandler.WithoutDefault("[Default Applications]\nx-scheme-handler/keypaste=mine.desktop;com.keypaste.app.links.desktop;\n"));
+        Assert.Equal("[Default Applications]\n", XdgLinkHandler.WithoutDefault("[Default Applications]\nx-scheme-handler/keypaste=com.keypaste.app.links.desktop;\n"));
+    }
 }

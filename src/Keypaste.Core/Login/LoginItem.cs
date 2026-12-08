@@ -2,11 +2,30 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Login;
 
+/// <summary>Whose entry is where keypaste writes its login entry.</summary>
+public enum LoginEntry
+{
+    /// <summary>Nothing is there.</summary>
+    None,
+
+    /// <summary>Exactly what keypaste writes, for this copy or another.</summary>
+    Keypaste,
+
+    /// <summary>Something keypaste would not have written, such as the person's own entry.</summary>
+    NotKeypaste,
+}
+
 /// <summary>The per-user entry that starts the desktop app, in the background, when the person logs in.</summary>
 public interface ILoginItem
 {
     /// <summary>Gets whether the entry is there and starts this copy of the app.</summary>
     bool IsEnabled { get; }
+
+    /// <summary>Gets whose entry is there, whichever copy of the app it starts, as removing keypaste from this computer asks.</summary>
+    LoginEntry Entry => IsEnabled ? LoginEntry.Keypaste : LoginEntry.None;
+
+    /// <summary>Gets where the entry is, as the person would look for it.</summary>
+    string Place => string.Empty;
 
     /// <summary>Gets whether this copy runs from a place that is gone once it quits or its disk image is ejected, so no entry is written for it.</summary>
     bool RunsFromTemporaryLocation => false;

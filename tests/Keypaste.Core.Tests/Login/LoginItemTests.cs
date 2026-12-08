@@ -45,6 +45,37 @@ public sealed class LoginItemTests : IDisposable
     }
 
     [Fact]
+    public void An_entry_for_another_copy_is_still_keypastes_entry_a_removal_takes_out_on_each_platform()
+    {
+        var key = new FakeRunKey();
+        var (windows, mac, linux) = Items(key);
+        Assert.All<ILoginItem>([windows, mac, linux], item => Assert.Equal(LoginEntry.None, item.Entry));
+
+        Assert.True(new WindowsRunKey(key, new FakeApproval(), @"C:\old\keypaste-app.exe").Enable());
+        Assert.True(new MacLaunchAgent(_home, "/old/key<paste>&app", new FakeApproval()).Enable());
+        Assert.True(new XdgAutostart(Path.Combine(_home, "autostart"), "/old/key paste \"app\" 100%").Enable());
+
+        Assert.All<ILoginItem>([windows, mac, linux], item => Assert.Equal((false, LoginEntry.Keypaste), (item.IsEnabled, item.Entry)));
+        Assert.All<ILoginItem>([windows, mac, linux], item => Assert.True(item.Disable()));
+        Assert.All<ILoginItem>([windows, mac, linux], item => Assert.Equal(LoginEntry.None, item.Entry));
+    }
+
+    [Fact]
+    public void A_persons_own_entry_at_keypastes_place_is_not_keypastes_on_each_platform()
+    {
+        var key = new FakeRunKey();
+        var (windows, mac, linux) = Items(key);
+        Assert.True(key.Write(WindowsRunKey.ValueName, @"C:\tools\my-keypaste.cmd"));
+        File.WriteAllText(mac.FilePath, mac.Document.Replace("<key>RunAtLoad</key>", "<key>KeepAlive</key><true/>\n  <key>RunAtLoad</key>", StringComparison.Ordinal));
+        Directory.CreateDirectory(Path.GetDirectoryName(linux.FilePath)!);
+        File.WriteAllText(linux.FilePath, linux.Document.Replace("Terminal=false", "Terminal=true", StringComparison.Ordinal));
+
+        Assert.All<ILoginItem>([windows, mac, linux], item => Assert.Equal(LoginEntry.NotKeypaste, item.Entry));
+        Assert.Equal(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Run\keypaste", windows.Place);
+        Assert.Equal((mac.FilePath, linux.FilePath), (mac.Place, linux.Place));
+    }
+
+    [Fact]
     public void A_value_Windows_turned_off_reads_as_off_and_enabling_turns_it_back_on()
     {
         var key = new FakeRunKey();
@@ -300,6 +331,13 @@ public sealed class LoginItemTests : IDisposable
 
     private static XElement After(List<XElement> dict, string key) =>
         dict[dict.FindIndex(e => e.Name.LocalName == "key" && e.Value == key) + 1];
+
+    private (WindowsRunKey Windows, MacLaunchAgent Mac, XdgAutostart Linux) Items(FakeRunKey key)
+    {
+        var mac = new MacLaunchAgent(_home, "/new/keypaste-app", new FakeApproval());
+        Directory.CreateDirectory(Path.GetDirectoryName(mac.FilePath)!);
+        return (new WindowsRunKey(key, new FakeApproval(), @"C:\new\keypaste-app.exe"), mac, new XdgAutostart(Path.Combine(_home, "autostart"), "/new/keypaste-app"));
+    }
 
     private sealed class FakeApproval : IStartupApproval
     {

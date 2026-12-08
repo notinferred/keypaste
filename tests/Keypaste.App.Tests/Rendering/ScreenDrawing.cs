@@ -24,7 +24,11 @@ using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Browser;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -78,6 +82,7 @@ internal static class ScreenDrawing
         new("tour", (_, output) => DrawTour(output), UsesDemo: false),
         new("several-vaults", DrawSeveralVaults),
         new("updates", DrawUpdates),
+        new("removal", DrawRemoval),
     ];
 
     /// <summary>The names of <see cref="_screens"/>, for a test row each.</summary>
@@ -195,6 +200,96 @@ internal static class ScreenDrawing
         window.Height = 1900 * InterfaceZoom.Factor;
         Save(window, output, name);
         window.Close();
+    }
+
+    /// <summary>
+    /// Help › Uninstall keypaste…: the menu entry, the dialog over the unlock screen with every vault locked, then over the
+    /// window, listing what it would remove, and what it says when the link stays.
+    /// </summary>
+    private static void DrawRemoval(DemoVault demo, string output)
+    {
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["HOME"] = demo.Home,
+            ["USERPROFILE"] = demo.Home,
+            ["XDG_CONFIG_HOME"] = Path.Combine(demo.Home, ".config"),
+            ["APPDATA"] = Path.Combine(demo.Home, "AppData", "Roaming"),
+            ["LOCALAPPDATA"] = Path.Combine(demo.Home, "AppData", "Local"),
+        };
+        var machine = McpClientMachine.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
+        var cursor = McpClientCatalog.Find("cursor")!.Configuration!.PathOn(machine)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(cursor)!);
+        File.WriteAllText(cursor, """{"mcpServers": {"keypaste": {"command": "k"}}}""");
+
+        var program = Path.Combine(demo.Home, "app", OperatingSystem.IsWindows() ? "keypaste.exe" : "keypaste");
+        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
+        File.WriteAllText(program, string.Empty);
+        var registryRoot = $@"Software\keypaste-tests\{Guid.NewGuid():n}";
+
+        try
+        {
+            var places = HostPlaces.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform, registryRoot);
+            var hosts = new BrowserHosts(places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, new HostProgram(program));
+            hosts.TurnOn(HostBrowser.Chrome);
+
+            var link = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled));
+            ComputerRemovalViewModel Removal() => new(
+                () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
+                Path.Combine(demo.Home, ".keypaste"),
+                () => { },
+                () => { },
+                () => { });
+
+            using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })
+            {
+                var window = Show(new UnlockView { DataContext = unlock });
+                unlock.AskRemoval();
+                Until(() => unlock.Removal?.Stage == RemovalStage.Confirming);
+                Save(window, output, "04h-uninstall-over-the-unlock-screen");
+                window.Close();
+            }
+
+            using var shell = new RenderedShell(computerRemoval: Removal);
+            shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands));
+            SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
+
+            shell.Shell.AskRemoval();
+            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            Save(shell.Window, output, "04f-uninstall-over-the-window");
+
+            Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
+            Save(shell.Window, output, "04g-uninstall-unfinished");
+        }
+        finally
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(registryRoot, throwOnMissingSubKey: false);
+            }
+        }
+    }
+
+    /// <summary>The menu button's menus with Help open, as a person sees Help › Uninstall keypaste… off macOS.</summary>
+    private static void SaveHelpMenu(Window window, string output, string name)
+    {
+        WindowInput.Drain();
+        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "MenuButton"));
+        var help = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Keypaste.App.Resources.Strings.HelpMenu));
+        help.IsSubMenuOpen = true;
+        WindowInput.Drain();
+
+        Save(drawn, output, $"{name}-menus");
+
+        if (help.Items.OfType<MenuItem>().FirstOrDefault() is { } first && TopLevel.GetTopLevel(first) is { } submenu)
+        {
+            Save(submenu, output, $"{name}-help");
+        }
+
+        help.IsSubMenuOpen = false;
+        menu.Hide();
+        WindowInput.Drain();
+        Menus.WaitOutTheExit(menu);
     }
 
     /// <summary>
@@ -1753,6 +1848,20 @@ internal static class ScreenDrawing
         window.Show();
         WindowInput.Drain();
         return window;
+    }
+
+    /// <summary>Runs the dispatcher until <paramref name="done"/> holds, for work started without a task to wait on.</summary>
+    private static void Until(Func<bool> done)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+
+        while (!done() && DateTime.UtcNow < deadline)
+        {
+            WindowInput.Drain();
+            Thread.Sleep(1);
+        }
+
+        Assert.True(done());
     }
 
     /// <summary>Runs the dispatcher until <paramref name="task"/> is done, for work that hops off the UI thread.</summary>

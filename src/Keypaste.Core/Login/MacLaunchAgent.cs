@@ -13,7 +13,11 @@ public sealed class MacLaunchAgent : ILoginItem
     /// <summary>The agent's label, which is also the app bundle's identifier.</summary>
     public const string Label = "com.keypaste.app";
 
+    private const string _programOpen = "  <key>ProgramArguments</key>\n  <array>\n    <string>";
+    private const string _programClose = "</string>\n";
+
     private readonly IStartupApproval _approval;
+    private readonly string _home;
 
     /// <summary>Initializes the agent for one program.</summary>
     /// <param name="home">The person's home directory.</param>
@@ -26,6 +30,7 @@ public sealed class MacLaunchAgent : ILoginItem
         ArgumentNullException.ThrowIfNull(approval);
 
         _approval = approval;
+        _home = home;
         RunsFromTemporaryLocation = McpServerLocator.IsTransient(program, McpClientPlatform.MacOS);
         FilePath = Path.Combine(home, "Library", "LaunchAgents", Label + ".plist");
         Document = string.Join(
@@ -66,12 +71,44 @@ public sealed class MacLaunchAgent : ILoginItem
         string.Equals(LoginItems.ReadFile(FilePath), Document, StringComparison.Ordinal) && !_approval.IsDisabled(Label);
 
     /// <inheritdoc/>
+    public LoginEntry Entry => LoginItems.ReadFile(FilePath) switch
+    {
+        null => File.Exists(FilePath) ? LoginEntry.NotKeypaste : LoginEntry.None,
+        var written when IsKeypastes(written) => LoginEntry.Keypaste,
+        _ => LoginEntry.NotKeypaste,
+    };
+
+    /// <inheritdoc/>
+    public string Place => FilePath;
+
+    /// <inheritdoc/>
     /// <remarks>launchd is asked to forget its switch only when it holds one, so a Mac whose launchctl cannot answer still writes the agent.</remarks>
     public bool Enable() =>
         !RunsFromTemporaryLocation && LoginItems.WriteFile(FilePath, Document) && (!_approval.IsDisabled(Label) || _approval.Clear(Label));
 
     /// <inheritdoc/>
     public bool Disable() => LoginItems.DeleteFile(FilePath);
+
+    // Exactly the agent keypaste writes for the program it names, so a property list the person wrote is never taken for keypaste's.
+    private bool IsKeypastes(string written)
+    {
+        var start = written.IndexOf(_programOpen, StringComparison.Ordinal);
+        var end = start < 0 ? -1 : written.IndexOf(_programClose, start + _programOpen.Length, StringComparison.Ordinal);
+
+        if (end < 0)
+        {
+            return false;
+        }
+
+        var named = written[(start + _programOpen.Length)..end]
+            .Replace("&lt;", "<", StringComparison.Ordinal)
+            .Replace("&gt;", ">", StringComparison.Ordinal)
+            .Replace("&quot;", "\"", StringComparison.Ordinal)
+            .Replace("&apos;", "'", StringComparison.Ordinal)
+            .Replace("&amp;", "&", StringComparison.Ordinal);
+
+        return named.Length > 0 && string.Equals(written, new MacLaunchAgent(_home, named, _approval).Document, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>launchd's own switch for an agent in the person's login session, which turns it off without removing the agent's file.</summary>

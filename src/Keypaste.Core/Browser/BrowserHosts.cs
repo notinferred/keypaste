@@ -191,6 +191,40 @@ public sealed class BrowserHosts
     });
 
     /// <summary>
+    /// Removes keypaste's manifest for <paramref name="browser"/>, and only keypaste's, as removing keypaste from this computer does:
+    /// unlike <see cref="TurnOff"/> it keeps no choice, so a later install of keypaste sets the browser up again.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <returns>What happened.</returns>
+    public HostChange TakeOut(HostBrowser browser) => Changing(browser, waits: true, () =>
+    {
+        var seen = Inspect(browser);
+        var change = seen.State switch
+        {
+            HostState.NotSetUp when NamesOwnMissingFile(browser) => Remove(browser),
+            HostState.NotSetUp => new HostChange(browser, HostOutcome.Unchanged),
+            HostState.Other => new HostChange(browser, HostOutcome.LeftOther, Replaced: seen.Program),
+            _ => Remove(browser),
+        };
+
+        if (change.Outcome == HostOutcome.Off)
+        {
+            Forget(browser);
+        }
+
+        return change;
+    });
+
+    /// <summary>
+    /// Whether anything keypaste wrote is where <paramref name="browser"/> looks: keypaste's manifest, or on Windows a key naming
+    /// keypaste's own manifest file even once that file is gone.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <returns><see langword="true"/> when <see cref="TakeOut"/> has something to remove.</returns>
+    public bool HoldsKeypastes(HostBrowser browser) =>
+        Inspect(browser).State is HostState.Keypaste or HostState.KeypasteMissing || NamesOwnMissingFile(browser);
+
+    /// <summary>
     /// Sets up each browser keypaste's extension is installed in: writes keypaste's manifest where none is and the person did not
     /// turn the browser off, re-points one of keypaste's naming a keypaste since gone, and finds each browser another program took from keypaste.
     /// </summary>
@@ -413,6 +447,33 @@ public sealed class BrowserHosts
         if (!chosen.Holds(choices))
         {
             _ = chosen.Save(_choices);
+        }
+    }
+
+    // On Windows a key can name keypaste's own manifest file after that file is gone, which reads as not set up.
+    private bool NamesOwnMissingFile(HostBrowser browser)
+    {
+        var slot = _places.Slot(browser);
+
+        return _registry?.Read(_places.RegistryKey(slot)) is { } named
+            && _places.ManifestFile(slot) is { } ours
+            && IsAt(named, ours)
+            && !File.Exists(ours);
+    }
+
+    // Kept as keypaste's, a browser another program later takes would be said as taken from keypaste.
+    private void Forget(HostBrowser browser)
+    {
+        if (_choices is null || BrowserHostChoices.Load(_choices) is not { } choices)
+        {
+            return;
+        }
+
+        var forgotten = choices.WithSetUp(_places.SharingSlot(browser), setUp: false);
+
+        if (!forgotten.Holds(choices))
+        {
+            _ = forgotten.Save(_choices);
         }
     }
 

@@ -719,6 +719,12 @@ public sealed class SetupVerbTests
         public CliLinkStatus Read() =>
             new(_state, LinkPath, LinkedTo: null, BackupPath, BackupExists, DirectoryOnPath: true, Translocated: false);
 
+        public CliLinkResult Unlink()
+        {
+            _state = CliLinkState.Absent;
+            return new CliLinkResult(CliLinkOutcome.Removed);
+        }
+
         public CliLinkResult Link()
         {
             Links++;

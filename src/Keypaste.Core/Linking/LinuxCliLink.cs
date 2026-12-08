@@ -106,6 +106,29 @@ public sealed class LinuxCliLink : ICliLink
     }
 
     /// <inheritdoc/>
+    public CliLinkResult Unlink()
+    {
+        switch (Inspect().State)
+        {
+            case CliLinkState.Absent:
+                return new CliLinkResult(CliLinkOutcome.Removed);
+            case CliLinkState.Foreign:
+                return Refused(CliLinkRefusal.NotKeypaste);
+        }
+
+        try
+        {
+            File.Delete(LinkPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new CliLinkResult(CliLinkOutcome.Failed, Reason: ex.Message);
+        }
+
+        return new CliLinkResult(CliLinkOutcome.Removed) { Restored = RestoreBackup() };
+    }
+
+    /// <inheritdoc/>
     /// <remarks>Rewrites only a script keypaste wrote: one naming a program that is gone or an older version, or naming this program at another version.</remarks>
     public bool KeepCurrent() => IsStale(Inspect()) && Write(CliLinkOutcome.Linked).Outcome == CliLinkOutcome.Linked;
 
@@ -115,6 +138,26 @@ public sealed class LinuxCliLink : ICliLink
     internal static string LinkPathFor(string home) => Path.Combine(home, ".local", "bin", McpServerLocator.FileName);
 
     private static CliLinkResult Refused(CliLinkRefusal refusal) => new(CliLinkOutcome.Refused, refusal);
+
+    // A backup left in place is still the person's to move back, so a failed move only goes unsaid as restored.
+    private bool RestoreBackup()
+    {
+        if (!CliLinks.Occupied(BackupPath) || CliLinks.Occupied(LinkPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            // Renames whatever is there, a symbolic link itself rather than what it names, and refuses a destination that exists.
+            Directory.Move(BackupPath, LinkPath);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     private bool IsStale(Found found) => found switch
     {

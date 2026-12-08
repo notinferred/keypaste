@@ -33,6 +33,9 @@ public enum CliLinkOutcome
 
     /// <summary>The change was attempted and did not happen.</summary>
     Failed = 4,
+
+    /// <summary>Nothing keypaste wrote is at the path any more.</summary>
+    Removed = 5,
 }
 
 /// <summary>Why a link or a replacement was refused.</summary>
@@ -81,7 +84,11 @@ public sealed record CliLinkStatus(
 /// <param name="Outcome">The outcome.</param>
 /// <param name="Refusal">Why it was refused, when it was.</param>
 /// <param name="Reason">What went wrong, when it failed.</param>
-public sealed record CliLinkResult(CliLinkOutcome Outcome, CliLinkRefusal? Refusal = null, string? Reason = null);
+public sealed record CliLinkResult(CliLinkOutcome Outcome, CliLinkRefusal? Refusal = null, string? Reason = null)
+{
+    /// <summary>Gets whether a removal put back what a replacement had kept at the backup path.</summary>
+    public bool Restored { get; init; }
+}
 
 /// <summary>The <c>keypaste</c> a terminal runs, linked to this copy where no installer puts it on <c>PATH</c>.</summary>
 public interface ICliLink
@@ -104,6 +111,13 @@ public interface ICliLink
     /// <returns>What happened. Nothing moves while anything is at <see cref="BackupPath"/>.</returns>
     /// <remarks>Called only after the person confirmed the replacement.</remarks>
     CliLinkResult Replace();
+
+    /// <summary>
+    /// Removes the link keypaste wrote, whichever copy it starts, and never anything keypaste did not write; then puts back what a
+    /// replacement kept at <see cref="BackupPath"/>, where nothing else has since appeared at <see cref="LinkPath"/>.
+    /// </summary>
+    /// <returns><see cref="CliLinkOutcome.Removed"/> when nothing of keypaste's is left there. On macOS this waits for the person to answer the system's dialog.</returns>
+    CliLinkResult Unlink();
 
     /// <summary>Re-points a link keypaste wrote when <see cref="CliLinkStatus.Stale"/>.</summary>
     /// <returns>Whether the link was rewritten.</returns>

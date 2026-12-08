@@ -338,6 +338,8 @@ internal sealed class AppCommands
             new AppCommand(Strings.TakeTheTour, [], () => Unmodal() is not null, () => Unmodal()?.ShowTour()),
             new AppCommand(Strings.KeypasteHelp, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(HelpAddress))),
             new AppCommand(Strings.ReportAProblem, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(ProblemAddress))),
+            _line,
+            new AppCommand(Strings.UninstallKeypasteEllipsis, [], CanAskRemoval, AskRemoval),
         ]);
 
         // Neither chord means anything to a text field, and neither holds Alt, which Windows reads as AltGr.
@@ -571,7 +573,7 @@ internal sealed class AppCommands
     }
 
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, HasTour: false } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, HasTour: false, CanAskRemoval: true } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 
@@ -611,6 +613,21 @@ internal sealed class AppCommands
         }
 
         OnItems(items => items.BeginAddCommand.Press());
+    }
+
+    private bool CanAskRemoval() => OpeningScreen() is { } unlock ? unlock.CanAskRemoval : Unmodal() is not null;
+
+    // With every vault locked it opens over the unlock screen, otherwise over the window.
+    private void AskRemoval()
+    {
+        if (OpeningScreen() is { } unlock)
+        {
+            unlock.AskRemoval();
+        }
+        else
+        {
+            Unmodal()?.AskRemoval();
+        }
     }
 
     private void Export()

@@ -1231,6 +1231,29 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What Agents finds and connects AI tools through each time it opens; none looks for no tools.</summary>
     internal Func<ClientConnector?> Tools { get; init; } = () => null;
 
+    /// <summary>Help › Uninstall keypaste…, made each time it is asked for; none offers no removal.</summary>
+    internal Func<ComputerRemovalViewModel?> ComputerRemoval { get; init; } = () => null;
+
+    /// <summary>Uninstall keypaste…'s dialog over the window, from its first look until it is put away.</summary>
+    [ObservableProperty]
+    internal partial ComputerRemovalViewModel? Removal { get; private set; }
+
+    /// <summary>Whether Uninstall keypaste… can be asked for: none is already open.</summary>
+    internal bool CanAskRemoval => Removal is not { IsOpen: true };
+
+    /// <summary>Opens Uninstall keypaste… over the window and starts its look.</summary>
+    internal void AskRemoval()
+    {
+        if (!CanAskRemoval || ComputerRemoval() is not { } removal)
+        {
+            return;
+        }
+
+        Removal?.Dispose();
+        Removal = removal;
+        removal.AskCommand.Press();
+    }
+
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }
 
@@ -2315,6 +2338,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        Removal?.Dispose();
         _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;

@@ -56,7 +56,7 @@ internal sealed class RenderedShell : IDisposable
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", bool offersTheme = false, string? secondVault = null)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", bool offersTheme = false, string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -96,7 +96,7 @@ internal sealed class RenderedShell : IDisposable
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
         _search = new SearchShortcut(system, new DesktopPreferences(_directory), () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start)) { Crashes = _crashes, OffersTheme = offersTheme, Vaults = _vaults, GlobalSearch = _search };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start)) { Crashes = _crashes, OffersTheme = offersTheme, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;

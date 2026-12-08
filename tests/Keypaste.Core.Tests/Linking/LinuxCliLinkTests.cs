@@ -335,6 +335,41 @@ public sealed class LinuxCliLinkTests : IDisposable
         return $"file {File.GetUnixFileMode(path)} {Convert.ToHexString(File.ReadAllBytes(path))}";
     }
 
+    [Fact]
+    public void Unlinking_removes_a_script_keypaste_wrote_for_any_copy_and_never_a_file_it_did_not()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), _unix);
+
+        var link = For(Program("opt/keypaste/keypaste"), throughAppImage: false);
+        var other = For(Program("opt/other/keypaste"), throughAppImage: false);
+
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed), link.Unlink());
+
+        Assert.Equal(CliLinkOutcome.Linked, other.Link().Outcome);
+        Assert.Equal(CliLinkState.OtherCopy, link.Read().State);
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed), link.Unlink());
+        Assert.False(File.Exists(LinkPath));
+
+        File.WriteAllText(LinkPath, "#!/bin/sh\necho the person's own\n");
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Refused, CliLinkRefusal.NotKeypaste), link.Unlink());
+        Assert.Equal("#!/bin/sh\necho the person's own\n", File.ReadAllText(LinkPath));
+    }
+
+    [Fact]
+    public void Unlinking_puts_back_what_a_replacement_kept()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), _unix);
+
+        var link = For(Program("opt/keypaste/keypaste"), throughAppImage: false);
+        Directory.CreateDirectory(Path.GetDirectoryName(LinkPath)!);
+        File.WriteAllText(LinkPath, "#!/bin/sh\necho the person's own\n");
+        Assert.Equal(CliLinkOutcome.Replaced, link.Replace().Outcome);
+
+        Assert.Equal(new CliLinkResult(CliLinkOutcome.Removed) { Restored = true }, link.Unlink());
+        Assert.Equal("#!/bin/sh\necho the person's own\n", File.ReadAllText(LinkPath));
+        Assert.False(File.Exists(link.BackupPath));
+    }
+
     private LinuxCliLink For(string program, bool throughAppImage, SemanticVersion? version = null) =>
         new(_home, new CliTarget(program, throughAppImage), version ?? _current, pathVariable: null);
 

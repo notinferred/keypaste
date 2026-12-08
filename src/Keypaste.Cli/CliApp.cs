@@ -185,6 +185,7 @@ internal static class CliApp
     /// <remarks>
     /// <c>keypaste mcp</c>, the bridge, is none of them: an AI tool starts it, <see cref="Program.StartsBridge"/> sends it
     /// there before this class is reached, <c>keypaste mcp --help</c> explains it, and <c>setup</c>'s help names it.
+    /// <c>update</c> and <c>uninstall</c> are none of them either: the help names them beneath the flags, beside <c>version</c>.
     /// </remarks>
     private static readonly (string Heading, Command[] Verbs)[] _groups =
     [
@@ -216,8 +217,9 @@ internal static class CliApp
             root.Subcommands.Add(verb);
         }
 
-        // Listed beside version rather than in a group, as neither acts on what the groups hold.
+        // Listed beside version rather than in a group, as none of them acts on what the groups hold.
         root.Subcommands.Add(UpdateCommand.Command);
+        root.Subcommands.Add(UninstallCommand.Command);
 
         return root;
     }
@@ -256,6 +258,7 @@ internal static class CliApp
         writer.WriteLine("  -h, --help        help for any command");
         writer.WriteLine();
         writer.WriteLine("  version prints the version, and update says how to update this copy.");
+        writer.WriteLine("  uninstall removes what keypaste added to this computer.");
         writer.WriteLine();
         writer.WriteLine(Muted("EXIT CODES"));
         writer.WriteLine("  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered");
