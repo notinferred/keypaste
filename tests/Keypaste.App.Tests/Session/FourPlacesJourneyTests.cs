@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -173,7 +174,9 @@ public sealed class FourPlacesJourneyTests
             Assert.Equal("journey@acme.dev", Assert.Single(server.Mailed));
             WindowInput.Drain();
 
-            AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), "the share dialog");
+            // A disabled primary button is drawn grey, not in the accent, so the frame is read only once Create link can be pressed.
+            await Until(() => CreateLink(main) is { IsEffectivelyEnabled: true }, () => CreateLinkState(main, shell.Share));
+            AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), $"the share dialog ({CreateLinkState(main, shell.Share)})");
             Press(main, Named<Button>(main, "CreateLink"));
             await Until(() => main.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "SharedLink" && control.IsEffectivelyVisible));
             Press(main, Named<Button>(main, "DoneShare"));
@@ -276,6 +279,24 @@ public sealed class FourPlacesJourneyTests
                 Walk(child);
             }
         }
+    }
+
+    private static Button? CreateLink(Window window) =>
+        window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "CreateLink");
+
+    /// <summary>Whether Create link is enabled, visible and drawn on top where it is pressed, and why the sheet says no link can be made, if it does.</summary>
+    private static string CreateLinkState(Window window, SharingViewModel? share)
+    {
+        if (CreateLink(window) is not { } button)
+        {
+            return "Create link is not in the window";
+        }
+
+        var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window);
+        var onTop = centre is { } at && window.GetVisualAt(at)?.GetSelfAndVisualAncestors().Contains(button) == true;
+        return $"Create link enabled: {button.IsEffectivelyEnabled}, visible: {button.IsEffectivelyVisible}, "
+            + $"drawn: {button.IsArrangeValid && button.Bounds.Width > 0 && button.Bounds.Height > 0} at {button.Bounds}, on top at its centre: {onTop}; "
+            + $"needs an account: {share?.NeedsAccount}, unavailable: {share?.Unavailable ?? "no"}";
     }
 
     private static async Task<ApproverClient> ConnectAsync(AppAuthority authority, string vault)
