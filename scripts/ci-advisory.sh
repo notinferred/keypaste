@@ -52,7 +52,7 @@ report() {
         gh label create "$LABEL" -R "$GITHUB_REPOSITORY" --force --color D93F0B \
           --description 'An advisory CI job failed; it fails no check' > /dev/null
         gh issue create -R "$GITHUB_REPOSITORY" --label "$LABEL" --title "ci advisory: $id" \
-          --body "The advisory CI job $id failed on main in $link. It fails no check; this issue closes when it passes again."
+          --body "The advisory CI job $id failed on main or its merge queue in $link. It fails no check; this issue closes when it passes again."
         echo "$id failed; opened its issue"
         ;;
       failed:*)
@@ -103,7 +103,7 @@ JSON
   }
 
   run_case '[]'
-  expect "issue create -R o/r --label ci-advisory --title ci advisory: install-acts --body The advisory CI job install-acts failed on main in https://github.com/o/r/actions/runs/7. It fails no check; this issue closes when it passes again." \
+  expect "issue create -R o/r --label ci-advisory --title ci advisory: install-acts --body The advisory CI job install-acts failed on main or its merge queue in https://github.com/o/r/actions/runs/7. It fails no check; this issue closes when it passes again." \
     'a failed job with no open issue opens one'
   refuse '^issue close' 'a passed job with no open issue closes nothing'
   refuse 'install-acts-other' 'a job is matched by its ID, not by a longer name it begins'

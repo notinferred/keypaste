@@ -3,8 +3,12 @@
 #
 # Usage:
 #   plan.sh [--base <rev>] [--before <commit>] [--paths <file>]
+#   plan.sh --tested-by <run-url>
 #   plan.sh --areas <file>
 #   plan.sh --selftest
+#
+# --tested-by, for main's push alone, names the merge queue's successful run at the same commit: the queue lands the
+# commit its run tested, so the push plans nothing, and its tested output, true only then, skips checks and rules too.
 #
 # --areas prints each path the file lists, a tab, and the areas of the first rule that matches it, empty when none does,
 # so a test reads the table through this one reader.
@@ -18,9 +22,9 @@
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
-#   - main's push: --before, the commit main held before it. main's runs are never cancelled, so each one covers its own
-#     push. A change of documents alone plans nothing there, and any other change plans everything, so main still runs
-#     every job after a merge;
+#   - main's push: --before, the commit main held before it, unless --tested-by names the merge queue's run of the
+#     same commit. A push without it bypassed the queue, or its run was not found, so a change of documents alone plans
+#     nothing there and any other change plans everything;
 #   - a merge group in main's merge queue: --before, the queue's base, the commit main holds under the group, compared as
 #     main's push compares;
 #   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none.
@@ -31,11 +35,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 TABLE="$HERE/plan-areas.txt"
 readonly HERE SELF TABLE
-readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full setup every_runner'
+readonly OUTPUTS='docs_only backend desktop extension packaging workflows scripts tools full setup every_runner tested'
 readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full setup'
 
 die() { echo "plan: $*" >&2; exit 1; }
-bad_usage() { echo "plan: $1" >&2; sed -n '4,6p' "$SELF" | sed 's/^# //' >&2; exit 2; }
+bad_usage() { echo "plan: $1" >&2; sed -n '4,8p' "$SELF" | sed 's/^# //' >&2; exit 2; }
 
 patterns=()
 pattern_areas=()
@@ -79,6 +83,7 @@ print_areas() {
 
 hit=' '
 every_runner=true
+tested=false
 add_areas() {
   local area
   for area in "$@"; do
@@ -97,11 +102,13 @@ emit() {
   local key value lines=''
   for key in $OUTPUTS; do
     if [ "$key" = docs_only ]; then
-      if only_docs; then value=true; else value=false; fi
+      if only_docs && [ "$tested" = false ]; then value=true; else value=false; fi
     elif [ "$key" = setup ]; then
       if has_area setup; then value=true; else value=false; fi
     elif [ "$key" = every_runner ]; then
       value="$every_runner"
+    elif [ "$key" = tested ]; then
+      value="$tested"
     elif has_area full || has_area "$key"; then
       value=true
     else
@@ -133,12 +140,14 @@ only_published_changed() {
 }
 
 run_plan() {
-  local base='' before='' paths_file='' mode compare='' why path
+  local base='' before='' paths_file='' tested_by='' mode compare='' why path
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --base|--before|--paths)
+      --base|--before|--paths|--tested-by)
         [ "$#" -ge 2 ] || bad_usage "$1 needs a value"
-        case "$1" in --base) base="$2" ;; --before) before="$2" ;; --paths) paths_file="$2" ;; esac
+        case "$1" in
+          --base) base="$2" ;; --before) before="$2" ;; --paths) paths_file="$2" ;; --tested-by) tested_by="$2" ;;
+        esac
         shift
         ;;
       *) bad_usage "unknown argument: $1" ;;
@@ -146,6 +155,16 @@ run_plan() {
     shift
   done
   load_table
+
+  if [ -n "$tested_by" ]; then
+    if [ -n "$base" ] || [ "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" != push:refs/heads/main ]; then
+      bad_usage '--tested-by is for main'"'"'s push alone, without --base'
+    fi
+    echo "plan: nothing: the merge queue's run $tested_by already tested this commit" >&2
+    tested=true
+    emit
+    exit 0
+  fi
 
   if [ -n "$base" ]; then
     mode=branch why="the commit --base names"
@@ -213,13 +232,14 @@ selftest() {
   trap "rm -rf '$work'" EXIT
   unset GITHUB_OUTPUT
 
-  # The output when exactly the areas named are true; full makes every area but docs_only, setup and every_runner true.
+  # The output when exactly the areas named are true; full makes every area true but docs_only, setup, every_runner and
+  # tested.
   expected() {
     local key value
     for key in $OUTPUTS; do
       value=false
       case " $1 " in
-        *" full "*) case "$key" in docs_only|setup|every_runner) ;; *) value=true ;; esac; case " $1 " in *" $key "*) value=true ;; esac ;;
+        *" full "*) case "$key" in docs_only|setup|every_runner|tested) ;; *) value=true ;; esac; case " $1 " in *" $key "*) value=true ;; esac ;;
         *" $key "*) value=true ;;
       esac
       echo "$key=$value"
@@ -294,6 +314,32 @@ selftest() {
   check 'a dispatch plans everything on every runner, even on a branch' 'full every_runner' plan_paths workflow_dispatch refs/heads/task/example README.md
   check "documents alone plan nothing on main" 'docs_only every_runner' plan_paths push refs/heads/main README.md
   check 'an App change plans everything on main, on every runner' 'full every_runner' plan_paths push refs/heads/main src/Keypaste.App/App.axaml.cs
+  readonly queue_run=https://github.com/o/r/actions/runs/1
+  check "main's push that the merge queue's run tested plans nothing" 'every_runner tested' \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash "$SELF" --tested-by "$queue_run" --before HEAD
+  usage_case() {
+    local name="$1" code=0
+    shift
+    cases=$((cases + 1))
+    "$@" > /dev/null 2>"$work/stderr" || code=$?
+    if [ "$code" = 2 ] && grep -q -- '--tested-by is for main' "$work/stderr"; then
+      echo "ok: $name"
+    else
+      failures=$((failures + 1))
+      echo "FAIL: $name (exit $code, not a usage error)"
+      sed 's/^/  /' "$work/stderr"
+    fi
+  }
+  usage_case '--tested-by on a branch push is a usage error' \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/task/example bash "$SELF" --tested-by "$queue_run"
+  usage_case '--tested-by in the merge queue is a usage error' \
+    env GITHUB_EVENT_NAME=merge_group GITHUB_REF=refs/heads/gh-readonly-queue/main/pr-1-x bash "$SELF" --tested-by "$queue_run"
+  usage_case '--tested-by on a tag is a usage error' \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/tags/v1.0.0 bash "$SELF" --tested-by "$queue_run"
+  usage_case '--tested-by on the schedule is a usage error' \
+    env GITHUB_EVENT_NAME=schedule GITHUB_REF=refs/heads/main bash "$SELF" --tested-by "$queue_run"
+  usage_case '--tested-by with --base is a usage error' \
+    env GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main bash "$SELF" --tested-by "$queue_run" --base HEAD
 
   : > "$work/output"
   echo tests/Keypaste.App.Tests/Views/UnlockFormTests.cs > "$work/app-paths"

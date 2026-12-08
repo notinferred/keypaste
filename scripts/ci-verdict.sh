@@ -65,18 +65,27 @@ job_result() {
     | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end'
 }
 
-# How many of main's latest ci runs (push or schedule) that ran install-acts passed it in a row, up to 10: this run's
-# own result first when it runs on main, then each finished run before it, newest first.
+# How many of main's latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
+# it runs on main, then each finished run before it, newest first. main's runs are its merge queue's, whose branches are
+# gh-readonly-queue/main/*, and its push and schedule runs; a push the queue's run tested runs no install-acts.
 readonly STREAK_GOAL=10
 install_acts_streak() {
-  local run="$1" jobs="$2" n=0 result id ids
-  if [ "${GITHUB_REF:-}" = refs/heads/main ]; then
-    result="$(job_result install-acts < "$jobs")"
-    case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
-  fi
-  ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=50" \
-    --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | .id' | tr -d '\r')" \
+  local run="$1" jobs="$2" n=0 result id ids queue_runs main_runs
+  local runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=completed&per_page=50"
+  case "${GITHUB_REF:-}" in
+    refs/heads/main | refs/heads/gh-readonly-queue/main/*)
+      result="$(job_result install-acts < "$jobs")"
+      case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
+      ;;
+  esac
+  queue_runs="$(gh api "$runs&event=merge_group" \
+    --jq '.workflow_runs[] | select((.head_branch | startswith("gh-readonly-queue/main/")) and .conclusion != "cancelled")
+      | "\(.created_at) \(.id)"')" \
+    || die "could not list main's merge queue's ci runs"
+  main_runs="$(gh api "$runs&branch=main" \
+    --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | "\(.created_at) \(.id)"')" \
     || die "could not list main's ci runs"
+  ids="$(printf '%s\n%s\n' "$queue_runs" "$main_runs" | tr -d '\r' | sort -r | awk 'NF == 2 { print $2 }')"
   for id in $ids; do
     [ "$n" -lt "$STREAK_GOAL" ] || break
     [ "$id" != "$run" ] || continue
@@ -298,11 +307,13 @@ JSON
   expect "::error title=cancelled::desktop (ubuntu-24.04) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
     'a cancelled job stays cancelled whatever the change touched'
   # main's runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
+  # The merge queue's and main's own runs come from two lists, merged by when each run was created.
   mkdir "$work/bin"
   cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$2" in
-  *workflows/ci.yml/runs*) printf '9\n8\n7\n6\n5\n' ;;
+  *workflows/ci.yml/runs*event=merge_group*) printf '%s\n' '2026-12-05T00:00:00Z 9' '2026-12-03T00:00:00Z 7' '2026-12-01T00:00:00Z 5' ;;
+  *workflows/ci.yml/runs*branch=main*) printf '2026-12-04T00:00:00Z 8\n2026-12-02T00:00:00Z 6\n' ;;
   */runs/9/jobs* | */runs/7/jobs* | */runs/5/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "success"}]}' ;;
   */runs/8/jobs*) echo '{"jobs": [{"name": "install-acts", "conclusion": "skipped"}]}' ;;
   */runs/6/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "failure"}]}' ;;
@@ -317,6 +328,7 @@ GH
     if [ "$got" = "$2" ]; then echo "ok: $3"; else failures=$((failures + 1)); echo "FAIL: $3: got $got, not $2"; fi
   }
   streak_case refs/heads/main 3 "main's streak counts this run, skips runs without install-acts and stops at a failure"
+  streak_case refs/heads/gh-readonly-queue/main/pr-1-abc 3 "a run in main's merge queue counts itself as on main"
   streak_case refs/heads/task 2 "a branch's run reads main's streak without counting itself"
   echo "ci-verdict selftest: $((cases - failures)) of $cases cases passed"
   [ "$failures" = 0 ]
@@ -341,7 +353,7 @@ gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest
 timed_out=' '
 while read -r id url; do
   [ -n "$id" ] || continue
-  if gh api "${url#https://api.github.com/}/annotations" --jq '.[].message' 2>/dev/null | grep -q 'exceeded the maximum execution time'; then
+  if grep -q 'exceeded the maximum execution time' <<< "$(gh api "${url#https://api.github.com/}/annotations" --jq '.[].message' 2>/dev/null)"; then
     timed_out="$timed_out$id "
   fi
 done < <(jq -r '.jobs[] | select(.name != "ci ok" and .status == "completed" and (.conclusion | IN("success", "skipped", "neutral") | not)
