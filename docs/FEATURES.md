@@ -84,7 +84,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
 | `keypaste uninstall`: lists and removes what keypaste added to this computer, only what keypaste wrote; refuses while the app runs | Unreleased | Run against temporary homes in tests only; the macOS link's removal not run as an administrator |
 | `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
-| `keypaste update`: the installed and latest versions, how this copy was installed and the command that updates it | Unreleased | Asks dl.keypaste.com only when run and installs nothing; Homebrew's formula, Scoop, winget's portable command, apt and dnf are recognised by where each installs keypaste and keypaste's record in it, before any of them publishes it ([T-9]) |
+| `keypaste update`: the installed and latest versions, how this copy was installed and the command that updates it | Unreleased | Asks dl.keypaste.com only when run and installs nothing; Homebrew's formula, Scoop, winget's portable command, apt and dnf are recognised by where each installs keypaste and keypaste's record in it; winget, apt and dnf before any of them publishes it ([T-9]) |
 | Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints`; 1.0.1 signs each line and checks the vault's anchor ([T-5]) |
 
 ## MCP bridge and approvals
@@ -156,6 +156,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Updates: a check at launch and daily, Check now, a download and check of what it finds, a notice at the window's foot with What's new and Update now, and an install at a quit 48 hours after this computer found the release unless Install updates automatically is off | Installs only after the checksum and, on macOS and Windows, the signer match; unreleased; the first update from a real release is unproven ([T-67]) |
 | A copy that can't update itself says why: Move to Applications from the disk image or another disk, Get the installer for an archive's copy, and a package manager's command, its own updater off | Unreleased; Move to Applications has not run on a real disk image ([T-67]) |
 | A `.deb` and an `.rpm` of the app with the `keypaste` command, from keypaste's signed apt and dnf repository at dl.keypaste.com, which your system's updates update | Unreleased; x64 Ubuntu 24.04+, Debian 13+ and the Fedora releases Fedora still supports; each release installed through its repository, signed with a throwaway key, and removed on clean Ubuntu 24.04, Debian 13 and Fedora 43 containers, and the repository's signing not yet run ([T-67]) |
+| Homebrew and Scoop: a cask of the app and a formula of the `keypaste` command for macOS and Linux, and Scoop entries of the app and the command for Windows, written for the version the update feed offers; the cask's `--zap` and Scoop's uninstall run `keypaste uninstall` | Unreleased; neither installed for real yet, and Scoop's copy of the app adds no Open with for `.kdbx` and no `keypaste:` links |
 
 ## Browser extension
 

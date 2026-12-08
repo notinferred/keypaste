@@ -65,6 +65,8 @@ public static class McpServerLocator
 
     private const string _volumes = "/Volumes/";
 
+    private const string _homebrewKeg = "/Cellar/keypaste/";
+
     private const string _moveFirst = "move keypaste to Applications, then connect";
 
     /// <summary>The CLI binary's file name on this platform.</summary>
@@ -308,9 +310,23 @@ public static class McpServerLocator
             return false;
         }
 
-        target = new McpBridgeTarget(new McpServerCommand(stable, [BridgeArgument]), Link: null, Note: null);
+        target = new McpBridgeTarget(new McpServerCommand(Upgradable(stable, File.Exists), [BridgeArgument]), Link: null, Note: null);
         error = string.Empty;
         return true;
+    }
+
+    // Homebrew deletes a keg's versioned folder at upgrade and keeps <prefix>/opt/keypaste naming the current one.
+    internal static string Upgradable(string path, Func<string, bool> exists)
+    {
+        var keg = path.IndexOf(_homebrewKeg, StringComparison.Ordinal);
+        var afterVersion = keg < 0 ? -1 : path.IndexOf('/', keg + _homebrewKeg.Length);
+        if (afterVersion < 0)
+        {
+            return path;
+        }
+
+        var opt = string.Concat(path.AsSpan(0, keg), "/opt/keypaste", path.AsSpan(afterVersion));
+        return exists(opt) ? opt : path;
     }
 
     // Registered as the link in every state, so a client never names the image file an upgrade replaces.

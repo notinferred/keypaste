@@ -240,6 +240,7 @@ scripts/drive-desktop-*                           packaging,scripts
 scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
 scripts/publish-update-feed.sh                    scripts
+scripts/publish-package-managers.sh               scripts
 scripts/release-completion.sh                     scripts
 scripts/lib/advertised-release.jq                 scripts
 scripts/lib/all-withdrawn.jq                      scripts
