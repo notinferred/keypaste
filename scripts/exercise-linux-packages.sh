@@ -133,6 +133,12 @@ SERVE
     sleep 0.1
   done
 
+  unreachable() {
+    { echo '/etc/hosts:'; cat /etc/hosts; echo 'getent ahosts dl.keypaste.com:'; getent ahosts dl.keypaste.com || true
+      echo 'origin log:'; tail -n 20 /tmp/origin.log; } >&2
+    die "apt could not read the repository at this container's origin"
+  }
+
   # The source as the install page will write it; then metadata changed after signing must be refused before it is accepted.
   tamper() { cp "$1" "$1.signed"; printf '\n' >> "$1"; }
   untamper() { mv "$1.signed" "$1"; }
@@ -145,12 +151,14 @@ SERVE
       tamper "$root/dists/stable/InRelease"
       tamper "$root/dists/stable/Release"
       apt-get update -qq >/tmp/tampered.log 2>&1 || true
+      # A refusal counts only if apt reached this origin; one it never reached refuses nothing.
+      grep -q 'GET /dists/stable/InRelease' /tmp/origin.log || { cat /tmp/tampered.log >&2; unreachable; }
       if grep -q 'Candidate: [0-9]' <<<"$(apt-cache policy keypaste 2>/dev/null)"; then
         cat /tmp/tampered.log >&2; die "apt accepted a repository whose signed files were changed"
       fi
       untamper "$root/dists/stable/Release"; untamper "$root/dists/stable/InRelease"; untamper "$root/dists/stable/main/binary-amd64/Packages"
       rm -rf /var/lib/apt/lists/dl.keypaste.com_*
-      apt-get update -qq
+      apt-get update -qq || { apt-get update || true; unreachable; }
       apt-get install -y -qq --no-install-recommends keypaste
       installed_by=apt
       files="$(dpkg -L keypaste | sort)" ;;
