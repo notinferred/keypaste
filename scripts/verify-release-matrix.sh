@@ -1746,13 +1746,14 @@ cp SECURITY.md "$FAKE/SECURITY.md"
 
 # Every release withdrawn: each component's highest release unadvertised and carrying its defect, as RELEASE.md's step 1
 # leaves it. The pages then offer a source build alone and still warn the people running the withdrawn release.
-# Each component's highest release unadvertised with a defect, whatever the definition it is applied to advertises.
+# Each advertised release, and each component's highest release, unadvertised with a defect: the highest can be a release
+# recorded as published and not yet advertised, so withdrawing it alone would leave the advertised one on the page.
 # shellcheck disable=SC2016 # the jq program names its own $variables
-readonly WITHDRAW_HIGHEST='([.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | group_by(.component)
+readonly WITHDRAW_EVERY_RELEASE='([.published[] | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | group_by(.component)
     | map(max_by(.version | split(".") | map(tonumber)) | [.version, .component])) as $highest
-  | .published |= map(if [.version, .component] | IN($highest[]) then .advertised = false
+  | .published |= map(if .advertised or ([.version, .component] | IN($highest[])) then .advertised = false
     | .known_defects = [{"id":"F.X","phrase":"this withdrawn build loses the vault"}] else . end)'
-WITHDRAWN="$(mutate every-release-withdrawn "$WITHDRAW_HIGHEST")"
+WITHDRAWN="$(mutate every-release-withdrawn "$WITHDRAW_EVERY_RELEASE")"
 SOURCE_ONLY_PAGE='# Install keypaste
 
 Every release is withdrawn. <!-- install:source --> Build from source.
@@ -1887,7 +1888,7 @@ if [ -z "${KEYPASTE_MATRIX_WITHDRAWN_RUN:-}" ]; then
   # The working tree's files, so an uncommitted change to this script is the one run.
   git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- scripts docs .github release-targets.json CHANGELOG.md SECURITY.md \
     | (cd "$ROOT" && xargs -0 tar -cf -) | tar -C "$WITHDRAWN_REPO" -xf -
-  jq "$WITHDRAW_HIGHEST" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
+  jq "$WITHDRAW_EVERY_RELEASE" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
   mv "$WORK/withdrawn-repo.json" "$WITHDRAWN_REPO/release-targets.json"
   printf '%s' "$SOURCE_ONLY_PAGE" > "$WITHDRAWN_REPO/docs/install.md"
   printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$WITHDRAWN_REPO/SECURITY.md"
