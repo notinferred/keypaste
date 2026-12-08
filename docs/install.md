@@ -1,6 +1,6 @@
 # Install keypaste
 
-`v1.0.0` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. Each block below downloads from `https://dl.keypaste.com/v1.0.0/`, checks the checksum and extracts the binary. It needs no .NET runtime.
+`v1.0.1` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. Each block below downloads from `https://dl.keypaste.com/v1.0.1/`, checks the checksum and extracts the binary. It needs no .NET runtime.
 
 ## macOS
 
@@ -8,10 +8,10 @@ Apple Silicon.
 
 <!-- install:macos -->
 ```sh
-curl -fLO https://dl.keypaste.com/v1.0.0/keypaste-1.0.0-osx-arm64.tar.gz
-curl -fLO https://dl.keypaste.com/v1.0.0/keypaste-1.0.0-osx-arm64.tar.gz.sha256
-shasum -a 256 -c keypaste-1.0.0-osx-arm64.tar.gz.sha256 &&
-  tar -xzf keypaste-1.0.0-osx-arm64.tar.gz &&
+curl -fLO https://dl.keypaste.com/v1.0.1/keypaste-1.0.1-osx-arm64.tar.gz
+curl -fLO https://dl.keypaste.com/v1.0.1/keypaste-1.0.1-osx-arm64.tar.gz.sha256
+shasum -a 256 -c keypaste-1.0.1-osx-arm64.tar.gz.sha256 &&
+  tar -xzf keypaste-1.0.1-osx-arm64.tar.gz &&
   mkdir -p ~/.local/bin && mv keypaste libargon2.1.dylib ~/.local/bin/
 ```
 <!-- /install:macos -->
@@ -30,10 +30,10 @@ x64 and arm64.
 
 <!-- install:linux -->
 ```sh
-curl -fLO https://dl.keypaste.com/v1.0.0/keypaste-1.0.0-linux-x64.tar.gz
-curl -fLO https://dl.keypaste.com/v1.0.0/keypaste-1.0.0-linux-x64.tar.gz.sha256
-sha256sum -c keypaste-1.0.0-linux-x64.tar.gz.sha256 &&
-  tar -xzf keypaste-1.0.0-linux-x64.tar.gz &&
+curl -fLO https://dl.keypaste.com/v1.0.1/keypaste-1.0.1-linux-x64.tar.gz
+curl -fLO https://dl.keypaste.com/v1.0.1/keypaste-1.0.1-linux-x64.tar.gz.sha256
+sha256sum -c keypaste-1.0.1-linux-x64.tar.gz.sha256 &&
+  tar -xzf keypaste-1.0.1-linux-x64.tar.gz &&
   mkdir -p ~/.local/bin && mv keypaste ~/.local/bin/
 ```
 <!-- /install:linux -->
@@ -52,9 +52,9 @@ x64.
 
 <!-- install:windows -->
 ```powershell
-$a = "keypaste-1.0.0-win-x64.zip"
-Invoke-WebRequest -OutFile $a "https://dl.keypaste.com/v1.0.0/$a"
-Invoke-WebRequest -OutFile "$a.sha256" "https://dl.keypaste.com/v1.0.0/$a.sha256"
+$a = "keypaste-1.0.1-win-x64.zip"
+Invoke-WebRequest -OutFile $a "https://dl.keypaste.com/v1.0.1/$a"
+Invoke-WebRequest -OutFile "$a.sha256" "https://dl.keypaste.com/v1.0.1/$a.sha256"
 $want = (Get-Content "$a.sha256" -Raw).Split()[0]
 if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -DestinationPath . } else { Write-Error "checksum mismatch: delete $a and download it again" }
 ```
