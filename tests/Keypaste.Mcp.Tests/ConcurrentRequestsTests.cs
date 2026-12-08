@@ -150,6 +150,7 @@ public sealed class ConcurrentRequestsTests
     /// Once every lane carries a request, the next is refused as busy at once and recorded, never queued in the bridge; and
     /// the lanes come back once those are answered, so a busy bridge is not a wedged one.
     /// </summary>
+    // #80: on Windows the lanes' connects found one instance waiting, and three timed out as no approver running.
     [Fact]
     public async Task WithEveryLaneBusy_TheNextIsRefusedAtOnce_AndTheLanesComeBack()
     {

@@ -96,8 +96,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <para>
     /// <b>Half a second is a measurement, not a guess.</b> A whole round trip
     /// against a running approver — process start, connect, prompt, release — measured 248 ms, and
-    /// almost none of that is the connect, because <c>ApproverListener</c> always has a pending
-    /// instance up, so the operating system completes the connect with no application involvement.
+    /// almost none of that is the connect, because <c>ApproverListener</c> always has an instance up
+    /// for each lane, so the operating system completes the connect with no application involvement.
     /// With nothing listening, the whole ceiling is added to every refusal.
     /// </para>
     /// </remarks>
