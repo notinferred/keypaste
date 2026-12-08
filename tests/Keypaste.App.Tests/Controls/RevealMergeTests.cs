@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Session;
@@ -42,7 +41,7 @@ public sealed class RevealMergeTests
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         }
 
-        using var shell = new ShellViewModel(session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: action => Dispatcher.UIThread.Post(action));
+        using var shell = new ShellViewModel(session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post);
         var window = new Window { Width = 1200, Height = 900, Content = new ShellView { DataContext = shell } };
         window.Show();
         WindowInput.Drain();
@@ -202,7 +201,7 @@ public sealed class RevealMergeTests
             Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
         }
 
-        return new ShellViewModel(authority.Session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: action => Dispatcher.UIThread.Post(action));
+        return new ShellViewModel(authority.Session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post);
     }
 
     private static (Window Window, EntriesViewModel Entries) Showing(ShellViewModel shell)

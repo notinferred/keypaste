@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Controls;
@@ -170,7 +169,7 @@ public sealed class SayWhatIsHappeningTests
         var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: false);
         using var looking = new ManualResetEventSlim();
         tools.Runner.Hold = looking;
-        using var model = new AgentActivityViewModel(authority, fixture.Home, _clock, action => Dispatcher.UIThread.Post(action), tools.Connector());
+        using var model = new AgentActivityViewModel(authority, fixture.Home, _clock, UiThread.Post, tools.Connector());
         var window = new Window { Content = new AgentActivityView { DataContext = model } };
         window.Show();
         WindowInput.Drain();

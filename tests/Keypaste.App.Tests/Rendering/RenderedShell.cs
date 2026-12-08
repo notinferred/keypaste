@@ -408,7 +408,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     private void OnLocked(object? sender, VaultLockReason reason) =>
-        Dispatcher.UIThread.Post(() =>
+        UiThread.Post(() =>
         {
             _shell?.Dispose();
             _shell = null;

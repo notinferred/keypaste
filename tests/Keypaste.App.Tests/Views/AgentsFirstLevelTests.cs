@@ -2,7 +2,6 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Session;
 using Keypaste.App.Tests.Rendering;
@@ -288,7 +287,7 @@ public sealed class AgentsFirstLevelTests
             }
 
             var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: true).Cursor(connected: false).GeminiUnreadable().VsCodeMoved();
-            var model = new AgentActivityViewModel(authority, fixture.Home, clock, action => Dispatcher.UIThread.Post(action), tools.Connector(), openActivity: () => { });
+            var model = new AgentActivityViewModel(authority, fixture.Home, clock, UiThread.Post, tools.Connector(), openActivity: () => { });
 #pragma warning restore CA2000
             var window = new Window { Width = width, Height = 900, Content = new AgentActivityView { DataContext = model } };
             window.Show();
