@@ -50,7 +50,12 @@ selftest() {
 1.0.2;rm refused
 CASES
   [ "$failures" -eq 0 ] || die "selftest: $failures version mappings wrong"
-  echo "build-linux-packages.sh: a prerelease's '-' becomes '~' and anything apt or rpm would read otherwise is refused"
+  # nfpm reads a contents entry's src literally unless it says expand: true, and the build then finds no such path.
+  unexpanded="$(awk '/^  - / { if (open) print open; open = "" } /^  - src: .*\$\{/ { open = $0 }
+    /^    expand: true$/ { open = "" } /^[^ ]/ { if (open) print open; open = "" } END { if (open) print open }' \
+    "$ROOT/packaging/linux/nfpm.yaml")"
+  [ -z "$unexpanded" ] || die "selftest: nfpm.yaml names a variable in src without expand: true: $unexpanded"
+  echo "build-linux-packages.sh: a prerelease's '-' becomes '~', anything apt or rpm would read otherwise is refused, and nfpm expands every src that names a variable"
 }
 
 case "${1:-}" in

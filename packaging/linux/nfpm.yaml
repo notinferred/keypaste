@@ -1,5 +1,6 @@
 # The .deb and .rpm of the desktop app, built by scripts/build-linux-packages.sh from the payload the AppImage carries.
-# nfpm expands the ${KEYPASTE_*} variables, which that script sets; nothing else here changes per release.
+# That script sets the ${KEYPASTE_*} variables, and nothing else here changes per release. nfpm 2.49 expands variables in
+# version and the other package fields, but in a contents entry's src and dst only where the entry says expand: true.
 name: keypaste
 arch: amd64
 platform: linux
@@ -23,6 +24,7 @@ contents:
   - src: ${KEYPASTE_PACKAGE_PAYLOAD}
     dst: /usr/lib/keypaste
     type: tree
+    expand: true
   - src: /usr/lib/keypaste/keypaste
     dst: /usr/bin/keypaste
     type: symlink
@@ -32,14 +34,19 @@ contents:
     type: symlink
   - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.desktop
     dst: /usr/share/applications/com.keypaste.app.desktop
+    expand: true
   - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.links.desktop
     dst: /usr/share/applications/com.keypaste.app.links.desktop
+    expand: true
   - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.appdata.xml
     dst: /usr/share/metainfo/com.keypaste.app.appdata.xml
+    expand: true
   - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.svg
     dst: /usr/share/icons/hicolor/scalable/apps/com.keypaste.app.svg
+    expand: true
   - src: ${KEYPASTE_PACKAGE_FILES}/com.keypaste.app.png
     dst: /usr/share/icons/hicolor/256x256/apps/com.keypaste.app.png
+    expand: true
 
 # docs/desktop.md's Linux prerequisites, the system libargon2 the payload derives keys with, the OpenSSL .NET reaches
 # HTTPS through, and the glibc the payload was linked against on its build runner (release-targets.json's os_floor).
