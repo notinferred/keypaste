@@ -33,8 +33,29 @@ permissions:
   contents: read
 
 jobs:
+  # First and on Linux, so a wrong version fails before any macOS or Windows runner builds.
+  inputs:
+    name: dispatch inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the CLI/MCP version
+        id: check
+        shell: bash
+        env:
+          REHEARSAL: ${{ inputs.rehearsal }}
+          CLI_VERSION: ${{ inputs.cli_version }}
+        run: scripts/check-desktop-dispatch.sh upgrade "$REHEARSAL" "$CLI_VERSION" >> "$GITHUB_OUTPUT"
+
   build:
     name: candidates (${{ matrix.rid }})
+    needs: inputs
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +143,7 @@ jobs:
 
   exercise:
     name: upgrade-desktop (${{ matrix.rid }})
-    needs: build
+    needs: [inputs, build]
     strategy:
       fail-fast: false
       matrix:
@@ -149,20 +170,6 @@ jobs:
         shell: bash
         run: mkdir -p upgrade-desktop
 
-      - name: Read the CLI/MCP version
-        id: v
-        if: ${{ !inputs.rehearsal }}
-        shell: bash
-        env:
-          CLI_VERSION: ${{ inputs.cli_version }}
-        run: |
-          set -euo pipefail
-          [ -n "$CLI_VERSION" ] || { echo "::error::an upgrade check that is not a rehearsal names the published CLI/MCP release that makes its fixture"; exit 1; }
-          case "$CLI_VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$CLI_VERSION is not a version"; exit 1 ;; esac
-          listed="$(jq -r --arg v "$CLI_VERSION" '[.published[] | select(.version == $v and .component == "cli" and .provenance == true)] | length' release-targets.json | tr -d '\r')"
-          [ "$listed" = 1 ] || { echo "::error::$CLI_VERSION is not a published, attested CLI/MCP release in release-targets.json"; exit 1; }
-          echo "version=$CLI_VERSION" >> "$GITHUB_OUTPUT"
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: upgrade-candidates-${{ matrix.rid }}
@@ -172,7 +179,7 @@ jobs:
         if: ${{ !inputs.rehearsal }}
         shell: bash
         env:
-          VERSION: ${{ steps.v.outputs.version }}
+          VERSION: ${{ needs.inputs.outputs.version }}
           RID: ${{ matrix.rid }}
           EXT: ${{ matrix.cli }}
         run: |
@@ -196,11 +203,8 @@ jobs:
         id: rv
         if: inputs.rehearsal
         shell: bash
-        env:
-          CLI_VERSION: ${{ inputs.cli_version }}
         run: |
           set -euo pipefail
-          [ -z "$CLI_VERSION" ] || { echo "::error::a rehearsal builds its CLI/MCP from this commit and takes no cli_version, not $CLI_VERSION"; exit 1; }
           # macOS runs this under its stock bash 3.2, which has no mapfile.
           found="$(find "$RUNNER_TEMP/cli" -maxdepth 1 -type f \( -name keypaste -o -name keypaste.exe \))"
           count="$(printf '%s' "$found" | grep -c . || true)"
@@ -247,7 +251,7 @@ jobs:
       - name: Install, upgrade, interrupt, refuse and uninstall
         shell: bash
         env:
-          VERSION: ${{ steps.v.outputs.version || steps.rv.outputs.version }}
+          VERSION: ${{ needs.inputs.outputs.version || steps.rv.outputs.version }}
           REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
           RID: ${{ matrix.rid }}
         run: |

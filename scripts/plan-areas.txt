@@ -227,6 +227,7 @@ scripts/third-party-notices.sh                    packaging,scripts
 scripts/break-msi-cabinet.sh                      scripts
 scripts/build-claude-desktop-extension.sh         scripts
 scripts/build-upgrade-candidates.sh               scripts
+scripts/check-desktop-dispatch.sh                 scripts
 scripts/ci-advisory.sh                            scripts
 scripts/ci-verdict.sh                             scripts
 scripts/container/*                               scripts
