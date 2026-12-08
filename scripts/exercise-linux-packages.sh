@@ -175,7 +175,10 @@ SERVE
       add_source
       tamper "$root/rpm/repodata/repomd.xml"
       if dnf makecache -y -q --repo keypaste >/tmp/tampered.log 2>&1; then
-        cat /tmp/tampered.log >&2; die "dnf accepted a repomd.xml changed after signing"
+        { cat /tmp/tampered.log; dnf --version | sed -n 1p
+          echo 'gpg over the changed repomd.xml:'; gpg --batch --verify "$root/rpm/repodata/repomd.xml.asc" "$root/rpm/repodata/repomd.xml" 2>&1 || true
+          echo 'origin log:'; cat /tmp/origin.log; } >&2
+        die "dnf accepted a repomd.xml changed after signing"
       fi
       untamper "$root/rpm/repodata/repomd.xml"
       dnf clean all -q >/dev/null
