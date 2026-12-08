@@ -202,7 +202,8 @@ public sealed class PlatformUpdateTests : IDisposable
         }
 
         using var finish = Process.Start(info)!;
-        Thread.Sleep(300);
+        // The wait loop's sleep runs only once the trap is set, so a termination sent earlier would end the finish unswapped.
+        Eventually.Holds(() => HasChild(finish.Id), TimeSpan.FromSeconds(30), "the finish never reached its wait loop");
         using (var term = Process.Start("/bin/kill", ["-TERM", finish.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]))
         {
             term.WaitForExit();
@@ -633,6 +634,9 @@ public sealed class PlatformUpdateTests : IDisposable
         Assert.True(shell.WaitForExit(TimeSpan.FromSeconds(30)));
         return shell.ExitCode;
     }
+
+    private static bool HasChild(int processId) =>
+        Shell("pgrep -P \"$1\" > /dev/null", processId.ToString(System.Globalization.CultureInfo.InvariantCulture)) == 0;
 
     private sealed record FakeVersion(string Text)
     {
