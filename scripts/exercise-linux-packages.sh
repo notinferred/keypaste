@@ -31,7 +31,9 @@ else
   [ $# -eq 5 ] || usage
   public=false kind="$1" package="$2" repository="$3" version="$4" binary_version="$5"
   [ -f "$package" ] && [ -f "$repository" ] || die "no package at $package or repository archive at $repository"
-  grep -q '^127\.0\.0\.1' <<<"$(getent hosts dl.keypaste.com)" || die "dl.keypaste.com must point at this container: start it with --add-host"
+  # Only the IPv4 answer counts, since the origin below listens on 127.0.0.1.
+  [ "$(getent ahostsv4 dl.keypaste.com | awk '{print $1; exit}')" = 127.0.0.1 ] \
+    || die "dl.keypaste.com must point at this container: start it with --add-host. It resolves to: $(getent ahosts dl.keypaste.com | awk '{print $1}' | sort -u | tr '\n' ' ')"
 fi
 
 # The source as the install page will write it.
