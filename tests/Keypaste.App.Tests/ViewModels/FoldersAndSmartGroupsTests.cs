@@ -10,7 +10,7 @@ namespace Keypaste.App.Tests.ViewModels;
 /// A vault's folders and smart groups in the sidebar: folders one level deep, nested ones by their path, never restructured; moving items between
 /// them, several at once, with Undo; and smart groups kept in the vault file, made from rules or from a tag in one click.
 /// </summary>
-[Trait("Level", "Integration")]
+[Trait("Level", "UI")]
 public sealed class FoldersAndSmartGroupsTests : IDisposable
 {
     private readonly TempVault _fixture = new();
@@ -339,8 +339,9 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void ForgetAFailure(ShellViewModel shell) => shell.Forget(Task.FromException(new InvalidOperationException(_forgottenFailure)));
 
+    // On the window's thread, as clicks are: with no thread to return to, both clicks' saves would end on the thread pool at once.
     [Fact]
-    public void A_tag_becomes_a_smart_group_in_one_click_and_a_second_click_shows_the_same_one()
+    public Task A_tag_becomes_a_smart_group_in_one_click_and_a_second_click_shows_the_same_one() => HeadlessSession.On(() =>
     {
         using var shell = Shell();
 
@@ -354,7 +355,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal("work", group.Name);
         Assert.Equal("tag", shell.SidebarRows.OfType<SmartGroupRow>().Single().Icon);
         Assert.Equal(["github"], Items(shell).Rows.Select(row => row.Title));
-    }
+    });
 
     [Fact]
     public void An_imported_Favorite_tag_counts_as_a_favorite_and_the_star_takes_it_off()
