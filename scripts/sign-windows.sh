@@ -122,10 +122,10 @@ main() {
   policy="$(jqr ".components.\"$component\".signing.policy // empty" "$DEFINITION")"
   [ -n "$policy" ] || die "$DEFINITION records no signing policy for $component"
 
-  local selected files=()
+  local selected file files=()
   selected="$(select_files "$@")" || exit 1
   [ -n "$selected" ] || die "nothing keypaste compiles is in: $*"
-  mapfile -t files <<< "$selected"
+  while IFS= read -r file; do files+=("$file"); done <<< "$selected"
 
   local args=()
   if [ -n "$rehearsal" ]; then

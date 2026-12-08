@@ -75,6 +75,43 @@ public sealed class ScriptRulesTests
     public void A_purpose_line_is_the_first_comment_after_the_shebang_and_directives(string text, bool expected) =>
         Assert.Equal(expected, OpensWithPurpose(text));
 
+    [Fact]
+    public void Every_shell_script_runs_on_the_bash_macos_ships()
+    {
+        var files = TrackedTextFiles();
+        List<string> found = [.. Scripts(files.Keys)
+            .Where(script => script.EndsWith(".sh", StringComparison.Ordinal))
+            .SelectMany(script => NewerBash(files[script]).Select(line => $"{script}: {line}"))];
+
+        Assert.True(
+            found.Count == 0,
+            "these lines need a bash newer than the 3.2 macOS ships, so they fail on a Mac and nowhere else:\n  "
+            + string.Join("\n  ", found)
+            + "\n\nUse what bash 3.2 has: named variables for a map, a while read loop for mapfile, tr for case.");
+    }
+
+    [Theory]
+    [InlineData("declare -A seen=()", true)]
+    [InlineData("local -A map", true)]
+    [InlineData("mapfile -t lines < file", true)]
+    [InlineData("readarray -t lines < file", true)]
+    [InlineData("[ \"${name^^}\" = X ]", true)]
+    [InlineData("echo \"${name,,}\"", true)]
+    [InlineData("local -n ref=$1", true)]
+    [InlineData("cmd |& tee log", true)]
+    [InlineData("declare -a list=()", false)]
+    [InlineData("echo \"${name:-default}\"", false)]
+    [InlineData("# mapfile is not in bash 3.2", false)]
+    public void A_line_needing_bash_4_or_later_is_found(string line, bool expected) =>
+        Assert.Equal(expected, NewerBash(line).Count == 1);
+
+    // Each line that uses a feature bash 3.2 lacks: associative arrays and namerefs, mapfile, case expansions and |&.
+    private static List<string> NewerBash(string text) =>
+        [.. text.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => !line.StartsWith('#')
+                && Regex.IsMatch(line, @"\b(declare|local|typeset)\s+-[a-zA-Z]*[An]\b|\b(mapfile|readarray)\b|\$\{\w+(\^\^?|,,?)\}|\|&"))];
+
     // The programs a person or a job runs, as opposed to the data files and package manifests beside them.
     private static List<string> Scripts(IEnumerable<string> tracked) =>
         [.. tracked
