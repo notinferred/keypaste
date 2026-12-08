@@ -60,10 +60,15 @@ internal sealed class PromptScreen : IDisposable
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
+    /// <summary>Writes an exception the app would report as a crash to standard error, where a test's failure can quote it.</summary>
+    // Touches none of this type's static fields, so a hold that reports with it never starts this screen's display.
+    internal static void Unexpected(Exception exception, string site) =>
+        Console.Error.WriteLine($"unexpected at {site}: {exception}");
+
     /// <summary>The channel launch composes for each unlock, watched by this screen.</summary>
     internal IApprovalChannel Open()
     {
-        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window);
+        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window, Unexpected);
         channel.Shown += OnShown;
         return channel;
     }
