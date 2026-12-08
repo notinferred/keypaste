@@ -616,6 +616,11 @@
                 Spacing="8"
                 MaxWidth="560">
 
+      <!-- The app's update, ready, refused or just installed; it waits while a toast shows, one at a time, and comes back after. -->
+      <Panel IsVisible="{Binding ShowsUpdateNotice}">
+        <views:UpdateNoticeView DataContext="{Binding Updates}" />
+      </Panel>
+
       <!-- Another program's save keypaste did not merge: agents are refused until a reload. -->
       <Border Classes="toast" IsVisible="{Binding HasVaultChanged}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">

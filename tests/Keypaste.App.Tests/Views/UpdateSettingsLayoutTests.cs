@@ -1,0 +1,65 @@
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using Keypaste.App.Controls;
+using Keypaste.App.Session;
+using Keypaste.App.Tests.Rendering;
+using Keypaste.App.Tests.Session;
+using Keypaste.App.ViewModels;
+using Keypaste.App.Views;
+using Keypaste.Core.Tests;
+using Xunit;
+
+namespace Keypaste.App.Tests.Views;
+
+/// <summary>
+/// Settings › General keeps every row's label whole with an update ready, both with Install updates automatically free and
+/// held off by Check for updates automatically being off; the reason it is held off gets a row of its own.
+/// </summary>
+/// <remarks>The mutation it must fail: a value in a switch's row, which narrows its label to the label column and cuts it.</remarks>
+[Trait("Level", "UI")]
+public sealed class UpdateSettingsLayoutTests
+{
+    [Fact]
+    public Task Every_general_label_stays_whole_with_an_update_ready_and_with_installing_held_off() => HeadlessSession.On(async () =>
+    {
+        using var home = new TempHome();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path);
+        var preferences = new DesktopPreferences(home.Path);
+        using var updater = new QuitIntoUpdateTests.ReadyUpdater();
+        using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
+        using var settings = new SettingsViewModel(session, home.Path, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        var window = new MainWindow { Width = 1280, Height = 1900 };
+        window.FindControl<ContentControl>("Root")!.Content = new SettingsView { DataContext = settings };
+        window.Show();
+        WindowInput.Drain();
+
+        try
+        {
+            Assert.Empty(CutLabels(window));
+            Assert.False(HeldOffShows(window));
+
+            settings.CheckForUpdates = false;
+            WindowInput.Drain();
+
+            Assert.Empty(CutLabels(window));
+            Assert.True(HeldOffShows(window));
+            Assert.False(window.GetVisualDescendants().OfType<ToggleSwitch>().Single(toggle => toggle.Name == "InstallUpdates").IsEffectivelyEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static bool HeldOffShows(Window window) =>
+        window.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "InstallUpdatesNeedsChecks").FindLogicalAncestorOfType<FieldRow>()!.IsVisible;
+
+    private static List<string> CutLabels(Window window) =>
+        [.. window.GetVisualDescendants().OfType<FieldRow>()
+            .Where(row => row.IsEffectivelyVisible)
+            .SelectMany(row => row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "Label" && text.IsEffectivelyVisible))
+            .Where(label => label.TextLayout.TextLines.Any(line => line.HasCollapsed))
+            .Select(label => label.Text ?? string.Empty)];
+}

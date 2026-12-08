@@ -151,7 +151,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | System notifications while in the background | No person has seen one ([T-51]) |
 | Drag and drop, and Open With for `.kdbx` | Never run for real |
 | Crash reports, off unless chosen | The service that receives them is not switched on yet |
-| Updates: a check at launch and daily, Check now, and Update to … in the app menu and Settings | Installs only on a click, after the checksum and, on macOS and Windows, the signer match; the first update from a real release is unproven ([T-67]) |
+| Updates: a check at launch and daily, Check now, a download and check of what it finds, a notice at the window's foot with What's new and Update now, and an install at a quit 48 hours after this computer found the release unless Install updates automatically is off | Installs only after the checksum and, on macOS and Windows, the signer match; unreleased; the first update from a real release is unproven ([T-67]) |
 | A copy that can't update itself says why: Move to Applications from the disk image or another disk, Get the installer for an archive's copy, and a package manager's command, its own updater off | Unreleased; Move to Applications has not run on a real disk image ([T-67]) |
 
 ## Browser extension

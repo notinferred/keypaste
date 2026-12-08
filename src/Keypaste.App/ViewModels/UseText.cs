@@ -227,6 +227,25 @@ internal static class UseText
 
     internal static string ChangeTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeToValue, stage);
 
+    /// <summary>
+    /// When a quit may install a ready update, as Settings says it: "after 5:12 today", "after 5:12 tomorrow", "after 5:12 on
+    /// Thursday" within the week, else the date and the time; local time, in the person's culture.
+    /// </summary>
+    internal static string InstallsAfter(DateTimeOffset from, DateTimeOffset now)
+    {
+        var at = from.ToLocalTime();
+        var days = (at.Date - now.ToLocalTime().Date).Days;
+        var clock = PersonTime.Clock(at);
+
+        return days switch
+        {
+            0 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteTodayFromValue, clock),
+            1 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteTomorrowFromValue, clock),
+            > 1 and < 7 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteOnDayFromValue, PersonTime.WeekdayName(at), clock),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteFromValue, PersonTime.Moment(at)),
+        };
+    }
+
     /// <summary>A time as how long ago it was, in its largest whole unit.</summary>
     /// <param name="at">The time.</param>
     /// <param name="now">The time to measure from.</param>

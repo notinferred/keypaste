@@ -83,6 +83,9 @@ internal sealed partial class App : Application, IDisposable
     private Core.Audit.AuditLog? _browserUnlockLog;
     private bool _shuttingDown;
     private bool _quitting;
+
+    // Set only by the person's own quit (the menus, the quit chord, the tray, closing the window), never by a logout or a system shutdown.
+    private bool _quitByPerson;
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -222,13 +225,14 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
-        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, TimeProvider.System, action => Dispatcher.UIThread.Post(action))
+        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, Clock, action => Dispatcher.UIThread.Post(action))
         {
             Relaunch = QuitIntoUpdate,
             Route = RouteFor?.Invoke(),
             Web = WebLaunchers(_window),
             MoveToApplications = MoveFor?.Invoke() is { } move ? move.Prepare : null,
         };
+        _window.ShowUpdates(_updates);
         _updates.Start();
 
         if (SetsUpBrowsers && Claim is not null && BrowserHostsFor().Hosts is { } hosts)
@@ -867,12 +871,12 @@ internal sealed partial class App : Application, IDisposable
         QuitNow();
     }
 
-    /// <summary>A verified update: what finishes it starts once quitting is certain, so a quit the person cancels leaves no update waiting on it.</summary>
+    /// <summary>Update now: what finishes the update starts once quitting is certain, so a quit the person cancels leaves no update waiting on it.</summary>
     private void QuitIntoUpdate(UpdateInstall install)
     {
         void Go()
         {
-            install.Relaunch(Environment.ProcessId);
+            _updates?.FinishAndReopen(install, Environment.ProcessId);
             QuitNow();
         }
 
@@ -885,6 +889,7 @@ internal sealed partial class App : Application, IDisposable
     private void QuitNow()
     {
         _quitting = true;
+        _quitByPerson = true;
         StopAnswering();
         _ = _desktop?.TryShutdown();
     }
@@ -1114,6 +1119,13 @@ internal sealed partial class App : Application, IDisposable
 
         StopAnswering();
         KeepWindowLayout();
+
+        // The person's own quit, now certain, installs a ready update when Settings' switches and its 48 hours allow, and the app
+        // stays closed; a logout or a system shutdown never does, since the system may end the install before it is done.
+        if (_quitByPerson)
+        {
+            _updates?.InstallAtQuit(Environment.ProcessId);
+        }
 
         if (_shuttingDown || _shell is null)
         {

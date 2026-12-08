@@ -835,4 +835,49 @@ public sealed class ShareLinkJourneyTests : IDisposable
         var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
         Assert.Contains(Resources.Strings.ShareClosedByTheLock, unlock.Message, StringComparison.Ordinal);
     });
+
+    /// <summary>Update now asks about a share that will not open again, as Quit does; Keep leaves the update ready, finished in nothing.</summary>
+    [Fact]
+    public Task Update_now_asks_about_an_open_share_first_and_keeping_it_leaves_the_update_ready() => HeadlessSession.On(async () =>
+    {
+        _session.Dispose();
+        SignInTheAppsHome();
+        var link = Plant(_sam);
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        ClosingTheMainWindowTests.Attach(lifetime);
+        var quits = 0;
+        lifetime.ShutdownRequested += (_, e) =>
+        {
+            quits++;
+            e.Cancel = true;
+        };
+        using var updater = new QuitIntoUpdateTests.ReadyUpdater();
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), UpdaterFor = _ => updater };
+        app.Launch(lifetime);
+        var main = lifetime.MainWindow!;
+        main.Show();
+        WindowInput.Drain();
+        var unlocking = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
+        Assert.True(unlocking.Offer(_fixture.Path_));
+        foreach (var c in TempVault.Password)
+        {
+            unlocking.Type(c);
+        }
+
+        await unlocking.UnlockAsync();
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceiveOpensOnce"));
+        Press(main, Visible<Button>(main, "OpenReceived"));
+        await ClosingTheMainWindowTests.Until(() => Shows(main, "ReceivedFields"));
+        await app.Updates!.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(app.Updates.IsReady);
+
+        await app.Updates.UpdateCommand.ExecuteAsync(null);
+        WindowInput.Drain();
+        Assert.Equal("This link won't open again. Quit anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
+        Press(main, Visible<Button>(main, "KeepReceived"));
+
+        Assert.Equal(UpdateState.Ready, app.Updates.State);
+        Assert.Empty(updater.Finished);
+        Assert.Equal(0, quits);
+    });
 }

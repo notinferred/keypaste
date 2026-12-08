@@ -28,17 +28,24 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
 
     /// <summary>
     /// Waits for process $1 to end, swaps bundle $3 in at $2 by two renames in one folder, puts the old bundle back from
-    /// $4 if the second fails, and opens whatever is at $2 with $5.
+    /// $4 if the second fails, and, when $6 is <c>reopen</c>, opens whatever is at $2 with $5. It ignores the hang-up and
+    /// termination a logout sends, so a swap once begun is not cut between its two renames.
     /// </summary>
     internal const string FinishScript = """
+        trap '' HUP INT TERM
         while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
         if mv "$2" "$4"; then
           if mv "$3" "$2"; then rm -rf "$4"; else mv "$4" "$2"; rm -rf "$3"; fi
         else
           rm -rf "$3"
         fi
-        exec "$5" "$2"
+        if [ "$6" = reopen ]; then exec "$5" "$2"; fi
         """;
+
+    /// <summary>The finish's last argument: opens the new version, or leaves it closed.</summary>
+    internal const string Reopen = "reopen";
+
+    internal const string Stay = "stay";
 
     private const string _updatePrefix = ".keypaste-update-";
     private const string _previousPrefix = ".keypaste-previous-";
@@ -50,7 +57,14 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
     {
         var bundle = target.InstalledPath;
         var parent = Path.GetDirectoryName(bundle)!;
-        RemoveLeftovers(parent);
+
+        // A copy readied at an earlier start that still passes every check is used again rather than copied again.
+        if (Reusable(parent, bundle, version) is { } kept)
+        {
+            return Ready(bundle, kept);
+        }
+
+        RemoveLeftovers(bundle);
 
         // The updater's empty folder under keypaste's home is the image's mount point.
         var mount = staging;
@@ -88,11 +102,45 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
             return UpdateInstall.Refused(refusal);
         }
 
-        var previous = Path.Combine(parent, _previousPrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
+        return Ready(bundle, staged);
+    }
 
-        return UpdateInstall.Ready(processId => launcher.Start(
+    /// <inheritdoc/>
+    public void RemovePrepared(UpdateTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        RemoveLeftovers(target.InstalledPath);
+    }
+
+    private UpdateInstall Ready(string bundle, string staged)
+    {
+        var previous = Path.Combine(Path.GetDirectoryName(bundle)!, _previousPrefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)) + ".app");
+
+        return UpdateInstall.Ready((processId, reopen) => launcher.Start(
             Shell,
-            ["-c", FinishScript, "keypaste-update", processId.ToString(CultureInfo.InvariantCulture), bundle, staged, previous, Opener]));
+            ["-c", FinishScript, "keypaste-update", processId.ToString(CultureInfo.InvariantCulture), bundle, staged, previous, Opener, reopen ? Reopen : Stay]));
+    }
+
+    // The one copy an earlier start readied, if it still passes every check; any other copy beside the app goes.
+    private string? Reusable(string parent, string bundle, SemanticVersion version)
+    {
+        string[] copies;
+
+        try
+        {
+            copies = [.. Directory.EnumerateDirectories(parent, _updatePrefix + "*.app")];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        if (copies.Length != 1 || !Directory.Exists(bundle) || Check(copies[0], bundle, version) is not null)
+        {
+            return null;
+        }
+
+        return copies[0];
     }
 
     /// <summary>Holds a staged copy to the running bundle's signer, Gatekeeper's notarized verdict and <paramref name="version"/>.</summary>
@@ -162,19 +210,25 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
     private ProcessResult Run(string tool, params string[] arguments) =>
         runner.Run(tool, arguments, null, new UTF8Encoding(false), _toolTime);
 
-    // An update the app never relaunched into, or an old bundle a finished swap could not remove, is the updater's own.
-    private static void RemoveLeftovers(string parent)
+    // An update the app never quit into, or an old bundle a finished swap could not remove, is the updater's own; an old
+    // bundle with no keypaste.app beside it is a swap cut between its renames, so it goes back rather than away.
+    private static void RemoveLeftovers(string bundle)
     {
+        var parent = Path.GetDirectoryName(bundle)!;
+
         try
         {
-            foreach (var leftover in Directory.EnumerateDirectories(parent, ".keypaste-*.app"))
-            {
-                var name = Path.GetFileName(leftover);
+            var previous = Directory.EnumerateDirectories(parent, _previousPrefix + "*.app").ToList();
 
-                if (name.StartsWith(_updatePrefix, StringComparison.Ordinal) || name.StartsWith(_previousPrefix, StringComparison.Ordinal))
-                {
-                    Delete(leftover);
-                }
+            if (!Directory.Exists(bundle) && previous.Count == 1)
+            {
+                Directory.Move(previous[0], bundle);
+                previous.Clear();
+            }
+
+            foreach (var leftover in Directory.EnumerateDirectories(parent, _updatePrefix + "*.app").Concat(previous))
+            {
+                Delete(leftover);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

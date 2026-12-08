@@ -320,6 +320,35 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
     }
 
+    /// <summary>Installing updates at a quit is on until a 0 turns it off, and the updater's records read back as written, beside what the section holds.</summary>
+    [Fact]
+    public void Installing_updates_is_on_until_a_0_and_the_updaters_records_read_back()
+    {
+        Assert.True(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
+        Assert.Null(AppSettings.Load(SettingsFile).UpdateFound);
+
+        File.WriteAllText(SettingsFile, "[[updates]]\ncheck_automatically = 1\ninstall_automatically = 0\nnote = \"kept\"\n");
+        Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
+
+        var found = new FoundRelease("1.0.2", new DateTimeOffset(2026, 12, 8, 10, 30, 0, TimeSpan.Zero));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { InstallUpdatesAutomatically = true, UpdateFound = found, UpdateInstalled = "1.0.1" }));
+        var read = AppSettings.Load(SettingsFile);
+        Assert.True(read.InstallUpdatesAutomatically);
+        Assert.Equal(found, read.UpdateFound);
+        Assert.Equal("1.0.1", read.UpdateInstalled);
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
+        Assert.Single(text.Split('\n'), line => line == "[[updates]]");
+
+        Assert.True(AppSettings.Save(SettingsFile, read with { UpdateFound = null, UpdateInstalled = null }));
+        Assert.Null(AppSettings.Load(SettingsFile).UpdateFound);
+        Assert.Null(AppSettings.Load(SettingsFile).UpdateInstalled);
+
+        File.Delete(SettingsFile);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+        Assert.DoesNotContain("[[updates]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+    }
+
     /// <summary>The tour is unseen until a 1 says so, kept beside what its section holds, and written only once seen.</summary>
     [Fact]
     public void The_tour_is_unseen_until_a_1_says_it_was_shown_and_is_written_only_once_seen()

@@ -121,6 +121,10 @@ public sealed record AppSettings
     internal const string KindsUsedKey = "kinds";
     internal const string UpdatesSectionName = "updates";
     internal const string CheckForUpdatesKey = "check_automatically";
+    internal const string InstallUpdatesKey = "install_automatically";
+    internal const string UpdateFoundKey = "found";
+    internal const string UpdateFoundAtKey = "found_at";
+    internal const string UpdateInstalledKey = "installed";
     internal const string TourSectionName = "tour";
     internal const string TourSeenKey = "seen";
 
@@ -233,6 +237,17 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app asks dl.keypaste.com for a new version at launch and once a day; on until turned off.</summary>
     /// <remarks>In its own section, <c>[[updates]]</c>, written only once turned off, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
     public bool CheckForUpdates { get; init; } = true;
+
+    /// <summary>Whether the desktop app installs a verified update at a quit 48 hours after this computer found it; on until turned off.</summary>
+    /// <remarks>In <c>[[updates]]</c>, written only once turned off.</remarks>
+    public bool InstallUpdatesAutomatically { get; init; } = true;
+
+    /// <summary>The release this computer last found offered and when it first did, which starts its 48 hours; null until one is found.</summary>
+    /// <remarks>In <c>[[updates]]</c>; kept here, not in a vault, since it is this computer's.</remarks>
+    public FoundRelease? UpdateFound { get; init; }
+
+    /// <summary>The version an update installed at the last quit, until the desktop app's first start on it says so; null otherwise.</summary>
+    public string? UpdateInstalled { get; init; }
 
     /// <summary>The kinds New item made last in each vault, most recent first; none until it makes one.</summary>
     public IReadOnlyList<VaultKinds> KindsUsed { get; init; } = [];
@@ -391,6 +406,11 @@ public sealed record AppSettings
             && updates.TryGet(CheckForUpdatesKey, out var check) && check.Value.Kind == TomlValueKind.Number)
         {
             settings = settings with { CheckForUpdates = check.Value.Number != 0 };
+        }
+
+        if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updatesRead)
+        {
+            settings = ReadUpdates(updatesRead, settings);
         }
 
         if (document.Tables.FirstOrDefault(IsTourSection) is { } tour
@@ -619,11 +639,23 @@ public sealed record AppSettings
                 }
             }
 
-            if (updates is not null || !settings.CheckForUpdates)
+            if (updates is not null || !settings.CheckForUpdates || !settings.InstallUpdatesAutomatically || settings.UpdateFound is not null || settings.UpdateInstalled is not null)
             {
                 writer.BlankLine().Table(UpdatesSectionName).Number(CheckForUpdatesKey, settings.CheckForUpdates ? 1 : 0, "0 stops the desktop app asking dl.keypaste.com for a new version");
+                writer.Number(InstallUpdatesKey, settings.InstallUpdatesAutomatically ? 1 : 0, "0 stops the desktop app installing an update at a quit without Update now");
 
-                if (updates is not null && !TryWrite(writer, updates.Pairs.Where(pair => !string.Equals(pair.Key, CheckForUpdatesKey, StringComparison.Ordinal))))
+                if (settings.UpdateFound is { } found && writer.CanWrite(UpdateFoundKey, found.Version))
+                {
+                    writer.Text(UpdateFoundKey, found.Version, "the release this computer last found offered")
+                        .Text(UpdateFoundAtKey, found.At.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), "when it first found it");
+                }
+
+                if (settings.UpdateInstalled is { } installed && writer.CanWrite(UpdateInstalledKey, installed))
+                {
+                    writer.Text(UpdateInstalledKey, installed, "the version an update installed, until keypaste says so once");
+                }
+
+                if (updates is not null && !TryWrite(writer, updates.Pairs.Where(pair => !_updatesKeys.Contains(pair.Key))))
                 {
                     return false;
                 }
@@ -730,6 +762,30 @@ public sealed record AppSettings
 
     private static bool IsAppearanceSection(TomlTable table) => string.Equals(table.Name, AppearanceSectionName, StringComparison.Ordinal);
 
+    private static readonly HashSet<string> _updatesKeys = new(StringComparer.Ordinal) { CheckForUpdatesKey, InstallUpdatesKey, UpdateFoundKey, UpdateFoundAtKey, UpdateInstalledKey };
+
+    private static AppSettings ReadUpdates(TomlTable updates, AppSettings settings)
+    {
+        if (updates.TryGet(InstallUpdatesKey, out var install) && install.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { InstallUpdatesAutomatically = install.Value.Number != 0 };
+        }
+
+        if (updates.TryGet(UpdateFoundKey, out var found) && found.Value.Kind == TomlValueKind.Text
+            && updates.TryGet(UpdateFoundAtKey, out var at) && at.Value.Kind == TomlValueKind.Text
+            && DateTimeOffset.TryParseExact(at.Value.Text, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when))
+        {
+            settings = settings with { UpdateFound = new FoundRelease(found.Value.Text, when) };
+        }
+
+        if (updates.TryGet(UpdateInstalledKey, out var installed) && installed.Value.Kind == TomlValueKind.Text)
+        {
+            settings = settings with { UpdateInstalled = installed.Value.Text };
+        }
+
+        return settings;
+    }
+
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
 
     private static bool IsTourSection(TomlTable table) => string.Equals(table.Name, TourSectionName, StringComparison.Ordinal);
@@ -827,3 +883,8 @@ public sealed record AppSettings
 /// <param name="Vault">The vault's full path.</param>
 /// <param name="Kinds">The kinds, most recent first.</param>
 public sealed record VaultKinds(string Vault, IReadOnlyList<string> Kinds);
+
+/// <summary>A release a check found offered, and when this computer first found it.</summary>
+/// <param name="Version">The release's version, as the feed named it.</param>
+/// <param name="At">When a check on this computer first found it offered.</param>
+public sealed record FoundRelease(string Version, DateTimeOffset At);

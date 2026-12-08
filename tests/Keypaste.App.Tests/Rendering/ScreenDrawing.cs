@@ -110,7 +110,12 @@ internal static class ScreenDrawing
         screen.Draw(demo!, output);
     }
 
-    /// <summary>Settings › General's Updates while a release is offered, with its line on what changed, and while it downloads.</summary>
+    /// <summary>
+    /// Settings › General's Updates while a release downloads in the background, and once it is ready, with the notice at the
+    /// window's foot; then the notice after Disable automatic updates, a refused download, the first start on the new version,
+    /// and Install updates automatically held off while Check for updates automatically is off; then each copy that can't
+    /// update itself.
+    /// </summary>
     private static void DrawUpdates(DemoVault demo, string output)
     {
         using var updater = new RenderedUpdater();
@@ -119,14 +124,47 @@ internal static class ScreenDrawing
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
         using var settings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
 
-        Wait(updates.CheckNowCommand.ExecuteAsync(null));
+        _ = updates.CheckNowCommand.ExecuteAsync(null);
         var window = Show(new SettingsView { DataContext = settings });
+        window.ShowUpdates(updates);
         window.Height = 1900 * InterfaceZoom.Factor;
-        Save(window, output, "04d-settings-update-available");
-
-        _ = updates.UpdateCommand.ExecuteAsync(null);
         Save(window, output, "04e-settings-updating");
+
+        updater.Finish();
+        WindowInput.Drain();
+        Save(window, output, "04d-settings-update-ready");
+
+        updates.DisableAutomaticUpdatesCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "04l-settings-update-ready-install-off");
         window.Close();
+
+        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        using var refusing = new RenderedUpdater { Refusal = Core.Updates.UpdateRefusal.SignatureInvalid };
+        using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action());
+        using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = refused };
+        Wait(refused.CheckNowCommand.ExecuteAsync(null));
+        var failed = Show(new SettingsView { DataContext = refusedSettings });
+        failed.ShowUpdates(refused);
+        failed.Height = 1900 * InterfaceZoom.Factor;
+        Save(failed, output, "04n-settings-update-refused");
+        failed.Close();
+
+        preferences.KeepUpdateRecords(null, "1.0.0");
+        using var afterUpdate = new RenderedUpdater();
+        using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action());
+        using var updatedSettings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updated };
+        updated.Start();
+        var unlock = Show(new SettingsView { DataContext = updatedSettings });
+        unlock.ShowUpdates(updated);
+        unlock.Height = 1900 * InterfaceZoom.Factor;
+        Save(unlock, output, "04m-updated-notice");
+
+        updatedSettings.CheckForUpdates = false;
+        updated.DismissNoticeCommand.Execute(null);
+        WindowInput.Drain();
+        Save(unlock, output, "04o-settings-install-held-off");
+        unlock.Close();
 
         DrawCannotUpdateItself(session, demo.Home, output, "04f-settings-cannot-update", new InstallRoute(InstalledBy.Unknown, null, null));
         DrawCannotUpdateItself(session, demo.Home, output, "04g-settings-on-disk-image", new InstallRoute(InstalledBy.DiskImage, null, null));
@@ -3205,9 +3243,15 @@ internal static class ScreenDrawing
     }
 
     /// <summary>A vault that looks lived in: logins in groups, and projects whose keys are fields of tagged entries.</summary>
-    /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it.</summary>
+    /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it until <see cref="Finish"/>.</summary>
     private sealed class RenderedUpdater : IAppUpdater
     {
+        private readonly TaskCompletionSource<Core.Updates.UpdateInstall> _prepared = new();
+
+        internal Core.Updates.UpdateRefusal? Refusal { get; init; }
+
+        internal void Finish() => _prepared.SetResult(Core.Updates.UpdateInstall.Ready((_, _) => { }));
+
         public Infrastructure.SemanticVersion Running => Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
 
         public Task<Core.Updates.UpdateCheck> CheckAsync(CancellationToken ct) =>
@@ -3215,10 +3259,10 @@ internal static class ScreenDrawing
                 Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
                 "Quick search opens from any app, and the idle lock keeps its time across a sleep.")));
 
-        public Task<Core.Updates.UpdateInstall> InstallAsync(Core.Updates.UpdateFeed offer, IProgress<Core.Updates.UpdateProgress>? progress, CancellationToken ct)
+        public Task<Core.Updates.UpdateInstall> PrepareAsync(Core.Updates.UpdateFeed offer, IProgress<Core.Updates.UpdateProgress>? progress, CancellationToken ct)
         {
             progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, 0.45));
-            return new TaskCompletionSource<Core.Updates.UpdateInstall>().Task;
+            return Refusal is { } refusal ? Task.FromResult(Core.Updates.UpdateInstall.Refused(refusal)) : _prepared.Task;
         }
 
         public void ClearStaging()

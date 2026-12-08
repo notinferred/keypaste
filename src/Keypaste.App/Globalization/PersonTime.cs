@@ -28,6 +28,9 @@ internal static class PersonTime
     /// <summary>The day of the week, abbreviated as the culture writes it.</summary>
     internal static string Weekday(DateTimeOffset at) => Read(at.DateTime, "ddd", "ddd");
 
+    /// <summary>The day of the week in full, as the culture writes it.</summary>
+    internal static string WeekdayName(DateTimeOffset at) => Read(at.DateTime, "dddd", "dddd");
+
     /// <summary>The month and the day, the month abbreviated, in the culture's order.</summary>
     internal static string MonthDay(DateTimeOffset at) =>
         Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "MM-dd");

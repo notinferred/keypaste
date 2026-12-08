@@ -1,4 +1,6 @@
 using Keypaste.App.Session;
+using Keypaste.App.ViewModels;
+using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
@@ -7,12 +9,17 @@ using Xunit;
 namespace Keypaste.App.Tests;
 
 /// <summary>
-/// The app checks at launch and every 24 hours only while Settings' switch is on, offers a later release quietly in the
-/// app menu and Settings, and installs only on the person's click, quitting into the update once it is ready (T-67).
+/// The app checks at launch and every 24 hours only while Settings' switch is on, downloads and checks a release a check
+/// finds in the background, and installs it at Update now, or at a quit 48 hours after this computer found it while
+/// Install updates automatically is on and the last check still offered it (T-67).
 /// </summary>
 /// <remarks>
-/// The mutation each must fail: a check with the switch off, or none after turning it on; an install without a click; the
-/// menu item shown with nothing offered; a refusal that drops the offer or quits; a failed check that forgets an offer.
+/// The mutation each must fail: a check or a download with the switch off; an install at a quit before 48 hours, with
+/// either switch off, after a check that reached nothing or is over 25 hours old, or of a release the feed withdrew; a
+/// withdrawn release installed by Update now; a withdrawn release's package kept; the 48 hours restarted by a restart; a
+/// refusal that quits or is not retried; a declined quit left stuck; a late check acting on an install under way; the notice
+/// shown with nothing ready or for a download that only could not reach the origin; "Updated to" shown twice, or after an
+/// update that did not take.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class AppUpdatesTests : IDisposable
@@ -21,6 +28,7 @@ public sealed class AppUpdatesTests : IDisposable
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly FakeUpdater _updater = new();
     private readonly List<UpdateInstall> _relaunched = [];
+    private readonly RecordingLauncher _web = new();
 
     public void Dispose() => _home.Dispose();
 
@@ -31,7 +39,6 @@ public sealed class AppUpdatesTests : IDisposable
         updates.Start();
 
         Assert.True(updates.ChecksAutomatically);
-        Assert.Equal(1, _updater.Cleared);
         Assert.Equal(0, _updater.Checks);
 
         _clock.Advance(AppUpdates.FirstCheck);
@@ -42,90 +49,512 @@ public sealed class AppUpdatesTests : IDisposable
         _clock.Advance(AppUpdates.BetweenChecks);
         await Drained();
         Assert.Equal(2, _updater.Checks);
-        Assert.Empty(_updater.Installs);
+        Assert.Empty(_updater.Prepares);
+        Assert.False(updates.ShowsNotice);
     }
 
     [Fact]
-    public async Task With_the_switch_off_nothing_is_checked_until_check_now_or_turning_it_on()
+    public async Task With_the_switch_off_nothing_is_checked_or_downloaded_until_check_now_update_now_or_turning_it_on()
     {
+        _updater.Offer = Feed("1.0.1");
         var preferences = new DesktopPreferences(_home.Path);
         preferences.Update(preferences.Current with { CheckForUpdates = false });
         using var updates = Updates(preferences);
         updates.Start();
 
         Assert.False(updates.ChecksAutomatically);
+        Assert.Equal(1, _updater.Cleared);
         _clock.Advance(AppUpdates.BetweenChecks * 3);
         await Drained();
         Assert.Equal(0, _updater.Checks);
 
         await updates.CheckNowCommand.ExecuteAsync(null);
         Assert.Equal(1, _updater.Checks);
+        Assert.Equal(UpdateState.Available, updates.State);
+        Assert.Equal("keypaste 1.0.1 is available.", updates.Status);
+        Assert.Empty(_updater.Prepares);
+        Assert.False(updates.ShowsNotice);
 
         preferences.Update(preferences.Current with { CheckForUpdates = true });
         _clock.Advance(TimeSpan.Zero);
         await Drained();
         Assert.Equal(2, _updater.Checks);
+        Assert.Equal(["1.0.1"], _updater.Prepares);
+        Assert.Equal(UpdateState.Ready, updates.State);
     }
 
     [Fact]
-    public async Task A_later_release_is_offered_and_installs_only_on_the_click_then_quits_into_it()
+    public async Task A_release_a_check_finds_is_downloaded_and_checked_in_the_background_and_the_notice_offers_it()
     {
-        _updater.Offer = new UpdateFeed(Version("1.0.1"), "Fixes the idle lock.");
-        using var updates = Updates(new DesktopPreferences(_home.Path));
+        _updater.Offer = Feed("1.0.1", "Fixes the idle lock.");
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
         var changes = 0;
         updates.Changed += () => changes++;
 
         await updates.CheckNowCommand.ExecuteAsync(null);
 
-        Assert.Equal(UpdateState.Available, updates.State);
-        Assert.True(updates.IsAvailable);
+        Assert.Equal(["1.0.1"], _updater.Prepares);
+        Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.True(updates.IsOffered);
+        Assert.True(updates.ShowsNotice);
+        Assert.Equal("keypaste 1.0.1 is ready.", updates.NoticeText);
+        Assert.True(updates.NoticeOffersUpdateNow);
+        Assert.True(updates.NoticeOffersDisable);
+        Assert.True(updates.NoticeOffersWhatsNew);
         Assert.Equal("Update to 1.0.1", updates.UpdateHeader);
         Assert.Equal("Fixes the idle lock.", updates.Notes);
-        Assert.Equal("keypaste 1.0.1 is available.", updates.Status);
+        Assert.StartsWith("keypaste 1.0.1 is ready. It installs when you quit keypaste after ", updates.Status, StringComparison.Ordinal);
         Assert.True(changes > 0);
-        Assert.Empty(_updater.Installs);
+        Assert.Equal(new FoundRelease("1.0.1", _clock.GetUtcNow()), new DesktopPreferences(_home.Path).Current.UpdateFound);
+
+        // Readied, not installed: nothing quits and nothing is finished until Update now or a quit.
         Assert.Empty(_relaunched);
+        Assert.Empty(_updater.Finished);
 
-        await updates.UpdateCommand.ExecuteAsync(null);
-
-        Assert.Equal(["1.0.1"], _updater.Installs);
-        Assert.True(Assert.Single(_relaunched).IsReady);
+        updates.WhatsNewCommand.Execute(null);
+        Assert.Equal("https://github.com/notinferred/keypaste/blob/main/CHANGELOG.md#101", Assert.Single(_web.Opened).ToString());
     }
 
     [Fact]
-    public async Task A_refused_update_says_why_keeps_the_offer_and_does_not_quit()
+    public async Task Update_now_quits_into_the_ready_update_at_once_and_opens_the_new_version()
     {
-        _updater.Offer = new UpdateFeed(Version("1.0.1"), null);
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        await updates.UpdateCommand.ExecuteAsync(null);
+
+        var install = Assert.Single(_relaunched);
+        Assert.Equal(UpdateState.Installing, updates.State);
+        updates.FinishAndReopen(install, 4242);
+        Assert.Equal([(4242, true)], _updater.Finished);
+        Assert.Equal("1.0.1", new DesktopPreferences(_home.Path).Current.UpdateInstalled);
+
+        // The quit that follows starts nothing a second time.
+        Assert.False(updates.InstallAtQuit(4242));
+        Assert.Single(_updater.Finished);
+    }
+
+    [Fact]
+    public async Task A_refused_download_says_so_in_the_notice_and_settings_never_quits_and_the_next_check_tries_again()
+    {
+        _updater.Offer = Feed("1.0.1");
         _updater.Refusal = UpdateRefusal.WrongPublisher;
         using var updates = Updates(new DesktopPreferences(_home.Path));
-
-        await updates.CheckNowCommand.ExecuteAsync(null);
-        await updates.UpdateCommand.ExecuteAsync(null);
+        updates.Start();
+        _clock.Advance(AppUpdates.FirstCheck);
+        await Drained();
 
         Assert.Equal(UpdateState.Refused, updates.State);
         Assert.Contains("signed by someone other than keypaste's developer, so nothing changed", updates.Status, StringComparison.Ordinal);
-        Assert.True(updates.IsAvailable);
+        Assert.True(updates.ShowsNotice);
+        Assert.Equal(updates.Status, updates.NoticeText);
+        Assert.True(updates.NoticeOffersUpdateNow);
+        Assert.False(updates.NoticeOffersDisable);
         Assert.True(updates.UpdateCommand.CanExecute(null));
+        Assert.Empty(_relaunched);
+
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        await Drained();
+        Assert.False(updates.InstallAtQuit(1));
+
+        _updater.Refusal = null;
+        _clock.Advance(AppUpdates.BetweenChecks);
+        await Drained();
+        Assert.True(_updater.Prepares.Count >= 2);
+        Assert.Equal(UpdateState.Ready, updates.State);
+    }
+
+    /// <summary>When a quit may install reads as a person says it, in local time: today, tomorrow, a weekday within the week, else the date.</summary>
+    [Theory]
+    [InlineData(5, "It installs when you quit keypaste after 15:12 today.")]
+    [InlineData(29, "It installs when you quit keypaste after 15:12 tomorrow.")]
+    [InlineData(53, "It installs when you quit keypaste after 15:12 on Thursday.")]
+    [InlineData(24 * 9 + 5, "It installs when you quit keypaste after 2026-08-06 15:12.")]
+    public void When_a_quit_may_install_reads_as_a_day_and_a_time(int hoursAhead, string expected)
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 7, 28, 10, 12, 0, DateTimeKind.Local));
+
+        Assert.Equal(expected, UseText.InstallsAfter(now.AddHours(hoursAhead), now));
+    }
+
+    [Fact]
+    public void When_a_quit_may_install_follows_the_persons_culture()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 7, 28, 10, 12, 0, DateTimeKind.Local));
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+
+        try
+        {
+            Assert.Equal("It installs when you quit keypaste after 3:12 PM on Thursday.", UseText.InstallsAfter(now.AddHours(53), now).Replace('\u202F', ' '));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    [Fact]
+    public async Task A_download_that_could_not_reach_the_origin_says_so_only_in_settings()
+    {
+        _updater.Offer = Feed("1.0.1");
+        _updater.Refusal = UpdateRefusal.Unreachable;
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.Refused, updates.State);
+        Assert.StartsWith("The download didn't finish", updates.Status, StringComparison.Ordinal);
+        Assert.False(updates.ShowsNotice);
+        Assert.True(updates.UpdateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_quit_installs_only_within_25_hours_of_a_check_that_offered_it_so_a_sleep_then_a_quit_waits_for_a_check()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        _clock.Advance(TimeSpan.FromHours(47));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        // The computer sleeps for 26 hours and the person quits on waking, before any check has run.
+        _clock.Advance(TimeSpan.FromHours(26));
+        Assert.False(updates.MayInstallAtQuit);
+        Assert.Equal("keypaste 1.0.1 is ready. It installs when you quit keypaste, once a check confirms dl.keypaste.com still offers it.", updates.Status);
+        Assert.False(updates.InstallAtQuit(1));
+
+        // The release was withdrawn while it slept: the check on waking drops it.
+        _updater.Offer = null;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.False(updates.InstallAtQuit(1));
+        Assert.Empty(_updater.Finished);
+
+        _updater.Offer = Feed("1.0.1");
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        _clock.Advance(AppUpdates.LastCheckFresh - TimeSpan.FromMinutes(1));
+        Assert.True(updates.InstallAtQuit(1));
+    }
+
+    [Fact]
+    public async Task Update_now_reads_the_feed_again_and_a_withdrawn_release_does_not_install()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        var cleared = _updater.Cleared;
+
+        _updater.Offer = null;
+        await updates.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Empty(_relaunched);
+        Assert.Equal(UpdateState.Current, updates.State);
+        Assert.Equal(cleared + 1, _updater.Cleared);
+        Assert.True(updates.ShowsNotice);
+        Assert.Equal("keypaste no longer offers this update, so nothing changed. Check for updates again.", updates.NoticeText);
+        Assert.False(updates.NoticeOffersUpdateNow);
+    }
+
+    [Fact]
+    public async Task Update_now_readies_a_newer_release_the_feed_now_offers_and_says_so_without_quitting()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        _updater.Offer = Feed("1.0.2");
+        await updates.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Empty(_relaunched);
+        Assert.Equal(["1.0.1", "1.0.2"], _updater.Prepares);
+        Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.Equal("A newer keypaste, 1.0.2, came out and is ready instead.", updates.NoticeText);
+
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Single(_relaunched);
+    }
+
+    [Fact]
+    public async Task Update_now_installs_the_ready_update_when_the_feed_cannot_be_reached()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        _updater.Answered = false;
+        await updates.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Single(_relaunched);
+        Assert.Equal(UpdateState.Installing, updates.State);
+    }
+
+    [Fact]
+    public async Task A_declined_quit_after_update_now_leaves_the_update_ready()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateState.Installing, updates.State);
+
+        updates.StayedOpen();
+
+        Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.True(updates.ShowsNotice);
+        Assert.True(updates.UpdateCommand.CanExecute(null));
+        Assert.Empty(_updater.Finished);
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Equal(2, _relaunched.Count);
+    }
+
+    [Fact]
+    public async Task A_check_that_comes_back_once_update_now_has_begun_changes_nothing()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        var slow = new TaskCompletionSource<UpdateCheck>();
+        _updater.Next = slow;
+        var late = updates.CheckNowCommand.ExecuteAsync(null);
+
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateState.Installing, updates.State);
+        var cleared = _updater.Cleared;
+
+        slow.SetResult(new UpdateCheck(true, null, null));
+        await late;
+
+        Assert.Equal(UpdateState.Installing, updates.State);
+        Assert.Equal(cleared, _updater.Cleared);
+        updates.FinishAndReopen(Assert.Single(_relaunched), 9);
+        Assert.Equal([(9, true)], _updater.Finished);
+    }
+
+    [Fact]
+    public async Task A_quit_before_48_hours_installs_nothing_and_a_quit_after_installs_without_opening_the_app()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        _clock.Advance(AppUpdates.InstallAtQuitAfter - TimeSpan.FromMinutes(1));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.False(updates.MayInstallAtQuit);
+        Assert.False(updates.InstallAtQuit(7));
+        Assert.Empty(_updater.Finished);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(updates.MayInstallAtQuit);
+        Assert.Equal("keypaste 1.0.1 is ready. It installs when you quit keypaste.", updates.Status);
+        Assert.True(updates.InstallAtQuit(7));
+
+        Assert.Equal([(7, false)], _updater.Finished);
+        Assert.Equal("1.0.1", new DesktopPreferences(_home.Path).Current.UpdateInstalled);
         Assert.Empty(_relaunched);
     }
 
     [Fact]
-    public async Task A_check_that_reaches_nothing_says_so_and_keeps_an_earlier_offer()
+    public async Task The_48_hours_count_from_when_this_computer_first_found_the_release_across_restarts()
+    {
+        _updater.Offer = Feed("1.0.1");
+
+        using (var first = Updates(new DesktopPreferences(_home.Path)))
+        {
+            await first.CheckNowCommand.ExecuteAsync(null);
+        }
+
+        _clock.Advance(TimeSpan.FromHours(47));
+        using var second = Updates(new DesktopPreferences(_home.Path));
+        await second.CheckNowCommand.ExecuteAsync(null);
+        Assert.False(second.MayInstallAtQuit);
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        Assert.True(second.InstallAtQuit(1));
+    }
+
+    [Fact]
+    public async Task With_install_updates_automatically_off_a_quit_never_installs_and_update_now_still_does()
+    {
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = false });
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.False(updates.NoticeOffersDisable);
+        Assert.Equal("keypaste 1.0.1 is ready. It installs when you choose Update now.", updates.Status);
+        _clock.Advance(AppUpdates.InstallAtQuitAfter * 10);
+        Assert.False(updates.InstallAtQuit(1));
+        Assert.Empty(_updater.Finished);
+
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Single(_relaunched);
+    }
+
+    [Fact]
+    public async Task With_check_for_updates_off_a_quit_never_installs()
+    {
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        preferences.Update(preferences.Current with { CheckForUpdates = false });
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+
+        Assert.False(updates.InstallAtQuit(1));
+        Assert.Empty(_updater.Finished);
+    }
+
+    [Fact]
+    public async Task Disable_automatic_updates_turns_the_setting_off_and_the_notice_keeps_update_now()
+    {
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        var redrawn = 0;
+        updates.PropertyChanged += (_, _) => redrawn++;
+
+        updates.DisableAutomaticUpdatesCommand.Execute(null);
+
+        Assert.True(redrawn > 0);
+        Assert.False(new DesktopPreferences(_home.Path).Current.InstallUpdatesAutomatically);
+        Assert.True(updates.ShowsNotice);
+        Assert.True(updates.NoticeOffersUpdateNow);
+        Assert.False(updates.NoticeOffersDisable);
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        Assert.False(updates.InstallAtQuit(1));
+    }
+
+    [Fact]
+    public async Task A_release_withdrawn_from_the_feed_is_dropped_with_its_package_and_never_installs()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        var cleared = _updater.Cleared;
+
+        _updater.Offer = null;
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.Current, updates.State);
+        Assert.Equal(cleared + 1, _updater.Cleared);
+        Assert.False(updates.ShowsNotice);
+        Assert.False(updates.InstallAtQuit(1));
+        Assert.Null(new DesktopPreferences(_home.Path).Current.UpdateFound);
+    }
+
+    [Fact]
+    public async Task A_later_release_replaces_a_ready_one_and_starts_its_own_48_hours()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        _updater.Offer = Feed("1.0.2");
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(["1.0.1", "1.0.2"], _updater.Prepares);
+        Assert.Equal("keypaste 1.0.2 is ready.", updates.NoticeText);
+        Assert.False(updates.InstallAtQuit(1));
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(updates.InstallAtQuit(1));
+    }
+
+    [Fact]
+    public async Task A_check_that_reaches_nothing_keeps_the_ready_update_but_holds_back_the_install_at_quit()
+    {
+        _updater.Offer = Feed("1.0.1");
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+
+        _updater.Answered = false;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.False(updates.MayInstallAtQuit);
+
+        _updater.Answered = true;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(updates.MayInstallAtQuit);
+        Assert.Single(_updater.Prepares);
+    }
+
+    [Fact]
+    public async Task A_check_that_reaches_nothing_says_so()
     {
         using var updates = Updates(new DesktopPreferences(_home.Path));
         _updater.Answered = false;
 
         await updates.CheckNowCommand.ExecuteAsync(null);
+
         Assert.Equal(UpdateState.CheckFailed, updates.State);
-
-        _updater.Answered = true;
-        _updater.Offer = new UpdateFeed(Version("1.0.1"), null);
-        await updates.CheckNowCommand.ExecuteAsync(null);
-        _updater.Answered = false;
-        await updates.CheckNowCommand.ExecuteAsync(null);
-
-        Assert.Equal(UpdateState.Available, updates.State);
+        Assert.False(updates.ShowsNotice);
     }
+
+    [Fact]
+    public async Task The_first_start_after_an_update_says_so_once_with_the_feeds_line_and_whats_new()
+    {
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.KeepUpdateRecords(null, "1.0.0");
+        _updater.Named = Feed("1.0.0", "Fixes the idle lock.");
+
+        using (var updates = Updates(preferences))
+        {
+            updates.Start();
+
+            Assert.True(updates.ShowsNotice);
+            Assert.Equal("Updated to 1.0.0.", updates.NoticeText);
+            Assert.False(updates.NoticeOffersUpdateNow);
+            Assert.Null(updates.NoticeNotes);
+            Assert.Null(new DesktopPreferences(_home.Path).Current.UpdateInstalled);
+
+            _clock.Advance(AppUpdates.FirstCheck);
+            await Drained();
+            Assert.Equal("Fixes the idle lock.", updates.NoticeNotes);
+
+            updates.WhatsNewCommand.Execute(null);
+            Assert.Equal("https://github.com/notinferred/keypaste/blob/main/CHANGELOG.md#100", Assert.Single(_web.Opened).ToString());
+
+            updates.DismissNoticeCommand.Execute(null);
+            Assert.False(updates.ShowsNotice);
+        }
+
+        using var again = Updates(new DesktopPreferences(_home.Path));
+        again.Start();
+        Assert.False(again.ShowsNotice);
+    }
+
+    [Fact]
+    public void An_update_that_did_not_take_says_nothing_of_it()
+    {
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.KeepUpdateRecords(null, "1.0.1");
+        using var updates = Updates(preferences);
+
+        updates.Start();
+
+        Assert.False(updates.ShowsNotice);
+        Assert.Null(new DesktopPreferences(_home.Path).Current.UpdateInstalled);
+    }
+
+    [Theory]
+    [InlineData("1.0.1", "#101")]
+    [InlineData("1.0.1-rc.3", "#101-rc3")]
+    [InlineData("12.3.45", "#12345")]
+    public void Whats_new_is_the_changelog_section_its_version_names_as_keypaste_com_links_it(string version, string anchor) =>
+        Assert.Equal(AppUpdates.ChangelogAddress + anchor, AppUpdates.WhatsNewAddress(Version(version)).ToString());
 
     [Fact]
     public async Task A_copy_that_cannot_update_itself_never_checks_and_says_where_versions_come_from()
@@ -139,6 +568,8 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.False(updates.CanUpdateItself);
         Assert.False(updates.CheckNowCommand.CanExecute(null));
         Assert.False(updates.OffersCheckNow);
+        Assert.False(updates.ShowsNotice);
+        Assert.False(updates.InstallAtQuit(1));
         Assert.Contains("keypaste.com", updates.Status, StringComparison.Ordinal);
     }
 
@@ -182,7 +613,7 @@ public sealed class AppUpdatesTests : IDisposable
     public async Task A_quit_the_person_takes_back_removes_the_moved_copy_and_offers_the_move_again()
     {
         var discarded = 0;
-        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => UpdateInstall.Ready(_ => { }, () => discarded++));
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => UpdateInstall.Ready((_, _) => { }, () => discarded++));
 
         await updates.MoveToApplicationsCommand.ExecuteAsync(null);
         updates.StayedOpen();
@@ -190,6 +621,20 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(1, discarded);
         Assert.Equal(UpdateState.MoveRefused, updates.State);
         Assert.True(updates.OffersMoveToApplications);
+    }
+
+    /// <summary>The quit Move to Applications asks for finishes the move and opens the moved copy, as Update now's does its update.</summary>
+    [Fact]
+    public async Task The_quit_after_move_to_applications_finishes_the_move_and_opens_the_moved_copy()
+    {
+        var finished = new List<(int, bool)>();
+        using var updates = Unavailable(new InstallRoute(InstalledBy.DiskImage, null, null), move: () => UpdateInstall.Ready((id, reopen) => finished.Add((id, reopen))));
+
+        await updates.MoveToApplicationsCommand.ExecuteAsync(null);
+        updates.FinishAndReopen(Assert.Single(_relaunched), 7);
+        updates.FinishAndReopen(_relaunched[0], 7);
+
+        Assert.Equal([(7, true)], finished);
     }
 
     [Fact]
@@ -257,7 +702,7 @@ public sealed class AppUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task The_app_menu_shows_update_to_only_while_a_release_is_offered_and_it_installs()
+    public async Task The_app_menu_shows_update_to_only_while_a_release_is_offered_and_it_installs_at_once()
     {
         using var vault = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: vault.Home);
@@ -271,7 +716,7 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.False(update.CanRun());
         Assert.Same(update, commands.AppMenu[1]);
 
-        _updater.Offer = new UpdateFeed(Version("1.0.1"), null);
+        _updater.Offer = Feed("1.0.1");
         await updates.CheckNowCommand.ExecuteAsync(null);
 
         Assert.True(update.IsShown);
@@ -281,10 +726,12 @@ public sealed class AppUpdatesTests : IDisposable
 
         update.Run();
         await Drained();
-        Assert.Equal(["1.0.1"], _updater.Installs);
+        Assert.Single(_relaunched);
     }
 
     private static SemanticVersion Version(string text) => SemanticVersion.TryParse(text, out var version) ? version : throw new ArgumentException(text, nameof(text));
+
+    private static UpdateFeed Feed(string version, string? notes = null) => new(Version(version), notes);
 
     private static async Task Drained()
     {
@@ -295,7 +742,7 @@ public sealed class AppUpdatesTests : IDisposable
     }
 
     private AppUpdates Updates(DesktopPreferences preferences) =>
-        new(_updater, preferences, _clock, action => action()) { Relaunch = _relaunched.Add };
+        new(_updater, preferences, _clock, action => action()) { Relaunch = _relaunched.Add, Web = _web };
 
     private AppUpdates Unavailable(InstallRoute route, Func<UpdateInstall>? move = null, IWebLauncher? web = null) =>
         new(null, new DesktopPreferences(_home.Path), _clock, action => action())
@@ -306,7 +753,7 @@ public sealed class AppUpdatesTests : IDisposable
             MoveToApplications = move,
         };
 
-    private static UpdateInstall Ready() => UpdateInstall.Ready(_ => { });
+    private static UpdateInstall Ready() => UpdateInstall.Ready((_, _) => { });
 
     private static UpdateInstall Refused(UpdateRefusal refusal) => UpdateInstall.Refused(refusal);
 
@@ -325,6 +772,8 @@ public sealed class AppUpdatesTests : IDisposable
     {
         internal UpdateFeed? Offer { get; set; }
 
+        internal UpdateFeed? Named { get; set; }
+
         internal bool Answered { get; set; } = true;
 
         internal UpdateRefusal? Refusal { get; set; }
@@ -333,21 +782,32 @@ public sealed class AppUpdatesTests : IDisposable
 
         internal int Cleared { get; private set; }
 
-        internal List<string> Installs { get; } = [];
+        internal List<string> Prepares { get; } = [];
+
+        internal List<(int ProcessId, bool Reopen)> Finished { get; } = [];
 
         public SemanticVersion Running => Version("1.0.0");
+
+        internal TaskCompletionSource<UpdateCheck>? Next { get; set; }
 
         public Task<UpdateCheck> CheckAsync(CancellationToken ct)
         {
             Checks++;
-            return Task.FromResult(new UpdateCheck(Answered, Answered ? Offer : null));
+
+            if (Next is { } next)
+            {
+                Next = null;
+                return next.Task;
+            }
+
+            return Task.FromResult(new UpdateCheck(Answered, Answered ? Offer : null, Answered ? Named ?? Offer : null));
         }
 
-        public Task<UpdateInstall> InstallAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct)
+        public Task<UpdateInstall> PrepareAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct)
         {
-            Installs.Add(offer.Version.ToString());
+            Prepares.Add(offer.Version.ToString());
             progress?.Report(new UpdateProgress(UpdateStage.Downloading, 0.5));
-            return Task.FromResult(Refusal is { } refusal ? UpdateInstall.Refused(refusal) : UpdateInstall.Ready(_ => { }));
+            return Task.FromResult(Refusal is { } refusal ? UpdateInstall.Refused(refusal) : UpdateInstall.Ready((id, reopen) => Finished.Add((id, reopen))));
         }
 
         public void ClearStaging() => Cleared++;

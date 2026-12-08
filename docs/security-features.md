@@ -112,7 +112,7 @@ A link is encrypted on your computer, opens a set number of times, expires, and 
 
 ### Verifiable downloads and updates
 
-Every release has checksums and a build attestation, and the updater installs only a newer, signed version after your click.
+Every release has checksums and a build attestation, and the updater installs only a newer, signed version: when you choose Update now, or at a quit 48 hours after it found the version unless you turn that off.
 
 **Limits →** Builds aren't reproducible, and Linux binaries are unsigned: [T-9](../THREATS.md#t-9--exfiltration-and-telemetry), [T-21](../THREATS.md#t-21--the-released-binary-is-not-the-source-you-read), [T-67](../THREATS.md#t-67--an-update-replaces-the-app).
 

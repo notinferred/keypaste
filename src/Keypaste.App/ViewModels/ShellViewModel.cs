@@ -75,6 +75,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private string _agentsDetail = string.Empty;
     private string? _reloadFailure;
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
+    private readonly AppUpdates? _updates;
     private bool _noticeStays;
     private readonly Action<string, string?, int?>? _openInPlace;
     private Action? _discard;
@@ -127,6 +128,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
+        Toasts.Shown.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowsUpdateNotice));
+        Clipboard.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ClipboardCountdown.IsVisible) or null or "")
+            {
+                OnPropertyChanged(nameof(ShowsUpdateNotice));
+            }
+        };
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory) or nameof(HasTour))
@@ -1225,8 +1234,26 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }
 
-    /// <summary>The app's updates, which Settings › General draws; none where the app composed none.</summary>
-    internal AppUpdates? Updates { get; init; }
+    /// <summary>The app's updates, which Settings › General and the notices at the window's foot draw; none where the app composed none.</summary>
+    internal AppUpdates? Updates
+    {
+        get => _updates;
+        init
+        {
+            _updates = value;
+
+            if (value is not null)
+            {
+                value.PropertyChanged += OnUpdatesChanged;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the update notice shows among the notices: while it has something to say and no toast is showing, since one
+    /// toast shows at a time and the update notice, which waits for the person, comes back once the toast has gone.
+    /// </summary>
+    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && Toasts.Shown.Count == 0;
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes
@@ -2323,6 +2350,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         StopWaitingForTour();
 
         _statusTimer?.Dispose();
+
+        if (_updates is not null)
+        {
+            _updates.PropertyChanged -= OnUpdatesChanged;
+        }
+
         Toasts.Dispose();
         _countdownTimer?.Dispose();
         EntryActivity?.Dispose();
@@ -2342,4 +2375,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // copied something else since.
         Clipboard.Dispose();
     }
+
+    private void OnUpdatesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ShowsUpdateNotice));
 }

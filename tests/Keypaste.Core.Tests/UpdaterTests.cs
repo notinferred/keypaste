@@ -8,13 +8,13 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// The updater offers only a later release, reads only from https://dl.keypaste.com, and hands a package to the platform's
-/// checks only once its bytes match the release's published SHA-256; every refusal and interruption leaves the installed
-/// app as it was and nothing of the download behind (T-67).
+/// checks only once its bytes match the release's published SHA-256; readying leaves the installed app as it was, and
+/// every refusal and interruption leaves nothing of the download behind (T-67).
 /// </summary>
 /// <remarks>
 /// The mutation each must fail: the checksum compare removed or made to accept another file's line; a downgrade, a
 /// same-version or a prerelease offer let through; another host, scheme or port accepted, or a redirect followed; a
-/// partial download kept, handed on or left on disk.
+/// partial download kept, handed on or left on disk; a kept package used without matching the checksum read again.
 /// </remarks>
 [Trait("Level", "Integration")]
 public sealed class UpdaterTests : IDisposable
@@ -109,7 +109,7 @@ public sealed class UpdaterTests : IDisposable
         using var downloads = FakeDownloads.Release(_target, "0.9.0", _package);
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(new UpdateFeed(FakeDownloads.Parse("0.9.0"), null), null, Token);
+        var install = await updater.PrepareAsync(new UpdateFeed(FakeDownloads.Parse("0.9.0"), null), null, Token);
 
         Assert.Equal(UpdateRefusal.NotNewer, install.Refusal);
         Assert.Empty(downloads.Requests);
@@ -127,7 +127,7 @@ public sealed class UpdaterTests : IDisposable
         var offer = (await updater.CheckAsync(Token)).Offer!;
         downloads.Serve("latest.json", $$"""{"schema":1,"version":"{{feedNow}}"}""");
 
-        var install = await updater.InstallAsync(offer, null, Token);
+        var install = await updater.PrepareAsync(offer, null, Token);
 
         Assert.Equal(UpdateRefusal.NoLongerOffered, install.Refusal);
         Assert.All(downloads.Requests, request => Assert.EndsWith("/latest.json", request.Uri.AbsolutePath, StringComparison.Ordinal));
@@ -142,7 +142,7 @@ public sealed class UpdaterTests : IDisposable
         List<UpdateProgress> stages = [];
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), new Recorder(stages), Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), new Recorder(stages), Token);
 
         Assert.True(install.IsReady);
         var prepared = Assert.Single(_platform.Prepared);
@@ -153,6 +153,101 @@ public sealed class UpdaterTests : IDisposable
             downloads.Requests.Select(request => request.Uri.ToString()));
         Assert.Contains(stages, stage => stage.Stage == UpdateStage.Verifying);
         Assert.Equal(UpdateStage.Installing, stages[^1].Stage);
+        AssertInstalledUntouched();
+    }
+
+    [Fact]
+    public async Task A_check_names_the_feeds_release_even_when_it_is_not_offered()
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.0", _package, "Fixes the idle lock.");
+        using var updater = Updater(downloads, "1.0.0");
+
+        var check = await updater.CheckAsync(Token);
+
+        Assert.Null(check.Offer);
+        Assert.Equal("1.0.0", check.Named?.Version.ToString());
+        Assert.Equal("Fixes the idle lock.", check.Named?.Notes);
+    }
+
+    [Fact]
+    public async Task A_package_kept_from_an_earlier_run_is_checked_again_without_downloading_it_again()
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        using (var first = Updater(downloads, "1.0.0"))
+        {
+            Assert.True((await first.PrepareAsync(Offer("1.0.1"), null, Token)).IsReady);
+        }
+
+        downloads.Requests.Clear();
+        using var second = Updater(downloads, "1.0.0");
+        var install = await second.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.True(install.IsReady);
+        Assert.Equal(2, _platform.Prepared.Count);
+        Assert.Equal(_package, _platform.Prepared[^1].Bytes);
+        Assert.DoesNotContain(downloads.Requests, request => request.Uri.AbsolutePath.EndsWith(".AppImage", StringComparison.Ordinal));
+        Assert.Contains(downloads.Requests, request => request.Uri.AbsolutePath.EndsWith(".sha256", StringComparison.Ordinal));
+        AssertInstalledUntouched();
+    }
+
+    [Fact]
+    public async Task A_kept_package_that_no_longer_matches_is_downloaded_again()
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        using var updater = Updater(downloads, "1.0.0");
+        Assert.True((await updater.PrepareAsync(Offer("1.0.1"), null, Token)).IsReady);
+        var kept = _platform.Prepared[0].Package;
+        File.WriteAllBytes(kept, [1, 2, 3]);
+        downloads.Requests.Clear();
+
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.True(install.IsReady);
+        Assert.Equal(_package, _platform.Prepared[^1].Bytes);
+        Assert.Contains(downloads.Requests, request => request.Uri.AbsolutePath.EndsWith(".AppImage", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Clearing_the_staging_removes_the_copy_readied_beside_the_installed_appimage()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "AppImages are Linux's");
+        byte[] appImage = [0x7F, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1, 0, (byte)'A', (byte)'I', 2, .. _package];
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", appImage);
+        using var updater = new Updater(new UpdateClient(downloads, UpdateClient.Origin, "1.0.0"), FakeDownloads.Parse("1.0.0"), _target, Staging, new LinuxAppImageUpdate(new NoLauncher()));
+
+        Assert.True((await updater.PrepareAsync(Offer("1.0.1"), null, Token)).IsReady);
+        Assert.Equal(2, Directory.EnumerateFiles(_directory).Count());
+
+        updater.ClearStaging();
+
+        Assert.Equal([_target.InstalledPath], Directory.EnumerateFiles(_directory));
+        Assert.False(Directory.Exists(Staging));
+        AssertInstalledUntouched();
+    }
+
+    [Fact]
+    public void Clearing_the_staging_asks_the_platform_to_remove_what_it_readied()
+    {
+        using var downloads = new FakeDownloads();
+        using var updater = Updater(downloads, "1.0.0");
+
+        updater.ClearStaging();
+
+        Assert.Equal(1, _platform.Removed);
+    }
+
+    [Fact]
+    public async Task Readying_a_later_release_removes_the_earlier_ones_package()
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        using var updater = Updater(downloads, "1.0.0");
+        Assert.True((await updater.PrepareAsync(Offer("1.0.1"), null, Token)).IsReady);
+
+        using var later = FakeDownloads.Release(_target, "1.0.2", _package);
+        using var laterUpdater = Updater(later, "1.0.0");
+        Assert.True((await laterUpdater.PrepareAsync(Offer("1.0.2"), null, Token)).IsReady);
+
+        Assert.Equal(["1.0.2"], Directory.EnumerateDirectories(Staging).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -164,7 +259,7 @@ public sealed class UpdaterTests : IDisposable
         downloads.Serve("v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage", tampered);
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.ChecksumMismatch, install.Refusal);
         Assert.Empty(_platform.Prepared);
@@ -188,7 +283,7 @@ public sealed class UpdaterTests : IDisposable
         downloads.Serve("v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage.sha256", string.Format(System.Globalization.CultureInfo.InvariantCulture, published, hash, hash[2..]));
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.ChecksumMismatch, install.Refusal);
         Assert.Empty(_platform.Prepared);
@@ -203,7 +298,7 @@ public sealed class UpdaterTests : IDisposable
         downloads.Answer("v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage.sha256", () => new HttpResponseMessage(HttpStatusCode.NotFound));
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.Unreachable, install.Refusal);
         Assert.Equal(2, downloads.Requests.Count);
@@ -247,7 +342,7 @@ public sealed class UpdaterTests : IDisposable
         using var updater = Updater(downloads, "1.0.0");
 
         Assert.False((await updater.CheckAsync(Token)).Answered);
-        Assert.Equal(UpdateRefusal.Unreachable, (await updater.InstallAsync(Offer("1.0.1"), null, Token)).Refusal);
+        Assert.Equal(UpdateRefusal.Unreachable, (await updater.PrepareAsync(Offer("1.0.1"), null, Token)).Refusal);
         Assert.All(downloads.Requests, request => Assert.Equal("dl.keypaste.com", request.Uri.Host));
         Assert.Empty(_platform.Prepared);
         AssertInstalledUntouched();
@@ -274,7 +369,7 @@ public sealed class UpdaterTests : IDisposable
         downloads.Answer("v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage", () => BrokenBody.Response(_package, breakAt));
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.Unreachable, install.Refusal);
         Assert.Empty(_platform.Prepared);
@@ -296,7 +391,7 @@ public sealed class UpdaterTests : IDisposable
         });
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.Unreachable, install.Refusal);
         Assert.Empty(_platform.Prepared);
@@ -316,7 +411,7 @@ public sealed class UpdaterTests : IDisposable
         });
 
         using var updater = Updater(downloads, "1.0.0");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.InstallAsync(Offer("1.0.1"), null, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.PrepareAsync(Offer("1.0.1"), null, cancel.Token));
 
         Assert.Empty(_platform.Prepared);
         AssertInstalledUntouched();
@@ -330,7 +425,7 @@ public sealed class UpdaterTests : IDisposable
         _platform.Answer = UpdateRefusal.WrongPublisher;
 
         using var updater = Updater(downloads, "1.0.0");
-        var install = await updater.InstallAsync(Offer("1.0.1"), null, Token);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
 
         Assert.Equal(UpdateRefusal.WrongPublisher, install.Refusal);
         AssertInstalledUntouched();
@@ -378,10 +473,21 @@ public sealed class UpdaterTests : IDisposable
 
         internal List<(string Package, byte[] Bytes)> Prepared { get; } = [];
 
+        internal int Removed { get; private set; }
+
+        public void RemovePrepared(UpdateTarget target) => Removed++;
+
         public UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging)
         {
             Prepared.Add((package, File.ReadAllBytes(package)));
-            return Answer is { } refusal ? UpdateInstall.Refused(refusal) : UpdateInstall.Ready(_ => { });
+            return Answer is { } refusal ? UpdateInstall.Refused(refusal) : UpdateInstall.Ready((_, _) => { });
+        }
+    }
+
+    private sealed class NoLauncher : IUpdateLauncher
+    {
+        public void Start(string fileName, IReadOnlyList<string> arguments)
+        {
         }
     }
 

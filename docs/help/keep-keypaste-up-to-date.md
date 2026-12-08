@@ -6,7 +6,7 @@ Get each new version of keypaste, and choose when it installs.
 
 ## Let keypaste check for you
 
-keypaste looks for a new version when it opens and once a day. To turn that off, open **Settings › General** and, under **Updates**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](https://keypaste.com/privacy/#update-checks)).
+keypaste looks for a new version when it opens and once a day, and downloads one it finds. To turn that off, open **Settings › General** and, under **Updates**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](https://keypaste.com/privacy/#update-checks)).
 
 ## Check now
 
@@ -17,11 +17,11 @@ keypaste says it's up to date, or which version is available.
 
 ## Install an update
 
-1. When a new version is out, **Update to** and its number show in **Settings › General** and in the app menu, with a line on what changed.
-2. Click it. keypaste downloads the update and checks it is really keypaste's: its checksum everywhere, and on a Mac or Windows its signature too.
-3. keypaste quits and opens the new version. Unlock your vault again, since quitting always locks it.
+1. When a new version is out, keypaste downloads it and checks it is really keypaste's: its checksum everywhere, and on a Mac or Windows its signature too.
+2. A notice at the bottom of the window says **keypaste <version> is ready.** **What's new** shows what changed, and **×** hides the notice until keypaste next opens.
+3. Click **Update now**. keypaste quits and opens the new version. Unlock your vault again, since quitting always locks it.
 
-Nothing installs until you choose it. Your vaults and settings stay as they were.
+If you don't, the update installs the next time you quit keypaste yourself, once two days have passed since keypaste found it, and keypaste stays closed until you open it. To install only when you click **Update now**, click **Disable automatic updates** in the notice, or turn off **Install updates automatically** in **Settings › General**. Your vaults and settings stay as they were.
 
 ## If it doesn't work
 

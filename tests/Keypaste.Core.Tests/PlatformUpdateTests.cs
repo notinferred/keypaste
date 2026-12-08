@@ -11,12 +11,14 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Each platform's checks on a package whose checksum matched: on macOS the copied bundle's signature, team ID,
 /// notarization and version; on Windows the MSI's Authenticode signer against the running program's; on Linux an
-/// AppImage put in place with its executable bit. A failed check removes what it staged and leaves the installed app (T-67).
+/// AppImage copied beside the installed one with its executable bit. Readying leaves the installed app as it was until the
+/// app quits; a failed check removes what it staged (T-67).
 /// </summary>
 /// <remarks>
 /// The mutation each must fail: a team ID, identifier, subject or identity usage not compared; Gatekeeper's verdict or
 /// the bundle's version not read; an unsigned running copy taken as matching anything; the staged copy left beside the
-/// app; the swap made before the app quits, or not undone when its second rename fails; the executable bit dropped.
+/// app; the swap made before the app quits, or not undone when its second rename fails; the executable bit dropped; the
+/// app opened after a quit that installed it.
 /// </remarks>
 [Trait("Level", "Process")]
 public sealed class PlatformUpdateTests : IDisposable
@@ -54,7 +56,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var (target, tools) = MacFixture();
 
         var install = new MacBundleUpdate(tools, _launcher).Prepare(Dmg(), Version.Parsed, target, Staging());
-        install.Relaunch(4242);
+        install.Finish(4242, reopen: true);
 
         Assert.True(install.IsReady);
         Assert.Equal("old", File.ReadAllText(Path.Combine(target.InstalledPath, "marker")));
@@ -65,6 +67,7 @@ public sealed class PlatformUpdateTests : IDisposable
         Assert.Equal(Path.GetDirectoryName(target.InstalledPath), Path.GetDirectoryName(arguments[5]));
         Assert.Equal(Path.GetDirectoryName(target.InstalledPath), Path.GetDirectoryName(arguments[6]));
         Assert.Equal("/usr/bin/open", arguments[7]);
+        Assert.Equal("reopen", arguments[8]);
         Assert.Contains(tools.Calls, call => call.StartsWith("/usr/bin/hdiutil detach", StringComparison.Ordinal));
     }
 
@@ -107,6 +110,126 @@ public sealed class PlatformUpdateTests : IDisposable
     }
 
     [Fact]
+    public void A_mac_update_at_a_quit_leaves_the_new_version_closed()
+    {
+        var (target, tools) = MacFixture();
+
+        new MacBundleUpdate(tools, _launcher).Prepare(Dmg(), Version.Parsed, target, Staging()).Finish(4242, reopen: false);
+
+        Assert.Equal("stay", Assert.Single(_launcher.Started).Arguments[8]);
+    }
+
+    [Fact]
+    public void The_mac_finish_opens_the_app_only_when_asked()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the finish runs under /bin/sh");
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var bundle = Bundle(applications, "keypaste.app", "old");
+        var opened = Path.Combine(_directory, "opened");
+        var opener = Path.Combine(_directory, "opener.sh");
+        File.WriteAllText(opener, $"#!/bin/sh\necho \"$1\" > '{opened}'\n");
+        File.SetUnixFileMode(opener, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        Shell(MacBundleUpdate.FinishScript, Ended(), bundle, Bundle(applications, ".keypaste-update-1.app", "new"), Path.Combine(applications, ".keypaste-previous-1.app"), opener, "stay");
+        Assert.False(File.Exists(opened));
+
+        Shell(MacBundleUpdate.FinishScript, Ended(), bundle, Bundle(applications, ".keypaste-update-2.app", "newer"), Path.Combine(applications, ".keypaste-previous-2.app"), opener, "reopen");
+        Assert.Equal(bundle, File.ReadAllText(opened).Trim());
+        Assert.Equal("newer", File.ReadAllText(Path.Combine(bundle, "marker")));
+    }
+
+    [Fact]
+    public void A_mac_bundle_readied_at_an_earlier_start_that_still_passes_every_check_is_not_copied_again()
+    {
+        var (target, tools) = MacFixture();
+        var update = new MacBundleUpdate(tools, _launcher);
+        update.Prepare(Dmg(), Version.Parsed, target, Staging()).Finish(1, reopen: false);
+        tools.Calls.Clear();
+
+        update.Prepare(Dmg(), Version.Parsed, target, Staging()).Finish(2, reopen: false);
+
+        Assert.DoesNotContain(tools.Calls, call => call.StartsWith(MacBundleUpdate.Hdiutil, StringComparison.Ordinal) || call.StartsWith(MacBundleUpdate.Ditto, StringComparison.Ordinal));
+        Assert.Contains(tools.Calls, call => call.StartsWith(MacBundleUpdate.Spctl, StringComparison.Ordinal));
+        Assert.Equal(_launcher.Started[0].Arguments[5], _launcher.Started[1].Arguments[5]);
+        Assert.Equal(2, Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(target.InstalledPath)!).Count());
+    }
+
+    [Fact]
+    public void Removing_what_was_readied_on_a_mac_leaves_only_the_installed_bundle()
+    {
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var bundle = Bundle(applications, "keypaste.app", "old");
+        Bundle(applications, ".keypaste-update-1.app", "new");
+        Bundle(applications, ".keypaste-previous-1.app", "older");
+
+        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, bundle));
+
+        Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(bundle, "marker")));
+    }
+
+    [Fact]
+    public void A_swap_cut_between_its_renames_puts_the_old_bundle_back_rather_than_deleting_it()
+    {
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var bundle = Path.Combine(applications, "keypaste.app");
+        Bundle(applications, ".keypaste-previous-1.app", "old");
+        Bundle(applications, ".keypaste-update-1.app", "new");
+
+        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, bundle));
+
+        Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(bundle, "marker")));
+    }
+
+    [Fact]
+    public void The_mac_finish_ignores_the_termination_a_logout_sends_and_still_swaps()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the finish runs under /bin/sh");
+        var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
+        var bundle = Bundle(applications, "keypaste.app", "old");
+        var staged = Bundle(applications, ".keypaste-update-1.app", "new");
+        using var app = Process.Start(new ProcessStartInfo("/bin/sleep", "30") { UseShellExecute = false })!;
+        var info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+        foreach (var argument in (string[])["-c", MacBundleUpdate.FinishScript, "keypaste-update", app.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), bundle, staged, Path.Combine(applications, ".keypaste-previous-1.app"), "true", "stay"])
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        using var finish = Process.Start(info)!;
+        Thread.Sleep(300);
+        using (var term = Process.Start("/bin/kill", ["-TERM", finish.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]))
+        {
+            term.WaitForExit();
+        }
+
+        app.Kill();
+        Assert.True(finish.WaitForExit(TimeSpan.FromSeconds(30)));
+
+        Assert.Equal("new", File.ReadAllText(Path.Combine(bundle, "marker")));
+        Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Removing_what_was_readied_on_linux_leaves_only_the_installed_appimage()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_directory, "Apps")).FullName;
+        var installed = Path.Combine(folder, "keypaste.AppImage");
+        File.WriteAllBytes(installed, AppImage("old"));
+        File.WriteAllBytes(Path.Combine(folder, ".keypaste.AppImage.0a1b2c3d4e5f.update"), AppImage("new"));
+        File.WriteAllBytes(Path.Combine(folder, "notes.txt"), [1]);
+
+        new LinuxAppImageUpdate(_launcher).RemovePrepared(new UpdateTarget(UpdateKind.LinuxAppImage, installed));
+
+        Assert.Equal(["keypaste.AppImage", "notes.txt"], Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void The_mac_finish_puts_the_old_bundle_back_when_the_new_one_cannot_move_in()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the finish runs under /bin/sh");
@@ -126,7 +249,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var (running, applications, tools) = MoveFixture();
 
         var install = Move(running, applications, tools).Prepare();
-        install.Relaunch(4242);
+        install.Finish(4242, reopen: true);
 
         Assert.True(install.IsReady);
         Assert.Contains(tools.Calls, call => call.StartsWith($"/usr/bin/ditto --noqtn {running} ", StringComparison.Ordinal));
@@ -151,7 +274,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var tools = new MacTools(Running, string.Empty) { MountedImages = [listed] };
 
         var install = Move(Running, applications, tools).Prepare();
-        install.Relaunch(4242);
+        install.Finish(4242, reopen: true);
 
         var (_, arguments) = Assert.Single(_launcher.Started);
         Assert.Equal(ejected, arguments[^2]);
@@ -177,7 +300,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var installed = Bundle(applications, "keypaste.app", "there");
 
         var install = Move(running, applications, tools).Prepare();
-        install.Relaunch(4242);
+        install.Finish(4242, reopen: true);
 
         Assert.True(install.IsReady);
         Assert.Contains(tools.Calls, call => call.StartsWith($"/usr/bin/ditto --noqtn {running} ", StringComparison.Ordinal));
@@ -234,7 +357,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var installed = Bundle(applications, "keypaste.app", "newer");
 
         var install = Move(running, applications, tools).Prepare();
-        install.Relaunch(4242);
+        install.Finish(4242, reopen: true);
 
         Assert.True(install.IsReady);
         Assert.DoesNotContain(tools.Calls, call => call.StartsWith("/usr/bin/ditto", StringComparison.Ordinal));
@@ -272,16 +395,21 @@ public sealed class PlatformUpdateTests : IDisposable
         var update = new WindowsInstallerUpdate(tools, _launcher, @"C:\Windows");
 
         var install = update.Prepare(@"C:\Users\o'brien\.keypaste\updates\1.0.1\keypaste-app-1.0.1-win-x64.msi", Version.Parsed, WindowsTarget, Staging());
-        install.Relaunch(77);
+        install.Finish(77, reopen: true);
+        install.Finish(78, reopen: false);
 
         Assert.True(install.IsReady);
-        var (file, arguments) = Assert.Single(_launcher.Started);
+        var (file, arguments) = _launcher.Started[0];
         Assert.Equal(@"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", file);
         Assert.Equal(
             "Wait-Process -Id 77 -ErrorAction SilentlyContinue; "
             + @"Start-Process -FilePath 'C:\Windows\System32\msiexec.exe' -ArgumentList @('/i', '""C:\Users\o''brien\.keypaste\updates\1.0.1\keypaste-app-1.0.1-win-x64.msi""', '/passive', '/norestart') -Wait; "
             + @"Start-Process -FilePath 'C:\Users\o''brien\AppData\Local\Programs\keypaste\keypaste-app.exe'",
             arguments[^1]);
+        Assert.Equal(
+            "Wait-Process -Id 78 -ErrorAction SilentlyContinue; "
+            + @"Start-Process -FilePath 'C:\Windows\System32\msiexec.exe' -ArgumentList @('/i', '""C:\Users\o''brien\.keypaste\updates\1.0.1\keypaste-app-1.0.1-win-x64.msi""', '/passive', '/norestart') -Wait",
+            _launcher.Started[1].Arguments[^1]);
     }
 
     [Theory]
@@ -311,7 +439,7 @@ public sealed class PlatformUpdateTests : IDisposable
         Assert.Equal(literal, WindowsInstallerUpdate.Quoted(text));
 
     [Fact]
-    public void An_appimage_replaces_the_installed_one_keeping_its_executable_bit()
+    public void An_appimage_waits_beside_the_installed_one_with_its_executable_bit_until_the_app_quits()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "AppImages are Linux's");
         if (OperatingSystem.IsWindows())
@@ -327,15 +455,45 @@ public sealed class PlatformUpdateTests : IDisposable
         File.SetUnixFileMode(package, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
         var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, installed), Staging());
-        install.Relaunch(9);
+        install.Finish(9, reopen: true);
 
         Assert.True(install.IsReady);
+        Assert.Equal(AppImage("old"), File.ReadAllBytes(installed));
+        var (file, arguments) = Assert.Single(_launcher.Started);
+        Assert.Equal("/bin/sh", file);
+        Assert.Equal(["-c", LinuxAppImageUpdate.FinishScript, "keypaste-update", "9", installed], arguments.Take(5));
+        Assert.Equal("reopen", arguments[6]);
+        var staged = arguments[5];
+        Assert.Equal(Path.GetDirectoryName(installed), Path.GetDirectoryName(staged));
+        Assert.Equal(AppImage("new"), File.ReadAllBytes(staged));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute, File.GetUnixFileMode(staged));
+
+        Assert.Equal(0, Shell(LinuxAppImageUpdate.FinishScript, Ended(), installed, staged, "stay"));
         Assert.Equal(AppImage("new"), File.ReadAllBytes(installed));
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute, File.GetUnixFileMode(installed));
         Assert.Equal(["keypaste.AppImage"], Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(installed)!).Select(Path.GetFileName));
-        var (file, arguments) = Assert.Single(_launcher.Started);
-        Assert.Equal("/bin/sh", file);
-        Assert.Equal(["-c", LinuxAppImageUpdate.FinishScript, "keypaste-update", "9", installed], arguments);
+    }
+
+    [Fact]
+    public void Readying_an_appimage_again_removes_the_copy_an_earlier_run_left()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "AppImages are Linux's");
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var folder = Directory.CreateDirectory(Path.Combine(_directory, "Apps")).FullName;
+        var installed = Path.Combine(folder, "keypaste.AppImage");
+        File.WriteAllBytes(installed, AppImage("old"));
+        var package = Path.Combine(_directory, "keypaste-app-1.0.1-linux-x64.AppImage");
+        File.WriteAllBytes(package, AppImage("new"));
+        var target = new UpdateTarget(UpdateKind.LinuxAppImage, installed);
+
+        new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, target, Staging());
+        new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, target, Staging());
+
+        Assert.Equal(2, Directory.EnumerateFileSystemEntries(folder).Count());
     }
 
     [Fact]
