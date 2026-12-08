@@ -131,7 +131,7 @@ jobs:
           case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$TAG is not a version tag"; exit 1 ;; esac
           case "$RUN_ID" in ''|*[!0-9]*) echo "::error::$RUN_ID is not a run ID"; exit 1 ;; esac
           version="${TAG#v}"
-          listed="$(jq -r --arg v "$version" '[.published[] | select(.version == $v and .provenance == true)] | length' release-targets.json | tr -d '\r')"
+          listed="$(jq -r --arg v "$version" '[.published[] | select(.version == $v and .component == "cli" and .provenance == true)] | length' release-targets.json | tr -d '\r')"
           [ "$listed" = 1 ] || { echo "::error::$version is not a published, attested CLI/MCP release in release-targets.json"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
 

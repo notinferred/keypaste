@@ -159,7 +159,7 @@ jobs:
           set -euo pipefail
           [ -n "$CLI_VERSION" ] || { echo "::error::an upgrade check that is not a rehearsal names the published CLI/MCP release that makes its fixture"; exit 1; }
           case "$CLI_VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$CLI_VERSION is not a version"; exit 1 ;; esac
-          listed="$(jq -r --arg v "$CLI_VERSION" '[.published[] | select(.version == $v and .provenance == true)] | length' release-targets.json | tr -d '\r')"
+          listed="$(jq -r --arg v "$CLI_VERSION" '[.published[] | select(.version == $v and .component == "cli" and .provenance == true)] | length' release-targets.json | tr -d '\r')"
           [ "$listed" = 1 ] || { echo "::error::$CLI_VERSION is not a published, attested CLI/MCP release in release-targets.json"; exit 1; }
           echo "version=$CLI_VERSION" >> "$GITHUB_OUTPUT"
 
