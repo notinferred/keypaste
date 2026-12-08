@@ -1,240 +1,147 @@
 # Features
 
-What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12, with each version checked against the `v1.0.0` tag on 2026-12-04. Versions use [RELEASE](RELEASE.md)'s states:
+What keypaste can do and how ready each part is. [CHANGELOG](../CHANGELOG.md) lists what changed in each version, [SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) hold the guarantees and limits, and [the desktop guide](desktop.md) and [CLI commands](cli/README.md) describe how to use each part.
 
-- **`v0.3.0`**: Published, and installation-verified on runner images for all four targets ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.0**: Published on 2026-12-01, and installation-verified on runner images for the CLI and MCP bridge's four targets; the desktop app ships as a signed MSI, a signed and notarized DMG, and an unsigned AppImage published with its build attestation ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.1**: Implemented in the source on `main` after 1.0.0, unreleased; the next release.
+Each point is marked by how ready it is:
 
-[SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
+- **No mark:** in the published release, keypaste 1.0.1 ([RELEASE](RELEASE.md#published-releases)).
+- **`Extension update`:** keypaste's side is released; the browser extension's part is tested but waits for its next store version.
+- **Not yet:** said in the point itself.
 
-## Older command names in v0.3.0
+Tests cover each point. Installed packages are checked by automated runs, not by a person, and the app's screens are checked without a display ([RELEASE](RELEASE.md#installation-verification)). Where something has never run for real, its point says so.
 
-The guides use 1.0.1's names. This table maps `v0.3.0`'s to 1.0.0's, and the [next](#command-names-changed-in-101) maps 1.0.0's to 1.0.1's.
+## Downloads
 
-| `v0.3.0` | 1.0.0 |
-|---|---|
-| `keypaste agent` | `keypaste approve` (removed in 1.0.1) |
-| `keypaste-mcp`, a second binary | `keypaste mcp` |
-| `keypaste get <entry> --show` | `keypaste get <entry> --reveal` |
-| `~/.keypaste/policy.toml` and `keypaste policy ls` | Agents' rules for each vault in `~/.keypaste/agents/`, `keypaste clients` (`keypaste agents` in 1.0.1) and the desktop's Agents |
-| A variable is an item `env/<project>/<NAME>` | A variable is a field of an item tagged `env:<project>`, by default `env/<project>/.env` |
-| `rm` deletes for good | `rm` moves to Trash |
+- **Platforms:** The CLI and the bridge for AI tools install on four targets. The desktop app ships as a signed MSI for Windows, a signed and notarized DMG for macOS, and an unsigned AppImage for Linux with its build attestation ([RELEASE](RELEASE.md#published-releases)).
+- **Updates:** The app checks at launch and daily, and offers Check now. It installs only when you click, after the checksum and, on macOS and Windows, the signer match. The first update from a real release has not happened yet.
 
-## Command names changed in 1.0.1
+## Vaults
 
-A removed name runs nothing: it exits 1 and names its replacement, or says it was removed.
+- **Open and create:** A vault is a KeePass file, opened with a password, a key file in any of KeePass's four forms, both, or a YubiKey. The CLI can't open a YubiKey vault and `keypaste init` takes no key file; the app does both. No physical YubiKey has been tested.
+- **Quick unlock:** After a lock, Windows Hello or Touch ID unlocks again. When Touch ID can't read a finger, the Mac's password works instead; not yet tried on a real Mac.
+- **Default vault:** Chosen in the app or with `keypaste use`, or named with `--vault` or `KEYPASTE_VAULT`.
+- **Change access:** Change the password, key file or YubiKey in the app's Settings, or the password and key file with `keypaste access`. A replaced key file is kept as a backup, and the password is never removed.
+- **Lock:** By hand, after 30 idle minutes by default, or on minimize if chosen. Closing the window keeps vaults unlocked. A value already handed out stays handed out.
+- **Safe saves:** Each save keeps a backup in `<vault>.backups`, merges another program's save, and refuses a save that is stale or would lose data. Data keypaste's KeePass library doesn't know, such as a newer file version's, is kept only in the backup.
+- **Saving in the background:** Saves no longer freeze the window, run in the order made, and quitting or locking waits up to 10 seconds for one under way.
+- **Backups:** Restore a backup from the unlock screen, or export an encrypted copy. Nothing recovers a forgotten password or a lost key file.
+- **One app per vault:** A second copy of the app can't open a vault that is already open. A KeePassXC save behind the app pauses agents until the app merges it.
+- **Import:** From KeePass and other password managers, in the app with a plan you can edit, or with `keypaste import`. Only the app imports into a YubiKey vault. Import has not been watched in an installed app ([Import](import.md)).
+- **Open With and drag and drop:** `.kdbx` files open from the system or by dropping them on the app. Never run for real.
 
-| 1.0.0 | 1.0.1 |
-|---|---|
-| `keypaste add <item>` | `keypaste set <item>` |
-| `keypaste search <text>` | `keypaste ls <text>` |
-| `keypaste rotate <item>` | `keypaste set <item> --generate` |
-| `keypaste field ls` and `attachment ls` | `keypaste show <item>` |
-| `keypaste field mv <item> <name> <new-name>` | Rename the field in the keypaste app |
-| `keypaste field rm` | `keypaste rm <item> --field <name>` |
-| `keypaste attachment add` and `attachment replace` | `keypaste set <item> --attach <file>` |
-| `keypaste attachment rm` | `keypaste rm <item> --attachment <name>` |
-| `keypaste attachment save` | `keypaste get <item> --attachment <name> -o <file>` |
-| `keypaste env ls`, `env ls <project>` and `env pull` | `keypaste project ls`, `project show <project>` and `project import` |
-| `keypaste env set`, `rm`, `export`, `diff`, `tag` and `untag` | The same verb under `keypaste project` |
-| `-p`, `--profile` and `--profiles` on `run` and the project commands | `-s`, `--stage` and `--stages`; the old flags still work through 1.x and print a one-line notice |
-| The app's Environments and its Environment template | Projects and the Project template |
-| The item kind `environment`, kept in the file and given to agents | `project`; `environment` is still read, and keypaste's next save rewrites it |
-| `keypaste clients [<agent>] [--set …] [--run …] [--forget …] [--remove]` | `keypaste agents [ls]`, `agents set <agent> <value>=ask\|block\|every` or `--run on\|off`, `agents forget <agent> <key>`, `agents rm <agent>` ([keypaste agents](cli/agents.md)) |
-| `keypaste setup --client <a,b>` and `keypaste log --client <text>` | `setup --tool` and `log --agent`; the old flag keeps working with a notice until 2.0 |
-| `keypaste share --print`, `project export --dotenv` and `project export --force` | `--reveal`, `--reveal` and `--yes`, which also answers `export`'s new question before replacing a file; the old flags still work through 1.x and print a one-line notice |
-| `keypaste setup --label` and `--expose` | Removed: `setup` names each agent after its tool, and a kind of value is blocked in the app's Agents |
-| `keypaste approve` | Removed: the keypaste app answers agents, so open it; `approve`, `agent` and `mcp serve` say so and run nothing |
-| `keypaste` alone's "held by" row | "open in", naming the app that has the vault open |
-| `keypaste token`, `run --token` and `run --bundle` | Removed, with no replacement yet: in CI, pipe the master password of a vault that holds only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)) |
+## Items
+
+- **Items:** Templates, custom fields, tags, web addresses, one-time codes, attachments (up to 5 MiB from the CLI), duplicate and undo. Edit saves the whole item as one revision. There is no auto-type editor.
+- **Item kinds:** Each item has one kind; its fields and Edit follow the kind, and New item offers the kinds used last.
+- **Database items:** A database item builds its `DATABASE_URL` from its own fields, and users on the same server are grouped together.
+- **Fields:** Every field is drawn the same way, so a value doesn't move when you reveal, copy or edit it. Hidden values show 12 dots, and a revealed one stays until you hide it, leave the item or window, or the idle lock.
+- **Field types and order:** Text, hidden, web address, email, date, multi-line, one-time code and checkbox, in an order you choose. They are stored in the item, KeePassXC keeps them, and only keypaste reads them. A new field named like a secret starts hidden.
+- **Copy and reveal:** A copy is cleared after a time (15 seconds from the CLI), a reveal hides when you leave, and both clear on lock and quit. The app's copies carry clipboard markers; the CLI's copies on macOS and Linux carry none.
+- **Use counts:** Copying in the app counts as a use in KeePass's own last-used fields, and search ranks by it. `keypaste get`, agents and browser fill don't count.
+- **History:** List, reveal and restore earlier versions of an item. History lives in the same file; it is not a backup.
+- **Trash:** Delete, restore, erase and empty. `keypaste rm` moves to Trash too.
+- **Tour:** Four short cards the first time a vault is created or opened on a computer, and again from Help › Take the tour.
+
+## Organize and search
+
+- **Folders:** A vault's folders show in the sidebar one level deep, nested ones by their path. Create, rename, delete, and move items by menu or dragging, with Undo. A move warns when it changes which agents see an item, since agents' access matches folder paths.
+- **Smart groups:** Saved conditions on tag, kind, folder, title, username, website, field, one-time code, attachment, changes and expiry, stored in the vault. A tag becomes one in one click. Each belongs to one vault.
+- **Window layout:** A toolbar over the list, sections by date, grouping by folder, kind or website, accounts on one site folded into one row, and a dot on items needing review.
+- **Search:** One search in the title bar for this folder, vault or every unlocked vault. Each word matches on its own, and terms such as `tag:`, `folder:`, `site:` and `changed:7d` narrow it. It shows recent searches and top items, and a search can be saved as a smart group. Search reads names only, never a password, note or hidden field. `keypaste ls` and agents use the same search.
+- **Search from any app:** ⌃⌘K or Alt+Shift+K, or Search… in the menu bar, tray and Dock, brings keypaste forward to copy a password, username or code. Not available under Wayland, and not yet pressed by a person.
+
+## Passwords
+
+- **Generator:** `keypaste set <item> --generate` makes a new password, and `set --help` points to `keypaste generate --help` for the options. `keypaste generate` prints one; what it prints is not stored. Options: `--length`, `--no-symbols`, `--no-lookalikes`, and passphrases from the EFF word list with `--words` and `--separator`.
+- **More generator options:** `--no-upper`, `--no-lower`, `--no-digits`, `--symbols`, `--exclude`, `--min-digits`, `--min-symbols`, and a passphrase's `--capitalize` and `--number`. A recipe that would rarely be met is refused with what to change.
+- **Site rules:** `generate --rules` follows a site's password rules, and `--site <domain>` uses Apple's open list of site rules, bundled and never fetched. A site that allows fewer than 8 characters is refused.
+- **Generator in the app:** Opens beside the field it fills, with a preview, length, character choices, passphrase options and a strength meter. A site's rules don't preset it yet.
+- **Generator history:** The last 100 generated values are kept in the vault, out of lists, search, agents and browsers, and each item remembers its settings. Other KeePass apps show the history as items under `.keypaste/generated`.
+- **Rotate:** Replaces a password in the vault only. Change it at the site too.
+- **Security checks:** Secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key protection and sync conflicts ([Security features](security-features.md)). Notes in YAML style or across several lines are not checked. An item can be left out of the checks or hidden from browser fill, stored in the vault so every computer and KeePassXC agree; other dismissals stay on one computer.
+
+## Projects
+
+- **Projects:** A project's variables are fields of items tagged `env:<project>` or `env:<project>:<stage>`. Manage them with `keypaste project` or the app's Projects ([keypaste project](cli/project.md)). `keypaste env` and Environments were renamed `keypaste project` and Projects in 1.0.1.
+- **Stages:** Choose one with `--stage` or `keypaste stage`. `prod` and `production` are protected. A folder loads `dev` unless a stage is chosen, and a script or CI job without a terminal must pass `--stage`.
+- **Run:** `keypaste run <project> -- <command>` starts a program with a stage's variables. While the app has the vault open it asks there, with no password typed; each run is asked.
+- **Export:** `keypaste project export --reveal` writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)).
+- **References:** `kp://` references in exports, `run --env-file` and `.env.keypaste` files ([kp:// references](references.md)). A reference can leave out the stage, and IDs keep it working after a rename; a rename made in another app is matched back when only one match fits.
+- **Sealed project files:** A folder's `.env.keypaste` is sealed to its project, and each folder must be allowed once on each computer, so a changed or copied file is never used unseen. Seal again, `keypaste project use` and Rotate seal key manage it. Another user's file is skipped on macOS and Linux; on Windows the search stops at home or the repository's root.
+- **Moving folder links:** The app moves linked folders from 1.0.0 to sealed files at the first unlock and lists what it moved and what it left. The CLI never moves them; run `keypaste project use` in each folder.
+- **Two values for one variable:** When two items in a stage hold different values, keypaste asks which to use and remembers it for the stage. Equal values resolve silently.
+- **Shell hook:** zsh, bash, fish and PowerShell load a project's stage when you enter its folder and Allow it, and unload it on leaving or lock. Protected stages never load, and AI tools start without the loaded variables ([keypaste hook](cli/hook.md)).
+- **Projects in the app:** Stages, variables, paste a `.env`, import one and convert it to references, export, and copy as `.env`, references or the run command ([Use your vault's env in a project](replace-dotenv.md)). Copy as .env puts the whole stage on the clipboard. Deleting a `.env` leaves it in git history and backups.
+- **Undo import:** Converting a `.env` to references can be undone for 7 days. Until then the original is kept, protected, in the vault.
+- **Run in CI:** Pipe the master password of a vault holding only what the pipeline needs to `keypaste run --no-session` ([Run in CI](run-in-ci.md)). Scoped tokens and bundles were removed in 1.0.1, with no replacement yet.
+
+## AI agents
+
+- **Bridge:** `keypaste mcp` lets AI tools ask for secrets. It holds no vault and never asks for the master password; the app answers ([The bridge and its tools](mcp.md)).
+- **Connect an AI tool:** `keypaste setup` or the app connects Claude Code, Codex, Gemini CLI, Devin, VS Code, Cursor and Claude Desktop ([Connect an AI tool](mcp-setup.md)). On Windows, tools installed with pnpm or yarn are refused; the macOS app opened from Finder misses tools installed through a Node version manager.
+- **Tools:** Agents can list item names, ask for one field (`request_credential`) or an attachment, and run a command with injected values when allowed. `request_save` asks you to save a value.
+- **Approvals:** The app asks: Deny, Allow once, or Always allow for that agent and field. Up to three requests wait per agent, 45 seconds each. With the app closed, the agent is told to ask you to open it ([How approvals work](approvals.md)). The terminal approver, `keypaste approve`, was removed in 1.0.1.
+- **Always allow:** Lasts until the vault locks, by default, and ends at quit or any change to that agent's rules. Agents › Every agent can make it permanent.
+- **Runs and edits:** Every run and every edit from a terminal is asked each time.
+- **Agents' rules:** Each kind of value is Ask, Allow or Block, for all agents or one. Allow hands values out with nobody asked. Passkeys are always blocked ([Agents' rules](policy.md)). Every agent holds rules all agents follow unless an agent's own page adds an exception, and May run commands is off until you turn it on.
+- **Agent names:** The prompt names the agent as it names itself. keypaste can't check that name.
+- **Missing values:** With `request_value`, you type a value into keypaste's prompt, never the conversation, to use once or save. keypaste can suggest one it holds under another name. The agent never receives what you type, and a protected stage's value is never offered.
+- **Values an agent holds:** `request_save` can hand over a value the agent already has. It always asks, and the item says the value came from that agent until it changes. The agent gets a reference back, never the value.
+- **Vault reach:** Agents reach every vault on the computer by default, including ones added later, or only the vaults you pick.
+- **Exposure:** Which item paths an agent may see. `setup --expose` was removed in 1.0.1; a narrower setting keeps working until `setup` runs again.
+- **Audit log:** Every request, in `~/.keypaste/audit.jsonl`, hash-chained, without values. `keypaste log` reads it and `log verify` checks it; lookups older than 30 days are summarized ([The audit log](audit-log.md)). Each line is signed and anchored in the vault.
+- **Activity:** The app's Agents shows each agent's settings, kept answers, waiting request and activity.
+
+## Browser fill
+
+- **Fill:** Pair keypaste's extension once per browser, then fill logins from every open vault ([Browser fill](browser-fill.md)). Tested in Chrome, Edge, Brave, Firefox and LibreWolf. The extension is not in any store yet.
+- **Automatic setup:** The app sets up browser fill wherever it finds the extension, and a browser you turn off stays off. It replaces another program's setup only when you confirm. An extension loaded unpacked, or in an unusual profile folder, is not found.
+- **Sites that share a sign-in:** From Apple's open list, bundled. An item's switch to fill any page of its domain has no screen yet.
+- **Codes, new passwords and saving:** `Extension update` Fills one-time codes, suggests passwords that meet the site's rules, offers to save or update logins with Undo, and drafts logins from sign-up pages.
+- **Unlock and pairing:** `Extension update` A click in a login field opens the list, the popup says whether keypaste is locked, closed or unpaired, and a request waiting on an unlock finishes after it.
+- **Sign-ins across pages:** `Extension update` A pick fills only the fields shown, and a sign-in split across pages continues within two minutes on the same site.
+- **Sign-in frames:** `Extension update` A secure sign-in frame from the page's own site fills as the page. One from another site gets only its own logins, once you trust it.
+
+## Sharing
+
+- **Share links:** `keypaste share` or Share… sends one field or a whole item. Only ciphertext reaches keypaste.com. Links expire, count opens and can be revoked ([Share links](share-links.md)). New links need a six-word passphrase by default.
+- **Opening a link:** In the app or with `keypaste share open`, which says how many opens are left before spending one. An added item is tagged `shared` and listed under Shared with me. share.keypaste.com never shows a value, and opening needs no account.
+- **Who sent and opened:** As keypaste.com records it; the apps don't sign it.
+- **keypaste account:** Needed to make links on keypaste.com; `--endpoint` uses another host with none. Sign in, out, out everywhere, or delete with `keypaste account` or Settings › Account. Not yet: the service's account routes are not deployed.
 
 ## CLI
 
-| Capability | Version | Note |
-|---|---|---|
-| Vaults: `init`, `--vault` or `KEYPASTE_VAULT` | `v0.3.0` | 1.0.0 adds a default vault, chosen in the app or with `keypaste use` |
-| Key files: `--keyfile` or `KEYPASTE_KEYFILE`, all four KeePass forms | 1.0.0 | `init` takes none; a YubiKey vault is refused, pointing to the desktop |
-| `keypaste access`: change the master password, add, replace or remove a key file | 1.0.0 | Keeps the replaced file as a backup; never removes the password ([T-28]) |
-| Items: `add`, `ls`, `get` to a clipboard cleared after 15 seconds, `rm` | `v0.3.0` | 1.0.1 folds `add` into `set` |
-| Items: `set`, `show`, finding items, a generated replacement password, custom fields, attachments up to 5 MiB, `get <item> totp` | 1.0.0 | Trash and backups are the desktop's; 1.0.1 renames the commands ([1.0.1 names](#command-names-changed-in-101)) |
-| Items: `set --username`, `--url` and `--notes`, asking a new item's password as `add` did, `get --field` for any field, `show` listing attachments | 1.0.1 | A 1.0.0 app refuses `set --username`, `--url` and `--notes` sent to it, asking to be updated |
-| Passwords: `--generate`, `--length`, `--no-symbols`, `--no-lookalikes` | `v0.3.0` | 1.0.1: `keypaste generate` prints one and lists these flags in its help, where `set --help` points |
-| Passphrases: `--words`, `--separator`, and `keypaste generate`, which stores nothing | 1.0.0 | EFF word list |
-| Generator flags: `--no-upper`, `--no-lower`, `--no-digits`, `--symbols`, `--exclude`, `--min-digits`, `--min-symbols`, and a passphrase's `--capitalize` and `--number` | 1.0.1 | A recipe a fair draw would rarely meet is refused with what to change; a 1.0.0 app holding the vault doesn't make a change using these flags |
-| A site's rules: `generate --rules '<passwordrules>'`, and `--site <domain>` from Apple's password-manager-resources rules, bundled and never fetched | 1.0.1 | A site allowing fewer than 8 characters is refused, since keypaste generates no shorter password |
-| Core: an item's remembered generator settings and a generator history of 100 values in the vault, out of lists, search, agents and browsers; a strength estimate of a value from KeePass's estimator | 1.0.1 | `set --generate` keeps each value there and remembers its recipe on the item; another KeePass app shows the history as entries under `.keypaste/generated` ([T-71]) |
-| App: the generator popover at any password or hidden field and Generate ▾, with a visible preview, length slider, four character switches, Advanced, passphrase options and a strength meter on the value; Use keeps the value in the generator history and Save remembers the settings on the item; Details' Generated passwords and Generate ▾ › History… | 1.0.1 | A site's rules don't preset the popover yet; a value used in New item is kept for no item until Save moves it to the new item ([T-71]) |
-| Projects: `project import`, `set`, `ls`, `rm`, `export --reveal`, and `run <project> -- <command>` | `v0.3.0` | `--reveal`, `--dotenv` before 1.0.1, writes plaintext ([plaintext limits](../SECURITY.md#plaintext-and-file-limits)) |
-| Projects by tag: `env:<project>` or `env:<project>:<stage>`, `project tag`, `project untag`, `--stage`, `project diff`, protected `prod` and `production` | 1.0.0 | A `v0.3.0`-layout item is no longer a variable |
-| References: `kp://` in `project export`, `run --env-file`, `.env.keypaste` | 1.0.0 | [T-31] |
-| Every project command takes the project as an optional first operand, read otherwise from the nearest sealed `.env.keypaste` once its seal verifies; `project show` replaces `env ls <project>` | 1.0.1 | |
-| A mapped folder's stage: `run` and `project export` use it when `--stage` names none | 1.0.0 | Removed in 1.0.1 with `projects.json`: a folder loads `dev` unless `keypaste stage` or `--stage` chooses another |
-| Stage-free references, `kp://<project>/<KEY>`: `run` gives them `--stage`'s stage, else the stage chosen in the terminal with `keypaste stage` | 1.0.1 | With no stage chosen nothing starts; an agent's `run`, `share` and the exports take only the stage-named form ([T-31]) |
-| Variable IDs: one record per project in `.keypaste/projects` with the project's, its stages' and its variables' IDs, made the first time a reference is copied or exported; `?id=` on references, resolved by ID first with a warning and the reference to write when the name changed; renames in keypaste keep the IDs, and a field or project tag renamed in another app is matched back at unlock when only one match fits | 1.0.1 | Anything less clear is left, and the app does not list it yet; a `keypaste run` the app answers sends each variable's ID, and an app from before IDs resolves them by name; a file that names one variable with two IDs opens the vault in the terminal instead ([T-31]) |
-| A folder's sealed `.env.keypaste`: `[<project> id=<ID>]` and a seal line under the project's seal key, loading the whole chosen stage; `run` and the hook use the nearest at or above the folder, up to the repository's root or home; Allow this folder once per folder on each computer; a changed or unsealed file shown against the last verified copy with Seal again; `keypaste project use`; `project export`, Export .env.keypaste and Move into keypaste write it; Rotate seal key in a project's Details | 1.0.1 | A file without a project line is refused until `project use` seals it; another user's file is passed over on macOS and Linux, and on Windows the search goes up only to home or the repository's root; `project use` is refused while the app holds the vault; the app is asked only for a file of at most 32 KiB ([T-31], [T-75], [T-76]) |
-| `run` from a terminal asks the app while it has the vault open, with no password typed; `--session` only asks, `--no-session` and a piped password never do | 1.0.0 | [T-30] |
-| Scoped tokens: `token create` and `run --token` for CI, and bundles | 1.0.0; removed in 1.0.1 | Each name says it was removed and runs nothing; a vault's tokens are left as they are ([T-32]) |
-| Edits while the app has the vault open go to the app, which asks you | 1.0.0 | At most 64 KiB per request; 1.0.1 sends `set --attach`'s file of up to 5 MiB ahead in parts, one file at a time, and `rm --attachment`, `share`, `share revoke` and `share open --add`, all refused before; `access`, `import` and `project use` stay refused ([T-43]) |
-| `--json` on every command a script reads, writes included, each write printing one object of what it did and no value; a value only with `--reveal` | 1.0.1 | `import --json --dry-run` is refused; `run`'s output is its command's |
-| Exit codes 0–8, 126, 127 and 130, listed in help and [CLI commands](cli/README.md#exit-codes); 8 when you or a rule you set refused | 1.0.1 | An app older than 1.0.1 sends no reason with a refused run or `agents` change, so its Deny exits 2 |
-| `keypaste import` of a KDBX file or another manager's export | 1.0.0 | Not a YubiKey vault; the desktop's import can |
-| Share links: `keypaste share` uploads only ciphertext, of one field or the whole item (`--field item`), always under the item's title; links expire, count opens and can be revoked, and Settings › Share links says who opened each, as keypaste.com recorded it | 1.0.0 | Links on keypaste.com need a keypaste account; `--endpoint` needs none ([T-33]) |
-| Opening a share link in keypaste: the app's sheet, which says how often the link opens and what opening tells the sender before a view is spent, then asks for a passphrase and names the sender once it opened, and asks before closing one that won't open again, or `keypaste share open <link> --reveal` / `--add`, which from 1.0.1 opens as your keypaste account when signed in, saying so before a view is spent; an item added from a link is tagged `shared`, says who shared it in its notes and is listed under Shared with me; share.keypaste.com never shows a value | 1.0.0 | Needs the service's hand-off page; a host other than keypaste.com is fetched from only once agreed to; who sent and who opened a link is keypaste.com's word, not signed by the apps ([T-33]) |
-| keypaste account: `account login`, `status`, `logout [--everywhere]`, `delete`; a sign-in link confirms only a sign-in this computer asked for, or the page's code is typed in | 1.0.0 | The service's account routes are not deployed yet ([T-62]) |
-| `keypaste` alone (status), `lock`, `doctor` | 1.0.0 | `doctor` says which keypaste account is signed in, from this computer alone |
-| Audit log: `log`, `log verify`, `log verify --expect <hash>` | `v0.3.0` | 1.0.0 adds `--json` and `--checkpoints`; 1.0.1 signs each line and checks the vault's anchor ([T-5]) |
+- **Status:** `keypaste` alone shows status; `lock` locks; `doctor` says what to fix, including a tool still using the old bridge.
+- **Working beside the app:** While the app has the vault open, edits go to it and it asks you. Attachments, removing attachments and sharing go to it too; `access`, `import` and `project use` are refused then.
+- **Script output:** `--json` on every command. A value is printed only with `--reveal`.
+- **Exit codes:** 8 means you or your rules refused ([exit codes](cli/README.md#exit-codes)).
+- **Renamed commands:** 1.0.1 gave each job one command, such as `set` for `add` and `ls` for `search`. A removed name runs nothing and names its replacement ([Removed commands](cli/README.md#removed-commands)).
 
-## MCP bridge and approvals
+## App
 
-| Capability | Version | Note |
-|---|---|---|
-| Bridge, holding no vault and never asking for a master password | `v0.3.0` | `keypaste mcp` in 1.0.0; `doctor` flags a client still on `keypaste-mcp` |
-| Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
-| Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
-| Tool: `request_save` without `value`: a value the person types is marked typed for that agent, as `request_value`'s save is | 1.0.1 | That agent is asked every time it asks for it ([T-77]) |
-| Tool: `request_save` with `value`, a value the agent holds: shown masked with Reveal, saved where the person chooses, asked every time, the field marked as supplied by that agent in Details and the log until the value changes, the agent told where and its reference, never the value | 1.0.1 | A person who saves without checking keeps the value ([T-79]) |
-| A variable two items in a stage hold with different values: a run, an agent's, `keypaste run`'s or the hook's, waits on the person's pick in keypaste's prompt, kept for the stage and shown and changed in Projects; equal values resolve silently; `run` with no app picks in its terminal | 1.0.1 | Only the person picks ([T-13]) |
-| Tool: `request_value`, a value by what it is for; one keypaste doesn't hold typed in keypaste's prompt (Use once for the agent's next run within 2 minutes, Save as a field, Link to a project variable), another stage's value offered and never to a protected stage; values held under other names suggested, at most three, with Use this for that one request; `run` and the hook ask the same prompt, and `run` with no app asks in its terminal with hidden input and the same suggestions | 1.0.1 | The agent never receives a typed value, and its reply is the same whether or not a suggestion was found; a denied name refused unasked until the lock ([T-77], [T-78]) |
-| Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent is told to ask the person to open keypaste |
-| Approvals: Deny, Allow once, and Always allow for a named agent's field, in the desktop app | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
-| Moving 1.0.0's `projects.json`: at a vault's first unlock in the app, each folder it linked gets a sealed `.env.keypaste` (a new one, or its old file given a project line when that file names only the project) and is allowed on this computer; one summary lists folders sealed, folders that load `dev` now, folders left and why, and folders waiting for another vault; the emptied list stays as `projects.json.1.0.0` for one release | 1.0.1 | The CLI never moves them; a file naming another project, several projects or items, a link, or a missing folder is left as it is; a folder that loaded another stage loads `dev` ([T-31], [T-76]) |
-| Always allow lasts until the vault locks by default, in memory only, or until removed as Agents › Every agent chooses | Unreleased | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
-| Runs and terminal edits asked each time | 1.0.0 | No standing answer |
-| Shell loads: a project's stage, in its folder, into an interactive terminal, Deny or Allow in this terminal, then reloaded unasked in that shell until the lock; protected stages never | 1.0.0 | Bound to the shell's process, start time and terminal; every load logged ([T-65]) |
-| Shell hook: `keypaste hook <shell>` prints the startup line for zsh, bash, fish and PowerShell; leaving the folder or a lock unloads and restores earlier values; `keypaste stage <name>` switches a terminal's stage; agent CLIs start without the loaded names | 1.0.0 | Real zsh and bash under `verify-shell-hook.sh`; values only in shell memory; names that change the shell refused ([T-65], [hook](cli/hook.md)) |
-| Agents' rules: each kind of value is Ask, Allow or Block, with per-agent rules; passkeys always blocked | 1.0.0 | Allow releases with nobody asked ([T-13], [T-14]) |
-| Every agent: one set of rules every agent follows until its own page adds an exception, and May run commands for every agent, off by default and confirmed before it turns on; `keypaste agents set --every --run on\|off` | 1.0.1 | Each run is still asked; a bridge with no name never runs; a 1.0.0 rules file keeps its seal and gives no agent more |
-| Exposure: `--expose` globs | `v0.3.0` | 1.0.0: `setup` and Connect register `--expose '**'`; 1.0.1 removes `setup --expose`, and the bridge still honours a narrower glob until `setup` runs again ([T-4]) |
-| Vault reach: `--all-vaults`, every vault of the local account read at each bridge start, Connect's default; Only these pins vaults with `--vault`; an agent's Vaults row and Change… | 1.0.0 | Reaches vaults added later; under another `KEYPASTE_HOME` or with `KEYPASTE_APPROVER`, Only these alone ([T-63]) |
-| Client setup: `keypaste setup` for Claude Code and Codex, printed configuration for Cursor and Claude Desktop | `v0.3.0` | |
-| Client setup for Gemini CLI, Devin, VS Code, Cursor and Claude Desktop; the desktop's Connect an AI tool… | 1.0.0 | On Windows, pnpm or yarn installs are refused; the macOS app opened from Finder misses Node version manager installs ([T-40]) |
-| One vault open in one app: a second desktop is refused | 1.0.0 | A KeePassXC save behind the app stops agents until it merges ([T-29]) |
-| Audit log: every call in `~/.keypaste/audit.jsonl`, hash-chained, without the released value | `v0.3.0` | 1.0.0 summarizes lookups older than 30 days ([T-5]) |
-
-## Desktop app
-
-Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) describes the app. Screens are checked headless, and installed packages were driven on runners, not by a person ([RELEASE](RELEASE.md#installation-verification)).
-
-| Capability | Note |
-|---|---|
-| Open and create with a password, key file, both or a YubiKey; Windows Hello, or Touch ID or the Mac's password, after a lock | Not run against a physical YubiKey; the Mac's password not run on a real Mac ([T-37], [T-44]) |
-| Change access in Settings: password, key file and YubiKey | [T-28] |
-| Items: templates, New item's split button and the kinds made last in each vault, custom fields, tags, URLs, one-time codes, attachments, duplicate, undo; Edit changes the whole item, its title among it, as one revision; an item's rows and Edit follow its kind; database users grouped by server, with a `DATABASE_URL` built from the item's fields | 1.0.1 adds New item's split button and recent kinds, rows and Edit following the kind, and database users grouped by server with a built `DATABASE_URL`. No auto-type editor |
-| Find over titles, groups, usernames, URLs and tags | Never reads a password, note or protected field |
-| The window laid out as Outlook's: search in the title bar, Items' toolbar, each vault's heading folding its places, the list in sections grouped by date, folder, kind, website or none, accounts on one site folded into one row, a dot on items needing review, and the item's Details | 1.0.1 |
-| Folders: a vault's groups one level deep in the sidebar, nested ones flattened to their path, with counts; New folder at the top level, rename, delete to Trash; Move to folder and drag onto a folder, several items at once, the moved items leaving a list that no longer holds them, with a toast's Show and Undo; smart groups of tag, kind, folder, title, username, website, field, one-time code, attachment, change and expiry conditions, with counts, kept in the vault file; a tag made a smart group in one click; the tag box offers every tag in use | 1.0.1. The file is never restructured; a move says when it changes which connected agents see an item, since their globs match group paths; smart groups list their own vault's items |
-| The title bar's search: narrower at rest and full width in use, ringed only for focus reached by Tab; scope (this folder with its subfolders while a folder or smart group is in view, this vault, all vaults while several are unlocked), the whole search as text with `title:`, `user:`, `site:`, `tag:`, `kind:`, `folder:`, `changed:`, `expires:`, `field:` and `has:` terms, read the same by `keypaste ls <text>` and saved searches, a filter form that writes them into the bar and reads them back, a dropdown of recent searches and top items, up to ten suggestions ranked by fit with what matched bold, each word matched separately with word starts first in one matcher shared with `keypaste ls <text>` and agents' `find_access`, Search results with Top and All results, matches marked and each result's folder in a badge, and Save search as a smart group | 1.0.1. Matches names only; recent searches kept in memory per vault, forgotten on any lock; a search of every vault can't be saved, since a smart group belongs to one vault |
-| Search from any app: ⌃⌘K or Alt+Shift+K, chosen or turned off in Settings, and Search… in the menu bar, tray and Dock, bringing the window forward on the search, which copies a password, username or one-time code and hands back to the app in use | 1.0.1; 1.0.0 opens quick search instead. None under Wayland; no person has pressed it ([T-7], [T-19]) |
-| Copy and reveal, a copy cleared on a timer, a reveal hidden on leaving, and both on lock and on quit, with clipboard markers | The CLI's macOS and Linux copies carry no marker ([T-19]) |
-| A person's own copy counted as use of the item, in KeePass's last access time and usage count, saved with the next save or once at lock or quit; search ranks by it | 1.0.1. The app's copies only, Copy as .env counting each item; `keypaste get` reads the file itself and counts nothing, as an agent's release or a browser fill doesn't. Used only when copied after the last change ([T-72]) |
-| One row and one editor for every field: each value starts at one place after its label, with its eye and copy icons in a slot at the row's end, faint until the row is pointed at or holds the keyboard, so nothing moves on hover, reveal, copy or edit; every mask 12 dots; a shown secret's digits and symbols in their own colours; every copy route checks the copy icon and names the field in a toast; every hidden input with an eye; a reveal kept until Hide, plain values selected as in any text view, an item and a project's variables edited in place with changed fields marked | 1.0.1. A value shown stays readable until hidden, the item left, the window left or the idle lock ([T-25]) |
-| Field types (text, hidden, web address, email, date, multi-line, one-time code, checkbox) and field order, kept as keypaste's data in the item, which KeePassXC keeps; a plain type shows in the clear, a new field named like a secret starts hidden | 1.0.1. A field with no type keeps today's masking; only keypaste reads the types and order |
-| Generator and rotate | Rotation changes the vault, not the provider ([T-12]) |
-| History: list, reveal and restore a revision | History is in the same file, not a backup |
-| Trash: delete, restore, erase, empty | |
-| The tour: four cards on an item, a project, connecting an AI tool and locking, each over an example of its screen, shown once per computer after a vault is created or first opened here, and from Help › Take the tour | 1.0.1. Whether it was seen is kept in `app.toml`, never in the vault |
-| Notices in one place, at the window's foot over the content, which ends above them so nothing lies under one or moves down; toasts above them | 1.0.1 |
-| Every save off the window's thread, in the order made, the title bar saying saving; quitting and the automatic locks wait up to 10 seconds for one under way | 1.0.1. A save takes as long as before |
-| Safe saves: backups in `<vault>.backups`, merges with another program's save, refusal of a stale or lossy save | Data KeePassLib doesn't know, such as a newer KDBX version's, is left out of the save and kept only in its backup |
-| Restore a backup from the unlock screen; export an encrypted copy | Nothing recovers a forgotten password or lost key file ([T-26], [T-37]) |
-| Lock: manual, idle (30 minutes by default), optionally on minimize; closing the window keeps vaults unlocked | Delivered values stay delivered ([T-23]) |
-| Security: secrets in notes, dropped project tags, weak, reused or expiring passwords, weak key derivation, sync conflicts; an item left out of the checks, or hidden from browser fill, from its ⋯ menu, as marks in the vault KeePassXC reads | 1.0.1 for the item's two marks. YAML-style or multi-line values in notes are not found; other findings are dismissed on one computer only |
-| Projects: a list of projects with search, rename and delete with a preview, stages with rename in place, variables as an item's rows, Name and Value to add one, paste `NAME=value` lines or a whole `.env` with a preview, lower-case names on a project's own items, Copy as .env, references or the run command, the project's folder and stage, import a `.env` from anywhere into a chosen stage, hidden files shown on a Mac, keeping it or converting it to references, export | Copy as .env puts the whole stage on the clipboard ([T-66]); deleting `.env` leaves git history and backups ([T-64]) |
-| Projects: Undo import for 7 days after Import and convert to references, with a preview: `.env` back byte for byte, `.env.keypaste` and the `.gitignore` line removed, and the variables it added if chosen, each only while unchanged since | The original `.env` is kept protected in the vault under `.keypaste/imports` until undone or replaced; backups and synced copies keep it until they roll over ([T-74]) |
-| Agents: Connect an AI tool…, settings, kept answers, the waiting request, Activity | 1.0.1 moves Settings › Agents to Agents › Every agent |
-| Prompt window, naming the agent as it names itself and the app keypaste read that in | keypaste can't check an agent's name; 1.0.1 removed the Verified mark ([T-3]) |
-| Share links | Links on keypaste.com need a keypaste account, signed in from Share… or Settings › Account |
-| Settings › Account: signed in as, sign out, sign out of every computer, delete account | The service's account routes are not deployed yet |
-| Import from KeePass and other managers, with an editable plan | Not observed in an installed app |
-| System notifications while in the background | No person has seen one ([T-51]) |
-| Drag and drop, and Open With for `.kdbx` | Never run for real |
-| Crash reports, off unless chosen | The service that receives them is not switched on yet |
-| Updates: a check at launch and daily, Check now, and Update to … in the app menu and Settings | Installs only on a click, after the checksum and, on macOS and Windows, the signer match; the first update from a real release is unproven ([T-67]) |
-
-## Browser extension
-
-1.0.0, with the desktop app.
-
-| Capability | Note |
-|---|---|
-| Browser fill: pair keypaste's extension once per browser, then fill a site's logins from every open vault | Tested in Chrome, Edge, Brave, Firefox and LibreWolf under test IDs; not in any store (8.1g) ([T-48]) |
-| A browser's one-time codes, generated passwords, saves and updates with Undo, draft logins from sign-up pages, and an unlock that finishes its request | 1.0.1, keypaste's side; the extension's bar, code fields and sign-up offers built and tested in its own tests and in CI's real browsers, in no store yet (8.1g, 8.6) ([T-68], [T-69], [T-71]) |
-| The list opening at a click in a login field; the popup telling Locked, Not running, Not paired and Unlocking in keypaste… apart, and pairing a locked keypaste in one press | The extension's next version, in no store yet ([T-59], [T-69]) |
-| Browser fill set up by the running app at start and every 30 seconds wherever keypaste's extension is installed, except in a browser you turned off; another program's manifest replaced only when you confirm or pass `--replace`, and the app saying when one takes keypaste's place; `keypaste browser on --found` for the same check once | 1.0.1. The extension is found by folder and file names in the browsers' profiles; one loaded unpacked, or in a profile outside the browser's usual folder, is not. The notice is a notification only on macOS and Linux ([T-49]) |
-| Sites that share one sign-in, from Apple's password-manager-resources, bundled and pinned; an item's switch to fill any page of its registrable domain | 1.0.1; the switch has no screen yet ([T-70]) |
-| A pick fills only the fields the page shows, and a sign-in split across pages continues with the next click or the fill shortcut, the password and then the one-time code, within two minutes on the same site | Unreleased, keypaste's side; the extension's next version, in no store yet (8.6) ([T-59]) |
-| An `https` sign-in frame of the page's own site fills as the page; one from another site is offered only its own logins once keypaste knows it or you trust it, removable in Settings › Browser fill | Unreleased, keypaste's side; Apple's frame on iCloud is built in; the extension's next version, in no store yet (8.6) ([T-80]) |
+- **Notices:** All notices appear at the bottom of the window without covering content.
+- **System notifications:** Shown while the app is in the background. No person has seen one yet.
+- **Crash reports:** Off unless you turn them on. Not yet: the service that receives them is not switched on.
 
 ## KeePassXC compatibility
 
-These tests run against source; `v0.3.0` passed its own release's gate. This is a supported subset, not KeePassXC parity. `Keypaste.Core.Tests.KeePassXC.WorkflowsTests` runs the workflows below on vaults KeePassXC made behind a password, a password and key file, and a key file alone, and KeePassXC reads the whole vault back after every write.
+keypaste supports a tested set of KeePassXC workflows, not everything KeePassXC does. The test class `Keypaste.Core.Tests.KeePassXC.WorkflowsTests` runs them on vaults KeePassXC made with a password, a password and key file, and a key file alone, and KeePassXC reads the whole vault back after every write.
 
-| Run | Against |
+| Run | KeePassXC |
 |---|---|
-| Every `ci` run | Ubuntu 24.04's packaged KeePassXC 2.7.6 |
-| Every run but a branch push, `main`'s merge queue included | Also the pinned Windows KeePassXC |
-| Dispatch and release runs | The pinned Windows and macOS KeePassXC 2.8.0 |
+| Every CI run | 2.7.6, Ubuntu 24.04's package |
+| A push to `main` | Also the pinned Windows version |
+| Dispatch and release runs | The pinned Windows and macOS 2.8.0 |
 
 | Workflow | CLI | Desktop |
 |---|---|---|
 | Open | `ls` | Unlock with a password, a key file or both |
-| Edit and fields | `project set`, `set --field`, `rm --field` | Change the password, notes and URL; add, replace, type, reorder, protect and remove fields, in place |
+| Edit and fields | `project set`, `set --field`, `rm --field` | Change the password, notes and web address; add, replace, type, reorder, protect and remove fields |
 | Tags | `project tag`, `project untag` | Add and remove a tag |
 | Notes review and dropped tags | | Security |
-| History, organize, delete and recover | `rm` | Restore a revision; rename in Edit; Trash |
-| Backup, restore, change access, create | `init`, `access` | Restore panel, export, Settings, Create |
+| History, organize, delete and recover | `rm` | Restore a version; rename; Trash |
+| Backup, restore, change access, create | `init`, `access` | Restore, export, Settings, Create |
 
-**Kept after each write:** custom data, custom fields, tags, auto-type, attachments byte for byte, cipher and key derivation, and KeePassXC-Browser's data. A KDBX 3.1 vault is saved as KDBX 4.0, its original kept as the backup.
-
-**Refused, with the vault left byte-identical:** a wrong password or key file; a key file keyed by its hash; a `Password` or `otp` field written from the CLI; a malformed project tag; removing a key-file-only vault's only factor; `set` on a path two items answer to; a move or restore onto a taken name; restoring a backup with a wrong password; creating over an existing vault.
-
-**Not exercised:** a real YubiKey, ChaCha20, an Argon2 vault made by KeePassXC, custom icons.
-
-[T-3]: ../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client
-[T-4]: ../THREATS.md#t-4--over-exposure-of-the-listing-surface
-[T-5]: ../THREATS.md#t-5--audit-log-tampering
-[T-7]: ../THREATS.md#t-7--where-the-master-password-is-typed
-[T-12]: ../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read
-[T-13]: ../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured
-[T-14]: ../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner
-[T-19]: ../THREATS.md#t-19--clipboard-scraping
-[T-23]: ../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not
-[T-25]: ../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it
-[T-26]: ../THREATS.md#t-26--restoring-a-backup-while-the-app-is-locked
-[T-28]: ../THREATS.md#t-28--a-keyfile-that-is-any-file-at-all-is-one-edit-from-losing-the-vault
-[T-29]: ../THREATS.md#t-29--which-app-has-a-vault-open
-[T-30]: ../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values
-[T-31]: ../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects
-[T-32]: ../THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
-[T-33]: ../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
-[T-62]: ../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
-[T-64]: ../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values
-[T-66]: ../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard
-[T-35]: ../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
-[T-36]: ../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
-[T-37]: ../THREATS.md#t-37--a-yubikey-protects-a-copied-vault-not-an-unlocked-one-and-a-lost-key-locks-it
-[T-40]: ../THREATS.md#t-40--setup-edits-another-programs-configuration-file-and-starts-its-command
-[T-43]: ../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault
-[T-44]: ../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock
-[T-48]: ../THREATS.md#t-48--the-browser-relay-holds-released-passwords-in-plaintext-and-anything-can-start-it-or-ask-to-pair
-[T-49]: ../THREATS.md#t-49--another-program-answers-keypastes-host-name
-[T-59]: ../THREATS.md#t-59--keypaste-believes-the-extension-about-which-page-asks-and-whether-the-person-picked
-[T-68]: ../THREATS.md#t-68--a-page-or-the-extension-proposes-a-save-or-an-update
-[T-69]: ../THREATS.md#t-69--an-unlock-a-browser-asked-for-finishes-its-request
-[T-70]: ../THREATS.md#t-70--a-library-update-changes-which-sites-share-a-login
-[T-51]: ../THREATS.md#t-51--a-notification-is-read-by-more-than-the-person
-[T-54]: ../THREATS.md#t-54--an-agent-asks-the-person-to-save-a-value
-[T-63]: ../THREATS.md#t-63--all-vaults-reaches-vaults-added-later
-[T-65]: ../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it
-[T-67]: ../THREATS.md#t-67--an-update-replaces-the-app
-[T-71]: ../THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
-[T-72]: ../THREATS.md#t-72--the-vault-records-when-and-how-often-each-item-was-copied
-[T-73]: ../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
-[T-74]: ../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone
-[T-75]: ../THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key
-[T-76]: ../THREATS.md#t-76--a-sealed-file-copied-to-another-folder
-[T-77]: ../THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
-[T-78]: ../THREATS.md#t-78--a-value-reused-across-stages
-[T-79]: ../THREATS.md#t-79--an-agent-plants-a-value-it-supplies
-[T-80]: ../THREATS.md#t-80--a-sign-in-frame-of-another-site
+- **Kept after each write:** Custom data, custom fields, tags, auto-type, attachments byte for byte, cipher and key settings, and KeePassXC-Browser's data. A vault older than KDBX 4 is saved as KDBX 4, its original kept as the backup ([What keypaste keeps in a KeePass file](kdbx.md)).
+- **Refused, with the vault left unchanged:** A wrong password or key file, a key file keyed by its hash, a `Password` or `otp` field written from the CLI, a malformed project tag, removing a key-file-only vault's only key, `set` on a path two items share, a move or restore onto a name in use, restoring a backup with a wrong password, and creating over an existing vault.
+- **Not tested:** A real YubiKey, ChaCha20, an Argon2 vault made by KeePassXC, and custom icons.
