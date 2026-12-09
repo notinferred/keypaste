@@ -174,12 +174,12 @@ SERVE
     rpm)
       add_source
       tamper "$root/rpm/repodata/repomd.xml"
-      if dnf makecache -y -q --repo keypaste >/tmp/tampered.log 2>&1; then
-        { cat /tmp/tampered.log; dnf --version | sed -n 1p
-          echo 'gpg over the changed repomd.xml:'; gpg --batch --verify "$root/rpm/repodata/repomd.xml.asc" "$root/rpm/repodata/repomd.xml" 2>&1 || true
-          echo 'origin log:'; cat /tmp/origin.log; } >&2
-        die "dnf accepted a repomd.xml changed after signing"
-      fi
+      # dnf drops a repository whose repomd.xml signature fails and still exits 0 from makecache, so what is checked is
+      # that the install finds no keypaste and that dnf says why.
+      dnf install -y --repo keypaste keypaste >/tmp/tampered.log 2>&1 || true
+      if rpm -q keypaste >/dev/null 2>&1; then cat /tmp/tampered.log >&2; die "dnf installed keypaste from a repomd.xml changed after signing"; fi
+      grep -q 'repomd.xml GPG signature verification error: Bad PGP signature' /tmp/tampered.log \
+        || { cat /tmp/tampered.log >&2; die "dnf refused the changed repomd.xml without saying its signature is bad"; }
       untamper "$root/rpm/repodata/repomd.xml"
       dnf clean all -q >/dev/null
       dnf install -y -q keypaste
