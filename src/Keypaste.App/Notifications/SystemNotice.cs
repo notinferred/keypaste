@@ -15,15 +15,6 @@ internal sealed class SystemNotice
         timeSensitive: true,
         comesWithPrompt: true);
 
-    /// <summary>Says a bridge found the app locked.</summary>
-    internal static readonly SystemNotice VaultLocked = new(
-        "vault-locked",
-        "An agent asked for a locked vault",
-        "It was refused. Unlock the vault in keypaste, then ask the agent to try again.",
-        "Open keypaste",
-        timeSensitive: false,
-        comesWithPrompt: false);
-
     /// <summary>Says another program now answers keypaste's extension in a browser where keypaste did (THREATS.md T-49).</summary>
     internal static readonly SystemNotice BrowserTaken = new(
         "browser-taken",
@@ -43,7 +34,7 @@ internal sealed class SystemNotice
         ComesWithPrompt = comesWithPrompt;
     }
 
-    internal static IReadOnlyList<SystemNotice> All { get; } = [RequestWaiting, VaultLocked, BrowserTaken];
+    internal static IReadOnlyList<SystemNotice> All { get; } = [RequestWaiting, BrowserTaken];
 
     /// <summary>Names the notice to the platform, which groups its action under this.</summary>
     internal string Kind { get; }

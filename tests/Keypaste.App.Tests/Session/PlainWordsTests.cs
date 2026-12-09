@@ -435,7 +435,6 @@ public sealed partial class PlainWordsTests
             new EntryName("env/billing", "webhook"),
             new ItemChange(ItemChangeKind.MoveToTrash, null),
             "The webhook was removed from the dashboard."))));
-        yield return ("the locked notice", new LockedNoticeWindow("billing.kdbx", () => { }, TimeProvider.System));
         yield return ("a browser's pairing", new PairingWindow(new PairingViewModel(new PairingPrompt
         {
             Identity = Core.Browser.BrowserIdentity.ChromeWebStore,

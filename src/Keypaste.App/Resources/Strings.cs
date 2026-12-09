@@ -1174,6 +1174,7 @@ public static class Strings
     public static string ViewTheReportValue => Manager.GetString("ViewTheReportValue", CultureInfo.CurrentUICulture)!;
     public static string Views => Manager.GetString("Views", CultureInfo.CurrentUICulture)!;
     public static string WaitingExpiresInValue => Manager.GetString("WaitingExpiresInValue", CultureInfo.CurrentUICulture)!;
+    public static string WaitingToUnlock => Manager.GetString("WaitingToUnlock", CultureInfo.CurrentUICulture)!;
     public static string WaitingValue => Manager.GetString("WaitingValue", CultureInfo.CurrentUICulture)!;
     public static string WantsValue => Manager.GetString("WantsValue", CultureInfo.CurrentUICulture)!;
     public static string Website => Manager.GetString("Website", CultureInfo.CurrentUICulture)!;

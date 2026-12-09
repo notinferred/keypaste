@@ -65,6 +65,9 @@ internal sealed class RelayRig : IAsyncDisposable
     /// <summary>Where the app open and locked on the first vault listens for a browser's request to unlock.</summary>
     internal string UnlockName => Vaults[0].UnlockName;
 
+    /// <summary>The first vault as every keypaste process names it, which a locked app's endpoints hold requests for.</summary>
+    internal VaultIdentity Identity => VaultIdentity.Of(_home, VaultPath);
+
     /// <summary>The rig's keypaste home, whose pairings file a locked app's unlock reads.</summary>
     internal string Home => _home;
 

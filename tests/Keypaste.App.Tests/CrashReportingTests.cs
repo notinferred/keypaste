@@ -122,10 +122,10 @@ public sealed partial class CrashReportingTests : IDisposable
         using var crashes = Reporting();
         crashes.Agree(send: true);
 
-        crashes.Unexpected(Thrown("SENTINEL-UNEXPECTED"), CrashReporting.LockedNoticeSite);
+        crashes.Unexpected(Thrown("SENTINEL-UNEXPECTED"), CrashReporting.PromptSite);
 
         var report = Assert.Single(crashes.Waiting()).Text;
-        Assert.Contains("\"kind\":\"unexpected\",\"site\":\"LockedNotice.Show\"", report, StringComparison.Ordinal);
+        Assert.Contains("\"kind\":\"unexpected\",\"site\":\"WindowApprovalChannel.Show\"", report, StringComparison.Ordinal);
     }
 
     [Fact]

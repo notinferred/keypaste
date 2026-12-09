@@ -7,7 +7,7 @@ namespace Keypaste.Core.Ownership;
 
 /// <summary>
 /// Accepts, one at a time, connections to a pipe restricted to the current user where a connection is the
-/// request, as a second start's to the app, which may also name a file, and a bridge's to a locked app are.
+/// request, as a second start's to the app, which may also name a file, is, or carries one line of it, as a locked app's are.
 /// </summary>
 /// <remarks>
 /// The pipe is bound before the constructor returns. A connection the runtime refuses, which another user's
@@ -22,9 +22,6 @@ namespace Keypaste.Core.Ownership;
 internal sealed class KnockListener : IDisposable
 {
     private static readonly TimeSpan _stopGrace = TimeSpan.FromSeconds(2);
-
-    // ERROR_NO_DATA: the peer connected and closed before the pipe waited for it.
-    private const int _goneBeforeAccepted = unchecked((int)0x800700E8);
 
     // A second start's request is the longest a peer sends.
     private const int _requestBytesHeld = HandedFile.MaximumRequestBytes;
@@ -252,7 +249,8 @@ internal sealed class KnockListener : IDisposable
     private static NamedPipeServerStream CreateOnWindows(string endpoint, PipeOptions options) =>
         Create(endpoint, NamedPipeServerStream.MaxAllowedServerInstances, options, _requestBytesHeld);
 
-    // Whether the instance's peer is there to answer.
+    // Whether the instance's peer is there to answer. The keeper thread saw it arrive and the pipe admits only this user, so every
+    // way this wait can fail now, ERROR_NO_DATA, a broken pipe or one no longer connected, is that peer gone: what it left is told of.
     [SupportedOSPlatform("windows")]
     private static async Task<bool> ConnectedAsync(NamedPipeServerStream pipe, Action<byte[]>? goneBeforeAccepted, CancellationToken stop)
     {
@@ -261,13 +259,14 @@ internal sealed class KnockListener : IDisposable
             await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
             return true;
         }
-        catch (IOException ex) when (ex.HResult == _goneBeforeAccepted)
+        catch (IOException)
         {
             goneBeforeAccepted?.Invoke(PipeArrival.Left(pipe, _requestBytesHeld));
             return false;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
         {
+            // The runtime refused the instance itself, which serves nobody.
             return false;
         }
     }

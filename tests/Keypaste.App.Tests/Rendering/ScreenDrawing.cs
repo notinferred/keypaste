@@ -2106,12 +2106,6 @@ internal static class ScreenDrawing
         arming.Show();
         Save(arming, output, "91j-approval-arming");
         arming.Close();
-
-        var locked = new LockedNoticeWindow("acme.kdbx", () => { }, new ManualClock(AppClock.Start));
-        locked.Arm();
-        locked.Show();
-        Save(locked, output, "91i-locked-notice");
-        locked.Close();
     }
 
     /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
@@ -2352,11 +2346,17 @@ internal static class ScreenDrawing
         Save(window, output, "00-unlock-key-file");
         unlock.ClearKeyfileCommand.Press();
 
-        var declined = false;
-        unlock.ShowBrowserAsk("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", () => declined = true);
-        Save(window, output, "00-unlock-browser-request");
-        unlock.NotNowCommand.Press();
-        Assert.True(declined);
+        var clock = new ManualClock(AppClock.Start);
+        var waiting = new WaitingToUnlock(clock);
+        var vault = VaultIdentity.Of(demo.Home, demo.Path);
+        waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", vault, "a value", out _);
+        clock.Advance(TimeSpan.FromSeconds(12));
+        waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", vault, "run npm test", out _);
+        unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
+        unlock.Sleep();
+        Save(window, output, "00-unlock-waiting");
+        unlock.Wake();
+        unlock.ShowWaiting([], clock.GetUtcNow());
     }
 
     /// <summary>A vault Touch ID can open again: the password field with Touch ID at its end.</summary>

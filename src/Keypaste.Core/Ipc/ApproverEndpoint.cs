@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Ipc;
@@ -119,6 +120,38 @@ public static class ApproverEndpoint
         error = string.Empty;
         return true;
     }
+
+    /// <summary>Whether anything may listen on <paramref name="pipeName"/>, asked without connecting, so a caller finds no listener at once.</summary>
+    /// <param name="pipeName">The pipe name.</param>
+    /// <returns>
+    /// False only when nothing can be listening: on Unix no socket file is there, and on Windows no instance of the pipe exists,
+    /// as <c>WaitNamedPipe</c> says without taking one. True otherwise, a stale socket file included, which a connect then refuses.
+    /// </returns>
+    public static bool MayListen(string pipeName)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        if (OperatingSystem.IsWindows())
+        {
+            return WaitNamedPipe(@"\\.\pipe\" + pipeName, 1) || Marshal.GetLastPInvokeError() != _fileNotFound;
+        }
+
+        try
+        {
+            return File.Exists(Path.IsPathRooted(pipeName) ? pipeName : _pipePrefix + pipeName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private const int _fileNotFound = 2;
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WaitNamedPipe(string name, uint timeout);
 
     /// <summary>Why this process could not use <paramref name="pipeName"/>'s socket, or null when it can.</summary>
     /// <param name="pipeName">The pipe name.</param>

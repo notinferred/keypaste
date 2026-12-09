@@ -1,3 +1,5 @@
+using Keypaste.Core.Ownership;
+
 namespace Keypaste.Core.Browser;
 
 /// <summary>What a paired browser asked a locked keypaste to finish once it is unlocked.</summary>
@@ -17,7 +19,7 @@ public sealed record BrowserUnlockAsk(string Browser, string Pairing, string Ide
 /// <summary>Where a browser's held unlock stands, as the relay waiting on it asks.</summary>
 public enum BrowserUnlockState
 {
-    /// <summary>keypaste's unlock is in front of the person.</summary>
+    /// <summary>The request waits on the vault's unlock screen.</summary>
     Waiting = 0,
 
     /// <summary>A vault was unlocked for it, so the relay finishes its request.</summary>
@@ -27,24 +29,24 @@ public enum BrowserUnlockState
     Gone = 2,
 }
 
-/// <summary>The one unlock a browser asked for that keypaste holds, what the unlock says it is for, and its token.</summary>
+/// <summary>The one unlock a browser asked for that keypaste holds, what its row says it is for, and its token.</summary>
 /// <param name="Token">What the relay waiting on it names it by.</param>
 /// <param name="Identity">The build that asked.</param>
 /// <param name="Pairing">The pairing it named.</param>
 /// <param name="Site">The tab's site, such as <c>github.com</c>.</param>
-/// <param name="Purpose">What it would finish, in words the unlock completes: <c>fill your login</c>.</param>
+/// <param name="Purpose">What it would finish, in words a log line completes: <c>fill your login</c>.</param>
 /// <param name="Expires">When it is no longer finished.</param>
 /// <param name="Origin">The tab's origin, as <c>scheme://host:port</c>, which a line in the log names.</param>
 public sealed record BrowserUnlockHeld(string Token, BrowserIdentity Identity, string Pairing, string Site, string Purpose, DateTimeOffset Expires, string Origin)
 {
-    /// <summary>What keypaste's unlock says: <c>Chrome asks keypaste to fill your login on github.com. Unlock to finish it.</c></summary>
-    public string Said => $"{Identity.Browser} asks keypaste to {Purpose} on {Site}. Unlock to finish it; you're handed back to the page.";
+    /// <summary>What its row on the unlock screen says it asked: <c>fill github.com</c>.</summary>
+    public string Asked { get; init; } = string.Empty;
 }
 
 /// <summary>
-/// The unlock a paired browser's request puts in front of the person while every vault is locked, which finishes that request alone
-/// once a vault is unlocked for it (THREATS.md T-69): one held at a time, bound to its pairing, site and action, and let go when the
-/// person refuses or closes it, keypaste locks, or <see cref="Expiry"/> passes.
+/// The requests a paired browser makes of a locked keypaste, which wait in <see cref="WaitingToUnlock"/> beside agents' and terminals'
+/// and finish that request alone once a vault is unlocked for it (THREATS.md T-69): one held at a time, bound to its pairing, site and
+/// action, and let go when the person refuses it, keypaste locks, or <see cref="WaitingToUnlock.Expiry"/> passes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -54,8 +56,9 @@ public sealed record BrowserUnlockHeld(string Token, BrowserIdentity Identity, s
 /// <para>
 /// A refusal, and a request left to expire, holds the next back for <see cref="FirstHoldBack"/>, then twice as long each time again up
 /// to <see cref="LongestHoldBack"/>, starting again from a minute once that long passes without one, so whoever holds a pairing's key
-/// cannot keep the unlock, and the Windows Hello or Touch ID it asks, in front of the person. Each is recorded, naming the pairing and
-/// the page's origin and never its key, and <see cref="Ended"/> tells the app so it takes the request's line down.
+/// cannot keep the unlock, and the Windows Hello or Touch ID its row asks at once, in front of the person. Each is recorded by the
+/// waiting list, naming the pairing and the page's origin and never its key, and <see cref="Ended"/> tells the app so it stops
+/// handing back to the browser.
 /// </para>
 /// <para>
 /// The relay holds the request itself and finishes it after the unlock: nothing here releases or writes anything but the log line.
@@ -63,10 +66,6 @@ public sealed record BrowserUnlockHeld(string Token, BrowserIdentity Identity, s
 /// </remarks>
 public sealed class BrowserUnlocks
 {
-    /// <summary>How long a held request waits for the person's unlock.</summary>
-    /// <remarks>Long enough to find a hardware key or type a long password; short enough that a request the person walked away from is not finished later.</remarks>
-    public static readonly TimeSpan Expiry = TimeSpan.FromMinutes(2);
-
     /// <summary>How long the first refusal, or request left to expire, holds the next browser's request back.</summary>
     public static readonly TimeSpan FirstHoldBack = TimeSpan.FromMinutes(1);
 
@@ -75,29 +74,26 @@ public sealed class BrowserUnlocks
 
     private readonly BrowserPairings _pairings;
     private readonly TimeProvider _clock;
-    private readonly Func<Audit.AuditLog?>? _audit;
     private readonly Lock _gate = new();
-    private BrowserUnlockHeld? _held;
-    private ITimer? _expiry;
-    private string? _unlocked;
     private int _refusals;
     private DateTimeOffset _refusedAt;
 
     /// <summary>Holds nothing until a browser asks.</summary>
     /// <param name="pairings">This computer's pairings file.</param>
+    /// <param name="waiting">The list a held request waits in, beside agents' and terminals'.</param>
     /// <param name="clock">What time it is.</param>
-    /// <param name="audit">Opens the log a refused or expired request is recorded in, or null to record nothing.</param>
     /// <param name="everyVaultLocked">Whether every vault open in the app is locked now; null for always.</param>
-    public BrowserUnlocks(BrowserPairings pairings, TimeProvider clock, Func<Audit.AuditLog?>? audit = null, Func<bool>? everyVaultLocked = null)
+    public BrowserUnlocks(BrowserPairings pairings, WaitingToUnlock waiting, TimeProvider clock, Func<bool>? everyVaultLocked = null)
     {
         EveryVaultLocked = everyVaultLocked ?? (() => true);
         _pairings = pairings ?? throw new ArgumentNullException(nameof(pairings));
+        Waiting = waiting ?? throw new ArgumentNullException(nameof(waiting));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _audit = audit;
+        Waiting.Ended += OnEnded;
     }
 
-    /// <summary>Raised, on whichever thread changed it, once a request is held or let go.</summary>
-    public event EventHandler? Changed;
+    /// <summary>The list a held request waits in.</summary>
+    public WaitingToUnlock Waiting { get; }
 
     /// <summary>Whether every vault open in the app is locked now.</summary>
     public Func<bool> EveryVaultLocked { get; }
@@ -106,28 +102,18 @@ public sealed class BrowserUnlocks
     public event EventHandler<BrowserUnlockHeld>? Ended;
 
     /// <summary>The request held now, or null.</summary>
-    public BrowserUnlockHeld? Held
-    {
-        get
-        {
-            ExpireIfDue();
+    public BrowserUnlockHeld? Held => Waiting.Waiting.Select(request => request.ForBrowser).FirstOrDefault(held => held is not null);
 
-            lock (_gate)
-            {
-                return _held;
-            }
-        }
-    }
-
-    /// <summary>Holds a browser's request to a locked keypaste, or says why not.</summary>
+    /// <summary>Holds a browser's request to a locked keypaste on <paramref name="vault"/>'s unlock, or says why not.</summary>
     /// <param name="ask">What the browser asked.</param>
+    /// <param name="vault">The vault whose endpoint it arrived on.</param>
     /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
     /// <returns>The request held, or null.</returns>
-    public BrowserUnlockHeld? TryHold(BrowserUnlockAsk ask, out string refusal)
+    public BrowserUnlockHeld? TryHold(BrowserUnlockAsk ask, VaultIdentity vault, out string refusal)
     {
         ArgumentNullException.ThrowIfNull(ask);
+        ArgumentNullException.ThrowIfNull(vault);
 
-        ExpireIfDue();
         var now = _clock.GetUtcNow();
         refusal = string.Empty;
 
@@ -152,11 +138,9 @@ public sealed class BrowserUnlocks
             return null;
         }
 
-        BrowserUnlockHeld held;
-
         lock (_gate)
         {
-            if (_held is not null)
+            if (Held is not null)
             {
                 refusal = "keypaste is already unlocking for another request; finish or cancel it first";
                 return null;
@@ -168,100 +152,51 @@ public sealed class BrowserUnlocks
                 return null;
             }
 
-            held = new BrowserUnlockHeld(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), identity, ask.Pairing, page.Site ?? page.Host, purpose, now + Expiry, page.ToString());
-            _held = held;
-            _unlocked = null;
-            _expiry?.Dispose();
-            _expiry = _clock.CreateTimer(_ => ExpireIfDue(), null, Expiry, Timeout.InfiniteTimeSpan);
-        }
+            var site = page.Site ?? page.Host;
+            var held = new BrowserUnlockHeld(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), identity, ask.Pairing, site, purpose.Finishes, now + WaitingToUnlock.Expiry, page.ToString())
+            {
+                Asked = $"{purpose.Asks} {site}",
+            };
 
-        Changed?.Invoke(this, EventArgs.Empty);
-        return held;
+            return Waiting.TryAdd(UnlockWaitKind.Browser, ask.Pairing, vault, held.Asked, held, out refusal) is { } added ? held with { Expires = added.Expires } : null;
+        }
     }
 
     /// <summary>Where the request a token names stands.</summary>
     /// <param name="token">The held request's token.</param>
     /// <returns>Its state; <see cref="BrowserUnlockState.Gone"/> for a token that names nothing held.</returns>
-    public BrowserUnlockState StateOf(string token)
+    public BrowserUnlockState StateOf(string token) => Waiting.StateOf(token) switch
     {
-        ArgumentNullException.ThrowIfNull(token);
+        UnlockWaitState.Waiting => BrowserUnlockState.Waiting,
+        UnlockWaitState.Unlocked => BrowserUnlockState.Unlocked,
+        _ => BrowserUnlockState.Gone,
+    };
 
-        ExpireIfDue();
-
-        lock (_gate)
+    /// <summary>The person refused or closed the unlock: the held request is let go at once, recorded, and the next held back.</summary>
+    public void Refused()
+    {
+        if (Held is { } held)
         {
-            if (_unlocked is { } unlocked && FixedEquals(unlocked, token))
-            {
-                return BrowserUnlockState.Unlocked;
-            }
-
-            return _held is { } held && FixedEquals(held.Token, token) ? BrowserUnlockState.Waiting : BrowserUnlockState.Gone;
+            Waiting.Refuse(held.Token);
         }
     }
 
-    /// <summary>A vault was unlocked while a request was held: the relay waiting on it finishes it, and nothing more is held.</summary>
-    /// <remarks>A request already refused, closed or expired is not held, so an unlock done afterwards for any reason finishes nothing.</remarks>
-    public void Unlocked()
+    private void OnEnded(object? sender, UnlockWaitEnded ended)
     {
-        ExpireIfDue();
+        if (ended.Request.ForBrowser is not { } held)
+        {
+            return;
+        }
 
         lock (_gate)
         {
-            if (_held is not { } held)
+            if (ended.End == UnlockWaitEnd.Unlocked)
             {
-                return;
+                _refusals = 0;
             }
-
-            _unlocked = held.Token;
-            _held = null;
-            _refusals = 0;
-            DisarmExpiry();
-        }
-
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>The person refused or closed the unlock: the request is let go at once, recorded, and the next held back.</summary>
-    public void Refused() => LetGo(Audit.AuditMethod.Cancelled, "the person did not unlock keypaste for it", holdBack: true);
-
-    /// <summary>keypaste locked or quit: the request is let go, holding nothing back.</summary>
-    public void Locked() => LetGo(Audit.AuditMethod.VaultLocked, "keypaste locked before it was unlocked for it", holdBack: false);
-
-    private void ExpireIfDue()
-    {
-        bool due;
-
-        lock (_gate)
-        {
-            due = _held is { } held && _clock.GetUtcNow() >= held.Expires;
-        }
-
-        if (due)
-        {
-            LetGo(Audit.AuditMethod.TimedOut, "nobody unlocked keypaste for it in time", holdBack: true);
-        }
-    }
-
-    private void LetGo(Audit.AuditMethod method, string why, bool holdBack)
-    {
-        BrowserUnlockHeld? ended;
-
-        lock (_gate)
-        {
-            ended = _held;
-            var hadUnlocked = _unlocked is not null;
-            _held = null;
-            _unlocked = null;
-            DisarmExpiry();
-
-            if (ended is null && !hadUnlocked)
+            else if (ended.End is UnlockWaitEnd.Refused or UnlockWaitEnd.Expired)
             {
-                return;
-            }
-
-            if (ended is not null && holdBack)
-            {
-                var now = method == Audit.AuditMethod.TimedOut ? ended.Expires : _clock.GetUtcNow();
+                var now = ended.End == UnlockWaitEnd.Expired ? ended.Request.Expires : _clock.GetUtcNow();
 
                 if (_refusals > 0 && now - (_refusedAt + HoldBack(_refusals)) >= LongestHoldBack)
                 {
@@ -273,49 +208,22 @@ public sealed class BrowserUnlocks
             }
         }
 
-        if (ended is not null)
+        if (ended.End != UnlockWaitEnd.Unlocked)
         {
-            Record(ended, method, why);
-            Ended?.Invoke(this, ended);
+            Ended?.Invoke(this, held);
         }
-
-        Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void Record(BrowserUnlockHeld held, Audit.AuditMethod method, string why)
-    {
-        try
-        {
-            if (_audit?.Invoke() is { } log)
-            {
-                log.TryAppend(Audit.RequestRecords.BrowserItem(held.Identity, held.Pairing, Audit.BrowserAct.Unlock, null, held.Origin, Audit.AuditDecision.Denied, method, $"did not {held.Purpose}: {why}", session: null, vault: null), out _);
-            }
-        }
-        catch (ObjectDisposedException)
-        {
-            // The log closed as keypaste quit; the request is let go all the same.
-        }
-    }
-
-    private void DisarmExpiry()
-    {
-        _expiry?.Dispose();
-        _expiry = null;
     }
 
     private static TimeSpan HoldBack(int refusals) =>
         refusals > 7 ? LongestHoldBack : TimeSpan.FromTicks(Math.Min(FirstHoldBack.Ticks << (refusals - 1), LongestHoldBack.Ticks));
 
-    private static bool FixedEquals(string a, string b) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(a), Encoding.ASCII.GetBytes(b));
-
-    /// <summary>What each action the relay may hold would finish, or null for one it never holds.</summary>
-    private static string? Purpose(string action) => action switch
+    /// <summary>What each action the relay may hold would finish, and how its row says it, or null for one it never holds.</summary>
+    private static (string Finishes, string Asks)? Purpose(string action) => action switch
     {
-        "get-logins" or "get-login" => "fill your login",
-        "get-totp" => "fill your one-time code",
-        "generate-password" => "make a new password",
-        "set-login" => "save your login",
+        "get-logins" or "get-login" => ("fill your login", "fill"),
+        "get-totp" => ("fill your one-time code", "fill a code on"),
+        "generate-password" => ("make a new password", "make a password on"),
+        "set-login" => ("save your login", "save a login on"),
         _ => null,
     };
 }

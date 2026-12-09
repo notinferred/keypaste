@@ -100,6 +100,8 @@ internal static class Program
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
                         SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
+                        RaiseWithoutFocus = WindowRaising.RaiseWithoutFocus,
+                        DockIconWithoutFocus = OperatingSystem.IsMacOS() ? MacDock.ShowWithoutFocus : null,
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,

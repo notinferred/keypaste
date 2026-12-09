@@ -71,7 +71,7 @@ internal sealed partial class App : Application, IDisposable
     private int _locks;
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
-    private LockedNotice? _lockedNotice;
+    private WaitingList? _waitingList;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
@@ -79,9 +79,8 @@ internal sealed partial class App : Application, IDisposable
     private string? _unlockForBrowser;
     private bool _tourDue;
 
-    // The app's side of a browser's request held while every vault is locked, and the log its refusals are recorded in.
-    private BrowserUnlockPrompt? _browserUnlock;
-    private Core.Audit.AuditLog? _browserUnlockLog;
+    // The log a request that waited for a locked vault and was refused is recorded in.
+    private Core.Audit.AuditLog? _waitingLog;
     private bool _shuttingDown;
     private bool _quitting;
 
@@ -190,18 +189,8 @@ internal sealed partial class App : Application, IDisposable
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
 
-        // While a vault is locked, the app that holds its home tells the person once that an agent asked for it.
-        _lockedNotice = Claim is null ? null : new LockedNotice(
-            _vaults,
-            OpenWindow,
-            TimeProvider.System,
-            reason => Console.Error.WriteLine($"keypaste: an agent asking for a locked vault cannot reach this app: {reason}"),
-            Unexpected,
-            _notifications)
-        {
-            BrowserUnlocks = BrowserUnlocksFor(_vaults),
-            AskUnlock = AskUnlockForBrowser,
-        };
+        // While a vault is locked, the app that holds its home lists the requests waiting for its unlock.
+        _waitingList = Claim is null ? null : WaitingListFor(_vaults);
         _vaults.Locked += OnLocked;
 
         // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
@@ -338,8 +327,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The chord that searches keypaste from any app, as <see cref="Launch"/> composed it, or null where none is.</summary>
     internal SearchShortcut? SearchShortcut => _searchShortcut;
 
-    /// <summary>What tells the person an agent found a vault locked; none unless <see cref="Claim"/> is held, or after quitting.</summary>
-    internal LockedNotice? LockedNotice => _lockedNotice;
+    /// <summary>The requests waiting for a locked vault's unlock; none unless <see cref="Claim"/> is held, or after quitting.</summary>
+    internal WaitingList? WaitingList => _waitingList;
 
     /// <summary>The system-wide chord the search shortcut registers; this platform's when <c>Program</c> starts the app, none unless a test gives one.</summary>
     internal Func<IGlobalShortcut>? GlobalShortcutFor { get; init; }
@@ -403,6 +392,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>Sends a window behind the app in use, where the platform can; off a Mac, how the search shortcut hands back.</summary>
     internal Action<Window>? SendBehind { get; init; }
+
+    /// <summary>Raises a window in front of the others without the keyboard, where the platform can, for a request waiting on a locked vault.</summary>
+    internal Action<Window>? RaiseWithoutFocus { get; init; }
+
+    /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
+    internal Action? DockIconWithoutFocus { get; init; }
 
     /// <summary>The time the search shortcut's wait for an unlock is measured by.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -496,6 +491,7 @@ internal sealed partial class App : Application, IDisposable
     internal void OpenWindowAtPersonsAct()
     {
         OpenWindow();
+        _unlock?.Wake();
         AskQuickUnlockAtOnce();
     }
 
@@ -521,6 +517,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         OpenWindow();
+        _unlock?.Wake();
 
         if (_shell is null)
         {
@@ -606,7 +603,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         // Closing the window is the person's no to a browser's request it was asking to unlock for.
-        _browserUnlock?.WindowClosed();
+        _waitingList?.BrowserUnlocks?.Refused();
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -975,10 +972,9 @@ internal sealed partial class App : Application, IDisposable
     {
         _reopen?.Dispose();
         _reopen = null;
-        _lockedNotice?.Dispose();
-        _browserUnlock?.Dispose();
-        _browserUnlockLog?.Dispose();
-        _lockedNotice = null;
+        _waitingList?.Dispose();
+        _waitingLog?.Dispose();
+        _waitingList = null;
     }
 
     private void OnPreferencesChanged(object? sender, EventArgs e)
@@ -1395,7 +1391,9 @@ internal sealed partial class App : Application, IDisposable
             _unlock.Offer(file.Path, file.Keyfile, file.HardwareKeySlot);
         }
 
-        _lockedNotice?.Watch(_unlock);
+        _unlock.Woken += OnUnlockWoken;
+        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.BrowserUnlocks?.Refused();
+        _waitingList?.Watch(_unlock);
 
         ShowUnlockScreen();
 
@@ -1508,6 +1506,7 @@ internal sealed partial class App : Application, IDisposable
             GlobalSearch = _searchShortcut,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
+            FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
             ComputerRemoval = Removal,
@@ -1607,39 +1606,117 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// A paired browser's request to a locked keypaste, held until the unlock (THREATS.md T-69): the window forward on that vault's
-    /// unlock, saying which browser asks to finish what on which site, with Touch ID or Windows Hello asked at once where they
-    /// reopen it, and keypaste handed back to the browser once the vault opens. The master password is typed only here.
+    /// A paired browser's request to a locked keypaste, held until the unlock (THREATS.md T-69): the person's own click in their browser,
+    /// so the window comes forward on that vault's unlock awake, its row in Waiting to unlock, with Touch ID or Windows Hello asked at once
+    /// where they reopen it, and keypaste handed back to the browser once the vault opens, unless another request waits beside it. The
+    /// master password is typed only here.
     /// </summary>
     private void AskUnlockForBrowser(string vault, Core.Browser.BrowserUnlockHeld held)
     {
         OpenWindow();
 
-        if (_unlock is { } unlock && _browserUnlock is { } prompt)
+        if (_unlock is { } unlock)
         {
-            _unlockForBrowser = vault;
+            var besides = _waitingList?.Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault)) == true;
+            _unlockForBrowser = besides ? null : vault;
             unlock.TakeHanded(vault);
-            prompt.Ask(unlock, vault, held);
+            unlock.Wake();
             AskQuickUnlockAtOnce();
         }
     }
 
     /// <summary>
-    /// The one browser request held at a time, recorded in this home's audit log when it is refused or expires, and followed so a
-    /// request let go takes its line down and stops keypaste handing back to the browser.
+    /// An agent's or a terminal's request to a locked vault: keypaste's window comes forward at that vault's unlock without the keyboard,
+    /// its field, Touch ID and Windows Hello asleep until the person presses Unlock (THREATS.md T-7). A window the person is in stays as it is.
     /// </summary>
-    private Core.Browser.BrowserUnlocks BrowserUnlocksFor(OpenVaults vaults)
+    private void BringForwardForWaiting(string vault)
+    {
+        if (_window is null || _desktop is null)
+        {
+            return;
+        }
+
+        if (_window.IsActive)
+        {
+            return;
+        }
+
+        if (_shell is null && _unlock is { } unlock)
+        {
+            unlock.OfferWaiting(vault);
+            unlock.Sleep();
+        }
+        else
+        {
+            _waitingList?.SleepFormsFor(vault);
+        }
+
+        _desktop.MainWindow ??= _window;
+        DockIconWithoutFocus?.Invoke();
+
+        if (!_window.IsVisible)
+        {
+            _window.ShowActivated = false;
+            _window.Show();
+            _window.ShowActivated = true;
+        }
+
+        RaiseWithoutFocus?.Invoke(_window);
+    }
+
+    /// <summary>The person pressed Unlock on the asleep screen: keypaste comes in front, and Touch ID or Windows Hello asks at once where it reopens the vault.</summary>
+    private void OnUnlockWoken(object? sender, EventArgs e)
+    {
+        if (!ReferenceEquals(sender, _unlock))
+        {
+            return;
+        }
+
+        var forBrowser = _unlockForBrowser;
+        OpenWindow();
+        _unlockForBrowser = forBrowser;
+        AskQuickUnlockAtOnce();
+    }
+
+    /// <summary>
+    /// The list a request to a locked vault waits in, recorded in this home's audit log when it is refused or expires, with a browser's
+    /// requests held in it too, and followed so a browser's request let go stops keypaste handing back to the browser, and another
+    /// request joining keeps keypaste in front.
+    /// </summary>
+    private WaitingList WaitingListFor(OpenVaults vaults)
     {
         var auditPath = Core.Audit.KeypasteHome.AuditPath(vaults.InView.Session.Home);
-        var unlocks = new Core.Browser.BrowserUnlocks(
-            vaults.Pairings.File,
+        var waiting = new WaitingToUnlock(
             TimeProvider.System,
-            () => _browserUnlockLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null,
-            () => vaults.Unlocked.Count == 0);
+            () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null);
+        var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, TimeProvider.System, () => vaults.Unlocked.Count == 0);
+        unlocks.Ended += (_, _) => Dispatcher.UIThread.Post(() => _unlockForBrowser = null);
 
-        _browserUnlock = new BrowserUnlockPrompt(unlocks, action => Dispatcher.UIThread.Post(action));
-        _browserUnlock.LetGo += (_, _) => _unlockForBrowser = null;
-        return unlocks;
+        var list = new WaitingList(
+            vaults,
+            waiting,
+            TimeProvider.System,
+            reason => Console.Error.WriteLine($"keypaste: a request to a locked vault cannot reach this app: {reason}"))
+        {
+            BrowserUnlocks = unlocks,
+            AskUnlock = AskUnlockForBrowser,
+            BringForward = BringForwardForWaiting,
+            IsShowing = () => _window is { IsVisible: true } window && window.WindowState != WindowState.Minimized,
+        };
+        list.FormWoken += (_, form) =>
+        {
+            OpenWindow();
+            form.AskQuickUnlockAtOnce();
+        };
+        list.Joined += (_, request) =>
+        {
+            if (_unlockForBrowser is { } forBrowser && Core.Settings.ChosenVault.Same(request.Vault, forBrowser))
+            {
+                _unlockForBrowser = null;
+            }
+        };
+
+        return list;
     }
 
     /// <summary>

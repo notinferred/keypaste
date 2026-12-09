@@ -865,6 +865,7 @@
   <data name="SaveEllipsis" xml:space="preserve"><value>Save…</value></data>
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
   <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyMenu" xml:space="preserve"><value>Copy menu</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>

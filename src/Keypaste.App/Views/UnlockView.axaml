@@ -14,25 +14,6 @@
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
     </Style>
 
-    <Style Selector="Border.unlock-ground.asking">
-      <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    </Style>
-    <Style Selector="Border.unlock-card.asking">
-      <Setter Property="Width" Value="336" />
-      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusDialog}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource KpShadowPopover}" />
-      <Setter Property="ClipToBounds" Value="False" />
-    </Style>
-    <Style Selector="Border.unlock-card.asking views|UnlockForm">
-      <Setter Property="Margin" Value="24,20,24,20" />
-    </Style>
-    <Style Selector="Border.browser-ask">
-      <Setter Property="Padding" Value="16,10" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
-      <Setter Property="BorderThickness" Value="0,0,0,1" />
-    </Style>
-
     <Style Selector="Button.welcome">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -114,22 +95,12 @@
         </DockPanel>
       </Border>
 
-      <!-- A browser's request draws the form as a small card on the panel's ground, so it reads as keypaste's own prompt (THREATS.md T-69). -->
-      <Border Grid.Column="1" Classes="unlock-ground" Classes.asking="{Binding HasBrowserAsk}">
+      <Border Grid.Column="1" Classes="unlock-ground">
         <ScrollViewer Name="FormScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <Panel Margin="24,40" HorizontalAlignment="Center" VerticalAlignment="Center">
 
-            <Border Name="FormCard" Classes="unlock-card" Classes.asking="{Binding HasBrowserAsk}" IsVisible="{Binding !ShowsWelcome}">
-              <StackPanel>
-                <!-- What the browser asked: its name, the site and the action, as the request said them. -->
-                <Border Name="BrowserAskPanel" Classes="browser-ask" IsVisible="{Binding HasBrowserAsk}">
-                  <DockPanel HorizontalSpacing="8">
-                    <ctl:KpIcon DockPanel.Dock="Left" Icon="app-window" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpTextSecondary}" />
-                    <TextBlock Name="BrowserAskText" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding BrowserAsk}" Text="{Binding BrowserAsk}" />
-                  </DockPanel>
-                </Border>
-                <views:UnlockForm Name="Form" />
-              </StackPanel>
+            <Border Name="FormCard" Classes="unlock-card" IsVisible="{Binding !ShowsWelcome}">
+              <views:UnlockForm Name="Form" />
             </Border>
 
             <!-- No vault chosen: the mark and what keypaste keeps, then making or opening a vault, and KeePassXC's own vaults where it has any. -->

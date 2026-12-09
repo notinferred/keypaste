@@ -798,7 +798,7 @@ internal sealed class Relay : IAsyncDisposable
     /// Proves the pairing a page's request names, which keypaste's extension sends with a request that may unlock (THREATS.md T-69).
     /// With a vault unlocked it is checked at once. With every vault locked, the app locked on one is asked to hold this one request
     /// and put its unlock in front of the person; the relay then waits, reading nothing more from the browser, until a vault is
-    /// unlocked, the app lets the request go, or <see cref="BrowserUnlocks.Expiry"/> passes, and only then checks the pairing. An
+    /// unlocked, the app lets the request go, or <see cref="WaitingToUnlock.Expiry"/> passes, and only then checks the pairing. An
     /// app that holds no unlock for the request is knocked on as before.
     /// </summary>
     /// <returns>The pairing proven in the unlock, or null when it was not; and whether a vault was open to check it.</returns>
@@ -841,15 +841,26 @@ internal sealed class Relay : IAsyncDisposable
             }
         }
 
-        foreach (var vault in _options.Vaults())
+        await KnockAsync(_options.Vaults(), stop).ConfigureAwait(false);
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts a row on the unlock screen of the first vault's locked app that answers, naming the browser: the person's click asked to
+    /// unlock, but nothing proved its pairing, so the row wakes nothing (THREATS.md T-7, T-69), and the relay waits on none.
+    /// </summary>
+    private async Task KnockAsync(IReadOnlyList<RelayVault> vaults, CancellationToken stop)
+    {
+        foreach (var vault in vaults)
         {
-            if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
+            var (token, refusal) = await LockedAppEndpoint.WaitAsync(vault.LockedAppName, UnlockWaitKind.Agent, _options.Identity.Browser, "unlock keypaste", stop).ConfigureAwait(false);
+
+            if (token is not null || refusal.Length > 0)
             {
                 break;
             }
         }
-
-        return null;
     }
 
     /// <summary>
@@ -859,7 +870,7 @@ internal sealed class Relay : IAsyncDisposable
     /// </summary>
     private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
     {
-        var deadline = DateTimeOffset.UtcNow + BrowserUnlocks.Expiry + _unlockPoll;
+        var deadline = DateTimeOffset.UtcNow + WaitingToUnlock.Expiry + _unlockPoll;
 
         while (DateTimeOffset.UtcNow < deadline)
         {
@@ -942,13 +953,7 @@ internal sealed class Relay : IAsyncDisposable
 
         if (knock)
         {
-            foreach (var vault in vaults)
-            {
-                if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
-                {
-                    break;
-                }
-            }
+            await KnockAsync(vaults, stop).ConfigureAwait(false);
         }
 
         return null;

@@ -261,7 +261,7 @@ public sealed class SystemNotificationTests
     public async Task A_notice_removed_before_the_system_answers_is_taken_down_when_it_does()
     {
         using var system = new FakeNotifications { Answers = SystemAnswer.Held };
-        var raised = RaisedNotice.Raise(system, SystemNotice.VaultLocked, () => { });
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { });
         Assert.True(SpinWait.SpinUntil(() => system.Posts.Count > 0, TimeSpan.FromSeconds(10)), "the notice was never posted");
 
         raised.Remove();
@@ -276,7 +276,7 @@ public sealed class SystemNotificationTests
     public async Task Removing_a_notice_twice_takes_it_down_once_and_a_failing_removal_stays_quiet()
     {
         using var system = new FakeNotifications { RemovalThrows = true };
-        var raised = RaisedNotice.Raise(system, SystemNotice.VaultLocked, () => { });
+        var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { });
         Assert.True(await raised.AcceptedWithinAsync(_wait, TimeProvider.System));
 
         raised.Remove();
@@ -297,7 +297,7 @@ public sealed class SystemNotificationTests
 
         Assert.False(MacNotifications.InBundle());
         using var notifications = SystemNotifications.ForThisProcess();
-        Assert.Null(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }));
+        Assert.Null(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }));
     }
 
     /// <summary>A message the system does not answer ends the process, and posting needs a bundle and a person, so everything short of the post is run here.</summary>
@@ -318,6 +318,6 @@ public sealed class SystemNotificationTests
         Assert.Equal((nuint)2, request.Level);
         Assert.Empty(request.Unanswered);
 
-        Assert.Equal((nuint)1, MacNotifications.Composed(SystemNotice.VaultLocked, "an-id").Level);
+        Assert.Equal((nuint)1, MacNotifications.Composed(SystemNotice.BrowserTaken, "an-id").Level);
     }
 }
