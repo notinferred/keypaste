@@ -10,11 +10,11 @@ namespace Keypaste.Cli;
 /// </summary>
 internal static class OnlineTerms
 {
-    /// <summary>What a command says when the person answered no to the terms, a refusal that exits <see cref="CliApp.ExitRefused"/>.</summary>
+    /// <summary>What a command says when the person answered no to the terms, a refusal that exits <see cref="ExitCode.Refused"/>.</summary>
     internal const string Declined = "the terms of use were not agreed to, so nothing was sent";
 
     /// <summary>The exit code for a refusal <see cref="Refusal"/> gave: the person's no, or a usage error.</summary>
-    internal static int ExitOf(string refusal) => refusal == Declined ? CliApp.ExitRefused : CliApp.ExitUsageError;
+    internal static int ExitOf(string refusal) => refusal == Declined ? ExitCode.Refused : ExitCode.UsageError;
 
     /// <summary>Where the terms are published.</summary>
     internal const string Address = "https://keypaste.com/terms";

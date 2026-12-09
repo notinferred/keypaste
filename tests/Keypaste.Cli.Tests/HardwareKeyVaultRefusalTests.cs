@@ -31,7 +31,7 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
 
         var exit = _harness.Run("ls", "--vault", _harness.VaultPath);
 
-        _harness.AssertExit(CliApp.ExitAuthFailed, exit);
+        _harness.AssertExit(ExitCode.AuthFailed, exit);
         Assert.Contains("keypaste: wrong master password", _harness.Err, StringComparison.Ordinal);
         Assert.Contains(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
         Assert.Contains("opens only in the desktop app", _harness.Err, StringComparison.Ordinal);
@@ -47,7 +47,7 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
 
         var exit = _harness.Run("ls", "--vault", _harness.VaultPath);
 
-        _harness.AssertExit(CliApp.ExitAuthFailed, exit);
+        _harness.AssertExit(ExitCode.AuthFailed, exit);
         Assert.Contains("keypaste: wrong master password", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("YubiKey", _harness.Err, StringComparison.Ordinal);
     }

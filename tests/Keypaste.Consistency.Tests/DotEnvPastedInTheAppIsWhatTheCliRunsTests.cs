@@ -33,7 +33,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
     public async Task A_pasted_dotenv_is_what_keypaste_run_injects()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        Assert.True(fixture.Run("project", "set", "billing", "STRIPE_KEY=sk_test_before") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("project", "set", "billing", "STRIPE_KEY=sk_test_before") == ExitCode.Success, fixture.Cli.Err);
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
 
         var clipboard = new FakeClipboard();
@@ -53,7 +53,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
-        Assert.True(fixture.Run("run", "billing", "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("run", "billing", "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
         var injected = fixture.Cli.ProcessLauncher.Environment;
         Assert.Equal("postgres://app:p%40ss@db:5432/app?sslmode=require", injected["DATABASE_URL"]);
         Assert.Equal("sk_test_paste_7c1e", injected["STRIPE_KEY"]);
@@ -68,7 +68,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
 
         // Copy as .env gives back what keypaste project export --dotenv writes.
         var file = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, "exported.env");
-        Assert.True(fixture.Run("project", "export", "billing", file, "--dotenv", "--yes") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("project", "export", "billing", file, "--dotenv", "--yes") == ExitCode.Success, fixture.Cli.Err);
         var exported = File.ReadAllText(file);
         await project.Copy.CopyDotEnvCommand.ExecuteAsync(null);
         await countdown.SettledAsync();
@@ -85,7 +85,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
     public async Task A_lower_case_name_on_the_home_is_a_variable_to_both_front_ends_and_a_tagged_logins_is_to_neither()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        Assert.True(fixture.Run("project", "set", "billing", "api_url=https://api.example") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("project", "set", "billing", "api_url=https://api.example") == ExitCode.Success, fixture.Cli.Err);
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
         var login = new Core.EntryName("services", "Stripe");
         fixture.Unlocked.AddEntry(new Core.VaultEntry { GroupPath = "services", Title = "Stripe", Password = "stripe-login" });
@@ -107,7 +107,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
 
         Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Variables.Select(row => row.Key));
 
-        Assert.True(fixture.Run("run", "billing", "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("run", "billing", "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
         var injected = fixture.Cli.ProcessLauncher.Environment;
         Assert.Equal("https://api.example", injected["api_url"]);
         Assert.Equal("lower-paste-3a1f", injected["signing_secret"]);
@@ -116,7 +116,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         // A kp:// reference to a lower-case name resolves as the app shows it.
         var references = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, ".env.keypaste");
         File.WriteAllText(references, "SIGNING=kp://billing/dev/signing_secret\n");
-        Assert.True(fixture.Run("run", "--env-file", references, "--", "deploy") == CliApp.ExitSuccess, fixture.Cli.Err);
+        Assert.True(fixture.Run("run", "--env-file", references, "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
         Assert.Equal("lower-paste-3a1f", fixture.Cli.ProcessLauncher.Environment["SIGNING"]);
     }
 }

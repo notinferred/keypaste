@@ -100,7 +100,7 @@ internal static class ProjectListCommand
             if (catalog.Projects.FirstOrDefault(listed => string.Equals(listed.Name, project, StringComparison.Ordinal)) is not { } listing)
             {
                 context.Stderr.WriteLine($"keypaste project show: no project '{project}'");
-                return CliApp.ExitNotFound;
+                return ExitCode.NotFound;
             }
 
             // What the project's record could not match back after an edit in another app, so a reference refused by its ID is explained.
@@ -126,7 +126,7 @@ internal static class ProjectListCommand
         }
 
         Note(context, altered);
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>One project: its stages, their entries and each entry's variables, or one stage's with <c>--stage</c>.</summary>
@@ -139,7 +139,7 @@ internal static class ProjectListCommand
         if (environments.Count == 0)
         {
             context.Stderr.WriteLine($"keypaste project show: '{listing.Name}' has no '{stage}' stage");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (stagesOnly)
@@ -161,7 +161,7 @@ internal static class ProjectListCommand
                 }
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (json)
@@ -170,7 +170,7 @@ internal static class ProjectListCommand
         }
 
         Note(context, Environments(environments, context, keys));
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>The variable fields each tagged entry gives each stage of a project, by stage and entry; names only.</summary>
@@ -217,7 +217,7 @@ internal static class ProjectListCommand
             StagesAsJson(json, "environments", project.Environments, keys);
         });
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>A project's stages as one JSON array, under <c>stages</c> and again under 1.0.0's <c>environments</c>.</summary>
@@ -291,6 +291,6 @@ internal static class ProjectListCommand
     private static int Fail(CliContext context, string verb, string message)
     {
         context.Stderr.WriteLine($"keypaste project {verb}: {message}");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

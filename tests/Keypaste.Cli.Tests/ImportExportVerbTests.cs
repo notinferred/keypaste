@@ -51,7 +51,7 @@ public sealed class ImportExportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_master);
         var exit = _cli.Run("import", _export, "--vault", _cli.VaultPath, "--into", "imported", "--dry-run");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _cli.Prompt.PromptsSeen);
         Assert.Contains("  export.fake · Fake · 2 items", _cli.Err, StringComparison.Ordinal);
         Assert.Equal(
@@ -76,7 +76,7 @@ public sealed class ImportExportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_master);
         var exit = _cli.Run("import", _export, "--vault", _cli.VaultPath, "--into", "imported", "--skip-existing");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _cli.Prompt.PromptsSeen);
         Assert.Contains(
             Lines(
@@ -102,11 +102,11 @@ public sealed class ImportExportVerbTests : IDisposable
         var kdbx = Path.Combine(_cli.Directory, "foreign.kdbx");
         KeePassInterop.WriteForeignUnchecked(kdbx, Encoding.UTF8.GetBytes("foreign-password"), null, "Argon2id", "ChaCha20");
 
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("import", _export, "--vault", _cli.VaultPath, "--in-place"));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("import", _export, "--vault", _cli.VaultPath, "--in-place"));
         Assert.Contains("--in-place and --source-keyfile are for a KeePass file", _cli.Err, StringComparison.Ordinal);
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("import", _export));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("import", _export));
         Assert.Contains("an export is copied into a vault: pass --vault or set KEYPASTE_VAULT", _cli.Err, StringComparison.Ordinal);
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("import", kdbx, "--vault", _cli.VaultPath, "--skip-existing"));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("import", kdbx, "--vault", _cli.VaultPath, "--skip-existing"));
         Assert.Contains("--skip-existing is for another password manager's export", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_cli.Prompt.PromptsSeen);
     }
@@ -120,7 +120,7 @@ public sealed class ImportExportVerbTests : IDisposable
 
         var exit = _cli.Run("import", notes, "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitInternalError, exit);
+        _cli.AssertExit(ExitCode.InternalError, exit);
         Assert.Equal($"keypaste import: {notKdbx}{Environment.NewLine}", _cli.Err);
         Assert.Empty(_cli.Prompt.PromptsSeen);
     }
@@ -134,7 +134,7 @@ public sealed class ImportExportVerbTests : IDisposable
 
         var exit = _cli.Run("import", export, "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitInternalError, exit);
+        _cli.AssertExit(ExitCode.InternalError, exit);
         Assert.Equal(
             "keypaste import: bitwarden_encrypted_export.json is not a Bitwarden JSON export keypaste reads: it is password-protected. "
                 + "Export your vault from Bitwarden again with the .json file format, which is not encrypted" + Environment.NewLine,

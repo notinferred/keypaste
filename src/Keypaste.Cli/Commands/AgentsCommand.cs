@@ -137,7 +137,7 @@ internal static class AgentsCommand
         if (kind == RulesChangeKind.Remove && !rules.Agents.Any(known => string.Equals(known.Name, agent, StringComparison.Ordinal)))
         {
             context.Stderr.WriteLine($"{verb}: this computer knows no agent named {Shown(agent)}, so nothing was removed");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var shown = every ? "Every agent" : Shown(agent);
@@ -162,7 +162,7 @@ internal static class AgentsCommand
             context.Stderr.WriteLine(
                 $"{verb}: the keypaste app does not have the vault unlocked, and only the app can seal a change that lets agents run commands. "
                 + "Unlock the vault in the keypaste app, then run this again.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         if (loosens)
@@ -170,7 +170,7 @@ internal static class AgentsCommand
             context.Stderr.WriteLine(
                 $"{verb}: this would give {shown} more than it gets now, which holds only once you allow it in the keypaste app, "
                 + "and the keypaste app does not have the vault unlocked to ask you. Unlock the vault in the keypaste app, then run this again.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         // Applied here only when nothing holds the vault: the owner's sealed rules, not this unverified copy, decide otherwise.
@@ -190,19 +190,19 @@ internal static class AgentsCommand
         catch (ArgumentException refused)
         {
             context.Stderr.WriteLine($"{verb}: {refused.Message}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!file.TryWrite(changed, seal: null, out problem))
         {
             context.Stderr.WriteLine($"{verb}: nothing was changed: {problem}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         const string unsealed = "written unsealed, since the keypaste app does not have the vault open, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
         Record(context, verb, every ? Core.Ownership.SessionAuthority.EveryAgent : agent, $"{what}; {unsealed}");
         Done(context, shown, $"{what}; {unsealed}");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Asks the process holding the vault to make and seal the change; null when nothing holds it.</summary>
@@ -223,7 +223,7 @@ internal static class AgentsCommand
             if (attachment.Refusal is { } refusal)
             {
                 context.Stderr.WriteLine($"{verb}: {EntryNameSanitizer.SanitizeProse(refusal, 512).Text}");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
 
             return null;
@@ -239,17 +239,17 @@ internal static class AgentsCommand
         if (reply is null)
         {
             context.Stderr.WriteLine($"{verb}: {_noAnswer}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         if (!reply.Changed)
         {
             context.Stderr.WriteLine($"{verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 512).Text}");
-            return reply.Refusal is { } method && EditLines.IsRefusal(method) ? CliApp.ExitRefused : CliApp.ExitInternalError;
+            return reply.Refusal is { } method && EditLines.IsRefusal(method) ? ExitCode.Refused : ExitCode.InternalError;
         }
 
         Done(context, shown, $"{what}; sealed by the keypaste app");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static int List(ParseResult line, CliContext context)
@@ -284,7 +284,7 @@ internal static class AgentsCommand
             WriteTable(rules, every, context);
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Records a change to the rules, as the owner records each request it answers.</summary>
@@ -504,13 +504,13 @@ internal static class AgentsCommand
     private static int Malformed(CliContext context, string verb, string problem)
     {
         context.Stderr.WriteLine($"{verb}: {problem}; fix it or delete it, which asks about every value again");
-        return CliApp.ExitInternalError;
+        return ExitCode.InternalError;
     }
 
     private static int Usage(CliContext context, string verb, string error)
     {
         context.Stderr.WriteLine($"{verb}: {error}");
         context.Stderr.WriteLine($"see {verb} --help");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

@@ -87,9 +87,9 @@ public sealed class KeyfileOptionTests
 
         // The keyfile is missing, so every one of these refuses for that reason rather than for
         // "unknown option" — which is what a verb without the OptionSpec would say, with
-        // ExitUsageError. Asserting the refusal rather than success keeps this test independent of
+        // ExitCode.UsageError. Asserting the refusal rather than success keeps this test independent of
         // what each verb does once it is open.
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains("no key file at", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("unknown option", harness.Err, StringComparison.Ordinal);
     }
@@ -102,7 +102,7 @@ public sealed class KeyfileOptionTests
 
         var exit = harness.Run("setup", "--vault", harness.VaultPath, "--keyfile", "anything.keyx");
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("unknown option '--keyfile'", harness.Err, StringComparison.Ordinal);
     }
 
@@ -121,7 +121,7 @@ public sealed class KeyfileOptionTests
         harness.Prompt.Enqueue(_master);
         var exit = harness.Run("ls", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains("from-the-environment.keyx", harness.Err, StringComparison.Ordinal);
     }
 
@@ -137,7 +137,7 @@ public sealed class KeyfileOptionTests
         var exit = harness.Run(
             "ls", "--vault", harness.VaultPath, "--keyfile", Path.Combine(harness.Directory, "from-the-flag.keyx"));
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains("from-the-flag.keyx", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("from-the-environment.keyx", harness.Err, StringComparison.Ordinal);
     }
@@ -154,7 +154,7 @@ public sealed class KeyfileOptionTests
         harness.Environment[VaultLocation.KeyfileEnvironmentVariable] = string.Empty;
 
         harness.Prompt.Enqueue(_master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("ls", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("ls", "--vault", harness.VaultPath));
     }
 
     // ---------------------------------------------------------------------------------------
@@ -173,7 +173,7 @@ public sealed class KeyfileOptionTests
         var exit = harness.Run(
             "ls", "--vault", harness.VaultPath, "--keyfile", Path.Combine(harness.Directory, "absent.keyx"));
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains("no key file at", harness.Err, StringComparison.Ordinal);
 
         // Nothing further was asked for. Being made to type a master password and only then told
@@ -196,7 +196,7 @@ public sealed class KeyfileOptionTests
         harness.Prompt.Enqueue(_master);
         var exit = harness.Run("ls", "--vault", harness.VaultPath, "--keyfile", keyfile);
 
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         Assert.Contains("wrong master password or key file", harness.Err, StringComparison.Ordinal);
     }
 
@@ -209,7 +209,7 @@ public sealed class KeyfileOptionTests
         harness.Prompt.Enqueue("not the password");
         var exit = harness.Run("ls", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         Assert.Contains("wrong master password", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("keyfile", harness.Err, StringComparison.Ordinal);
     }

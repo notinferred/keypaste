@@ -27,7 +27,7 @@ public sealed class VerbTests
 
         var exit = harness.Run("init", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.True(File.Exists(harness.VaultPath));
         Assert.Empty(harness.Out);
 
@@ -121,7 +121,7 @@ public sealed class VerbTests
             "--url", "https://example.invalid/keypaste",
             "--notes", notes);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Empty(harness.Out);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -142,7 +142,7 @@ public sealed class VerbTests
 
         var exit = harness.Run("set", "a/b", "--group", "c", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("unknown option '--group'", harness.Err, StringComparison.Ordinal);
     }
 
@@ -162,7 +162,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master, "fresh");
         var exit = harness.Run("set", "a/b/c", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Contains("names two items", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -179,7 +179,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath, "--reveal");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Equal("solo-secret" + Environment.NewLine, harness.Out);
         Assert.Equal(0, harness.Clipboard.SetCount);
     }
@@ -197,7 +197,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Equal(1, harness.Clipboard.SetCount);
         Assert.DoesNotContain("solo-secret", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("solo-secret", harness.Err, StringComparison.Ordinal);
@@ -212,7 +212,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath, "--timeout", "0");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Null(harness.ClearStrategy.RequestedDelay);
     }
 
@@ -230,7 +230,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.True(harness.ClearStrategy.Cleared);
         Assert.Null(harness.Clipboard.Content);
     }
@@ -248,7 +248,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.NotNull(harness.ClearStrategy.RequestedDelay);
         Assert.True(zeroedWhenTheWaitBegan, "the master password was still live when the clipboard wait began");
     }
@@ -262,7 +262,7 @@ public sealed class VerbTests
         var tooLong = (GetCommand.MaximumTimeoutSeconds + 1).ToString(CultureInfo.InvariantCulture);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath, "--timeout", tooLong);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains($"at most {GetCommand.MaximumTimeoutSeconds}", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Equal(0, harness.Clipboard.SetCount);
@@ -295,7 +295,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Contains("--reveal", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("solo-secret", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("solo-secret", harness.Err, StringComparison.Ordinal);
@@ -310,7 +310,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "nope", "--vault", harness.VaultPath, "--reveal");
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Empty(harness.Out);
     }
 
@@ -329,12 +329,12 @@ public sealed class VerbTests
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(
-            CliApp.ExitInternalError,
+            ExitCode.InternalError,
             harness.Run("get", "a/b/c", "--vault", harness.VaultPath, "--reveal"));
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(
-            CliApp.ExitInternalError,
+            ExitCode.InternalError,
             harness.Run("get", "a/b/c", "--vault", harness.VaultPath));
 
         Assert.Empty(harness.Out);
@@ -355,12 +355,12 @@ public sealed class VerbTests
         PlantDatabase(harness, "db-{USERNAME}-{s:DB_SUFFIX}");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("get", "web/db", "--vault", harness.VaultPath, "--reveal"));
+        harness.AssertExit(ExitCode.Success, harness.Run("get", "web/db", "--vault", harness.VaultPath, "--reveal"));
         Assert.Equal("db-dbuser-5d1e-9f2c", harness.Out.TrimEnd(), StringComparer.Ordinal);
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             harness.Run("get", "web/db", "--field", "DATABASE_URL", "--vault", harness.VaultPath, "--timeout", "0"));
         Assert.Equal("postgres://dbuser-5d1e:db-dbuser-5d1e-9f2c@db", harness.Clipboard.Content, StringComparer.Ordinal);
     }
@@ -377,10 +377,10 @@ public sealed class VerbTests
         PlantDatabase(harness, "{USERNAME}-{S:Recovery codes}");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("get", "web/db", "--vault", harness.VaultPath, "--reveal"));
+        harness.AssertExit(ExitCode.InternalError, harness.Run("get", "web/db", "--vault", harness.VaultPath, "--reveal"));
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("get", "web/db", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.InternalError, harness.Run("get", "web/db", "--vault", harness.VaultPath));
 
         Assert.Empty(harness.Out);
         Assert.Equal(0, harness.Clipboard.SetCount);
@@ -401,7 +401,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue("not the password");
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath, "--reveal");
 
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         Assert.Empty(harness.Out);
     }
 
@@ -414,7 +414,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("ls", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
 
         var lines = harness.Out.ReplaceLineEndings("\n").TrimEnd().Split('\n');
         Assert.Equal(["compat/", "  ascii", "  nested/", "    deep"], lines);
@@ -464,7 +464,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("rm", "solo", "--vault", harness.VaultPath, "--yes");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Contains("Trash", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -491,7 +491,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master, "y");
         var exit = harness.Run("rm", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Contains(
             harness.Prompt.PromptsSeen,
             prompt => prompt.Contains("Trash", StringComparison.Ordinal));
@@ -510,7 +510,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("rm", "nope", "--vault", harness.VaultPath, "--yes");
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
     }
 
     /// <summary>
@@ -528,7 +528,7 @@ public sealed class VerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("rm", "solo", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("--yes", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -542,7 +542,7 @@ public sealed class VerbTests
 
         var exit = harness.Run("ls", "--vault", Path.Combine(harness.Directory, "nope.kdbx"));
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
     }
 
     /// <summary>
@@ -558,7 +558,7 @@ public sealed class VerbTests
         Author(harness, ".Keypaste", "planted", "planted-secret");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("ls", "--json", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("ls", "--json", "--vault", harness.VaultPath));
 
         Assert.Equal(
             """[{"type":"group","path":"Banking"},{"type":"entry","path":"Banking/Chase","group":"Banking","title":"Chase"}]""" + Environment.NewLine,

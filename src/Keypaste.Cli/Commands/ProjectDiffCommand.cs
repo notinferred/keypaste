@@ -64,7 +64,7 @@ internal static class ProjectDiffCommand
             if (matrix.Profiles.Count == 0)
             {
                 context.Stderr.WriteLine($"keypaste project diff: no project '{project}'");
-                return CliApp.ExitNotFound;
+                return ExitCode.NotFound;
             }
 
             var names = matrix.Profiles.Select(profile => profile.Name).ToList();
@@ -74,17 +74,17 @@ internal static class ProjectDiffCommand
                 if (new[] { asked.A, asked.B }.FirstOrDefault(profile => !names.Contains(profile, StringComparer.Ordinal)) is { } absent)
                 {
                     context.Stderr.WriteLine($"keypaste project diff: '{project}' has no '{absent}' stage");
-                    return CliApp.ExitNotFound;
+                    return ExitCode.NotFound;
                 }
 
                 if (line.GetValue(CliOptions.Json))
                 {
                     WriteJson(context, project, matrix, [(asked.A, asked.B)]);
-                    return CliApp.ExitSuccess;
+                    return ExitCode.Success;
                 }
 
                 Write(context, matrix, asked.A, asked.B);
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             // dev comes first when the project has it, which it need not.
@@ -93,13 +93,13 @@ internal static class ProjectDiffCommand
             if (line.GetValue(CliOptions.Json))
             {
                 WriteJson(context, project, matrix, [.. names.Skip(1).Select(other => (first, other))]);
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             if (names.Count == 1)
             {
                 context.Stdout.WriteLine($"  {Done(context)} '{Shown(project)}' has only the {first} stage");
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             foreach (var other in names.Skip(1))
@@ -109,7 +109,7 @@ internal static class ProjectDiffCommand
                 Write(context, matrix, first, other);
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 
@@ -171,6 +171,6 @@ internal static class ProjectDiffCommand
     private static int Fail(CliContext context, string message)
     {
         context.Stderr.WriteLine($"keypaste project diff: {message}");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

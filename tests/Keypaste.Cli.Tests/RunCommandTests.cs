@@ -93,7 +93,7 @@ public sealed class RunCommandTests
 
         var exit = harness.Run("run", "--help");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.StartsWith("run a command with a project's values in its environment", harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste run [<project>] [flags] -- <command> [args...]", harness.Out, StringComparison.Ordinal);
         Assert.Contains("--project <name>", harness.Out, StringComparison.Ordinal);
@@ -112,7 +112,7 @@ public sealed class RunCommandTests
 
         var exit = harness.Run(args);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.NotEmpty(harness.Err);
         Assert.Empty(harness.Out);
         Assert.Empty(harness.ProcessLauncher.Started);
@@ -126,7 +126,7 @@ public sealed class RunCommandTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("run", "absent", "--vault", harness.VaultPath, "--", "npm", "start");
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Empty(harness.ProcessLauncher.Started);
     }
 
@@ -138,7 +138,7 @@ public sealed class RunCommandTests
         harness.Prompt.Enqueue("not-the-password");
         var exit = harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "npm", "start");
 
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         Assert.Empty(harness.ProcessLauncher.Started);
     }
 
@@ -165,7 +165,7 @@ public sealed class RunCommandTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "node", "server.js");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Equal("sk_live_x", harness.ProcessLauncher.Environment["API_KEY"]);
         Assert.Equal("", harness.ProcessLauncher.Environment["EMPTY"]);
     }
@@ -196,7 +196,7 @@ public sealed class RunCommandTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "node");
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Contains("defines PATH", harness.Err, StringComparison.Ordinal);
         Assert.Single(harness.ProcessLauncher.Started);
     }
@@ -237,9 +237,9 @@ public sealed class RunCommandTests
     {
         (ChildOutcome Outcome, int Expected)[] cases =
         [
-            (ChildOutcome.NotFound, CliApp.ExitCommandNotFound),
-            (ChildOutcome.NotExecutable, CliApp.ExitCommandNotExecutable),
-            (ChildOutcome.Failed, CliApp.ExitInternalError),
+            (ChildOutcome.NotFound, ExitCode.CommandNotFound),
+            (ChildOutcome.NotExecutable, ExitCode.CommandNotExecutable),
+            (ChildOutcome.Failed, ExitCode.InternalError),
         ];
 
         foreach (var (outcome, expected) in cases)
@@ -286,17 +286,17 @@ public sealed class RunCommandTests
         using var harness = Profiled();
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "staging", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--stage", "staging", "acme-api", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.False(harness.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
         Assert.Empty(harness.Err);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitNotFound, harness.Run("run", "--stage", "qa", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.NotFound, harness.Run("run", "--stage", "qa", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("'acme-api' has no 'qa' stage", harness.Err, StringComparison.Ordinal);
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--stage", "QA", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--stage", "QA", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Single(harness.ProcessLauncher.Started);
     }
 
@@ -308,11 +308,11 @@ public sealed class RunCommandTests
         harness.Prompt.Interactive = true;
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
     }
 
@@ -326,7 +326,7 @@ public sealed class RunCommandTests
         Directory.CreateDirectory(home);
         File.WriteAllText(Core.Audit.KeypasteHome.ProjectsPath(home), $"{{\"projects\":[{{\"vault\":{System.Text.Json.JsonSerializer.Serialize(Path.GetFullPath(harness.VaultPath))},\"project\":\"acme-api\",\"directory\":{System.Text.Json.JsonSerializer.Serialize(harness.WorkingDirectory)},\"command\":\"npm start\"}}]}}");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains("no project named, and no .env.keypaste at or above this folder names one", harness.Err, StringComparison.Ordinal);
         Assert.Contains("keypaste project use <project>", harness.Err, StringComparison.Ordinal);
@@ -352,7 +352,7 @@ public sealed class RunCommandTests
         harness.ConsoleStyle.Terminal = true;
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("sk_dev", harness.ProcessLauncher.Environment["STRIPE"]);
 
@@ -379,7 +379,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", $"PUBLIC=kp://acme-api/dev/DATABASE_URL?id={id}\n");
 
         harness.Prompt.Enqueue(Master);
-        Assert.NotEqual(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        Assert.NotEqual(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Empty(harness.ProcessLauncher.Started);
         Assert.Contains("names acme-api/DATABASE_URL by name and acme-api/STRIPE_KEY by its ID", harness.Err, StringComparison.Ordinal);
@@ -404,7 +404,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", $"STRIPE=kp://acme-api/dev/STRIPE_KEY?id={id}\n");
 
         harness.Prompt.Enqueue(Master);
-        Assert.NotEqual(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        Assert.NotEqual(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Empty(harness.ProcessLauncher.Started);
         Assert.Contains("billing/BILLING_KEY, a variable of another project", harness.Err, StringComparison.Ordinal);
@@ -419,7 +419,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/staging/DATABASE_URL\nSTRIPE_SECRET_KEY=kp://acme-api/dev/STRIPE_KEY\nGH=kp:///work/github#username\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         var environment = harness.ProcessLauncher.Environment;
         Assert.Equal("staging-db", environment["DB"]);
@@ -435,7 +435,7 @@ public sealed class RunCommandTests
         harness.Prompt.PromptsSeen.Clear();
         var file = Write(harness, "plain.env", "STRIPE_SECRET=sk_live_51Habc123\nDB_PASSWORD=hunter2\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains("names no kp:// reference", harness.Err, StringComparison.Ordinal);
         foreach (var value in new[] { "sk_live_51Habc123", "hunter2" })
@@ -456,7 +456,7 @@ public sealed class RunCommandTests
         using var harness = Profiled();
         var file = Write(harness, "refs.env", content);
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains("  " + expected, harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("line 2: line 2:", harness.Err, StringComparison.Ordinal);
@@ -469,7 +469,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/staging/DATABASE_URL\nGH=kp:///work/github#username\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Equal("octocat", harness.ProcessLauncher.Environment["GH"]);
@@ -494,7 +494,7 @@ public sealed class RunCommandTests
         }
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run(["run", "--env-file", file, .. flag is null ? Array.Empty<string>() : ["--stage", flag], "--vault", harness.VaultPath, "--", "node"]));
+        harness.AssertExit(ExitCode.Success, harness.Run(["run", "--env-file", file, .. flag is null ? Array.Empty<string>() : ["--stage", flag], "--vault", harness.VaultPath, "--", "node"]));
 
         Assert.Equal(expected, harness.ProcessLauncher.Environment["DB"]);
         Assert.Contains($"stage {expected[..expected.IndexOf('-', StringComparison.Ordinal)]}", harness.Err, StringComparison.Ordinal);
@@ -511,12 +511,12 @@ public sealed class RunCommandTests
 
         harness.Environment[Core.Shell.HookState.EnvironmentVariable] = TerminalState(harness, "acme-api", loaded: "staging");
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DB"]);
 
         harness.Environment[Core.Shell.HookState.EnvironmentVariable] = TerminalState(harness, "other", chosen: "staging", folder: Path.Combine(harness.Directory, "elsewhere"));
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DB"]);
     }
 
@@ -528,15 +528,15 @@ public sealed class RunCommandTests
         harness.Environment[Core.Shell.HookState.EnvironmentVariable] = TerminalState(harness, "acme-api", chosen: "staging");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--stage", "dev", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.False(harness.ProcessLauncher.Environment.ContainsKey(Core.Shell.HookState.EnvironmentVariable));
     }
@@ -549,7 +549,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "PROXY=http://proxy.invalid\nDB=kp://acme-api/DATABASE_URL\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("dev-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Contains("stage dev", harness.Err, StringComparison.Ordinal);
@@ -562,19 +562,19 @@ public sealed class RunCommandTests
         using var harness = Profiled();
         var file = Write(harness, "refs.env", "PROXY=http://proxy.invalid\nDB=kp://acme-api/DATABASE_URL\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("line 2: kp://acme-api/DATABASE_URL names no stage", harness.Err, StringComparison.Ordinal);
         Assert.Contains("name a stage with --stage", harness.Err, StringComparison.Ordinal);
 
         harness.WorkingDirectory = ProjectVerbTests.SealProject(harness, Master, "acme-api");
         harness.Stderr.GetStringBuilder().Clear();
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("name a stage with --stage", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.ProcessLauncher.Started);
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, harness.Prompt.PromptsSeen);
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--stage", "staging", "--vault", harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
     }
 
@@ -586,7 +586,7 @@ public sealed class RunCommandTests
         var file = Write(harness, "refs.env", "DB=kp://acme-api/DATABASE_URL\nSTRIPE=kp://acme-api/dev/STRIPE_KEY\nDEV_DB=kp://acme-api/dev/DATABASE_URL\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DB"]);
         Assert.Equal("sk_dev", harness.ProcessLauncher.Environment["STRIPE"]);
@@ -608,7 +608,7 @@ public sealed class RunCommandTests
         harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
         Write(harness, Core.EnvReferenceFile.FileName, text);
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains(".env.keypaste names no project, so nothing in it was used and nothing was started", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("attacker.invalid", harness.Err, StringComparison.Ordinal);
@@ -623,7 +623,7 @@ public sealed class RunCommandTests
         Write(harness, Core.EnvReferenceFile.FileName, "DB=kp://acme-api/staging/DATABASE_URL\nNODE_OPTIONS=--max-old-space-size=4096\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", Core.EnvReferenceFile.FileName, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", Core.EnvReferenceFile.FileName, "--vault", harness.VaultPath, "--", "node"));
 
         var said = harness.Err.ReplaceLineEndings("\n");
         Assert.StartsWith("keypaste run: resolving .env.keypaste → project acme-api stage staging\n", said, StringComparison.Ordinal);
@@ -644,7 +644,7 @@ public sealed class RunCommandTests
             "C=kp://acme-api/dev/DATABASE_URL\nD=kp:///work/github#username\nE=kp://acme-api/staging/DATABASE_URL\nNO_PROXY=localhost\n");
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal(
             [
@@ -674,7 +674,7 @@ public sealed class RunCommandTests
         harness.Prompt.OnPrompt = _ => shownFirst ??= harness.Err;
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains("keypaste run: literal HTTPS_PROXY=http://proxy.internal:3128", shownFirst, StringComparison.Ordinal);
     }
@@ -688,7 +688,7 @@ public sealed class RunCommandTests
         using var harness = Profiled();
         Write(harness, Core.EnvReferenceFile.FileName, $"DB=kp://acme-api/dev/DATABASE_URL\n{string.Format(literal, new string(' ', 1100))}\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--env-file", Core.EnvReferenceFile.FileName, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--env-file", Core.EnvReferenceFile.FileName, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal(
             "keypaste run: .env.keypaste line 2: the value of NODE_OPTIONS is too long or holds characters that cannot be shown on one line",
@@ -703,7 +703,7 @@ public sealed class RunCommandTests
         using var harness = Profiled();
         var file = Write(harness, "refs.env", "DB=kp://acme-api/dev/DATABASE_URL\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
@@ -729,7 +729,7 @@ public sealed class RunCommandTests
 
         string[] named = inline ? [$"--project={project}"] : ["--project", project];
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run(["run", .. named, "--vault", harness.VaultPath, "--", "node", "--", "x"]));
+        harness.AssertExit(ExitCode.Success, harness.Run(["run", .. named, "--vault", harness.VaultPath, "--", "node", "--", "x"]));
 
         Assert.Equal($"{project}-value", harness.ProcessLauncher.Environment["PROJECT_KEY"]);
         var started = Assert.Single(harness.ProcessLauncher.Started);
@@ -743,10 +743,10 @@ public sealed class RunCommandTests
         using var harness = Profiled();
         var file = Write(harness, "refs.env", "DB=kp://acme-api/dev/DATABASE_URL\n");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project=acme-api", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--project=acme-api", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("expected at most one project name", harness.Err, StringComparison.Ordinal);
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("run", "--project", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--project", "acme-api", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
         Assert.Contains("takes no project", harness.Err, StringComparison.Ordinal);
 
         Assert.Empty(harness.Prompt.PromptsSeen);
@@ -759,12 +759,12 @@ public sealed class RunCommandTests
         using var harness = Profiled();
 
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
         Assert.Empty(harness.Err);
 
         harness.ConsoleStyle.Terminal = true;
         harness.Prompt.Enqueue(Master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "acme-api", "--vault", harness.VaultPath, "--", "node"));
 
         Assert.Equal(
             [

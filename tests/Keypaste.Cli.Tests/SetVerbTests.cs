@@ -37,7 +37,7 @@ public sealed class SetVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
 
         Assert.Equal(_value, Read("Banking", "Chase")?.Password);
         Assert.Contains("  ✓ created Banking/Chase" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
@@ -48,13 +48,13 @@ public sealed class SetVerbTests : IDisposable
     public void Set_UpdatesOnlyThePassword_KeepingHistory()
     {
         _harness.Prompt.Enqueue(_master, "old-value");
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--username", "dan", "--url", "https://chase.example", "--notes", "n"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "dan", "--url", "https://chase.example", "--notes", "n"));
         _harness.Stderr.GetStringBuilder().Clear();
 
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
 
         var entry = Read("Banking", "Chase");
         Assert.NotNull(entry);
@@ -74,7 +74,7 @@ public sealed class SetVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("api/token", "--generate", "--length", "40"));
+        _harness.AssertExit(ExitCode.Success, Set("api/token", "--generate", "--length", "40"));
 
         var password = Read("api", "token")?.Password;
         Assert.NotNull(password);
@@ -88,13 +88,13 @@ public sealed class SetVerbTests : IDisposable
     public void Set_Generate_ReplacesThePassword_KeepingTheRestAndHistory()
     {
         _harness.Prompt.Enqueue(_master, "old-value");
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--username", "dan"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--username", "dan"));
         _harness.ResetOutput();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase", "--generate"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase", "--generate"));
 
         var entry = Read("Banking", "Chase")!;
         Assert.Equal(PasswordGenerator.DefaultLength, entry.Password.Length);
@@ -112,7 +112,7 @@ public sealed class SetVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("api/phrase", "--generate", "--words", "6", "--separator", "."));
+        _harness.AssertExit(ExitCode.Success, Set("api/phrase", "--generate", "--words", "6", "--separator", "."));
 
         Assert.Equal(6, Read("api", "phrase")!.Password.Split('.').Length);
         Assert.Contains("  ✓ created api/phrase · 6-word passphrase generated", _harness.Err, StringComparison.Ordinal);
@@ -122,7 +122,7 @@ public sealed class SetVerbTests : IDisposable
     [Fact]
     public void Set_Help_SaysGeneratingChangesTheVaultOnly()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "--help"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("set", "--help"));
 
         Assert.Contains("changes the vault only; change the password at the site or provider too", _harness.Out.ReplaceLineEndings(" "), StringComparison.Ordinal);
     }
@@ -140,7 +140,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = typed;
         _harness.Prompt.Enqueue([_master, .. Enumerable.Repeat(_value, asked.Length - 1)]);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
 
         var entry = Read("Work", "github")!;
         Assert.Equal(("dan", "https://github.example", _value), (entry.Username, entry.Url, entry.Password));
@@ -158,7 +158,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Set("Work/github", "--username", "dan"));
+        _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "dan"));
 
         Assert.Contains("keypaste set: no value given", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
@@ -168,14 +168,14 @@ public sealed class SetVerbTests : IDisposable
     public void Set_Details_UpdateOnlyWhatIsNamed_KeepingThePasswordAndHistory()
     {
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "old", "--notes", "kept"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "old", "--notes", "kept"));
         _harness.ResetOutput();
 
         _harness.Prompt.PromptsSeen.Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example"));
 
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         var entry = Read("Work", "github")!;
@@ -193,11 +193,11 @@ public sealed class SetVerbTests : IDisposable
     public void Set_Details_WithGenerate_ReplaceThePasswordInTheSameEdit()
     {
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github"));
         _harness.ResetOutput();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--notes", "rotated", "--generate", "--length", "32"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--notes", "rotated", "--generate", "--length", "32"));
 
         var entry = Read("Work", "github")!;
         Assert.Equal(32, entry.Password.Length);
@@ -212,7 +212,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
 
         var entry = Read("Work", "github")!;
         Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
@@ -225,7 +225,7 @@ public sealed class SetVerbTests : IDisposable
     public void Set_Details_WithPassword_UpdateBothInOneRevision_AskingTwiceWhenTyped()
     {
         _harness.Prompt.Enqueue(_master, "old-value");
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github"));
         int revisions;
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
@@ -237,7 +237,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = true;
         _harness.Prompt.Enqueue(_master, _value, _value);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "dan", "--url", "https://github.example", "--password"));
 
         var entry = Read("Work", "github")!;
         Assert.Equal((_value, "dan", "https://github.example"), (entry.Password, entry.Username, entry.Url));
@@ -257,7 +257,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("solo", "--password"));
+        _harness.AssertExit(ExitCode.Success, Set("solo", "--password"));
 
         Assert.Equal(_value, Read(string.Empty, "solo")?.Password);
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: "], _harness.Prompt.PromptsSeen);
@@ -283,7 +283,7 @@ public sealed class SetVerbTests : IDisposable
         var before = File.ReadAllBytes(_harness.VaultPath);
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(CliApp.ExitInternalError, Set(["a/b/c", .. part]));
+        _harness.AssertExit(ExitCode.InternalError, Set(["a/b/c", .. part]));
 
         Assert.Contains("'a/b/c' names more than one item", _harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
@@ -303,7 +303,7 @@ public sealed class SetVerbTests : IDisposable
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--password")]
     public void Set_PartsThatDoNotGoTogether_AreRefused_BeforeAnything(string refusal, params string[] parts)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Set(["solo", .. parts]));
+        _harness.AssertExit(ExitCode.UsageError, Set(["solo", .. parts]));
 
         Assert.StartsWith($"keypaste set: {refusal}" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -313,24 +313,24 @@ public sealed class SetVerbTests : IDisposable
     public void Set_Attach_AddsAFile_ThenReplacesTheOneOfThatName()
     {
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github"));
         var file = Path.Combine(_harness.Directory, "notes.txt");
         File.WriteAllText(file, "first");
         _harness.ResetOutput();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--attach", file));
         Assert.StartsWith("  ✓ attached notes.txt to Work/github · ", _harness.Err, StringComparison.Ordinal);
 
         File.WriteAllText(file, "second, longer");
         _harness.ResetOutput();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file, "--name", "renamed.txt"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--attach", file, "--name", "renamed.txt"));
         Assert.StartsWith("  ✓ attached renamed.txt to Work/github · ", _harness.Err, StringComparison.Ordinal);
 
         _harness.ResetOutput();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Work/github", "--attach", file));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--attach", file));
         Assert.StartsWith("  ✓ replaced notes.txt on Work/github · ", _harness.Err, StringComparison.Ordinal);
         Assert.EndsWith(" · what it held stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
 
@@ -345,13 +345,13 @@ public sealed class SetVerbTests : IDisposable
     {
         var file = Path.Combine(_harness.Directory, "notes.txt");
 
-        _harness.AssertExit(CliApp.ExitNotFound, Set("Work/github", "--attach", file));
+        _harness.AssertExit(ExitCode.NotFound, Set("Work/github", "--attach", file));
         Assert.Contains($"keypaste set: no file at '{file}'", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
 
         File.WriteAllText(file, "content");
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitNotFound, Set("Work/github", "--attach", file));
+        _harness.AssertExit(ExitCode.NotFound, Set("Work/github", "--attach", file));
         Assert.Contains("keypaste set: no item 'Work/github'; --attach writes to an item that already exists", _harness.Err, StringComparison.Ordinal);
     }
 
@@ -361,7 +361,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master, _value);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Set("solo"));
+        _harness.AssertExit(ExitCode.Success, Set("solo"));
 
         Assert.Equal(_value, Read(string.Empty, "solo")?.Password);
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: "], _harness.Prompt.PromptsSeen);
@@ -373,14 +373,14 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = true;
         _harness.Prompt.Enqueue(_master, _value, "something else");
 
-        _harness.AssertExit(CliApp.ExitUsageError, Set("solo"));
+        _harness.AssertExit(ExitCode.UsageError, Set("solo"));
 
         Assert.Null(Read(string.Empty, "solo"));
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "], _harness.Prompt.PromptsSeen);
         Assert.Contains("did not match; nothing was saved", _harness.Err, StringComparison.Ordinal);
 
         _harness.Prompt.Enqueue(_master, _value, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("solo"));
+        _harness.AssertExit(ExitCode.Success, Set("solo"));
         Assert.Equal(_value, Read(string.Empty, "solo")?.Password);
     }
 
@@ -393,7 +393,7 @@ public sealed class SetVerbTests : IDisposable
     [InlineData("//.keypaste/x", ".keypaste/x")]
     public void Set_Reserved_IsRefused(string path, string shown)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Set(path));
+        _harness.AssertExit(ExitCode.UsageError, Set(path));
 
         Assert.Contains($"keypaste set: {shown} is keypaste's own group; it cannot be written here", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -406,11 +406,11 @@ public sealed class SetVerbTests : IDisposable
     public void Set_WithEmptySegments_UpdatesTheExistingEntry(string path)
     {
         _harness.Prompt.Enqueue(_master, "old-value");
-        _harness.AssertExit(CliApp.ExitSuccess, Set("Banking/Chase"));
+        _harness.AssertExit(ExitCode.Success, Set("Banking/Chase"));
         _harness.Stderr.GetStringBuilder().Clear();
 
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set(path));
+        _harness.AssertExit(ExitCode.Success, Set(path));
 
         Assert.Contains("  ✓ updated Banking/Chase", _harness.Err, StringComparison.Ordinal);
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
@@ -428,7 +428,7 @@ public sealed class SetVerbTests : IDisposable
         var before = File.ReadAllBytes(_harness.VaultPath);
         _harness.Prompt.Enqueue(_master, _value, _value);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Set(["Banking/Chase ", .. parts.Split(' ', StringSplitOptions.RemoveEmptyEntries)]));
+        _harness.AssertExit(ExitCode.UsageError, Set(["Banking/Chase ", .. parts.Split(' ', StringSplitOptions.RemoveEmptyEntries)]));
 
         Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
@@ -443,11 +443,11 @@ public sealed class SetVerbTests : IDisposable
         if (update)
         {
             _harness.Prompt.Enqueue(_master, "first");
-            _harness.AssertExit(CliApp.ExitSuccess, Set("secrets/target"));
+            _harness.AssertExit(ExitCode.Success, Set("secrets/target"));
         }
 
         _harness.Prompt.Enqueue(_master, _value);
-        _harness.AssertExit(CliApp.ExitSuccess, Set("secrets/target"));
+        _harness.AssertExit(ExitCode.Success, Set("secrets/target"));
 
         Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("first", _harness.Out + _harness.Err, StringComparison.Ordinal);

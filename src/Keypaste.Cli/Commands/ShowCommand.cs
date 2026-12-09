@@ -36,7 +36,7 @@ internal static class ShowCommand
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste show: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var entryPath = line.GetValue(_item)!;
@@ -48,7 +48,7 @@ internal static class ShowCommand
             if (vault.Find(entryPath) is not { } entry)
             {
                 context.Stderr.WriteLine($"keypaste show: no item '{EditLines.Shown(entryPath)}'");
-                return CliApp.ExitNotFound;
+                return ExitCode.NotFound;
             }
 
             var name = EntryName.Of(entry);
@@ -65,7 +65,7 @@ internal static class ShowCommand
                 WriteText(context, entry, tags, fields, attachments, reveal);
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 

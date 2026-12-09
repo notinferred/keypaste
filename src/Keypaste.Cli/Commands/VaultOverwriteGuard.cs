@@ -17,7 +17,7 @@ internal static class VaultOverwriteGuard
         var overwrite = VaultOverwriteRule.Check(vaultPath, targetPath);
 
         exit = overwrite == VaultOverwrite.None
-            ? CliApp.ExitSuccess
+            ? ExitCode.Success
             : Refuse(verb, vaultPath, targetPath, overwrite, written, context);
 
         return overwrite == VaultOverwrite.None;
@@ -41,6 +41,6 @@ internal static class VaultOverwriteGuard
         });
         context.Stderr.WriteLine($"Writing it would leave you with {written} and no vault.");
         context.Stderr.WriteLine("Nothing was written. --force does not lift this; name another file.");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

@@ -69,7 +69,7 @@ public sealed class RoutedShareTests : IDisposable
     private (string Link, string Id) Made()
     {
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "Work/github", "--reveal", "--no-passphrase", "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
+        _harness.AssertExit(ExitCode.Success, CliApp.Run(["share", "Work/github", "--reveal", "--no-passphrase", "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
         var link = _harness.Out.Trim();
         Assert.True(ShareLink.TryParse(link, out var id, out _));
         _harness.Stdout.GetStringBuilder().Clear();
@@ -99,7 +99,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("open", link, "--add", "--yes");
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(1, Opens(id));
         var prompt = owner.Channel.LastEdit!;
         Assert.Equal("keypaste share open --add", prompt.Command);
@@ -124,7 +124,7 @@ public sealed class RoutedShareTests : IDisposable
         var (link, _) = Made();
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Held("open", link, "--add", "--reveal", "--json", "--yes", "--title", "From Sam"));
+        _harness.AssertExit(ExitCode.Success, Held("open", link, "--add", "--reveal", "--json", "--yes", "--title", "From Sam"));
 
         using var json = JsonDocument.Parse(_harness.Out);
         Assert.Equal(_value, Assert.Single(json.RootElement.EnumerateArray()).GetProperty("value").GetString());
@@ -139,7 +139,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("open", link, "--add", "--yes");
 
-        _harness.AssertExit(CliApp.ExitRefused, exit);
+        _harness.AssertExit(ExitCode.Refused, exit);
         Assert.Null(Added("github"));
         Assert.Contains("the item was not added; open it again with --reveal", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -152,7 +152,7 @@ public sealed class RoutedShareTests : IDisposable
         _server.OpenAll(id);
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Held("open", link, "--add", "--yes"));
+        _harness.AssertExit(ExitCode.NotFound, Held("open", link, "--add", "--yes"));
 
         Assert.Equal(0, owner.Channel.EditsAsked);
     }
@@ -164,7 +164,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("open", link, "--add", "--yes");
 
-        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        _harness.AssertExit(ExitCode.InternalError, exit);
         Assert.Equal(0, Opens(id));
         Assert.Null(Added("github"));
     }
@@ -188,7 +188,7 @@ public sealed class RoutedShareTests : IDisposable
         var exit = Held("open", link, "--add", "--yes");
         await owner;
 
-        _harness.AssertExit(CliApp.ExitUsageError, exit);
+        _harness.AssertExit(ExitCode.UsageError, exit);
         Assert.Contains(OwnerEdit.OlderAppForShares, _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, Opens(id));
     }
@@ -199,7 +199,7 @@ public sealed class RoutedShareTests : IDisposable
         var (link, _) = Made();
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "open", link, "--add", "--yes", "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
+        _harness.AssertExit(ExitCode.Success, CliApp.Run(["share", "open", link, "--add", "--yes", "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
 
         Assert.Equal(_value, Added("github")!.Password);
         Assert.DoesNotContain("has this vault open", _harness.Err, StringComparison.Ordinal);
@@ -213,7 +213,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("revoke", id[..8], "--json");
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.False(_server.Shares.ContainsKey(id));
         Assert.Empty(Recorded());
         var prompt = owner.Channel.LastEdit!;
@@ -237,7 +237,7 @@ public sealed class RoutedShareTests : IDisposable
         var (_, id) = Made();
         await using var owner = Owner(ApprovalAnswer.Denied);
 
-        _harness.AssertExit(CliApp.ExitRefused, Held("revoke", id));
+        _harness.AssertExit(ExitCode.Refused, Held("revoke", id));
 
         Assert.True(_server.Shares.ContainsKey(id));
         Assert.Single(Recorded());
@@ -250,7 +250,7 @@ public sealed class RoutedShareTests : IDisposable
         Made();
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Held("revoke", "zzzzzzzz"));
+        _harness.AssertExit(ExitCode.NotFound, Held("revoke", "zzzzzzzz"));
 
         Assert.Equal(0, owner.Channel.EditsAsked);
         Assert.Contains("no share starts with 'zzzzzzzz'", _harness.Err, StringComparison.Ordinal);
@@ -267,7 +267,7 @@ public sealed class RoutedShareTests : IDisposable
         var exit = Held("revoke", id);
         await owner;
 
-        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        _harness.AssertExit(ExitCode.InternalError, exit);
         Assert.Contains("so update it; nothing was ended", _harness.Err, StringComparison.Ordinal);
         Assert.True(_server.Shares.ContainsKey(id));
         Assert.Single(Recorded());
@@ -280,7 +280,7 @@ public sealed class RoutedShareTests : IDisposable
         Made();
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Held("revoke", "--expired"));
+        _harness.AssertExit(ExitCode.Success, Held("revoke", "--expired"));
 
         Assert.Empty(Recorded());
         Assert.Contains("forgot 1 expired link", _harness.Err, StringComparison.Ordinal);
@@ -293,7 +293,7 @@ public sealed class RoutedShareTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Held("revoke", "--expired"));
+        _harness.AssertExit(ExitCode.Success, Held("revoke", "--expired"));
 
         Assert.Contains("nothing has expired", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, owner.Channel.EditsAsked);
@@ -311,7 +311,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("Work/github", "--views", "2", "--ttl", "1h");
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.True(ShareLink.TryParse(copied!, out var id, out var key));
         var line = Assert.Single(_harness.Err.Split(Environment.NewLine), each => each.StartsWith("  passphrase: ", StringComparison.Ordinal));
         var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
@@ -347,7 +347,7 @@ public sealed class RoutedShareTests : IDisposable
 
         var exit = Held("github", "--reveal", "--json", "--passphrase", "--to", "sam");
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         using var json = JsonDocument.Parse(_harness.Out);
         var root = json.RootElement;
         Assert.True(ShareLink.TryParse(root.GetProperty("link").GetString()!, out var id, out var key));
@@ -365,7 +365,7 @@ public sealed class RoutedShareTests : IDisposable
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         _harness.Clipboard.SetStatus = Keypaste.Cli.Clipboard.ClipboardStatus.NoDisplay;
 
-        _harness.AssertExit(CliApp.ExitInternalError, Held("Work/github", "--no-passphrase"));
+        _harness.AssertExit(ExitCode.InternalError, Held("Work/github", "--no-passphrase"));
 
         Assert.Contains("the link the app made was ended, so pass --reveal to get a link on stdout", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
@@ -377,7 +377,7 @@ public sealed class RoutedShareTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Held("Work/github", "--field", "url"));
+        _harness.AssertExit(ExitCode.NotFound, Held("Work/github", "--field", "url"));
 
         Assert.Contains("keypaste share: 'Work/github' has no url to share", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, owner.Channel.EditsAsked);
@@ -391,7 +391,7 @@ public sealed class RoutedShareTests : IDisposable
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         _server.Unreachable = true;
 
-        _harness.AssertExit(CliApp.ExitInternalError, Held("Work/github", "--no-passphrase"));
+        _harness.AssertExit(ExitCode.InternalError, Held("Work/github", "--no-passphrase"));
 
         var lines = owner.AuditLines().Where(each => each.Contains("keypaste share makes a share link", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, lines.Count);
@@ -457,7 +457,7 @@ public sealed class RoutedShareTests : IDisposable
         var clock = new ManualClock();
         await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce, shareTransport: _server, receiptClock: clock);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Held("Work/github", "--reveal", "--no-passphrase"));
+        _harness.AssertExit(ExitCode.Success, Held("Work/github", "--reveal", "--no-passphrase"));
         Assert.True(ShareLink.TryParse(_harness.Out.Trim(), out var id, out _));
 
         Assert.Equal(0, owner.PendingReceipts);
@@ -662,7 +662,7 @@ public sealed class RoutedShareTests : IDisposable
     /// <summary>Makes a link through the app as a terminal would, and returns its id.</summary>
     private string MadeThroughTheApp()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Held("Work/github", "--reveal", "--no-passphrase"));
+        _harness.AssertExit(ExitCode.Success, Held("Work/github", "--reveal", "--no-passphrase"));
         Assert.True(ShareLink.TryParse(_harness.Out.Trim(), out var id, out _));
         Assert.True(_server.Shares.ContainsKey(id));
         _harness.ResetOutput();
@@ -684,7 +684,7 @@ public sealed class RoutedShareTests : IDisposable
         var exit = Held("Work/github", "--no-passphrase");
         await owner;
 
-        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        _harness.AssertExit(ExitCode.InternalError, exit);
         Assert.Contains("the keypaste app said the link was made but did not hand it over", _harness.Err, StringComparison.Ordinal);
         Assert.Null(_harness.Clipboard.Content);
     }
@@ -694,7 +694,7 @@ public sealed class RoutedShareTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.Denied);
 
-        _harness.AssertExit(CliApp.ExitRefused, Held("Work/github"));
+        _harness.AssertExit(ExitCode.Refused, Held("Work/github"));
 
         Assert.Empty(_server.Shares);
         Assert.Empty(Recorded());
@@ -707,7 +707,7 @@ public sealed class RoutedShareTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Held("Work/nothing"));
+        _harness.AssertExit(ExitCode.NotFound, Held("Work/nothing"));
 
         Assert.Equal(0, owner.Channel.EditsAsked);
         Assert.Contains("keypaste share: no item 'Work/nothing'", _harness.Err, StringComparison.Ordinal);
@@ -724,7 +724,7 @@ public sealed class RoutedShareTests : IDisposable
         var exit = Held("Work/github");
         await owner;
 
-        _harness.AssertExit(CliApp.ExitInternalError, exit);
+        _harness.AssertExit(ExitCode.InternalError, exit);
         Assert.Contains("so update it; no link was made", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
     }

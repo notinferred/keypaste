@@ -70,7 +70,7 @@ public sealed class HostileNameRenderingTests : IDisposable
         _cli.SeedVault(_master, ($"personal/{Spoofed("token")}", "value"));
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("ls", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         Assert.Contains("token", _cli.Out, StringComparison.Ordinal);
@@ -82,7 +82,7 @@ public sealed class HostileNameRenderingTests : IDisposable
         _cli.SeedVault(_master, ($"personal/{Spoofed("token")}", "value"));
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls", "--flat", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("ls", "--flat", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         Assert.Contains("token", _cli.Out, StringComparison.Ordinal);
@@ -94,7 +94,7 @@ public sealed class HostileNameRenderingTests : IDisposable
         _cli.SeedVault(_master, ($"personal/{Spoofed("token")}", "value"));
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls", "token", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("ls", "token", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         Assert.Contains("token", _cli.Out, StringComparison.Ordinal);
@@ -115,7 +115,7 @@ public sealed class HostileNameRenderingTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("show", path, "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("show", path, "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         Assert.Contains("token", _cli.Out, StringComparison.Ordinal);
@@ -136,7 +136,7 @@ public sealed class HostileNameRenderingTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("project", "ls", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("project", "ls", "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
     }
@@ -157,7 +157,7 @@ public sealed class HostileNameRenderingTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("project", "show", project, "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("project", "show", project, "--vault", _cli.VaultPath));
 
         AssertRenderedSafely(_cli.Out);
         AssertRenderedSafely(_cli.Out + _cli.Err);
@@ -209,7 +209,7 @@ public sealed class HostileNameRenderingTests : IDisposable
         File.WriteAllText(cursor, """{"mcpServers": {"keypaste": {"command": "/x/\u001b[31mkeypaste\n› forged", "args": ["mcp"]}}}""");
         _cli.StdoutIsTerminal = true;
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run());
+        _cli.AssertExit(ExitCode.Success, _cli.Run());
 
         Assert.DoesNotContain(_esc, _cli.Out + _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("forged", _cli.Out, StringComparison.Ordinal);

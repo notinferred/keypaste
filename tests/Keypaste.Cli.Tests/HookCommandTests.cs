@@ -119,7 +119,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.Prompt.Interactive = stdin;
         _harness.StderrIsTerminal = stderr;
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+        _harness.AssertExit(ExitCode.UsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
 
         Assert.Empty(_owner.Loads);
         Assert.Equal(0, _owner.Attaches);
@@ -137,7 +137,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _owner.Releases(("API_TOKEN", _value));
         _harness.Environment[marker] = "1";
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+        _harness.AssertExit(ExitCode.UsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
 
         Assert.Equal(0, _owner.Attaches);
         Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
@@ -443,7 +443,7 @@ public sealed class HookCommandTests : IAsyncLifetime
     {
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), text == "big" ? "[acme id=p4qz9kab]\n" + new string('#', 40 * 1024) + "\n" : text);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export());
+        _harness.AssertExit(ExitCode.UsageError, Export());
 
         Assert.Contains(expected, _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_owner.Loads);
@@ -513,7 +513,7 @@ public sealed class HookCommandTests : IAsyncLifetime
     [Fact]
     public void Stage_without_the_hook_says_how_to_add_it()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("stage", "staging"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("stage", "staging"));
 
         Assert.Contains("keypaste hook zsh", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, _owner.Attaches);

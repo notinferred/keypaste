@@ -26,8 +26,8 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
     public async Task ProfileSetInTheAppIsWhatTheCliRuns()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "set", "billing", "DATABASE_URL=dev-db"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "set", "billing", "DATABASE_URL=prod-db", "--stage", "prod"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "set", "billing", "DATABASE_URL=dev-db"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "set", "billing", "DATABASE_URL=prod-db", "--stage", "prod"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
 
         using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
@@ -45,14 +45,14 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         Assert.Equal(["dev", "staging", "prod"], project.Columns.Select(stage => stage.Name));
         Assert.Equal("Missing in dev and prod", project.Rows.Single(row => row.Key == "STRIPE_KEY").MissingNote);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing", "--stage", "staging"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing", "--stage", "staging"));
         Assert.Equal(["staging", "env/billing/.env.staging", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "--stage", "staging", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "--stage", "staging", "billing", "--", "deploy"));
         Assert.Equal(_staging, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal("dev-db", fixture.Cli.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
     }

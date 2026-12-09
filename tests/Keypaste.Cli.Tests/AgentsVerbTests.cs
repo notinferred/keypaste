@@ -32,7 +32,7 @@ public sealed class AgentsVerbTests : IDisposable
     {
         var acme = Path.Combine(Path.GetDirectoryName(_harness.VaultPath)!, "acme.kdbx");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", acme));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", acme));
 
         Assert.True(RulesOf(acme).TryRead(out var work, out var problem), problem);
         Assert.Equal(CategoryRule.Block, work.RuleFor("claude-code", FieldCategory.Notes));
@@ -44,7 +44,7 @@ public sealed class AgentsVerbTests : IDisposable
     {
         _harness.Environment.Remove(VaultLocator.EnvironmentVariable);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("agents"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("agents"));
 
         Assert.Contains("vault", _harness.Err, StringComparison.Ordinal);
     }
@@ -52,7 +52,7 @@ public sealed class AgentsVerbTests : IDisposable
     [Fact]
     public void With_no_file_it_lists_every_category_asked_and_writes_nothing()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
 
         Assert.Contains("passwords", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("passkeys", _harness.Out, StringComparison.Ordinal);
@@ -68,14 +68,14 @@ public sealed class AgentsVerbTests : IDisposable
         await using var owner = SessionOwner.Start(_harness, records: true);
         owner.Asked.Change = ApprovalAnswer.ApprovedOnce;
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "--run", "on", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "--run", "on", "--vault", _harness.VaultPath));
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents set --run on"), (asked.Item, asked.Command));
         Assert.Equal(["run commands: Every agent's off becomes its own on, each run still asked"], asked.Changes);
         Assert.True(owner.Settings.Rules.Runs("claude-code"));
         Assert.Contains("run on; each run is still asked; sealed by the keypaste app", _harness.Err, StringComparison.Ordinal);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "--run", "off", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "--run", "off", "--vault", _harness.VaultPath));
         Assert.Single(owner.Asked.Changes);
         Assert.False(owner.Settings.Rules.Runs("claude-code"));
     }
@@ -96,7 +96,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "set", "claude-code", "notes=ask", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "set", "claude-code", "notes=ask", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents set notes=ask"), (asked.Item, asked.Command));
@@ -113,7 +113,7 @@ public sealed class AgentsVerbTests : IDisposable
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", _harness.VaultPath));
 
         Assert.Empty(owner.Asked.Changes);
         Assert.Equal(CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Notes));
@@ -128,7 +128,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite(AgentRules.Defaults.With("claude-code", FieldCategory.Notes, CategoryRule.Block), seal: null, out var problem), problem);
         var before = File.ReadAllText(Rules.Path);
 
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "notes=ask"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "notes=ask"));
 
         Assert.Contains("holds only once you allow it in the keypaste app", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(Rules.Path));
@@ -146,7 +146,7 @@ public sealed class AgentsVerbTests : IDisposable
         await using var owner = SessionOwner.Start(_harness, records: true);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "set", "--every", "--run", "on", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "set", "--every", "--run", "on", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("Every agent", "keypaste agents set --every --run on"), (asked.Item, asked.Command));
@@ -164,7 +164,7 @@ public sealed class AgentsVerbTests : IDisposable
         await using var owner = SessionOwner.Start(_harness);
         owner.Settings.Rules = AgentRules.Defaults with { EveryAgentRuns = true };
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "--every", "--run", "off", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "--every", "--run", "off", "--vault", _harness.VaultPath));
 
         Assert.Empty(owner.Asked.Changes);
         Assert.False(owner.Settings.Rules.EveryAgentRuns);
@@ -174,7 +174,7 @@ public sealed class AgentsVerbTests : IDisposable
     [Fact]
     public void Every_agents_run_is_not_turned_on_with_nothing_holding_the_vault()
     {
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "--every", "--run", "on"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "--every", "--run", "on"));
 
         Assert.Contains("only the app can seal", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(Rules.Path));
@@ -187,13 +187,13 @@ public sealed class AgentsVerbTests : IDisposable
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite((AgentRules.Defaults with { EveryAgentRuns = true }).WithRun("claude-code", run: null).WithRun("cursor", run: false), seal: null, out var problem), problem);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         var all = _harness.Out;
         _harness.ResetOutput();
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "ls", "--every"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "ls", "--every"));
         var every = _harness.Out;
         _harness.ResetOutput();
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "--every", "--json"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "--every", "--json"));
 
         Assert.True(all.IndexOf("EVERY AGENT", StringComparison.Ordinal) < all.IndexOf("AGENT  ", StringComparison.Ordinal), all);
         Assert.Matches(@"run commands\s+on", all);
@@ -209,17 +209,17 @@ public sealed class AgentsVerbTests : IDisposable
     [Fact]
     public void With_nothing_holding_the_vault_only_less_is_written_and_unsealed()
     {
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
         Assert.Contains("only the app can seal", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(Rules.Path));
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "--run", "off"));
         Assert.True(Rules.TryReadFile(out var read, out var problem), problem);
         Assert.Null(read.Seal);
         Assert.Contains("written unsealed", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("\"method\":\"rules-changed\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         Assert.Contains("is not sealed, so keypaste ignores it", _harness.Err, StringComparison.Ordinal);
     }
 
@@ -232,9 +232,9 @@ public sealed class AgentsVerbTests : IDisposable
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite(AgentRules.Defaults.With("claude-code", FieldCategory.Notes, CategoryRule.Block).Remembering(answer, confirmed: true).Remembering(pick, confirmed: true), seal: null, out var problem), problem);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         var text = _harness.Out;
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "--json"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "--json"));
 
         Assert.Contains("ITS OWN RULE", text, StringComparison.Ordinal);
         Assert.Contains($"{AgentRules.KeyOf(answer)}  always allows password of item 0123456789abcdef0123456789abcdef", text, StringComparison.Ordinal);
@@ -251,10 +251,10 @@ public sealed class AgentsVerbTests : IDisposable
         var answer = new RememberedAnswer("claude-code", "0123456789abcdef0123456789abcdef", "password", CategoryRule.Allow);
         owner.Settings.Rules = AgentRules.Defaults.Allowing(FieldCategory.Totp, confirmed: true).Remembering(answer, confirmed: true);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "set", "claude-code", "totp=block", "--vault", _harness.VaultPath));
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "totp=every", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "totp=block", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "totp=every", "--vault", _harness.VaultPath));
         Assert.Contains("only the app's agent page sets", _harness.Err, StringComparison.Ordinal);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "forget", "claude-code", AgentRules.KeyOf(answer), "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "forget", "claude-code", AgentRules.KeyOf(answer), "--vault", _harness.VaultPath));
 
         Assert.Equal(CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Totp));
         Assert.Empty(owner.Settings.Rules.Answers);
@@ -268,7 +268,7 @@ public sealed class AgentsVerbTests : IDisposable
     [InlineData("forget", "0123456789ab")]
     public void A_set_or_forget_that_cannot_be_made_from_a_terminal_writes_nothing(string verb, string value)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("agents", verb, "claude-code", value));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("agents", verb, "claude-code", value));
 
         Assert.False(File.Exists(Rules.Path));
     }
@@ -289,7 +289,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? CliApp.ExitSuccess : CliApp.ExitRefused, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents rm"), (asked.Item, asked.Command));
@@ -311,7 +311,7 @@ public sealed class AgentsVerbTests : IDisposable
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "rm", "claude-code", "--vault", _harness.VaultPath));
 
         Assert.Empty(owner.Asked.Changes);
         Assert.Empty(owner.Settings.Rules.Agents);
@@ -326,7 +326,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.True(Rules.TryWrite((AgentRules.Defaults with { EveryAgentRuns = true }).WithRun("claude-code", run: false), seal: null, out var problem), problem);
         var before = File.ReadAllText(Rules.Path);
 
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "rm", "claude-code"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "rm", "claude-code"));
 
         Assert.Contains("holds only once you allow it in the keypaste app", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(Rules.Path));
@@ -335,7 +335,7 @@ public sealed class AgentsVerbTests : IDisposable
     [Fact]
     public void Remove_refuses_an_agent_this_computer_does_not_know()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("agents", "rm", "claude-code"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("agents", "rm", "claude-code"));
         Assert.Contains("knows no agent named claude-code", _harness.Err, StringComparison.Ordinal);
     }
 
@@ -352,7 +352,7 @@ public sealed class AgentsVerbTests : IDisposable
     [InlineData("rm")]
     public void An_unusable_change_is_refused_and_writes_nothing(params string[] arguments)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(["agents", .. arguments]));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run(["agents", .. arguments]));
 
         Assert.False(File.Exists(Rules.Path));
     }
@@ -363,7 +363,7 @@ public sealed class AgentsVerbTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Rules.Path)!);
         File.WriteAllText(Rules.Path, "[[rules]]\npassword = \"sometimes\"\n");
 
-        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
 
         Assert.Contains("line 2", _harness.Err, StringComparison.Ordinal);
         Assert.Equal("[[rules]]\npassword = \"sometimes\"\n", File.ReadAllText(Rules.Path));

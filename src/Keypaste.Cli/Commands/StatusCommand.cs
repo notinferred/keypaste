@@ -55,7 +55,7 @@ internal static class StatusCommand
         Row(writer, style, "open in", [[OpenIn(owner)]]);
         Row(writer, style, "AI tools", Tools(tools));
         writer.WriteLine($"{style.Paint(writer, Tone.Accent, style.Glyph(writer, Mark.Prompt))} {NextStep(vault, owner, tools)}");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>The first of: choose a vault, see doctor for an unreadable app.toml, connect an AI tool, open the vault in the app, see doctor, or the help.</summary>

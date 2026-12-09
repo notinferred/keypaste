@@ -62,10 +62,10 @@ internal static class UpdateCommand
         if (latest is null)
         {
             context.Stderr.WriteLine("keypaste update: dl.keypaste.com did not answer; check your connection and try again");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string Installed(InstalledBy by) => by switch

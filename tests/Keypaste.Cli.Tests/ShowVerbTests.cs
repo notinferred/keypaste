@@ -63,7 +63,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void Every_value_is_masked_without_reveal()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe"));
 
         Assert.Equal(
             Text(
@@ -87,7 +87,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void Reveal_prints_each_value_and_indents_a_notes_line_under_the_first()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--reveal"));
 
         Assert.Equal(
             Text(
@@ -108,7 +108,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void An_empty_standard_field_is_left_out()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Bare"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Bare"));
 
         Assert.Equal(Text("api/Bare", "  password  ********"), _harness.Out);
     }
@@ -116,7 +116,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void Json_without_reveal_is_one_object_naming_every_field_and_carrying_no_value()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json"));
 
         using var document = JsonDocument.Parse(_harness.Out);
         var item = document.RootElement;
@@ -147,7 +147,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void Json_with_reveal_carries_each_value_as_the_vault_holds_it()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json", "--reveal"));
 
         using var document = JsonDocument.Parse(_harness.Out);
         var values = document.RootElement
@@ -175,7 +175,7 @@ public sealed class ShowVerbTests : IDisposable
             vault.Save();
         }
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json", "--reveal"));
         using (var document = JsonDocument.Parse(_harness.Out))
         {
             var url = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray(), each => each.GetProperty("name").GetString() == "DATABASE_URL");
@@ -185,7 +185,7 @@ public sealed class ShowVerbTests : IDisposable
         Assert.DoesNotContain(filled, _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--reveal"));
         Assert.Contains(Row("DATABASE_URL", stored, "protected"), _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(filled, _harness.Out, StringComparison.Ordinal);
     }
@@ -200,13 +200,13 @@ public sealed class ShowVerbTests : IDisposable
             vault.Save();
         }
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Bare", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Bare", "--reveal"));
         Assert.DoesNotContain(((char)0x202E).ToString(), _harness.Out, StringComparison.Ordinal);
         Assert.Contains("safe looking", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("Use --json --reveal to see it", _harness.Err, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Bare", "--reveal", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Bare", "--reveal", "--json"));
         using var document = JsonDocument.Parse(_harness.Out);
         var token = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray(), field => field.GetProperty("name").GetString() == "TOKEN");
         Assert.Equal(hostile, token.GetProperty("value").GetString());
@@ -219,21 +219,21 @@ public sealed class ShowVerbTests : IDisposable
         Keypaste.Core.Internal.KeePassInterop.WriteForeignUnchecked(path, System.Text.Encoding.UTF8.GetBytes(_master), null, "AES-KDF", "AES-256");
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("show", "Banking/Checking", "--vault", path));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--vault", path));
         Assert.Contains("  otp  ", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("********  protected, read-only", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("otpauth://", _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("show", "Banking/Checking", "--reveal", "--vault", path));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--reveal", "--vault", path));
         Assert.Contains("otpauth://", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_missing_item_is_not_found()
     {
-        _harness.AssertExit(CliApp.ExitNotFound, Run("show", "api/Absent"));
+        _harness.AssertExit(ExitCode.NotFound, Run("show", "api/Absent"));
 
         Assert.Contains("no item 'api/Absent'", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -242,7 +242,7 @@ public sealed class ShowVerbTests : IDisposable
     [Fact]
     public void An_item_name_is_required()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("show", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("show", "--vault", _harness.VaultPath));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
     }

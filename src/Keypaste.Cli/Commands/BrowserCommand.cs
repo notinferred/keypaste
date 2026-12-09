@@ -44,7 +44,7 @@ internal static class BrowserCommand
     {
         if (!TryHosts(context, _verb, out var hosts))
         {
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         var statuses = hosts.Read();
@@ -52,7 +52,7 @@ internal static class BrowserCommand
         if (line.GetValue(CliOptions.Json))
         {
             CliJson.WriteArray(context.Stdout, statuses, WriteJson);
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         AgentsCommand.Table(
@@ -68,7 +68,7 @@ internal static class BrowserCommand
             context.Stderr.WriteLine($"{_verb}: {Reads(status.SharesWith)} {status.Browser}'s manifest, so they turn on and off together");
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static int On(ParseResult line, CliContext context)
@@ -85,17 +85,17 @@ internal static class BrowserCommand
 
             context.Stderr.WriteLine($"{verb}: name a browser ({Names}), or --found for every browser keypaste's extension is installed in");
             context.Stderr.WriteLine($"see {verb} --help");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (named.Length > 0 || line.GetValue(_replace))
         {
             context.Stderr.WriteLine($"{verb}: --found names no browser and never replaces another program's manifest; name the browser to turn on, with --replace to replace one");
             context.Stderr.WriteLine($"see {verb} --help");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
-        return TryHosts(context, verb, out var hosts) ? Found(context, hosts, verb) : CliApp.ExitInternalError;
+        return TryHosts(context, verb, out var hosts) ? Found(context, hosts, verb) : ExitCode.InternalError;
     }
 
     private static int Found(CliContext context, BrowserHosts hosts, string verb)
@@ -103,14 +103,14 @@ internal static class BrowserCommand
         // A takeover found here is still kept as keypaste's, so the running app says it too.
         var check = hosts.SetUpFound(forgetsTaken: false);
         var places = Places(context);
-        var exit = CliApp.ExitSuccess;
+        var exit = ExitCode.Success;
 
         foreach (var change in check.SetUp)
         {
             if (change.Outcome == HostOutcome.Failed)
             {
                 context.Stderr.WriteLine($"{verb}: {change.Browser}: {DoctorCommand.Shown(change.Reason ?? "it could not be set up")}");
-                exit = CliApp.ExitInternalError;
+                exit = ExitCode.InternalError;
                 continue;
             }
 
@@ -141,10 +141,10 @@ internal static class BrowserCommand
         if (check.GaveUp is { } gaveUp)
         {
             context.Stderr.WriteLine($"{verb}: not every browser was checked: {DoctorCommand.Shown(gaveUp)}; try again");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
-        if (check.SetUp.Count == 0 && exit == CliApp.ExitSuccess)
+        if (check.SetUp.Count == 0 && exit == ExitCode.Success)
         {
             context.Stderr.WriteLine($"{verb}: no browser to set up; {_verb} lists each browser");
         }
@@ -161,15 +161,15 @@ internal static class BrowserCommand
         {
             context.Stderr.WriteLine($"{verb}: unknown browser '{DoctorCommand.Shown(unknown)}'; name {Names}");
             context.Stderr.WriteLine($"see {verb} --help");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!TryHosts(context, verb, out var hosts))
         {
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
-        var exit = CliApp.ExitSuccess;
+        var exit = ExitCode.Success;
 
         foreach (var browser in named.Select(name => Parse(name)!.Value))
         {
@@ -178,7 +178,7 @@ internal static class BrowserCommand
             if (change.Outcome == HostOutcome.Failed)
             {
                 context.Stderr.WriteLine($"{verb}: {browser}: {DoctorCommand.Shown(change.Reason ?? "it could not be changed")}");
-                exit = CliApp.ExitInternalError;
+                exit = ExitCode.InternalError;
                 continue;
             }
 
@@ -187,7 +187,7 @@ internal static class BrowserCommand
                 context.Stderr.WriteLine(
                     $"{verb}: {browser}: another program's manifest is there ({DoctorCommand.Shown(change.Replaced ?? "")}); keypaste leaves it. "
                         + $"{_verb} on {Key(browser)} --replace replaces it, and keypaste can't put it back");
-                exit = CliApp.ExitUsageError;
+                exit = ExitCode.UsageError;
                 continue;
             }
 

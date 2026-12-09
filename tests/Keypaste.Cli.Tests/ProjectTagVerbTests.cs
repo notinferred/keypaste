@@ -51,7 +51,7 @@ public sealed class ProjectTagVerbTests : IDisposable
     [Fact]
     public void Tag_names_the_environment_and_the_env_named_fields_that_join_then_writes_the_tag()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--yes"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--yes"));
 
         Assert.Equal(["env:billing:prod"], Tags(_stripe));
         Assert.Contains("tagged services/Stripe env:billing:prod", _harness.Err, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class ProjectTagVerbTests : IDisposable
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, "n");
 
-        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Refused, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
 
         var said = _harness.Err.ReplaceLineEndings("\n");
         Assert.Contains("env:billing:prod puts services/Stripe in billing/prod, a protected stage whose every release is asked live.", said, StringComparison.Ordinal);
@@ -78,7 +78,7 @@ public sealed class ProjectTagVerbTests : IDisposable
         Assert.Equal(before, Bytes());
 
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
         Assert.Equal(["env:billing:prod"], Tags(_stripe));
     }
 
@@ -87,9 +87,9 @@ public sealed class ProjectTagVerbTests : IDisposable
     {
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("project", "tag", "billing", "services/Stripe"));
+        _harness.AssertExit(ExitCode.UsageError, Run("project", "tag", "billing", "services/Stripe"));
         Assert.Contains("--yes is required when stdin is not a terminal", _harness.Err, StringComparison.Ordinal);
-        _harness.AssertExit(CliApp.ExitUsageError, Run("project", "untag", "billing", "services/Database", "--stage", "prod"));
+        _harness.AssertExit(ExitCode.UsageError, Run("project", "untag", "billing", "services/Database", "--stage", "prod"));
 
         Assert.Equal(before, Bytes());
     }
@@ -97,7 +97,7 @@ public sealed class ProjectTagVerbTests : IDisposable
     [Fact]
     public void Tag_without_an_environment_writes_the_bare_project_tag_for_dev()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
         Assert.Equal(["env:billing"], Tags(_stripe));
     }
@@ -120,7 +120,7 @@ public sealed class ProjectTagVerbTests : IDisposable
         }
 
         var before = Revisions();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "untag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "untag", "billing", "services/Stripe", "--yes"));
 
         Assert.Equal(["finance"], Tags(_stripe));
         Assert.Equal(before + 1, Revisions());
@@ -130,9 +130,9 @@ public sealed class ProjectTagVerbTests : IDisposable
     [Fact]
     public void Ls_lists_projects_stages_protection_and_exactly_the_tagged_entries()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "tag", "billing", "services/Stripe", "--yes"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "ls"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "ls"));
 
         Assert.Equal("billing\n  dev\n    services/Stripe\n  prod  protected\n    services/Database\n", Out);
         Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no project", _harness.Err, StringComparison.Ordinal);
@@ -142,7 +142,7 @@ public sealed class ProjectTagVerbTests : IDisposable
     [Fact]
     public void Ls_json_carries_each_stage_and_member()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("project", "ls", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("project", "ls", "--json"));
 
         Assert.Equal(
             """[{"project":"billing","stages":[{"name":"prod","protected":true,"members":[{"path":"services/Database","group":"services","title":"Database"}]}],"environments":[{"name":"prod","protected":true,"members":[{"path":"services/Database","group":"services","title":"Database"}]}]}]""" + "\n",
