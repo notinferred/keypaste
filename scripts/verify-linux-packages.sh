@@ -104,6 +104,11 @@ done
 grep -qxF 'Suite: stable' "$dists/Release" || die "Release does not name the suite stable"
 [ ! -e "$dists/InRelease" ] && [ ! -e "$dists/Release.gpg" ] || die "the repository archive carries a signature, which only sign-linux-repo.sh writes"
 
+for source in keypaste.sources keypaste.repo; do
+  cmp -s "$work/repository/$source" "$ROOT/packaging/linux/$source" || die "the repository archive's $source is not packaging/linux's"
+done
+grep -qx 'repo_gpgcheck=1' "$work/repository/keypaste.repo" || die "keypaste.repo does not turn on repo_gpgcheck"
+
 repodata="$work/repository/rpm/repodata"
 [ -f "$repodata/repomd.xml" ] || die "the repository archive holds no rpm/repodata/repomd.xml"
 [ ! -e "$repodata/repomd.xml.asc" ] || die "the repository archive carries a signature, which only sign-linux-repo.sh writes"

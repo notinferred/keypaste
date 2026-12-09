@@ -27,7 +27,7 @@ linux_repo_fetch() { # linux_repo_fetch <root> <definition> <version> <work>
   archive="$(linux_repo_archive "$2" "$3")"
   KEYPASTE_RELEASE_DEFINITION="$2" bash "$1/scripts/verify-provenance.sh" --component app "$3" "$4/release" >&2
   [ -f "$4/release/$archive" ] || die "the published release holds no $archive"
-  tar -xzf "$4/release/$archive" -C "$4" dists rpm
+  tar -xzf "$4/release/$archive" -C "$4" dists rpm keypaste.sources keypaste.repo
   [ ! -e "$4/dists/stable/InRelease" ] && [ ! -e "$4/dists/stable/Release.gpg" ] && [ ! -e "$4/rpm/repodata/repomd.xml.asc" ] \
     || die "$archive already carries a signature"
 }
@@ -97,8 +97,8 @@ linux_repo_require_back_to() { # linux_repo_require_back_to <origin> <definition
 # are never the old ones replayed: the same Packages, the same packages in primary.xml, a later Release date.
 linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
   local index was now
-  for index in main/binary-amd64/Packages main/binary-amd64/Packages.gz; do
-    cmp -s "$1/dists/stable/$index" "$2/dists/stable/$index" || die "the rebuilt $index is not the published one"
+  for index in dists/stable/main/binary-amd64/Packages dists/stable/main/binary-amd64/Packages.gz keypaste.sources keypaste.repo; do
+    cmp -s "$1/$index" "$2/$index" || die "the rebuilt $index is not the published one"
   done
   linux_repo_rpm_checksums "$1" > "$2/published-rpms"
   linux_repo_rpm_checksums "$2" > "$2/rebuilt-rpms"

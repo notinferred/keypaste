@@ -102,6 +102,7 @@ else
   linux_repo_check_rebuilt "$work" "$work/rebuilt"
   rm -rf "$work/dists" "$work/rpm"
   cp -R "$work/rebuilt/dists" "$work/rebuilt/rpm" "$work/"
+  cp "$work/rebuilt/keypaste.sources" "$work/rebuilt/keypaste.repo" "$work/"
 fi
 
 # 3. The key, from the vault, matching the published public key.
