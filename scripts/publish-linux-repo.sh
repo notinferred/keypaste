@@ -10,6 +10,12 @@
 #   - a signature packaging/linux/keypaste.asc does not verify, or one over other metadata than this release's: the
 #     signatures arrive as workflow inputs anyone who may dispatch it can write, so only the committed public key is trusted.
 #
+# After a withdrawal, --prepare-back-to rebuilds the last known good's metadata dated now, from its published Packages and
+# .rpm, for sign-linux-repo.sh --back-to to sign; --back-to then publishes that metadata with those signatures. Both
+# refuse unless the live repository names a later version the definition no longer advertises and the version given is
+# the last known good, and --back-to refuses metadata that names other packages than the published release's or is not
+# dated later than it, so the old signed metadata is never served again.
+#
 # It uploads what the signed files name first and the signed files last, so a reader meets old or new and rarely a mix,
 # then reads back each file as dl.keypaste.com serves it. It writes dists/stable/ (Release, InRelease, Release.gpg,
 # Packages, Packages.gz), rpm/repodata/, keypaste.asc and keypaste.gpg, and nothing else; publish-release.sh writes the
@@ -17,6 +23,8 @@
 #
 # Usage:
 #   publish-linux-repo.sh <version> <signatures-dir>   # InRelease, Release.gpg and repomd.xml.asc, from sign-linux-repo.sh
+#   publish-linux-repo.sh --prepare-back-to <version> <out-dir>                 # the metadata to sign, rebuilt
+#   publish-linux-repo.sh --back-to <version> <metadata-dir> <signatures-dir>   # that metadata, signed, made live
 #   publish-linux-repo.sh --selftest                   # a throwaway key and a fake origin; no network, no credential
 #
 # Environment:
@@ -111,6 +119,41 @@ CURL
   expect refused 'an origin that answers 500' forward 500 '' 1.0.2 same
   expect refused 'an origin that does not answer' forward fail '' 1.0.2 same
 
+  # A move back: a definition where 1.0.1 is the last known good and 1.0.2 is withdrawn, or still advertised.
+  definition() { # definition <file> <1.0.2 advertised: true|false>
+    jq -n --argjson bad "$2" '{published: [
+      {version: "1.0.0", component: "app", advertised: true}, {version: "1.0.1", component: "app", advertised: true},
+      {version: "1.0.3", component: "cli", advertised: true}, {version: "1.0.2", component: "app", advertised: $bad}]}' > "$1"
+  }
+  definition "$tmp/withdrawn.json" false
+  definition "$tmp/advertised.json" true
+  # shellcheck disable=SC2329 # expect runs it.
+  back() { PATH="$tmp/bin:$PATH" FAKE_STATUS="$1" FAKE_LIVE="$2" linux_repo_require_back_to "$ORIGIN" "$tmp/$3.json" "$4" "$tmp" "$ROOT"; }
+  expect accepted 'back to the last known good from a withdrawn version' back 200 1.0.2 withdrawn 1.0.1
+  expect refused 'back from a version still advertised' back 200 1.0.2 advertised 1.0.1
+  expect refused 'back to a version that is not the last known good' back 200 1.0.2 withdrawn 1.0.0
+  expect refused 'back to the version already live' back 200 1.0.1 withdrawn 1.0.1
+  expect refused 'back with no live repository' back 404 '' withdrawn 1.0.1
+  expect refused 'back with an origin that does not answer' back fail '' withdrawn 1.0.1
+
+  # Rebuilt metadata: the published Packages and packages, dated later.
+  rebuilt() { # rebuilt <folder> <date> <rpm-sha256> <Packages text>
+    mkdir -p "$1/dists/stable/main/binary-amd64" "$1/rpm/repodata"
+    printf '%s\n' "$4" > "$1/dists/stable/main/binary-amd64/Packages"
+    gzip -9 -n -c "$1/dists/stable/main/binary-amd64/Packages" > "$1/dists/stable/main/binary-amd64/Packages.gz"
+    printf 'Origin: keypaste\nDate: %s\n' "$2" > "$1/dists/stable/Release"
+    printf '<package><checksum type="sha256" pkgid="YES">%s</checksum></package>\n' "$3" | gzip -n > "$1/rpm/repodata/abc-primary.xml.gz"
+  }
+  rebuilt "$tmp/published" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
+  rebuilt "$tmp/later" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
+  rebuilt "$tmp/same-date" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
+  rebuilt "$tmp/other-rpm" 'Wed, 09 Dec 2026 10:00:00 UTC' bbbb 'Filename: v1.0.1/keypaste.deb'
+  rebuilt "$tmp/other-deb" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.2/keypaste.deb'
+  expect accepted 'rebuilt metadata naming the published packages, dated later' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
+  expect refused 'rebuilt metadata dated no later, the old one replayed' linux_repo_check_rebuilt "$tmp/published" "$tmp/same-date"
+  expect refused 'rebuilt metadata naming another .rpm' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-rpm"
+  expect refused 'rebuilt metadata with another Packages' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-deb"
+
   [ "$failed" -eq 0 ] || die "publish-linux-repo.sh's refusals do not hold"
   echo "publish-linux-repo.sh refuses what it should"
 }
@@ -121,12 +164,15 @@ if [ "${1:-}" = --selftest ]; then
   exit 0
 fi
 
-[ $# -eq 2 ] || die "usage: publish-linux-repo.sh <version> <signatures-dir> | --selftest"
-version="$1" signatures="$2"
-for tool in gpg gpgv aws curl jq tar gh; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this runner"; done
-for v in R2_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [ -n "${!v:-}" ] || die "$v is not set"; done
+usage() { die "usage: publish-linux-repo.sh <version> <signatures-dir> | --prepare-back-to <version> <out-dir> | --back-to <version> <metadata-dir> <signatures-dir> | --selftest"; }
+mode=forward
+case "${1:-}" in
+  --prepare-back-to) [ $# -eq 3 ] || usage; mode=prepare version="$2" out="$3" ;;
+  --back-to) [ $# -eq 4 ] || usage; mode=back version="$2" metadata="$3" signatures="$4" ;;
+  *) [ $# -eq 2 ] || usage; version="$1" signatures="$2" ;;
+esac
+for tool in gpg gpgv curl jq tar gh; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this runner"; done
 [ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY"
-for file in "${SIGNATURES[@]}"; do [ -s "$signatures/$(basename "$file")" ] || die "no $(basename "$file") in $signatures"; done
 linux_repo_require_advertised "$DEFINITION" "$version"
 
 work="$(mktemp -d)"
@@ -137,8 +183,37 @@ trap 'gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "$work" "$GNUPGHOME"' E
 # 1. The release as published, attested by release.yml for its tag: the metadata comes from there, never from the inputs.
 linux_repo_fetch "$ROOT" "$DEFINITION" "$version" "$work"
 
-# 2. Only forward, or this version again.
-linux_repo_require_forward "$ORIGIN" "$version" "$work" same
+if [ "$mode" = prepare ]; then
+  for tool in apt-ftparchive createrepo_c; do command -v "$tool" >/dev/null 2>&1 || die "no $tool; it rebuilds the metadata"; done
+  linux_repo_require_back_to "$ORIGIN" "$DEFINITION" "$version" "$work" "$ROOT"
+  rpm_name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "rpm") | .pattern' "$DEFINITION" \
+    | tr -d '\r' | sed -e "s/{version}/$version/g" -e 's/{rid}/linux-x64/g')"
+  [ -f "$work/release/$rpm_name" ] || die "the published release holds no $rpm_name"
+  mkdir -p "$out/dists/stable/main/binary-amd64" "$out/rpm" "$work/rpms"
+  cp "$work/dists/stable/main/binary-amd64/Packages" "$work/dists/stable/main/binary-amd64/Packages.gz" "$out/dists/stable/main/binary-amd64/"
+  linux_repo_write_release "$out/dists/stable"
+  cp "$work/release/$rpm_name" "$work/rpms/"
+  createrepo_c --no-database --general-compress-type gz --revision "$(date -u +%s)" --baseurl "$ORIGIN/v$version/" \
+    --outputdir "$out/rpm" "$work/rpms" >&2
+  linux_repo_check_rebuilt "$work" "$out"
+  echo "keypaste $version's metadata is rebuilt in $out, dated $(sed -n 's/^Date: //p' "$out/dists/stable/Release"), for sign-linux-repo.sh --back-to to sign"
+  exit 0
+fi
+
+for v in R2_ACCOUNT_ID AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [ -n "${!v:-}" ] || die "$v is not set"; done
+command -v aws >/dev/null 2>&1 || die "no aws on this runner"
+for file in "${SIGNATURES[@]}"; do [ -s "$signatures/$(basename "$file")" ] || die "no $(basename "$file") in $signatures"; done
+
+if [ "$mode" = back ]; then
+  # 2. Only back to the last known good, from a withdrawn version, with metadata that names exactly its packages.
+  linux_repo_require_back_to "$ORIGIN" "$DEFINITION" "$version" "$work" "$ROOT"
+  linux_repo_check_rebuilt "$work" "$metadata"
+  rm -rf "$work/dists" "$work/rpm"
+  cp -R "$metadata/dists" "$metadata/rpm" "$work/"
+else
+  # 2. Only forward, or this version again.
+  linux_repo_require_forward "$ORIGIN" "$version" "$work" same
+fi
 
 # 3. The signatures over exactly that metadata, by the committed public key.
 for file in "${SIGNATURES[@]}"; do cp "$signatures/$(basename "$file")" "$work/$file"; done

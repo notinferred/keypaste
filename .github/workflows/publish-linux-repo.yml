@@ -8,6 +8,10 @@ name: publish-linux-repo
 # it, no earlier than the live repository, and every signature verified by the committed packaging/linux/keypaste.asc
 # over exactly that metadata. Whoever may dispatch this can write the inputs, so a signature is never trusted for
 # arriving here, and this workflow can upload a signature but never make one.
+#
+# After a withdrawal, prepare_back_to rebuilds the last known good's metadata dated now and keeps it as back-to-<version>
+# for sign-linux-repo.sh --back-to to sign; that script's dispatch then names the prepare run as back_to_run, and the
+# metadata it kept is what is checked and uploaded (docs/RELEASE.md, Withdrawing a bad release).
 
 on:
   workflow_dispatch:
@@ -17,16 +21,25 @@ on:
         required: true
         type: string
       in_release:
-        description: 'dists/stable/InRelease, as sign-linux-repo.sh signed it.'
-        required: true
+        description: 'dists/stable/InRelease, as sign-linux-repo.sh signed it. Empty with prepare_back_to.'
+        required: false
         type: string
       release_gpg:
-        description: 'dists/stable/Release.gpg, as sign-linux-repo.sh signed it.'
-        required: true
+        description: 'dists/stable/Release.gpg, as sign-linux-repo.sh signed it. Empty with prepare_back_to.'
+        required: false
         type: string
       repomd_asc:
-        description: 'rpm/repodata/repomd.xml.asc, as sign-linux-repo.sh signed it.'
-        required: true
+        description: 'rpm/repodata/repomd.xml.asc, as sign-linux-repo.sh signed it. Empty with prepare_back_to.'
+        required: false
+        type: string
+      prepare_back_to:
+        description: 'Rebuild version, the last known good, dated now, for sign-linux-repo.sh --back-to to sign; uploads nothing.'
+        required: false
+        type: boolean
+        default: false
+      back_to_run:
+        description: 'The prepare_back_to run whose metadata the signatures cover, set by sign-linux-repo.sh --back-to.'
+        required: false
         type: string
 
 permissions:
@@ -37,11 +50,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  prepare-back-to:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # The definition and the public key read are main's, where advertising a version and changing the key are reviewed commits.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.prepare_back_to
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -50,6 +62,60 @@ jobs:
       - name: Check the publisher's refusals still hold
         shell: bash
         run: scripts/publish-linux-repo.sh --selftest
+
+      - name: Rebuild the last known good's metadata, dated now
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          scripts/publish-linux-repo.sh --prepare-back-to "$VERSION" "$RUNNER_TEMP/back-to"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: back-to-${{ inputs.version }}
+          path: ${{ runner.temp }}/back-to
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The definition and the public key read are main's, where advertising a version and changing the key are reviewed commits.
+    if: github.ref == 'refs/heads/main' && !inputs.prepare_back_to
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the publisher's refusals still hold
+        shell: bash
+        run: scripts/publish-linux-repo.sh --selftest
+
+      # The metadata the signatures cover comes from a prepare run on main, never from an input.
+      - name: Check the prepare run a move back names
+        if: inputs.back_to_run != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.back_to_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::back_to_run $RUN is not a run id"; exit 1; }
+          seen="$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,headBranch,conclusion --jq '"\(.workflowName) \(.headBranch) \(.conclusion)"')"
+          [ "$seen" = 'publish-linux-repo main success' ] || { echo "::error::run $RUN is $seen, not a successful publish-linux-repo run on main"; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.back_to_run != ''
+        with:
+          name: back-to-${{ inputs.version }}
+          path: ${{ runner.temp }}/back-to
+          run-id: ${{ inputs.back_to_run }}
+          github-token: ${{ github.token }}
 
       - name: Publish the signed repository
         shell: bash
@@ -62,6 +128,7 @@ jobs:
           IN_RELEASE: ${{ inputs.in_release }}
           RELEASE_GPG: ${{ inputs.release_gpg }}
           REPOMD_ASC: ${{ inputs.repomd_asc }}
+          BACK_TO_RUN: ${{ inputs.back_to_run }}
         run: |
           set -euo pipefail
           signatures="$RUNNER_TEMP/signatures"
@@ -69,4 +136,8 @@ jobs:
           printf '%s\n' "${IN_RELEASE%$'\n'}" > "$signatures/InRelease"
           printf '%s\n' "${RELEASE_GPG%$'\n'}" > "$signatures/Release.gpg"
           printf '%s\n' "${REPOMD_ASC%$'\n'}" > "$signatures/repomd.xml.asc"
-          scripts/publish-linux-repo.sh "$VERSION" "$signatures"
+          if [ -n "$BACK_TO_RUN" ]; then
+            scripts/publish-linux-repo.sh --back-to "$VERSION" "$RUNNER_TEMP/back-to" "$signatures"
+          else
+            scripts/publish-linux-repo.sh "$VERSION" "$signatures"
+          fi

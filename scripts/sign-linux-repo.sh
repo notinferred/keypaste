@@ -16,8 +16,13 @@
 # and dispatches publish-linux-repo.yml on main with them as inputs, with the person's own gh login. It holds no bucket
 # credential: the workflow checks each signature again and uploads with the release workflow's.
 #
+# After a withdrawal, with --back-to, it signs instead the last known good's metadata that publish-linux-repo.yml's
+# prepare run rebuilt dated now, once it finds that run on main, the live version withdrawn and the metadata naming
+# exactly the published release's packages, dated later; the old signed metadata is never served again.
+#
 # Usage:
 #   keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>
+#   keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh --back-to <version> <prepare-run-id>
 #
 # Environment:
 #   KEYPASTE_REPO_SIGNING_KEY     the secret key, exported by gpg and base64-encoded on one line
@@ -40,8 +45,12 @@ die() { echo "error: $*" >&2; exit 1; }
 # shellcheck source=scripts/lib/linux-repo.sh
 . "$ROOT/scripts/lib/linux-repo.sh"
 
-[ $# -eq 1 ] || die "usage: keypaste run <project> --stage <stage> -- scripts/sign-linux-repo.sh <version>"
-version="$1"
+back_run=''
+case "${1:-}" in
+  --back-to) [ $# -eq 3 ] || die "usage: ... scripts/sign-linux-repo.sh --back-to <version> <prepare-run-id>"; version="$2" back_run="$3" ;;
+  *) [ $# -eq 1 ] || die "usage: keypaste run <project> --stage <stage> -- scripts/sign-linux-repo.sh <version>"; version="$1" ;;
+esac
+[ -z "$back_run" ] || [[ "$back_run" =~ ^[0-9]+$ ]] || die "$back_run is not a workflow run id"
 for tool in gpg gpgv curl jq tar gzip gh base64; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
 [ -n "$signing_key" ] || die "KEYPASTE_REPO_SIGNING_KEY is unset; run this through keypaste run"
 [ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY"
@@ -81,8 +90,19 @@ export GNUPGHOME="$gnupg_home"
 # 1. The release as published, attested by release.yml for its tag.
 linux_repo_fetch "$ROOT" "$DEFINITION" "$version" "$work"
 
-# 2. Only forward.
-linux_repo_require_forward "$ORIGIN" "$version" "$work" later
+if [ -z "$back_run" ]; then
+  # 2. Only forward.
+  linux_repo_require_forward "$ORIGIN" "$version" "$work" later
+else
+  # 2. Only back to the last known good, from a withdrawn version, with the metadata the prepare run on main rebuilt.
+  linux_repo_require_back_to "$ORIGIN" "$DEFINITION" "$version" "$work" "$ROOT"
+  [ "$(gh run view "$back_run" --repo "$repo" --json workflowName,headBranch,conclusion --jq '"\(.workflowName) \(.headBranch) \(.conclusion)"')" = 'publish-linux-repo main success' ] \
+    || die "run $back_run is not a successful publish-linux-repo.yml run on main"
+  gh run download "$back_run" --repo "$repo" --name "back-to-$version" --dir "$work/rebuilt" || die "run $back_run holds no back-to-$version"
+  linux_repo_check_rebuilt "$work" "$work/rebuilt"
+  rm -rf "$work/dists" "$work/rpm"
+  cp -R "$work/rebuilt/dists" "$work/rebuilt/rpm" "$work/"
+fi
 
 # 3. The key, from the vault, matching the published public key.
 gpg --batch --quiet --import "$PUBLIC_KEY"
@@ -101,9 +121,10 @@ sign=(gpg --batch --yes --local-user "$want" --digest-algo SHA512)
 linux_repo_verify_signatures "$PUBLIC_KEY" "$work"
 
 # 5. Hand the signatures, and nothing else, to the workflow that uploads.
-jq -n --arg version "$version" --rawfile in_release "$work/dists/stable/InRelease" \
+jq -n --arg version "$version" --arg back_run "$back_run" --rawfile in_release "$work/dists/stable/InRelease" \
   --rawfile release_gpg "$work/dists/stable/Release.gpg" --rawfile repomd_asc "$work/rpm/repodata/repomd.xml.asc" \
-  '{version: $version, in_release: $in_release, release_gpg: $release_gpg, repomd_asc: $repomd_asc}' \
+  '{version: $version, in_release: $in_release, release_gpg: $release_gpg, repomd_asc: $repomd_asc}
+    + (if $back_run == "" then {} else {back_to_run: $back_run} end)' \
   | gh workflow run publish-linux-repo.yml --repo "$repo" --ref main --json >&2 \
   || die "publish-linux-repo.yml was not dispatched; nothing was published; run this again"
 echo "keypaste $version's repository metadata is signed by $want and handed to publish-linux-repo.yml on $repo;"

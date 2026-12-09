@@ -63,3 +63,63 @@ linux_repo_verify_signatures() { # linux_repo_verify_signatures <public-key> <wo
   sed -e 's/[[:blank:]]*$//' "$2/dists/stable/Release" | cmp -s - "$2/inrelease-text" || die "InRelease signs another Release than this release's"
   rm -f "$keyring" "$2/inrelease-text"
 }
+
+# apt's Release over dists/stable's indexes, with the fields keypaste's repository has always carried, dated now.
+linux_repo_write_release() { # linux_repo_write_release <dists/stable folder>
+  apt-ftparchive \
+    -o APT::FTPArchive::Release::Origin=keypaste -o APT::FTPArchive::Release::Label=keypaste \
+    -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
+    -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
+    release "$1" > "$1.Release"
+  mv "$1.Release" "$1/Release"
+}
+
+# The release a withdrawal moves the repository back to: the live repository names a later version that the definition
+# no longer advertises, and <version> is the last known good, the highest version advertised for the app.
+linux_repo_require_back_to() { # linux_repo_require_back_to <origin> <definition> <version> <work> <root>
+  local status live good
+  status="$(curl -sS -H 'Cache-Control: no-cache' -o "$4/live-Packages" -w '%{http_code}' "$1/dists/stable/main/binary-amd64/Packages")" \
+    || die "$1 did not answer for the live Packages; refusing without a verified answer"
+  [ "$status" = 200 ] || die "$1 answered $status for the live Packages; there is no live repository to move back"
+  live="$(sed -n 's|^Filename: v\([0-9.]*\)/.*|\1|p' "$4/live-Packages" | head -n 1)"
+  [ -n "$live" ] || die "the live Packages names no version; refusing without a verified answer"
+  [ "$live" != "$3" ] && [ "$(printf '%s\n%s\n' "$live" "$3" | sort -V | tail -n 1)" = "$live" ] \
+    || die "the live repository carries $live, not a version later than $3, so there is nothing to move back from"
+  # shellcheck disable=SC2016 # jq expands these variables, not bash.
+  [ "$(jq -r --arg v "$live" '[.published[] | select(.version == $v and .component == "app" and .advertised == true)] | length' "$2" | tr -d '\r')" = 0 ] \
+    || die "$2 still advertises $live; withdraw it there first"
+  good="$(jq '{published: [.published[] | select(.component == "app")]}' "$2" | jq -f "$5/scripts/lib/advertised-release.jq" | jq -r '.version // empty' | tr -d '\r')"
+  [ "$good" = "$3" ] || die "$3 is not the last known good; the definition's is ${good:-none}"
+  echo "the live repository carries $live, withdrawn; moving it back to $3" >&2
+}
+
+# Metadata rebuilt for a move back names exactly what <published> named, and is dated later, so its new signatures
+# are never the old ones replayed: the same Packages, the same packages in primary.xml, a later Release date.
+linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
+  local index was now
+  for index in main/binary-amd64/Packages main/binary-amd64/Packages.gz; do
+    cmp -s "$1/dists/stable/$index" "$2/dists/stable/$index" || die "the rebuilt $index is not the published one"
+  done
+  linux_repo_rpm_checksums "$1" > "$2/published-rpms"
+  linux_repo_rpm_checksums "$2" > "$2/rebuilt-rpms"
+  if [ ! -s "$2/published-rpms" ] || ! cmp -s "$2/published-rpms" "$2/rebuilt-rpms"; then
+    die "the rebuilt primary.xml names other packages than the published one"
+  fi
+  rm -f "$2/published-rpms" "$2/rebuilt-rpms"
+  was="$(linux_repo_release_date "$1")" now="$(linux_repo_release_date "$2")"
+  if [ -z "$was" ] || [ -z "$now" ] || [ "$now" -le "$was" ]; then die "the rebuilt Release is not dated later than the published one"; fi
+}
+
+linux_repo_rpm_checksums() { # the package SHA-256s a repodata's primary.xml names, sorted
+  local primary
+  primary="$(find "$1/rpm/repodata" -name '*primary.xml.gz' | head -n 1)"
+  [ -n "$primary" ] || die "$1 holds no primary.xml.gz"
+  gzip -dc "$primary" | sed -n 's|.*<checksum type="sha256" pkgid="YES">\([0-9a-f]*\)</checksum>.*|\1|p' | sort
+}
+
+linux_repo_release_date() { # a Release's Date, in seconds since 1970
+  local date
+  date="$(sed -n 's/^Date: //p' "$1/dists/stable/Release" | head -n 1)"
+  [ -n "$date" ] || return 0
+  date -u -d "$date" +%s 2>/dev/null || date -u -j -f '%a, %d %b %Y %H:%M:%S %Z' "$date" +%s
+}
