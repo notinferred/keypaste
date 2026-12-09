@@ -9,6 +9,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Improved
 
 - **Waiting to unlock:** When an agent, `keypaste run` or your browser asks for a locked vault, the request waits up to 45 seconds on its unlock screen, which comes forward without taking the keyboard. Press Unlock and it goes on; if nobody unlocks, it is refused and told to ask again. The shell hook adds its row without holding your prompt.
+- **Starting keypaste when it's closed:** When an agent, `keypaste run` in a terminal or your browser's unlock asks for a vault and keypaste isn't running, keypaste opens at its unlock screen without taking the keyboard, and the request waits there. Only the app installed with that `keypaste` opens. A `keypaste` installed on its own starts nothing.
 - **Several prompts:** Each says which it is, such as "1 of 3". The next opens where you left the last.
 - **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
 - **Installing on a Mac:** The disk image opens with keypaste beside Applications, an arrow between them and the line "Drag keypaste to Applications to install".
@@ -16,7 +17,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ### Changed
 
-- **`keypaste run` with keypaste locked:** It now waits for you to unlock the vault in keypaste, instead of asking for the master password in the terminal. `--no-session` and piped input still ask in the terminal.
+- **`keypaste run` with keypaste locked or closed:** It now waits for you to unlock the vault in keypaste, instead of asking for the master password in the terminal. With keypaste closed, it opens keypaste first. If keypaste doesn't open, the run is refused; `--no-session` asks in the terminal. `--no-session`, piped input and a `keypaste` installed on its own still ask in the terminal.
 - **Unlocking for a browser:** The browser's request is now a row in Waiting to unlock, and expires after 45 seconds instead of two minutes. To refuse it, cancel Touch ID or Windows Hello, or close the window.
 
 ### Removed

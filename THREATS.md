@@ -679,9 +679,13 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for all of a project stage's values while the app has the vault open.
 
-**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. Unreleased: while the app has the vault locked, `keypaste run` in a terminal waits up to 45 seconds as a row naming the command, with or without `--session`. It never asks for the master password in the terminal then. Once the vault is unlocked it asks the app as above. Otherwise it is refused, recorded by the app, and told to run again once the vault is unlocked. The shell hook only puts a row up, so the prompt never waits; the first prompt after the unlock loads the stage. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
+**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. Unreleased: while the app has the vault locked, `keypaste run` in a terminal waits up to 45 seconds as a row naming the command, with or without `--session`. It never asks for the master password in the terminal then. Once the vault is unlocked it asks the app as above. Otherwise it is refused, recorded by the app, and told to run again once the vault is unlocked. With keypaste closed, a run in a terminal first starts the app installed beside it, then waits the same way (T-81). A start that fails, or an app that never opens at the vault's unlock within 45 seconds, refuses the run and names `--no-session`. The shell hook only puts a row up, so the prompt never waits; the first prompt after the unlock loads the stage. With keypaste closed, the hook starts the app once on entering the folder and returns at once. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
-**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` opens the vault itself with the master password, unaudited, in three cases: no keypaste app has the vault open, its standard input is piped, or it has `--no-session`. Piped, it reads the password from that input, so the line is never left for the child.
+**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` opens the vault itself with the master password, unaudited, in these cases:
+
+- No keypaste app has the vault open, and none is started for it. Nothing is started for a command installed alone, without a terminal, on Linux with no display, or on a Mac with `KEYPASTE_HOME` set.
+- Its standard input is piped. It then reads the password from that input, so the line is never left for the child.
+- It has `--no-session`.
 
 **Status.** 1.0.0; `v0.3.0` has only the standalone `keypaste run`.
 
@@ -821,11 +825,11 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** Values, names or the audit log leave the machine through keypaste, its dependencies or a crash report (security laws 3 and 5).
 
-**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. The build keeps keypaste's code off the network outside share links, the keypaste account that makes them, crash reports, the desktop app's update checks and `keypaste update`, and packages are pinned by content hash. The update check stays on by default, and Settings turns it off (founder, 2026-12-06): the desktop app asks dl.keypaste.com for the latest version 10 seconds after it opens and once a day, sending only the running version, until Settings › General › Check for updates automatically is turned off (T-67), and, unreleased, downloads a release a check finds; the bridge never checks, and the CLI asks only when the person runs `keypaste update` (founder, 2026-12-08). Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent. Unreleased: a vault or key file path that is a web address or a `data:` URI is refused before KeePassLib, which would read and write it over the network, sees it. [What keypaste sends](docs/network.md) lists every request, what starts it, what it sends and what stops it, and with the update check and crash reports off and no account, a process test runs the app, the CLI and the bridge on a vault and fails on any request they make before the person asks for one.
+**Mitigation.** The audit log stays local, and the bridge speaks only over standard input and output and a local pipe. Unreleased: the bridge and the relay may start the app installed beside them, a local program start that sends nothing (T-81). The build keeps keypaste's code off the network outside share links, the keypaste account that makes them, crash reports, the desktop app's update checks and `keypaste update`, and packages are pinned by content hash. The update check stays on by default, and Settings turns it off (founder, 2026-12-06): the desktop app asks dl.keypaste.com for the latest version 10 seconds after it opens and once a day, sending only the running version, until Settings › General › Check for updates automatically is turned off (T-67), and, unreleased, downloads a release a check finds; the bridge never checks, and the CLI asks only when the person runs `keypaste update` (founder, 2026-12-08). Only the desktop sends crash reports, once the person says yes, holding only code identifiers, the version and the system, shown exactly as sent. Unreleased: a vault or key file path that is a web address or a `data:` URI is refused before KeePassLib, which would read and write it over the network, sees it. [What keypaste sends](docs/network.md) lists every request, what starts it, what it sends and what stops it, and with the update check and crash reports off and no account, a process test runs the app, the CLI and the bridge on a vault and fails on any request they make before the person asks for one.
 
 **Limit.** Any package in the process could use the network, bounded only by its pin. Every request shows its server the sender's IP address. The update check is made without the person asking each time: until it is turned off, it tells dl.keypaste.com at each start and once a day that a computer at that address runs that version. A report shows api.keypaste.com the sender's IP address, and Settings asks for reports as a switch of its own, off by default, with the terms of use agreed to before the first report, which has not been checked against EU consent law. The process test sees the CLI's and the bridge's requests only through the proxy .NET's HTTP client honours, so a connection or name lookup there outside that client would go unseen. A vault on a network share travels over that network, and on Windows a `\\server` path can send that server the person's NTLM credentials.
 
-**Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports and the update check on by default 1.0.0; the refused web address, the process test and `keypaste update` Unreleased.
+**Status.** `v0.3.0` for the stdio bridge, with no crash reports; crash reports and the update check on by default 1.0.0; the refused web address, the process test, `keypaste update` and starting the app Unreleased.
 
 **Protected by.** [Verifiable downloads and updates](docs/security-features.md#verifiable-downloads-and-updates).
 
@@ -857,11 +861,21 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** Whoever can change what a PATH entry or link names chooses the program a terminal runs as `keypaste`, into which the person types a master password.
 
-**Mitigation.** Each desktop install puts its own `keypaste` on PATH and replaces a file it did not write only after the person confirms, keeping it as `keypaste.keypaste-backup`. macOS Settings names an earlier `keypaste` that is not this bundle's.
+**Mitigation.**
 
-**Limit.** The macOS link is on every account's PATH and points into a bundle the installing account can write, so that account chooses what `keypaste` runs for every account, root included; it is the only limit that crosses accounts, and it is accepted. An earlier `keypaste` elsewhere on PATH goes unseen.
+- Each desktop install puts its own `keypaste` on PATH and replaces a file it did not write only after the person confirms, keeping it as `keypaste.keypaste-backup`.
+- macOS Settings names an earlier `keypaste` that is not this bundle's.
+- Unreleased: a `keypaste` that starts the app for a request starts only the app installed beside it, never one found on `PATH`. It follows its own links first, and the app must be a regular file there, no link, that can run.
+- On a Mac it opens its own bundle through LaunchServices by path. On Windows it starts `keypaste-app.exe` from its own folder. On Linux it starts `keypaste-app` from its own folder, or the AppImage it runs from where `APPIMAGE` and `APPDIR` agree with that.
+- The app is given the request's vault path after `--for-request`, which only selects it on the unlock screen, as a handed file does (T-29).
 
-**Status.** 1.0.0.
+**Limit.**
+
+- The macOS link is on every account's PATH and points into a bundle the installing account can write, so that account chooses what `keypaste` runs for every account, root included; it is the only limit that crosses accounts, and it is accepted.
+- An earlier `keypaste` elsewhere on PATH goes unseen.
+- Unreleased: whoever can write the folder a `keypaste` runs from chooses the app it starts, as they already choose that `keypaste`. On Windows that folder is under the person's own AppData.
+
+**Status.** 1.0.0; starting the app beside it Unreleased.
 
 ### T-40 — Setup edits another program's configuration file and starts its command
 
@@ -1005,7 +1019,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 ### T-81 — A same-user program brings keypaste forward and writes rows on its unlock screen
 
-**Threat.** A program running as the person brings keypaste forward again and again, or puts misleading words on its unlock screen. Examples: a requester named like a trusted tool, or text telling the person what to type.
+**Threat.** A program running as the person brings keypaste forward again and again, or puts misleading words on its unlock screen. Examples: a requester named like a trusted tool, or text telling the person what to type. Unreleased: with keypaste closed, such a program can also start it, through the bridge, the relay or `keypaste run`.
 
 **Mitigation.**
 
@@ -1018,14 +1032,23 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 - The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
 - With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
 - The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).
+- A start opens the app at the request's vault's unlock without the keyboard, its field asleep. It opens no vault, asks for no password and counts as no unlock.
+- Only the app installed beside the requester is started (T-39). Its arguments carry the vault's path and no secret, and its environment no launch pass.
+- An app already running is never started again. Running means the home's app claim is held, so a crashed app's socket file starts it. A second start exits and leaves the running app as it is.
+- On Windows the app is started out of any job around the requester. A job that lets nothing leave and would end the app fails the start instead.
+- Each kind of requester, agent, terminal or browser, starts it at most once every 30 seconds per vault. A request within that time waits on the start under way.
+- A start that fails, or an app that does not open at the vault's unlock within 45 seconds, refuses the request with the reason (law 7).
+- Nothing is started for piped input, `--no-session`, a command without a terminal, or a browser request that asks no unlock.
 
 **Limit.**
 
 - Within those bounds, a same-user program can keep the unlock screen in view with its own words on it.
+- Any same-user program can start keypaste, at most once every 30 seconds for each kind of requester and vault, and keypaste can't tell its start from the person's tools'.
 - Only the person can tell a row they expected from one they did not.
+- On Windows, a requester in a job that lets nothing leave and ends its members can't start keypaste. The request is refused, saying so.
 - The trust boundary is the person's account (law 13).
 
-**Status.** Unreleased, with its tests.
+**Status.** Unreleased, with its tests, starting the app included.
 
 ## Known limits
 
