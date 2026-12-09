@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Security.Principal;
+using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;
 using Polly;
 using Polly.Retry;
@@ -192,6 +193,43 @@ public sealed class AppClaim : IDisposable
         {
             var reply = Ask(endpoint, request, wait - Stopwatch.GetElapsedTime(asked));
             return reply != Reply.Shown && TryAcquire(home, out var taken) ? (reply, taken) : (reply, null);
+        }
+    }
+
+    /// <summary>Whether an app process holds <paramref name="home"/> now, which a request that finds keypaste closed asks before starting one.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <returns>False where nothing listens, and where only a socket file a crashed app left is there.</returns>
+    /// <remarks>
+    /// No endpoint means no app. A socket file outlives its app, so on macOS and Linux the claim decides: the operating system lets
+    /// go of it when its holder dies. The endpoint itself is not connected to, since any connection is a start asking for the window.
+    /// The look takes a shared lock for an instant, so an app starting in that instant finds the home held and hands over to none.
+    /// </remarks>
+    public static bool IsHeld(string home)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+
+        if (!ApproverEndpoint.MayListen(EndpointFor(home)))
+        {
+            return false;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return true;
+        }
+
+        try
+        {
+            using var look = new FileStream(Path.Combine(home, VaultClaim.DirectoryName, FileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
         }
     }
 
