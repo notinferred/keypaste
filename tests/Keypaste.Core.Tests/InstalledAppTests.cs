@@ -22,7 +22,7 @@ public sealed class InstalledAppTests
         Assert.NotNull(command);
         Assert.Equal(InstalledApp.MacOpener, command.Program);
         Assert.Equal(["-n", "-g", Path.GetFullPath("/Applications/keypaste.app"), "--args", InstalledApp.StartFlag], command.Arguments);
-        Assert.False(command.ThroughShell);
+        Assert.False(command.BreaksAwayFromJob);
     }
 
     [Fact]
@@ -40,12 +40,12 @@ public sealed class InstalledAppTests
         var linux = InstalledApp.Find(HostSystem.Linux, "/usr/lib/keypaste", null, null, Present("/usr/lib/keypaste/keypaste-app"));
         Assert.Equal(new[] { InstalledApp.StartFlag }, linux?.Arguments);
         Assert.Equal(Path.GetFullPath("/usr/lib/keypaste/keypaste-app"), linux?.Program);
-        Assert.False(linux?.ThroughShell);
+        Assert.False(linux?.BreaksAwayFromJob);
 
         var folder = Path.Combine(Path.GetTempPath(), "keypaste");
         var windows = InstalledApp.Find(HostSystem.Windows, folder, null, null, Present(Path.Combine(folder, "keypaste-app.exe")));
         Assert.Equal(Path.Combine(Path.GetFullPath(folder), "keypaste-app.exe"), windows?.Program);
-        Assert.True(windows?.ThroughShell, "Windows' app was not started through the shell, which passes on none of the requester's handles");
+        Assert.True(windows?.BreaksAwayFromJob, "Windows' app was not started out of the requester's job, which may end it");
     }
 
     [Fact]
@@ -63,5 +63,55 @@ public sealed class InstalledAppTests
         var beside = InstalledApp.Find(HostSystem.Linux, "/usr/lib/keypaste", image, mount, Present(image, "/usr/lib/keypaste/keypaste-app"));
         Assert.Equal(Path.GetFullPath("/usr/lib/keypaste/keypaste-app"), beside?.Program);
         Assert.Null(InstalledApp.Find(HostSystem.Linux, mount + "/usr/bin", image, mount, Present(image)));
+    }
+
+    [Fact]
+    public void Windows_starts_the_app_out_of_the_requesters_job_with_the_vault_after_the_flag_and_no_handle_of_its_own()
+    {
+        var windows = new FakeWindows();
+
+        Assert.Null(WindowsAppStart.Start(@"C:\Users\me\AppData\Local\keypaste\keypaste-app.exe", [InstalledApp.StartFlag, @"C:\Users\me\My vault.kdbx"], breakAway: true, windows));
+
+        var (program, line, breakAway) = Assert.Single(windows.Created);
+        Assert.True(breakAway, "the start did not ask to leave the requester's job");
+        Assert.Equal(@"C:\Users\me\AppData\Local\keypaste\keypaste-app.exe", program);
+        Assert.Equal(@"""C:\Users\me\AppData\Local\keypaste\keypaste-app.exe"" ""--for-request"" ""C:\Users\me\My vault.kdbx""", line);
+    }
+
+    [Fact]
+    public void A_job_that_lets_nothing_leave_and_would_end_the_app_fails_the_start_rather_than_leave_an_app_it_ends()
+    {
+        var windows = new FakeWindows { RefusesBreakaway = true, KillsOnClose = true };
+
+        var failure = WindowsAppStart.Start(@"C:\k\keypaste-app.exe", [InstalledApp.StartFlag, @"C:\v.kdbx"], breakAway: true, windows);
+
+        Assert.Contains("job", failure, StringComparison.Ordinal);
+        Assert.Equal([true], windows.Created.Select(created => created.BreakAway));
+    }
+
+    [Fact]
+    public void A_job_that_lets_nothing_leave_but_would_not_end_the_app_starts_it_there()
+    {
+        var windows = new FakeWindows { RefusesBreakaway = true, KillsOnClose = false };
+
+        Assert.Null(WindowsAppStart.Start(@"C:\k\keypaste-app.exe", [InstalledApp.StartFlag, @"C:\v.kdbx"], breakAway: true, windows));
+        Assert.Equal([true, false], windows.Created.Select(created => created.BreakAway));
+    }
+
+    private sealed class FakeWindows : IWindowsProcesses
+    {
+        internal bool RefusesBreakaway { get; init; }
+
+        internal bool KillsOnClose { get; init; }
+
+        internal List<(string Program, string CommandLine, bool BreakAway)> Created { get; } = [];
+
+        public int Create(string program, string commandLine, string directory, bool breakAwayFromJob)
+        {
+            Created.Add((program, commandLine, breakAwayFromJob));
+            return breakAwayFromJob && RefusesBreakaway ? 5 : 0;
+        }
+
+        public bool InJobThatKillsOnClose() => KillsOnClose;
     }
 }
