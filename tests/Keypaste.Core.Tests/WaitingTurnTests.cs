@@ -50,6 +50,27 @@ public sealed class WaitingTurnTests : IDisposable
     }
 
     [Fact]
+    public async Task The_queue_says_each_time_a_request_starts_or_stops_waiting_so_a_prompt_can_say_which_it_is()
+    {
+        var changes = 0;
+        _turns.Changed += (_, _) => Interlocked.Increment(ref changes);
+        var first = Ask("FIRST");
+        await _channel.ShownAsync(1);
+        var second = Ask("SECOND");
+        await Queued(1);
+        var joined = Volatile.Read(ref changes);
+
+        _channel.Answer(0, ApprovalAnswer.Denied);
+        await _channel.ShownAsync(2);
+        _channel.Answer(1, ApprovalAnswer.Denied);
+        await Task.WhenAll(first, second).WaitAsync(_wait, Token);
+
+        Assert.True(joined >= 1, "the queue said nothing as a request joined it");
+        await Eventually.HoldsAsync(() => Volatile.Read(ref changes) >= joined + 2, _wait, "the queue said nothing as each turn was handed on");
+        Assert.Equal(0, _turns.Waiting);
+    }
+
+    [Fact]
     public async Task A_withdrawn_request_leaves_the_queue_and_is_never_shown()
     {
         var first = Ask("FIRST");
