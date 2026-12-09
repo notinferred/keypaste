@@ -14,11 +14,11 @@ public interface IAppStarter
     string? Start(string vault);
 }
 
-/// <summary>What starts the app: a program, its arguments before the vault's path, and whether the system's shell starts it.</summary>
+/// <summary>What starts the app: a program, its arguments before the vault's path, and whether it leaves the requester's job.</summary>
 /// <param name="Program">An absolute path, never looked up on <c>PATH</c>.</param>
 /// <param name="Arguments">Its arguments, which name nothing but <see cref="InstalledApp.StartFlag"/> and, for <c>open</c>, the bundle; the vault's path follows them.</param>
-/// <param name="ThroughShell">Windows' shell starts it, so it inherits none of the requester's handles.</param>
-public sealed record AppStartCommand(string Program, IReadOnlyList<string> Arguments, bool ThroughShell);
+/// <param name="BreaksAwayFromJob">Windows: started out of a job around the requester, so the job closing with the requester can't end it.</param>
+public sealed record AppStartCommand(string Program, IReadOnlyList<string> Arguments, bool BreaksAwayFromJob);
 
 /// <summary>
 /// The desktop app installed with the running <c>keypaste</c>, found beside it and nowhere else (THREATS.md T-39): a Mac's bundle,
@@ -84,23 +84,23 @@ public sealed class InstalledApp : IAppStarter
                 return directory is { Name: "MacOS", Parent: { Name: "Contents", Parent: { } bundle } }
                     && bundle.Name.EndsWith(".app", StringComparison.Ordinal)
                     && isProgram(Path.Combine(directory.FullName, _appName))
-                    ? new AppStartCommand(MacOpener, ["-n", "-g", bundle.FullName, "--args", StartFlag], ThroughShell: false)
+                    ? new AppStartCommand(MacOpener, ["-n", "-g", bundle.FullName, "--args", StartFlag], BreaksAwayFromJob: false)
                     : null;
 
             case HostSystem.Windows:
                 var exe = Path.Combine(directory.FullName, _appName + ".exe");
-                return isProgram(exe) ? new AppStartCommand(exe, [StartFlag], ThroughShell: true) : null;
+                return isProgram(exe) ? new AppStartCommand(exe, [StartFlag], BreaksAwayFromJob: true) : null;
 
             default:
                 if (appImage is { Length: > 0 } && appDir is { Length: > 0 } && IsWithin(directory.FullName, appDir))
                 {
                     return isProgram(Path.Combine(directory.FullName, _appName)) && isProgram(appImage)
-                        ? new AppStartCommand(Path.GetFullPath(appImage), [StartFlag], ThroughShell: false)
+                        ? new AppStartCommand(Path.GetFullPath(appImage), [StartFlag], BreaksAwayFromJob: false)
                         : null;
                 }
 
                 var beside = Path.Combine(directory.FullName, _appName);
-                return isProgram(beside) ? new AppStartCommand(beside, [StartFlag], ThroughShell: false) : null;
+                return isProgram(beside) ? new AppStartCommand(beside, [StartFlag], BreaksAwayFromJob: false) : null;
         }
     }
 
@@ -111,24 +111,9 @@ public sealed class InstalledApp : IAppStarter
 
         var arguments = Command.Arguments.Append(Path.GetFullPath(vault)).ToList();
 
-        if (Command.ThroughShell)
+        if (OperatingSystem.IsWindows())
         {
-            var shell = new ProcessStartInfo { FileName = Command.Program, UseShellExecute = true };
-
-            foreach (var argument in arguments)
-            {
-                shell.ArgumentList.Add(argument);
-            }
-
-            try
-            {
-                using var started = Process.Start(shell);
-                return started is null ? $"{Command.Program} did not start" : null;
-            }
-            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-            {
-                return $"could not start {Command.Program}: {ex.Message}";
-            }
+            return WindowsAppStart.Start(Command.Program, arguments, Command.BreaksAwayFromJob, WindowsAppStart.System);
         }
 
         var info = new ProcessStartInfo
