@@ -38,7 +38,7 @@ Both solutions write into `artifacts/`.
 
 | Process | Started by | Vault | Entry |
 |---|---|---|---|
-| Desktop app | The person, or the login entry with `--background` | Holds several unlocked, as their approver | `App/Program.cs` |
+| Desktop app | The person, the login entry with `--background`, or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `App/Program.cs` |
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
 | `keypaste run` | The person | Opens, reads and closes it, or asks the app | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
@@ -59,6 +59,7 @@ Both solutions write into `artifacts/`.
 - `App/Session/SessionHost.cs` serves each vault to agents. `WindowApprovalChannel.cs` asks the person, one prompt at a time across all vaults, in a window under `Views/`.
 - Waiting to unlock: `App/Session/WaitingList.cs` listens on each locked vault's endpoints and shows the requests `Core/Ownership/WaitingToUnlock.cs` holds (`ViewModels/WaitingRow.cs`).
 - `WindowRaising.cs` brings the window forward without the keyboard, and `UnlockViewModel.IsAsleep` keeps the field asleep until Unlock. Requesters wait through `Core/Ownership/UnlockHold.cs`.
+- Started for a request: `--for-request <vault>` opens the window at that vault's unlock, taken as a handed file, without the keyboard, asleep (`App.Launch`'s `forRequest`), and a second start with it exits as `--background`'s does (`Program.Run`). Requesters start it through `Core/Ownership/ClosedApp.cs`, which asks `AppClaim.IsHeld` whether an app runs, looking at the claim without a lock (`ClaimLook.cs`), finds the app beside them with `InstalledApp.cs`, limits starts by a stamp under `sessions/`, and waits for the vault's endpoint. On Windows `WindowsAppStart.cs` starts it out of the requester's job.
 - All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`App/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
 - A person's copy counts as use through `AppVaultSession.CountUse` into `Vault.CountUse`, from the item pane's copies (`EntryDetailViewModel.CopyCountedAsync`, which its field rows, one-time code and the search use) and a project's variables (`EnvProjectViewModel.CopyCountedAsync`). Selection copies reach them through `ICountsCopies`, the data context of the text copied. A lock with uses pending ends the lifetime at once and saves them on a thread of its own (`SavingUses`) before it drops the key and the claim; an unlock or a quit waits at most `UsesSaveWait` for it, a reload and an unlock replacing the vault save them first.
 - Projects (`Views/EnvSetsView.axaml`): `ViewModels/EnvProjectViewModel.cs` holds a project's stages and rows; `EnvPasteViewModel.cs` its add row, Name and Value (`EnvNameTyping.cs`, `Controls/EnvNameInput.cs`), and its paste and preview through `Core/EnvImport.cs`'s `PlanText`; `EnvCopyMenu.cs` Copy ▾, Copy as .env through `Core/EnvDotEnvCopy.cs`; `ProjectFolderViewModel.cs` its folder, the one this computer allowed for it, and Move into keypaste through `Core/Projects/FolderAdoption.cs`, undone through `ImportUndo.cs`. The app starts no program: `keypaste run` and the shell hook do.
@@ -73,7 +74,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 ### The bridge
 
 - `Mcp/BridgeVaults.cs` holds a route to each `--vault`'s owner, or under `--all-vaults` each vault of the local account as `ServerOptions.cs` reads it at start, each an `ApproverConnection.cs`. A search asks every route at once; a request goes to the item's vault, and an item more than one vault could hold is refused.
-- A request finding the vault locked in the app waits on its unlock screen (`ApproverConnection`, through `Core/Ownership/UnlockHold.cs`).
+- A request finding the vault locked in the app waits on its unlock screen (`ApproverConnection`, through `Core/Ownership/UnlockHold.cs`). With keypaste closed, `UnlockHold` first starts the app through `ClosedApp`, which `BridgeEntry` makes for the bridge's home. On Linux under `--allow-run`, `ChildContainment.Spare` keeps that app from the kill after each run.
 - A listing or search waits only where no other vault answers (`BridgeVaults.EachAsync`); otherwise it puts a row up (`Mcp/LockedApp.cs`), so a locked vault holds up no other.
 - It writes an audit line only for a call no owner recorded (`McpAudit.cs`).
 - `Program.StartsBridge` decides from the arguments alone.
@@ -97,12 +98,12 @@ The [desktop guide](desktop.md) describes what the person sees.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
 - On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`) and a login's save, update, draft, discard and undo; several matching logins are put to the person in `App/Views/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key, and the sign-in frames the person trusted beside them. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
 - The owner tells a browser's attachment what it decides beyond 1.0.0 (`BrowserFeatures` in `Core/Ipc/BrowserMessages.cs`), and the relay forwards only those: a fill of the parts a page shows, a login's or a one-time code's fill that continues the last (`Core/Browser/ContinuedFill.cs`, kept by `OwnerPairings`), a frame of another origin (`Core/Browser/SignInFrames.cs` is the built-in list), and the extension's version on a check, whose answer asks an extension older than the app expects to check its store for an update (`Core/Browser/ExtensionVersions.cs` holds the version the app expects; `OwnerPairings` keeps what each check reported). A one-time code leaves only through a code fill (`get-totp`), never a login's.
-- With every vault locked, a request that may unlock is held. The relay asks the app on `Core/Ownership/BrowserUnlockEndpoint.cs`, and `Core/Browser/BrowserUnlocks.cs` holds one request at a time in `WaitingToUnlock`.
+- With every vault locked, a request that may unlock is held. The relay asks the app on `Core/Ownership/BrowserUnlockEndpoint.cs`, and `Core/Browser/BrowserUnlocks.cs` holds one request at a time in `WaitingToUnlock`. With keypaste closed, `Relay.HoldUnlockAsync` first starts the app through `RelayOptions.ClosedApp`.
 - `App/Session/WaitingList.cs` puts the vault's unlock up, awake, through `App.AskUnlockForBrowser`. The relay waits for an owner to attach, then finishes the request.
 
 ### keypaste run
 
-It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app and it attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does.
+It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app and it attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does. A locked or closed app is waited on through `Cli/LockedVault.cs`; in a terminal, a closed one is started first through `CliContext.ClosedApp`, and the shell hook only starts it (`LockedVault.StartApp`).
 
 | Flag | What it does instead |
 |---|---|
@@ -191,7 +192,7 @@ Paths are in `src/Keypaste.Core/`.
 | What an agent may name | `EntryExposure.cs` |
 | Approval and release | `Approval/` |
 | The pipe protocol and caller identity | `Ipc/`, `Approval/RequesterIdentity.cs` |
-| Which app has a vault open, sessions, owner endpoints | `Ownership/` |
+| Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`, `InstalledApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): Every agent's and each agent's own | `Agents/` |
 | Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |

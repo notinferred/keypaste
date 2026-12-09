@@ -140,7 +140,8 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Titles and reasons are sanitized, and the reason is shown as the agent's (v0.3.0) [T-1] [T-2].
 - One prompt at a time across every vault open in the app (1.0.0). A prompt expires after 45 seconds, and a refusal holds the next for 60 seconds (v0.3.0) [T-11].
 - No agent request can make a password prompt appear (v0.3.0) [T-7]. Unreleased: a request to a locked vault waits up to 45 seconds in Waiting to unlock. The password field, Touch ID and Windows Hello sleep until you press Unlock [T-7] [T-81].
-- The bridge holds no vault and makes no network request (v0.3.0) [T-9].
+- Unreleased: with keypaste closed, a request starts the app installed beside the `keypaste` that asked, never one found on `PATH`. The app opens at its unlock, asleep, and the request waits there. A start opens no vault and asks for no password [T-39] [T-81].
+- The bridge holds no vault and makes no network request (v0.3.0) [T-9]. Unreleased: starting the app for a request is a local program start, with no secret in it.
 - The local pipe admits only the current user (v0.3.0) [T-10].
 - Each vault has one approver; CLI edits go to it and wait for you (1.0.0) [T-29] [T-43].
 - Agent rules hold only while sealed, each vault's apart under its own key; otherwise every value is asked (1.0.0) [T-15].
@@ -173,6 +174,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Unreleased: a save or update is made only on your answer in the extension's bar in the page (Save, Not now, Never for this site; Update, Not now). When several logins match, the bar opens keypaste's own window, which lists them by title, username, last change and folder to update one or save a new login. The old password stays in the item's history, Undo follows, proposals are limited in rate, and each write is logged with the page's origin before the vault is saved [T-68].
 - Unreleased: a password typed into a site's sign-in or sign-up form reaches the extension's background, and leaves it only for keypaste, when the person saves it; sites set to Never are not offered.
 - Unreleased: a paired browser's request to a locked vault waits in Waiting to unlock for up to 45 seconds. keypaste comes forward and asks the master password, Touch ID or Windows Hello at once. After the unlock it finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
+- Unreleased: with keypaste closed, that request starts the app installed beside the relay, at its unlock. A request that asks no unlock starts nothing [T-81].
 - Unreleased: the library of sites that share one sign-in and of sites' password rules is Apple's password-manager-resources (MIT), pinned, reviewed before each update ships and bundled with keypaste, never fetched while it runs [T-70].
 - Checked in real Chrome, Edge, Brave, Firefox and LibreWolf on Windows, macOS and Linux with keypaste's test build (8.3a3).
 

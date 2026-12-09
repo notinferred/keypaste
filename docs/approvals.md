@@ -103,7 +103,7 @@ To stop an agent that keeps asking, block the kind of value, or turn its command
 
 [Agents' rules](policy.md) and kept answers release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
 
-When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused, recorded once, and the agent is told to ask again once the vault is unlocked. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
+When keypaste isn't running, a request opens the keypaste installed with the bridge, at its unlock, and then waits there. If keypaste doesn't open within 45 seconds, the request is denied, and the agent is told keypaste did not open. When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused, recorded once, and the agent is told to ask again once the vault is unlocked. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
 
 ## The audit log
 

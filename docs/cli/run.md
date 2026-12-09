@@ -65,11 +65,11 @@ The `--` is required. Without it, `keypaste run dev npm start` cannot be told ap
 
 ## Where the values come from
 
-With the vault open in no app, `keypaste run` asks for the master password, reads the variables and closes the vault before the command starts, so a long-running server does not keep the vault unlocked. With its standard input piped, it reads exactly one line there as the master password and leaves the rest to the command.
+With keypaste closed, `run` in a terminal opens the keypaste app installed with it and waits on its unlock, as below. Where no app opens, `keypaste run` asks for the master password, reads the variables and closes the vault before the command starts, so a long-running server does not keep the vault unlocked. No app opens for a `keypaste` installed on its own, for piped input or for `--no-session`. With its standard input piped, it reads exactly one line there as the master password and leaves the rest to the command.
 
 While the desktop app has the vault unlocked, `keypaste run` from a terminal asks the app instead, and you type no password. The prompt names the project, the variable names, the command and the directory, never a value, and the run is logged. It is asked every time, and a refusal starts nothing. With its standard input piped, it still opens the vault itself.
 
-While the keypaste app has the vault locked, `run` from a terminal waits up to 45 seconds for you to unlock it there, with or without `--session`. It never asks for the master password then, and Ctrl+C stops the wait. `--no-session` and piped input still open the vault in the terminal.
+While the keypaste app has the vault locked, or once `run` has opened it, `run` from a terminal waits up to 45 seconds for you to unlock it there, with or without `--session`. It never asks for the master password then, and Ctrl+C stops the wait. If the app doesn't open within 45 seconds, the run is refused and names `--no-session`. `--no-session` and piped input still open the vault in the terminal.
 
 ## What the command receives
 

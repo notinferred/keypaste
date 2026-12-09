@@ -60,6 +60,13 @@ Search covers every unlocked vault. Settings, Agents and Security act on the vau
 
 When an agent, `keypaste run` in a terminal or your browser asks for a locked vault, the request waits up to 45 seconds in Waiting to unlock. Each row shows who asked, what, and the time left. The shell hook adds its row without holding your prompt.
 
+If keypaste isn't running, the request opens it first:
+
+- Only the keypaste installed with that `keypaste` command opens. A command installed on its own opens nothing.
+- keypaste opens at the unlock screen of the vault asked for, without taking the keyboard, the field asleep, and the request waits there as a row.
+- Your browser's unlock click opens it too, awake, as you clicked there.
+- It opens at most once every 30 seconds for each kind of request and vault. If it doesn't open, the request is refused.
+
 - The first request after a lock brings keypaste forward without taking the keyboard. A hidden window comes back at most once every 30 seconds. No notification is posted.
 - The password field, Touch ID and Windows Hello sleep until you press Unlock. Unlock then asks Touch ID or Windows Hello at once, with keypaste in front.
 - A request from your browser wakes them at once, since you clicked there.
