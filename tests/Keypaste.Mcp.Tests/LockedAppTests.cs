@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
@@ -11,14 +13,16 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>
-/// A bridge about to refuse its agent because nothing holds the vault puts a row on the unlock screen of the app open and locked on
-/// that vault, and the agent is told to unlock it there; the call is refused and recorded as it was before.
+/// A bridge whose agent finds the vault locked in the app waits on its unlock screen for up to 45 seconds (S-0008b): it goes on once
+/// the vault opens, and is otherwise refused and recorded as before, told to ask again once it is unlocked; a listing waits for
+/// nothing; a cancelled call ends at once; and no request makes a password prompt appear (THREATS.md T-7).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class LockedAppTests
 {
     private const string _nobody = "the keypaste app does not have the vault unlocked";
 
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -75,33 +79,153 @@ public sealed class LockedAppTests
         return rows.TakeWhile(row => row.Token != token).Count();
     }
 
-    private static LockedAppEndpoint Listen(string name, McpHarness harness, WaitingToUnlock waiting) =>
-        LockedAppEndpoint.Listen(name, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, _ => { }, _ => { });
+    // A vault of a harness serving several, in the process's own home as that harness names them.
+    private static LockedAppEndpoint ListenFor(McpHarness harness, string vaultName, WaitingToUnlock waiting, TimeProvider clock)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(null), Path.Combine(Path.GetDirectoryName(harness.VaultPath)!, vaultName + ".kdbx"));
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => { }, _ => { }, clock);
+    }
+
+    private static LockedAppEndpoint Listen(string name, McpHarness harness, WaitingToUnlock waiting, TimeProvider clock) =>
+        LockedAppEndpoint.Listen(name, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, _ => { }, _ => { }, clock);
 
     [Fact]
-    public async Task WithTheAppLockedOnThisVault_EachRefusalSaysToUnlockItThere_AndIsRecordedAsBefore()
+    public async Task WithTheAppLockedOnThisVault_EachRequestAndAListingWaits_AndOnceItsTimeRunsOutIsRefusedSayingToAskAgain_InOneLineTheAppWrote()
     {
         await using var harness = WithNobodyHoldingTheVault();
         var client = await harness.StartAsync("--allow-run");
-        var waiting = new WaitingToUnlock(TimeProvider.System);
-        using var app = Listen(harness.LockedAppName!, harness, waiting);
+        var clock = new ManualClock();
+        var appLog = Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app-audit.jsonl");
+        Assert.True(AuditLog.TryOpen(appLog, TimeProvider.System, out var log, out var error), error);
+        using var opened = log;
+        var waiting = new WaitingToUnlock(clock, () => log);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, clock);
 
-        var results = await AskEveryWayAsync(client, harness);
+        var asking = AskEveryWayAsync(client, harness);
+
+        // Each request in turn waits on the unlock screen until its 45 seconds run out on the app's clock.
+        var rows = new List<UnlockWait>();
+
+        for (var request = 0; request < 3; request++)
+        {
+            await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, $"request {request} never waited on the unlock screen");
+            rows.Add(waiting.Waiting[0]);
+            Assert.False(asking.IsCompleted, $"the calls ended while request {request} waited");
+            clock.Advance(WaitingToUnlock.Expiry);
+        }
+
+        var results = await asking.WaitAsync(_wait, Token);
 
         Assert.All(results, result => Assert.True(result.IsError));
         Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLockedForListing], results.Select(TextOf));
+        Assert.Contains("ask again", ToolText.AppLocked, StringComparison.Ordinal);
+        // What a row says is capped as a title is, so a long program path is cut short.
+        Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeProse("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
+        Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
 
-        var lines = harness.AuditLines().Select(Line).ToList();
-        Assert.Equal(
-            [
-                (AuditTools.Credential, "denied", "no-approver"),
-                (AuditTools.Run, "denied", "no-approver"),
-                (AuditTools.List, "denied", "no-approver"),
-            ],
-            lines.Select(line => (Text(line, "tool"), Text(line, "decision"), Text(line, "method"))));
-        Assert.Equal((_nobody, _nobody, ToolText.NoApproverForListing), (Text(lines[0], "reason"), Text(lines[1], "reason"), Text(lines[2], "reason")));
+        // The app's line for each wait is the call's one record; the bridge adds none (law 3).
+        Assert.Empty(harness.AuditLines());
+        var lines = File.ReadAllLines(appLog).Select(Line).ToList();
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, line => Assert.Equal((AuditTools.WaitForUnlock, "denied", "timed-out"), (Text(line, "tool"), Text(line, "decision"), Text(line, "method"))));
+    }
 
-        Assert.Equal(results.Count, await RowsBeforeOursAsync(harness.LockedAppName!, waiting));
+    [Fact]
+    public async Task ARequestTheLockedAppHoldsNoMoreOf_IsRefusedAtOnce_AndTheBridgeRecordsIt()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+
+        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        {
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), "a value", out _));
+        }
+
+        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+
+        Assert.Equal(ToolText.AppLocked, TextOf(result));
+        var line = Line(Assert.Single(harness.AuditLines()));
+        Assert.Equal((AuditTools.Credential, "no-approver"), (Text(line, "tool"), Text(line, "method")));
+    }
+
+    [Fact]
+    public async Task AListingAcrossVaults_WaitsForNoLockedVaultWhileAnotherAnswers_AndForEachLockedOneWhenNoneCan()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var client = await harness.StartAsync();
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var personal = ListenFor(harness, "Personal", waiting, clock);
+        using var acme = ListenFor(harness, "Acme", waiting, clock);
+
+        harness.OwnerOf("Personal").Names = new NamesReply(true, [new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password"], [])], string.Empty, true);
+        harness.OwnerOf("Personal").StartApproving();
+        var answered = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.False(answered.IsError, TextOf(answered));
+        Assert.Equal(["item names"], waiting.Waiting.Select(row => row.Asked));
+        waiting.Lock();
+
+        await harness.OwnerOf("Personal").DisposeAsync();
+        var asking = client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2, _wait, "the locked vaults never both waited on their unlock screens");
+        Assert.False(asking.IsCompleted, "the listing ended while every vault it reaches waited");
+        clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+    }
+
+    [Fact]
+    public async Task ARequestThatWaits_GoesOnUnderTheUsualRules_OnceTheVaultIsUnlocked()
+    {
+        await using var approver = new FakeApprover();
+        await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
+        var client = await harness.StartAsync("--allow-run");
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
+        Assert.Empty(approver.Received);
+
+        approver.Start();
+        waiting.Unlocked(harness.VaultPath);
+        var result = await asking.WaitAsync(_wait, Token);
+
+        Assert.Single(approver.Received);
+        Assert.DoesNotContain("keypaste app is open", TextOf(result), StringComparison.Ordinal);
+        Assert.Empty(waiting.Waiting);
+    }
+
+    /// <remarks>The SDK's client never tells a server it gave up, so the notification a real client sends is written by hand, as <c>OneLinePerRequestTests</c> writes it.</remarks>
+    [Fact]
+    public async Task ACallCancelledWhileItWaits_EndsAtOnce()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var channels = harness.Serve();
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, clock);
+        using var reader = new StreamReader(channels.ClientReads, leaveOpen: true);
+
+        async Task Send(object message)
+        {
+            await channels.ClientWrites.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(message), Token);
+            await channels.ClientWrites.WriteAsync("\n"u8.ToArray(), Token);
+            await channels.ClientWrites.FlushAsync(Token);
+        }
+
+        await Send(new { jsonrpc = "2.0", id = 1, method = "initialize", @params = new { protocolVersion = "2025-11-25", capabilities = new { }, clientInfo = new { name = McpHarness.ClientName, version = McpHarness.ClientVersion } } });
+        await reader.ReadLineAsync(Token);
+        await Send(new { jsonrpc = "2.0", method = "notifications/initialized" });
+        await Send(new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = ToolText.CredentialToolName, arguments = Credential } });
+
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
+        await Send(new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 9, reason = "the client gave up" } });
+
+        await Eventually.HoldsAsync(() => harness.CallsEnded == 1, _wait, "the bridge kept the cancelled call waiting");
     }
 
     [Fact]
@@ -112,7 +236,7 @@ public sealed class LockedAppTests
         await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
         var client = await harness.StartAsync("--allow-run");
         var waiting = new WaitingToUnlock(TimeProvider.System);
-        using var app = Listen(harness.LockedAppName!, harness, waiting);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
         var results = await AskEveryWayAsync(client, harness);
 
@@ -132,7 +256,7 @@ public sealed class LockedAppTests
             Path.GetDirectoryName(harness.AuditPath)!,
             Path.Combine(Path.GetDirectoryName(harness.VaultPath)!, "other.kdbx")));
         var waiting = new WaitingToUnlock(TimeProvider.System);
-        using var app = Listen(another, harness, waiting);
+        using var app = Listen(another, harness, waiting, TimeProvider.System);
 
         var results = await AskEveryWayAsync(client, harness);
 

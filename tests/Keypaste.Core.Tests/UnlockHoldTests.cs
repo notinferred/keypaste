@@ -1,0 +1,93 @@
+using Keypaste.Core.Ownership;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// A requester waiting for a locked vault's unlock (S-0008b): it goes on once the vault opens, is refused once its 45 seconds run out on
+/// the app's clock or the app holds no more, is refused as with no app when none listens, and stops at once when cancelled (law 7).
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class UnlockHoldTests : IDisposable
+{
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    private readonly string _home = Directory.CreateTempSubdirectory("keypaste-unlock-hold-").FullName;
+    private readonly ManualClock _appClock = new();
+    private readonly VaultIdentity _vault;
+    private readonly string _name;
+    private readonly WaitingToUnlock _waiting;
+
+    public UnlockHoldTests()
+    {
+        _vault = VaultIdentity.Of(_home, Path.Combine(_home, "vault.kdbx"));
+        _name = LockedAppEndpoint.NameFor(_vault);
+        _waiting = new WaitingToUnlock(_appClock);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_home, recursive: true);
+
+    [Fact]
+    public async Task A_requester_goes_on_once_its_vault_is_unlocked()
+    {
+        using var endpoint = Listen();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        Assert.False(waiting.IsCompleted, "the requester went on before the unlock");
+        _waiting.Unlocked(_vault.Path);
+
+        Assert.Equal((UnlockHoldOutcome.Unlocked, string.Empty), await waiting.WaitAsync(_wait, Token));
+    }
+
+    [Fact]
+    public async Task A_requester_is_refused_once_its_time_runs_out_on_the_apps_clock()
+    {
+        using var endpoint = Listen();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        _appClock.Advance(WaitingToUnlock.Expiry);
+
+        var (outcome, refusal) = await waiting.WaitAsync(_wait, Token);
+        Assert.Equal(UnlockHoldOutcome.StayedLocked, outcome);
+        Assert.Contains("in time", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_requester_the_app_holds_no_more_of_is_refused_unrecorded_there_and_none_listening_is_no_app_T81()
+    {
+        Assert.Equal((UnlockHoldOutcome.NoApp, string.Empty), await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, Token));
+
+        using var endpoint = Listen();
+
+        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        {
+            Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+        }
+
+        var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, Token);
+        Assert.Equal(UnlockHoldOutcome.Refused, outcome);
+        Assert.Contains("ask again once it is unlocked", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_cancelled_wait_ends_at_once()
+    {
+        using var endpoint = Listen();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, cancel.Token);
+        await held.Task.WaitAsync(_wait, Token);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(_wait, Token));
+    }
+
+    private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _appClock);
+}

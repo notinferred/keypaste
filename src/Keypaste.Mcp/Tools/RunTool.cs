@@ -218,15 +218,19 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
         if (reply is null)
         {
+            // The app's line for the wait is this call's one record (law 3).
+            line.Recorded = outcome == ApproverOutcome.StayedLocked;
+
             return Finish(client, line, outcome switch
             {
                 ApproverOutcome.Refused when refusal?.Refusal is { } method => Verdict.Denied(method, refusal.Reason),
                 ApproverOutcome.NoVault => Verdict.Denied(AuditMethod.NoSession, "this server was started without a vault to ask about", ToolText.NoVault),
                 ApproverOutcome.Failed => Verdict.Denied(AuditMethod.Failed, "the owner did not answer a run request", ToolText.RunUnanswered),
+                ApproverOutcome.StayedLocked => Verdict.Denied(AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked),
                 _ => Verdict.Denied(
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
+                    outcome == ApproverOutcome.LockedFull
                         ? ToolText.AppLocked
                         : null),
             }, null);
