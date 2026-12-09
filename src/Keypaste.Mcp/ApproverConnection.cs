@@ -365,7 +365,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            return (await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, withdrawn).ConfigureAwait(false)).Outcome;
+            return (await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, null, withdrawn).ConfigureAwait(false)).Outcome;
         }
         catch (OperationCanceledException)
         {

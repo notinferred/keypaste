@@ -1,0 +1,145 @@
+using Keypaste.Core.Ownership;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// A request that finds keypaste closed starts the app installed with it once, waits for it to listen at the vault's unlock and then
+/// waits there as a row (S-0008c); a command installed alone starts nothing, a running app is never started again, starts are limited
+/// to one every 30 seconds per requester kind and vault, and a start that fails or never opens refuses with its reason (law 7).
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class ClosedAppTests : IDisposable
+{
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    private readonly string _home = Directory.CreateTempSubdirectory("keypaste-closed-app-").FullName;
+    private readonly ManualClock _clock = new();
+    private readonly ManualClock _appClock = new();
+    private readonly VaultIdentity _vault;
+    private readonly string _name;
+    private readonly WaitingToUnlock _waiting;
+
+    public ClosedAppTests()
+    {
+        _vault = VaultIdentity.Of(_home, Path.Combine(_home, "vault.kdbx"));
+        _name = LockedAppEndpoint.NameFor(_vault);
+        _waiting = new WaitingToUnlock(_appClock);
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_home, recursive: true);
+
+    [Fact]
+    public async Task With_no_app_installed_beside_it_a_request_starts_nothing_and_is_no_app_as_before()
+    {
+        var outcome = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, null, Token);
+
+        Assert.Equal((UnlockHoldOutcome.NoApp, string.Empty), outcome);
+    }
+
+    [Fact]
+    public async Task The_app_beside_it_is_started_once_and_the_request_waits_on_its_unlock_screen_until_the_vault_opens()
+    {
+        using var app = new FakeAppStarter(Listen);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, Closed(app, TimeProvider.System), Token);
+        await held.Task.WaitAsync(_wait, Token);
+
+        Assert.Equal(1, app.Starts);
+        Assert.Equal("run npm test", Assert.Single(_waiting.Waiting).Asked);
+        Assert.False(waiting.IsCompleted, "the requester went on before the unlock");
+
+        _waiting.Unlocked(_vault.Path);
+        Assert.Equal((UnlockHoldOutcome.Unlocked, string.Empty), await waiting.WaitAsync(_wait, Token));
+    }
+
+    [Fact]
+    public async Task Repeated_requests_start_the_app_at_most_once_every_30_seconds_per_requester_kind_and_vault_T81()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "it quit at once");
+        var closed = Closed(app, _clock);
+
+        Assert.Equal(ClosedAppOutcome.Failed, (await closed.StartAsync([_name], "agent:" + _name, Token)).Outcome);
+        Assert.Equal(1, app.Starts);
+
+        // Again at once, as in a loop: nothing is started, and the request waits out the first start's time, then is refused.
+        var again = closed.StartAsync([_name], "agent:" + _name, Token);
+        await AdvanceUntilAsync(again, ClosedApp.AppearsWithin);
+        var (outcome, reason) = await again;
+        Assert.Equal(ClosedAppOutcome.Failed, outcome);
+        Assert.Contains("did not open", reason, StringComparison.Ordinal);
+        Assert.Equal(1, app.Starts);
+
+        // Once 30 seconds have passed it may start again, and another kind of requester was never held back by this one's start.
+        Assert.True(_clock.GetUtcNow() - new ManualClock().GetUtcNow() >= ClosedApp.StartsAtMostEvery);
+        await closed.StartAsync([_name], "agent:" + _name, Token);
+        Assert.Equal(2, app.Starts);
+        await closed.StartAsync([_name], "terminal:" + _name, Token);
+        Assert.Equal(3, app.Starts);
+    }
+
+    [Fact]
+    public async Task A_start_under_way_is_waited_on_and_not_repeated()
+    {
+        using var app = new FakeAppStarter(() => null);
+        var closed = Closed(app, _clock);
+
+        var first = closed.StartAsync([_name], "agent:" + _name, Token);
+        await Eventually.HoldsAsync(() => app.Starts == 1, _wait, "the first request started no app");
+        var second = closed.StartAsync([_name], "agent:" + _name, Token);
+
+        using (Listen())
+        {
+            _clock.Advance(ClosedApp.Poll);
+            Assert.Equal(ClosedAppOutcome.Appeared, (await first.WaitAsync(_wait, Token)).Outcome);
+            Assert.Equal(ClosedAppOutcome.Appeared, (await second.WaitAsync(_wait, Token)).Outcome);
+        }
+
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task A_start_that_fails_refuses_the_request_with_the_reason_T7()
+    {
+        using var app = new FakeAppStarter(Listen, fails: "no such file");
+
+        var (outcome, reason) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, Closed(app, _clock), Token);
+
+        Assert.Equal(UnlockHoldOutcome.StartFailed, outcome);
+        Assert.Equal("keypaste could not be started: no such file", reason);
+        Assert.Empty(_waiting.Waiting);
+    }
+
+    [Fact]
+    public async Task An_app_already_running_is_never_started_again()
+    {
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        using (claim.Listen(() => Task.CompletedTask, _ => { }))
+        {
+            using var app = new FakeAppStarter(Listen);
+
+            Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, Token));
+            Assert.Equal(0, app.Starts);
+        }
+    }
+
+    private ClosedApp Closed(FakeAppStarter app, TimeProvider clock) => new(app, _home, clock);
+
+    private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _appClock);
+
+    // Moves the requester's clock a poll at a time, so its wait sees each step, until it ends or the span has passed.
+    private async Task AdvanceUntilAsync(Task waiting, TimeSpan span)
+    {
+        for (var moved = TimeSpan.Zero; moved <= span && !waiting.IsCompleted; moved += ClosedApp.Poll)
+        {
+            _clock.Advance(ClosedApp.Poll);
+            await Task.Yield();
+        }
+
+        await waiting.WaitAsync(_wait, Token);
+    }
+}

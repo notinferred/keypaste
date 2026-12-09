@@ -38,6 +38,9 @@ internal sealed class ChildContainment : IDisposable
     private const uint _killOnJobClose = 0x2000;
 
     private static readonly string[] _setsidCandidates = ["/usr/bin/setsid", "/bin/setsid"];
+
+    // The desktop app this process started for a request, which is no run's and outlives every run; removed once it exits.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, Process> _spared = new();
     private static int _adopted;
 
     private IntPtr _job;
@@ -52,7 +55,7 @@ internal sealed class ChildContainment : IDisposable
         OperatingSystem.IsLinux() ? _setsidCandidates.FirstOrDefault(File.Exists) : null;
 
     /// <summary>Marks this process as the reaper of its descendants' orphans, so a run's daemon can be found and killed.</summary>
-    /// <remarks>Linux only, and only for a process whose every child is a run's: after a run, every child it still has is killed.</remarks>
+    /// <remarks>Linux only, and only for a process whose every child is a run's or the app <see cref="Spare"/> keeps: after a run, every other child it still has is killed.</remarks>
     internal static void AdoptOrphans()
     {
         if (!OperatingSystem.IsLinux() || Interlocked.Exchange(ref _adopted, 1) == 1)
@@ -67,6 +70,23 @@ internal sealed class ChildContainment : IDisposable
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
             Volatile.Write(ref _adopted, 0);
+        }
+    }
+
+    /// <summary>Keeps a child that is no run's, the desktop app started for a request, from the kill after each run, until it exits.</summary>
+    /// <param name="process">The child, which this keeps until it exits.</param>
+    internal static void Spare(Process process)
+    {
+        ArgumentNullException.ThrowIfNull(process);
+
+        var pid = process.Id;
+        _spared[pid] = process;
+        process.EnableRaisingEvents = true;
+        process.Exited += (_, _) => Forget(pid);
+
+        if (process.HasExited)
+        {
+            Forget(pid);
         }
     }
 
@@ -169,7 +189,7 @@ internal sealed class ChildContainment : IDisposable
 
         for (var round = 0; round < 8; round++)
         {
-            var children = ChildrenOf(self).Where(pid => !killed.Contains(pid)).ToList();
+            var children = ChildrenOf(self).Where(pid => !killed.Contains(pid) && !_spared.ContainsKey(pid)).ToList();
 
             if (children.Count == 0)
             {
@@ -188,6 +208,14 @@ internal sealed class ChildContainment : IDisposable
         foreach (var pid in killed)
         {
             _ = waitpid(pid, IntPtr.Zero, _waitNoHang);
+        }
+    }
+
+    private static void Forget(int pid)
+    {
+        if (_spared.TryRemove(pid, out var process))
+        {
+            process.Dispose();
         }
     }
 

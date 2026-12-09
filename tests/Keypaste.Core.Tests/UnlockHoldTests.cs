@@ -35,7 +35,7 @@ public sealed class UnlockHoldTests : IDisposable
         using var endpoint = Listen();
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, Token);
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, null, Token);
         await held.Task.WaitAsync(_wait, Token);
         Assert.False(waiting.IsCompleted, "the requester went on before the unlock");
         _waiting.Unlocked(_vault.Path);
@@ -49,7 +49,7 @@ public sealed class UnlockHoldTests : IDisposable
         using var endpoint = Listen();
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, Token);
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, null, Token);
         await held.Task.WaitAsync(_wait, Token);
         _appClock.Advance(WaitingToUnlock.Expiry);
 
@@ -61,7 +61,7 @@ public sealed class UnlockHoldTests : IDisposable
     [Fact]
     public async Task A_requester_the_app_holds_no_more_of_is_refused_unrecorded_there_and_none_listening_is_no_app_T81()
     {
-        Assert.Equal((UnlockHoldOutcome.NoApp, string.Empty), await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, Token));
+        Assert.Equal((UnlockHoldOutcome.NoApp, string.Empty), await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, null, Token));
 
         using var endpoint = Listen();
 
@@ -70,7 +70,7 @@ public sealed class UnlockHoldTests : IDisposable
             Assert.NotNull(_waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
         }
 
-        var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, Token);
+        var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, null, Token);
         Assert.Equal(UnlockHoldOutcome.Refused, outcome);
         Assert.Contains("ask again once it is unlocked", refusal, StringComparison.Ordinal);
     }
@@ -82,7 +82,7 @@ public sealed class UnlockHoldTests : IDisposable
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, cancel.Token);
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, held.SetResult, null, cancel.Token);
         await held.Task.WaitAsync(_wait, Token);
         await cancel.CancelAsync();
 
