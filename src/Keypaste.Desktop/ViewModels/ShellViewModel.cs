@@ -730,7 +730,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(NewMenuLabel));
             OnPropertyChanged(nameof(ShowsSidebar));
             OnPropertyChanged(nameof(SidebarOverlays));
-            OnPropertyChanged(nameof(ContentIsTight));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)

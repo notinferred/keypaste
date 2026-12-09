@@ -100,8 +100,22 @@ internal sealed partial class ShellView : UserControl
 
         if (_shell is not null)
         {
-            _shell.IsNarrow = e.NewSize.Width < WindowChrome.NarrowBelow;
-            _shell.WindowWidth = e.NewSize.Width;
+            _width = e.NewSize.Width;
+            _shell.IsNarrow = _width < WindowChrome.NarrowBelow;
+            JudgeContentTight();
+        }
+    }
+
+    // The width the window was last measured at, which the sidebar's changes judge the content's room from.
+    private double _width;
+
+    /// <summary>Tells the shell whether the content is under <see cref="WindowChrome.ContentTightBelow"/> wide, where the log drops a column, whatever takes the rest of the window.</summary>
+    private void JudgeContentTight()
+    {
+        if (_shell is not null)
+        {
+            _shell.ContentIsTight =
+                _width - WindowChrome.RailWidth - (_shell.ShowsSidebar && !_shell.SidebarOverlays ? WindowChrome.SidebarWidth : 0) < WindowChrome.ContentTightBelow;
         }
     }
 
@@ -376,8 +390,9 @@ internal sealed partial class ShellView : UserControl
             _shell.VaultMoved += RevealedValue.HideShown;
             _shell.SearchFocusRequested += OnSearchFocusRequested;
             _shell.PropertyChanged += OnShellChanged;
-            _shell.IsNarrow = Bounds.Width > 0 && Bounds.Width < WindowChrome.NarrowBelow;
-            _shell.WindowWidth = Bounds.Width;
+            _width = Bounds.Width;
+            _shell.IsNarrow = _width > 0 && _width < WindowChrome.NarrowBelow;
+            JudgeContentTight();
         }
 
         PlaceSidebar();
@@ -490,6 +505,7 @@ internal sealed partial class ShellView : UserControl
             PlaceSidebar();
             Commands?.SidebarChanged();
             OnSidebarShownChanged();
+            JudgeContentTight();
         }
 
         if (e.PropertyName == nameof(ShellViewModel.SidebarRows))
