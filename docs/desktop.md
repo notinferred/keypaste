@@ -6,7 +6,7 @@ The app arrived with keypaste 1.0.0. Download it from [keypaste.com/download](ht
 
 ## Install
 
-The packages are a Windows MSI, a Linux AppImage and a macOS DMG holding `keypaste.app`. They include the .NET runtime. [RELEASE](RELEASE.md) owns what is packaged, signed, published and installation-verified.
+The packages are a Windows MSI, a Linux AppImage, `.deb` and `.rpm`, and a macOS DMG holding `keypaste.app`; Homebrew and Scoop install the same files ([install](install.md)). They include the .NET runtime. [RELEASE](RELEASE.md) owns what is packaged, signed, published and installation-verified.
 
 The AppImage adds keypaste to your desktop's applications menu, and to Open With for `.kdbx` files, each time it starts: the entry the .deb and .rpm install, with its icons, under `~/.local/share` (`$XDG_DATA_HOME`), naming the AppImage that started. It leaves an entry you wrote at `applications/com.keypaste.app.desktop` alone. A copy installed with apt or dnf is listed by its package and adds nothing.
 
