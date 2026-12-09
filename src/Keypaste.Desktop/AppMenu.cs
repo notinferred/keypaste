@@ -72,7 +72,7 @@ internal static class AppMenu
             RevealedValue.HideShown();
             made.ForEach(refresh => refresh());
         };
-        GiveTheKeyboardToWhatItOpens(flyout);
+        ShowInView.GiveTheKeyboardToWhatItOpens(flyout);
         return flyout;
     }
 
@@ -95,30 +95,8 @@ internal static class AppMenu
         }
 
         flyout.Opening += (_, _) => made.ForEach(refresh => refresh());
-        GiveTheKeyboardToWhatItOpens(flyout);
+        ShowInView.GiveTheKeyboardToWhatItOpens(flyout);
         return flyout;
-    }
-
-    /// <summary>Closing hands the keyboard back to where it was, so a form a choice opened takes it only after that.</summary>
-    internal static void GiveTheKeyboardToWhatItOpens(MenuFlyout flyout)
-    {
-        Control? opened = null;
-        void Heard(Control form) => opened = form;
-
-        flyout.Opening += (_, _) =>
-        {
-            opened = null;
-            ShowInView.Shown += Heard;
-        };
-        flyout.Closed += (_, _) =>
-        {
-            ShowInView.Shown -= Heard;
-
-            if (opened is { } form)
-            {
-                ShowInView.TakeTheKeyboard(form);
-            }
-        };
     }
 
     private static IEnumerable<NativeMenuItemBase> NativeItems(IReadOnlyList<AppMenuEntry> entries) =>

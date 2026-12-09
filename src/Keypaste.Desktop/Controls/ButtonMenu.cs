@@ -11,6 +11,6 @@ internal sealed class ButtonMenu : MenuFlyout
     public ButtonMenu()
     {
         Opening += (_, _) => RevealedValue.HideShown();
-        AppMenu.GiveTheKeyboardToWhatItOpens(this);
+        ShowInView.GiveTheKeyboardToWhatItOpens(this);
     }
 }
