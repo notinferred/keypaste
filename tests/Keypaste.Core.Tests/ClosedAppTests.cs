@@ -120,10 +120,36 @@ public sealed class ClosedAppTests : IDisposable
         using (claim)
         using (claim.Listen(() => Task.CompletedTask, _ => { }))
         {
+            Assert.True(AppClaim.IsHeld(_home), "a running app's claim did not read as held");
+
             using var app = new FakeAppStarter(Listen);
 
             Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, Token));
             Assert.Equal(0, app.Starts);
+        }
+    }
+
+    [Fact]
+    public async Task A_socket_file_a_crashed_app_left_does_not_read_as_an_app_running_so_the_app_is_started()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows pipe ends with its app, so no file is left behind");
+
+        // The endpoint's socket file is there, and nothing holds the home's claim, as after a crash.
+        var socket = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + AppClaim.EndpointFor(_home));
+        File.WriteAllBytes(socket, []);
+
+        try
+        {
+            Assert.True(Ipc.ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)), "the leftover socket file was not found");
+            Assert.False(AppClaim.IsHeld(_home), "a leftover socket file read as an app running");
+
+            using var app = new FakeAppStarter(Listen);
+            Assert.Equal(ClosedAppOutcome.Appeared, (await Closed(app, _clock).StartAsync([_name], "agent:" + _name, Token)).Outcome);
+            Assert.Equal(1, app.Starts);
+        }
+        finally
+        {
+            File.Delete(socket);
         }
     }
 

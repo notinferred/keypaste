@@ -83,7 +83,6 @@ public sealed class ClosedApp
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentException.ThrowIfNullOrEmpty(limited);
 
-        // A stale socket file reads as an app running too, so a crashed app's leftovers start nothing, as before.
         if (endpoints.Count == 0)
         {
             return (ClosedAppOutcome.NotStarted, string.Empty);
@@ -128,8 +127,7 @@ public sealed class ClosedApp
     {
         var now = _clock.GetUtcNow();
 
-        // A stale socket file reads as an app running too, so a crashed app's leftovers start nothing, as before.
-        if (ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)))
+        if (AppClaim.IsHeld(_home))
         {
             return (ClosedAppOutcome.NotStarted, string.Empty, now);
         }
