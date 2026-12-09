@@ -334,7 +334,7 @@ public sealed class RelayTests
 
         var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
         await held.Task.WaitAsync(_wait, Token);
-        Assert.Equal(1, app.Starts);
+        Assert.Equal([rig.VaultPath], app.Vaults);
         rig.Owner.Listen();
         unlocks!.Waiting.Unlocked(rig.VaultPath);
         var list = await asking.WaitAsync(_wait, Token);

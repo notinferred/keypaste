@@ -141,7 +141,7 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     /// <param name="desktop">The lifetime the app runs in.</param>
     /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
-    /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock without the keyboard, its field asleep.</param>
+    /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock of the vault it names, <see cref="HandedPath"/>, without the keyboard, its field asleep.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
     /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
     internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
@@ -313,7 +313,7 @@ internal sealed partial class App : Application, IDisposable
         // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
         if (forRequest)
         {
-            Dispatcher.UIThread.Post(() => BringForwardForWaiting(null));
+            Dispatcher.UIThread.Post(() => BringForwardForWaiting(HandedPath));
         }
 
         // A prompt window still open must not keep the vault served once the main window closes.

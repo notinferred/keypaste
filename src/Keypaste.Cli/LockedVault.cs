@@ -37,7 +37,7 @@ internal static class LockedVault
             return false;
         }
 
-        var (outcome, reason) = closed.StartWithoutWaiting($"{UnlockWaitKind.Terminal}:{NameFor(vaultPath, context)}");
+        var (outcome, reason) = closed.StartWithoutWaiting($"{UnlockWaitKind.Terminal}:{NameFor(vaultPath, context)}", vaultPath);
 
         if (outcome == ClosedAppOutcome.Failed)
         {
@@ -75,7 +75,7 @@ internal static class LockedVault
                         context.Stderr.WriteLine(waits);
                         context.Stderr.Flush();
                     },
-                    context.Prompt.IsInteractive ? context.ClosedApp(Home(context)) : null,
+                    context.Prompt.IsInteractive && context.ClosedApp(Home(context)) is { } closed ? new ClosedAppStart(closed, vaultPath) : null,
                     interrupted.Token);
             }
             catch (OperationCanceledException)

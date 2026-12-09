@@ -832,7 +832,7 @@ internal sealed class Relay : IAsyncDisposable
 
         if (held is null && !answered && _options.ClosedApp is { } closed && _options.Vaults() is { Count: > 0 } vaults)
         {
-            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", stop).ConfigureAwait(false);
+            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", vaults[0].Path, stop).ConfigureAwait(false);
 
             if (started == ClosedAppOutcome.Failed)
             {

@@ -19,6 +19,11 @@ public enum ClosedAppOutcome
     Started = 3,
 }
 
+/// <summary>A request's start of the app: what starts it, and the vault the request is for, which the app opens at.</summary>
+/// <param name="App">What starts the app installed with the requester.</param>
+/// <param name="Vault">The vault's path.</param>
+public sealed record ClosedAppStart(ClosedApp App, string Vault);
+
 /// <summary>
 /// Starts keypaste's desktop app, installed with this program, for a request that found no keypaste running (S-0008c), and waits for it
 /// to listen for the request's vault at its unlock.
@@ -75,20 +80,22 @@ public sealed class ClosedApp
     /// <summary>Starts the app, unless one runs, and waits until it listens on one of <paramref name="endpoints"/>.</summary>
     /// <param name="endpoints">Where the app listens for the request's vault while it is locked; any one will do.</param>
     /// <param name="limited">What one start is limited for, such as the requester's kind and the vault's endpoint.</param>
+    /// <param name="vault">The vault the request is for, which the started app opens at.</param>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>What came of it, with the reason when it failed.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public async Task<(ClosedAppOutcome Outcome, string Reason)> StartAsync(IReadOnlyList<string> endpoints, string limited, CancellationToken cancellationToken)
+    public async Task<(ClosedAppOutcome Outcome, string Reason)> StartAsync(IReadOnlyList<string> endpoints, string limited, string vault, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentException.ThrowIfNullOrEmpty(limited);
+        ArgumentException.ThrowIfNullOrEmpty(vault);
 
         if (endpoints.Count == 0)
         {
             return (ClosedAppOutcome.NotStarted, string.Empty);
         }
 
-        var (outcome, reason, deadline) = Start(limited);
+        var (outcome, reason, deadline) = Start(limited, vault);
 
         if (outcome != ClosedAppOutcome.Started)
         {
@@ -113,17 +120,19 @@ public sealed class ClosedApp
 
     /// <summary>Starts the app, unless one runs or a start is under way, and returns at once.</summary>
     /// <param name="limited">What one start is limited for, such as the requester's kind and the vault's endpoint.</param>
+    /// <param name="vault">The vault the request is for, which the started app opens at.</param>
     /// <returns><see cref="ClosedAppOutcome.Started"/>, <see cref="ClosedAppOutcome.NotStarted"/>, or a failure with its reason.</returns>
-    public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited)
+    public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited, string vault)
     {
         ArgumentException.ThrowIfNullOrEmpty(limited);
+        ArgumentException.ThrowIfNullOrEmpty(vault);
 
-        var (outcome, reason, _) = Start(limited);
+        var (outcome, reason, _) = Start(limited, vault);
         return (outcome, reason);
     }
 
     // Started also for a start under way, whose own deadline the requester then waits to.
-    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline) Start(string limited)
+    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline) Start(string limited, string vault)
     {
         var now = _clock.GetUtcNow();
 
@@ -142,7 +151,7 @@ public sealed class ClosedApp
 
         Stamp(stamp, now);
 
-        return _starter.Start() is { } failure
+        return _starter.Start(vault) is { } failure
             ? (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now)
             : (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin);
     }

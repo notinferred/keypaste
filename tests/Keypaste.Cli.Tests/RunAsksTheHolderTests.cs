@@ -147,7 +147,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
             _harness.AssertExit(0, Run());
             await unlocking;
 
-            Assert.Equal(1, app.Starts);
+            Assert.Equal([_harness.VaultPath], app.Vaults);
             Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
             Assert.Empty(_harness.Prompt.PromptsSeen);
             Assert.Empty(_harness.Prompt.SecretPrompts);
