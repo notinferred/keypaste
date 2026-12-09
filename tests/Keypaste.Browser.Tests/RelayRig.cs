@@ -26,13 +26,21 @@ internal sealed class RelayRig : IAsyncDisposable
     /// <param name="owner">Whether the first vault's owner starts answering.</param>
     /// <param name="others">The names of the vaults after the first, each with a fake owner of its own that starts answering.</param>
     internal RelayRig(bool owner = true, params string[] others)
+        : this(null, owner, others)
+    {
+    }
+
+    /// <param name="app">The desktop app installed beside the relay, which the person's click may start with keypaste closed; or null for none.</param>
+    /// <param name="owner">Whether the first vault's owner starts answering.</param>
+    /// <param name="others">The names of the vaults after the first, each with a fake owner of its own that starts answering.</param>
+    internal RelayRig(IAppStarter? app, bool owner, params string[] others)
     {
         _relayInput = new AnonymousPipeClientStream(PipeDirection.In, _toRelay.ClientSafePipeHandle);
         _relayOutput = new AnonymousPipeClientStream(PipeDirection.Out, _fromRelay.ClientSafePipeHandle);
 
         List<RelayVault> vaults = [.. new[] { "vault" }.Concat(others).Select(Vault)];
         Vaults = vaults;
-        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => vaults);
+        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => vaults) { ClosedApp = app is null ? null : new ClosedApp(app, _home, TimeProvider.System) };
         Owner = new FakeOwner(vaults[0].PipeName);
 
         if (owner)
@@ -92,9 +100,12 @@ internal sealed class RelayRig : IAsyncDisposable
     internal Stream FromRelay => _fromRelay;
 
     /// <summary>A relay that has exchanged keys, the browser holding the host's key.</summary>
-    internal static async Task<RelayRig> KeyedAsync(bool owner = true, params string[] others)
+    internal static Task<RelayRig> KeyedAsync(bool owner = true, params string[] others) => KeyedAsync(null, owner, others);
+
+    /// <summary>A relay that has exchanged keys, beside the desktop app <paramref name="app"/> stands in for.</summary>
+    internal static async Task<RelayRig> KeyedAsync(IAppStarter? app, bool owner, params string[] others)
     {
-        var rig = new RelayRig(owner, others);
+        var rig = new RelayRig(app, owner, others);
         var reply = await rig.Browser.ChangePublicKeysAsync(TestContext.Current.CancellationToken);
         Assert.Equal("true", (string?)reply["success"]);
         return rig;

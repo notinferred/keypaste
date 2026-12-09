@@ -8,14 +8,14 @@ namespace Keypaste.Core.Tests;
 /// </summary>
 internal sealed class FakeAppStarter : IAppStarter, IDisposable
 {
-    private readonly Func<LockedAppEndpoint?> _opens;
+    private readonly Func<IDisposable?> _opens;
     private readonly string? _fails;
     private int _starts;
 
     /// <summary>A start that runs <paramref name="opens"/>, as the app's start binds its endpoint, or fails with <paramref name="fails"/>.</summary>
     /// <param name="opens">Binds the endpoint the started app listens on, or returns null for an app that never opens there.</param>
     /// <param name="fails">The reason every start fails, or null.</param>
-    internal FakeAppStarter(Func<LockedAppEndpoint?> opens, string? fails = null)
+    internal FakeAppStarter(Func<IDisposable?> opens, string? fails = null)
     {
         _opens = opens;
         _fails = fails;
@@ -25,7 +25,7 @@ internal sealed class FakeAppStarter : IAppStarter, IDisposable
     internal int Starts => Volatile.Read(ref _starts);
 
     /// <summary>The endpoint the last start bound, which disposing this stops.</summary>
-    internal LockedAppEndpoint? Opened { get; private set; }
+    internal IDisposable? Opened { get; private set; }
 
     public string? Start()
     {
