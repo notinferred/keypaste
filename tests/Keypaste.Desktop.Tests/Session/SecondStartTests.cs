@@ -264,15 +264,6 @@ public sealed class SecondStartTests
     private static async Task<bool> Finishes(Task starting) =>
         await Task.WhenAny(starting, Task.Delay(_wait, Token)) == starting;
 
-    private static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the app never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the app never reached that state");
 }

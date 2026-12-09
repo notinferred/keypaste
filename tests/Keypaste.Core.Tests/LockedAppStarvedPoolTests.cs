@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Keypaste.Core.Ownership;
 using Xunit;
 
@@ -90,20 +89,15 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
                 ThreadPool.UnsafeQueueUserWorkItem(_ => released.Task.Wait(), null);
             }
 
-            var started = Stopwatch.GetTimestamp();
-            int free;
-            while (true)
-            {
-                ThreadPool.GetAvailableThreads(out free, out _);
-                if (free == 0 || Stopwatch.GetElapsedTime(started) > _wait)
+            var free = -1;
+            Eventually.Holds(
+                () =>
                 {
-                    break;
-                }
-
-                Thread.Sleep(10);
-            }
-
-            Assert.True(free == 0, $"{free} of the pool's {floor} threads stayed free");
+                    ThreadPool.GetAvailableThreads(out free, out _);
+                    return free == 0;
+                },
+                _wait,
+                () => $"{free} of the pool's {floor} threads stayed free");
             return act();
         }
         finally

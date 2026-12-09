@@ -97,7 +97,7 @@ public sealed class CurrentPasswordRevealAutomationTests
 
         WindowInput.Hover(screen.Window, screen.Cell);
         WindowInput.Tap(screen.Window, screen.Value.CopyButton!);
-        Assert.True(SpinWait.SpinUntil(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10)), "the copy icon copied nothing");
+        Eventually.Holds(() => { Drain(); return screen.Countdown.Landings == 1; }, TimeSpan.FromSeconds(10), "the copy icon copied nothing");
         WindowInput.Leave(screen.Window);
 
         Assert.False(screen.Cell.IsRevealed);

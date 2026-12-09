@@ -187,7 +187,7 @@ public sealed class UnlockFocusTests
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
 
-        Assert.True(SpinWait.SpinUntil(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return landed == 1; }, TimeSpan.FromSeconds(10)), "Return on the empty password did not ask Touch ID");
+        Eventually.Holds(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return landed == 1; }, TimeSpan.FromSeconds(10), "Return on the empty password did not ask Touch ID");
         Assert.Equal(2, keys.Asked);
         Assert.True(session.IsUnlocked);
     });

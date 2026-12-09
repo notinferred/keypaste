@@ -274,7 +274,7 @@ public sealed class OpenVaultsTests : IDisposable
         await personalPrompt.Shown.WaitAsync(_connect, Token);
 
         var second = acme.Client.RequestAsync(Request(AcmePath, acme.Session), Token).AsTask();
-        Assert.True(SpinWait.SpinUntil(() => _vaults.Turns.Waiting == 1, _connect), "the second vault's request never waited its turn");
+        Eventually.Holds(() => _vaults.Turns.Waiting == 1, _connect, "the second vault's request never waited its turn");
         Assert.False(acmePrompt.Shown.IsCompleted, "the second vault's prompt showed beside the first");
 
         personalPrompt.Answer(ApprovalAnswer.ApprovedOnce);

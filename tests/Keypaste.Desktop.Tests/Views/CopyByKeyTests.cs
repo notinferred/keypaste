@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -40,8 +41,8 @@ public sealed class CopyByKeyTests
         Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
     }
 
-    private static bool Copied(RenderedShell shell, int before) =>
-        SpinWait.SpinUntil(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10));
+    private static void Copied(RenderedShell shell, int before, string message) =>
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), message);
 
     [Fact]
     public Task Copy_in_the_search_copies_the_chosen_items_password_unless_the_searchs_text_is_selected() => HeadlessSession.On(() =>
@@ -55,7 +56,7 @@ public sealed class CopyByKeyTests
         Assert.True(search.IsFocused);
 
         Chord(shell, PhysicalKey.C, _command);
-        Assert.True(Copied(shell, 0), "Copy in the search copied nothing");
+        Copied(shell, 0, "Copy in the search copied nothing");
         Assert.Equal(_password, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting, "the copied password is not counting down");
@@ -77,20 +78,20 @@ public sealed class CopyByKeyTests
         SearchAndChoose(shell, "box");
 
         Chord(shell, PhysicalKey.C, _command | RawInputModifiers.Shift);
-        Assert.True(Copied(shell, 0), "Shift Copy in the search copied nothing");
+        Copied(shell, 0, "Shift Copy in the search copied nothing");
         Assert.Equal("ops", shell.Clipboard.Content);
 
         var list = shell.Named<ListBox>("Rows");
         list.ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
         Chord(shell, PhysicalKey.T, _command);
-        Assert.True(Copied(shell, 1), "the one-time code's chord from the list copied nothing");
+        Copied(shell, 1, "the one-time code's chord from the list copied nothing");
         Assert.Matches("^[0-9]{6}$", shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting, "the copied code is not counting down");
 
         shell.Named<Keypaste.Desktop.Controls.CopyableValue>("CopyPasswordValue").CopyButton!.Focus();
         Chord(shell, PhysicalKey.C, _command | RawInputModifiers.Shift);
-        Assert.True(Copied(shell, 2), "Shift Copy from the pane copied nothing");
+        Copied(shell, 2, "Shift Copy from the pane copied nothing");
         Assert.Equal("ops", shell.Clipboard.Content);
     });
 

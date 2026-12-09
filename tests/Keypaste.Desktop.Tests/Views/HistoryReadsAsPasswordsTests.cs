@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -26,8 +27,8 @@ public sealed class HistoryReadsAsPasswordsTests
         RenderedShell.Drain();
     }
 
-    private static bool Copied(RenderedShell shell, int before) =>
-        SpinWait.SpinUntil(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10));
+    private static void Copied(RenderedShell shell, int before, string message) =>
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), message);
 
     private static double Left(Control control, RenderedShell shell) => control.TranslatePoint(default, shell.Window)!.Value.X;
 
@@ -91,7 +92,7 @@ public sealed class HistoryReadsAsPasswordsTests
 
         shell.Hover(row);
         shell.Tap(row.CopyButton!);
-        Assert.True(Copied(shell, 0), "the old password's copy icon copied nothing");
+        Copied(shell, 0, "the old password's copy icon copied nothing");
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting);
@@ -99,7 +100,7 @@ public sealed class HistoryReadsAsPasswordsTests
         // Copy with the revision's row holding the keyboard copies what the row shows, never the item's password now.
         row.RevealToggle!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.C, _command);
-        Assert.True(Copied(shell, 1), "Copy on the old password copied nothing");
+        Copied(shell, 1, "Copy on the old password copied nothing");
         Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
     });
 

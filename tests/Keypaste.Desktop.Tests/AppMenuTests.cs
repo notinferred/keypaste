@@ -148,7 +148,7 @@ public sealed class AppMenuTests : IDisposable
 
         Assert.True(lockNow.Command!.CanExecute(null));
         lockNow.Command.Press();
-        Assert.True(SpinWait.SpinUntil(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10)), "the Dock's Lock did not lock");
+        Eventually.Holds(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10), "the Dock's Lock did not lock");
         Assert.False(lockNow.Command.CanExecute(null));
         Assert.NotNull(Item(dock, "Open vault…"));
     });

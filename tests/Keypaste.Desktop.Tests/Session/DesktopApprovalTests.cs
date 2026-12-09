@@ -339,7 +339,7 @@ public sealed class DesktopApprovalTests
                     var gateToken = recorded.Next().Gate;
 
                     // The UI thread runs its queue as soon as the listener withdraws, while the withdrawal is held above the gate's token.
-                    Assert.True(SpinWait.SpinUntil(() => asked.Exchange.IsCancellationRequested, _wait), "the listener never withdrew the request");
+                    Eventually.Holds(() => asked.Exchange.IsCancellationRequested, _wait, "the listener never withdrew the request");
                     WindowInput.Drain();
                     Assert.False(gateToken.IsCancellationRequested, _holdRanLate);
                     asked.Drained.Set();
@@ -407,7 +407,7 @@ public sealed class DesktopApprovalTests
             }
 
             // The UI thread runs its queue as soon as the hang-up reaches what the show job reads, while it is held above the gate's token.
-            Assert.True(SpinWait.SpinUntil(() => asked.Held.IsCancellationRequested, _wait), "the show job reads nothing the hang-up cancels");
+            Eventually.Holds(() => asked.Held.IsCancellationRequested, _wait, "the show job reads nothing the hang-up cancels");
             WindowInput.Drain();
             Assert.False(asked.Gate.IsCancellationRequested, _holdRanLate);
             asked.Drained.SetResult();
@@ -438,7 +438,7 @@ public sealed class DesktopApprovalTests
             var locking = Task.Run(() => app.Authority.Session.Lock(VaultLockReason.Idle), Token);
 
             // The UI thread runs its queue as soon as the lock withdraws what the request waits on, while the withdrawal is held above the gate's token.
-            Assert.True(SpinWait.SpinUntil(() => waiting.IsCancellationRequested, _wait), "the lock never withdrew the waiting request");
+            Eventually.Holds(() => waiting.IsCancellationRequested, _wait, "the lock never withdrew the waiting request");
             WindowInput.Drain();
             Assert.False(asked.Gate.IsCancellationRequested, _holdRanLate);
             asked.Drained.SetResult();
@@ -1125,7 +1125,7 @@ public sealed class DesktopApprovalTests
         internal Asked Next()
         {
             Asked? asked = null;
-            Assert.True(SpinWait.SpinUntil(() => _asked.TryDequeue(out asked), _wait), "the request never reached the gate");
+            Eventually.Holds(() => _asked.TryDequeue(out asked), _wait, "the request never reached the gate");
             return asked!;
         }
 
@@ -1176,7 +1176,7 @@ public sealed class DesktopApprovalTests
         internal Asked Next()
         {
             Asked? asked = null;
-            Assert.True(SpinWait.SpinUntil(() => _asked.TryDequeue(out asked), _wait), "the request never reached the prompt");
+            Eventually.Holds(() => _asked.TryDequeue(out asked), _wait, "the request never reached the prompt");
             return asked!;
         }
 

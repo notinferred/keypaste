@@ -51,7 +51,7 @@ public sealed class SystemNotificationTests
         var pressed = false;
         _ = await Task.Run(() => RaisedNotice.Raise(system, SystemNotice.RequestWaiting, () => pressed = true), Token);
         // Off the UI thread, so the wait must not drain the dispatcher, whose jobs other tests queue.
-        Assert.True(SpinWait.SpinUntil(() => system.Posts.Count > 0, TimeSpan.FromSeconds(10)), "the notice was never posted");
+        Eventually.Holds(() => system.Posts.Count > 0, TimeSpan.FromSeconds(10), "the notice was never posted");
 
         await HeadlessSession.On(async () =>
         {
@@ -262,7 +262,7 @@ public sealed class SystemNotificationTests
     {
         using var system = new FakeNotifications { Answers = SystemAnswer.Held };
         var raised = RaisedNotice.Raise(system, SystemNotice.BrowserTaken, () => { });
-        Assert.True(SpinWait.SpinUntil(() => system.Posts.Count > 0, TimeSpan.FromSeconds(10)), "the notice was never posted");
+        Eventually.Holds(() => system.Posts.Count > 0, TimeSpan.FromSeconds(10), "the notice was never posted");
 
         raised.Remove();
         Assert.False(system.Posts[0].Removed);

@@ -43,8 +43,8 @@ public sealed class ItemReadsAsPasswordsTests
         RenderedShell.Drain();
     }
 
-    private static bool Copied(RenderedShell shell, int before) =>
-        SpinWait.SpinUntil(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10));
+    private static void Copied(RenderedShell shell, int before, string message) =>
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), message);
 
     /// <summary>The pane's actions are quiet buttons at its top right, and the rows of its first card hold only values and each value's own icons, never a filled accent.</summary>
     [Fact]
@@ -123,17 +123,17 @@ public sealed class ItemReadsAsPasswordsTests
 
         password.CopyButton!.Focus(NavigationMethod.Tab);
         Key(shell, PhysicalKey.Enter);
-        Assert.True(Copied(shell, 0), "Return on the password's copy icon copied nothing");
+        Copied(shell, 0, "Return on the password's copy icon copied nothing");
         Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         Assert.True(shell.Shell.Clipboard.IsCounting);
 
         Key(shell, PhysicalKey.C, _command | RawInputModifiers.Shift);
-        Assert.True(Copied(shell, 1), "Shift Copy in the pane copied nothing");
+        Copied(shell, 1, "Shift Copy in the pane copied nothing");
         Assert.Equal("me", shell.Clipboard.Content);
 
         Key(shell, PhysicalKey.C, _command);
-        Assert.True(Copied(shell, 2), "Copy in the pane copied nothing");
+        Copied(shell, 2, "Copy in the pane copied nothing");
         Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
         Assert.False(cell.IsRevealed);
     });

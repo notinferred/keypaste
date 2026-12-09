@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
+    <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
   </ItemGroup>
 
   <ItemGroup>

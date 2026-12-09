@@ -28,15 +28,10 @@ public sealed class AccountSignInTests : IDisposable
     }
 
     /// <summary>Waits for the sign-in to be waiting on its next poll, which a poll's own awaits may reach on another thread.</summary>
-    private async Task Polled(int requests)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (_server.Requests.Count < requests || _clock.PendingTimers == 0)
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"{_server.Requests.Count} requests and {_clock.PendingTimers} timers");
-            await Task.Delay(5);
-        }
-    }
+    private Task Polled(int requests) => Eventually.HoldsAsync(
+        () => _server.Requests.Count >= requests && _clock.PendingTimers > 0,
+        TimeSpan.FromSeconds(10),
+        () => $"{_server.Requests.Count} requests and {_clock.PendingTimers} timers");
 
     [Fact]
     public async Task Waiting_PollsEveryTwoSeconds_UntilTheLinkIsConfirmed_AndKeepsTheToken()

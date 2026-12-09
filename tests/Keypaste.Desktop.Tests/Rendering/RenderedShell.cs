@@ -301,14 +301,13 @@ internal sealed class RenderedShell : IDisposable
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>
     internal void UntilLocked() =>
-        Assert.True(
-            SpinWait.SpinUntil(
-                () =>
-                {
-                    Drain();
-                    return IsLocked;
-                },
-                TimeSpan.FromSeconds(10)),
+        Eventually.Holds(
+            () =>
+            {
+                Drain();
+                return IsLocked;
+            },
+            TimeSpan.FromSeconds(10),
             "the lock did not put the unlock screen up");
 
     /// <summary>The control of that name; where a row's template repeats it, the one that shows.</summary>

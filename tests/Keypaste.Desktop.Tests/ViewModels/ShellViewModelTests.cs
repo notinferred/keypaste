@@ -412,7 +412,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         var second = env.OpenProject!;
         Assert.Equal("second", second.Name);
-        Assert.True(SpinWait.SpinUntil(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5)), env.Error ?? "no review");
+        Eventually.Holds(() => second.Folder.IsReviewingMove, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
         Assert.Equal("Import second.env", second.Folder.ReviewTitle);
         Assert.Equal("dev", second.Folder.ReviewStage);
         second.Folder.ImportKeepCommand.Press();

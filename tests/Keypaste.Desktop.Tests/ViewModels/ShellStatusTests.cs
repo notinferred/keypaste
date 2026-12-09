@@ -252,13 +252,7 @@ public sealed class ShellStatusTests
             },
             stop.Token);
 
-        using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
-        {
-            while (authority.Activity.Waiting.Count == 0)
-            {
-                await Task.Delay(20, deadline.Token);
-            }
-        }
+        await Eventually.HoldsAsync(() => authority.Activity.Waiting.Count > 0, TimeSpan.FromSeconds(10), "the request never waited");
 
         clock.Advance(TimeSpan.FromSeconds(1));
 

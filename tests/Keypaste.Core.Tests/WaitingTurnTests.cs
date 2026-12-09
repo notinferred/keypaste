@@ -181,15 +181,7 @@ public sealed class WaitingTurnTests : IDisposable
         internal void Answer(int index, ApprovalAnswer answer) =>
             _answers.GetOrAdd(index, _ => new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult(answer);
 
-        internal async Task ShownAsync(int count)
-        {
-            var deadline = DateTime.UtcNow + _wait;
-
-            while (_shown.Count < count)
-            {
-                Assert.True(DateTime.UtcNow < deadline, $"only {_shown.Count} of {count} prompts were shown");
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
-        }
+        internal Task ShownAsync(int count) =>
+            Eventually.HoldsAsync(() => _shown.Count >= count, _wait, () => $"only {_shown.Count} of {count} prompts were shown");
     }
 }

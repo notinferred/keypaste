@@ -30,8 +30,6 @@ public sealed class CrashJourneyTests
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact]
     public Task A_fresh_home_opens_on_the_unlock_screen_asking_for_no_terms_and_keeping_no_reports() =>
         HeadlessSession.On(async () =>
@@ -174,17 +172,8 @@ public sealed class CrashJourneyTests
         subscribe.Invoke(lifetime, null);
     }
 
-    private static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the app never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the app never reached that state");
 
     /// <summary>One launched app and what its crash left.</summary>
     private sealed class Crashed : IDisposable

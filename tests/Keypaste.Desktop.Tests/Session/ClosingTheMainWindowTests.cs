@@ -547,20 +547,11 @@ public sealed class ClosingTheMainWindowTests
         public byte[] Respond(int slot, byte[] challenge, Action touchNeeded, CancellationToken cancellationToken)
         {
             _asked = true;
-            Assert.True(SpinWait.SpinUntil(() => _answered, _wait), "the test never let the key answer");
+            Eventually.Holds(() => _answered, _wait, "the test never let the key answer");
             return inner.Respond(slot, challenge, touchNeeded, CancellationToken.None);
         }
     }
 
-    internal static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the app never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    internal static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the app never reached that state");
 }

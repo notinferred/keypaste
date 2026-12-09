@@ -23,8 +23,6 @@ public sealed class SeveralVaultsWindowTests
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact]
     public Task Locking_the_vault_the_window_was_built_on_keeps_the_other_open_with_its_unlock_form_in_view() =>
         HeadlessSession.On(async () =>
@@ -97,18 +95,8 @@ public sealed class SeveralVaultsWindowTests
     private static async Task<T> Until<T>(Func<T?> found)
         where T : class
     {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (true)
-        {
-            if (found() is { } value)
-            {
-                return value;
-            }
-
-            Assert.True(DateTime.UtcNow < deadline, "the app never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
+        T? value = null;
+        await Eventually.HoldsAsync(() => { WindowInput.Drain(); return (value = found()) is not null; }, _wait, "the app never reached that state");
+        return value!;
     }
 }

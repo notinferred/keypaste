@@ -234,17 +234,8 @@ internal sealed class PromptedApp : IAsyncDisposable
 
     internal static Task UntilAsync(Func<bool> condition) => Until(condition);
 
-    private static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the prompt never reached that state");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the prompt never reached that state");
 
     public async ValueTask DisposeAsync()
     {

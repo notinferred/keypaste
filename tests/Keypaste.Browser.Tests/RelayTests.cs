@@ -443,7 +443,7 @@ public sealed class RelayTests
 
         // The app has answered two more of the relay's asks of where its request stands since the owner listened, each still waiting.
         var since = answered.Timers;
-        Assert.True(SpinWait.SpinUntil(() => answered.Timers >= since + 2, _wait), "the relay stopped asking where its request stands");
+        Eventually.Holds(() => answered.Timers >= since + 2, _wait, "the relay stopped asking where its request stands");
         Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
         unlocks.Refused();
         var answer = await asking.WaitAsync(_wait, Token);

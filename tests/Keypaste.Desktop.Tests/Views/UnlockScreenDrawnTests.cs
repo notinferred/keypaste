@@ -428,7 +428,7 @@ public sealed class UnlockScreenDrawnTests
         var asked = keys.Asked;
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        Assert.True(SpinWait.SpinUntil(() => { WindowInput.Drain(); return model.HasMessage; }, TimeSpan.FromSeconds(10)), "Return with a key file did not try it");
+        Eventually.Holds(() => { WindowInput.Drain(); return model.HasMessage; }, TimeSpan.FromSeconds(10), "Return with a key file did not try it");
         Assert.Equal(asked, keys.Asked);
     });
 

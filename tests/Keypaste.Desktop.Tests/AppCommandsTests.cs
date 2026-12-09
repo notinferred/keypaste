@@ -260,7 +260,7 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(1, front);
 
         Find(commands, "Lock").Run();
-        Assert.True(SpinWait.SpinUntil(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10)), "Lock did not lock");
+        Eventually.Holds(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10), "Lock did not lock");
         Assert.False(Find(commands, "Lock").CanRun());
     });
 
@@ -298,16 +298,16 @@ public sealed class AppCommandsTests : IDisposable
 
         Find(commands, "Copy").Run();
 
-        Assert.True(SpinWait.SpinUntil(() => Drained(_clipboard.Content is not null), TimeSpan.FromSeconds(10)), "Copy copied nothing");
+        Eventually.Holds(() => Drained(_clipboard.Content is not null), TimeSpan.FromSeconds(10), "Copy copied nothing");
         Assert.Equal(TempVault.ExamplePassword, _clipboard.Content);
 
         // Delete and Undo save off the window's thread, so each is waited for as a person waits for Saved.
         Find(commands, "Delete").Run();
-        Assert.True(SpinWait.SpinUntil(() => Drained(items.Rows.Count == 0), TimeSpan.FromSeconds(10)), "Delete deleted nothing");
+        Eventually.Holds(() => Drained(items.Rows.Count == 0), TimeSpan.FromSeconds(10), "Delete deleted nothing");
         Assert.True(Find(commands, "Undo").CanRun());
 
         Find(commands, "Undo").Run();
-        Assert.True(SpinWait.SpinUntil(() => Drained(items.Rows.Count == 1), TimeSpan.FromSeconds(10)), "Undo put nothing back");
+        Eventually.Holds(() => Drained(items.Rows.Count == 1), TimeSpan.FromSeconds(10), "Undo put nothing back");
 
         // In a text field the field's own Copy and Delete are left to it.
         focused = new TextBox();
