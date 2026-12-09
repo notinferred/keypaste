@@ -35,6 +35,8 @@ One prompt shows at a time. Up to three requests per agent wait their turn; a fo
 
 A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, held in memory only and also ended by quitting or a change to that agent's rules, or Always allow where Agents › Every agent makes it last until you remove it ([agents' rules](policy.md#one-agents-own-rules)). It is not offered past 128 answers or in a [protected stage](policy.md#protected-stages). Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
 
+Where several prompts wait, each says which it is, such as "1 of 3", and the next opens where you left the last. You answer each on its own, and each keeps its own 45 seconds.
+
 - The reason is the agent's own text, stripped of control and invisible characters and cut to 400 characters ([THREATS](../THREATS.md) T-2). A `/` in a title shows as a space, so a title cannot pass for another group path.
 - The card names the agent as it names itself, and the app keypaste read that name in. keypaste can't check an agent's name, and the card says so when you point at it; any program you run can claim one ([THREATS](../THREATS.md) T-3).
 - The card opens with nothing focused and no focus ring, and comes forward the same way, so a keystroke meant for another window answers nothing: with nothing focused, Return and Space do nothing, and Escape denies. Once you click or Tab to a button, Return or Space presses that button: on Deny it denies, on Allow once it allows. Tab's first stop is the value field on a value prompt, where Return can only use once, else Deny. A click on an allow works once the card has had focus for 0.3 seconds; Return and Space on an allow wait a second.
@@ -101,7 +103,7 @@ To stop an agent that keeps asking, block the kind of value, or turn its command
 
 [Agents' rules](policy.md) and kept answers release or refuse some requests without asking. Nobody reads the reason of a release without asking; the audit log keeps it ([THREATS](../THREATS.md) T-12).
 
-When the vault is open in no app, every request is denied and the agent is told to ask you to open keypaste to answer. When the app is open with the vault locked, it tells you an agent asked.
+When the vault is open in no app, every request is denied, and the agent is told to ask you to open keypaste. When the app has the vault locked, the request waits up to 45 seconds in Waiting to unlock and goes on once you unlock it. Otherwise it is refused, recorded once, and the agent is told to ask again once the vault is unlocked. A listing or search across several vaults answers at once if one is unlocked, and only puts a row up on the locked one.
 
 ## The audit log
 
