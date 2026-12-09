@@ -172,9 +172,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
                 _ => new Verdict(
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    Refusal: outcome == ApproverOutcome.LockedFull
-                        ? ToolText.AppLocked
-                        : null),
+                    Refusal: ToolText.Unanswered(outcome)),
             };
         }
 

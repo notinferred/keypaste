@@ -69,6 +69,9 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>The clock and time zone the bridge reads an agent's end time on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
+    internal ClosedApp? ClosedApp { get; set; }
+
     /// <summary>Where this bridge records the calls no owner recorded.</summary>
     internal string AuditPath => KeypasteHome.AuditPath(_directory);
 
@@ -195,6 +198,7 @@ internal sealed class McpHarness : IAsyncDisposable
 
         var first = options.Vaults.Count > 0 ? options.Vaults[0] : null;
         _approver.LockedAppName = first?.LockedAppName;
+        _approver.ClosedApp = ClosedApp;
         List<VaultRoute> routes = [new VaultRoute(first, _approver, new ApproverEntryNameSource(_approver, options, first))];
 
         foreach (var (name, owner, connection) in _others)
