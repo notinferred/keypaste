@@ -50,8 +50,10 @@ prepush        What a development machine runs before each push: only what the c
                changed project; a project none of whose selected tests runs on this machine counts as built. It prints
                each check it skipped and why, never runs a whole suite, stops the build servers,
                and on a clean tree records the commit it passed at for dev.sh. Each earlier commit since the merge-base
-               is checked the same way on its own, in the worktree artifacts/prepush/worktree, made again when missing
-               or stale; a tree that passed once, by its tree hash, is not checked again. Never run without being named.
+               is only built on its own: the solutions plan says its change affects, in the worktree
+               artifacts/prepush/worktree, made again when missing or stale, with no format, tests or script checks.
+               A tree that passed once, by its tree hash, is not checked again, nor an earlier commit's tree that
+               built once. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -739,10 +741,14 @@ test_projects_using() {
 prepush_record=artifacts/prepush/passed-at
 # The trees that passed, by hash, so a rebase onto the same code or a reworded message checks nothing again.
 prepush_trees=artifacts/prepush/passed-trees
+# The earlier commits' trees that built, kept apart so a tree only built never counts as passed.
+prepush_built_trees=artifacts/prepush/built-trees
 # Where each earlier commit is checked on its own; ignored with artifacts/ and safe to delete.
 prepush_worktree=artifacts/prepush/worktree
 tree_passed() { grep -qx "$1" "$prepush_trees" 2>/dev/null; }
 record_tree() { mkdir -p "${prepush_trees%/*}"; tree_passed "$1" || echo "$1" >> "$prepush_trees"; }
+tree_built() { tree_passed "$1" || grep -qx "$1" "$prepush_built_trees" 2>/dev/null; }
+record_built_tree() { mkdir -p "${prepush_built_trees%/*}"; tree_built "$1" || echo "$1" >> "$prepush_built_trees"; }
 
 # Puts the worktree at the commit, making it again when it is missing or no longer a worktree of this repository.
 prepush_worktree_at() {
@@ -761,27 +767,45 @@ prepush_worktree_at() {
   git -c protocol.file.allow=always -C "$prepush_worktree" submodule update --init --quiet
 }
 
-# Each commit before the tip, on its own, since main merges by rebase and keeps every commit as it was pushed.
+# Builds each commit before the tip on its own, since main merges by rebase and keeps every commit as it was pushed, so
+# each stays buildable for a revert or a bisect; the full checks run once, on the tip.
 prepush_commits() {
-  local base="$1" commit tree subject short
-  [ "${KEYPASTE_PREPUSH_ONE_COMMIT:-}" = 1 ] && return 0
+  local base="$1" commit tree subject short paths areas
+  [ "${KEYPASTE_PREPUSH_BUILD_ONLY:-}" = 1 ] && return 0
   for commit in $(git rev-list --reverse "$base..HEAD" | sed '$d'); do
     tree="$(git rev-parse "$commit^{tree}")"
     short="$(git rev-parse --short "$commit")"
     subject="$(git log -1 --format=%s "$commit")"
-    if tree_passed "$tree"; then prepush_skip "$short $subject: its tree passed before"; continue; fi
-    if [ "$list" = true ]; then echo "prepush: would check $short $subject on its own"; continue; fi
-    echo "prepush: $short $subject, on its own in $prepush_worktree"
+    if tree_built "$tree"; then prepush_skip "$short $subject: its tree built before"; continue; fi
+    paths="$(mktemp)"
+    git diff --name-only --no-renames "$base" "$commit" > "$paths"
+    areas="$(bash scripts/plan.sh --paths "$paths" 2>/dev/null)" || { rm -f "$paths"; return 1; }
+    rm -f "$paths"
+    if grep -qx 'docs_only=true' <<<"$areas"; then prepush_skip "$short $subject: its change is documents alone"; continue; fi
+    if ! grep -qxE '(backend|desktop)=true' <<<"$areas"; then prepush_skip "$short $subject: its change plans no build"; continue; fi
+    if [ "$list" = true ]; then echo "prepush: would build $short $subject on its own"; continue; fi
+    echo "prepush: $short $subject, built on its own in $prepush_worktree"
     prepush_worktree_at "$commit" || return 1
-    if ! (cd "$prepush_worktree" && KEYPASTE_PREPUSH_ONE_COMMIT=1 bash scripts/verify.sh prepush); then
-      echo "prepush: $short fails on its own; fix that commit, then run prepush again" >&2
+    if ! (cd "$prepush_worktree" && KEYPASTE_PREPUSH_BUILD_ONLY=1 bash scripts/verify.sh prepush); then
+      echo "prepush: $short fails to build on its own; fix that commit, then run prepush again" >&2
       return 1
     fi
-    record_tree "$tree"
+    record_built_tree "$tree"
   done
 }
 prepush_areas=''
 planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
+
+# The build of each solution the plan says the change affects.
+prepush_build() {
+  if planned_area backend; then prepare keypaste.slnx; else prepush_skip 'backend build: the change plans no backend'; fi
+  if planned_area desktop; then
+    prepare keypaste.app.slnx
+    prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
+  else
+    prepush_skip 'desktop build: the change plans no desktop'
+  fi
+}
 
 # Only what the change since the merge-base with origin/main touches, the working tree included; ci runs the rest.
 profile_prepush() {
@@ -802,6 +826,10 @@ profile_prepush() {
   echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with origin/main"
   prepush_areas="$(bash scripts/plan.sh --paths "$paths")" || { rm -f "$paths"; return 1; }
   rm -f "$paths"
+  if [ "${KEYPASTE_PREPUSH_BUILD_ONLY:-}" = 1 ]; then
+    prepush_build
+    return
+  fi
 
   for path in ${changed[@]+"${changed[@]}"}; do
     [ -f "$path" ] || continue
@@ -886,13 +914,7 @@ profile_prepush() {
   # The App and the CLI derive with the libargon2 they carry only when it is built before them, and only a test runs them.
   if [ "${#projects[@]}" -gt 0 ]; then build_argon2; fi
   argon2=false
-  if planned_area backend; then prepare keypaste.slnx; else prepush_skip 'backend build: the change plans no backend'; fi
-  if planned_area desktop; then
-    prepare keypaste.app.slnx
-    prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
-  else
-    prepush_skip 'desktop build: the change plans no desktop'
-  fi
+  prepush_build
   if planned_area extension; then prepush_skip 'extension: ci builds and tests it with Node and real browsers'; fi
   if planned_area packaging; then prepush_skip 'packaging: ci packages every target'; fi
   if [ "${#projects[@]}" -gt 0 ]; then
