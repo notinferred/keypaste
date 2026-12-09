@@ -1,5 +1,4 @@
 using Keypaste.Core.Terms;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Terms;
 
@@ -10,6 +9,13 @@ namespace Keypaste.Desktop.Terms;
 /// <remarks>Nothing at launch asks: a local vault needs no service, so the terms wait until one is used.</remarks>
 internal sealed class TermsGate
 {
+    /// <summary>Shows the agreement and completes once it closes.</summary>
+    /// <param name="terms">The terms asked for.</param>
+    /// <param name="agreement">The line under the heading: what agreeing accepts and what it goes on to do.</param>
+    /// <param name="agree">Records the agreement; called only when the person agrees.</param>
+    /// <returns>Whether the person agreed; false when nobody could be asked.</returns>
+    internal delegate Task<bool> AskAgreement(TermsOfUse terms, string agreement, Action agree);
+
     private readonly DesktopPreferences _preferences;
 
     /// <param name="preferences">The <c>app.toml</c> the app runs from.</param>
@@ -24,8 +30,8 @@ internal sealed class TermsGate
 
     internal TermsOfUse Terms { get; }
 
-    /// <summary>Shows the agreement and completes once it closes; the app sets it to its window over the main one.</summary>
-    internal Func<TermsAgreementViewModel, Task>? Ask { get; set; }
+    /// <summary>Asks for the agreement; the app sets it to its window over the main one.</summary>
+    internal AskAgreement? Ask { get; set; }
 
     /// <summary>Whether the terms are agreed to, here or by the CLI since this app read <c>app.toml</c>.</summary>
     internal bool HasAgreed => Terms.AreAgreedIn(_preferences.Current) || Terms.AreAgreedIn(_preferences.ReadAgreement());
@@ -46,8 +52,6 @@ internal sealed class TermsGate
         }
 
         // A file that cannot take the agreement still holds it for this run, as Record keeps it in this copy either way.
-        var asking = new TermsAgreementViewModel(Terms, agreement, () => _preferences.Record(Terms.AgreedIn));
-        await ask(asking).ConfigureAwait(true);
-        return asking.Agreed;
+        return await ask(Terms, agreement, () => _preferences.Record(Terms.AgreedIn)).ConfigureAwait(true);
     }
 }

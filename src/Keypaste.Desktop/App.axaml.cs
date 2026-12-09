@@ -18,6 +18,7 @@ using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Terms;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
@@ -1457,14 +1458,15 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>Asks for the terms of use in a window over the main one, until Cancel, Escape, Agree or a lock closes it.</summary>
-    private async Task AskTermsAsync(TermsAgreementViewModel terms)
+    private async Task<bool> AskTermsAsync(TermsOfUse terms, string agreement, Action agree)
     {
         if (_window is null || _agreeing is not null)
         {
-            return;
+            return false;
         }
 
-        _agreeing = new TermsAgreementWindow { DataContext = terms };
+        var asking = new TermsAgreementViewModel(terms, agreement, agree);
+        _agreeing = new TermsAgreementWindow { DataContext = asking };
         try
         {
             await _agreeing.ShowDialog(_window).ConfigureAwait(true);
@@ -1473,6 +1475,8 @@ internal sealed partial class App : Application, IDisposable
         {
             _agreeing = null;
         }
+
+        return asking.Agreed;
     }
 
     private void OnUnlocked(int screen)
