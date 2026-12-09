@@ -175,7 +175,7 @@ Paths are in `src/Keypaste.Core/`.
 | A folder's sealed `.env.keypaste`: its seal (`EnvSeal.cs`), its frame read before verification (`SealedEnvFile.cs`), its lines after (`VerifiedEnvFile.cs`), a file the person names with `--env-file` (`NamedEnvFile.cs`), the project's seal key (`ProjectSealKey.cs`) and what rotating it seals again (`SealKeyRotation.cs`), writing one (`FolderSeal.cs`), which file a folder uses (`EnvFileDiscovery.cs`) and this computer's Yes per folder (`FolderAllowances.cs`) | `Projects/` |
 | KeePass placeholders such as `{PASSWORD}` | `KeePassPlaceholders.cs`, `PlaceholderFill.cs` |
 | Auto-Type planning (nothing here types) | `AutoType/` |
-| keypaste's hidden groups | `ReservedGroups.cs` |
+| keypaste's hidden groups and the names its records are known by there | `ReservedGroups.cs` |
 | One-time codes | `Totp/` |
 | Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |

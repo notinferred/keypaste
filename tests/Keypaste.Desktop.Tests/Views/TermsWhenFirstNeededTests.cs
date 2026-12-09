@@ -124,15 +124,16 @@ public sealed class TermsWhenFirstNeededTests
             return Shell.Share!;
         }
 
-        private Task AskAsync(TermsAgreementViewModel terms)
+        private Task<bool> AskAsync(TermsOfUse terms, string agreement, Action agree)
         {
-            Asked.Add(terms);
+            var asking = new TermsAgreementViewModel(terms, agreement, agree);
+            Asked.Add(asking);
             if (Answer)
             {
-                terms.AgreeCommand.Execute(null);
+                asking.AgreeCommand.Execute(null);
             }
 
-            return Task.CompletedTask;
+            return Task.FromResult(asking.Agreed);
         }
 
         public void Dispose()
@@ -273,7 +274,14 @@ public sealed class TermsWhenFirstNeededTests
         var preferences = new DesktopPreferences(fixture.Home);
         var window = new MainWindow { Width = WindowChrome.DefaultWidth, Height = WindowChrome.DefaultHeight };
         window.Show();
-        var gate = new TermsGate(preferences) { Ask = terms => new TermsAgreementWindow { DataContext = terms }.ShowDialog(window) };
+        var gate = new TermsGate(preferences) { Ask = AskInWindow };
+
+        async Task<bool> AskInWindow(TermsOfUse terms, string agreement, Action agree)
+        {
+            var asking = new TermsAgreementViewModel(terms, agreement, agree);
+            await new TermsAgreementWindow { DataContext = asking }.ShowDialog(window).ConfigureAwait(true);
+            return asking.Agreed;
+        }
 
         var cancelled = gate.AgreedFirstAsync(_signInAgreement);
         RenderedShell.Drain();

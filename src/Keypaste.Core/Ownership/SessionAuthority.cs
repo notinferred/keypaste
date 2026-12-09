@@ -1474,7 +1474,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
             var entries = EntriesOf(preview);
-            var perKey = entries.Select(entry => ApprovalPrompt.Shown(entry.Name)).ToList();
+            var perKey = entries.Select(entry => EntryName.Shown(entry.Name)).ToList();
             List<string> named = [.. perKey.Distinct(StringComparer.Ordinal)];
             var recordable = AuditedLength(named) <= MaximumAgentRunEntriesBytes;
 
@@ -1776,7 +1776,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
     /// <summary>Each source entry of a released set, once, as every prompt and audit line writes it.</summary>
     private static List<string> EntriesOf(EnvResolved set) =>
-        [.. set.Entries.Select(ApprovalPrompt.Shown)];
+        [.. set.Entries.Select(EntryName.Shown)];
 
     /// <summary>The most bytes a <c>keypaste run --session</c> line's <c>entries</c> may take: the record cap less the 2 KiB the rest of the line keeps, so the line fits after the person has answered.</summary>
     public const int MaximumAuditedEntriesBytes = AuditLog.MaximumRecordBytes - 2048;
@@ -1791,7 +1791,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(preview);
 
-        return AuditedLength([.. EntriesOf(preview).Select(entry => ApprovalPrompt.Shown(entry.Name)).Distinct(StringComparer.Ordinal)]) > MaximumAuditedEntriesBytes
+        return AuditedLength([.. EntriesOf(preview).Select(entry => EntryName.Shown(entry.Name)).Distinct(StringComparer.Ordinal)]) > MaximumAuditedEntriesBytes
             ? "the run names more items than one audit line can record"
             : null;
     }

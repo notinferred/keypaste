@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
 
 namespace Keypaste.Core.Sharing;
@@ -83,7 +82,7 @@ public static class ShareTarget
                 return Refused(EditRefusalKind.NotFound, $"no item holds {Clean(env.ToString())}", out refusal);
 
             default:
-                var entries = string.Join(", ", holding.Select(source => ApprovalPrompt.Shown(source.Entry)).Order(StringComparer.Ordinal));
+                var entries = string.Join(", ", holding.Select(source => EntryName.Shown(source.Entry)).Order(StringComparer.Ordinal));
                 return Refused(
                     EditRefusalKind.Invalid,
                     $"{Clean(env.ToString())} is on more than one item ({entries}); share it from one: keypaste share <item> --field {Clean(env.Key)}",

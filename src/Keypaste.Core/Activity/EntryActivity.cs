@@ -264,7 +264,7 @@ public sealed class EntryActivity
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        return Key(ApprovalPrompt.Shown(entry));
+        return Key(EntryName.Shown(entry));
     }
 
     /// <summary>An entry's state and last use, by an agent or by the person's browser.</summary>

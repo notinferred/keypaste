@@ -1,6 +1,6 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
-using Keypaste.Core.Approval;
+using Keypaste.Core;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
 
@@ -108,7 +108,7 @@ internal static class ProjectRemoveCommand
     /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
     internal static int Done(EditDone done, string folder, CliContext context)
     {
-        context.Stderr.WriteLine($"Removed {done.Names[0]} from {ApprovalPrompt.Shown(done.Entry!)} (its value stays in the item's history){folder}");
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history){folder}");
         return CliApp.ExitSuccess;
     }
 }

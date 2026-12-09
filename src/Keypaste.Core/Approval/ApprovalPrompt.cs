@@ -117,16 +117,6 @@ public sealed record ApprovalPrompt
     /// <summary>The UUID of the one item asked about, as hex, or null when the prompt is a picker or the UUID could not be read.</summary>
     public string? Item { get; init; }
 
-    /// <summary>An entry as every prompt and audit line shows it.</summary>
-    /// <param name="entry">The entry.</param>
-    /// <returns>Group separators kept, everything else scrubbed.</returns>
-    public static string Shown(EntryName entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-
-        return Display(entry).Text;
-    }
-
     /// <summary>Builds the prompt for one request, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null when it did not give one.</param>
     /// <param name="entry">The entry the request resolved to.</param>
@@ -146,7 +136,7 @@ public sealed record ApprovalPrompt
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(reason);
 
-        var shownEntry = Display(entry);
+        var shownEntry = EntryName.Display(entry);
         // Prose, not a name: a slash in a reason impersonates nothing, and scrubbing it fired
         // the altered-warning on every ordinary request. See SanitizeProse.
         var shownReason = EntryNameSanitizer.SanitizeProse(reason, MaximumReasonLength);
@@ -167,29 +157,5 @@ public sealed record ApprovalPrompt
             ReasonWasTruncated = reason.Length > MaximumReasonLength,
             ReasonWasAltered = shownReason.WasAltered,
         };
-    }
-
-    /// <summary>The entry rendered for a human: group separators kept, everything else scrubbed.</summary>
-    /// <remarks>
-    /// The title goes through <see cref="EntryNameSanitizer.Sanitize"/> rather than
-    /// <see cref="EntryNameSanitizer.SanitizePath"/>, so a slash inside a title becomes a space.
-    /// That is deliberate: it stops an entry titled <c>../../prod/ROOT_TOKEN</c> from rendering as
-    /// though it lived somewhere it does not, which is the one thing a human reading this line is
-    /// being asked to judge.
-    /// </remarks>
-    internal static SanitizedName Display(EntryName entry)
-    {
-        var title = EntryNameSanitizer.Sanitize(entry.Title);
-
-        if (entry.GroupPath.Length == 0)
-        {
-            return title;
-        }
-
-        var group = EntryNameSanitizer.SanitizePath(entry.GroupPath);
-
-        return new SanitizedName(
-            group.Text + "/" + title.Text,
-            group.WasAltered || title.WasAltered);
     }
 }

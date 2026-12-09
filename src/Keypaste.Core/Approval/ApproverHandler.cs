@@ -90,7 +90,7 @@ public sealed partial class ApproverHandler
     /// <summary>An item a remembered answer names, as every prompt shows it, or null when no live item has that UUID.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>The item's name now.</returns>
-    public string? ItemShown(string item) => _source.ItemNamed(item) is { } name ? ApprovalPrompt.Shown(name) : null;
+    public string? ItemShown(string item) => _source.ItemNamed(item) is { } name ? EntryName.Shown(name) : null;
 
     /// <summary>An entry's own tags, as the exposure and the categories read them.</summary>
     /// <param name="name">The entry.</param>
@@ -349,7 +349,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.VaultChanged, "the item the person chose is no longer in the vault, or no longer one item");
         }
 
-        var display = ApprovalPrompt.Shown(name);
+        var display = EntryName.Shown(name);
 
         if (RequiresLiveApproval(name))
         {
@@ -427,7 +427,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
-        var display = ApprovalPrompt.Shown(name);
+        var display = EntryName.Shown(name);
         var itemId = _source.ItemId(name);
         var category = Category(name, request.Field);
         var subject = Subject(request);
@@ -621,7 +621,7 @@ public sealed partial class ApproverHandler
         }
 
         var shared = offered[0].Name;
-        var display = ApprovalPrompt.Shown(shared);
+        var display = EntryName.Shown(shared);
         var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(shared), subject);
 
         if (_gate.IsInCooldown(cooldownKey))
@@ -682,7 +682,7 @@ public sealed partial class ApproverHandler
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
-            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), ApprovalPrompt.Shown(picked.Name)),
+            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name)),
             (ApprovalAnswer.AlwaysAllowed, not null, _) => Kept(Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))),
             _ => null,
         };

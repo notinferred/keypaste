@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
@@ -380,14 +379,14 @@ public sealed class ApproverProtocolTests
     {
         var smallest = new NamesReply(
             true,
-            [.. Enumerable.Repeat(Listed(new EntryName(string.Empty, string.Empty)), VaultEntryNameLister.MaximumNames)],
+            [.. Enumerable.Repeat(Listed(new EntryName(string.Empty, string.Empty)), AccessIndex.MaximumNames)],
             string.Empty,
             true);
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(smallest), out NamesReply? decoded));
 
         Assert.False(decoded.Complete);
-        Assert.True(decoded.Names.Count < VaultEntryNameLister.MaximumNames);
+        Assert.True(decoded.Names.Count < AccessIndex.MaximumNames);
     }
 
     /// <summary>

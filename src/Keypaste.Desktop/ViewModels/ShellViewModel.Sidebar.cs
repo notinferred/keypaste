@@ -77,17 +77,17 @@ internal sealed partial class ShellViewModel
 
     /// <summary>Whether the person hid the sidebar with View › Hide sidebar; it stays hidden at every width and across locks.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(ContentIsTight))]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar))]
     internal partial bool SidebarHidden { get; private set; }
 
-    /// <summary>Whether the window is under <see cref="Views.WindowChrome.NarrowBelow"/>, where the sidebar gives way to the rail, the list and the item.</summary>
+    /// <summary>Whether the window is too narrow for the sidebar beside the content, where it gives way to the rail, the list and the item; the view judges it from the window's width.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays), nameof(ContentIsTight))]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays))]
     internal partial bool IsNarrow { get; set; }
 
     /// <summary>Whether View › Show sidebar opened the sidebar over the content of a narrow window.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays), nameof(ContentIsTight))]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays))]
     private partial bool SidebarOpenedOver { get; set; }
 
     /// <summary>Whether Items, one of its vault places, is in view: the places the sidebar lists.</summary>
@@ -111,14 +111,9 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether the sidebar lies over the content rather than beside it.</summary>
     internal bool SidebarOverlays => ShowsItemsPlace && IsNarrow && SidebarOpenedOver;
 
-    /// <summary>The window's width, in the design's pixels, which <see cref="ContentIsTight"/> is judged from.</summary>
+    /// <summary>Whether the content is too tight for the log's every column, whatever takes the rest of the window; the view judges it from the window's width and what the sidebar takes.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ContentIsTight))]
-    internal partial double WindowWidth { get; set; }
-
-    /// <summary>Whether the content is under <see cref="Views.WindowChrome.ContentTightBelow"/> wide, where the log drops a column, whatever takes the rest of the window.</summary>
-    internal bool ContentIsTight =>
-        WindowWidth - Views.WindowChrome.RailWidth - (ShowsSidebar && !SidebarOverlays ? Views.WindowChrome.SidebarWidth : 0) < Views.WindowChrome.ContentTightBelow;
+    internal partial bool ContentIsTight { get; set; }
 
     /// <summary>View › Hide sidebar and Show sidebar: the person's kept choice in a wide window, the sidebar over the content in a narrow one.</summary>
     [RelayCommand]

@@ -497,7 +497,7 @@ public static class RequestRecords
     /// <param name="decision">Whether the values were released.</param>
     /// <param name="method">How that was decided.</param>
     /// <param name="reason">keypaste's own explanation. Trusted text.</param>
-    /// <param name="entries">Each entry the run released or asked about, as <see cref="ApprovalPrompt.Shown"/> writes it, or null.</param>
+    /// <param name="entries">Each entry the run released or asked about, as <see cref="EntryName.Shown"/> writes it, or null.</param>
     /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
@@ -832,7 +832,7 @@ public static class RequestRecords
 
         foreach (var item in report.Conflicts.Select(conflict => conflict.Item).Concat(report.Kept.Select(kept => kept.Item)))
         {
-            var shown = ApprovalPrompt.Shown(item);
+            var shown = EntryName.Shown(item);
 
             // As the line writes it: escaped, quoted and followed by a comma.
             var cost = System.Text.Json.JsonEncodedText.Encode(shown).EncodedUtf8Bytes.Length + 3;
@@ -1135,7 +1135,7 @@ public static class RequestRecords
             Session = session,
             Vault = vault,
             ReleasedFrom = released && !string.Equals(releasedFrom, vault, StringComparison.Ordinal) ? releasedFrom : null,
-            Entries = released ? reply.Set.Entries.Select(ApprovalPrompt.Shown).ToList() : null,
+            Entries = released ? reply.Set.Entries.Select(EntryName.Shown).ToList() : null,
         };
     }
 }

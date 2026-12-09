@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Settings;
@@ -225,7 +224,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        List<string> names = [.. report.Taken.Take(20).Select(ApprovalPrompt.Shown)];
+        List<string> names = [.. report.Taken.Take(20).Select(EntryName.Shown)];
         var more = report.Taken.Count > names.Count ? string.Create(CultureInfo.InvariantCulture, $", and {report.Taken.Count - names.Count} more") : string.Empty;
         row.Review = report.Taken.Count == 0
             ? "This copy has nothing your vault doesn't. Merging only moves it in with the backups."

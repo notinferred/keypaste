@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core.Projects;
 
@@ -80,7 +79,7 @@ public sealed class ProjectDeletion
 
         if (ToTrash.Count > 0)
         {
-            lines.Add($"{Count(ToTrash.Count)} {(ToTrash.Count == 1 ? "moves" : "move")} to Trash: {string.Join(", ", ToTrash.Select(ApprovalPrompt.Shown))}.");
+            lines.Add($"{Count(ToTrash.Count)} {(ToTrash.Count == 1 ? "moves" : "move")} to Trash: {string.Join(", ", ToTrash.Select(EntryName.Shown))}.");
         }
 
         foreach (var kept in ToUntag)
@@ -376,7 +375,7 @@ public sealed class StageRename
 
         if (Home is { } home)
         {
-            lines.Add($"{ApprovalPrompt.Shown(home)} becomes {ApprovalPrompt.Shown(EnvStore.HomeEntry(Project, Renamed))}.");
+            lines.Add($"{EntryName.Shown(home)} becomes {EntryName.Shown(EnvStore.HomeEntry(Project, Renamed))}.");
         }
 
         if (BecomesProtected is { } protects)
@@ -427,7 +426,7 @@ public sealed class StageRename
 
         if (Home is { } home && vault.RenameEntry(home, EnvStore.HomeEntry(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
         {
-            problem = $"{ApprovalPrompt.Shown(home)} kept its title; the stage is renamed";
+            problem = $"{EntryName.Shown(home)} kept its title; the stage is renamed";
             return true;
         }
 

@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 
@@ -716,7 +715,7 @@ public sealed record RunRequest
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason)
 {
-    /// <summary>Each entry released or asked about, as <see cref="ApprovalPrompt.Shown"/> writes it.</summary>
+    /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
     /// <summary>The session that answered, or null when none did.</summary>

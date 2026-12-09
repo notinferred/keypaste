@@ -1,7 +1,7 @@
 using Polly;
 using Polly.Retry;
 
-namespace Keypaste.Core.Internal;
+namespace Keypaste.Core;
 
 /// <summary>Retries whose waits block the calling thread.</summary>
 /// <remarks>

@@ -1,6 +1,5 @@
 using System.Windows.Input;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
@@ -360,11 +359,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What the replace form is headed with.</summary>
     /// <remarks>An entry several environments read is named with each of them, since every one gets the new value.</remarks>
     internal string ReplacePrompt => Replacing is { } row
-        ? $"New value for {row.DisplayKey} on {ApprovalPrompt.Shown(row.Source.Entry)}{ReadBy(row.Source.Entry)}. The old one stays in the item's history."
+        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.Entry)}. The old one stays in the item's history."
         : string.Empty;
 
     /// <summary>The key and the item in <see cref="ReplacePrompt"/>, for its mono runs.</summary>
-    internal string? ReplaceWords => Replacing is { } row ? $"{row.DisplayKey}|{ApprovalPrompt.Shown(row.Source.Entry)}" : null;
+    internal string? ReplaceWords => Replacing is { } row ? $"{row.DisplayKey}|{EntryName.Shown(row.Source.Entry)}" : null;
 
     /// <summary>The value replacing an existing variable value.</summary>
     internal SecretField ReplacementValue { get; }
@@ -840,7 +839,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 variable,
                 new RelayCommand(() => Act(key, profile, state)))
             {
-                Sources = [.. sources.Select(ApprovalPrompt.Shown)],
+                Sources = [.. sources.Select(EntryName.Shown)],
                 SourceTitles = [.. sources.Select(TitleOf)],
                 Also = sources is [var only] ? Elsewhere(only, profile) : [],
                 Picked = known?.Picked ?? false,
@@ -1461,7 +1460,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         // new key the person did not ask for.
         if (!EnvResolution.List(open, Name, SelectedProfile).Sources.Contains(row.Source))
         {
-            _report($"{row.DisplayKey} is no longer on {ApprovalPrompt.Shown(row.Source.Entry)}, so nothing was written. Check the list, then try again.");
+            _report($"{row.DisplayKey} is no longer on {EntryName.Shown(row.Source.Entry)}, so nothing was written. Check the list, then try again.");
             CancelReplaceQuietly();
             Reload();
             return;
@@ -1553,7 +1552,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         Removing = null;
         _report(null);
-        _announce($"Removed {row.DisplayKey} from {ApprovalPrompt.Shown(row.Source.Entry)}. Its value stays in the item's history.", ToastTone.Success);
+        _announce($"Removed {row.DisplayKey} from {EntryName.Shown(row.Source.Entry)}. Its value stays in the item's history.", ToastTone.Success);
 
         Reload();
     }
@@ -1695,7 +1694,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         if (tags.Count == 0)
         {
-            _report($"{ApprovalPrompt.Shown(entry)} is no longer in {DisplayName}/{EntryNameSanitizer.Sanitize(environment).Text}. Check the list, then try again.");
+            _report($"{EntryName.Shown(entry)} is no longer in {DisplayName}/{EntryNameSanitizer.Sanitize(environment).Text}. Check the list, then try again.");
             Reload();
             return;
         }
@@ -1731,7 +1730,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var entry = ApprovalPrompt.Shown(change.Entry);
+        var entry = EntryName.Shown(change.Entry);
         var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
         var write = await _session.WriteAsync(
             vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags),

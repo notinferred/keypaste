@@ -34,7 +34,7 @@ internal static class AuditCheckpoint
 {
     internal const string Method = "checkpoint";
 
-    internal const string KeyTitle = "audit-checkpoints";
+    internal const string KeyTitle = ReservedGroups.AuditCheckpointsKey;
 
     internal const string KeyField = "key";
 

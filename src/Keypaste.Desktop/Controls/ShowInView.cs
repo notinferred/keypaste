@@ -20,7 +20,7 @@ internal sealed class ShowInView : AvaloniaObject
         AvaloniaProperty.RegisterAttached<ShowInView, Control, bool>("Scrolls");
 
     /// <summary>A form has just appeared, for a menu whose closing takes the keyboard back.</summary>
-    internal static event Action<Control>? Shown;
+    private static event Action<Control>? Shown;
 
     static ShowInView()
     {
@@ -142,5 +142,27 @@ internal sealed class ShowInView : AvaloniaObject
                     ?.Focus();
             },
             DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Closing hands the keyboard back to where it was, so a form a choice opened takes it only after that.</summary>
+    internal static void GiveTheKeyboardToWhatItOpens(MenuFlyout flyout)
+    {
+        Control? opened = null;
+        void Heard(Control form) => opened = form;
+
+        flyout.Opening += (_, _) =>
+        {
+            opened = null;
+            Shown += Heard;
+        };
+        flyout.Closed += (_, _) =>
+        {
+            Shown -= Heard;
+
+            if (opened is { } form)
+            {
+                TakeTheKeyboard(form);
+            }
+        };
     }
 }

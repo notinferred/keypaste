@@ -90,7 +90,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             _vault.AddEntry(new VaultEntry { GroupPath = wide.GroupPath, Title = wide.Title });
             Assert.True(_vault.SetFields(wide, [new FieldWrite(wide.Title, $"w{i}")]));
             Assert.True(_vault.AddTag(wide, "env:wide"));
-            items.Add(ApprovalPrompt.Shown(wide));
+            items.Add(EntryName.Shown(wide));
         }
 
         _vault.Save();

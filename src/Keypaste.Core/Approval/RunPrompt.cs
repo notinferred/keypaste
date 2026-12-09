@@ -4,7 +4,7 @@ namespace Keypaste.Core.Approval;
 
 /// <summary>One variable a run would inject, as a person is shown it: names, never a value.</summary>
 /// <param name="Name">The variable name the command sees.</param>
-/// <param name="Entry">Where its value lives, as <see cref="ApprovalPrompt.Shown"/> writes it.</param>
+/// <param name="Entry">Where its value lives, as <see cref="EntryName.Shown"/> writes it.</param>
 /// <param name="Field">Which field of that entry.</param>
 public sealed record RunPromptVariable(string Name, string Entry, string Field)
 {

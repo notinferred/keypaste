@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 
@@ -691,7 +690,7 @@ public static class EnvResolution
 
         return [.. members
             .OrderBy(member => member.Key, StringComparer.Ordinal)
-            .ThenBy(member => ApprovalPrompt.Shown(member.Entry.Name), StringComparer.Ordinal)];
+            .ThenBy(member => EntryName.Shown(member.Entry.Name), StringComparer.Ordinal)];
     }
 
     private static EnvListing Listing(List<EnvMember> members, EnvOutcome outcome) =>
@@ -699,5 +698,5 @@ public static class EnvResolution
 
     /// <summary>The entries holding some members, as a prompt shows them, in ordinal order; two entries sharing a path are both named.</summary>
     private static string Where(IReadOnlyList<EnvMember> members) =>
-        string.Join(", ", members.Select(member => ApprovalPrompt.Shown(member.Entry.Name)).Order(StringComparer.Ordinal));
+        string.Join(", ", members.Select(member => EntryName.Shown(member.Entry.Name)).Order(StringComparer.Ordinal));
 }

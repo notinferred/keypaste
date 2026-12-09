@@ -730,7 +730,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(NewMenuLabel));
             OnPropertyChanged(nameof(ShowsSidebar));
             OnPropertyChanged(nameof(SidebarOverlays));
-            OnPropertyChanged(nameof(ContentIsTight));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
@@ -2150,7 +2149,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var unsaved = ShownSession.Unsaved;
         var items = unsaved.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
-        List<string> named = [.. items.Take(3).Select(Core.Approval.ApprovalPrompt.Shown)];
+        List<string> named = [.. items.Take(3).Select(Core.EntryName.Shown)];
 
         if (items.Count > 3)
         {
