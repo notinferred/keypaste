@@ -417,7 +417,7 @@ Install the .NET SDK that `global.json` selects, then:
 ```
 dotnet restore keypaste.app.slnx --locked-mode
 dotnet build   keypaste.app.slnx -c Release
-dotnet run --project src/Keypaste.App -c Release
+dotnet run --project src/Keypaste.Desktop -c Release
 ```
 
 If a build fails with `Access to the path 'artifacts\...' is denied`, close the app and rebuild with `-nodeReuse:false`.
