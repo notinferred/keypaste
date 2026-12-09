@@ -101,7 +101,7 @@
     },
     "app": {
       "projects": [
-        "src/Keypaste.App/Keypaste.App.csproj",
+        "src/Keypaste.Desktop/Keypaste.Desktop.csproj",
         "src/Keypaste.Cli/Keypaste.Cli.csproj"
       ],
       "runtime_identifiers": [

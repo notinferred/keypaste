@@ -261,7 +261,7 @@ build_libsodium() {
 
 # Each test project builds the programs its tests start through its own references, but Processes.Tests, which
 # references none and starts what its Built.cs names.
-processes_programs=(src/Keypaste.Cli src/Keypaste.App tests/Keypaste.AppDriver tests/Keypaste.FakeBrowser tests/Keypaste.FakeMcpClient)
+processes_programs=(src/Keypaste.Cli src/Keypaste.Desktop tests/Keypaste.AppDriver tests/Keypaste.FakeBrowser tests/Keypaste.FakeMcpClient)
 prepare_projects() {
   local i programs=()
   for i in "${!projects[@]}"; do
@@ -297,7 +297,7 @@ test_projects() {
     name="$(basename "${projects[$i]%.csproj}")"
     trx_options "$name"
     options=("${trx[@]}" ${project_filter[@]+"${project_filter[@]}"})
-    if [ "${projects[$i]}" = tests/Keypaste.App.Tests ]; then options+=(--long-running 120); fi
+    if [ "${projects[$i]}" = tests/Keypaste.Desktop.Tests ]; then options+=(--long-running 120); fi
     # A query filter is the only one whose values OR across classes and traits.
     # shellcheck disable=SC2206 # class names hold no spaces or glob characters
     if [ "${#project_levels[@]}" -gt 0 ] && case " ${level_projects[*]:-} " in *" ${projects[$i]} "*) true ;; *) false ;; esac; then
@@ -365,26 +365,26 @@ test_backend() {
   [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so App.Tests runs as four processes split by the times its test reports
+# One process drives one headless UI thread, so Desktop.Tests runs as four processes split by the times its test reports
 # measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
-  "--filter-class Keypaste.App.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer Keypaste.App.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
-  "--filter-not-namespace Keypaste.App.Tests.Rendering Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
+  "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
+  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
 )
 app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
 test_desktop() {
   local shard i code=0 pids=() report
   trx_options app-windows
-  run_tests 'test App.Windows.Tests' dotnet test tests/Keypaste.App.Windows.Tests/Keypaste.App.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
+  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
   mkdir -p artifacts/test-logs
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
-    run_tests "test App.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.App.Tests/release/Keypaste.App.Tests.dll \
+    run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
@@ -813,8 +813,8 @@ profile_prepush() {
 
   for class in $(printf '%s\n' ${classes[@]+"${classes[@]}"} | sort -u); do
     case "$class:$(uname -s)" in
-      Keypaste.App.Windows.Tests.*:MINGW*|Keypaste.App.Windows.Tests.*:MSYS*) ;;
-      Keypaste.App.Windows.Tests.*) prepush_skip "$class: it runs on Windows"; continue ;;
+      Keypaste.Desktop.Windows.Tests.*:MINGW*|Keypaste.Desktop.Windows.Tests.*:MSYS*) ;;
+      Keypaste.Desktop.Windows.Tests.*) prepush_skip "$class: it runs on Windows"; continue ;;
     esac
     add_target "$class"
   done
@@ -829,8 +829,8 @@ profile_prepush() {
       # Browser's tests need the libsodium build, so they sweep only for Browser's own change; ci runs them for the rest.
       if [ "$path" = tests/Keypaste.Browser.Tests ] && ! grep -qE '^(src/Keypaste\.Browser|tests/Keypaste\.Browser\.Tests)/' <<< "$(printf '%s\n' "${changed[@]}")"; then prepush_skip "$path's Unit and Rules tests: the change leaves Browser alone, and ci runs them"; continue; fi
       case "$path:$(uname -s)" in
-        tests/Keypaste.App.Windows.Tests:MINGW*|tests/Keypaste.App.Windows.Tests:MSYS*) ;;
-        tests/Keypaste.App.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;
+        tests/Keypaste.Desktop.Windows.Tests:MINGW*|tests/Keypaste.Desktop.Windows.Tests:MSYS*) ;;
+        tests/Keypaste.Desktop.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;
       esac
       add_target "$path"
       level_projects+=("$path")

@@ -1,9 +1,9 @@
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.Tests.Clipboard;
-using Keypaste.App.Tests.ViewModels;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

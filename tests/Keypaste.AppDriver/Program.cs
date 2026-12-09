@@ -1,11 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
-using Keypaste.App;
-using Keypaste.App.Clipboard;
-using Keypaste.App.Globalization;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -14,6 +9,11 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.AppDriver;
 

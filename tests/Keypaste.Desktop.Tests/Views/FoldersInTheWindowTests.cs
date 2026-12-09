@@ -1,0 +1,140 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views;
+
+/// <summary>Folders and smart groups as drawn: the sidebar's rows and their menus, the toolbar's Move to folder, and the dialogs, which take the keyboard.</summary>
+[Trait("Level", "UI")]
+public sealed class FoldersInTheWindowTests
+{
+    private static RenderedShell WithFolders(string prefix) =>
+        new(prefix, vault =>
+        {
+            vault.CreateGroup(string.Empty, "Work", out _);
+            vault.AddEntry(new VaultEntry { Title = "console", Username = "ops", Password = "aws", GroupPath = "Work/AWS" });
+        });
+
+    [Fact]
+    public Task The_sidebar_draws_each_folder_under_its_vault_and_the_smart_groups_heading_whose_plus_opens_the_editor() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-sidebar-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var nav = shell.Named<ListBox>("Nav");
+
+        Assert.Equal(["Work", "Work / AWS"], nav.GetVisualDescendants().OfType<ListBoxItem>().Select(item => item.DataContext).OfType<FolderRow>().Select(row => row.Name));
+        var heading = nav.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.DataContext is SmartGroupsHeading);
+        Assert.False(heading.Focusable);
+
+        shell.Tap(heading.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewSmartGroup"));
+        RenderedShell.Drain();
+
+        Assert.True(shell.Shell.HasSmartGroupEditor);
+        Assert.True(shell.Named<Border>("SmartGroupDialog").IsEffectivelyVisible);
+        Assert.True(shell.Named<TextBox>("SmartGroupName").IsFocused, "the editor did not take the keyboard");
+        shell.Tap(shell.Named<Button>("CancelSmartGroup"));
+        RenderedShell.Drain();
+        Assert.False(shell.Shell.HasSmartGroupEditor);
+    });
+
+    [Fact]
+    public Task The_toolbars_Move_to_folder_lists_the_vaults_folders_and_moves_the_open_item() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-toolbar-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        var (menu, _) = shell.OpenMenu("MoveToFolderButton");
+        var rows = Menus.Rows(menu).ToList();
+
+        Assert.Equal(["Work", "Work / AWS", Strings.NoFolder, Strings.NewFolderLabel], rows.Select(row => row.Header));
+        Menus.Choose(menu, rows[0]);
+        shell.Settle();
+
+        Assert.Null(entries.Error);
+        Assert.Equal("Work", entries.Selected?.GroupPath);
+        Assert.Equal("1", shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work").Count);
+    });
+
+    [Fact]
+    public Task Chosen_items_dragged_onto_a_sidebar_folder_move_there() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-drag-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var github = entries.Rows.Single(row => row.Title == "github");
+        entries.Selected = github;
+        entries.Chosen = [github];
+        RenderedShell.Drain();
+        var folder = shell.Named<ListBox>("Nav").GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.DataContext is FolderRow { Name: "Work / AWS" });
+
+        using var drag = EntriesView.ChosenItemsDrag();
+        WindowDrag.Drop(shell.Window, WindowDrag.Centre(shell.Window, folder), drag);
+        shell.Settle();
+
+        Assert.Null(entries.Error);
+        Assert.Equal("Work/AWS", entries.Rows.Single(row => row.Title == "github").GroupPath);
+    });
+
+    // The 1.0.0 crash on macOS: an item with only an in-process format put a dragging item over an empty pasteboard, and AppKit aborted the app.
+    [Fact]
+    public void Each_item_of_a_drag_of_items_writes_to_the_system_pasteboard_and_carries_no_value()
+    {
+        using var drag = EntriesView.ChosenItemsDrag();
+
+        var item = Assert.Single(drag.Items);
+        Assert.True(item.Formats.Any(format => format.Kind != DataFormatKind.InProcess), $"the drag's item has only in-process formats: {string.Join(", ", item.Formats)}");
+        Assert.All(item.Formats.OfType<DataFormat<string>>(), format => Assert.Equal(string.Empty, item.TryGetValue(format)));
+        Assert.Equal(item.Formats.Count, item.Formats.OfType<DataFormat<string>>().Count());
+    }
+
+    [Fact]
+    public Task A_folders_menu_renames_it_in_a_dialog_that_takes_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-menu-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var folder = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work / AWS");
+
+        var menu = shell.Commands.ContextMenu(folder)!.OfType<AppCommand>().ToList();
+        Assert.Equal([Strings.RenameFolderLabel, Strings.DeleteFolderLabel], menu.Select(command => command.Header));
+
+        menu[0].Run();
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<Border>("FolderDialog").IsEffectivelyVisible);
+        Assert.True(shell.Named<TextBox>("FolderName").IsFocused, "the dialog did not take the keyboard");
+        shell.Named<TextBox>("FolderName").Text = "Cloud";
+        shell.Tap(shell.Named<Button>("ConfirmFolder"));
+        RenderedShell.Drain();
+
+        Assert.False(shell.Shell.HasFolderPrompt);
+        Assert.Contains(shell.Shell.SidebarRows.OfType<FolderRow>(), row => row.Name == "Work / Cloud");
+    });
+
+    [Fact]
+    public Task Deleting_a_folder_asks_first_with_Cancel_holding_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = WithFolders("keypaste-folders-delete-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var folder = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+
+        shell.Shell.DeleteFolder(folder);
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<Button>("CancelFolder").IsFocused, "Cancel did not hold the keyboard");
+        Assert.Contains("danger", shell.Named<Button>("ConfirmFolder").Classes);
+        Assert.False(shell.Named<Button>("ConfirmFolder").IsDefault);
+        Assert.False(shell.Named<TextBox>("FolderName").IsEffectivelyVisible);
+        shell.Tap(shell.Named<Button>("CancelFolder"));
+        RenderedShell.Drain();
+
+        Assert.Contains(shell.Shell.SidebarRows.OfType<FolderRow>(), row => row.Name == "Work");
+    });
+}

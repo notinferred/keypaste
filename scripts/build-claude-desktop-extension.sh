@@ -39,7 +39,7 @@ stage="$work/keypaste"
 mkdir -p "$stage/server"
 sed "s/{version}/$version/g" "$ROOT/packaging/claude-desktop/manifest.json" >"$stage/manifest.json"
 cp "$ROOT/packaging/claude-desktop/server/index.js" "$stage/server/"
-cp "$ROOT/src/Keypaste.App/Assets/keypaste-256.png" "$stage/icon.png"
+cp "$ROOT/src/Keypaste.Desktop/Assets/keypaste-256.png" "$stage/icon.png"
 "$mcpb" validate "$stage" >&2
 mkdir -p "$out"
 bundle="$(cd "$out" && pwd)/keypaste-$version.mcpb"

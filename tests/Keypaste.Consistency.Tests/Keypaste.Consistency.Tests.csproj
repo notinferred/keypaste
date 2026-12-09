@@ -20,11 +20,11 @@
   -->
   <ItemGroup>
     <Compile Include="../Keypaste.Cli.Tests/CliHarness.cs" Link="CliHarness.cs" />
-    <Compile Include="../Keypaste.App.Tests/Clipboard/FakeClipboard.cs" Link="FakeClipboard.cs" />
-    <Compile Include="../Keypaste.App.Tests/ViewModels/NewItemForm.cs" Link="NewItemForm.cs" />
-    <Compile Include="../Keypaste.App.Tests/ViewModels/EnvPasting.cs" Link="EnvPasting.cs" />
+    <Compile Include="../Keypaste.Desktop.Tests/Clipboard/FakeClipboard.cs" Link="FakeClipboard.cs" />
+    <Compile Include="../Keypaste.Desktop.Tests/ViewModels/NewItemForm.cs" Link="NewItemForm.cs" />
+    <Compile Include="../Keypaste.Desktop.Tests/ViewModels/EnvPasting.cs" Link="EnvPasting.cs" />
     <!-- The app suite's throwaway home, named after whichever assembly compiles it. -->
-    <Compile Include="../Keypaste.App.Tests/IsolatedHome.cs" Link="IsolatedHome.cs" />
+    <Compile Include="../Keypaste.Desktop.Tests/IsolatedHome.cs" Link="IsolatedHome.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
   </ItemGroup>
@@ -34,7 +34,7 @@
     in neither solution, and verify.sh's desktop profile, which ci.yml's desktop jobs run, for what builds it.
   -->
   <ItemGroup>
-    <ProjectReference Include="../../src/Keypaste.App/Keypaste.App.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
     <ProjectReference Include="../../src/Keypaste.Cli/Keypaste.Cli.csproj" />
   </ItemGroup>
 

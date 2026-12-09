@@ -1,0 +1,472 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.UnlockForm"
+             x:DataType="vm:UnlockViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.form-message">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    </Style>
+    <Style Selector="TextBlock.form-message.error">
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <Style Selector="TextBlock.form-heading">
+      <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.form-file">
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <!-- Unlock is the filled accent whether or not it can be pressed yet: waiting, it is the same pill, faded, never a blank one. -->
+    <Style Selector="Button#Unlock.primary:disabled:not(.busy)">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Button#Unlock.primary:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+    </Style>
+    <Style Selector="Grid.unlock-row > Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.unlock-row > Button#Unlock, Grid.unlock-row > Button#Wake">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <!-- Waiting to unlock: one quiet card of rows above the form, each the requester, what it asked, and its time draining. -->
+    <Style Selector="Border.waiting-list">
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+    <Style Selector="ProgressBar.waiting-time">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="MinHeight" Value="2" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+
+    <!-- A wrong password draws the field's edge in the danger colour until the next keystroke; the message under it says so in words. -->
+    <Style Selector="ctl|MaskedInput.refused /template/ Border#Frame, ctl|MaskedInput.refused:focus /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <Style Selector="ctl|MaskedInput.busy">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <!-- Room at the field's end for Touch ID or Windows Hello. -->
+    <Style Selector="ctl|MaskedInput.quick">
+      <Setter Property="Padding" Value="12,0,40,0" />
+    </Style>
+    <Style Selector="Button.in-field">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+    </Style>
+
+    <!-- The other ways in, under Unlock: quiet 24px pills with an icon, and the chips that replace them once chosen, the same height. -->
+    <Style Selector="Button.factor">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="Border.chip.factor">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <!-- A key file or YubiKey a refused unlock used is outlined in the danger colour, as the password's field is. -->
+    <Style Selector="Border.chip.factor.refused">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- Each focus ring is a 2px gap and a 2px accent ring that follows its control's corners: a pill's, or the round Touch ID's. -->
+    <Style Selector="Grid.unlock-row > Button">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="-4" BorderThickness="2" CornerRadius="18" BorderBrush="{DynamicResource KpFocusRing}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.in-field, Button.factor">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="-4" BorderThickness="2" CornerRadius="16" BorderBrush="{DynamicResource KpFocusRing}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="WrapPanel.factors">
+      <Setter Property="ItemSpacing" Value="4" />
+      <Setter Property="LineSpacing" Value="4" />
+      <Setter Property="ItemsAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.factors">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="WrapPanel.form-actions">
+      <Setter Property="ItemSpacing" Value="8" />
+      <Setter Property="LineSpacing" Value="8" />
+      <Setter Property="ItemsAlignment" Value="End" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The one unlock form, for the whole-window lock and a vault locked in the sidebar alike: open, create or restore one vault, Unlock or Create vault its one accent.
+       The vault is named as the screen's heading. -->
+  <StackPanel Width="288" Spacing="16">
+
+    <!-- Opening the selected vault: its tile in its hue, its title and where its file is, then the password, Unlock, and the other ways in. -->
+    <StackPanel IsVisible="{Binding IsOpening}">
+      <!-- The requests waiting for this vault's unlock (GL-130), as each named itself; a row asks nothing (THREATS.md T-7). -->
+      <Border Name="WaitingList" Classes="waiting-list" IsVisible="{Binding HasWaiting}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WaitingToUnlock}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WaitingRow">
+                <StackPanel Margin="0,2" AutomationProperties.Name="{Binding Spoken}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="size-13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                      <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{DynamicResource KpTextSecondary}" /><Run Text="{Binding Asked}" Foreground="{DynamicResource KpTextSecondary}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding TimeLeft}" />
+                  </Grid>
+                  <ProgressBar Classes="waiting-time" Value="{Binding Left}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <ctl:Monogram Name="VaultTile" Id="{Binding SelectedHue}" Mark="{x:Static ctl:ItemMark.Vault}" Size="64" CornerRadius="14" HorizontalAlignment="Center" />
+      <TextBlock Name="UnlockHeading" Classes="h1 form-heading" Margin="0,16,0,0" Text="{Binding Heading}" />
+      <TextBlock Name="UnlockFile" Classes="caption form-file" Margin="0,2,0,0" Text="{Binding SelectedPlace}" ToolTip.Tip="{Binding SelectedLocation}" />
+      <TextBlock ctl:MachineRuns.InText="True" Name="LockNote" Classes="caption" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LockNote}" IsVisible="{Binding HasLockNote}" />
+
+      <StackPanel Margin="0,8,0,0" Spacing="2" IsVisible="{Binding HasNewFileLocation}" ctl:Announcer.Says="{Binding NewFileNotice}">
+        <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" Text="{x:Static res:Strings.KeypasteHasntOpenedThisFileBefore}" />
+        <TextBlock Name="NewFileLocation" Classes="mono muted size-12" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding NewFileLocation}" />
+      </StackPanel>
+
+      <TextBlock Name="PasswordLabel" Classes="label" Margin="0,24,0,6" Text="{x:Static res:Strings.MasterPassword}" />
+      <!-- Where Windows Hello or Touch ID can open the vault it sits at the field's end, and Return on the empty field asks it. Its name is set in code, from the screen's literal labels. -->
+      <Panel>
+        <ctl:MaskedInput Name="Password"
+                         Classes="size-14"
+                         Classes.refused="{Binding IsPasswordRefused}"
+                         Classes.busy="{Binding Busy}"
+                         Classes.quick="{Binding OffersQuickUnlock}"
+                         AllowsPaste="True"
+                         MaskedLength="{Binding MaskedLength}"
+                         RevealSource="{Binding MasterRevealed}"
+                         IsEnabled="{Binding CanTypePassword}"
+                         AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
+        <Button Name="QuickUnlock" Classes="ghost in-field" IsVisible="{Binding OffersQuickUnlock}" IsDefault="{Binding ReturnAsksQuickUnlock}" Command="{Binding ResumeCommand}">
+          <ctl:KpIcon Icon="fingerprint" Size="14" />
+        </Button>
+      </Panel>
+      <!-- The message's line is kept while empty, so a refusal never moves Unlock. -->
+      <TextBlock Name="PasswordMessage" Classes="form-message size-13" Classes.error="{Binding IsError}" Margin="0,8,0,0" MinHeight="18" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
+      <Button Name="RestoreBackup" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding OffersRestoreLink}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
+
+      <!-- A YubiKey's touch is asked in Unlock's own place, so the form never grows a second prompt. -->
+      <Grid Classes="unlock-row" ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,12,0,0">
+        <!-- Asleep, Unlock is the person's press that wakes the field and asks Touch ID or Windows Hello at once with keypaste in front (THREATS.md T-7). -->
+        <Button Name="Wake"
+                Classes="primary"
+                IsVisible="{Binding IsAsleep}"
+                Command="{Binding WakeCommand}"
+                Content="{x:Static res:Strings.Unlock}"
+                AutomationProperties.Name="{x:Static res:Strings.Unlock}" />
+        <Button Name="Unlock"
+                IsVisible="{Binding !IsAsleep}"
+                Classes.primary="{Binding UnlockIsPrimary}"
+                Classes.busy="{Binding Busy}"
+                IsDefault="{Binding UnlocksOnReturn}"
+                Command="{Binding UnlockCommand}"
+                AutomationProperties.Name="{x:Static res:Strings.Unlock}">
+          <Panel>
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsWaitingForTouch}">
+              <ctl:KpIcon Icon="refresh-cw" Size="14" IsVisible="{Binding IsUnlocking}" Classes.spinning="{Binding IsUnlocking}" />
+              <TextBlock Text="{x:Static res:Strings.Unlock}" IsVisible="{Binding !Busy}" />
+              <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
+            </StackPanel>
+            <StackPanel Name="TouchPrompt" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsWaitingForTouch}">
+              <Border Classes="dot waiting" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+        </Button>
+      </Grid>
+      <Button Name="CancelTouch" Classes="ghost sm" Margin="0,8,0,0" HorizontalAlignment="Center" IsVisible="{Binding IsWaitingForTouch}" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
+
+      <!-- Wraps to a second line where a language's words don't fit side by side. -->
+      <WrapPanel Classes="factors" Margin="0,8,0,0" IsEnabled="{Binding CanTypePassword}">
+        <Button Name="ChooseKeyfile"
+                Classes="ghost factor"
+                IsVisible="{Binding !HasKeyfile}"
+                Command="{Binding ChooseKeyfileCommand}"
+                ToolTip.Tip="{x:Static res:Strings.UnlockWithAKeyFileToo}"
+                AutomationProperties.Name="{x:Static res:Strings.UnlockWithAKeyFileToo}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="file-key" Size="14" />
+            <TextBlock Text="{x:Static res:Strings.UseKeyFileLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="chip factor" Classes.refused="{Binding IsKeyfileRefused}" IsVisible="{Binding HasKeyfile}" ToolTip.Tip="{Binding KeyfilePath}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="file-key" Size="14" Foreground="{DynamicResource KpTextSecondary}" />
+            <TextBlock Text="{Binding KeyfileName}" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <Button Classes="chip-remove" Command="{Binding ClearKeyfileCommand}" ToolTip.Tip="{x:Static res:Strings.UnlockWithoutAKeyFile}" AutomationProperties.Name="{x:Static res:Strings.UnlockWithoutAKeyFile}">
+              <ctl:KpIcon Icon="x" Size="14" />
+            </Button>
+          </StackPanel>
+        </Border>
+        <Button Name="UseHardwareKey"
+                Classes="ghost factor"
+                Command="{Binding UseHardwareKeyCommand}"
+                ToolTip.Tip="{x:Static res:Strings.UnlockWithAYubiKeyToo}"
+                AutomationProperties.Name="{x:Static res:Strings.UnlockWithAYubiKeyToo}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="OffersHardwareKey" />
+              <Binding Path="!UsesHardwareKey" />
+            </MultiBinding>
+          </Button.IsVisible>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="usb" Size="14" />
+            <TextBlock Text="{x:Static res:Strings.YubiKeyLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Border Classes="chip factor" Classes.refused="{Binding IsHardwareKeyRefused}" IsVisible="{Binding UsesHardwareKey}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="usb" Size="14" Foreground="{DynamicResource KpTextSecondary}" />
+            <Button Name="HardwareKeySlot" Classes="link" Content="{Binding HardwareKeyLabel}">
+              <Button.Flyout>
+                <ctl:ButtonMenu>
+                  <MenuItem Name="SwitchSlot" Header="{Binding OtherSlotLabel}" Command="{Binding SwitchSlotCommand}" />
+                </ctl:ButtonMenu>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="chip-remove" Command="{Binding ClearHardwareKeyCommand}" ToolTip.Tip="{x:Static res:Strings.UnlockWithoutAYubiKey}" AutomationProperties.Name="{x:Static res:Strings.UnlockWithoutAYubiKey}">
+              <ctl:KpIcon Icon="x" Size="14" />
+            </Button>
+          </StackPanel>
+        </Border>
+      </WrapPanel>
+
+      <TextBlock Classes="caption" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding KeepingNote}" IsVisible="{Binding IsKeepingQuickUnlock}" />
+    </StackPanel>
+
+    <!-- Making a vault at the path already chosen. -->
+    <StackPanel Spacing="16" IsVisible="{Binding IsCreating}">
+      <StackPanel Spacing="2">
+        <TextBlock Name="CreateHeading" Classes="h1 form-heading" Text="{x:Static res:Strings.NewVault}" />
+        <TextBlock Classes="caption form-file" Text="{Binding NewVaultName}" />
+      </StackPanel>
+      <StackPanel Spacing="6">
+        <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
+        <ctl:MaskedInput Name="NewPassword"
+                         Classes="size-14"
+                         AllowsPaste="True"
+                         MaskedLength="{Binding NewMaskedLength}"
+                         RevealSource="{Binding NewRevealed}"
+                         AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
+      </StackPanel>
+      <StackPanel Spacing="6">
+        <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmMasterPassword}" />
+        <ctl:MaskedInput Name="ConfirmPassword"
+                         Classes="size-14"
+                         AllowsPaste="True"
+                         MaskedLength="{Binding ConfirmMaskedLength}"
+                         RevealSource="{Binding ConfirmRevealed}"
+                         AutomationProperties.Name="{x:Static res:Strings.ConfirmMasterPassword}" />
+        <TextBlock Classes="form-message size-13" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+      </StackPanel>
+
+      <StackPanel Classes="factors">
+        <Button Name="AddKeyfile"
+                Classes="ghost sm"
+                IsVisible="{Binding !HasKeyfile}"
+                ToolTip.Tip="{x:Static res:Strings.OptionalOneYouHaveOrANewX7bc1a7}"
+                AutomationProperties.Name="{x:Static res:Strings.KeyFile}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="{x:Static res:Strings.KeyFileLabel}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="chevron-down" Size="14" />
+          </StackPanel>
+          <Button.Flyout>
+            <ctl:ButtonMenu>
+              <MenuItem Name="ChooseNewKeyfile" Header="{x:Static res:Strings.Choose}" Command="{Binding ChooseKeyfileCommand}" />
+              <MenuItem Name="CreateNewKeyfile" Header="{x:Static res:Strings.CreateLabel}" Command="{Binding CreateKeyfileCommand}" />
+            </ctl:ButtonMenu>
+          </Button.Flyout>
+        </Button>
+        <Border Classes="chip" IsVisible="{Binding HasKeyfile}" ToolTip.Tip="{Binding KeyfilePath}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding KeyfileName}" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <Button Classes="chip-remove" Command="{Binding ClearKeyfileCommand}" ToolTip.Tip="{x:Static res:Strings.NoKeyFile}" AutomationProperties.Name="{x:Static res:Strings.NoKeyFile}">
+              <ctl:KpIcon Icon="x" Size="14" />
+            </Button>
+          </StackPanel>
+        </Border>
+        <Button Classes="ghost sm"
+                Content="{x:Static res:Strings.YubiKeyLabel}"
+                Command="{Binding UseHardwareKeyCommand}"
+                ToolTip.Tip="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX7a5557}"
+                AutomationProperties.Name="{x:Static res:Strings.AddAYubiKey}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="OffersHardwareKey" />
+              <Binding Path="!UsesHardwareKey" />
+            </MultiBinding>
+          </Button.IsVisible>
+        </Button>
+        <Border Classes="chip" IsVisible="{Binding UsesHardwareKey}" ToolTip.Tip="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX7a5557}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Button Classes="link" Content="{Binding HardwareKeyLabel}">
+              <Button.Flyout>
+                <ctl:ButtonMenu>
+                  <MenuItem Header="{Binding OtherSlotLabel}" Command="{Binding SwitchSlotCommand}" />
+                </ctl:ButtonMenu>
+              </Button.Flyout>
+            </Button>
+            <Button Classes="chip-remove" Command="{Binding ClearHardwareKeyCommand}" ToolTip.Tip="{x:Static res:Strings.NoYubiKey}" AutomationProperties.Name="{x:Static res:Strings.NoYubiKey}">
+              <ctl:KpIcon Icon="x" Size="14" />
+            </Button>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding HasKeyfileNote}" Text="{Binding KeyfileNote}" />
+
+      <WrapPanel Classes="form-actions">
+        <Button Name="CancelCreate" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCreateCommand}" />
+        <Button Name="Create"
+                Classes="primary"
+                Classes.busy="{Binding Busy}"
+                IsDefault="True"
+                Command="{Binding CreateCommand}"
+                AutomationProperties.Name="{x:Static res:Strings.CreateVault}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="refresh-cw" Size="14" IsVisible="{Binding Busy}" Classes.spinning="{Binding Busy}" />
+            <TextBlock Text="{x:Static res:Strings.CreateVault}" IsVisible="{Binding !Busy}" />
+            <TextBlock Text="{x:Static res:Strings.CreatingVault}" IsVisible="{Binding Busy}" ctl:Announcer.Says="{x:Static res:Strings.CreatingVault}" />
+          </StackPanel>
+        </Button>
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- Putting a backup in the vault's place. Locked throughout: the check shows counts and a time, never a name or a value. -->
+    <StackPanel IsVisible="{Binding IsRestoring}">
+      <StackPanel Spacing="16" DataContext="{Binding Restore}" x:DataType="vm:RestoreBackupViewModel">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="h1 form-heading" Text="{x:Static res:Strings.RestoreABackup}" />
+          <TextBlock Classes="caption form-file" Text="{Binding $parent[views:UnlockForm].((vm:UnlockViewModel)DataContext).SelectedName, FallbackValue={x:Null}}" />
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsChoosing}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="label" Text="{x:Static res:Strings.Backups}" />
+            <ComboBox Name="BackupList"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Rows}"
+                      SelectedItem="{Binding Selected}"
+                      AutomationProperties.Name="{x:Static res:Strings.Backups}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:BackupRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Classes="chip" IsVisible="{Binding IsDamaged}">
+                      <TextBlock Text="{x:Static res:Strings.Damaged}" />
+                    </Border>
+                  </Grid>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Classes="label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />
+            <ctl:MaskedInput Name="BackupPassword"
+                             Classes="size-14"
+                             AllowsPaste="True"
+                             MaskedLength="{Binding MaskedLength}"
+                             RevealSource="{Binding Revealed}"
+                             ToolTip.Tip="{Binding Note}"
+                             AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
+            <TextBlock Classes="form-message size-13" Classes.error="{Binding IsError}" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+          </StackPanel>
+
+          <StackPanel Classes="factors">
+            <Button Classes="ghost sm"
+                    IsVisible="{Binding !HasKeyfile}"
+                    Content="{x:Static res:Strings.KeyFileLabel}"
+                    Command="{Binding ChooseKeyfileCommand}"
+                    AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
+            <Border Classes="chip" IsVisible="{Binding HasKeyfile}" ToolTip.Tip="{Binding KeyfilePath}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding KeyfileName}" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button Classes="chip-remove" Command="{Binding ClearKeyfileCommand}" ToolTip.Tip="{x:Static res:Strings.NoKeyFile}" AutomationProperties.Name="{x:Static res:Strings.NoKeyFile}">
+                  <ctl:KpIcon Icon="x" Size="14" />
+                </Button>
+              </StackPanel>
+            </Border>
+            <Border Classes="chip" IsVisible="{Binding UsesHardwareKey}" ToolTip.Tip="{x:Static res:Strings.TheCheckAsksTheYubiKeyTheUnlockX4a39c1}">
+              <TextBlock Text="{x:Static res:Strings.YubiKey}" VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
+
+          <WrapPanel Classes="form-actions">
+            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:UnlockForm].((vm:UnlockViewModel)DataContext).CloseRestoreCommand, FallbackValue={x:Null}}" />
+            <Button Name="CheckBackup"
+                    Classes="primary"
+                    Classes.busy="{Binding Busy}"
+                    Command="{Binding CheckCommand}"
+                    AutomationProperties.Name="{x:Static res:Strings.CheckThisBackup}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctl:KpIcon Icon="refresh-cw" Size="14" IsVisible="{Binding Busy}" Classes.spinning="{Binding Busy}" />
+                <TextBlock Text="{x:Static res:Strings.CheckThisBackup}" IsVisible="{Binding !Busy}" />
+                <TextBlock Text="{x:Static res:Strings.CheckingThisBackup}" IsVisible="{Binding Busy}" />
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+
+        <!-- The confirmation takes the form's place; restoring keeps the replaced file as a backup, so it is an ordinary action. -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsConfirming}">
+          <TextBlock Classes="body primary" TextWrapping="Wrap" Text="{Binding Taken}" />
+          <TextBlock Classes="body primary" TextWrapping="Wrap" Text="{Binding Holds}" />
+          <TextBlock Classes="body primary" TextWrapping="Wrap" Text="{Binding Replaces}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Warning}" />
+          <WrapPanel Classes="form-actions" Margin="0,6,0,0">
+            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+            <Button Name="ConfirmRestore" Content="{x:Static res:Strings.Restore}" Command="{Binding ConfirmCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock ctl:MachineRuns.InText="True" Name="Owner" Classes="caption" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding Owner}" IsVisible="{Binding HasOwner}" />
+  </StackPanel>
+
+</UserControl>

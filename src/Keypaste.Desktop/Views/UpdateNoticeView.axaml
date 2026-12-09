@@ -1,0 +1,37 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:app="using:Keypaste.Desktop"
+             x:Class="Keypaste.Desktop.Views.UpdateNoticeView"
+             x:DataType="app:AppUpdates">
+
+  <!-- An update ready, refused or just installed, among the notices at the window's foot (F.130). -->
+  <Border Name="UpdateNotice" Classes="toast" IsVisible="{Binding ShowsNotice, FallbackValue=False}">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+      <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
+      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+        <TextBlock Name="UpdateNoticeText" Text="{Binding NoticeText}" ctl:Announcer.Says="{Binding NoticeText}" TextWrapping="Wrap" />
+        <TextBlock Name="UpdateNoticeNotes" Classes="caption" Text="{Binding NoticeNotes}" IsVisible="{Binding HasNoticeNotes}" TextWrapping="Wrap" />
+      </StackPanel>
+      <Button Name="UpdateNoticeDismiss"
+              Grid.Column="2"
+              Classes="icon ghost sm"
+              VerticalAlignment="Top"
+              Command="{Binding DismissNoticeCommand}"
+              ToolTip.Tip="{x:Static res:Strings.Dismiss}"
+              AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
+        <ctl:KpIcon Icon="x" Size="14" />
+      </Button>
+      <!-- Wraps rather than runs past the notice's edge when a language's words are long; Update now stays last. -->
+      <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
+        <Button Name="UpdateNoticeWhatsNew" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.WhatsNew}"
+                IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
+        <Button Name="UpdateNoticeDisable" Classes="sm" Content="{x:Static res:Strings.DisableAutomaticUpdates}"
+                IsVisible="{Binding NoticeOffersDisable}" Command="{Binding DisableAutomaticUpdatesCommand}" />
+        <Button Name="UpdateNoticeUpdateNow" Classes="sm primary" Content="{x:Static res:Strings.UpdateNow}"
+                IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
+      </WrapPanel>
+    </Grid>
+  </Border>
+</UserControl>

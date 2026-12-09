@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Converts Lucide SVG icons into src/Keypaste.App/Theme/Icons.axaml.
+"""Converts Lucide SVG icons into src/Keypaste.Desktop/Theme/Icons.axaml.
 
 Each icon becomes a StreamGeometry keyed Icon.<name> on Lucide's 24-unit grid. The geometry is an
 outline to be stroked, never filled: draw it with Controls/KpIcon.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "third_party" / "lucide" / "icons"
-TARGET = ROOT / "src" / "Keypaste.App" / "Theme" / "Icons.axaml"
+TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons.axaml"
 
 ICONS = """
 activity alert-triangle app-window arrow-down arrow-right arrow-up bot braces bug check chevron-down chevron-left chevron-right

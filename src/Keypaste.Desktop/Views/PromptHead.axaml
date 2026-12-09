@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.PromptHead"
+             x:DataType="vm:PromptViewModel">
+
+  <!-- Who is asking, as it names itself, and the app keypaste read that name in, before the agent says anything. One
+       line: an agent's name or app trims rather than pushing the question down. -->
+  <StackPanel Spacing="8">
+    <!-- The wordmark alone, never beside the icon, at the 64-wide floor a prompt's header allows. -->
+    <!-- Where several prompts wait their turn, which this is, "1 of 3", at the head's end (DESIGN Interaction 8). -->
+    <Grid ColumnDefinitions="*,Auto">
+      <ctl:BrandWordmark Height="13" HorizontalAlignment="Left" />
+      <TextBlock Name="Place" Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="{Binding Place}" IsVisible="{Binding HasPlace}" />
+    </Grid>
+    <StackPanel Name="Requester" Orientation="Horizontal" Spacing="6" Height="20" Background="Transparent"
+                ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
+      <ctl:KpIcon Classes="claim-muted" Icon="{Binding RequesterIcon}" Size="14" VerticalAlignment="Center" />
+      <TextBlock Name="RequesterText" Classes="claim-line size-13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300">
+        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" /><Run Text="{Binding RequesterPid}" />
+      </TextBlock>
+    </StackPanel>
+  </StackPanel>
+
+</UserControl>

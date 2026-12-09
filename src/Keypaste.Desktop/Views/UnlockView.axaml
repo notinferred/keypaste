@@ -1,0 +1,186 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.UnlockView"
+             x:DataType="vm:UnlockViewModel"
+             Background="{DynamicResource KpBgApp}">
+
+  <UserControl.Styles>
+    <!-- A KeePassXC database's row is found by its id, as a click on it lands on the row. -->
+    <Style Selector="ListBox#KeePassXcList > ListBoxItem">
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+    </Style>
+
+    <Style Selector="Button.welcome">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Height" Value="32" />
+    </Style>
+
+    <!-- KeePassXC's databases: a card of 44px rows, each chosen as a whole. -->
+    <Style Selector="Border.welcome-list">
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="ListBox.welcome-list">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.welcome-list > ListBoxItem">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Every vault locked, drawn as the window's shell draws a locked vault: the vaults this computer opened as sidebar rows, each its
+       tile in its hue, choosing one shows its unlock form, and Add vault… at the sidebar's foot. With none yet, the welcome alone. -->
+  <Panel DragDrop.AllowDrop="True">
+    <Grid ColumnDefinitions="Auto,*">
+
+      <Border Name="RecentSidebar"
+              Grid.Column="0"
+              Width="{x:Static views:WindowChrome.SidebarWidth}"
+              Background="{DynamicResource KpBgSidebar}"
+              BorderBrush="{DynamicResource KpBorderSubtle}"
+              BorderThickness="0,0,1,0"
+              IsVisible="{Binding HasRecent}">
+        <DockPanel Margin="8,0,8,8">
+          <Border DockPanel.Dock="Top" Height="{x:Static views:WindowChrome.TitleBarHeight}" Margin="0,0,0,10" />
+          <Button Name="AddVault"
+                  DockPanel.Dock="Bottom"
+                  Classes="ghost sm"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Left"
+                  Margin="0,8,0,0"
+                  AutomationProperties.Name="{x:Static res:Strings.AddVaultLabel}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctl:KpIcon Icon="plus" Size="16" />
+              <TextBlock Text="{x:Static res:Strings.AddVaultLabel}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu>
+                <MenuItem Name="OpenVault" Header="{x:Static res:Strings.OpenAVault}" Command="{Binding BrowseCommand}" />
+                <MenuItem Name="CreateVault" Header="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" />
+              </ctl:ButtonMenu>
+            </Button.Flyout>
+          </Button>
+
+          <TextBlock DockPanel.Dock="Top" Classes="section-heading" Margin="8,0,8,4" Text="{Binding RecentHeading}" />
+
+          <ListBox Name="RecentList"
+                   Classes="nav"
+                   AutomationProperties.Name="{x:Static res:Strings.RecentVaults}"
+                   ItemsSource="{Binding Recent}"
+                   SelectedItem="{Binding SelectedRecent}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RecentVaultItem">
+                <!-- The vault's tile in its hue; every vault here is locked, so its lock is quiet rather than the accent. -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Location}">
+                  <ctl:Monogram Id="{Binding Hue}" Mark="{x:Static ctl:ItemMark.Vault}" Size="20" CornerRadius="4" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="vault" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <ctl:KpIcon Grid.Column="2" Classes="quiet" Icon="lock" Size="14" IsVisible="{Binding Exists}" />
+                  <TextBlock Grid.Column="2" Classes="muted" Text="{x:Static res:Strings.Missing}" IsVisible="{Binding !Exists}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="unlock-ground">
+        <ScrollViewer Name="FormScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Panel Margin="24,40" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <Border Name="FormCard" Classes="unlock-card" IsVisible="{Binding !ShowsWelcome}">
+              <views:UnlockForm Name="Form" />
+            </Border>
+
+            <!-- No vault chosen: the mark and what keypaste keeps, then making or opening a vault, and KeePassXC's own vaults where it has any. -->
+            <StackPanel Name="Welcome" Width="360" IsVisible="{Binding ShowsWelcome}">
+              <ctl:BrandMark Width="56" HorizontalAlignment="Center" />
+              <TextBlock Name="WelcomeHeadline"
+                         Classes="h1"
+                         Margin="0,20,0,0"
+                         TextAlignment="Center"
+                         AutomationProperties.HeadingLevel="1"
+                         Text="{x:Static res:Strings.WelcomeToKeypaste}" />
+              <TextBlock Classes="body"
+                         Margin="0,6,0,0"
+                         TextAlignment="Center"
+                         TextWrapping="Wrap"
+                         Foreground="{DynamicResource KpTextSecondary}"
+                         Text="{x:Static res:Strings.YourPasswordsLiveInAVaultFile}" />
+
+              <StackPanel Width="280" Margin="0,24,0,0" Spacing="8">
+                <Button Name="CreateFirst" Classes="primary welcome" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" />
+                <Button Name="OpenFirst" Classes="welcome" Content="{x:Static res:Strings.OpenAVault}" Command="{Binding BrowseCommand}" />
+              </StackPanel>
+
+              <Button Name="WhatsAVault" Classes="link" Margin="0,12,0,0" HorizontalAlignment="Center" Content="{x:Static res:Strings.WhatsAVault}">
+                <Button.Flyout>
+                  <Flyout Placement="Bottom">
+                    <TextBlock MaxWidth="280" TextWrapping="Wrap" Classes="size-13" Text="{x:Static res:Strings.AVaultIsAnEncryptedFile}" />
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+
+              <TextBlock Classes="size-13"
+                         Margin="0,16,0,0"
+                         TextAlignment="Center"
+                         TextWrapping="Wrap"
+                         Foreground="{DynamicResource KpDanger}"
+                         ctl:Announcer.Says="{Binding Message}"
+                         Text="{Binding Message}"
+                         IsVisible="{Binding HasLooseError}" />
+
+              <StackPanel Orientation="Horizontal" Margin="0,16,0,0" Spacing="8" HorizontalAlignment="Center" IsVisible="{Binding HasMissing}">
+                <Button Name="LocateMissing" Content="{x:Static res:Strings.LocateEllipsis}" Command="{Binding LocateMissingCommand}" />
+                <Button Name="ForgetMissing" Classes="ghost" Content="{x:Static res:Strings.RemoveFromList}" Command="{Binding ForgetMissingCommand}" />
+              </StackPanel>
+
+              <!-- The heading and the list's rows start at one edge, and each row is a tile, the name, the file's place and a chevron. -->
+              <StackPanel Margin="0,32,0,0" Spacing="6" IsVisible="{Binding OffersKeePassXc}">
+                <TextBlock Classes="section-heading" Margin="2,0" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+                <Border Classes="welcome-list">
+                  <ListBox Name="KeePassXcList"
+                           Classes="welcome-list"
+                           AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
+                           ItemsSource="{Binding KeePassXc}"
+                           SelectedItem="{Binding SelectedKeePassXc}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" ToolTip.Tip="{Binding Location}">
+                          <ctl:Monogram Id="{Binding Hue}" Mark="{x:Static ctl:ItemMark.Vault}" Size="28" CornerRadius="7" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </Panel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+    <ctl:DropCue Name="Cue" />
+
+    <!-- Help › Uninstall keypaste… with every vault locked, as a dialog on the modal backdrop. -->
+    <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <views:ComputerRemovalDialog DataContext="{Binding Removal}" />
+    </Panel>
+  </Panel>
+
+</UserControl>

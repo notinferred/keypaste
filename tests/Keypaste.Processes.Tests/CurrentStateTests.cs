@@ -8,7 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// under another home saves the vault the app holds, the built bridge's next request is refused as vault-changed, and once the app merges
 /// that save with its own edit the same session answers from the merged copy and asks again.
 /// </summary>
-/// <remarks>Edits, moves, deletes, regroups, access changes, merges and reloads are App.Tests' <c>CurrentStateTests</c>, over a real pipe.</remarks>
+/// <remarks>Edits, moves, deletes, regroups, access changes, merges and reloads are Desktop.Tests' <c>CurrentStateTests</c>, over a real pipe.</remarks>
 [Trait("Level", "Process")]
 public sealed class CurrentStateTests
 {

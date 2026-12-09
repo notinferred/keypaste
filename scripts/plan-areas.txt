@@ -149,8 +149,8 @@ tests/Keypaste.FakeBrowser/*                      backend,desktop
 tests/Keypaste.EnvReporter/*                      backend,desktop
 # The compat and aot gates and the extension's scripts build AppDriver.
 tests/Keypaste.AppDriver/*                        backend,desktop,extension
-tests/Keypaste.App.Tests/*                        desktop
-tests/Keypaste.App.Windows.Tests/*                desktop
+tests/Keypaste.Desktop.Tests/*                    desktop
+tests/Keypaste.Desktop.Windows.Tests/*            desktop
 tests/Keypaste.Processes.Tests/*                  desktop
 tests/Keypaste.FakeMcpClient/*                    desktop
 tests/Keypaste.ClipboardObserver/*                desktop

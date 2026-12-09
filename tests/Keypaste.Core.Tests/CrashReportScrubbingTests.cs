@@ -160,7 +160,7 @@ public sealed class CrashReportScrubbingTests : IDisposable
 
     [Theory]
     [InlineData("Keypaste.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null", "Keypaste.Core.Vault", "Open", "Keypaste.Core", "Keypaste.Core.Vault", "Open")]
-    [InlineData("keypaste-app, Version=1.0.0.0", "Keypaste.App.Session.LockedNotice+<Show>d__4", "MoveNext", "keypaste-app", "Keypaste.App.Session.LockedNotice+<Show>d__4", "MoveNext")]
+    [InlineData("keypaste-app, Version=1.0.0.0", "Keypaste.Desktop.Session.LockedNotice+<Show>d__4", "MoveNext", "keypaste-app", "Keypaste.Desktop.Session.LockedNotice+<Show>d__4", "MoveNext")]
     [InlineData("Avalonia.Base", "Avalonia.Threading.Dispatcher", "<Run>g__Loop|4_0", "Avalonia.Base", "Avalonia.Threading.Dispatcher", "<Run>g__Loop|4_0")]
     [InlineData("System.Private.CoreLib", "System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=10.0.0.0]]", "Add", "System.Private.CoreLib", "System.Collections.Generic.List`1", "Add")]
     [InlineData("Plugin, Version=1.0.0.0", "Plugin.Type", "Run", "[external]", "[external]", "[external]")]

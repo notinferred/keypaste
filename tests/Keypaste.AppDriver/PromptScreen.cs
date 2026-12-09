@@ -5,10 +5,10 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
-using Keypaste.App.Views;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
 
 namespace Keypaste.AppDriver;
 
@@ -55,7 +55,7 @@ internal sealed class PromptScreen : IDisposable
 
     /// <summary>The display: the app, drawn by Skia with its own font, as the app's tests draw it.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App.App>()
+        AppBuilder.Configure<Desktop.App>()
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });

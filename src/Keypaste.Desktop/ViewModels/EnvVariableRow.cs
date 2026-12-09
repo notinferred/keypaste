@@ -1,0 +1,141 @@
+using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
+
+namespace Keypaste.Desktop.ViewModels;
+
+/// <summary>
+/// One row of a project's variable table: a name, a mask, and a way to see the value briefly; while it is edited in place, the
+/// input its new value is typed in.
+/// </summary>
+/// <remarks>
+/// <b>The value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open
+/// vault at the moment of the press and hands it to the control that draws it, which keeps it in a
+/// private field until the finger comes up. A row that carried its value would put every variable's
+/// value in memory, in a view model, for as long as the screen is open — the thing
+/// <c>SecretHygieneTests</c> exists to catch.
+/// </remarks>
+internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsCopies
+{
+    private readonly EnvProjectViewModel _owner;
+    private int _maskedLength;
+    private bool _isConfirmingRemove;
+    private bool _isEditing;
+
+    internal EnvVariableRow(EnvProjectViewModel owner, EnvSource source, int length, string stage, string? id = null)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        _owner = owner;
+        Source = source;
+        Stage = stage;
+        _maskedLength = length;
+        Reference = KpReferences.WithId(KpReferences.For(owner.Name, stage, source.Key), id);
+
+        CopyValueCommand = new AsyncRelayCommand(CopyAsync);
+        CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync);
+        RemoveCommand = new RelayCommand(() => _owner.BeginRemove(this));
+        ReplaceCommand = new RelayCommand(() => _owner.BeginReplace(this));
+    }
+
+    /// <summary>The variable's name, as the vault holds it.</summary>
+    internal string Key => Source.Key;
+
+    /// <summary>The entry and field holding the value, which a copy, reveal, replace or removal addresses.</summary>
+    internal EnvSource Source { get; }
+
+    /// <summary>The name as the table draws it.</summary>
+    internal string DisplayKey => EntryNameSanitizer.Sanitize(Key).Text;
+
+    /// <summary>How long its value is, for the mask.</summary>
+    public int MaskedLength => _maskedLength;
+
+    /// <summary>Copies the value, with the auto-clearing countdown.</summary>
+    internal AsyncRelayCommand CopyValueCommand { get; }
+
+    /// <summary>The stage the row lists the variable in.</summary>
+    internal string Stage { get; }
+
+    /// <summary>
+    /// The <c>kp://</c> reference a run resolves to this variable's field in its stage, which holds no value, with the variable's ID
+    /// once its project's record gives it one.
+    /// </summary>
+    internal string Reference { get; }
+
+    /// <summary>Copies the reference plainly, since it holds no value, after giving the variable its ID where it has none.</summary>
+    internal AsyncRelayCommand CopyReferenceCommand { get; }
+
+    /// <summary>Asks to remove this variable.</summary>
+    internal RelayCommand RemoveCommand { get; }
+
+    /// <summary>Turns the row into its editor, which writes a new value over this one.</summary>
+    internal RelayCommand ReplaceCommand { get; }
+
+    /// <summary>Whether the row is its editor: a masked input for the new value, with Generate, Cancel and Save.</summary>
+    internal bool IsEditing => _isEditing;
+
+    /// <summary>Whether the row shows its value, neither edited nor asking to be removed.</summary>
+    internal bool IsAtRest => !_isEditing && !_isConfirmingRemove;
+
+    /// <summary>The new value typed in the row's editor; empty keeps the value it has.</summary>
+    internal SecretField ReplacementValue => _owner.ReplacementValue;
+
+    internal AsyncRelayCommand ConfirmReplaceCommand => _owner.ConfirmReplaceCommand;
+
+    internal RelayCommand CancelReplaceCommand => _owner.CancelReplaceCommand;
+
+    internal Func<string?> ReplaceDraft => _owner.ReplaceDraft;
+
+    /// <summary>Whether the row asks, in place, to remove this variable.</summary>
+    internal bool IsConfirmingRemove => _isConfirmingRemove;
+
+    /// <summary>What the row asks before removing.</summary>
+    internal string RemovePrompt => _owner.RemovePrompt;
+
+    internal AsyncRelayCommand ConfirmRemoveCommand => _owner.ConfirmRemoveCommand;
+
+    internal RelayCommand CancelRemoveCommand => _owner.CancelRemoveCommand;
+
+    /// <inheritdoc/>
+    public event EventHandler? Changed;
+
+    /// <inheritdoc/>
+    public string? Reveal() => _owner.Reveal(this);
+
+    /// <inheritdoc/>
+    public void Conceal() => _owner.Conceal(this);
+
+    internal void ConfirmRemove(bool asking)
+    {
+        SetProperty(ref _isConfirmingRemove, asking, nameof(IsConfirmingRemove));
+        OnPropertyChanged(nameof(RemovePrompt));
+        OnPropertyChanged(nameof(IsAtRest));
+    }
+
+    internal void EditInPlace(bool editing)
+    {
+        SetProperty(ref _isEditing, editing, nameof(IsEditing));
+        OnPropertyChanged(nameof(IsAtRest));
+    }
+
+    /// <summary>Picks up a new length after the value changed.</summary>
+    internal void Resize(int length)
+    {
+        SetProperty(ref _maskedLength, length, nameof(MaskedLength));
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task CopyAsync()
+    {
+        if (_owner.ReadFilled(this) is { } value)
+        {
+            await CopyCountedAsync(_owner.Clipboard, () => _owner.Clipboard.CopyAsync(value, Key)).ConfigureAwait(true);
+        }
+    }
+
+    private async Task CopyReferenceAsync() => await _owner.Clipboard.CopyPlainAsync(await _owner.ReferenceWithIdAsync(this).ConfigureAwait(true), Resources.Strings.Reference).ConfigureAwait(true);
+
+    /// <inheritdoc/>
+    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.Entry, clipboard, copy);
+}

@@ -1,0 +1,102 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinExe rather than Exe: on Windows this is what stops a console window opening behind the
+         app. It has no effect on Linux or macOS. -->
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Keypaste.Desktop</RootNamespace>
+    <AssemblyName>keypaste-app</AssemblyName>
+
+    <!-- The Windows package is the Windows target, which reaches Windows Hello through the Windows SDK's
+         WinRT projection; Linux and macOS are the plain one. Targeting is enabled so every
+         machine builds both. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <!--
+      Compiled bindings are not a style preference. They are Avalonia's stated prerequisite for
+      NativeAOT, and they turn a mistyped binding path into a build error rather than a silently
+      blank label — which is the failure mode a repository building with TreatWarningsAsErrors
+      should least tolerate. It costs nothing and keeps NativeAOT possible for the app.
+    -->
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <MvvmToolkitEnableINotifyPropertyChangingSupport>false</MvvmToolkitEnableINotifyPropertyChangingSupport>
+
+    <!--
+      Declared in the plural, and never passed as `-r` to restore, because a
+      RID on the restore command line narrows the project's set to one, which can never match a lock
+      file recording four, and locked mode then fails NU1004. Restore the solution whole, publish
+      per RID with no restore. ci.yml publishes three of these; the fourth is here so the set
+      matches the CLI's and a lock file does not have to be regenerated to add it later.
+    -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+
+    <!--
+      Deliberately not set: PublishAot, IlcTreatWarningsAsErrors and ILLinkTreatWarningsAsErrors.
+      AOT's failure mode is a runtime NotSupportedException rather than a build error, and it would
+      make every Avalonia problem look like an AOT problem. The repo-wide IsAotCompatible in
+      Directory.Build.props still runs the analyzers over this project's own code.
+    -->
+
+    <!-- The one project with a real culture; everything else stays invariant under Directory.Build.props. Globalization/IcuFallback.cs covers a Linux machine with no ICU. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ApplicationIcon>Assets/keypaste.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- codesign seals only Mach-O code in a bundle's Contents/MacOS, so on macOS the assemblies and the runtime travel inside the executable. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('osx'))">
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+
+  <!-- Only ci.yml's packages name where crash reports go; a source build sends none. -->
+  <ItemGroup Condition="'$(KeypasteCrashEndpoint)' != ''">
+    <AssemblyMetadata Include="KeypasteCrashEndpoint" Value="$(KeypasteCrashEndpoint)" />
+  </ItemGroup>
+
+  <!-- Without createdump the runtime, and the keypaste published beside it, cannot write a dump that ignores the core dump limit, whatever DOTNET_DbgEnableMiniDump says. -->
+  <Target Name="LeaveOutCreatedump" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'createdump'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="../Keypaste.Core/Keypaste.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="CommunityToolkit.Mvvm.ComponentModel" />
+    <Using Include="CommunityToolkit.Mvvm.Input" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Tmds.DBus.Protocol" />
+    <!-- YubiKey challenge-response; Directory.Packages.props says why and what it is trusted with. -->
+    <PackageReference Include="Yubico.YubiKey" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Resources.NeutralResourcesLanguageAttribute">
+      <_Parameter1>en</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="Keypaste.Desktop.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Desktop.Windows.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Consistency.Tests" />
+    <InternalsVisibleTo Include="Keypaste.ClipboardObserver" />
+    <InternalsVisibleTo Include="Keypaste.AppDriver" />
+  </ItemGroup>
+
+</Project>
