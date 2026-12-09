@@ -30,8 +30,11 @@ public sealed class PromptTurns
     /// <param name="perAsker">How many of one agent's requests may wait behind the prompt on screen.</param>
     internal PromptTurns(int perAsker) => _perAsker = perAsker;
 
+    /// <summary>Raised, on whichever thread changed it, once a request starts or stops waiting its turn.</summary>
+    public event EventHandler? Changed;
+
     /// <summary>How many requests are waiting now, behind the one on screen.</summary>
-    internal int Waiting
+    public int Waiting
     {
         get
         {
@@ -67,6 +70,8 @@ public sealed class PromptTurns
             node = _waiting.AddLast(new Waiter(asker, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)));
         }
 
+        Changed?.Invoke(this, EventArgs.Empty);
+
         using (cancellationToken.Register(() => node.Value.Turn.TrySetCanceled(cancellationToken)))
         {
             try
@@ -84,6 +89,7 @@ public sealed class PromptTurns
                     }
                 }
 
+                Changed?.Invoke(this, EventArgs.Empty);
                 throw;
             }
         }
@@ -94,19 +100,26 @@ public sealed class PromptTurns
     {
         lock (_lock)
         {
-            while (_waiting.First is { } first)
-            {
-                _waiting.RemoveFirst();
-
-                // One withdrawn as it was handed the turn has given it up already.
-                if (first.Value.Turn.TrySetResult())
-                {
-                    return;
-                }
-            }
-
-            _taken = false;
+            _taken = HandOn();
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Whether a waiting request took the turn; one withdrawn as it was handed the turn has given it up already.
+    private bool HandOn()
+    {
+        while (_waiting.First is { } first)
+        {
+            _waiting.RemoveFirst();
+
+            if (first.Value.Turn.TrySetResult())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private sealed record Waiter(string Asker, TaskCompletionSource Turn);

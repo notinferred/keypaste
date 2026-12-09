@@ -186,6 +186,7 @@ internal sealed partial class App : Application, IDisposable
                 () => vaults.UnlockedBesides(session)),
             preferences);
 #pragma warning restore CA2000
+        prompts.Turns = _vaults.Turns;
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
 

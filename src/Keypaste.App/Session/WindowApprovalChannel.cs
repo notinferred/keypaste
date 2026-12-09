@@ -61,6 +61,12 @@ internal sealed class WindowApprovalChannel(
 
         // Requests asked on any thread whose prompts the UI thread has not yet taken up.
         internal int Queued;
+
+        /// <summary>The one queue every open vault's requests wait their turn in, which the prompt on screen counts behind it; null counts none.</summary>
+        internal PromptTurns? Turns { get; set; }
+
+        // Where the last prompt was when it came down with others waiting, so the next opens there; read and written on the UI thread only.
+        internal Avalonia.PixelPoint? Left { get; set; }
     }
 
     /// <summary>Raised on the UI thread once a prompt window, or a notice, is on screen.</summary>
@@ -311,6 +317,11 @@ internal sealed class WindowApprovalChannel(
                 _screen.Showing = null;
             }
 
+            if (shown is not null)
+            {
+                _screen.Left = request.HadOthersBehind ? shown.Position : null;
+            }
+
             shown?.Close();
         }
 
@@ -322,6 +333,13 @@ internal sealed class WindowApprovalChannel(
 
         using var countdown = _clock.CreateTimer(
             _ => UiThread.Post(() => request.Tick(Remaining())), null, _tick, _tick);
+
+        void Recount(object? sender, EventArgs e) => UiThread.Post(() => request.Behind(_screen.Turns?.Waiting ?? 0));
+
+        if (_screen.Turns is { } turns)
+        {
+            turns.Changed += Recount;
+        }
 
         request.Vault = vault?.Invoke();
         Interlocked.Increment(ref _screen.Queued);
@@ -340,7 +358,16 @@ internal sealed class WindowApprovalChannel(
             try
             {
                 request.Tick(Remaining());
+                request.Behind(_screen.Turns?.Waiting ?? 0);
                 window = create();
+
+                // The next of several opens where the last one was, so the person's eyes and pointer stay put.
+                if (_screen.Left is { } left)
+                {
+                    window.WindowStartupLocation = WindowStartupLocation.Manual;
+                    window.Position = left;
+                    _screen.Left = null;
+                }
 
                 // Before the prompt shows, because showing it can give keypaste the focus that decides whether this is in the background.
                 var earned = notices?.Earned() == true;
@@ -376,6 +403,11 @@ internal sealed class WindowApprovalChannel(
         }
         finally
         {
+            if (_screen.Turns is { } waited)
+            {
+                waited.Changed -= Recount;
+            }
+
             OnUiThread(TakeDown);
         }
     }

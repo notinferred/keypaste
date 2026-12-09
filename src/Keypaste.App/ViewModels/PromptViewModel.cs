@@ -199,6 +199,24 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The vault the request is for, which the card names beside its item, or null; set before the prompt shows.</summary>
     internal string? Vault { get; set; }
 
+    /// <summary>Which of the prompts waiting their turn this is, as <c>1 of 3</c>, or empty while it is the only one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlace))]
+    internal partial string Place { get; set; } = string.Empty;
+
+    /// <summary>Whether others wait behind this prompt, so its head says which it is.</summary>
+    internal bool HasPlace => Place.Length > 0;
+
+    /// <summary>Whether others waited behind this prompt while it showed, so the next opens where it was.</summary>
+    internal bool HadOthersBehind { get; private set; }
+
+    /// <summary>Says which prompt this is when <paramref name="behind"/> others wait their turn after it.</summary>
+    internal void Behind(int behind)
+    {
+        HadOthersBehind |= behind > 0;
+        Place = behind > 0 ? string.Create(CultureInfo.InvariantCulture, $"1 of {behind + 1}") : string.Empty;
+    }
+
     /// <summary>What a screen reader is told once as the prompt opens: what it asks and how long is left, which never ticks.</summary>
     [ObservableProperty]
     internal partial string Opening { get; private set; } = string.Empty;
