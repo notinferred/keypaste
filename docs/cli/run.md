@@ -69,6 +69,8 @@ With the vault open in no app, `keypaste run` asks for the master password, read
 
 While the desktop app has the vault unlocked, `keypaste run` from a terminal asks the app instead, and you type no password. The prompt names the project, the variable names, the command and the directory, never a value, and the run is logged. It is asked every time, and a refusal starts nothing. With its standard input piped, it still opens the vault itself.
 
+While the keypaste app has the vault locked, `run` from a terminal waits up to 45 seconds for you to unlock it there, with or without `--session`. It never asks for the master password then, and Ctrl+C stops the wait. `--no-session` and piped input still open the vault in the terminal.
+
 ## What the command receives
 
 The command inherits your environment with the stage's variables laid over it, and keypaste's standard input, output and error, so terminal prompts and output work as usual.

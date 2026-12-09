@@ -29,7 +29,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
-| The person's decision at a prompt | T-2, T-11, T-41, T-56 |
+| The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
 | Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
@@ -44,7 +44,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65, T-79 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36, T-73 |
-| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69 |
+| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69, T-81 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
@@ -131,7 +131,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A retrying or malicious client floods the person with prompts, or a click aimed elsewhere lands on Allow, so approval stops being a deliberate act.
 
-**Mitigation.** One prompt shows at a time across every open vault; at most three wait per agent, and the rest are refused as `BUSY`. A refusal starts a 60-second cooldown for each field it covered, a prompt expires after 45 seconds, and on the desktop a click on an allow counts only once the prompt has had focus for 0.3 seconds: a click on a prompt without focus, or one as it appears, only brings it forward. Keys wait a second after it gains focus. The search shortcut and Show the prompt bring a waiting prompt forward with nothing focused, its keys disarmed for a second again. Linked sets, saves and item changes share the slot and cooldown. Unreleased: requests for values share the slot; a refusal holds that agent's next request for a value back whatever it names, and a name the person denied is refused unasked until the vault locks (T-77).
+**Mitigation.** One prompt shows at a time across every open vault; at most three wait per agent, and the rest are refused as `BUSY`. A refusal starts a 60-second cooldown for each field it covered, a prompt expires after 45 seconds, and on the desktop a click on an allow counts only once the prompt has had focus for 0.3 seconds: a click on a prompt without focus, or one as it appears, only brings it forward. Keys wait a second after it gains focus. The search shortcut and Show the prompt bring a waiting prompt forward with nothing focused, its keys disarmed for a second again. Linked sets, saves and item changes share the slot and cooldown. Unreleased: requests for values share the slot; a refusal holds that agent's next request for a value back whatever it names, and a name the person denied is refused unasked until the vault locks (T-77). Unreleased: where several prompts wait, each says which it is, such as "1 of 3", and the next opens where the last was. Each keeps its own 45 seconds and is answered on its own. A request to a locked vault waits as a row that asks nothing, and joins this queue only after the unlock. At most three rows wait per requester and twelve in all; the rest are refused as busy.
 
 **Limit.** There is no cap across different items: twenty items can mean twenty prompts. The pause is Block, or turning an agent's run off ([approvals](docs/approvals.md#when-you-say-no)). With several vaults open, a prompt names its vault in its window title, not yet on the card.
 
@@ -403,11 +403,23 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Threat.** An agent or MCP client tries to collect the master password or make a password prompt appear.
 
-**Mitigation.** The password is typed only into the desktop app, or into the terminal of a command the person ran, such as `keypaste run` with the vault open in no app. No request can make a password prompt appear: a request to a locked vault is refused, and the app's notice opens the unlock screen only at the person's press.
+**Mitigation.**
 
-**Limit.** A same-user process can bring the app's unlock screen forward (T-29). On a Mac, it can also make Touch ID ask where Touch ID can reopen the vault, because a Dock click and a reopen request from another program arrive alike. A process that can type keys, as any same-user program can on Windows and X11 and one with the Accessibility permission on a Mac, can press the search shortcut, which asks Windows Hello or Touch ID the same way, on the unlock screen. Unreleased: a paired browser's request to a locked vault opens the app's unlock, so whoever holds a pairing's key can too (T-69).
+- The password is typed only into the desktop app, or into the terminal of a command the person ran, such as `keypaste run` with the vault open in no app.
+- No agent's or terminal's request can make a password prompt appear.
+- Unreleased: a request to a locked vault waits as a row in Waiting to unlock. The password field, Touch ID and Windows Hello stay asleep until the person presses Unlock.
+- The press brings keypaste in front, and only then does it ask.
+- A paired browser's row wakes them at once, since the person clicked in the browser (T-69).
 
-**Status.** `v0.3.0` for the terminal approver, removed in 1.0.1; the locked-app notice 1.0.0; a browser's unlock (T-69) unreleased.
+**Limit.**
+
+- A same-user process can bring the unlock screen forward (T-29). Unreleased: it can put rows of its own words there (T-81).
+- On a Mac, it can make Touch ID ask where Touch ID can reopen the vault. A Dock click and another program's reopen request arrive alike.
+- A process that can type keys can press the search shortcut, which asks Windows Hello or Touch ID on the unlock screen. Any same-user program can on Windows and X11; on a Mac, one with the Accessibility permission.
+- Such a process can also press the asleep screen's Unlock once keypaste has the keyboard.
+- Unreleased: a paired browser's request wakes the unlock, so whoever holds a pairing's key can too (T-69).
+
+**Status.** The terminal approver `v0.3.0`, removed in 1.0.1. The locked-app notice 1.0.0, replaced by Waiting to unlock, unreleased. A browser's unlock (T-69) unreleased.
 
 **Protected by.** [Your master password stays in keypaste](docs/security-features.md#your-master-password-stays-in-keypaste).
 
@@ -667,9 +679,9 @@ Unreleased: a variable two items in a stage hold with different values is no lon
 
 **Threat.** Anything running as the user that can start `keypaste run`, an agent with a shell included, asks for all of a project stage's values while the app has the vault open.
 
-**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
+**Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. Unreleased: while the app has the vault locked, `keypaste run` in a terminal waits up to 45 seconds as a row naming the command, with or without `--session`. It never asks for the master password in the terminal then. Once the vault is unlocked it asks the app as above. Otherwise it is refused, recorded by the app, and told to run again once the vault is unlocked. The shell hook only puts a row up, so the prompt never waits; the first prompt after the unlock loads the stage. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
-**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` with nothing holding the vault unlocked, with its standard input piped, or with `--no-session`, opens the vault itself with the master password and is not audited; piped, it reads the password from that input, so the line is never left for the child.
+**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` opens the vault itself with the master password, unaudited, in three cases: no keypaste app has the vault open, its standard input is piped, or it has `--no-session`. Piped, it reads the password from that input, so the line is never left for the child.
 
 **Status.** 1.0.0; `v0.3.0` has only the standalone `keypaste run`.
 
@@ -867,9 +879,13 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Unreleased: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Unreleased: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). An extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
-**Limit.** A same-user process can read decoded logins in the relay's memory and obtain what pairing and fills allow (T-59), and, unreleased, propose saves and updates and open the unlock (T-68, T-69). A person who pairs without comparing the codes can pair that program.
+**Limit.**
+
+- A same-user process can read decoded logins in the relay's memory, and get what pairing and fills allow (T-59).
+- Unreleased: it can propose saves and updates, wake the unlock, and put rows on it (T-68, T-69, T-81).
+- A person who pairs without comparing the codes can pair that program.
 
 **Status.** 1.0.0; one-time codes, generated passwords, saves and a browser's unlock unreleased.
 
@@ -947,7 +963,17 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** Whoever holds a pairing's key, or a page, makes an unlock appear to collect the master password, or to have a request finished that the person didn't start; or an old or swapped request rides the person's unlock.
 
-**Mitigation.** Only a paired browser's request opens the unlock, keypaste's own dialog centered on the desktop (master password, Touch ID or Windows Hello); nothing asks for the master password in the browser, whose popup only says "Unlocking in keypaste…". The dialog names the browser, the site from the tab and the action. keypaste holds the one request that opened it, bound to its pairing, site and action, and finishes only that one after the unlock, under the rules of an unlocked vault: a fill still needs the pick in keypaste's list, and a save or update the person's answer. One such request is held at a time, another is refused while it waits, and it expires when the dialog is refused, closed or left unanswered. A refusal holds the next request back, and the request is logged as any other.
+**Mitigation.**
+
+- Only a paired browser's request wakes the unlock. keypaste comes forward on the vault's unlock screen and asks the master password, Touch ID or Windows Hello at once.
+- The request is a row in Waiting to unlock, named by the pairing. It says what it finishes on which site, such as "fill github.com".
+- Nothing asks for the master password in the browser.
+- keypaste holds the one request, bound to its pairing, site and action. After the unlock it finishes only that one, under the rules of an unlocked vault.
+- A fill still needs the pick in keypaste's list. A save or update still needs the person's answer.
+- One such request is held at a time; another is refused while it waits.
+- It expires after 45 seconds, or when the person cancels Touch ID or Windows Hello or closes the window.
+- A refusal or an expiry holds the next request back. The request is logged as any other.
+- After the unlock, keypaste hands back to the browser, unless another request waited beside it.
 
 **Limit.** Whoever holds a pairing's key can put keypaste's unlock in front of the person at any time. A page can draw a fake unlock in the page; keypaste never asks there, which only the person can tell. Unlocking for a browser opens the vault for every agent and browser, not only that request.
 
@@ -976,6 +1002,30 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Status.** Unreleased, with its tests.
 
 **Protected by.** [Pick-to-fill](docs/security-features.md#pick-to-fill).
+
+### T-81 — A same-user program brings keypaste forward and writes rows on its unlock screen
+
+**Threat.** A program running as the person brings keypaste forward again and again, or puts misleading words on its unlock screen. Examples: a requester named like a trusted tool, or text telling the person what to type.
+
+**Mitigation.**
+
+- A row asks nothing and releases nothing. It wakes no password field, Touch ID or Windows Hello (T-7).
+- After the unlock, the request goes on under the rules of an unlocked vault, prompts included.
+- A row's words are sanitized as an item's title is, capped at 64 and 128 characters (T-1).
+- The requester is shown as it names itself, as a prompt shows it (T-3).
+- At most three rows wait per requester and twelve in all; the rest are refused as busy.
+- Each row expires after 45 seconds. The app records it in the audit log, the one line for that request.
+- The window comes forward without the keyboard for the first request after a lock. A hidden window comes back at most once every 30 seconds.
+- With another vault unlocked, a locked vault's form in the window shows its rows and sleeps the same way.
+- The endpoint is restricted to the current user (T-10). Anything it cannot read is refused (law 7).
+
+**Limit.**
+
+- Within those bounds, a same-user program can keep the unlock screen in view with its own words on it.
+- Only the person can tell a row they expected from one they did not.
+- The trust boundary is the person's account (law 13).
+
+**Status.** Unreleased, with its tests.
 
 ## Known limits
 

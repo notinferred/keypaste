@@ -58,7 +58,13 @@ Add vault…, at the foot of the sidebar or in the File menu, opens or creates a
 
 Search covers every unlocked vault. Settings, Agents and Security act on the vault you pick at their top, and so does Settings' Share links. An item's Share… shares from the item's own vault, and closes if that vault locks. A vault's heading menu locks or closes just that vault; Lock locks them all. Closing a vault forgets it: the recent list no longer offers it, keypaste no longer lists it after an unlock, and if it was the vault chosen for agents and the terminal, the vault you opened most recently that is still there is chosen instead. Its file stays where it is.
 
-When an agent asks for a locked vault, keypaste shows one notice. You see another after a vault opens, or after every vault locks again once that notice is gone. With another vault unlocked, Open keypaste on the notice only brings the window forward; unlock the asked vault from its own unlock form.
+When an agent, `keypaste run` in a terminal or your browser asks for a locked vault, the request waits up to 45 seconds in Waiting to unlock. Each row shows who asked, what, and the time left. The shell hook adds its row without holding your prompt.
+
+- The first request after a lock brings keypaste forward without taking the keyboard. A hidden window comes back at most once every 30 seconds. No notification is posted.
+- The password field, Touch ID and Windows Hello sleep until you press Unlock. Unlock then asks Touch ID or Windows Hello at once, with keypaste in front.
+- A request from your browser wakes them at once, since you clicked there.
+- After the unlock, each request goes on as usual and asks you where it would.
+- With another vault unlocked, keypaste doesn't switch what you see. The locked vault's own form lists its rows and sleeps the same way.
 
 ### Use keypaste in a terminal
 
