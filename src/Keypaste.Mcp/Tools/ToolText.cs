@@ -440,15 +440,17 @@ internal static class ToolText
         log as denied.
         """;
 
-    /// <summary>Why a call was refused when the app is open and locked on the vault.</summary>
+    /// <summary>What the app's line records of a call that waited on a locked vault's unlock screen and was refused.</summary>
+    internal const string WaitedReason = "nobody unlocked the vault in keypaste in time";
+
+    /// <summary>Why a call was refused when the app is open and locked on the vault and nobody unlocked it while the call waited.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
-        but this vault is locked in it, and keypaste releases nothing until it is unlocked, whatever
-        this agent's settings say.
+        but this vault is locked in it. This call waited on keypaste's unlock screen and nobody
+        unlocked the vault in time, so keypaste released nothing, whatever this agent's settings say.
 
-        Ask the person you are working with to unlock this vault in the keypaste app, and then try
-        again. Until then, every request will be refused. This call was recorded in the audit log as
-        denied.
+        Ask the person you are working with to unlock this vault in the keypaste app, and ask again
+        once it is unlocked. This call was recorded in the audit log as denied.
         """;
 
     /// <summary>Why a listing was refused when the app does not have the vault open.</summary>

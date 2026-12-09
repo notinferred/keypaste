@@ -79,6 +79,9 @@ internal sealed record EntryNameListing(
     /// <summary>Whether the owner recorded this listing, so the bridge writes no line.</summary>
     public bool Recorded { get; init; }
 
+    /// <summary>Whether the keypaste app listens locked on this vault and the listing has not yet waited there, so it may.</summary>
+    public bool LockedInApp { get; init; }
+
     /// <summary>The reason the bridge's line records when it differs from what the agent is told, or null when it does not.</summary>
     public string? AuditReason { get; init; }
 
@@ -145,14 +148,22 @@ internal interface IEntryNameSource
 /// <param name="approver">The link to the vault's owner.</param>
 /// <param name="options">What the bridge was started with.</param>
 /// <param name="vault">The vault, whose locked app is told when nothing holds it, or null without one.</param>
-internal sealed class ApproverEntryNameSource(ApproverConnection approver, ServerOptions options, BridgeVault? vault)
+/// <param name="waits">Whether a listing or search finding the vault locked in the app waits on its unlock screen.</param>
+internal sealed class ApproverEntryNameSource(ApproverConnection approver, ServerOptions options, BridgeVault? vault, bool waits = false)
     : IEntryNameSource
 {
+    /// <summary>This vault's names, asked so that a listing or search finding it locked in the app waits on its unlock screen (S-0008b).</summary>
+    internal IEntryNameSource Waiting() => new ApproverEntryNameSource(approver, options, vault, waits: true);
+
+    /// <summary>Puts a row on the locked app's unlock screen saying the agent asked, waiting for nothing.</summary>
+    internal Task TellLockedAppAsync(CancellationToken cancellationToken) =>
+        LockedApp.TellAsync(vault, approver.Identity?.Invoke(), "item names", cancellationToken);
+
     /// <inheritdoc/>
     public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
     {
         var (reply, outcome, refusal) = await approver
-            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel }, cancellationToken)
+            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel }, cancellationToken, waits)
             .ConfigureAwait(false);
 
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);
@@ -177,7 +188,8 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                     ClientLabel = options.ClientLabel,
                     Project = query.Project,
                 },
-                cancellationToken)
+                cancellationToken,
+                waits)
             .ConfigureAwait(false);
 
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);
@@ -233,8 +245,14 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 return new EntryNameListing(VaultAvailability.Failed, [], ToolText.ApproverFailed, true);
             }
 
-            return await LockedApp.TellAsync(vault, cancellationToken).ConfigureAwait(false)
-                ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { AuditReason = ToolText.NoApproverForListing }
+            // The app's line for the wait is this listing's one record (law 3).
+            if (outcome == ApproverOutcome.StayedLocked)
+            {
+                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { Recorded = true, LockedInApp = true };
+            }
+
+            return outcome == ApproverOutcome.LockedFull || (vault is not null && ApproverEndpoint.MayListen(vault.LockedAppName))
+                ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { AuditReason = ToolText.NoApproverForListing, LockedInApp = !waits }
                 : new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.NoApproverForListing, true);
         }
 

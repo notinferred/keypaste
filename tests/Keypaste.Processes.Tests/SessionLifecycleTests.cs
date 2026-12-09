@@ -133,10 +133,9 @@ public sealed partial class SessionLifecycleTests
     }
 
     [Fact]
-    public void Agents_asking_the_locked_app_wait_on_its_unlock_screen_which_comes_forward_once_with_the_field_asleep_T7()
+    public void An_agents_listing_waits_on_the_locked_apps_unlock_screen_which_comes_forward_once_asleep_and_goes_on_after_the_unlock_T7()
     {
         const string before = "the keypaste app does not have this vault open";
-        const string locked = "keypaste app is open on this computer";
         using var workspace = Seeded();
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other.kdbx");
@@ -150,23 +149,34 @@ public sealed partial class SessionLifecycleTests
             Assert.Equal(0, use.WaitForExit());
         }
 
-        using var app = Launch(workspace);
+        var environment = workspace.Environment;
+        environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--background");
+        app.WaitForOutput("^running as process");
         app.WaitForOutput("^window hidden");
         AssertRefusedSaying(workspace, other, before);
         Assert.DoesNotContain(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
 
-        AssertRefusedSaying(workspace, chosen, locked);
-        app.WaitForOutput("^waiting row requester=");
-        app.WaitForOutput("^window shown");
-        Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
-        AssertRefusedSaying(workspace, chosen, locked);
+        using (var bridge = McpBridge.Start(workspace, vault: chosen))
+        {
+            var listing = bridge.Send("list_entry_names");
+            app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
+            app.WaitForOutput("^window shown");
+            Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
 
-        app.Send("press unlock");
-        app.WaitForOutput("^unlock asleep password-focused=False");
+            app.Send("press unlock");
+            app.WaitForOutput("^unlock asleep password-focused=False");
+            app.Send($"unlock {chosen}");
+            app.WaitForOutput("^screen shell");
+
+            Assert.False(McpBridge.IsError(bridge.Reply(listing)), "the listing did not go on after the unlock");
+            Assert.Equal(0, bridge.Close());
+        }
+
         app.CloseInput();
         app.WaitForOutput("^shut down");
 
-        Assert.Single(app.Output, line => line == "window shown");
+        Assert.Single(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
         AssertRefusedSaying(workspace, chosen, before);
     }
 

@@ -264,11 +264,15 @@ internal sealed class RequestCredentialTool(
                         Refusal: ToolText.NoVault),
                 ApproverOutcome.Failed =>
                     new Verdict(AuditDecision.Denied, AuditMethod.Failed, "the approver could not be asked"),
+
+                // The app's line for the wait is this call's one record (law 3).
+                ApproverOutcome.StayedLocked =>
+                    new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { Recorded = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    Refusal: outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
+                    Refusal: outcome == ApproverOutcome.LockedFull
                         ? ToolText.AppLocked
                         : null),
             }) with

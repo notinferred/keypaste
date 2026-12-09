@@ -63,7 +63,7 @@ internal sealed class ListEntryNamesTool(
 
         // Still audited when the client stops waiting or a source throws: a listing nobody collected is still an access
         // that was attempted, and law 3 makes no exception for it.
-        var answers = await BridgeVaults.EachAsync(vaults.Routes, names => names.ListAsync(cancellationToken)).ConfigureAwait(false);
+        var answers = await BridgeVaults.EachAsync(vaults.Routes, names => names.ListAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         List<(VaultRoute Route, List<ListedEntry> Names, bool Complete)> shown = [];
 
         foreach (var (route, listing) in answers)

@@ -1,5 +1,6 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 
 namespace Keypaste.Mcp;
 
@@ -30,6 +31,15 @@ internal enum ApproverOutcome
 
     /// <summary>No vault was configured, so there was nothing to name when attaching.</summary>
     NoVault = 5,
+
+    /// <summary>
+    /// The app was open with the vault locked, and the request waited on its unlock screen until nobody unlocked it in time: it was
+    /// never sent, the app recorded its refusal, and the agent is told to ask again once the vault is unlocked.
+    /// </summary>
+    StayedLocked = 6,
+
+    /// <summary>The app was open with the vault locked and would hold no more requests: nothing was recorded, and the agent is told to ask again once it is unlocked.</summary>
+    LockedFull = 7,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -136,6 +146,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>The clock <see cref="AnswerBound"/> and <see cref="ReleaseBound"/> are kept on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>Where the desktop app listens while it is open and locked on the vault, so a request finding no owner waits for its unlock; null waits for none.</summary>
+    internal string? LockedAppName { get; set; }
+
     /// <summary>Asks the owner to release the secrets an agent's run would inject.</summary>
     /// <param name="request">The run. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
@@ -150,7 +163,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.ReleaseRunAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "run " + string.Join(' ', request.Command));
 
     /// <summary>Asks the owner to decide one credential request.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -164,7 +178,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a value");
 
     /// <summary>Asks the owner to decide an agent's linked set.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -176,7 +191,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestSetAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a set of values");
 
     /// <summary>Asks the owner to put an agent's request to save a value to the person.</summary>
     /// <param name="request">Where the value goes and why. Its vault and session are filled in here.</param>
@@ -188,7 +204,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.SaveAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "save a value");
 
     /// <summary>Asks the owner for a value by what it is for, which the person may type when the vault holds none.</summary>
     /// <param name="request">What it asks for and why. Its vault and session are filled in here.</param>
@@ -200,7 +217,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestValueAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a value");
 
     /// <summary>Asks the owner to put an agent's request to change an item to the person.</summary>
     /// <param name="request">The item, the change and why. Its vault and session are filled in here.</param>
@@ -212,37 +230,45 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.ChangeItemAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "change an item");
 
     /// <summary>Asks the owner which entry names may be shown.</summary>
     /// <param name="request">The exposure to apply. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
     /// <returns>The reply, and what became of the exchange.</returns>
+    /// <param name="waits">Whether the listing waits on a locked app's unlock screen, as it does where no other vault can answer.</param>
     internal ValueTask<Exchange<NamesReply>> ListAsync(
         NamesRequest request,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool waits = false) =>
         ExchangeAsync(
             (client, session, token) => client.ListAsync(request with { Vault = vaultPath, Session = session }, token),
             AnswerBound,
-            cancellationToken);
+            cancellationToken,
+            asked: waits ? "item names" : null);
 
     /// <summary>Asks the owner to search the items it may show.</summary>
     /// <param name="request">What to search for and the exposure to apply. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
     /// <returns>The reply, and what became of the exchange.</returns>
+    /// <param name="waits">Whether the search waits on a locked app's unlock screen, as it does where no other vault can answer.</param>
     internal ValueTask<Exchange<FindReply>> FindAsync(
         FindRequest request,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool waits = false) =>
         ExchangeAsync(
             (client, session, token) => client.FindAsync(request with { Vault = vaultPath, Session = session }, token),
             AnswerBound,
-            cancellationToken);
+            cancellationToken,
+            asked: waits ? "a search" : null);
 
     private async ValueTask<Exchange<T>> ExchangeAsync<T>(
         Func<ApproverClient, string, CancellationToken, ValueTask<T?>> exchange,
         TimeSpan bound,
         CancellationToken cancellationToken,
-        bool retry = true)
+        bool retry = true,
+        string? asked = null)
         where T : class
     {
         if (pipeName is null || vaultPath.Length == 0)
@@ -267,6 +293,22 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             var withdrawn = withdrawing.Token;
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+
+            // Nothing was sent yet, so a request that finds the app locked waits on its unlock screen and then asks as if it had just come.
+            if (outcome == ApproverOutcome.Unreachable && asked is not null && LockedAppName is { } locked)
+            {
+                switch (await HoldAsync(locked, asked, withdrawn).ConfigureAwait(false))
+                {
+                    case UnlockHoldOutcome.StayedLocked:
+                        return new(null, ApproverOutcome.StayedLocked);
+                    case UnlockHoldOutcome.Refused:
+                        return new(null, ApproverOutcome.LockedFull);
+                    case UnlockHoldOutcome.Unlocked:
+                        bounded.CancelAfter(bound);
+                        (client, attached, outcome) = await AttachedAfterUnlockAsync(lane, withdrawn).ConfigureAwait(false);
+                        break;
+                }
+            }
 
             if (client is null || attached is not { Attached: true, Session: { } session })
             {
@@ -313,6 +355,35 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 lane.Busy = false;
             }
         }
+    }
+
+    /// <summary>Waits on the locked app's unlock screen, named as the client names itself; a withdrawal ends the wait as no app.</summary>
+    private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
+    {
+        var said = Identity?.Invoke();
+        var requester = said?.Label ?? said?.Name ?? "an agent";
+
+        try
+        {
+            return (await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, withdrawn).ConfigureAwait(false)).Outcome;
+        }
+        catch (OperationCanceledException)
+        {
+            return UnlockHoldOutcome.NoApp;
+        }
+    }
+
+    /// <summary>Attaches to the owner an unlock just started, which may take a moment to listen.</summary>
+    private async ValueTask<(ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome)> AttachedAfterUnlockAsync(Lane lane, CancellationToken cancellationToken)
+    {
+        (ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome) attached = (null, null, ApproverOutcome.Unreachable);
+
+        for (var attempt = 0; attempt < 4 && attached.Outcome == ApproverOutcome.Unreachable && !cancellationToken.IsCancellationRequested; attempt++)
+        {
+            attached = await AttachedAsync(lane, cancellationToken).ConfigureAwait(false);
+        }
+
+        return attached;
     }
 
     /// <summary>A lane free now, opened when every one open is busy and fewer than <see cref="Lanes"/> are; null otherwise.</summary>

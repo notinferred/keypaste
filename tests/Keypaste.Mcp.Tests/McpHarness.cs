@@ -194,6 +194,7 @@ internal sealed class McpHarness : IAsyncDisposable
         _owned.Add(channels);
 
         var first = options.Vaults.Count > 0 ? options.Vaults[0] : null;
+        _approver.LockedAppName = first?.LockedAppName;
         List<VaultRoute> routes = [new VaultRoute(first, _approver, new ApproverEntryNameSource(_approver, options, first))];
 
         foreach (var (name, owner, connection) in _others)
@@ -201,6 +202,7 @@ internal sealed class McpHarness : IAsyncDisposable
             var path = Path.Combine(_directory, name + ".kdbx");
             var identity = VaultIdentity.Of(KeypasteHome.Resolve(InItsOwnHome ? _directory : null), path);
             var vault = new BridgeVault(name, path, identity.Key, owner.PipeName, LockedAppEndpoint.NameFor(identity));
+            connection.LockedAppName = vault.LockedAppName;
             routes.Add(new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault)));
         }
 
