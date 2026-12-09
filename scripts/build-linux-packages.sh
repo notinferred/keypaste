@@ -25,6 +25,8 @@ readonly ID='com.keypaste.app'
 readonly ORIGIN='https://dl.keypaste.com'
 
 die() { echo "::error::$*" >&2; exit 1; }
+# shellcheck source=scripts/lib/linux-repo.sh
+. "$ROOT/scripts/lib/linux-repo.sh"
 jqr() { command jq -r "$@" | tr -d '\r'; }
 
 package_version() {
@@ -117,12 +119,7 @@ mkdir -p "$repo/v$version" "$repo/dists/stable/main/binary-amd64" "$repo/rpm"
 cp "$out/$deb" "$repo/v$version/"
 (cd "$repo" && apt-ftparchive packages "v$version") > "$repo/dists/stable/main/binary-amd64/Packages"
 gzip -9 -n -k "$repo/dists/stable/main/binary-amd64/Packages"
-apt-ftparchive \
-  -o APT::FTPArchive::Release::Origin=keypaste -o APT::FTPArchive::Release::Label=keypaste \
-  -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
-  -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
-  release "$repo/dists/stable" > "$work/Release"
-mv "$work/Release" "$repo/dists/stable/Release"
+linux_repo_write_release "$repo/dists/stable"
 rm -rf "${repo:?}/v$version"
 
 mkdir -p "$work/rpms"
