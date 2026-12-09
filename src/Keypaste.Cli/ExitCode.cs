@@ -3,7 +3,7 @@ namespace Keypaste.Cli;
 /// <summary>
 /// The codes the <c>keypaste</c> command exits with: the contract scripts branch on, so each number is fixed once released.
 /// </summary>
-/// <remarks>A leaf the commands and their helpers reach down to, so none of them depends on <see cref="CliApp"/>.</remarks>
+/// <remarks>A leaf below every other CLI class, so a command or helper that returns one depends on nothing above it.</remarks>
 internal static class ExitCode
 {
     internal const int Success = 0;

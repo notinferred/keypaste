@@ -14,24 +14,11 @@ namespace Keypaste.Cli;
 /// </summary>
 /// <remarks>
 /// Output contract, fixed here so every later command inherits it: data goes to stdout,
-/// everything else — prompts, progress, errors — to stderr. Exit codes distinguish the
+/// everything else — prompts, progress, errors — to stderr. Exit codes, in <see cref="ExitCode"/>, distinguish the
 /// failures a script would actually branch on.
 /// </remarks>
 internal static class CliApp
 {
-    internal const int ExitSuccess = ExitCode.Success;
-    internal const int ExitUsageError = ExitCode.UsageError;
-    internal const int ExitInternalError = ExitCode.InternalError;
-    internal const int ExitNotFound = ExitCode.NotFound;
-    internal const int ExitAuthFailed = ExitCode.AuthFailed;
-    internal const int ExitTamperDetected = ExitCode.TamperDetected;
-    internal const int ExitClientsRefused = ExitCode.ClientsRefused;
-    internal const int ExitNeedsFixing = ExitCode.NeedsFixing;
-    internal const int ExitRefused = ExitCode.Refused;
-    internal const int ExitCommandNotExecutable = ExitCode.CommandNotExecutable;
-    internal const int ExitInterrupted = ExitCode.Interrupted;
-    internal const int ExitCommandNotFound = ExitCode.CommandNotFound;
-
     internal static int Run(string[] args, TextWriter stdout, TextWriter stderr)
     {
         ArgumentNullException.ThrowIfNull(stdout);

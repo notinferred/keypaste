@@ -210,7 +210,8 @@ Paths are in `src/Keypaste.Core/`.
 | Concern | Files |
 |---|---|
 | CLI verbs, one class each | `Cli/Commands/` |
-| Verb tree, dispatch, exit codes | `Cli/CliApp.cs` |
+| Verb tree, dispatch | `Cli/CliApp.cs` |
+| Exit codes, the numbers scripts branch on | `Cli/ExitCode.cs` |
 | Resolving the vault | `Cli/VaultLocator.cs` |
 | Prompts, opening a vault, edits through the owner | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs`, `Cli/OwnerFile.cs` |
 | Styling and `--json`, a write's object included | `Cli/Styling/`, `Cli/Output/CliJson.cs`, `Cli/Output/EditJson.cs` |
