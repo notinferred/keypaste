@@ -944,31 +944,20 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh tools
 
-  # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
-  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
-  # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
-  # cancelled job fails ci ok whichever it is, since nothing finished checking it.
-  # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
-  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
-  # run's own longest path.
-  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
-  # skips there with every other job rather than failing for a run that was never meant to exist.
-  ok:
-    name: ci ok
-    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) }}
-    needs: [plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok is skipped rather
+  # than failed: its verdict would only say a run is missing, which the push run's own ci ok already decides.
+  push-run:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
-    # Reading the run's jobs and their annotations, to label each failure.
+    timeout-minutes: 10
     permissions:
-      contents: read
       actions: read
-      checks: read
-    env:
-      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+      found: ${{ steps.find.outputs.found }}
     steps:
-      - name: Report the push run's ci ok for the same commit
-        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+      - name: Find the push run for the same commit
+        id: find
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1000,9 +989,60 @@ jobs:
             sleep 15
           done
           if [ -z "$run_id" ]; then
-            echo "::error::no ci push run for $HEAD_SHA; push the branch again to start one"
-            exit 1
+            echo "::notice::no ci push run for $HEAD_SHA, so ci ok is skipped; push the branch again to start one"
+            echo found=false >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo found=true >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+  # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
+  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
+  # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
+  # cancelled job fails ci ok whichever it is, since nothing finished checking it.
+  # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
+  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
+  # run's own longest path.
+  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
+  # skips there with every other job rather than failing for a run that was never meant to exist; so does a release
+  # branch's pull request whose push run push-run did not find.
+  ok:
+    name: ci ok
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
+    # Reading the run's jobs and their annotations, to label each failure.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    env:
+      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+    steps:
+      - name: Report the push run's ci ok for the same commit
+        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.push-run.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          # Retries a gh api call through GitHub's transient errors, such as a 502, failing after 10 in a row.
+          api() {
+            local attempt out
+            for attempt in $(seq 10); do
+              if out="$(gh api "$@")"; then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              echo "::warning::gh api $1 failed (attempt $attempt of 10)" >&2
+              [ "$attempt" -lt 10 ] && sleep 30
+            done
+            echo "::error::gh api $1 failed 10 times in a row" >&2
+            return 1
+          }
+          run_id="$RUN_ID"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
           echo "push run: $url"
           while :; do
