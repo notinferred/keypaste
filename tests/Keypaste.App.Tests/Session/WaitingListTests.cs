@@ -154,6 +154,31 @@ public sealed class WaitingListTests
             app.Main.Close();
         });
 
+    [Fact]
+    public Task A_start_by_a_request_that_found_keypaste_closed_opens_at_the_unlock_without_the_keyboard_its_field_asleep_T7() =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+
+            // Without the tray, where a start at login would show the window as usual.
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications() };
+            app.Launch(lifetime, forRequest: true);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+
+            await Until(() => app.Main!.IsVisible);
+
+            var screen = Screen(app);
+            Assert.True(screen.IsAsleep, "a start by a request left the password field awake");
+            Assert.False(screen.CanTypePassword);
+            Assert.False(screen.Busy, "a start by a request asked Touch ID or Windows Hello");
+            Assert.False(app.Main!.IsActive, "a start by a request took the keyboard");
+            Assert.Same(app.Main, lifetime.MainWindow);
+            app.Main.Close();
+        });
+
     private static Task WithList(Func<WaitingList, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>
         {

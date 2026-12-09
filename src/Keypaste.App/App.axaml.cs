@@ -128,7 +128,8 @@ internal sealed partial class App : Application, IDisposable
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            Launch(desktop, LoginItems.StartsInBackground(Environment.GetCommandLineArgs()));
+            var args = Environment.GetCommandLineArgs();
+            Launch(desktop, LoginItems.StartsInBackground(args), StartsForRequest(args));
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -140,9 +141,10 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     /// <param name="desktop">The lifetime the app runs in.</param>
     /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
+    /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock without the keyboard, its field asleep.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
     /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
-    internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false)
+    internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
     {
         ArgumentNullException.ThrowIfNull(desktop);
 
@@ -301,12 +303,18 @@ internal sealed partial class App : Application, IDisposable
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
         // The lifetime shows its main window when it starts, so a start at login names none until Open.
-        if (!StartsHidden(background, _preferences))
+        if (!forRequest && !StartsHidden(background, _preferences))
         {
             desktop.MainWindow = _window;
         }
 
         DockIcon?.Invoke(desktop.MainWindow is not null);
+
+        // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
+        if (forRequest)
+        {
+            Dispatcher.UIThread.Post(() => BringForwardForWaiting(null));
+        }
 
         // A prompt window still open must not keep the vault served once the main window closes.
         desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -423,6 +431,12 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="preferences">The preferences it starts with.</param>
     internal static bool StartsHidden(bool background, DesktopPreferences preferences) =>
         background && preferences.StaysInTray;
+
+    /// <summary>Whether the arguments start the app for a request that found keypaste closed (S-0008c).</summary>
+    /// <param name="args">The process's arguments.</param>
+    /// <returns>True when <see cref="Core.Ownership.InstalledApp.StartFlag"/> is among them.</returns>
+    internal static bool StartsForRequest(IEnumerable<string> args) =>
+        args.Any(arg => string.Equals(arg, Core.Ownership.InstalledApp.StartFlag, StringComparison.Ordinal));
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>
@@ -1627,10 +1641,11 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// An agent's or a terminal's request to a locked vault: keypaste's window comes forward at that vault's unlock without the keyboard,
-    /// its field, Touch ID and Windows Hello asleep until the person presses Unlock (THREATS.md T-7). A window the person is in stays as it is.
+    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: keypaste's window comes
+    /// forward at that vault's unlock, or the unlock it opens at, without the keyboard, its field, Touch ID and Windows Hello asleep until
+    /// the person presses Unlock (THREATS.md T-7). A window the person is in stays as it is.
     /// </summary>
-    private void BringForwardForWaiting(string vault)
+    private void BringForwardForWaiting(string? vault)
     {
         if (_window is null || _desktop is null)
         {
@@ -1644,10 +1659,14 @@ internal sealed partial class App : Application, IDisposable
 
         if (_shell is null && _unlock is { } unlock)
         {
-            unlock.OfferWaiting(vault);
+            if (vault is not null)
+            {
+                unlock.OfferWaiting(vault);
+            }
+
             unlock.Sleep();
         }
-        else
+        else if (vault is not null)
         {
             _waitingList?.SleepFormsFor(vault);
         }
