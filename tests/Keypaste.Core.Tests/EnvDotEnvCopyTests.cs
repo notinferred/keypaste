@@ -25,7 +25,7 @@ public sealed class EnvDotEnvCopyTests : IDisposable
         Assert.True(vault.SetFields(_token, [new FieldWrite("DATABASE_URL", "postgres://{USERNAME}:{PASSWORD}@db")]));
         Assert.True(vault.AddTag(_token, "env:billing"));
 
-        using var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", TimeProvider.System);
+        using var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", new ManualClock());
 
         Assert.Null(copy.Refusal);
         Assert.Equal(3, copy.Count);
@@ -40,7 +40,7 @@ public sealed class EnvDotEnvCopyTests : IDisposable
         using var vault = NewVault();
         ProjectVariables.Set(vault, "billing", "PLAIN", "simple");
 
-        var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", TimeProvider.System);
+        var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", new ManualClock());
         var text = copy.Text!;
         copy.Dispose();
 
@@ -72,7 +72,7 @@ public sealed class EnvDotEnvCopyTests : IDisposable
         ProjectVariables.Set(vault, "billing", "PLAIN", "simple");
         ProjectVariables.Set(vault, "billing", "LINKED", "{REF:P@I:0123}");
 
-        using var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", TimeProvider.System);
+        using var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", new ManualClock());
 
         Assert.Null(copy.Text);
         Assert.Contains("LINKED", copy.Refusal, StringComparison.Ordinal);
@@ -85,8 +85,8 @@ public sealed class EnvDotEnvCopyTests : IDisposable
         using var vault = NewVault();
         ProjectVariables.Set(vault, "billing", "PLAIN", "simple");
 
-        using var noStage = EnvDotEnvCopy.Format(vault, "billing", "prod", TimeProvider.System);
-        using var noProject = EnvDotEnvCopy.Format(vault, "shop", "dev", TimeProvider.System);
+        using var noStage = EnvDotEnvCopy.Format(vault, "billing", "prod", new ManualClock());
+        using var noProject = EnvDotEnvCopy.Format(vault, "shop", "dev", new ManualClock());
 
         Assert.Equal((EnvOutcome.NoProfile, true), (noStage.Outcome, noStage.Text is null));
         Assert.Equal((EnvOutcome.NoProject, true), (noProject.Outcome, noProject.Text is null));

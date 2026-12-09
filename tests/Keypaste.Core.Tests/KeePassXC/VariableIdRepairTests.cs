@@ -39,7 +39,7 @@ public sealed class VariableIdRepairTests
             Assert.Empty(ProjectRecords.Findings(vault));
 
             var document = Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY?id={stripe.Id}\n");
-            var resolved = EnvReferenceResolution.Resolve(vault, document, TimeProvider.System);
+            var resolved = EnvReferenceResolution.Resolve(vault, document, new ManualClock());
             Assert.Equal("stripe-value", Assert.Single(resolved.Variables).Value);
             Assert.Equal($"kp://{_project}/dev/STRIPE_SECRET?id={stripe.Id}", Assert.Single(resolved.Warnings).Rewrite);
         }
@@ -72,12 +72,12 @@ public sealed class VariableIdRepairTests
 
         // A reference by the ID is refused with the finding, and one by the name is told it.
         var id = before.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
-        var refused = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY?id={id}\n"), TimeProvider.System);
+        var refused = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY?id={id}\n"), new ManualClock());
         Assert.Equal(EnvOutcome.Unusable, refused.Outcome);
         Assert.Empty(refused.Variables);
         Assert.Contains("may now be", Assert.Single(refused.Problems).Reason, StringComparison.Ordinal);
 
-        var byName = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY\n"), TimeProvider.System);
+        var byName = EnvReferenceResolution.Resolve(vault, Document($"STRIPE=kp://{_project}/dev/STRIPE_KEY\n"), new ManualClock());
         Assert.Equal(EnvOutcome.Unusable, byName.Outcome);
         Assert.Contains("may now be", Assert.Single(byName.Warnings).Reason, StringComparison.Ordinal);
     }

@@ -128,7 +128,7 @@ public sealed class SaveCountTests : IDisposable
 
         Assert.False(Under(vault => vault.IsOlderCopy));
 
-        ForeignEdit.Apply(VaultPath, _master, "token", DateTime.UtcNow, entry =>
+        ForeignEdit.Apply(VaultPath, _master, "token", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry =>
             entry.Strings.Set(KeePassLib.PwDefs.PasswordField, new KeePassLib.Security.ProtectedString(true, "theirs")));
 
         Assert.False(Under(vault => vault.IsOlderCopy));

@@ -83,7 +83,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         }
 
         // Another KeePass app's card: its icon draws the kind, and no tag or kept kind names it.
-        ForeignEdit.Apply(VaultPath, EnvStoreTests.MasterPassword, "Drawn", DateTime.UtcNow, entry => entry.IconId = KeePassLib.PwIcon.Money);
+        ForeignEdit.Apply(VaultPath, EnvStoreTests.MasterPassword, "Drawn", _clock.GetUtcNow().UtcDateTime, entry => entry.IconId = KeePassLib.PwIcon.Money);
 
         _vault = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         _log = new OwnerLog(_directory);

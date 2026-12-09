@@ -13,6 +13,7 @@ public sealed class SessionEnvResolverTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-session-env-").FullName;
     private readonly string _path;
     private readonly Vault _vault;
+    private readonly ManualClock _clock = new();
     private SessionLifetime? _lifetime = new();
 
     public SessionEnvResolverTests()
@@ -82,7 +83,7 @@ public sealed class SessionEnvResolverTests : IDisposable
 
                 return _vault;
             },
-            TimeProvider.System);
+            _clock);
 
         var resolved = await resolver.ResolveAsync("dev", (_, _) => ValueTask.FromResult(true), Cancel);
 
@@ -232,7 +233,7 @@ public sealed class SessionEnvResolverTests : IDisposable
     public async Task A_refused_set_is_refused_before_anybody_is_asked_and_a_no_releases_nothing()
     {
         var asked = false;
-        _vault.SetExpiryUnchecked(ProjectVariables.Home("dev"), DateTimeOffset.UtcNow.AddDays(-1));
+        _vault.SetExpiryUnchecked(ProjectVariables.Home("dev"), _clock.GetUtcNow().AddDays(-1));
         _vault.Save();
 
         var refused = await Resolver().ResolveAsync(
@@ -319,7 +320,7 @@ public sealed class SessionEnvResolverTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = old.GroupPath, Title = old.Title });
         Assert.True(_vault.SetFields(old, [new FieldWrite("OLD", "old")]));
         Assert.True(_vault.AddTag(old, "env:dev:staging"));
-        _vault.SetExpiryUnchecked(old, DateTimeOffset.UtcNow.AddDays(-1));
+        _vault.SetExpiryUnchecked(old, _clock.GetUtcNow().AddDays(-1));
         AddToStaging(("A", "a1"), ("REF", "{S:other}"));
 
         var subset = await Resolver().ResolveAsync("dev", "staging", ["A"], null, Cancel);
@@ -384,5 +385,5 @@ public sealed class SessionEnvResolverTests : IDisposable
     private SessionEnvResolver Resolver() => new(
         () => _lifetime,
         lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null,
-        TimeProvider.System);
+        _clock);
 }

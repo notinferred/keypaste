@@ -23,6 +23,7 @@ public sealed class VaultHistoryTests : IDisposable
     internal const string MasterPassword = "correct horse battery staple";
 
     private static readonly EntryName _production = new("servers", "production");
+    private static readonly DateTime _written = new(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc);
 
     private readonly string _directory;
 
@@ -80,7 +81,7 @@ public sealed class VaultHistoryTests : IDisposable
     public void ReadHistory_OfRevisionsSharingASecond_StillOrdersNewestFirst()
     {
         var path = NewVaultPath();
-        WriteInOneSecond(path, DateTime.UtcNow);
+        WriteInOneSecond(path, _written);
 
         using var vault = ClaimedVault.Open(path, MasterPassword);
         var revisions = vault.ReadHistory(_production);
@@ -100,7 +101,7 @@ public sealed class VaultHistoryTests : IDisposable
     public void ReadHistory_AfterAnEditFromADeviceWhoseClockWasBehind_OrdersByPositionNotTime()
     {
         var path = NewVaultPath();
-        var now = WholeSecond(DateTime.UtcNow);
+        var now = _written;
         WriteRevisions(path, [now.AddHours(-2), now, now.AddHours(-1), now.AddMinutes(-59)]);
 
         using var vault = ClaimedVault.Open(path, MasterPassword);
@@ -119,7 +120,7 @@ public sealed class VaultHistoryTests : IDisposable
     public void AnEditPastTheHistoryLimit_DropsTheEarliestWrittenRevision_NotTheEarliestStamped()
     {
         var path = NewVaultPath();
-        var now = WholeSecond(DateTime.UtcNow);
+        var now = _written;
         WriteRevisions(path, [now.AddHours(-1), now.AddHours(-3), now.AddHours(-2), now], historyMaxItems: 3);
 
         using (var vault = ClaimedVault.Open(path, MasterPassword))

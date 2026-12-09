@@ -173,7 +173,7 @@ public sealed class VaultMergeSaveTests : IDisposable
         {
             Edit(database, _github, "theirs");
             database.MasterKey = Key("another password");
-            database.MasterKeyChanged = DateTime.UtcNow;
+            database.MasterKeyChanged = new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc);
         });
         var before = File.ReadAllBytes(VaultPath);
 

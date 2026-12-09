@@ -222,7 +222,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
             vault.Save();
         }
 
-        ForeignEdit.Apply(path, _master, "Stripe", DateTime.UtcNow.AddMinutes(1), entry =>
+        ForeignEdit.Apply(path, _master, "Stripe", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry =>
         {
             entry.Strings.Set("Region", new ProtectedString(false, "a secret now"));
             entry.Strings.Set("KEY", new ProtectedString(true, "sk-other"));
@@ -262,7 +262,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
             vault.Save();
         }
 
-        ForeignEdit.Apply(path, _master, "Stripe", DateTime.UtcNow.AddMinutes(1), entry => entry.Strings.Remove("b"));
+        ForeignEdit.Apply(path, _master, "Stripe", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry => entry.Strings.Remove("b"));
 
         using var reopened = ClaimedVault.Open(path, _master);
         Assert.True(reopened.AddTag(_stripe, "work"));
