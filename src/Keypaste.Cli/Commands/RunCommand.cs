@@ -191,6 +191,12 @@ internal static class RunCommand
             return asked;
         }
 
+        // With the app open and the vault locked in it, the run waits on its unlock screen; the password is never asked here then (THREATS.md T-7).
+        if (!here && context.Prompt.IsInteractive && FromLockedApp(path, set, command, context) is { } waited)
+        {
+            return waited;
+        }
+
         if (set.Sealed is { } folder)
         {
             return VaultSession.OpenHeldOrReadThen(
@@ -689,6 +695,29 @@ internal static class RunCommand
         return resolved is null ? exit : Start(command, resolved, set, context);
     }
 
+    /// <summary>
+    /// Waits, when the keypaste app has the vault open and locked, for the person to unlock it there, and then asks the app as
+    /// <see cref="FromHolder"/> does; a vault left locked refuses the run, and nothing opens the vault or asks for its password here.
+    /// </summary>
+    /// <returns>The exit code, or null when no app listens locked on the vault, or the app, once unlocked, cannot be asked for this set.</returns>
+    private static int? FromLockedApp(string vaultPath, RunSet set, IReadOnlyList<string> command, CliContext context)
+    {
+        var (held, refusal) = LockedVault.WaitAsync(
+            vaultPath,
+            "run " + string.Join(' ', command),
+            $"keypaste run: waiting up to {WaitingToUnlock.Expiry.TotalSeconds:0} s for {OneLine(vaultPath)} to be unlocked in the keypaste app; Ctrl+C stops",
+            context,
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
+        {
+            context.Stderr.WriteLine($"keypaste run: {NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again")}");
+            return CliApp.ExitInternalError;
+        }
+
+        return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context) : null;
+    }
+
     /// <summary>What the owner's reply comes to: the set to start with, or the exit code with its reason on stderr.</summary>
     private static (int Exit, EnvResolved? Loaded) Received(
         EnvReply? reply, string refusal, EnvRequest request, RunSet set, string vaultPath, CliContext context)
@@ -824,12 +853,35 @@ internal static class RunCommand
     {
         using var bound = new CancellationTokenSource(_answerBound);
 
-        await using var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+        var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
 
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
             return (null, NotStarted($"keypaste can't reach the keypaste app: {problem}"));
         }
+
+        // A run from a terminal waits on the locked app's unlock screen; Run pressed in the app carries a pass its unlock ended, so it does not.
+        if (client is null && request.Launch is null)
+        {
+            var (held, refusal) = await LockedVault.WaitAsync(
+                vaultPath,
+                "run " + string.Join(' ', request.Command),
+                $"keypaste run: waiting up to {WaitingToUnlock.Expiry.TotalSeconds:0} s for {OneLine(vaultPath)} to be unlocked in the keypaste app; Ctrl+C stops",
+                context,
+                bound.Token);
+
+            if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
+            {
+                return (null, NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again"));
+            }
+
+            for (var attempt = 0; held == UnlockHoldOutcome.Unlocked && client is null && attempt < 4; attempt++)
+            {
+                client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+            }
+        }
+
+        await using var connected = client;
 
         if (client is null)
         {

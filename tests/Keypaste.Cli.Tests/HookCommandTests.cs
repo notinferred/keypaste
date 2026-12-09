@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Shell;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -50,6 +51,13 @@ public sealed class HookCommandTests : IAsyncLifetime
     {
         var line = _harness.Out.Split('\n').Last(text => text.StartsWith("_KEYPASTE_HOOK=", StringComparison.Ordinal));
         return line["_KEYPASTE_HOOK=".Length..].Trim('\'');
+    }
+
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
     }
 
     private void Clear()
@@ -154,6 +162,40 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.AssertExit(0, Export(state));
 
         Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+    }
+
+    [Fact]
+    public void Entering_the_folder_while_the_app_has_the_vault_locked_puts_a_row_up_and_returns_at_once_and_the_next_prompt_after_the_unlock_loads()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        _owner.Locked = true;
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedApp(waiting, _ => { });
+
+        _harness.AssertExit(0, Export());
+
+        // Returned with the row up and nothing waiting on it: the request leaves no prompt held.
+        var row = Assert.Single(waiting.Waiting);
+        Assert.Equal((UnlockWaitKind.Terminal, "terminal"), (row.Kind, row.Requester));
+        Assert.StartsWith("load ", row.Asked, StringComparison.Ordinal);
+        Assert.Contains("keypaste is locked; unlock it in the keypaste app and the next prompt here loads it", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_owner.Loads);
+
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Single(waiting.Waiting);
+        Assert.Equal(string.Empty, _harness.Err);
+
+        // That prompt changed nothing, so the shell still holds the state the first left it.
+        _owner.Locked = false;
+        waiting.Unlocked(_harness.VaultPath);
+        Clear();
+        _harness.AssertExit(0, Export(state));
+
+        Assert.Contains($"export API_TOKEN={ShellExport.PosixQuoted(_value)}", _harness.Out, StringComparison.Ordinal);
+        Assert.Single(_owner.Loads);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
     }
 
     [Fact]

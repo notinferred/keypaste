@@ -262,7 +262,18 @@ internal static class HookCommand
         }
 
         using var reach = new CancellationTokenSource(_checkBound);
-        await using var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, reach.Token);
+        var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, reach.Token);
+
+        // Nothing loaded yet and not yet said: entering the folder puts a row on the locked app's unlock screen and returns at once, so the
+        // prompt never waits; the first prompt after the unlock loads the stage.
+        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+            && await LockedVault.TellAsync(request.Vault, $"load {target.Shown} ({request.Stage})", context, reach.Token))
+        {
+            Unavailable(turn, "keypaste is locked; unlock it in the keypaste app and the next prompt here loads it", context);
+            return;
+        }
+
+        await using var attached = attachment;
 
         if (attachment is not { Client: { } client, Session: { } session })
         {

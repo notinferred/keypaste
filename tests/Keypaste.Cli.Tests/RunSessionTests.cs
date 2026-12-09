@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -51,6 +52,13 @@ public sealed class RunSessionTests : IDisposable
         _harness.Run(["run", "--session", "--vault", _harness.VaultPath, .. project, "--", .. _launched]);
 
     private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
+
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
+    }
 
     /// <summary>Confirms <c>dev</c>'s run of the deploy command in Terminal in this directory, as the app's card does, and hands the pass to the next run.</summary>
     private string Confirmed(UnlockedOwner owner)
@@ -137,6 +145,59 @@ public sealed class RunSessionTests : IDisposable
             $"the keypaste app does not have {_harness.VaultPath} unlocked; open keypaste and unlock it, so nothing was started",
             _harness.Err,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_the_vault_locked_in_the_app_the_run_waits_on_its_unlock_screen_and_starts_once_it_is_unlocked()
+    {
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedApp(waiting, held => added.TrySetResult(held));
+        UnlockedOwner? owner = null;
+
+        // The person unlocks once the row is up: the owner starts listening, and then the list says the vault opened.
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run("dev"));
+            await unlocking;
+
+            var row = await added.Task;
+            Assert.Equal((UnlockWaitKind.Terminal, "terminal", "run deploy --to staging"), (row.Kind, row.Requester, row.Asked));
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+        }
+        finally
+        {
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void With_the_vault_left_locked_in_the_app_the_run_is_refused_telling_it_to_run_again_and_asks_no_password_T7()
+    {
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(CliApp.ExitInternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Contains($"the keypaste app has {_harness.VaultPath} locked and nobody unlocked", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("run this again, so nothing was started", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
