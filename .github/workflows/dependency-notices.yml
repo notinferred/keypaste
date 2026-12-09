@@ -87,7 +87,7 @@ jobs:
             exit 1
           fi
           git apply "$PATCH"
-          git -c user.name=keypaste -c user.email=contact@keypaste.com commit -a -s -m 'Regenerate lock files and third-party notices'
+          git -c user.name='github-actions[bot]' -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -a -s -m 'Regenerate lock files and third-party notices'
           git push origin "HEAD:$BRANCH"
           # A push with this job's token starts no workflow, so the checks the merge needs are started here.
           gh workflow run ci.yml --ref "$BRANCH"
