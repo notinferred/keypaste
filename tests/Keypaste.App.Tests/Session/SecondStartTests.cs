@@ -111,6 +111,27 @@ public sealed class SecondStartTests
         });
 
     [Fact]
+    public Task A_second_start_by_a_request_exits_showing_nothing_so_two_requests_start_one_app() =>
+        HeadlessSession.On(() =>
+        {
+            using var home = new TempHome();
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim };
+            app.Launch(lifetime, background: true);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+
+            using var stderr = new StringWriter();
+            Assert.Equal(0, Program.Run([Core.Ownership.InstalledApp.StartFlag], home.Path, null, NoSecondApp, stderr, _wait));
+
+            WindowInput.Drain();
+            Assert.False(app.Main!.IsVisible, "a second start by a request showed the running app's window");
+            Assert.Equal(0, claim.Requests);
+            Assert.Empty(stderr.ToString());
+        });
+
+    [Fact]
     public Task A_start_while_the_running_app_quits_is_not_told_it_was_shown() =>
         HeadlessSession.On(async () =>
         {

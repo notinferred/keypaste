@@ -88,7 +88,7 @@ internal static class Program
             OnceADisplayIsAwake(claim =>
             {
                 var preferences = new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
-                var hidden = App.StartsHidden(LoginItems.StartsInBackground(args), preferences);
+                var hidden = App.StartsHidden(LoginItems.StartsInBackground(args), preferences) || App.StartsForRequest(args);
                 using var crashes = StartCrashReports(preferences);
 
                 return Configured(
@@ -126,7 +126,7 @@ internal static class Program
     /// <summary>
     /// Runs the app as the one process for this user and home, or hands a start to the process that already is.
     /// </summary>
-    /// <param name="args">The process's arguments, where <c>--background</c> marks a start at login and the first that is no flag names a file for the unlock screen or a <c>keypaste:</c> link.</param>
+    /// <param name="args">The process's arguments, where <c>--background</c> marks a start at login, <c>--for-request</c> a start by a request that found keypaste closed, and the first that is no flag names a file for the unlock screen or a <c>keypaste:</c> link.</param>
     /// <param name="home">keypaste's home.</param>
     /// <param name="cliLink">The link a terminal finds <c>keypaste</c> through, which every start keeps current, one the running app takes included; null where there is none.</param>
     /// <param name="start">Runs the app under its claim and returns its exit code.</param>
@@ -152,7 +152,8 @@ internal static class Program
         {
             if (!AppClaim.TryAcquire(home, out claim))
             {
-                if (LoginItems.StartsInBackground(args))
+                // A start at login, or by a request while another start is under way, leaves the running app as it is.
+                if (LoginItems.StartsInBackground(args) || App.StartsForRequest(args))
                 {
                     return 0;
                 }
