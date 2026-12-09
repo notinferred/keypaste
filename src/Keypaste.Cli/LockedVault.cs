@@ -50,6 +50,7 @@ internal static class LockedVault
                         context.Stderr.WriteLine(waits);
                         context.Stderr.Flush();
                     },
+                    null,
                     interrupted.Token);
             }
             catch (OperationCanceledException)

@@ -65,7 +65,7 @@ public static class CapturedLaunch
     private static readonly TimeSpan _afterKill = TimeSpan.FromSeconds(1);
 
     /// <summary>Marks this process as the reaper of its runs' orphans. The bridge calls it once, at start.</summary>
-    /// <remarks>Only for a process whose every child is a run's (see <see cref="ChildContainment.AdoptOrphans"/>).</remarks>
+    /// <remarks>Only for a process whose every child is a run's or the spared desktop app (see <see cref="ChildContainment.AdoptOrphans"/>).</remarks>
     public static void AdoptOrphans() => ChildContainment.AdoptOrphans();
 
     /// <summary>Runs a child to its end.</summary>

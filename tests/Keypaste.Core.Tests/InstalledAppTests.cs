@@ -1,0 +1,67 @@
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Updates;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// The app a request starts is only the one installed beside the running <c>keypaste</c> (S-0008c, THREATS.md T-39): a Mac's bundle
+/// through LaunchServices, Windows' and Linux's folder, or the AppImage the command runs from; a command installed alone starts nothing.
+/// </summary>
+[Trait("Level", "Unit")]
+public sealed class InstalledAppTests
+{
+    private static Func<string, bool> Present(params string[] files) =>
+        path => files.Any(file => string.Equals(Path.GetFullPath(file), Path.GetFullPath(path), StringComparison.Ordinal));
+
+    [Fact]
+    public void A_Macs_bundle_is_opened_through_LaunchServices_by_its_path_as_a_new_start_in_the_background()
+    {
+        var command = InstalledApp.Find(HostSystem.MacOS, "/Applications/keypaste.app/Contents/MacOS", null, null, Present("/Applications/keypaste.app/Contents/MacOS/keypaste-app"));
+
+        Assert.NotNull(command);
+        Assert.Equal(InstalledApp.MacOpener, command.Program);
+        Assert.Equal(["-n", "-g", Path.GetFullPath("/Applications/keypaste.app"), "--args", InstalledApp.StartFlag], command.Arguments);
+        Assert.False(command.ThroughShell);
+    }
+
+    [Fact]
+    public void A_command_outside_a_bundle_or_without_the_app_beside_it_starts_nothing()
+    {
+        Assert.Null(InstalledApp.Find(HostSystem.MacOS, "/opt/homebrew/bin", null, null, Present("/opt/homebrew/bin/keypaste-app")));
+        Assert.Null(InstalledApp.Find(HostSystem.MacOS, "/Applications/keypaste.app/Contents/MacOS", null, null, Present()));
+        Assert.Null(InstalledApp.Find(HostSystem.Linux, "/home/me/keypaste-1.0.2-linux-x64", null, null, Present("/home/me/keypaste-1.0.2-linux-x64/keypaste")));
+        Assert.Null(InstalledApp.Find(HostSystem.Windows, @"C:\tools\keypaste", null, null, Present()));
+    }
+
+    [Fact]
+    public void The_installers_folder_starts_the_app_beside_the_command_with_the_flag_alone()
+    {
+        var linux = InstalledApp.Find(HostSystem.Linux, "/usr/lib/keypaste", null, null, Present("/usr/lib/keypaste/keypaste-app"));
+        Assert.Equal(new[] { InstalledApp.StartFlag }, linux?.Arguments);
+        Assert.Equal(Path.GetFullPath("/usr/lib/keypaste/keypaste-app"), linux?.Program);
+        Assert.False(linux?.ThroughShell);
+
+        var folder = Path.Combine(Path.GetTempPath(), "keypaste");
+        var windows = InstalledApp.Find(HostSystem.Windows, folder, null, null, Present(Path.Combine(folder, "keypaste-app.exe")));
+        Assert.Equal(Path.Combine(Path.GetFullPath(folder), "keypaste-app.exe"), windows?.Program);
+        Assert.True(windows?.ThroughShell, "Windows' app was not started through the shell, which passes on none of the requester's handles");
+    }
+
+    [Fact]
+    public void An_AppImages_command_starts_the_image_itself_only_where_both_variables_agree_with_where_it_runs()
+    {
+        const string mount = "/tmp/.mount_keypasXYZ";
+        const string image = "/home/me/Applications/keypaste.AppImage";
+        var files = Present(image, mount + "/usr/bin/keypaste-app");
+
+        var command = InstalledApp.Find(HostSystem.Linux, mount + "/usr/bin", image, mount, files);
+        Assert.Equal(Path.GetFullPath(image), command?.Program);
+        Assert.Equal(new[] { InstalledApp.StartFlag }, command?.Arguments);
+
+        // Variables naming a mount this does not run from are not believed: the app beside the command starts, never their image.
+        var beside = InstalledApp.Find(HostSystem.Linux, "/usr/lib/keypaste", image, mount, Present(image, "/usr/lib/keypaste/keypaste-app"));
+        Assert.Equal(Path.GetFullPath("/usr/lib/keypaste/keypaste-app"), beside?.Program);
+        Assert.Null(InstalledApp.Find(HostSystem.Linux, mount + "/usr/bin", image, mount, Present(image)));
+    }
+}

@@ -14,6 +14,9 @@ public enum UnlockHoldOutcome
 
     /// <summary>The app held nothing, as when its list is full: nothing was recorded there, and the requester is refused and told to ask again once it is unlocked.</summary>
     Refused = 3,
+
+    /// <summary>keypaste was closed, and the app started for the request failed to start or to listen for the vault in time: the requester is refused with the reason, as with no app (S-0008c).</summary>
+    StartFailed = 4,
 }
 
 /// <summary>
@@ -37,6 +40,7 @@ public static class UnlockHold
     /// <param name="asked">A short plain description of what it asked.</param>
     /// <param name="clock">The clock the requester's own polls and its outer bound run on.</param>
     /// <param name="held">Told once the app holds the request, before the wait begins, so a terminal can say it waits; or null.</param>
+    /// <param name="closed">Starts the app installed with the requester when none listens, so the request waits on its unlock; or null to start nothing.</param>
     /// <param name="cancellationToken">Ends the wait at once.</param>
     /// <returns>What came of it.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -47,6 +51,7 @@ public static class UnlockHold
         string asked,
         TimeProvider clock,
         Action? held,
+        ClosedApp? closed,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -54,6 +59,21 @@ public static class UnlockHold
 
         var (token, refusal) = await LockedAppEndpoint.WaitAsync(name, kind, requester, asked, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (token is null && refusal.Length == 0 && closed is not null)
+        {
+            var (started, reason) = await closed.StartAsync([name], $"{kind}:{name}", cancellationToken).ConfigureAwait(false);
+
+            switch (started)
+            {
+                case ClosedAppOutcome.Failed:
+                    return (UnlockHoldOutcome.StartFailed, reason);
+                case ClosedAppOutcome.Appeared:
+                    (token, refusal) = await LockedAppEndpoint.WaitAsync(name, kind, requester, asked, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    break;
+            }
+        }
 
         if (token is null)
         {
