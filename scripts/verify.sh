@@ -49,7 +49,9 @@ prepush        What a development machine runs before each push: only what the c
                when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
                changed project; a project none of whose selected tests runs on this machine counts as built. It prints
                each check it skipped and why, never runs a whole suite, stops the build servers,
-               and on a clean tree records the commit it passed at for dev.sh. Never run without being named.
+               and on a clean tree records the commit it passed at for dev.sh. Each earlier commit since the merge-base
+               is checked the same way on its own, in the worktree artifacts/prepush/worktree, made again when missing
+               or stale; a tree that passed once, by its tree hash, is not checked again. Never run without being named.
 test           Build the projects of the fully qualified test classes named, a class's project being its namespace up
                to .Tests, or of each tests/<project> named, run those classes or the whole project, and stop the build
                servers. A development machine runs it for the classes a change touches.
@@ -735,6 +737,49 @@ test_projects_using() {
 
 # Where prepush records the commit it last passed at, which dev.sh compares with the commit it pushes.
 prepush_record=artifacts/prepush/passed-at
+# The trees that passed, by hash, so a rebase onto the same code or a reworded message checks nothing again.
+prepush_trees=artifacts/prepush/passed-trees
+# Where each earlier commit is checked on its own; ignored with artifacts/ and safe to delete.
+prepush_worktree=artifacts/prepush/worktree
+tree_passed() { grep -qx "$1" "$prepush_trees" 2>/dev/null; }
+record_tree() { mkdir -p "${prepush_trees%/*}"; tree_passed "$1" || echo "$1" >> "$prepush_trees"; }
+
+# Puts the worktree at the commit, making it again when it is missing or no longer a worktree of this repository.
+prepush_worktree_at() {
+  local commit="$1" top
+  git worktree prune
+  top="$(git -C "$prepush_worktree" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -z "$top" ] || [ "$top" != "$(cd "$prepush_worktree" 2>/dev/null && pwd -P)" ]; then
+    rm -rf "$prepush_worktree"
+    git worktree prune
+    mkdir -p "${prepush_worktree%/*}"
+    git worktree add --quiet --detach "$prepush_worktree" "$commit"
+  fi
+  git -C "$prepush_worktree" checkout --quiet --force --detach "$commit"
+  git -C "$prepush_worktree" clean -fdq
+  # Git clones the submodules from this repository's own copies, a local path its default refuses.
+  git -c protocol.file.allow=always -C "$prepush_worktree" submodule update --init --quiet
+}
+
+# Each commit before the tip, on its own, since main merges by rebase and keeps every commit as it was pushed.
+prepush_commits() {
+  local base="$1" commit tree subject short
+  [ "${KEYPASTE_PREPUSH_ONE_COMMIT:-}" = 1 ] && return 0
+  for commit in $(git rev-list --reverse "$base..HEAD" | sed '$d'); do
+    tree="$(git rev-parse "$commit^{tree}")"
+    short="$(git rev-parse --short "$commit")"
+    subject="$(git log -1 --format=%s "$commit")"
+    if tree_passed "$tree"; then prepush_skip "$short $subject: its tree passed before"; continue; fi
+    if [ "$list" = true ]; then echo "prepush: would check $short $subject on its own"; continue; fi
+    echo "prepush: $short $subject, on its own in $prepush_worktree"
+    prepush_worktree_at "$commit" || return 1
+    if ! (cd "$prepush_worktree" && KEYPASTE_PREPUSH_ONE_COMMIT=1 bash scripts/verify.sh prepush); then
+      echo "prepush: $short fails on its own; fix that commit, then run prepush again" >&2
+      return 1
+    fi
+    record_tree "$tree"
+  done
+}
 prepush_areas=''
 planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
 
@@ -744,6 +789,13 @@ profile_prepush() {
   local changed=() shells=() workflows=() classes=() own_selftests=() format_files=() format_targets=() included=()
   stop_build_servers_on_exit
   base="$(git merge-base origin/main HEAD 2>/dev/null)" || { echo 'prepush: no merge-base with origin/main; run git fetch origin' >&2; return 1; }
+  prepush_commits "$base" || return 1
+  if [ "$list" != true ] && [ -z "$(git status --porcelain)" ] && tree_passed "$(git rev-parse 'HEAD^{tree}')"; then
+    prepush_skip "$(git rev-parse --short HEAD): its tree passed before"
+    mkdir -p "${prepush_record%/*}"
+    git rev-parse HEAD > "$prepush_record"
+    return 0
+  fi
   paths="$(mktemp)"
   { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u > "$paths"
   while IFS= read -r path; do changed+=("$path"); done < "$paths"
@@ -859,6 +911,7 @@ profile_prepush() {
   else
     mkdir -p "${prepush_record%/*}"
     git rev-parse HEAD > "$prepush_record"
+    record_tree "$(git rev-parse 'HEAD^{tree}')"
   fi
 }
 
