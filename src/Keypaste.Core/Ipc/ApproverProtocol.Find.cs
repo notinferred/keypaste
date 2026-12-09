@@ -221,7 +221,7 @@ public static partial class ApproverProtocol
                 || !TryStrings(row, "environments", out var environments)
                 || environments.Count > AccessIndex.MaximumEnvironments
                 || !TryInteger(row, "items", out var items)
-                || items is < 1 or > Approval.VaultEntryNameLister.MaximumNames)
+                || items is < 1 or > AccessIndex.MaximumNames)
             {
                 return false;
             }
