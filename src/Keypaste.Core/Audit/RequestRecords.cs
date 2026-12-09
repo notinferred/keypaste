@@ -64,6 +64,9 @@ public static class AuditTools
 
     /// <summary>The first line of a log the vault's owner compacted, sealing what it kept.</summary>
     public const string Compaction = "log_compaction";
+
+    /// <summary>An agent's or a terminal's request to a locked vault that waited for its unlock and was refused.</summary>
+    public const string WaitForUnlock = "wait_for_unlock";
 }
 
 /// <summary>What a browser's line is about, written as its field.</summary>
@@ -983,6 +986,28 @@ public static class RequestRecords
                 Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
                 Item = item.Uuid,
             },
+        };
+    }
+
+    /// <summary>The line for an agent's or a terminal's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
+    /// <param name="request">The request, its words already sanitized.</param>
+    /// <param name="method">How it ended: <see cref="AuditMethod.TimedOut"/>, <see cref="AuditMethod.Cancelled"/> or <see cref="AuditMethod.VaultLocked"/>.</param>
+    /// <param name="why">keypaste's own words. Trusted text.</param>
+    /// <returns>The record to append, naming no item and no value.</returns>
+    public static AuditRecord Waited(Ownership.UnlockWait request, AuditMethod method, string why)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(why);
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.WaitForUnlock,
+            Client = AuditClient.Of(request.Kind == Ownership.UnlockWaitKind.Terminal ? "terminal" : null, null, request.Requester),
+            Args = new AuditArgs { Field = "unlock" },
+            Decision = AuditDecision.Denied,
+            Method = method,
+            Reason = EntryNameSanitizer.SanitizeProse($"did not go on with {request.Asked}: {why}", AuditArgs.ReasonExcerptLength).Text,
+            Vault = request.VaultKey,
         };
     }
 

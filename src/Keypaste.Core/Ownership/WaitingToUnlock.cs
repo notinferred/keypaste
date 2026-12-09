@@ -1,0 +1,331 @@
+using Keypaste.Core.Audit;
+using Keypaste.Core.Browser;
+
+namespace Keypaste.Core.Ownership;
+
+/// <summary>Who waits for a locked vault, as its requester names itself.</summary>
+public enum UnlockWaitKind
+{
+    /// <summary>An agent, through its bridge.</summary>
+    Agent = 0,
+
+    /// <summary>A terminal: <c>keypaste run</c> or the shell hook.</summary>
+    Terminal = 1,
+
+    /// <summary>A paired browser, at the person's own click in it (THREATS.md T-69).</summary>
+    Browser = 2,
+}
+
+/// <summary>Where a waiting request stands, as its requester asks.</summary>
+public enum UnlockWaitState
+{
+    /// <summary>It waits for the vault's unlock.</summary>
+    Waiting = 0,
+
+    /// <summary>The vault was unlocked while it waited, so the requester goes on under the rules of an unlocked vault.</summary>
+    Unlocked = 1,
+
+    /// <summary>Expired, refused, ended by a lock, or never held: the requester is refused.</summary>
+    Gone = 2,
+}
+
+/// <summary>How a waiting request ended.</summary>
+public enum UnlockWaitEnd
+{
+    /// <summary>Its vault was unlocked.</summary>
+    Unlocked = 0,
+
+    /// <summary>Nobody unlocked its vault within <see cref="WaitingToUnlock.Expiry"/>.</summary>
+    Expired = 1,
+
+    /// <summary>The person refused it.</summary>
+    Refused = 2,
+
+    /// <summary>keypaste locked, closed or quit while it waited.</summary>
+    Locked = 3,
+}
+
+/// <summary>A request to a locked vault waiting for its unlock, every word of it sanitized for display.</summary>
+/// <param name="Token">What its requester names it by when it asks where it stands.</param>
+/// <param name="Kind">Who asked.</param>
+/// <param name="Requester">The requester as it names itself: an agent's label, <c>terminal</c>, or a browser pairing's name.</param>
+/// <param name="Vault">The vault's path, from the endpoint it arrived on, never from the requester.</param>
+/// <param name="VaultKey">The vault's identity key, for its audit line.</param>
+/// <param name="Asked">A short plain description of what it asked, such as <c>a value</c> or <c>run npm test</c>.</param>
+/// <param name="Expires">When it is refused if the vault is still locked.</param>
+public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Requester, string Vault, string VaultKey, string Asked, DateTimeOffset Expires)
+{
+    /// <summary>A browser's request, which carries what its unlock finishes; null for an agent's or a terminal's.</summary>
+    public BrowserUnlockHeld? ForBrowser { get; init; }
+
+    /// <summary>Whether its row wakes the unlock at once: only a browser's, which the person's own click made (THREATS.md T-7, T-69).</summary>
+    public bool WakesTheUnlock => Kind == UnlockWaitKind.Browser;
+}
+
+/// <summary>A waiting request that ended, and how.</summary>
+/// <param name="Request">The request.</param>
+/// <param name="End">How it ended.</param>
+public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
+
+/// <summary>
+/// Every request to a locked vault that waits for its unlock, an agent's, a terminal's or a browser's, which the unlock screen lists
+/// as Waiting to unlock: each up to <see cref="Expiry"/>, then refused and recorded in the audit log before its requester can read
+/// that it is gone (SECURITY.md law 3).
+/// </summary>
+/// <remarks>
+/// <para>
+/// What a requester says of itself and of what it asked is untrusted text that goes on the unlock screen, so it is sanitized as an
+/// item's title is (THREATS.md T-1) and capped at <see cref="LongestRequester"/> and <see cref="LongestAsked"/>. A row asks nothing:
+/// it only says who waits, so a same-user program can at most put rows of its own words there, as many as
+/// <see cref="MostPerRequester"/> under one name and <see cref="MostWaiting"/> in all, past which it is refused as the prompt gate's
+/// busy refuses.
+/// </para>
+/// <para>
+/// An unlock ends the requests waiting for that vault, and a browser's whichever vault opens, since its relay attaches to the vault
+/// that does; each then reads <see cref="UnlockWaitState.Unlocked"/> for <see cref="UnlockedHeld"/>, long enough for a requester that
+/// asks every quarter second, and goes on under the rules of an unlocked vault.
+/// </para>
+/// </remarks>
+public sealed class WaitingToUnlock
+{
+    /// <summary>How long a request waits for its vault's unlock.</summary>
+    public static readonly TimeSpan Expiry = TimeSpan.FromSeconds(45);
+
+    /// <summary>How long a request its vault's unlock ended still reads as unlocked.</summary>
+    public static readonly TimeSpan UnlockedHeld = TimeSpan.FromSeconds(10);
+
+    /// <summary>The most requests waiting at once, for every vault.</summary>
+    public const int MostWaiting = 12;
+
+    /// <summary>The most requests one requester, by kind and name, has waiting at once.</summary>
+    public const int MostPerRequester = 3;
+
+    /// <summary>The longest requester's name shown.</summary>
+    public const int LongestRequester = 64;
+
+    /// <summary>The longest description of what was asked shown.</summary>
+    public const int LongestAsked = 128;
+
+    private readonly TimeProvider _clock;
+    private readonly Func<AuditLog?>? _audit;
+    private readonly Lock _gate = new();
+    private readonly List<UnlockWait> _waiting = [];
+    private readonly Dictionary<string, ITimer> _expiries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _unlocked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ending = new(StringComparer.Ordinal);
+
+    /// <summary>Holds nothing until a requester asks.</summary>
+    /// <param name="clock">What time it is, which each request's expiry runs on.</param>
+    /// <param name="audit">Opens the log a request that is refused, expires or is ended by a lock is recorded in, or null to record nothing.</param>
+    public WaitingToUnlock(TimeProvider clock, Func<AuditLog?>? audit = null)
+    {
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _audit = audit;
+    }
+
+    /// <summary>Raised, on whichever thread changed it, once a request is added or ends.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>Raised, on whichever thread ended it, once a request ends, after any line about it is recorded.</summary>
+    public event EventHandler<UnlockWaitEnded>? Ended;
+
+    /// <summary>The requests waiting now, oldest first.</summary>
+    public IReadOnlyList<UnlockWait> Waiting
+    {
+        get
+        {
+            ExpireDue();
+
+            lock (_gate)
+            {
+                return [.. _waiting.Where(request => !_ending.Contains(request.Token))];
+            }
+        }
+    }
+
+    /// <summary>Holds a request to a locked vault, or says why not.</summary>
+    /// <param name="kind">Who asked.</param>
+    /// <param name="requester">The requester as it names itself; untrusted.</param>
+    /// <param name="vault">The vault, as its endpoint names it.</param>
+    /// <param name="asked">What it asked, in its own words; untrusted.</param>
+    /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
+    /// <returns>The request held, its words sanitized, or null.</returns>
+    public UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, out string refusal) =>
+        TryAdd(kind, requester, vault, asked, null, out refusal);
+
+    /// <summary>Holds a browser's request, whose words keypaste wrote from its pairing, page and action.</summary>
+    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(asked);
+
+        ExpireDue();
+        var name = EntryNameSanitizer.Sanitize(requester, LongestRequester).Text;
+        var what = EntryNameSanitizer.SanitizeProse(asked, LongestAsked).Text;
+        UnlockWait held;
+
+        lock (_gate)
+        {
+            if (_waiting.Count >= MostWaiting)
+            {
+                refusal = "too many requests are waiting for keypaste to be unlocked; ask again once it is";
+                return null;
+            }
+
+            if (_waiting.Count(request => request.Kind == kind && string.Equals(request.Requester, name, StringComparison.Ordinal)) >= MostPerRequester)
+            {
+                refusal = "this requester already has as many requests waiting as keypaste holds for one; ask again once it is unlocked";
+                return null;
+            }
+
+            var token = forBrowser?.Token ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+            held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, _clock.GetUtcNow() + Expiry) { ForBrowser = forBrowser };
+            _waiting.Add(held);
+            _expiries[token] = _clock.CreateTimer(_ => ExpireDue(), null, Expiry, Timeout.InfiniteTimeSpan);
+        }
+
+        refusal = string.Empty;
+        Changed?.Invoke(this, EventArgs.Empty);
+        return held;
+    }
+
+    /// <summary>Where the request a token names stands.</summary>
+    /// <param name="token">The request's token.</param>
+    /// <returns>Its state; <see cref="UnlockWaitState.Gone"/> for a token that names nothing held.</returns>
+    public UnlockWaitState StateOf(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        ExpireDue();
+        var now = _clock.GetUtcNow();
+
+        lock (_gate)
+        {
+            foreach (var (unlocked, _) in _unlocked.Where(held => held.Value <= now).ToList())
+            {
+                _unlocked.Remove(unlocked);
+            }
+
+            if (_unlocked.Keys.Any(unlocked => FixedEquals(unlocked, token)))
+            {
+                return UnlockWaitState.Unlocked;
+            }
+
+            return _waiting.Any(request => FixedEquals(request.Token, token)) ? UnlockWaitState.Waiting : UnlockWaitState.Gone;
+        }
+    }
+
+    /// <summary>A vault was unlocked: the requests waiting for it, and a browser's for any vault, go on under its rules.</summary>
+    /// <param name="vault">The vault's path.</param>
+    public void Unlocked(string vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        ExpireDue();
+        End(request => request.Kind == UnlockWaitKind.Browser || PathIdentity.SameFile(request.Vault, vault), UnlockWaitEnd.Unlocked);
+    }
+
+    /// <summary>The person refused the request a token names: it is recorded and let go at once.</summary>
+    /// <param name="token">The request's token.</param>
+    public void Refuse(string token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        End(request => FixedEquals(request.Token, token), UnlockWaitEnd.Refused);
+    }
+
+    /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
+    public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
+
+    private void ExpireDue()
+    {
+        var now = _clock.GetUtcNow();
+        End(request => now >= request.Expires, UnlockWaitEnd.Expired);
+    }
+
+    private void End(Func<UnlockWait, bool> which, UnlockWaitEnd end)
+    {
+        List<UnlockWait> ending;
+
+        lock (_gate)
+        {
+            ending = [.. _waiting.Where(request => !_ending.Contains(request.Token) && which(request))];
+
+            foreach (var request in ending)
+            {
+                _ending.Add(request.Token);
+            }
+        }
+
+        if (ending.Count == 0)
+        {
+            return;
+        }
+
+        // Recorded before the request leaves the list, so its requester cannot read that it is gone before the line is written.
+        foreach (var request in ending.Where(_ => end != UnlockWaitEnd.Unlocked))
+        {
+            Record(request, end);
+        }
+
+        var now = _clock.GetUtcNow();
+
+        lock (_gate)
+        {
+            foreach (var request in ending)
+            {
+                _waiting.Remove(request);
+                _ending.Remove(request.Token);
+
+                if (_expiries.Remove(request.Token, out var expiry))
+                {
+                    expiry.Dispose();
+                }
+
+                if (end == UnlockWaitEnd.Unlocked)
+                {
+                    _unlocked[request.Token] = now + UnlockedHeld;
+                }
+            }
+        }
+
+        foreach (var request in ending)
+        {
+            Ended?.Invoke(this, new UnlockWaitEnded(request, end));
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Record(UnlockWait request, UnlockWaitEnd end)
+    {
+        var (method, why) = end switch
+        {
+            UnlockWaitEnd.Refused => (AuditMethod.Cancelled, "the person did not unlock keypaste for it"),
+            UnlockWaitEnd.Locked => (AuditMethod.VaultLocked, "keypaste locked before it was unlocked for it"),
+            _ => (AuditMethod.TimedOut, "nobody unlocked keypaste for it in time"),
+        };
+
+        try
+        {
+            if (_audit?.Invoke() is not { } log)
+            {
+                return;
+            }
+
+            var line = request.ForBrowser is { } browser
+                ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
+                : RequestRecords.Waited(request, method, why);
+
+            log.TryAppend(line, out _);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The log closed as keypaste quit; the request is let go all the same.
+        }
+    }
+
+    private static bool FixedEquals(string a, string b) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+}
