@@ -46,6 +46,11 @@ on:
         type: choice
         options: [all, ubuntu-24.04, windows-2025, macos-15]
         default: all
+      back_to:
+        description: With rehearsal, also rehearse moving the Linux repository back to the last known good on these packages, with a throwaway key (docs/RELEASE.md)
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       ci_run_id:
@@ -380,4 +385,26 @@ jobs:
           docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
           docker run "${container[@]}" "$DEBIAN_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
           docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "$rpm" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The withdrawal's move back, run once against a staging copy before it is relied on: the real publish-linux-repo.sh
+      # modes on these packages, a local origin and a throwaway key, then apt and dnf install from what it serves.
+      - name: Rehearse moving the Linux repository back, then install from it
+        if: inputs.back_to && inputs.rehearsal
+        shell: bash
+        env:
+          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          bash scripts/rehearse-linux-back-to.sh "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/back-to" | tee -a "$GITHUB_STEP_SUMMARY"
+          back="$RUNNER_TEMP/back-to"
+          deb="$(find "$back" -maxdepth 1 -name '*.deb' | head -n 1)" rpm="$(find "$back" -maxdepth 1 -name '*.rpm' | head -n 1)"
+          deb_version="$(sed -n 's|^Filename: v\([^/]*\)/.*|\1|p' "$back/origin/dists/stable/main/binary-amd64/Packages")"
+          rpm_version="$(basename "$rpm")"; rpm_version="${rpm_version#keypaste-app-}"; rpm_version="${rpm_version%-linux-x64.rpm}"
+          binary="${deb_version%-dryrun}"
+          container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$back:/back:ro" -v "$PWD/scripts:/scripts:ro")
+          exercise=(bash /scripts/exercise-linux-packages.sh)
+          docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "/back/$(basename "$deb")" /back/back-to-repository.tar.gz "$deb_version" "$binary" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "/back/$(basename "$rpm")" /back/back-to-repository.tar.gz "$rpm_version" "$binary" | tee -a "$GITHUB_STEP_SUMMARY"
 
