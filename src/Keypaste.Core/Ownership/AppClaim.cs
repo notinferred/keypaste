@@ -200,9 +200,14 @@ public sealed class AppClaim : IDisposable
     /// <param name="home">keypaste's home directory.</param>
     /// <returns>False where nothing listens, and where only a socket file a crashed app left is there.</returns>
     /// <remarks>
-    /// No endpoint means no app. A socket file outlives its app, so on macOS and Linux the claim decides: the operating system lets
-    /// go of it when its holder dies. The endpoint itself is not connected to, since any connection is a start asking for the window.
-    /// The look takes a shared lock for an instant, so an app starting in that instant finds the home held and hands over to none.
+    /// <para>
+    /// No endpoint means no app. A Windows pipe ends with its app, so there the endpoint decides, asked without taking an instance.
+    /// A socket file outlives its app, so on macOS and Linux the claim's lock decides, which the system lets go of when its holder dies.
+    /// </para>
+    /// <para>
+    /// Nothing here takes a lock or connects: a look that held the claim for an instant could make an app starting in that instant exit,
+    /// and any connection to the endpoint is a start asking for the window (<see cref="ClaimLook"/>).
+    /// </para>
     /// </remarks>
     public static bool IsHeld(string home)
     {
@@ -213,24 +218,7 @@ public sealed class AppClaim : IDisposable
             return false;
         }
 
-        if (OperatingSystem.IsWindows())
-        {
-            return true;
-        }
-
-        try
-        {
-            using var look = new FileStream(Path.Combine(home, VaultClaim.DirectoryName, FileName), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            return false;
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return false;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
+        return OperatingSystem.IsWindows() || ClaimLook.IsHeld(Path.Combine(home, VaultClaim.DirectoryName, FileName));
     }
 
     /// <summary>Releases the home for another process.</summary>

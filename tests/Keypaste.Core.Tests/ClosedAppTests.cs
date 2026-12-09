@@ -153,6 +153,64 @@ public sealed class ClosedAppTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_look_while_the_app_takes_its_claim_never_makes_the_claim_fail()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows looks only at the pipe, never at the claim");
+
+        // The endpoint's file is there, so each look reaches the claim, as while an app is starting.
+        var socket = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + AppClaim.EndpointFor(_home));
+        File.WriteAllBytes(socket, []);
+        using var stop = new CancellationTokenSource();
+        var looks = 0;
+
+        try
+        {
+            var looking = Task.Run(
+                () =>
+                {
+                    while (!stop.IsCancellationRequested)
+                    {
+                        _ = AppClaim.IsHeld(_home);
+                        Interlocked.Increment(ref looks);
+                    }
+                },
+                Token);
+
+            await Eventually.HoldsAsync(() => Volatile.Read(ref looks) > 0, _wait, "the look never ran");
+
+            for (var claimed = 0; claimed < 2000; claimed++)
+            {
+                Assert.True(AppClaim.TryAcquire(_home, out var claim), $"claim {claimed} failed while a look ran, after {Volatile.Read(ref looks)} looks");
+                Assert.True(AppClaim.IsHeld(_home), $"claim {claimed} did not read as held");
+                claim.Dispose();
+            }
+
+            await stop.CancelAsync();
+            await looking.WaitAsync(_wait, Token);
+        }
+        finally
+        {
+            File.Delete(socket);
+        }
+    }
+
+    [Fact]
+    public void Linuxs_lock_list_names_a_claim_only_by_a_flock_write_lock_held_on_its_device_and_inode()
+    {
+        string[] locks =
+        [
+            "1: POSIX  ADVISORY  WRITE 4321 08:02:1234 0 EOF",
+            "2: FLOCK  ADVISORY  WRITE 1234 08:02:999 0 EOF",
+            "3: -> FLOCK  ADVISORY  WRITE 5555 08:02:1234 0 EOF",
+            "4: FLOCK  ADVISORY  READ  1234 08:02:1234 0 EOF",
+        ];
+
+        Assert.False(ClaimLook.Holds(locks, 8, 2, 1234));
+        Assert.True(ClaimLook.Holds([.. locks, "5: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF"], 8, 2, 1234));
+        Assert.False(ClaimLook.Holds(["5: FLOCK  ADVISORY  WRITE 1234 08:03:1234 0 EOF"], 8, 2, 1234));
+    }
+
     private ClosedApp Closed(FakeAppStarter app, TimeProvider clock) => new(app, _home, clock);
 
     private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _appClock);
