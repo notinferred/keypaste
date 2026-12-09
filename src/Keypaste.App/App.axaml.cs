@@ -52,6 +52,7 @@ internal sealed partial class App : Application, IDisposable
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
+    private MinimizeToTray? _minimizeToTray;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
@@ -234,6 +235,7 @@ internal sealed partial class App : Application, IDisposable
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
         _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
+        _minimizeToTray = new MinimizeToTray(_window, () => preferences.MinimizesToTray, () => RequestWaits, () => _window?.Hide());
 
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
@@ -264,6 +266,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _tray = new AppTray(
+            this,
             OpenWindowAtPersonsAct,
             SearchAtPersonsAct,
             LockAtPersonsAct,
@@ -386,6 +389,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The handler for <c>keypaste:</c> links that removing keypaste from this computer takes out; Linux's own unless a test gives another.</summary>
     internal Func<XdgLinkHandler?> LinkHandlerFor { get; init; } = XdgLinkHandler.ForThisProcess;
+
+    /// <summary>The applications menu's entry a bare AppImage wrote, which removing keypaste from this computer takes out; Linux's own unless a test gives another.</summary>
+    internal Func<XdgMenuEntry?> MenuEntryFor { get; init; } = XdgMenuEntry.ForRemoval;
 
     /// <summary>What Help › Uninstall keypaste… looks through and removes; this computer's own unless a test gives another, so no test reaches the person's AI tools.</summary>
     internal Func<ComputerRemoval>? RemovalFor { get; init; }
@@ -760,6 +766,9 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
+    /// <summary>Whether an agent's prompt, or a request on the unlock screen's Waiting to unlock, waits for the person.</summary>
+    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.Waiting.Waiting.Count > 0;
+
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         KeepWindowLayout();
@@ -904,6 +913,7 @@ internal sealed partial class App : Application, IDisposable
     private ComputerRemovalViewModel Removal() => new(
         RemovalFor ?? RemovalFromThisComputer,
         KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
+        _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
         StopSettingUpBrowsers,
         StartSettingUpBrowsers,
         QuitAfterRemoval);
@@ -927,6 +937,9 @@ internal sealed partial class App : Application, IDisposable
             TerminalLink = CliLinkFor(),
             Login = LoginItemFor(),
             LinkHandler = LinkHandlerFor(),
+            MenuEntry = MenuEntryFor(),
+            TouchIdKeys = OperatingSystem.IsMacOS() ? TouchIdKeys.ForThisMac(Unexpected) : null,
+            WindowsHelloKey = WindowsHelloKeys.ForThisProcess(),
         };
     }
 
@@ -1857,6 +1870,8 @@ internal sealed partial class App : Application, IDisposable
         InterfaceZoom.Changed -= KeepWindowLayout;
         _minimize?.Dispose();
         _minimize = null;
+        _minimizeToTray?.Dispose();
+        _minimizeToTray = null;
         _activity?.Dispose();
         _activity = null;
         _shortcuts?.Dispose();

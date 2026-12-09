@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 
@@ -11,6 +12,7 @@ internal sealed class AppTray : IDisposable
     internal const string LockHeader = "Lock";
     internal const string QuitHeader = "Quit keypaste";
 
+    private readonly Application _application;
     private readonly Func<bool> _canLock;
     private readonly NativeMenuItem _open;
     private readonly NativeMenuItem _search;
@@ -18,14 +20,16 @@ internal sealed class AppTray : IDisposable
     private readonly NativeMenuItem _quit;
     private TrayIcon? _icon;
 
-    internal AppTray(Action open, Action search, Action lockNow, Func<bool> canLock, Action quit)
+    internal AppTray(Application application, Action open, Action search, Action lockNow, Func<bool> canLock, Action quit)
     {
+        ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(lockNow);
         ArgumentNullException.ThrowIfNull(canLock);
         ArgumentNullException.ThrowIfNull(quit);
 
+        _application = application;
         _canLock = canLock;
         _open = new NativeMenuItem(OpenHeader) { Command = new RelayCommand(open) };
         _search = new NativeMenuItem(SearchHeader) { Command = new RelayCommand(search) };
@@ -69,6 +73,16 @@ internal sealed class AppTray : IDisposable
             // The menu bar draws a template image in its own ink, light or dark.
             MacOSProperties.SetIsTemplateIcon(_icon, OperatingSystem.IsMacOS());
             _icon.Clicked += (_, _) => _open.Command?.Press();
+
+            // Since Avalonia 12.1.3 an icon reaches the menu bar or tray only once listed in the application's TrayIcon.Icons.
+            if (TrayIcon.GetIcons(_application) is { } icons)
+            {
+                icons.Add(_icon);
+            }
+            else
+            {
+                TrayIcon.SetIcons(_application, new TrayIcons { _icon });
+            }
         }
 
         if (_icon is not null)
@@ -82,6 +96,11 @@ internal sealed class AppTray : IDisposable
 
     public void Dispose()
     {
+        if (_icon is not null)
+        {
+            TrayIcon.GetIcons(_application)?.Remove(_icon);
+        }
+
         _icon?.Dispose();
         _icon = null;
     }

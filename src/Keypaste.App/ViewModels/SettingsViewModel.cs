@@ -70,6 +70,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private AppTheme _theme;
     private bool _lockWhenMinimized;
     private bool _stayInTray;
+    private bool _minimizeToTray;
     private bool? _openAtLogin;
     private bool _exporting;
     private CliLinkStatus? _cliStatus;
@@ -102,6 +103,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         _theme = _settings.Theme;
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
+        _minimizeToTray = _settings.MinimizeToTray;
 
         IdleChoices = ChoicesFor(_settings.IdleTimeoutSeconds);
         _idle = IdleChoices.Single(choice => choice.Seconds == _settings.IdleTimeoutSeconds);
@@ -391,6 +393,24 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             if (SetProperty(ref _stayInTray, value))
             {
                 Persist(_settings with { StayInTray = value });
+            }
+        }
+    }
+
+    /// <summary>Whether Settings offers Minimize to tray: on Windows and Linux, since a Mac's apps minimize into the Dock.</summary>
+#pragma warning disable CA1822
+    internal bool MinimizeToTraySupported => DesktopPreferences.OffersMinimizeToTray;
+#pragma warning restore CA1822
+
+    /// <summary>Whether minimizing the window hides it into the tray; it acts only while <see cref="StayInTray"/> is on, which shows the icon that brings it back.</summary>
+    internal bool MinimizeToTray
+    {
+        get => _minimizeToTray;
+        set
+        {
+            if (SetProperty(ref _minimizeToTray, value))
+            {
+                Persist(_settings with { MinimizeToTray = value });
             }
         }
     }

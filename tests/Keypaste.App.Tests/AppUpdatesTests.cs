@@ -1,3 +1,4 @@
+using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.App.ViewModels;
 using Keypaste.Core.Settings;
@@ -195,6 +196,35 @@ public sealed class AppUpdatesTests : IDisposable
         {
             System.Globalization.CultureInfo.CurrentCulture = before;
         }
+    }
+
+    [Fact]
+    public async Task A_copy_only_an_administrator_can_replace_says_who_can_update_it_and_how()
+    {
+        _updater.Offer = Feed("1.0.1");
+        _updater.Refusal = UpdateRefusal.NeedsAdministrator;
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.Refused, updates.State);
+        Assert.Equal(Strings.UpdateRefusedNeedsAdministrator, updates.Status);
+        Assert.Contains("updating needs an administrator", updates.Status, StringComparison.Ordinal);
+        Assert.Contains("drag it to Applications", updates.Status, StringComparison.Ordinal);
+        Assert.True(updates.ShowsNotice);
+        Assert.Equal(updates.Status, updates.NoticeText);
+        Assert.True(updates.IsOffered);
+        Assert.False(updates.OffersUpdateNow);
+        Assert.False(updates.NoticeOffersUpdateNow);
+        Assert.False(updates.UpdateCommand.CanExecute(null));
+        Assert.Empty(_relaunched);
+
+        _updater.Refusal = UpdateRefusal.CannotReplace;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(UpdateState.Refused, updates.State);
+        Assert.True(updates.OffersUpdateNow);
+        Assert.True(updates.NoticeOffersUpdateNow);
     }
 
     [Fact]

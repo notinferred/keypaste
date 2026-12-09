@@ -222,6 +222,7 @@
   <data name="LogKeptForever" xml:space="preserve"><value>Forever</value></data>
   <data name="KeepInMenuBar" xml:space="preserve"><value>Keep in menu bar</value></data>
   <data name="KeepInTray" xml:space="preserve"><value>Keep in tray</value></data>
+  <data name="MinimizeToTray" xml:space="preserve"><value>Minimize to tray</value></data>
   <data name="Locked" xml:space="preserve"><value>Locked</value></data>
   <data name="LogDayToday" xml:space="preserve"><value>Today</value></data>
   <data name="LogDayUndated" xml:space="preserve"><value>Undated</value></data>
@@ -626,6 +627,7 @@
   <data name="KeyFileLower" xml:space="preserve"><value>key file</value></data>
   <data name="KeepAsItIs" xml:space="preserve"><value>Keep as it is</value></data>
   <data name="ClosingTheWindowKeepsKeypasteRunning" xml:space="preserve"><value>Closing the window keeps keypaste running, and open vaults stay unlocked until they lock</value></data>
+  <data name="MinimizingTheWindowPutsItInTheTray" xml:space="preserve"><value>Minimizing the window puts it in the tray instead of the taskbar, except while a request waits for you</value></data>
   <data name="Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="No" xml:space="preserve"><value>No</value></data>
   <data name="SetByKeypasteHome" xml:space="preserve"><value>set by KEYPASTE_HOME</value></data>
@@ -963,6 +965,7 @@
   <data name="UpdateRefusedNotNewer" xml:space="preserve"><value>The download isn't a newer keypaste, so nothing changed.</value></data>
   <data name="UpdateRefusedNoLongerOffered" xml:space="preserve"><value>keypaste no longer offers this update, so nothing changed. Check for updates again.</value></data>
   <data name="UpdateRefusedCannotReplace" xml:space="preserve"><value>keypaste can't write to the folder it's installed in, so nothing changed. Move keypaste to a folder you can write to, or download the update from keypaste.com.</value></data>
+  <data name="UpdateRefusedNeedsAdministrator" xml:space="preserve"><value>This account can't change keypaste where it's installed, so updating needs an administrator. Ask an administrator to update keypaste, or download it from keypaste.com and drag it to Applications, entering an administrator's name and password when asked.</value></data>
   <data name="NothingSavedYet" xml:space="preserve"><value>Nothing saved yet</value></data>
   <data name="OneStage" xml:space="preserve"><value>1 stage</value></data>
   <data name="StagesValue" xml:space="preserve"><value>{0} stages</value></data>
@@ -1251,10 +1254,10 @@
   <data name="RemoveKeypasteFromThisComputerHelp" xml:space="preserve"><value>Removes keypaste from your AI tools and removes browser fill, the keypaste command's link and Open at login, then quits. Installing keypaste later sets browser fill up again.</value></data>
   <data name="LookingForWhatKeypasteAddedToThisComputer" xml:space="preserve"><value>Looking for what keypaste added to this computer…</value></data>
   <data name="RemovingKeypasteFromThisComputer" xml:space="preserve"><value>Removing keypaste from this computer…</value></data>
-  <data name="KeypasteAddedNothingHereThatNeedsRemoving" xml:space="preserve"><value>keypaste added nothing here that needs removing. Quit keypaste and delete the app to finish.</value></data>
+  <data name="KeypasteAddedNothingHereThatNeedsRemoving" xml:space="preserve"><value>keypaste added nothing here that needs removing. Quit keypaste.</value></data>
   <data name="RemoveTheseFromThisComputerThenQuit" xml:space="preserve"><value>Remove these from this computer, then quit keypaste?</value></data>
   <data name="KeypasteCouldNotCheckValueSoItLeavesItValue" xml:space="preserve"><value>keypaste couldn't check {0}, so it leaves it. {1}</value></data>
-  <data name="YourVaultsTheirBackupsAndValueStay" xml:space="preserve"><value>Your vaults, their backups and {0} stay. Delete the app afterwards to finish.</value></data>
+  <data name="YourVaultsTheirBackupsAndValueStay" xml:space="preserve"><value>Your vaults, their backups and {0} stay.</value></data>
   <data name="MacOSAsksForAnAdministratorsPasswordToRemoveTheLink" xml:space="preserve"><value>macOS asks for an administrator's password to remove the keypaste command's link.</value></data>
   <data name="RemoveAndQuit" xml:space="preserve"><value>Remove and quit</value></data>
   <data name="BrowserFillInValue" xml:space="preserve"><value>Browser fill in {0}</value></data>
@@ -1264,6 +1267,15 @@
   <data name="KeypasteInValue" xml:space="preserve"><value>keypaste in {0}</value></data>
   <data name="TheKeypasteCommandAtValuePuttingBackValue" xml:space="preserve"><value>The keypaste command at {0}, putting back what was there before from {1}</value></data>
   <data name="KeypasteLinksOpeningInKeypaste" xml:space="preserve"><value>keypaste: links opening in keypaste</value></data>
+  <data name="KeypastesWindowsHelloKey" xml:space="preserve"><value>keypaste's Windows Hello key</value></data>
+  <data name="KeypasteInTheApplicationsMenu" xml:space="preserve"><value>keypaste in the applications menu</value></data>
+  <data name="KeypastesTouchIdKeys" xml:space="preserve"><value>keypaste's Touch ID keys</value></data>
   <data name="KeypasteLeavesValueValue" xml:space="preserve"><value>keypaste leaves {0}: {1}</value></data>
-  <data name="KeypasteCouldNotRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it. Remove what's left by hand as keypaste's guide says, then delete the app.</value></data>
+  <data name="KeypasteCouldNotRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it. Remove what's left by hand as keypaste's guide says.</value></data>
+  <data name="ThenRemoveKeypasteItselfByRunningValue" xml:space="preserve"><value>Then remove keypaste itself by running: {0}</value></data>
+  <data name="ThenRemoveKeypasteInSettingsApps" xml:space="preserve"><value>Then remove keypaste in Settings › Apps.</value></data>
+  <data name="ThenDragKeypasteFromApplicationsToTheTrash" xml:space="preserve"><value>Then drag keypaste from Applications to the Trash.</value></data>
+  <data name="ThenDeleteTheKeypasteAppImage" xml:space="preserve"><value>Then delete the keypaste AppImage.</value></data>
+  <data name="ThenDeleteTheFilesYouUnpackedFromKeypastesArchive" xml:space="preserve"><value>Then delete the files you unpacked from keypaste's archive.</value></data>
+  <data name="ThenDeleteTheApp" xml:space="preserve"><value>Then delete the app.</value></data>
 </root>

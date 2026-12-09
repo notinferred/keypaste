@@ -39,7 +39,7 @@ internal static class LockedVault
 
         var (outcome, reason) = closed.StartWithoutWaiting($"{UnlockWaitKind.Terminal}:{NameFor(vaultPath, context)}", vaultPath);
 
-        if (outcome == ClosedAppOutcome.Failed)
+        if (reason.Length > 0)
         {
             context.Stderr.WriteLine($"keypaste: {reason}");
         }
@@ -64,7 +64,7 @@ internal static class LockedVault
         {
             try
             {
-                return await UnlockHold.WaitAsync(
+                var (outcome, refusal) = await UnlockHold.WaitAsync(
                     name,
                     UnlockWaitKind.Terminal,
                     "terminal",
@@ -77,6 +77,14 @@ internal static class LockedVault
                     },
                     context.Prompt.IsInteractive && context.ClosedApp(Home(context)) is { } closed ? new ClosedAppStart(closed, vaultPath) : null,
                     interrupted.Token);
+
+                // Why nothing was started, as when keypaste was uninstalled; the command then goes on as with keypaste closed.
+                if (outcome == UnlockHoldOutcome.NoApp && refusal.Length > 0)
+                {
+                    context.Stderr.WriteLine($"keypaste: {refusal}");
+                }
+
+                return (outcome, refusal);
             }
             catch (OperationCanceledException)
             {

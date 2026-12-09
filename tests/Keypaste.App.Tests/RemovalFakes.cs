@@ -1,6 +1,7 @@
 using System.Text;
 using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Removal;
 
 namespace Keypaste.App.Tests;
 
@@ -37,5 +38,22 @@ internal sealed class RecordingLoginItem : ILoginItem
         Disables++;
         Entry = LoginEntry.None;
         return true;
+    }
+}
+
+/// <summary>A Windows Hello key that is there until deleted and counts its deletes, so no test reaches Windows Hello.</summary>
+internal sealed class RecordingHelloKey : IWindowsHelloKey
+{
+    private bool _present = true;
+
+    internal int Deletes { get; private set; }
+
+    public WindowsHelloKeyReading Read() => new(_present ? WindowsHelloKeyPresence.Present : WindowsHelloKeyPresence.Absent);
+
+    public string? Delete()
+    {
+        Deletes++;
+        _present = false;
+        return null;
     }
 }

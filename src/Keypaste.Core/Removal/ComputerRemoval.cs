@@ -23,11 +23,20 @@ public enum RemovalKind
 
     /// <summary>On Linux, the entry and default that hand <c>keypaste:</c> links to the app.</summary>
     LinkHandler,
+
+    /// <summary>On Linux, the applications menu's entry and icons a bare AppImage wrote.</summary>
+    MenuEntry,
+
+    /// <summary>On Windows, the Windows Hello key quick unlock made.</summary>
+    WindowsHelloKey,
+
+    /// <summary>On macOS, the keys Touch ID's quick unlock left in the keychain.</summary>
+    TouchIdKeys,
 }
 
 /// <summary>One thing keypaste added to this computer.</summary>
 /// <param name="Kind">What it is.</param>
-/// <param name="Name">How the person knows it: the AI tool's name, the browsers that share one manifest, the link's path, Open at login, or <c>keypaste:</c> links.</param>
+/// <param name="Name">How the person knows it: the AI tool's name, the browsers that share one manifest, the link's path, Open at login, <c>keypaste:</c> links, the applications menu, Windows Hello key, or Touch ID keys.</param>
 public sealed record RemovalStep(RemovalKind Kind, string Name)
 {
     /// <summary>Gets where a replacement kept what was at the terminal link's path, which its removal puts back; otherwise null.</summary>
@@ -44,9 +53,9 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
 public sealed record RemovalNote(string Name, string Reason);
 
 /// <summary>What a removal would take out, read when asked.</summary>
-/// <param name="Steps">What it removes, AI tools first, then browsers, the terminal link, Open at login and <c>keypaste:</c> links.</param>
+/// <param name="Steps">What it removes, AI tools first, then browsers, the terminal link, Open at login, <c>keypaste:</c> links, the applications menu's entry, the Windows Hello key and Touch ID keys.</param>
 /// <param name="Unchecked">What keypaste could not read, so it cannot tell whether keypaste is there, and leaves.</param>
-/// <param name="LeftAlone">What sits where keypaste writes but is not what keypaste wrote, such as the person's own login entry, and stays.</param>
+/// <param name="LeftAlone">What sits where keypaste writes but is not what keypaste wrote, such as the person's own login entry, and a quick unlock key keypaste could not check, which opens nothing by itself; each stays without leaving the removal unfinished.</param>
 public sealed record RemovalPlan(IReadOnlyList<RemovalStep> Steps, IReadOnlyList<RemovalNote> Unchecked, IReadOnlyList<RemovalNote> LeftAlone)
 {
     /// <summary>Gets whether there is nothing to remove.</summary>
@@ -67,7 +76,7 @@ public sealed record RemovalResult(RemovalStep Step, string? Reason)
 
 /// <summary>
 /// Removes what keypaste added to this computer outside its own folder: its entry in each AI tool, its manifest in each
-/// browser, the terminal link it wrote, Open at login, and on Linux the handler for <c>keypaste:</c> links. Vaults, their backups and <c>~/.keypaste</c> are never touched.
+/// browser, the terminal link it wrote, Open at login, on Linux the handler for <c>keypaste:</c> links and a bare AppImage's menu entry, on Windows its Windows Hello key, and on macOS Touch ID's keys. Vaults, their backups and <c>~/.keypaste</c> are never touched.
 /// </summary>
 /// <remarks>
 /// Each part is removed by the code that adds it, so a removal touches exactly what keypaste would: a tool's own command or
@@ -78,6 +87,9 @@ public sealed class ComputerRemoval
 {
     private const string _openAtLogin = "Open at login";
     private const string _links = "keypaste: links";
+    private const string _helloKey = "Windows Hello key";
+    private const string _menu = "the applications menu";
+    private const string _touchIdKeys = "Touch ID keys";
 
     private readonly McpClientMachine _machine;
     private readonly IProcessRunner _runner;
@@ -108,6 +120,15 @@ public sealed class ComputerRemoval
 
     /// <summary>Gets the handler for <c>keypaste:</c> links, or null where keypaste writes none.</summary>
     public XdgLinkHandler? LinkHandler { get; init; }
+
+    /// <summary>Gets keypaste's Windows Hello key, or null where keypaste makes none.</summary>
+    public IWindowsHelloKey? WindowsHelloKey { get; init; }
+
+    /// <summary>Gets the applications menu's entry a bare AppImage writes, or null where keypaste writes none.</summary>
+    public XdgMenuEntry? MenuEntry { get; init; }
+
+    /// <summary>Gets Touch ID's keys in the keychain, or null where this program cannot reach them.</summary>
+    public ITouchIdKeys? TouchIdKeys { get; init; }
 
     /// <summary>Finds what keypaste added, starting each AI tool's own command to ask whether it holds keypaste.</summary>
     /// <returns>What a removal would take out, and the tools it could not read.</returns>
@@ -170,6 +191,28 @@ public sealed class ComputerRemoval
 
         Look(Login?.Entry, RemovalKind.OpenAtLogin, _openAtLogin, Login?.Place);
         Look(LinkHandler?.Entry, RemovalKind.LinkHandler, _links, LinkHandler?.EntryPath);
+        Look(MenuEntry?.Entry, RemovalKind.MenuEntry, _menu, MenuEntry?.EntryPath);
+
+        switch (WindowsHelloKey?.Read())
+        {
+            case { Presence: WindowsHelloKeyPresence.Present }:
+                steps.Add(new RemovalStep(RemovalKind.WindowsHelloKey, _helloKey));
+                break;
+            case { Presence: WindowsHelloKeyPresence.Unknown } reading:
+                leftAlone.Add(Unchecked(_helloKey, reading.Reason ?? "Windows did not say whether keypaste's key is there"));
+                break;
+        }
+
+        string? keychainUnread = null;
+
+        if (TouchIdKeys is { } keys && keys.Any(out keychainUnread))
+        {
+            steps.Add(new RemovalStep(RemovalKind.TouchIdKeys, _touchIdKeys));
+        }
+        else if (keychainUnread is { } why)
+        {
+            leftAlone.Add(Unchecked(_touchIdKeys, why));
+        }
 
         void Look(LoginEntry? entry, RemovalKind kind, string name, string? place)
         {
@@ -184,6 +227,9 @@ public sealed class ComputerRemoval
         }
 
         return new RemovalPlan(steps, unread, leftAlone);
+
+        // A key left behind opens nothing without the copy it unseals, which ends with the app that kept it, so not checking it finishes the removal.
+        static RemovalNote Unchecked(string name, string why) => new(name, $"not checked ({why}); a key left there opens nothing");
     }
 
     /// <summary>Removes each step of <paramref name="plan"/>, going on past one that fails.</summary>
@@ -238,6 +284,9 @@ public sealed class ComputerRemoval
             RemovalKind.Browser when Browsers is not null => BrowserOutcome(Browsers.TakeOut(step.Browser!.Value)),
             RemovalKind.OpenAtLogin when Login is not null => EntryOutcome(Login.Entry, Login.Disable),
             RemovalKind.LinkHandler when LinkHandler is not null => EntryOutcome(LinkHandler.Entry, LinkHandler.Remove),
+            RemovalKind.WindowsHelloKey when WindowsHelloKey is not null => WindowsHelloKey.Delete(),
+            RemovalKind.MenuEntry when MenuEntry is not null => EntryOutcome(MenuEntry.Entry, MenuEntry.Remove),
+            RemovalKind.TouchIdKeys when TouchIdKeys is not null => TouchIdKeys.DeleteAll(),
             _ => "keypaste no longer knows where it is",
         }),
     };

@@ -14,6 +14,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Updates;
 using Xunit;
 
 namespace Keypaste.App.Tests;
@@ -400,7 +401,7 @@ public sealed class AppCommandsTests : IDisposable
         var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
         using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start))
         {
-            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, () => { }, () => { }, () => { }),
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), () => { }, () => { }, () => { }),
         };
         var uninstall = Find(Commands(shell), "Uninstall keypaste…");
 
@@ -420,7 +421,7 @@ public sealed class AppCommandsTests : IDisposable
         var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
         using var unlock = new UnlockViewModel(locked, _vault.Home, new FakeVaultFilePicker(), () => { })
         {
-            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, () => { }, () => { }, () => { }),
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), () => { }, () => { }, () => { }),
         };
         var commands = new AppCommands(new AppCommandHost { Session = locked, Shell = () => null, Unlock = () => unlock, Home = _vault.Home });
         var remove = Find(commands, "Uninstall keypaste…");

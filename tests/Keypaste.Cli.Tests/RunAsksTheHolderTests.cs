@@ -4,6 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -177,6 +178,22 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Contains("keypaste could not be started: no such file", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("--no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void After_an_uninstall_a_run_starts_nothing_says_why_and_opens_the_vault_here_as_with_keypaste_closed_T81()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        _harness.App = app;
+        UninstalledMark.Leave(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), DateTimeOffset.UnixEpoch);
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, Run());
+
+        Assert.Equal(0, app.Starts);
+        Assert.Contains($"keypaste: {UninstalledMark.Reason}", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
     }
 
     [Theory]

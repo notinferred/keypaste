@@ -11,6 +11,7 @@ using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 
 namespace Keypaste.Cli;
@@ -92,6 +93,15 @@ internal sealed class CliContext
     /// <summary>The handler for <c>keypaste:</c> links on Linux, or null elsewhere; none unless the real program's context names it.</summary>
     internal Func<XdgLinkHandler?> LinkHandler { get; init; } = () => null;
 
+    /// <summary>The applications menu's entry a bare AppImage wrote on Linux, or null elsewhere; none unless the real program's context names it.</summary>
+    internal Func<XdgMenuEntry?> MenuEntry { get; init; } = () => null;
+
+    /// <summary>keypaste's Windows Hello key, reached through the app installed beside this <c>keypaste</c> on Windows; none unless the real program's context names it.</summary>
+    internal Func<IWindowsHelloKey?> WindowsHelloKey { get; init; } = () => null;
+
+    /// <summary>The Touch ID keys a crash left, reached through the app this <c>keypaste</c> is inside on a Mac; none unless the real program's context names them.</summary>
+    internal Func<ITouchIdKeys?> TouchIdKeys { get; init; } = () => null;
+
     /// <summary>What starts the app installed with this <c>keypaste</c> for a terminal's request that finds keypaste closed, in a home; none unless the real program's context names it.</summary>
     internal Func<string, Core.Ownership.ClosedApp?> ClosedApp { get; init; } = _ => null;
 
@@ -160,6 +170,9 @@ internal sealed class CliContext
             TerminalLink = CliLinks.ForThisProcess,
             LoginItem = LoginItems.ForThisProcess,
             LinkHandler = XdgLinkHandler.ForThisProcess,
+            MenuEntry = XdgMenuEntry.ForRemoval,
+            WindowsHelloKey = () => WindowsHelloKeyThroughApp.ForThisProcess(processRunner),
+            TouchIdKeys = () => TouchIdKeysThroughApp.ForThisProcess(processRunner),
             ClosedApp = Core.Ownership.ClosedApp.ForThisProcess,
             KeyDerivation = KeyDerivationPolicy.Production,
         };

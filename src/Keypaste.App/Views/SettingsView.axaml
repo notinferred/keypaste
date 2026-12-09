@@ -147,6 +147,16 @@
                                       IsChecked="{Binding StayInTray}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
+                    <ctl:FieldRow Label="{x:Static res:Strings.MinimizeToTray}" IsVisible="{Binding MinimizeToTraySupported}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="MinimizeToTray"
+                                      AutomationProperties.Name="{x:Static res:Strings.MinimizeToTray}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.MinimizingTheWindowPutsItInTheTray}"
+                                      ToolTip.Tip="{x:Static res:Strings.MinimizingTheWindowPutsItInTheTray}"
+                                      IsEnabled="{Binding StayInTray}"
+                                      IsChecked="{Binding MinimizeToTray}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.OpenAtLogin}" IsVisible="{Binding OpenAtLoginSupported}">
                       <TextBlock Name="OpenAtLoginNote" Classes="caption" TextWrapping="Wrap" Text="{Binding OpenAtLoginNote}" IsVisible="{Binding HasOpenAtLoginNote}" />
                       <ctl:FieldRow.Actions>
@@ -250,7 +260,7 @@
                                   IsVisible="{Binding Updates.OffersCheckNow, FallbackValue=False}"
                                   AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesNow}" />
                           <Button Name="UpdateNow" Classes="sm" Content="{x:Static res:Strings.UpdateNow}" Command="{Binding Updates.UpdateCommand, FallbackValue={x:Null}}"
-                                  IsVisible="{Binding Updates.IsOffered, FallbackValue=False}" />
+                                  IsVisible="{Binding Updates.OffersUpdateNow, FallbackValue=False}" />
                         </Panel>
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>

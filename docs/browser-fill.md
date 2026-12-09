@@ -13,7 +13,11 @@ To find the extension it lists the folders in each browser's profiles folder and
 - Chrome, Chromium, Edge and Brave: `Extensions/kabnajpeogcbndlfgibmhiichfkgpdla` or `Extensions/fnecgepocmpbfaplbgmoolfkaphlbfpc` in each profile named `Default` or `Profile <n>`.
 - Firefox and LibreWolf: `prefs.js` and `extensions`, to tell a profile, and `extensions/browser@keypaste.com.xpi`.
 
-An extension loaded unpacked, or a browser whose profiles are outside its usual folder, such as a Snap or Flatpak one, isn't found; turn it on yourself.
+An extension loaded unpacked, or a browser whose profiles are outside its usual folder, isn't found; turn it on yourself.
+
+<a id="snap-browsers"></a>
+
+On Linux, keypaste supports browser fill only in a browser your system's package manager installs, such as Firefox from Mozilla's apt repository or Google Chrome's `.deb`. A Snap or Flatpak browser isn't supported, and Ubuntu installs Firefox and Chromium as Snaps.
 
 Settings › Browser in the app lists each browser as On, Off or what is in the way, or `keypaste browser` in a terminal:
 

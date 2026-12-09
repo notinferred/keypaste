@@ -236,6 +236,7 @@ internal static class ScreenDrawing
             ComputerRemovalViewModel Removal() => new(
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
                 Path.Combine(demo.Home, ".keypaste"),
+                new InstallRoute(InstalledBy.Unknown, null, null),
                 () => { },
                 () => { },
                 () => { });

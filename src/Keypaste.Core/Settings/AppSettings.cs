@@ -129,6 +129,8 @@ public sealed record AppSettings
     internal const string TourSeenKey = "seen";
     internal const string TerminalSectionName = "terminal";
     internal const string TerminalLinkAnsweredKey = "link_answered";
+    internal const string TraySectionName = "tray";
+    internal const string MinimizeToTrayKey = "minimize";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -261,6 +263,10 @@ public sealed record AppSettings
     /// <summary>Whether the person answered, on this computer, the desktop app's offer to make <c>keypaste</c> a command in Terminal; off until then.</summary>
     /// <remarks>In its own section, <c>[[terminal]]</c>, written only once answered; until then the offer returns at each unlock.</remarks>
     public bool TerminalLinkAnswered { get; init; }
+
+    /// <summary>Whether minimizing the desktop app's window on Windows or Linux puts it in the tray rather than the taskbar; off until chosen.</summary>
+    /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
+    public bool MinimizeToTray { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -431,6 +437,12 @@ public sealed record AppSettings
             settings = settings with { TerminalLinkAnswered = answered.Value.Number != 0 };
         }
 
+        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray
+            && tray.TryGet(MinimizeToTrayKey, out var minimize) && minimize.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { MinimizeToTray = minimize.Value.Number != 0 };
+        }
+
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
         {
             if (TextOf(shortcut, SearchShortcutKey) is { } search)
@@ -588,6 +600,7 @@ public sealed record AppSettings
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tour = existing.Tables.FirstOrDefault(IsTourSection);
         var terminal = existing.Tables.FirstOrDefault(IsTerminalSection);
+        var tray = existing.Tables.FirstOrDefault(IsTraySection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -694,6 +707,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (tray is not null || settings.MinimizeToTray)
+            {
+                writer.BlankLine().Table(TraySectionName).Number(MinimizeToTrayKey, settings.MinimizeToTray ? 1 : 0, "1 minimizes the desktop app's window into the tray on Windows and Linux");
+
+                if (tray is not null && !TryWrite(writer, tray.Pairs.Where(pair => !string.Equals(pair.Key, MinimizeToTrayKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
@@ -704,7 +727,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tour) && !ReferenceEquals(other, terminal) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tour) && !ReferenceEquals(other, terminal) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -814,6 +837,8 @@ public sealed record AppSettings
     private static bool IsTourSection(TomlTable table) => string.Equals(table.Name, TourSectionName, StringComparison.Ordinal);
 
     private static bool IsTerminalSection(TomlTable table) => string.Equals(table.Name, TerminalSectionName, StringComparison.Ordinal);
+
+    private static bool IsTraySection(TomlTable table) => string.Equals(table.Name, TraySectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
 

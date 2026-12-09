@@ -6,18 +6,29 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ## Unreleased
 
+### New
+
+- **Uninstall keypaste:** Help › Uninstall keypaste… and `keypaste uninstall` remove what keypaste added to your computer: keypaste in each AI tool, browser fill, Open at login, the `keypaste` command's link, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu, and on a Mac the Touch ID keys keypaste left in the keychain if it quit unexpectedly. Your vaults and `~/.keypaste` stay. `keypaste uninstall` ends by naming the command that removes keypaste the way you installed it, such as `sudo apt purge keypaste`. With Homebrew's app, choose Help › Uninstall keypaste… before `brew uninstall --cask keypaste`. `scoop uninstall` runs `keypaste uninstall` first, and stops with keypaste still installed when it doesn't finish, so you can remove what's left and run it again. [Uninstall keypaste](docs/help/uninstall-keypaste.md) gives the steps for each way of installing.
+- **Minimize to tray:** On Windows and Linux, Settings › General › Minimize to tray puts the window in the tray instead of the taskbar when you minimize it. It is off by default, and works while Keep in tray is on. While an agent's prompt or a request in Waiting to unlock waits for you, minimizing leaves the window in the taskbar.
+- **The AppImage in your applications menu:** Opened from the AppImage, keypaste adds itself to your desktop's applications menu with its icon, and to Open With for `.kdbx` files. Each time you open the AppImage, the entry points at it, so after you move the file, opening it once puts keypaste back in the menu. keypaste installed with apt or dnf is listed by its package and adds nothing.
+
 ### Improved
 
+- **Uninstalling on Windows:** Settings › Apps › keypaste › Uninstall now also takes keypaste out of each AI tool. If that can't finish, the uninstall goes on, and what's left stays until you remove it by hand. It also deletes keypaste's Windows Hello key, as Help › Uninstall keypaste… and `keypaste uninstall` do, and removes the empty `keypaste` folder in `%LOCALAPPDATA%`.
+- **Installing on Windows:** keypaste opens once the installer finishes a first install. Settings › Apps › keypaste links to keypaste's help and download pages.
 - **Waiting to unlock:** When an agent, `keypaste run` or your browser asks for a locked vault, the request waits up to 45 seconds on its unlock screen, which comes forward without taking the keyboard. Press Unlock and it goes on; if nobody unlocks, it is refused and told to ask again. The shell hook adds its row without holding your prompt.
-- **Starting keypaste when it's closed:** When an agent, `keypaste run` in a terminal or your browser's unlock asks for a vault and keypaste isn't running, keypaste opens at its unlock screen without taking the keyboard, and the request waits there. Only the app installed with that `keypaste` opens. A `keypaste` installed on its own starts nothing.
+- **Starting keypaste when it's closed:** When an agent, `keypaste run` in a terminal or your browser's unlock asks for a vault and keypaste isn't running, keypaste opens at its unlock screen without taking the keyboard, and the request waits there. Only the app installed with that `keypaste` opens. A `keypaste` installed on its own starts nothing. After you uninstall keypaste, nothing starts it until you open it yourself.
 - **Several prompts:** Each says which it is, such as "1 of 3". The next opens where you left the last.
 - **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
 - **Installing on a Mac:** The disk image opens with keypaste beside Applications, an arrow between them and the line "Drag keypaste to Applications to install".
+- **Updating on a Mac your account can't change:** When your account can't change keypaste where it's installed, such as a standard account with keypaste in Applications, keypaste says that updating needs an administrator before anything downloads, and no longer offers Update now. `keypaste update` says the same.
+- **Scoop's keypaste app:** It opens `keypaste:` links and is offered in Open with for `.kdbx` files, as the installer's is, and `scoop uninstall keypaste-app` removes both.
 - **keypaste in Terminal on a Mac:** The app installed from the disk image offers Use keypaste in Terminal after each unlock while a terminal can't find the `keypaste` command, until you use or dismiss it. It links the command as Settings does, after an administrator password. Settings no longer offers a link where Homebrew already links the app's own `keypaste`.
 
 ### Changed
 
 - **`keypaste run` with keypaste locked or closed:** It now waits for you to unlock the vault in keypaste, instead of asking for the master password in the terminal. With keypaste closed, it opens keypaste first. If keypaste doesn't open, the run is refused; `--no-session` asks in the terminal. `--no-session`, piped input and a `keypaste` installed on its own still ask in the terminal.
+- **keypaste in Settings › Apps on Windows:** It is now named keypaste alone in every version, with the version in its own column, so a script that looked for keypaste by its name and version needs the name alone.
 - **Unlocking for a browser:** The browser's request is now a row in Waiting to unlock, and expires after 45 seconds instead of two minutes. To refuse it, cancel Touch ID or Windows Hello, or close the window.
 
 ### Removed
@@ -26,9 +37,13 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ### Fixed
 
+- **The menu bar and tray icon:** keypaste 1.0.0 and 1.0.1 never showed their icon in the macOS menu bar or the Windows and Linux tray, so on Windows closing the window left keypaste running with no way back to it. The icon shows again, with Open, Search…, Lock and Quit in its menu.
+
 - **Open at login on a Mac:** After keypaste.app was moved, Open at login started nothing and Settings showed it as off. Open at login is now keypaste's own entry in System Settings › General › Login Items, which follows the app when it moves; an earlier Open at login moves there the next time you open keypaste. If macOS asks, allow keypaste there; Settings says when it is waiting.
 
 - **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
+
+- **Installing on Windows over a test build:** Installing a release over its own test build, such as 1.0.2 over 1.0.2-rc.1, by hand or from the app, added a second keypaste to Settings › Apps for the same folder. It now replaces the test build.
 
 ## 1.0.1
 

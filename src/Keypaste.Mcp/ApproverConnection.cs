@@ -381,8 +381,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
 
-            // The agent is told keypaste did not open; why goes to the bridge's own log, which its client keeps.
-            if (outcome == UnlockHoldOutcome.StartFailed)
+            // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
+            if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)
             {
                 await Console.Error.WriteLineAsync($"keypaste mcp: {refusal}").ConfigureAwait(false);
             }

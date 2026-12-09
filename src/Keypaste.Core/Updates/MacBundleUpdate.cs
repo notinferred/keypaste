@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -49,6 +50,10 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
 
     private const string _updatePrefix = ".keypaste-update-";
     private const string _previousPrefix = ".keypaste-previous-";
+
+    private const int _writable = 2;
+    private const int _notPermitted = 1;
+    private const int _permissionDenied = 13;
 
     private static readonly TimeSpan _toolTime = TimeSpan.FromMinutes(3);
 
@@ -111,6 +116,25 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
         ArgumentNullException.ThrowIfNull(target);
         RemoveLeftovers(target.InstalledPath);
     }
+
+    /// <inheritdoc/>
+    public UpdateRefusal? RefusalBeforeDownload(UpdateTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return NeedsAdministrator(target.InstalledPath) ? UpdateRefusal.NeedsAdministrator : null;
+    }
+
+    /// <summary>
+    /// Whether this account is denied what the swap needs: to add and rename entries in the bundle's folder, and to remove the
+    /// old bundle's own entries, as for a standard account with keypaste in /Applications or a bundle another user owns.
+    /// </summary>
+    /// <param name="bundle">The installed <c>keypaste.app</c>.</param>
+    /// <remarks>
+    /// The system's own access check answers, so groups and access control lists count as they will for the swap. Only a denial
+    /// counts: a path that can't be asked, or a read-only disk, which no administrator changes, is left to the copy's refusal.
+    /// </remarks>
+    internal static bool NeedsAdministrator(string bundle) =>
+        !OperatingSystem.IsWindows() && (Denied(Path.GetDirectoryName(bundle)!) || Denied(bundle));
 
     private UpdateInstall Ready(string bundle, string staged)
     {
@@ -236,6 +260,22 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
             // What cannot be listed cannot be in the way: the new copy takes a name of its own.
         }
     }
+
+    private static bool Denied(string path)
+    {
+        try
+        {
+            return Access(Encoding.UTF8.GetBytes(path + '\0'), _writable) != 0
+                && Marshal.GetLastPInvokeError() is _permissionDenied or _notPermitted;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    [DllImport("libc", EntryPoint = "access", ExactSpelling = true, SetLastError = true)]
+    private static extern int Access(byte[] nulTerminatedPath, int mode);
 
     private static void Delete(string directory)
     {

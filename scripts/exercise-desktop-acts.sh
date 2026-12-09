@@ -26,7 +26,7 @@
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
-#   lock-refused   Lock, and a request after it refused as the locked app's no-approver      connect
+#   lock-refused   Lock, and a request after it waits on the unlock screen and is refused             connect
 #   timing         first-run's unlock and field's save, timed                                         first-run
 # An act passes only on its evidence. It is unreached when one of its steps could not be done, a verb this
 # platform's driver does not implement among them, or an act it needs did not pass; a contradiction when its steps
@@ -277,8 +277,8 @@ evidence_change_access() {
   fi
 }
 
-# A request after Lock reaches the locked app's pipe, is recorded denied/no-approver, and tells the agent
-# that the app is open with this vault locked in it; vault-locked is for a request waiting when the lock came.
+# A request after Lock waits in Waiting to unlock; nobody unlocks, so the app records its wait denied/timed-out
+# and the agent is told the app holds this vault locked; vault-locked is for a wait the next lock ended.
 evidence_lock_refused() {
   local answer refusal
   answer="$(fact_of "$1" lock-refused audit_answer)"
@@ -286,9 +286,9 @@ evidence_lock_refused() {
   if [ "$(fact_of "$1" lock-refused value)" != none ]; then contradict 'a request after the lock received a value'
   elif [ "$(fact_of "$1" lock-refused error)" != true ]; then contradict 'a request after the lock was not refused'
   elif [ "${answer%%/*}" != denied ]; then contradict "the audit log records the request after the lock as ${answer:-nothing}, not a denial"
-  elif [ "${answer#*/}" != no-approver ]; then contradict "the audit log records the request after the lock as denied by ${answer#*/}, not no-approver"
+  elif [ "${answer#*/}" != timed-out ]; then contradict "the audit log records the request after the lock as denied by ${answer#*/}, not timed-out"
   elif [[ $refusal != *'this vault is locked in it'* ]]; then contradict "the agent was not told the app holds the vault locked: ${refusal:-nothing}"
-  else pass "after Lock a request was refused, the audit log records it as no-approver and the agent was told the vault is locked in the app; the app's windows: $(fact_of "$1" lock-refused windows)"
+  else pass "after Lock a request waited on the unlock screen until its time ran out, the audit log records its wait as timed-out and the agent was told the vault is locked in the app; the app's windows: $(fact_of "$1" lock-refused windows)"
   fi
 }
 
@@ -1069,10 +1069,10 @@ mcp_finish() {
     "$MCP_OUT" > "$OUT/mcp-$MCP_NAME.jsonl" 2> /dev/null || echo "the replies to $MCP_NAME were not JSON" > "$OUT/mcp-$MCP_NAME.jsonl"
 }
 
-# The decision and method of the latest request_credential line after line $1 of the audit log.
+# The decision and method of the latest line of tool $2, request_credential by default, after line $1 of the audit log.
 audit_answer() {
   lines_after "$AUDIT" "$1" 2> /dev/null | tr -d "$CR" \
-    | jq -rs '[.[] | select(.tool == "request_credential")] | last | if . == null then "" else "\(.decision)/\(.method)" end'
+    | jq -rs --arg tool "${2:-request_credential}" '[.[] | select(.tool == $tool)] | last | if . == null then "" else "\(.decision)/\(.method)" end'
 }
 
 # --- the acts -------------------------------------------------------------------------------------
@@ -1321,7 +1321,8 @@ act_lock_refused() {
   fact error "$(reply_of 5 '.result.isError // false')"
   fact value "$(reply_value 5)"
   fact refusal "$(reply_of 5 '[.result.content[]?.text] | join(" ")')"
-  fact audit_answer "$(audit_answer "$mark")"
+  # The app writes the call's one line, for its wait, and the bridge adds none.
+  fact audit_answer "$(audit_answer "$mark" wait_for_unlock)"
   fact windows "$(drive windows 2>&1 | tr -d "$CR" | tr '\n' ';' || true)"
   mcp_finish
 }
@@ -1473,8 +1474,8 @@ selftest() {
         '{"act":"change-access","fact":"new_password","value":"opens"}' \
         '{"act":"lock-refused","fact":"error","value":"true"}' \
         '{"act":"lock-refused","fact":"value","value":"none"}' \
-        '{"act":"lock-refused","fact":"audit_answer","value":"denied/no-approver"}' \
-        '{"act":"lock-refused","fact":"refusal","value":"keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,\nbut this vault is locked in it, and keypaste releases nothing until it is unlocked"}' \
+        '{"act":"lock-refused","fact":"audit_answer","value":"denied/timed-out"}' \
+        '{"act":"lock-refused","fact":"refusal","value":"keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,\nbut this vault is locked in it. This call waited on keypaste'"'"'s unlock screen and nobody\nunlocked the vault in time, so keypaste released nothing, whatever this agent'"'"'s settings say."}' \
         '{"act":"timing","fact":"argon2","value":"the package carries: libargon2.dylib"}' \
         '{"act":"run","fact":"finished","value":"true"}'
     } > "$dir/facts.jsonl"
@@ -1575,6 +1576,8 @@ selftest() {
   set_fact old-opens change-access old_password opens
   passing vault-locked
   set_fact vault-locked lock-refused audit_answer denied/vault-locked
+  passing no-wait
+  set_fact no-wait lock-refused audit_answer ''
   passing not-told
   set_fact not-told lock-refused refusal 'keypaste: DENIED. Nobody can approve this right now.'
   passing lock-leaks
@@ -1635,7 +1638,8 @@ selftest() {
   expect backup-unmatched restore contradiction 'no backup held'
   expect trash-kept restore contradiction 'Trash'
   expect old-opens change-access contradiction 'still opens'
-  expect vault-locked lock-refused contradiction 'vault-locked, not no-approver'
+  expect vault-locked lock-refused contradiction 'vault-locked, not timed-out'
+  expect no-wait lock-refused contradiction 'as nothing, not a denial'
   expect not-told lock-refused contradiction 'not told'
   expect lock-leaks lock-refused contradiction 'received a value'
   expect person notes-flag person 'only a person'

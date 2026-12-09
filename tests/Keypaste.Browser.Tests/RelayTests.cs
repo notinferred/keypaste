@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
 using Xunit;
@@ -359,6 +360,20 @@ public sealed class RelayTests
         Assert.Equal(1, app.Starts);
         Assert.Equal("1", answer.ErrorCode);
         Assert.NotNull(quiet.ErrorCode);
+        Assert.Empty(rig.Owner.Heard);
+    }
+
+    [Fact]
+    public async Task After_an_uninstall_a_click_that_asks_to_unlock_starts_nothing_and_is_answered_as_not_open_T81()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        UninstalledMark.Leave(rig.Home, DateTimeOffset.UnixEpoch);
+
+        var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal(0, app.Starts);
+        Assert.Equal("1", answer.ErrorCode);
         Assert.Empty(rig.Owner.Heard);
     }
 

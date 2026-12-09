@@ -126,7 +126,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _post = post;
         _state = updater is null ? UpdateState.Unavailable : UpdateState.Unchecked;
         CheckNowCommand = new AsyncRelayCommand(CheckAsync, () => _updater is not null && _state is not (UpdateState.Checking or UpdateState.Preparing or UpdateState.Installing));
-        UpdateCommand = new AsyncRelayCommand(UpdateAsync, () => IsOffered);
+        UpdateCommand = new AsyncRelayCommand(UpdateAsync, () => OffersUpdateNow);
         MoveToApplicationsCommand = new AsyncRelayCommand(MoveAsync, () => OffersMoveToApplications);
         GetInstallerCommand = new RelayCommand(OpenDownloadPage, () => OffersInstaller);
         WhatsNewCommand = new RelayCommand(OpenWhatsNew, () => WhatsNewVersion is not null);
@@ -201,8 +201,14 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>Whether this copy can update itself, so Settings offers the switches and Check now.</summary>
     internal bool CanUpdateItself => _updater is not null;
 
-    /// <summary>Whether a later release is offered, so Update now shows in the menu and Settings.</summary>
+    /// <summary>Whether a later release is offered, whether or not Update now can install it, so Settings shows its notes in place of Check now.</summary>
     internal bool IsOffered => _state is UpdateState.Available or UpdateState.Ready or UpdateState.Refused;
+
+    /// <summary>
+    /// Whether Update now shows in the menu, the notice and Settings: a release is offered, unless only an administrator can
+    /// install it here, which Update now would only refuse again.
+    /// </summary>
+    internal bool OffersUpdateNow => IsOffered && !(_state == UpdateState.Refused && _refusal == UpdateRefusal.NeedsAdministrator);
 
     /// <summary>Whether a verified update waits for Update now or a quit.</summary>
     internal bool IsReady => _state == UpdateState.Ready;
@@ -290,7 +296,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     internal bool HasNoticeNotes => NoticeNotes is not null;
 
     /// <summary>Whether the notice offers Update now, as its one filled action.</summary>
-    internal bool NoticeOffersUpdateNow => _state is UpdateState.Ready or UpdateState.Refused;
+    internal bool NoticeOffersUpdateNow => OffersUpdateNow && _state is UpdateState.Ready or UpdateState.Refused;
 
     /// <summary>Whether the notice offers Disable automatic updates: a ready update while a quit would install it.</summary>
     internal bool NoticeOffersDisable => IsReady && InstallsAutomatically;
@@ -750,7 +756,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     {
         InstalledBy.Homebrew => "Homebrew",
         InstalledBy.Scoop => "Scoop",
-        InstalledBy.Winget => "winget",
         InstalledBy.Apt => "apt",
         _ => "dnf",
     };
@@ -774,6 +779,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateRefusal.NotNotarized => Strings.UpdateRefusedNotarization,
         UpdateRefusal.NotNewer => Strings.UpdateRefusedNotNewer,
         UpdateRefusal.NoLongerOffered => Strings.UpdateRefusedNoLongerOffered,
+        UpdateRefusal.NeedsAdministrator => Strings.UpdateRefusedNeedsAdministrator,
         _ => Strings.UpdateRefusedCannotReplace,
     };
 

@@ -26,7 +26,9 @@ namespace Keypaste.App.Session;
 /// </remarks>
 internal sealed class WindowsHello(Action<Exception, string>? unexpected) : IQuickUnlockKeys
 {
-    private const string _keyName = "keypaste";
+    /// <summary>The name of keypaste's one key, which <see cref="WindowsHelloKey"/> deletes when keypaste is removed.</summary>
+    internal const string KeyName = "keypaste";
+
     private const string _promptWindowClass = "Credential Dialog Xaml Host";
     private const int _promptChecks = 4;
 
@@ -100,15 +102,15 @@ internal sealed class WindowsHello(Action<Exception, string>? unexpected) : IQui
     private static KeyCredential? OpenOrCreate(out KeyOutcome refused)
     {
         refused = KeyOutcome.Failed;
-        var opened = KeyCredentialManager.OpenAsync(_keyName).AsTask().GetAwaiter().GetResult();
+        var opened = KeyCredentialManager.OpenAsync(KeyName).AsTask().GetAwaiter().GetResult();
 
         if (opened.Status == KeyCredentialStatus.NotFound)
         {
-            opened = KeyCredentialManager.RequestCreateAsync(_keyName, KeyCredentialCreationOption.FailIfExists).AsTask().GetAwaiter().GetResult();
+            opened = KeyCredentialManager.RequestCreateAsync(KeyName, KeyCredentialCreationOption.FailIfExists).AsTask().GetAwaiter().GetResult();
 
             if (opened.Status == KeyCredentialStatus.CredentialAlreadyExists)
             {
-                opened = KeyCredentialManager.OpenAsync(_keyName).AsTask().GetAwaiter().GetResult();
+                opened = KeyCredentialManager.OpenAsync(KeyName).AsTask().GetAwaiter().GetResult();
             }
         }
 

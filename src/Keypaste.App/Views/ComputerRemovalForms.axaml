@@ -74,7 +74,7 @@
     </Border>
     <Border Name="RemovalUnfinished" Classes="form" IsVisible="{Binding IsUnfinished}" ctl:ShowInView.OnShow="True">
       <StackPanel Spacing="8">
-        <TextBlock Text="{x:Static res:Strings.KeypasteCouldNotRemoveAllOfIt}" TextWrapping="Wrap" Classes="primary size-13" />
+        <TextBlock ctl:MachineRuns.InText="True" Text="{Binding Unfinished}" TextWrapping="Wrap" Classes="primary size-13" />
         <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">

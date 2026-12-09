@@ -218,8 +218,24 @@ public sealed class AppClaim : IDisposable
             return false;
         }
 
-        return OperatingSystem.IsWindows() || ClaimLook.IsHeld(Path.Combine(home, VaultClaim.DirectoryName, FileName));
+        // Beside an endpoint, a look that can't tell reads as held, so a request starts no second app, as before the look.
+        return OperatingSystem.IsWindows() || ClaimLook.Look(ClaimPath(home)) != ClaimState.Free;
     }
+
+    /// <summary>
+    /// Whether a process holds <paramref name="home"/>'s claim, listening or not: an app still starting, or <c>keypaste uninstall</c>,
+    /// which holds it to keep the app closed and never listens.
+    /// </summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <returns>On macOS and Linux, true only where the claim's lock, looked at as <see cref="IsHeld"/> looks, has a holder; false where the look can't tell, so the app is started as with no claim, and on Windows, whose claim can't be looked at without taking it.</returns>
+    public static bool IsTaken(string home)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+
+        return !OperatingSystem.IsWindows() && ClaimLook.Look(ClaimPath(home)) == ClaimState.Held;
+    }
+
+    private static string ClaimPath(string home) => Path.Combine(home, VaultClaim.DirectoryName, FileName);
 
     /// <summary>Releases the home for another process.</summary>
     public void Dispose() => _held?.Dispose();

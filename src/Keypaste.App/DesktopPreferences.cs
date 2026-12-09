@@ -54,6 +54,13 @@ internal sealed class DesktopPreferences
     /// <remarks>A Linux desktop may show no tray at all, so there it is off until chosen.</remarks>
     internal bool StaysInTray => Current.StayInTray ?? !OperatingSystem.IsLinux();
 
+    /// <summary>Whether this system offers minimizing into the tray: Windows and Linux, since a Mac's apps minimize into the Dock.</summary>
+    internal static bool OffersMinimizeToTray => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+
+    /// <summary>Whether minimizing the window hides it into the tray; only while the app stays in the tray, whose icon brings it back.</summary>
+    /// <remarks>Read at each minimize, so a change in Settings holds at the next one.</remarks>
+    internal bool MinimizesToTray => OffersMinimizeToTray && StaysInTray && Current.MinimizeToTray;
+
     /// <summary>Whether the rail and the sidebar are drawn solid on macOS rather than over the system's vibrancy.</summary>
     internal bool ReduceTransparency => Current.ReduceTransparency;
 

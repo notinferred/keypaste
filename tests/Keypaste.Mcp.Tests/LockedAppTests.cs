@@ -4,6 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
@@ -241,6 +242,23 @@ public sealed class LockedAppTests
         Assert.Equal(1, app.Starts);
         var line = Assert.Single(harness.AuditLines());
         Assert.Contains(_nobody, line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AfterAnUninstall_ARequestStartsNothing_AndIsRefusedAsWithKeypasteClosed_T81()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var home = Path.GetDirectoryName(harness.AuditPath)!;
+        using var app = new FakeAppStarter(() => null);
+        harness.ClosedApp = new ClosedApp(app, home, TimeProvider.System);
+        UninstalledMark.Leave(home, TimeProvider.System.GetUtcNow());
+        var client = await harness.StartAsync();
+
+        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.NoApprover, TextOf(result));
+        Assert.Equal(0, app.Starts);
     }
 
     /// <remarks>The SDK's client never tells a server it gave up, so the notification a real client sends is written by hand, as <c>OneLinePerRequestTests</c> writes it.</remarks>

@@ -5,13 +5,14 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// <c>keypaste uninstall</c>: lists what keypaste added to this computer outside its own folder, then removes it on the
-/// person's word, as the app's Help › Uninstall keypaste… does; the app's files are left for the person or the
-/// installer to delete.
+/// person's word, as the app's Help › Uninstall keypaste… does; the app's files are left for the way it was installed to
+/// remove, which its last line names.
 /// </summary>
 internal static class UninstallCommand
 {
@@ -21,10 +22,10 @@ internal static class UninstallCommand
         "uninstall",
         "remove what keypaste added to this computer\n\n"
             + "lists, then removes on your word: keypaste in each AI tool, browser fill in each browser, the terminal link "
-            + "keypaste wrote, Open at login, and on Linux the handler for keypaste: links. anything at those places that "
+            + "keypaste wrote, Open at login, on Windows keypaste's Windows Hello key, on a Mac the Touch ID keys keypaste left if it quit unexpectedly, and on Linux the handler for keypaste: links and an AppImage's entry in the applications menu. anything at those places that "
             + "keypaste did not write stays. browser fill is removed rather than turned off, so installing keypaste again "
-            + "sets it up again. your vaults, their backups and ~/.keypaste stay. quit the keypaste app first, then delete "
-            + "the app to finish.",
+            + "sets it up again. your vaults, their backups and ~/.keypaste stay. quit the keypaste app first; the last line says how to remove "
+            + "keypaste itself the way it was installed.",
         Execute)
     {
         CliOptions.Yes,
@@ -57,6 +58,7 @@ internal static class UninstallCommand
     {
         var removal = Removal(context);
         var plan = removal.Plan();
+        var route = context.InstallRoute();
 
         foreach (var step in plan.Steps)
         {
@@ -79,7 +81,7 @@ internal static class UninstallCommand
 
         if (plan.IsEmpty)
         {
-            return Finished(context, plan, failed: 0, nothingAdded: true);
+            return Finished(context, route, plan, failed: 0, nothingAdded: true);
         }
 
         if (!assumeYes && !Confirmed(context, plan.Steps.Count == 1 ? "Remove this from this computer? [y/N] " : $"Remove these {plan.Steps.Count} from this computer? [y/N] "))
@@ -103,7 +105,7 @@ internal static class UninstallCommand
         }
 
         context.Stdout.WriteLine();
-        return Finished(context, plan, failed, nothingAdded: false);
+        return Finished(context, route, plan, failed, nothingAdded: false);
     }
 
     private static ComputerRemoval Removal(CliContext context)
@@ -127,27 +129,46 @@ internal static class UninstallCommand
             TerminalLink = context.TerminalLink(),
             Login = context.LoginItem(),
             LinkHandler = context.LinkHandler(),
+            MenuEntry = context.MenuEntry(),
+            WindowsHelloKey = context.WindowsHelloKey(),
+            TouchIdKeys = context.TouchIdKeys(),
         };
     }
 
     // Anything keypaste could not check may still hold keypaste, so the removal is unfinished until the person looks.
-    private static int Finished(CliContext context, RemovalPlan plan, int failed, bool nothingAdded)
+    private static int Finished(CliContext context, InstallRoute route, RemovalPlan plan, int failed, bool nothingAdded)
     {
+        var last = LastStep(route);
+
         if (plan.Unchecked.Count > 0)
         {
-            context.Stdout.WriteLine($"Not finished: keypaste couldn't check {string.Join(" or ", plan.Unchecked.Select(note => note.Name))}, so keypaste may still be there. Remove it by hand as keypaste's docs say, then delete the keypaste app.");
+            context.Stdout.WriteLine($"Not finished: keypaste couldn't check {string.Join(" or ", plan.Unchecked.Select(note => note.Name))}, so keypaste may still be there. Remove it by hand as keypaste's docs say, then {last}.");
             return CliApp.ExitInternalError;
         }
 
         if (failed > 0)
         {
-            context.Stdout.WriteLine("Not finished: remove what's left by hand as keypaste's docs say, then delete the keypaste app.");
+            context.Stdout.WriteLine($"Not finished: remove what's left by hand as keypaste's docs say, then {last}.");
             return CliApp.ExitInternalError;
         }
 
-        context.Stdout.WriteLine(nothingAdded ? "keypaste added nothing here that needs removing. Delete the keypaste app to finish." : "Delete the keypaste app to finish.");
+        // Until the person opens keypaste again, no request starts it while the way it was installed removes its files.
+        UninstalledMark.Leave(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), context.Clock.GetUtcNow());
+
+        var finish = $"{char.ToUpperInvariant(last[0])}{last[1..]} to finish.";
+        context.Stdout.WriteLine(nothingAdded ? $"keypaste added nothing here that needs removing. {finish}" : finish);
         return CliApp.ExitSuccess;
     }
+
+    internal static string LastStep(InstallRoute route) => route.LastRemovalStep switch
+    {
+        LastRemovalStep.RunRemoveCommand => $"run `{route.RemoveCommand}`",
+        LastRemovalStep.WindowsSettingsApps => "remove keypaste in Settings › Apps",
+        LastRemovalStep.MacTrash => "drag keypaste from Applications to the Trash",
+        LastRemovalStep.DeleteAppImage => "delete the keypaste AppImage",
+        LastRemovalStep.DeleteArchiveFiles => "delete the files you unpacked from keypaste's archive",
+        _ => "delete the keypaste app",
+    };
 
     private static string Label(RemovalKind kind) => kind switch
     {
@@ -155,6 +176,9 @@ internal static class UninstallCommand
         RemovalKind.Browser => "browser",
         RemovalKind.TerminalLink => "terminal link",
         RemovalKind.LinkHandler => "links",
+        RemovalKind.MenuEntry => "menu",
+        RemovalKind.WindowsHelloKey => "windows hello",
+        RemovalKind.TouchIdKeys => "touch id",
         _ => "open at login",
     };
 
@@ -165,6 +189,9 @@ internal static class UninstallCommand
         { Kind: RemovalKind.TerminalLink, Restores: { } backup } => $"{step.Name}, putting back what was there before from {backup}",
         { Kind: RemovalKind.TerminalLink } => step.Name,
         { Kind: RemovalKind.LinkHandler } => "keypaste: links opening in keypaste",
+        { Kind: RemovalKind.MenuEntry } => "keypaste in the applications menu",
+        { Kind: RemovalKind.WindowsHelloKey } => "keypaste's Windows Hello key",
+        { Kind: RemovalKind.TouchIdKeys } => "keypaste's Touch ID keys",
         _ => "Open at login",
     };
 

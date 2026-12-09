@@ -13,6 +13,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
 using Microsoft.Win32;
@@ -90,6 +91,15 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The handler for <c>keypaste:</c> links <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal XdgLinkHandler? LinkHandler { get; set; }
 
+    /// <summary>The applications menu's entry <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
+    internal XdgMenuEntry? MenuEntry { get; set; }
+
+    /// <summary>keypaste's Windows Hello key <c>uninstall</c> deletes; none unless a test names one, so no test reaches Windows Hello.</summary>
+    internal IWindowsHelloKey? WindowsHelloKey { get; set; }
+
+    /// <summary>The Touch ID keys <c>uninstall</c> deletes; none unless a test names them, so no test reaches the keychain.</summary>
+    internal ITouchIdKeys? TouchIdKeys { get; set; }
+
     /// <summary>Whether stdout is to be taken for a terminal; by default it is redirected.</summary>
     internal bool StdoutIsTerminal { get; set; }
 
@@ -99,7 +109,7 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database; by default the shipped ones.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; set; } = ExportImport.Readers;
 
-    /// <summary>How the copy under test was installed, which <c>update</c> names.</summary>
+    /// <summary>How the copy under test was installed, which <c>update</c> and <c>uninstall</c> name.</summary>
     internal InstallRoute Route { get; set; } = new(InstalledBy.Archive, null, null);
 
     /// <summary>The running version <c>update</c> reports; the build's own unless a test gives one.</summary>
@@ -135,6 +145,9 @@ internal sealed class CliHarness : IDisposable
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,
         LinkHandler = () => LinkHandler,
+        MenuEntry = () => MenuEntry,
+        WindowsHelloKey = () => WindowsHelloKey,
+        TouchIdKeys = () => TouchIdKeys,
         ClosedApp = home => App is { } app ? new ClosedApp(app, home, TimeProvider.System) : null,
         StdoutIsTerminal = StdoutIsTerminal,
         StderrIsTerminal = StderrIsTerminal,

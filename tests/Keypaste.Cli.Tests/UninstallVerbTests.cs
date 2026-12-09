@@ -1,9 +1,13 @@
+using System.Text;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Processes;
+using Keypaste.Core.Removal;
+using Keypaste.Core.Updates;
 using Microsoft.Win32;
 using Xunit;
 
@@ -76,7 +80,7 @@ public sealed class UninstallVerbTests : IDisposable
                 $"  keeps            your vaults, their backups and {Home}",
                 "",
                 "",
-                "Delete the keypaste app to finish.",
+                "Delete the files you unpacked from keypaste's archive to finish.",
             ],
             Lines(_harness.Out));
         Assert.Equal(["Remove these 5 from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
@@ -142,7 +146,7 @@ public sealed class UninstallVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("uninstall", "--yes"));
 
         Assert.Contains($"keypaste uninstall: {_link.LinkPath}: the administrator dialog was cancelled; remove it by hand as keypaste's docs say, or run keypaste uninstall again", _harness.Err, StringComparison.Ordinal);
-        Assert.EndsWith("Not finished: remove what's left by hand as keypaste's docs say, then delete the keypaste app.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.EndsWith("Not finished: remove what's left by hand as keypaste's docs say, then delete the files you unpacked from keypaste's archive.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
         Assert.False(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
         Assert.Equal(1, _login.Disables);
     }
@@ -155,7 +159,7 @@ public sealed class UninstallVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall"));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
-        Assert.EndsWith("keypaste added nothing here that needs removing. Delete the keypaste app to finish.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.EndsWith("keypaste added nothing here that needs removing. Delete the files you unpacked from keypaste's archive to finish.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -169,7 +173,7 @@ public sealed class UninstallVerbTests : IDisposable
         _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("uninstall", "--yes"));
 
         Assert.Contains("keypaste uninstall: could not check VS Code: ", _harness.Err, StringComparison.Ordinal);
-        Assert.EndsWith("Not finished: keypaste couldn't check VS Code, so keypaste may still be there. Remove it by hand as keypaste's docs say, then delete the keypaste app.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.EndsWith("Not finished: keypaste couldn't check VS Code, so keypaste may still be there. Remove it by hand as keypaste's docs say, then delete the files you unpacked from keypaste's archive.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
         Assert.Equal(1, _login.Disables);
         Assert.Equal("{ not json", File.ReadAllText(vsCode));
     }
@@ -200,6 +204,134 @@ public sealed class UninstallVerbTests : IDisposable
         Assert.Contains($"✓ removed {_link.LinkPath} and put back what was there before, from {_link.BackupPath}", _harness.Err, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(InstalledBy.Homebrew, null, "brew uninstall keypaste", "Run `brew uninstall keypaste` to finish.")]
+    [InlineData(InstalledBy.App, UpdateKind.MacBundle, "brew uninstall --cask keypaste", "Run `brew uninstall --cask keypaste` to finish.")]
+    [InlineData(InstalledBy.Scoop, null, "scoop uninstall keypaste-app", "Run `scoop uninstall keypaste-app` to finish.")]
+    [InlineData(InstalledBy.Apt, null, "sudo apt purge keypaste", "Run `sudo apt purge keypaste` to finish.")]
+    [InlineData(InstalledBy.Dnf, null, "sudo dnf remove keypaste", "Run `sudo dnf remove keypaste` to finish.")]
+    [InlineData(InstalledBy.App, UpdateKind.WindowsInstaller, null, "Remove keypaste in Settings › Apps to finish.")]
+    [InlineData(InstalledBy.App, UpdateKind.MacBundle, null, "Drag keypaste from Applications to the Trash to finish.")]
+    [InlineData(InstalledBy.App, UpdateKind.LinuxAppImage, null, "Delete the keypaste AppImage to finish.")]
+    [InlineData(InstalledBy.Archive, null, null, "Delete the files you unpacked from keypaste's archive to finish.")]
+    [InlineData(InstalledBy.DiskImage, null, null, "Delete the keypaste app to finish.")]
+    [InlineData(InstalledBy.Unknown, null, null, "Delete the keypaste app to finish.")]
+    public void Its_last_line_names_the_removal_of_the_way_keypaste_was_installed(InstalledBy by, UpdateKind? kind, string? command, string expected)
+    {
+        SetUpEverything();
+        _harness.Route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/installed") : null, null) { RemoveCommand = command };
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Equal(expected, Lines(_harness.Out)[^1]);
+        Assert.True(Directory.Exists(Home));
+    }
+
+    [Fact]
+    public void Unfinished_it_still_names_the_removal_of_the_way_keypaste_was_installed()
+    {
+        SetUpEverything();
+        _link.Answer = new CliLinkResult(CliLinkOutcome.Cancelled);
+        _harness.Route = new InstallRoute(InstalledBy.Apt, null, null) { RemoveCommand = "sudo apt purge keypaste" };
+
+        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("uninstall", "--yes"));
+
+        Assert.Equal("Not finished: remove what's left by hand as keypaste's docs say, then run `sudo apt purge keypaste`.", Lines(_harness.Out)[^1]);
+    }
+
+    [Fact]
+    public void Keypastes_Windows_Hello_key_is_listed_and_deleted_through_the_app_beside_the_command()
+    {
+        var app = new KeyHoldingApp(WindowsHelloKeyThroughApp.Flag, KeyThroughApp.PresentOrGone);
+        _harness.WindowsHelloKey = new WindowsHelloKeyThroughApp("keypaste-app.exe", app);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("  windows hello    keypaste's Windows Hello key", Lines(_harness.Out));
+        Assert.Contains("✓ removed keypaste's Windows Hello key", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(["read", "delete"], app.Actions);
+    }
+
+    [Fact]
+    public void A_Windows_Hello_key_the_app_could_not_check_is_said_as_left_finishes_the_removal_and_is_never_deleted()
+    {
+        var app = new KeyHoldingApp(WindowsHelloKeyThroughApp.Flag, KeyThroughApp.Failed, "Windows Hello answered UnknownError");
+        _harness.WindowsHelloKey = new WindowsHelloKeyThroughApp("keypaste-app.exe", app);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("  leaves           Windows Hello key: not checked (Windows Hello answered UnknownError); a key left there opens nothing", Lines(_harness.Out));
+        Assert.DoesNotContain("Not finished", _harness.Out, StringComparison.Ordinal);
+        Assert.Equal(["read"], app.Actions);
+    }
+
+    [Fact]
+    public void A_bare_AppImages_menu_entry_is_listed_and_removed_with_its_icons()
+    {
+        var mount = Path.Combine(_harness.Directory, "mount");
+        foreach (var icon in new[] { Path.Combine("scalable", "apps", "com.keypaste.app.svg"), Path.Combine("256x256", "apps", "com.keypaste.app.png") })
+        {
+            var carried = Path.Combine(mount, "usr", "share", "icons", "hicolor", icon);
+            Directory.CreateDirectory(Path.GetDirectoryName(carried)!);
+            File.WriteAllText(carried, "icon");
+        }
+
+        Assert.True(new XdgMenuEntry(Path.Combine(_harness.Directory, "data"), "/home/sam/keypaste.AppImage", mount).KeepCurrent());
+        var menu = new XdgMenuEntry(Path.Combine(_harness.Directory, "data"));
+        _harness.MenuEntry = menu;
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("  menu             keypaste in the applications menu", Lines(_harness.Out));
+        Assert.Contains("✓ removed keypaste in the applications menu", _harness.Err, StringComparison.Ordinal);
+        Assert.False(File.Exists(menu.EntryPath));
+        Assert.DoesNotContain(menu.IconPaths, File.Exists);
+    }
+
+    [Fact]
+    public void Touch_ID_keys_a_crash_left_are_listed_and_deleted_through_the_app_the_command_is_inside()
+    {
+        var app = new KeyHoldingApp(TouchIdKeysThroughApp.Flag, KeyThroughApp.PresentOrGone);
+        _harness.TouchIdKeys = new TouchIdKeysThroughApp("/Applications/keypaste.app/Contents/MacOS/keypaste-app", app);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("  touch id         keypaste's Touch ID keys", Lines(_harness.Out));
+        Assert.Contains("✓ removed keypaste's Touch ID keys", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(["read", "delete"], app.Actions);
+    }
+
+    [Fact]
+    public void Touch_ID_keys_the_app_could_not_check_are_said_as_left_and_finish_the_removal()
+    {
+        var app = new KeyHoldingApp(TouchIdKeysThroughApp.Flag, KeyThroughApp.Failed, "the keychain refused, status -25291");
+        _harness.TouchIdKeys = new TouchIdKeysThroughApp("/Applications/keypaste.app/Contents/MacOS/keypaste-app", app);
+
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("  leaves           Touch ID keys: not checked (the keychain refused, status -25291); a key left there opens nothing", Lines(_harness.Out));
+        Assert.Equal(["read"], app.Actions);
+    }
+
+    [Fact]
+    public void A_finished_removal_leaves_the_uninstalled_mark_so_no_request_starts_keypaste_T81()
+    {
+        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("uninstall", "--yes"));
+
+        Assert.True(UninstalledMark.IsLeft(Home), "a finished removal left no mark");
+    }
+
+    [Fact]
+    public void An_unfinished_removal_leaves_no_uninstalled_mark()
+    {
+        _link.State = CliLinkState.ThisCopy;
+        _link.Answer = new CliLinkResult(CliLinkOutcome.Cancelled);
+
+        _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("uninstall", "--yes"));
+
+        Assert.False(UninstalledMark.IsLeft(Home), "an unfinished removal left the mark");
+    }
+
     [Fact]
     public void Its_help_says_browser_fill_is_removed_so_a_later_install_sets_it_up_again()
     {
@@ -223,6 +355,19 @@ public sealed class UninstallVerbTests : IDisposable
         _login.Entry = LoginEntry.Keypaste;
         Assert.True(_links.KeepCurrent());
         return cursor;
+    }
+
+    /// <summary>The app beside the command, answering every question about one kind of key with one exit code, and recording each action.</summary>
+    private sealed class KeyHoldingApp(string flag, int exitCode, string said = "") : IProcessRunner
+    {
+        internal List<string> Actions { get; } = [];
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            Assert.Equal(flag, arguments[0]);
+            Actions.Add(arguments[1]);
+            return new ProcessResult(ToolFound: true, exitCode, string.Empty, said);
+        }
     }
 
     /// <summary>A link that answers as the test decided and counts its removals, so nothing is unlinked on the machine running the tests.</summary>
