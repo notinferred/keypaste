@@ -14,6 +14,9 @@ public enum ClosedAppOutcome
 
     /// <summary>The start failed, or the app did not listen for the vault in time: the requester is refused with the reason (SECURITY.md law 7).</summary>
     Failed = 2,
+
+    /// <summary>The app was started, or a start was under way, and nothing waited for it to listen, as for the shell hook's prompt.</summary>
+    Started = 3,
 }
 
 /// <summary>
@@ -81,28 +84,16 @@ public sealed class ClosedApp
         ArgumentException.ThrowIfNullOrEmpty(limited);
 
         // A stale socket file reads as an app running too, so a crashed app's leftovers start nothing, as before.
-        if (endpoints.Count == 0 || ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)))
+        if (endpoints.Count == 0)
         {
             return (ClosedAppOutcome.NotStarted, string.Empty);
         }
 
-        var now = _clock.GetUtcNow();
-        var stamp = StampPath(limited);
-        var deadline = now + AppearsWithin;
+        var (outcome, reason, deadline) = Start(limited);
 
-        if (LastStart(stamp) is { } last && now - last < StartsAtMostEvery && now >= last)
+        if (outcome != ClosedAppOutcome.Started)
         {
-            // A start under way, this requester's own or its kind's, is waited on, never repeated.
-            deadline = last + AppearsWithin;
-        }
-        else
-        {
-            Stamp(stamp, now);
-
-            if (_starter.Start() is { } failure)
-            {
-                return (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}");
-            }
+            return (outcome, reason);
         }
 
         while (true)
@@ -119,6 +110,43 @@ public sealed class ClosedApp
 
             await Task.Delay(Poll, _clock, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Starts the app, unless one runs or a start is under way, and returns at once.</summary>
+    /// <param name="limited">What one start is limited for, such as the requester's kind and the vault's endpoint.</param>
+    /// <returns><see cref="ClosedAppOutcome.Started"/>, <see cref="ClosedAppOutcome.NotStarted"/>, or a failure with its reason.</returns>
+    public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(limited);
+
+        var (outcome, reason, _) = Start(limited);
+        return (outcome, reason);
+    }
+
+    // Started also for a start under way, whose own deadline the requester then waits to.
+    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline) Start(string limited)
+    {
+        var now = _clock.GetUtcNow();
+
+        // A stale socket file reads as an app running too, so a crashed app's leftovers start nothing, as before.
+        if (ApproverEndpoint.MayListen(AppClaim.EndpointFor(_home)))
+        {
+            return (ClosedAppOutcome.NotStarted, string.Empty, now);
+        }
+
+        var stamp = StampPath(limited);
+
+        // A start under way, this requester's own or its kind's, is waited on, never repeated.
+        if (LastStart(stamp) is { } last && now - last < StartsAtMostEvery && now >= last)
+        {
+            return (ClosedAppOutcome.Started, string.Empty, last + AppearsWithin);
+        }
+
+        Stamp(stamp, now);
+
+        return _starter.Start() is { } failure
+            ? (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now)
+            : (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin);
     }
 
     private string StampPath(string limited)

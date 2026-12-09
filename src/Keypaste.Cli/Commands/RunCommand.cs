@@ -715,8 +715,18 @@ internal static class RunCommand
             return CliApp.ExitInternalError;
         }
 
+        if (held == UnlockHoldOutcome.StartFailed)
+        {
+            context.Stderr.WriteLine($"keypaste run: {NotStarted(StartFailed(refusal))}");
+            return CliApp.ExitInternalError;
+        }
+
         return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context) : null;
     }
+
+    /// <summary>Why a run that started keypaste for its vault was refused, and the way to type the password here instead.</summary>
+    private static string StartFailed(string reason) =>
+        $"{Shown(reason)}; open keypaste and unlock the vault there, or run this again with --no-session to type the password here";
 
     /// <summary>What the owner's reply comes to: the set to start with, or the exit code with its reason on stderr.</summary>
     private static (int Exit, EnvResolved? Loaded) Received(
@@ -873,6 +883,11 @@ internal static class RunCommand
             if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
             {
                 return (null, NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again"));
+            }
+
+            if (held == UnlockHoldOutcome.StartFailed)
+            {
+                return (null, NotStarted(StartFailed(refusal)));
             }
 
             for (var attempt = 0; held == UnlockHoldOutcome.Unlocked && client is null && attempt < 4; attempt++)

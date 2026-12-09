@@ -273,6 +273,14 @@ internal static class HookCommand
             return;
         }
 
+        // With keypaste closed, entering the folder starts the app installed with this keypaste at its unlock, once, and returns at once.
+        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+            && LockedVault.StartApp(request.Vault, context))
+        {
+            Unavailable(turn, "keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", context);
+            return;
+        }
+
         await using var attached = attachment;
 
         if (attachment is not { Client: { } client, Session: { } session })

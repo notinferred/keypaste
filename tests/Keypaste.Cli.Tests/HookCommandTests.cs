@@ -211,6 +211,27 @@ public sealed class HookCommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public void With_keypaste_closed_entering_the_folder_starts_the_app_beside_it_once_and_returns_at_once_S0008c()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var app = new FakeAppStarter(() => null);
+        _harness.App = app;
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Equal(1, app.Starts);
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", _harness.Err, StringComparison.Ordinal);
+
+        // The next prompt in the folder starts nothing again.
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(1, app.Starts);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+    }
+
+    [Fact]
     public void A_denial_is_kept_until_the_shell_leaves_the_folder()
     {
         _owner.Declines = true;
