@@ -595,7 +595,7 @@ public sealed class RoutedShareTests : IDisposable
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github")
             {
                 Names = [made],
-                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, DateTimeOffset.UtcNow.AddHours(1), null),
+                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, new DateTimeOffset(2026, 7, 26, 15, 3, 11, TimeSpan.Zero), null),
             },
             Recorded = true,
         });
@@ -647,7 +647,7 @@ public sealed class RoutedShareTests : IDisposable
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github")
             {
                 Names = [made],
-                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, DateTimeOffset.UtcNow.AddHours(1), null),
+                Handover = new ShareHandover("https://share.keypaste.com/#unused", null, new DateTimeOffset(2026, 7, 26, 15, 3, 11, TimeSpan.Zero), null),
             },
             Recorded = true,
         });

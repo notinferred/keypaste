@@ -689,7 +689,7 @@ public sealed class ProjectVerbTests
                 vault.Save();
                 return Core.Agents.AgentSave.Saved;
             });
-            Assert.True(allows.TryAllow(directory, verified!.ProjectId, verified.ShownText, DateTimeOffset.UtcNow, out var problem), problem);
+            Assert.True(allows.TryAllow(directory, verified!.ProjectId, verified.ShownText, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), out var problem), problem);
         }
 
         return directory;
