@@ -453,6 +453,26 @@ internal static class ToolText
         once it is unlocked. This call was recorded in the audit log as denied.
         """;
 
+    /// <summary>Why a call was refused when keypaste was closed and the app this bridge started did not open at this vault's unlock in time.</summary>
+    internal const string AppNotStarted = """
+        keypaste: DENIED. Nobody can approve this right now: keypaste was not running, so this bridge
+        started the keypaste app, but it did not open at this vault's unlock in time, so keypaste
+        released nothing, whatever this agent's settings say.
+
+        Ask the person you are working with to open keypaste and unlock this vault, and then try
+        again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>What a call no owner answered is told, beyond the app not having the vault open: null for that.</summary>
+    /// <param name="outcome">What became of the exchange.</param>
+    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, or null for <see cref="NoApprover"/>.</returns>
+    internal static string? Unanswered(ApproverOutcome outcome) => outcome switch
+    {
+        ApproverOutcome.LockedFull => AppLocked,
+        ApproverOutcome.NotStarted => AppNotStarted,
+        _ => null,
+    };
+
     /// <summary>Why a listing was refused when the app does not have the vault open.</summary>
     internal const string NoApproverForListing = """
         keypaste: the keypaste app does not have this vault open, so there are no item names to read.

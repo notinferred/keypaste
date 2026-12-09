@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;
@@ -83,14 +84,17 @@ internal sealed class BridgeVaults : IAsyncDisposable
     internal string? SoleKey => Several ? null : Routes[0].Key;
 
     /// <summary>A route to each vault <paramref name="options"/> names, or the one with no vault when it names none.</summary>
-    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded)
+    /// <param name="options">The bridge's options.</param>
+    /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
+    /// <param name="closedApp">Starts the app installed with the bridge when keypaste is closed, or null to start nothing.</param>
+    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
 #pragma warning disable CA2000 // Each connection goes into its route, and DisposeAsync disposes every route's.
         VaultRoute Route(BridgeVault? vault)
         {
-            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName };
+            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, ClosedApp = closedApp };
             return new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault));
         }
 #pragma warning restore CA2000

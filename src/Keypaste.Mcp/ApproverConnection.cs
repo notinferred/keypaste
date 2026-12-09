@@ -40,6 +40,9 @@ internal enum ApproverOutcome
 
     /// <summary>The app was open with the vault locked and would hold no more requests: nothing was recorded, and the agent is told to ask again once it is unlocked.</summary>
     LockedFull = 7,
+
+    /// <summary>keypaste was closed, and the app the bridge started for the request failed to start or to open at the vault's unlock in time: nothing was sent, and the agent is refused as with no app.</summary>
+    NotStarted = 8,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -148,6 +151,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
     /// <summary>Where the desktop app listens while it is open and locked on the vault, so a request finding no owner waits for its unlock; null waits for none.</summary>
     internal string? LockedAppName { get; set; }
+
+    /// <summary>Starts the app installed with this bridge when keypaste is closed, so a request waits on its unlock; null starts nothing.</summary>
+    internal ClosedApp? ClosedApp { get; set; }
 
     /// <summary>Asks the owner to release the secrets an agent's run would inject.</summary>
     /// <param name="request">The run. Its vault and session are filled in here.</param>
@@ -297,12 +303,20 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             // Nothing was sent yet, so a request that finds the app locked waits on its unlock screen and then asks as if it had just come.
             if (outcome == ApproverOutcome.Unreachable && asked is not null && LockedAppName is { } locked)
             {
+                // A start of the app adds its own wait before the unlock screen's.
+                if (ClosedApp is not null)
+                {
+                    bounded.CancelAfter(bound + ClosedApp.AppearsWithin);
+                }
+
                 switch (await HoldAsync(locked, asked, withdrawn).ConfigureAwait(false))
                 {
                     case UnlockHoldOutcome.StayedLocked:
                         return new(null, ApproverOutcome.StayedLocked);
                     case UnlockHoldOutcome.Refused:
                         return new(null, ApproverOutcome.LockedFull);
+                    case UnlockHoldOutcome.StartFailed:
+                        return new(null, ApproverOutcome.NotStarted);
                     case UnlockHoldOutcome.Unlocked:
                         bounded.CancelAfter(bound);
                         (client, attached, outcome) = await AttachedAfterUnlockAsync(lane, withdrawn).ConfigureAwait(false);
@@ -365,7 +379,15 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            return (await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, null, withdrawn).ConfigureAwait(false)).Outcome;
+            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp, withdrawn).ConfigureAwait(false);
+
+            // The agent is told keypaste did not open; why goes to the bridge's own log, which its client keeps.
+            if (outcome == UnlockHoldOutcome.StartFailed)
+            {
+                await Console.Error.WriteLineAsync($"keypaste mcp: {refusal}").ConfigureAwait(false);
+            }
+
+            return outcome;
         }
         catch (OperationCanceledException)
         {

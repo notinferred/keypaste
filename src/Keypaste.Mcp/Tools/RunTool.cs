@@ -230,9 +230,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 _ => Verdict.Denied(
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    outcome == ApproverOutcome.LockedFull
-                        ? ToolText.AppLocked
-                        : null),
+                    ToolText.Unanswered(outcome)),
             }, null);
         }
 

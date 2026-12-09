@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
 using Keypaste.Mcp.Tools;
@@ -79,23 +80,24 @@ public static class BridgeEntry
                     .ConfigureAwait(false);
             }
 
-            await ServeAsync(options, audit).ConfigureAwait(false);
+            await ServeAsync(options, audit, KeypasteHome.Resolve(home)).ConfigureAwait(false);
         }
 
         return ExitSuccess;
     }
 
-    private static async Task ServeAsync(ServerOptions options, AuditLog audit)
+    private static async Task ServeAsync(ServerOptions options, AuditLog audit, string home)
     {
         using var inputEnded = new CancellationTokenSource();
 
         // Nothing connects here: a client spawns the bridge long before anybody unlocks the vault, so
         // each owner is reached on the first call that needs it.
-        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token);
+        // A request that finds keypaste closed starts the app installed with this bridge, which opens no vault (law 11).
+        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home));
 
         if (options.AllowRun)
         {
-            // Every child of this process is a run's, so orphans a run leaves behind can be found.
+            // Every child of this process is a run's, or the app a request started, which is spared, so orphans a run leaves behind can be found.
             CapturedLaunch.AdoptOrphans();
         }
 

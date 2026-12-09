@@ -199,6 +199,49 @@ public sealed class LockedAppTests
         Assert.Empty(waiting.Waiting);
     }
 
+    [Fact]
+    public async Task WithKeypasteClosed_ARequestStartsTheAppBesideTheBridgeOnce_WaitsOnItsUnlockScreen_AndGoesOnOnceUnlocked_S0008c()
+    {
+        await using var approver = new FakeApprover();
+        await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = new FakeAppStarter(() => Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System));
+        harness.ClosedApp = new ClosedApp(app, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
+        var client = await harness.StartAsync("--allow-run");
+
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the started app's unlock screen");
+        Assert.Equal(1, app.Starts);
+        Assert.Empty(approver.Received);
+
+        approver.Start();
+        waiting.Unlocked(harness.VaultPath);
+        var result = await asking.WaitAsync(_wait, Token);
+
+        // The request reached the owner the unlock started, which answered it under its usual rules.
+        Assert.Single(approver.Received);
+        Assert.NotEqual(ToolText.AppNotStarted, TextOf(result));
+        Assert.DoesNotContain("keypaste app is open", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task WithKeypasteClosed_AStartThatFails_RefusesSayingKeypasteDidNotOpen_AndTheBridgeRecordsItAsToday_S0008c()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        harness.ClosedApp = new ClosedApp(app, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
+        var client = await harness.StartAsync();
+
+        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.AppNotStarted, TextOf(result));
+        Assert.Equal(1, app.Starts);
+        var line = Assert.Single(harness.AuditLines());
+        Assert.Contains(_nobody, line, StringComparison.Ordinal);
+    }
+
     /// <remarks>The SDK's client never tells a server it gave up, so the notification a real client sends is written by hand, as <c>OneLinePerRequestTests</c> writes it.</remarks>
     [Fact]
     public async Task ACallCancelledWhileItWaits_EndsAtOnce()
