@@ -40,8 +40,8 @@ compat         Prepare the backend and the app driver, and verify what the built
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
                no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
                being named.
-prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main
-               touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
+prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
+               or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
                the changed C# files; a build of each solution plan says the change affects; and the test classes the
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
@@ -71,8 +71,8 @@ extension      Build the browser extension, lint it and run its own tests, then 
                logins with them. Linux only, with Node; Playwright installs its browsers' system packages. Never run
                without being named.
 plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
-               scripts/plan-areas.txt: by default against the merge-base with origin/main. CI's jobs run by it. Never
-               run without being named.
+               scripts/plan-areas.txt: by default against the merge-base with origin/main, or with the origin/release/*
+               branch the branch came from. CI's jobs run by it. Never run without being named.
 cultures-full  Build Core.Tests and run all of it, but KeePassXC's namespace, under Turkish, German and Arabic with ICU,
                the culture-free classes backend's cultures leave out among them. Linux only; ci's weekly run. Never run
                without being named.
@@ -743,16 +743,18 @@ prepush_record=artifacts/prepush/passed-at
 prepush_areas=''
 planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
 
-# Only what the change since the merge-base with origin/main touches, the working tree included; ci runs the rest.
+# Only what the change since the merge-base with origin/main, or with the release branch it came from, touches, the
+# working tree included; ci runs the rest.
 profile_prepush() {
-  local base paths path class target name script selftest words
+  local base from paths path class target name script selftest words
   local changed=() shells=() workflows=() classes=() own_selftests=() format_files=() format_targets=() included=()
   stop_build_servers_on_exit
-  base="$(git merge-base origin/main HEAD 2>/dev/null)" || { echo 'prepush: no merge-base with origin/main; run git fetch origin' >&2; return 1; }
+  base="$(bash scripts/plan.sh --branch-base)" || return 1
+  from="${base#*$'\t'}" base="${base%%$'\t'*}"
   paths="$(mktemp)"
   { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u > "$paths"
   while IFS= read -r path; do changed+=("$path"); done < "$paths"
-  echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with origin/main"
+  echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with $from"
   prepush_areas="$(bash scripts/plan.sh --paths "$paths")" || { rm -f "$paths"; return 1; }
   rm -f "$paths"
 

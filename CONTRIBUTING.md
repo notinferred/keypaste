@@ -121,10 +121,10 @@ Work in short bursts that leave nothing running. Long suites run in CI.
 
 | Command | When | Does |
 |---|---|---|
-| `bash scripts/verify.sh prepush` | Before each push | Checks only what the branch changes since its merge-base with `origin/main`, working tree included: `bash -n` on changed scripts, with shellcheck and actionlint where installed or Docker runs, and their selftests; `dotnet format` of the changed C# files; a build of each solution [the plan](#the-plan) says it affects; the test classes the changed files declare or name (`FooTests` for `Foo.cs`); and the `Unit` and `Rules` tests of each test project compiled against a changed project. It prints what it skipped and why |
+| `bash scripts/verify.sh prepush` | Before each push | Checks only what the branch changes since the commit [the plan](#the-plan) compares a local branch with, working tree included: `bash -n` on changed scripts, with shellcheck and actionlint where installed or Docker runs, and their selftests; `dotnet format` of the changed C# files; a build of each solution [the plan](#the-plan) says it affects; the test classes the changed files declare or name (`FooTests` for `Foo.cs`); and the `Unit` and `Rules` tests of each test project compiled against a changed project. It prints what it skipped and why |
 | `bash scripts/verify.sh test <class or tests/project>...` | For the classes a change touches | Builds their projects and the programs their tests start, runs them, and stops the build servers |
 | `bash scripts/verify.sh compat` | With `keepassxc-cli` on `PATH`, or `KPXC_CLI` pointing at it | The shipped `keypaste` builds the fixture, then keypaste and KeePassXC each change a vault the other must read back |
-| `bash scripts/verify.sh plan` | To see which CI jobs a branch's change runs | Prints the areas the change affects against the merge-base with `origin/main` ([the plan](#the-plan)) |
+| `bash scripts/verify.sh plan` | To see which CI jobs a branch's change runs | Prints the areas the change affects against the commit [the plan](#the-plan) compares it with |
 | `bash scripts/verify.sh <profile>` | The runners' command; each CI job calls one profile by name | Runs that profile |
 
 On Windows, `./scripts/verify.ps1` takes the same arguments and selects Git Bash. The one gate a change touches may run locally too. `compile` still builds both solutions and checks every file's format, with no test.
@@ -194,7 +194,7 @@ The workflow files own the exact triggers.
 
 `bash scripts/verify.sh plan` decides which areas a change can affect, and each job in ci runs only for its own; ci's `checks` runs on every run that plans. [plan-areas.txt](scripts/plan-areas.txt) maps paths to areas: the first line that matches a path decides it, and a path no line names plans everything. What a run compares with:
 
-- **A branch outside ci, planned locally:** the merge-base with `origin/main`. Its `every_runner` output is false, so the backend's jobs run on Linux alone; every ci event sets it true.
+- **A branch outside ci, planned locally:** the merge-base with `origin/main`, or with the `origin/release/*` branch it came from, the one whose merge-base fewer of its commits follow, so a branch into a release counts only its own change; `origin/main` wins a tie. Its `every_runner` output is false, so the backend's jobs run on Linux alone; every ci event sets it true.
 - **A release branch's push:** the merge-base with `origin/main` too, on every runner, so each run tests the whole release; a path no line names still plans everything. Tags, the weekly schedule and dispatches plan everything, so a dependency the table misses shows within a week and before any release.
 - **A tag, a fork's or Dependabot's pull request, the schedule and a dispatch:** everything. A release counts its tag's run only when it skipped none but the jobs a tag's run skips by design ([require-green-gates.sh](scripts/require-green-gates.sh) names them).
 

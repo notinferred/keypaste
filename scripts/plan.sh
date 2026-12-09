@@ -4,10 +4,12 @@
 # Usage:
 #   plan.sh [--base <rev>] [--paths <file>]
 #   plan.sh --areas <file>
+#   plan.sh --branch-base
 #   plan.sh --selftest
 #
 # --areas prints each path the file lists, a tab, and the areas of the first rule that matches it, empty when none does,
-# so a test reads the table through this one reader.
+# so a test reads the table through this one reader. --branch-base prints the commit a branch compares with, a tab, and
+# the branch it came from, so verify.sh prepush compares as a branch's plan does.
 #
 # Prints one key=true|false line per area to stdout and appends them to $GITHUB_OUTPUT when it is set; the reasons go to
 # stderr. scripts/plan-areas.txt maps paths to areas, and a path it does not map plans everything. docs_only is true when
@@ -17,7 +19,8 @@
 # runs on every runner.
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
-#   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered;
+#   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered, or
+#     with the origin/release/* branch it came from, so a branch into a release does not count that release as its own;
 #   - a release branch's push: the merge-base with origin/main too, but on every runner, so each run warns about the
 #     whole release;
 #   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none,
@@ -33,7 +36,7 @@ readonly OUTPUTS='docs_only backend desktop extension packaging workflows script
 readonly TABLE_AREAS='docs backend desktop extension packaging workflows scripts tools full setup'
 
 die() { echo "plan: $*" >&2; exit 1; }
-bad_usage() { echo "plan: $1" >&2; sed -n '4,8p' "$SELF" | sed 's/^# //' >&2; exit 2; }
+bad_usage() { echo "plan: $1" >&2; sed -n '4,9p' "$SELF" | sed 's/^# //' >&2; exit 2; }
 
 patterns=()
 pattern_areas=()
@@ -118,6 +121,21 @@ plan_everything() {
   exit 0
 }
 
+# Sets branch_base to the merge-base of HEAD with origin/main, or with the origin/release/* branch whose merge-base fewer
+# commits of HEAD follow, and branch_from to that branch; origin/main wins a tie, so a branch off main compares as before.
+branch_base='' branch_from=''
+find_branch_base() {
+  local ref base distance nearest
+  branch_base="$(git merge-base origin/main HEAD 2>/dev/null)" || return 1
+  branch_from=origin/main
+  nearest="$(git rev-list --count "$branch_base..HEAD")"
+  for ref in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/release/*'); do
+    base="$(git merge-base "$ref" HEAD 2>/dev/null)" || continue
+    distance="$(git rev-list --count "$base..HEAD")"
+    if [ "$distance" -lt "$nearest" ]; then branch_base="$base" branch_from="$ref" nearest="$distance"; fi
+  done
+}
+
 # Whether release-targets.json differs from $1's only in its published list, which only the release scripts read: the
 # checks job, which runs on every push, and the install workflows, which are dispatched (no backend test reads it).
 only_published_changed() {
@@ -151,7 +169,7 @@ run_plan() {
     case "${GITHUB_EVENT_NAME:-push}:${GITHUB_REF:-}" in
       push:refs/tags/*) plan_everything "a tag's run is its release's evidence" ;;
       push:refs/heads/release/*) mode=release why="the merge-base with origin/main, so each push tests the whole release" ;;
-      push:*) mode=branch why="the merge-base with origin/main" ;;
+      push:*) mode=branch ;;
       *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
   fi
@@ -163,8 +181,11 @@ run_plan() {
   else
     if [ -n "$base" ]; then
       compare="$(git rev-parse --verify --quiet "$base^{commit}")" || bad_usage "--base $base names no commit here"
-    else
+    elif [ "$mode" = release ]; then
       compare="$(git merge-base origin/main HEAD 2>/dev/null)" || plan_everything "this clone has no merge-base with origin/main"
+    else
+      find_branch_base || plan_everything "this clone has no merge-base with origin/main"
+      compare="$branch_base" why="the merge-base with $branch_from"
     fi
     echo "plan: comparing with $compare, $why" >&2
     paths_file="$(mktemp)"
@@ -343,6 +364,31 @@ selftest() {
   g mv src/Keypaste.Core/Vault.cs docs/FEATURES.md
   g commit -qm move
   check 'a file moved out of Core still plans Core' 'backend desktop extension' in_repo refs/heads/task/example --base HEAD~1
+  # A branch off a release branch compares with that release, and one off main still with main, though a release is ahead.
+  g checkout -q -b release/9.9.9
+  echo release > "$repo/src/Keypaste.Core/Release.cs"
+  g add -A && g commit -qm release
+  g update-ref refs/remotes/origin/release/9.9.9 HEAD
+  g checkout -q -b task/off-release
+  echo more >> "$repo/README.md"
+  g commit -qam 'off the release'
+  check 'a branch off a release branch counts only its own change' docs_only in_repo refs/heads/task/off-release
+  base_case() {
+    cases=$((cases + 1))
+    if [ "$(cd "$repo" && bash "$SELF" --branch-base)" = "$(printf '%s\t%s' "$(g rev-parse "$2")" "$3")" ]; then
+      echo "ok: $1"
+    else
+      failures=$((failures + 1))
+      echo "FAIL: $1: --branch-base printed $(cd "$repo" && bash "$SELF" --branch-base 2>&1)"
+    fi
+  }
+  base_case 'a branch off a release branch compares with that release' origin/release/9.9.9 origin/release/9.9.9
+  g checkout -q -b task/off-main origin/main
+  echo main-change >> "$repo/README.md"
+  g commit -qam 'off main'
+  base_case 'a branch off main compares with main, though a release is ahead' origin/main origin/main
+  g update-ref refs/remotes/origin/release/9.9.9 origin/main
+  base_case 'a release branch level with main leaves main the base' origin/main origin/main
   g update-ref -d refs/remotes/origin/main
   check 'a branch with no origin/main plans everything, on Linux alone' full in_repo refs/heads/task/example
 
@@ -354,6 +400,10 @@ if [ "${1:-}" = --selftest ]; then
   [ "$#" = 1 ] || bad_usage '--selftest takes no other argument'
   load_table
   selftest
+elif [ "${1:-}" = --branch-base ]; then
+  [ "$#" = 1 ] || bad_usage '--branch-base takes no other argument'
+  find_branch_base || die 'no merge-base with origin/main; run git fetch origin'
+  printf '%s\t%s\n' "$branch_base" "$branch_from"
 elif [ "${1:-}" = --areas ]; then
   [ "$#" = 2 ] || bad_usage '--areas takes one paths file'
   load_table
