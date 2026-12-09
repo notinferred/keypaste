@@ -26,10 +26,11 @@ keypaste.com's product labels map onto these states:
 
 ## Published releases
 
-The public release is 1.0.0, the desktop app and the CLI and MCP bridge, at `https://dl.keypaste.com/v1.0.0/`, published on 2026-12-01. Later source changes are under 1.0.1 in CHANGELOG, which is not yet published.
+The public release is 1.0.1, the desktop app and the CLI and MCP bridge, at `https://dl.keypaste.com/v1.0.1/`, published on 2026-12-08. Later source changes are Unreleased in CHANGELOG.
 
 | Release | Implemented | Packaged | Published | Installation-verified |
 |---|---|---|---|---|
+| `v1.0.1` desktop app and CLI | Tag `v1.0.1` at `76774a67` | As 1.0.0; release run 47959692542 on the tag's ci run 47959692470, notarization runs 47965600733 and 47966288064 | 2026-12-08; advertised after `install.yml` run 47975051814 passed, and the update feed names it (run 47980599111) | On runner images, not on the OS floors: `install.yml` ran the published install blocks on `ubuntu-24.04`, `ubuntu-22.04-arm`, `macos-15` and `windows-2025`. The manual desktop checklist is still to be run on each platform |
 | `v1.0.0` desktop app and CLI | Tag `v1.0.0` at `c48b40bc` | The macOS DMG (Developer ID, notarized and stapled), the Windows MSI (Authenticode), the Linux AppImage, four CLI archives, checksums, a release manifest and Sigstore attestations; release run 46570242176, app run 46570241888, notarization runs 46573830267 and 46574022500 | 2026-12-01; advertised after `install.yml` run 46575865876 passed, and the update feed names it | On runner images, not on the OS floors: `install.yml` ran the published install blocks on `ubuntu-24.04`, `ubuntu-22.04-arm`, `macos-15` and `windows-2025`, each creating a vault and injecting a value into a child. The manual desktop checklist is still to be run on each platform |
 | `v0.3.0` CLI and MCP bridge | Tag `v0.3.0` | Four archives with checksums, a release manifest and a Sigstore attestation bundle | 2026-09-16; every asset fetched anonymously from the origin and its attestation checked | On runner images, not on the OS floors: `install.yml` ran the published install blocks on `ubuntu-24.04` (x64), `ubuntu-22.04-arm` (arm64), `macos-15` and `windows-2025` on 2026-09-16 and 2026-10-05 (F.50), each creating a vault and injecting a value into a child |
 | `v0.2.0` | Tag | Four archives with checksums | 2026-09-10; superseded, with the defects SECURITY names | On runner images on all four targets (R.0c) |
@@ -88,7 +89,7 @@ Each target's OS floor in the definition carries one of these `floor_evidence` v
 8. Add the version to `published[]` in the definition by hand, unadvertised. A green run never promotes itself.
 9. Dispatch `install.yml` with that `version` to exercise the published download before any page points at it.
 10. Once it passes, mark the version advertised and update [install.md](install.md) and the other download pages. Until then, the last verified release stays advertised. For a release with the desktop app, once that commit is on `main`, dispatch `update-feed.yml` with the version and an optional one-line note, so installed copies offer it.
-11. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result.
+11. Record the result under [Published releases](#published-releases), keeping a successful run for every claimed result. In the same change, the version's record moves together: its row and the paragraph above it, [FEATURES](FEATURES.md)' line for the version, and each Unreleased mark in [SECURITY](../SECURITY.md#guarantees-and-limits), [THREATS](../THREATS.md) and FEATURES that the version carries, which becomes its number. keypaste.com's Help and Developers pages then sync to the tag's commit, so the site never describes a version other than the one it offers.
 
 A release that includes the desktop app also needs the [manual desktop checklist](desktop-checklist.md), run on the packages being released, before step 10.
 

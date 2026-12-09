@@ -4,7 +4,8 @@ What keypaste can do, on which surface, and in which version, reviewed against s
 
 - **`v0.3.0`**: Published, and installation-verified on runner images for all four targets ([RELEASE](RELEASE.md#published-releases)).
 - **1.0.0**: Published on 2026-12-01, and installation-verified on runner images for the CLI and MCP bridge's four targets; the desktop app ships as a signed MSI, a signed and notarized DMG, and an unsigned AppImage published with its build attestation ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.1**: Implemented in the source on `main` after 1.0.0, unreleased; the next release.
+- **1.0.1**: Published on 2026-12-08, and installation-verified on runner images for the CLI and MCP bridge's four targets, packaged as 1.0.0 is ([RELEASE](RELEASE.md#published-releases)).
+- **Unreleased**: Implemented in the source on `main` after 1.0.1; the next release.
 
 [SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
 
