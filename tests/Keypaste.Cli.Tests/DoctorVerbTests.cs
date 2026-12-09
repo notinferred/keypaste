@@ -279,7 +279,7 @@ public sealed class DoctorVerbTests : IDisposable
         Healthy();
         var pipe = LockedAppEndpoint.NameFor(VaultIdentity.Of(Home, _harness.VaultPath));
         var asked = 0;
-        using var locked = LockedAppEndpoint.Listen(pipe, () => Interlocked.Increment(ref asked), _ => { });
+        using var locked = LockedAppEndpoint.Listen(pipe, VaultIdentity.Of(Home, _harness.VaultPath), new WaitingToUnlock(TimeProvider.System), _ => Interlocked.Increment(ref asked), _ => { });
         _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
 
         var (exit, found) = Doctor();

@@ -133,7 +133,7 @@ public sealed partial class SessionLifecycleTests
     }
 
     [Fact]
-    public void Agents_asking_the_locked_app_are_told_it_is_locked_on_their_vault_and_one_notice_names_it_with_no_window()
+    public void Agents_asking_the_locked_app_wait_on_its_unlock_screen_which_comes_forward_once_with_the_field_asleep_T7()
     {
         const string before = "the keypaste app does not have this vault open";
         const string locked = "keypaste app is open on this computer";
@@ -153,22 +153,20 @@ public sealed partial class SessionLifecycleTests
         using var app = Launch(workspace);
         app.WaitForOutput("^window hidden");
         AssertRefusedSaying(workspace, other, before);
-        AssertRefusedSaying(workspace, chosen, locked);
-        app.WaitForOutput(@"^locked-notice shown head=chosen is locked");
-        AssertRefusedSaying(workspace, workspace.Vault, locked);
-        AssertRefusedSaying(workspace, chosen, locked);
-        Assert.DoesNotContain(app.Output, line => line == "window shown");
+        Assert.DoesNotContain(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
 
-        app.Send("notice open");
-        app.WaitForOutput("^locked-notice closed");
+        AssertRefusedSaying(workspace, chosen, locked);
+        app.WaitForOutput("^waiting row requester=");
         app.WaitForOutput("^window shown");
         Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
         AssertRefusedSaying(workspace, chosen, locked);
-        AssertRefusedSaying(workspace, workspace.Vault, before);
+
+        app.Send("press unlock");
+        app.WaitForOutput("^unlock asleep password-focused=False");
         app.CloseInput();
         app.WaitForOutput("^shut down");
 
-        Assert.Single(app.Output, line => line.StartsWith("locked-notice shown", StringComparison.Ordinal));
+        Assert.Single(app.Output, line => line == "window shown");
         AssertRefusedSaying(workspace, chosen, before);
     }
 

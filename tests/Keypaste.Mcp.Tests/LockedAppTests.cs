@@ -1,4 +1,3 @@
-using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core.Audit;
@@ -12,15 +11,14 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>
-/// A bridge about to refuse its agent because nothing holds the vault tells the app open and locked on that
-/// vault, and the agent is told to unlock it there; the call is refused and recorded as it was before.
+/// A bridge about to refuse its agent because nothing holds the vault puts a row on the unlock screen of the app open and locked on
+/// that vault, and the agent is told to unlock it there; the call is refused and recorded as it was before.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class LockedAppTests
 {
     private const string _nobody = "the keypaste app does not have the vault unlocked";
 
-    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -67,55 +65,26 @@ public sealed class LockedAppTests
         return results;
     }
 
-    /// <summary>How many knocks besides two of the test's own the app on <paramref name="endpoint"/> has heard, taking each from <paramref name="heard"/> so none is counted twice.</summary>
-    /// <remarks>
-    /// The app hears a knock before it hangs up on it, so the test's own are always counted. The app answers knocks in the
-    /// order its pipe instances were made, and a knock made after one of the test's has been answered waits on a later
-    /// instance than any knock before it, so every earlier knock is counted.
-    /// </remarks>
-    private static async Task<int> KnocksHeardAsync(string endpoint, SemaphoreSlim heard)
+    /// <summary>How many rows the app on <paramref name="endpoint"/> held before one of the test's own, which it holds after every request that reached it first.</summary>
+    private static async Task<int> RowsBeforeOursAsync(string endpoint, WaitingToUnlock waiting)
     {
-        await KnockAsync(endpoint);
-        await KnockAsync(endpoint);
-        var knocks = 0;
-
-        while (await heard.WaitAsync(0, Token))
-        {
-            knocks++;
-        }
-
-        // Without the two knocks the test made itself.
-        return knocks - 2;
+        var (token, refusal) = await LockedAppEndpoint.WaitAsync(endpoint, UnlockWaitKind.Agent, "the test", "a marker", Token);
+        Assert.True(token is not null, $"the test's own row was not held: {refusal}");
+        var rows = waiting.Waiting;
+        waiting.Refuse(token);
+        return rows.TakeWhile(row => row.Token != token).Count();
     }
 
-    /// <summary>Knocks on <paramref name="endpoint"/> and waits for the app to hang up.</summary>
-    private static async Task KnockAsync(string endpoint)
-    {
-        await using (var pipe = new NamedPipeClientStream(".", endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
-        {
-            await pipe.ConnectAsync(_wait, Token);
-            var discarded = new byte[1];
-
-            try
-            {
-                while (await pipe.ReadAsync(discarded, Token) > 0)
-                {
-                }
-            }
-            catch (IOException)
-            {
-                // A broken pipe is the app hanging up too.
-            }
-        }
-    }
+    private static LockedAppEndpoint Listen(string name, McpHarness harness, WaitingToUnlock waiting) =>
+        LockedAppEndpoint.Listen(name, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, _ => { }, _ => { });
 
     [Fact]
     public async Task WithTheAppLockedOnThisVault_EachRefusalSaysToUnlockItThere_AndIsRecordedAsBefore()
     {
         await using var harness = WithNobodyHoldingTheVault();
         var client = await harness.StartAsync("--allow-run");
-        using var heard = new SemaphoreSlim(0);
-        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, () => heard.Release(), _ => { });
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(harness.LockedAppName!, harness, waiting);
 
         var results = await AskEveryWayAsync(client, harness);
 
@@ -132,12 +101,7 @@ public sealed class LockedAppTests
             lines.Select(line => (Text(line, "tool"), Text(line, "decision"), Text(line, "method"))));
         Assert.Equal((_nobody, _nobody, ToolText.NoApproverForListing), (Text(lines[0], "reason"), Text(lines[1], "reason"), Text(lines[2], "reason")));
 
-        for (var told = 0; told < results.Count; told++)
-        {
-            Assert.True(await heard.WaitAsync(_wait, Token), $"the app heard {told} of {results.Count} refusals");
-        }
-
-        Assert.Equal(0, heard.CurrentCount);
+        Assert.Equal(results.Count, await RowsBeforeOursAsync(harness.LockedAppName!, waiting));
     }
 
     [Fact]
@@ -147,8 +111,8 @@ public sealed class LockedAppTests
         approver.Start();
         await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
         var client = await harness.StartAsync("--allow-run");
-        using var heard = new SemaphoreSlim(0);
-        using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, () => heard.Release(), _ => { });
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(harness.LockedAppName!, harness, waiting);
 
         var results = await AskEveryWayAsync(client, harness);
 
@@ -156,7 +120,7 @@ public sealed class LockedAppTests
         Assert.Equal(1, approver.Runs);
         Assert.DoesNotContain(results, result => TextOf(result).Contains("keypaste app is open", StringComparison.Ordinal));
 
-        Assert.True(await KnocksHeardAsync(harness.LockedAppName!, heard) == 0, "an owner's answer told the locked app");
+        Assert.Equal(0, await RowsBeforeOursAsync(harness.LockedAppName!, waiting));
     }
 
     [Fact]
@@ -167,14 +131,14 @@ public sealed class LockedAppTests
         var another = LockedAppEndpoint.NameFor(VaultIdentity.Of(
             Path.GetDirectoryName(harness.AuditPath)!,
             Path.Combine(Path.GetDirectoryName(harness.VaultPath)!, "other.kdbx")));
-        using var heard = new SemaphoreSlim(0);
-        using var app = LockedAppEndpoint.Listen(another, () => heard.Release(), _ => { });
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = Listen(another, harness, waiting);
 
         var results = await AskEveryWayAsync(client, harness);
 
         Assert.NotEqual(harness.LockedAppName, another);
         Assert.Equal([ToolText.NoApprover, ToolText.NoApprover, ToolText.NoApproverForListing], results.Select(TextOf));
 
-        Assert.True(await KnocksHeardAsync(another, heard) == 0, "a bridge told the app locked on another vault");
+        Assert.Equal(0, await RowsBeforeOursAsync(another, waiting));
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Keypaste.App.Resources;
 using Keypaste.App.Session;
 using Keypaste.Core;
@@ -176,7 +177,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal partial bool Resumable { get; private set; }
 
     /// <summary>Whether the screen offers its quick unlock, beside the master password, which always stays.</summary>
-    internal bool OffersQuickUnlock => Resumable && IsOpening && !IsRestoreOnly && _selectedPath is not null;
+    internal bool OffersQuickUnlock => Resumable && IsOpening && !IsRestoreOnly && _selectedPath is not null && !IsAsleep;
 
     /// <summary>Whether Unlock is the form's filled action, which it is unless a YubiKey waits for a touch.</summary>
     internal bool UnlockIsPrimary => !IsWaitingForTouch;
@@ -321,7 +322,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UnlockCommand))]
     internal partial bool IsRestoreOnly { get; private set; }
 
-    internal bool CanTypePassword => _selectedPath is not null && !IsRestoreOnly;
+    internal bool CanTypePassword => _selectedPath is not null && !IsRestoreOnly && !IsAsleep;
 
     /// <summary>
     /// What the shell says once on opening: what a restore did, that the vault's keyfile is one
@@ -462,6 +463,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(HasLooseError));
                 OnPropertyChanged(nameof(SelectedHue));
                 OnPropertyChanged(nameof(SelectedPlace));
+                ListWaiting();
                 ResumeCommand.NotifyCanExecuteChanged();
                 UnlockCommand.NotifyCanExecuteChanged();
                 Message = string.Empty;
@@ -541,41 +543,87 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>What a paired browser's held request asks the unlock to finish, such as <c>Chrome asks keypaste to fill your login on github.com…</c>, or null.</summary>
+    /// <summary>The requests waiting for the selected vault's unlock, oldest first, as Waiting to unlock lists them (GL-130).</summary>
+    internal ObservableCollection<WaitingRow> Waiting { get; } = [];
+
+    /// <summary>Whether any request waits for the selected vault's unlock.</summary>
+    internal bool HasWaiting => Waiting.Count > 0;
+
+    private IReadOnlyList<UnlockWait> _waitingEverywhere = [];
+    private DateTimeOffset _waitingAt;
+
+    /// <summary>Lists the requests among <paramref name="waiting"/> that wait for the selected vault, each with its time left at <paramref name="now"/>.</summary>
+    /// <param name="waiting">Every request waiting, for any vault.</param>
+    /// <param name="now">What time it is.</param>
+    internal void ShowWaiting(IReadOnlyList<UnlockWait> waiting, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(waiting);
+
+        _waitingEverywhere = waiting;
+        _waitingAt = now;
+        ListWaiting();
+    }
+
+    private void ListWaiting()
+    {
+        var mine = _selectedPath is { } selected ? _waitingEverywhere.Where(request => PathIdentity.SameFile(request.Vault, selected)).ToList() : [];
+
+        foreach (var gone in Waiting.Where(row => !mine.Any(request => request.Token == row.Token)).ToList())
+        {
+            Waiting.Remove(gone);
+        }
+
+        foreach (var request in mine.Where(request => !Waiting.Any(row => row.Token == request.Token)))
+        {
+            Waiting.Add(new WaitingRow(request));
+        }
+
+        foreach (var row in Waiting)
+        {
+            row.Tick(_waitingAt);
+        }
+
+        OnPropertyChanged(nameof(HasWaiting));
+    }
+
+    /// <summary>
+    /// Whether the password field, Windows Hello and Touch ID sleep, as they do once an agent's or a terminal's request brought this screen
+    /// forward: nothing can be typed or asked, and nothing takes the keyboard, until the person presses Unlock (THREATS.md T-7).
+    /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBrowserAsk))]
-    internal partial string? BrowserAsk { get; private set; }
+    [NotifyPropertyChangedFor(nameof(CanTypePassword), nameof(OffersQuickUnlock), nameof(LeadsWithQuickUnlock), nameof(ReturnAsksQuickUnlock), nameof(UnlocksOnReturn))]
+    [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UnlockCommand))]
+    internal partial bool IsAsleep { get; private set; }
 
-    internal bool HasBrowserAsk => BrowserAsk is not null;
+    /// <summary>Whether this form was disposed, as a vault's form in the list's room is once the vault opens or the person leaves it.</summary>
+    internal bool IsDisposed => _disposed;
 
-    /// <summary>Lets the browser's held request go, unlocking nothing (THREATS.md T-69).</summary>
-    internal RelayCommand NotNowCommand => _notNowCommand ??= new RelayCommand(DeclineBrowserAsk, () => HasBrowserAsk);
+    /// <summary>Raised once the person cancels the Windows Hello or Touch ID asked here, which is their no to a browser's request waiting for it.</summary>
+    internal event EventHandler? QuickUnlockCancelled;
 
-    private RelayCommand? _notNowCommand;
-    private Action? _browserDeclined;
+    /// <summary>Raised once the person's press of Unlock wakes the screen, so the window comes in front and asks the quick unlock at once.</summary>
+    internal event EventHandler? Woken;
 
-    /// <summary>Shows what a browser's held request would finish, with Not now, which calls <paramref name="declined"/>, as do a cancelled Windows Hello or Touch ID.</summary>
-    internal void ShowBrowserAsk(string said, Action declined)
+    /// <summary>The asleep screen's Unlock: the person's press, which wakes the field and the quick unlock.</summary>
+    internal RelayCommand WakeCommand => _wakeCommand ??= new RelayCommand(() =>
     {
-        _browserDeclined = declined;
-        BrowserAsk = said;
-        NotNowCommand.NotifyCanExecuteChanged();
+        Wake();
+        Woken?.Invoke(this, EventArgs.Empty);
+    });
+
+    private RelayCommand? _wakeCommand;
+
+    /// <summary>Puts the field and the quick unlock to sleep, unless the person has begun typing or something is under way here.</summary>
+    internal void Sleep()
+    {
+        if (IsFree && _master.Length == 0 && KeyfilePath is null && HardwareKeySlot is null)
+        {
+            IsAsleep = true;
+        }
     }
 
-    /// <summary>Takes the browser's request's line down, its request let go or finished.</summary>
-    internal void ClearBrowserAsk()
-    {
-        _browserDeclined = null;
-        BrowserAsk = null;
-        NotNowCommand.NotifyCanExecuteChanged();
-    }
-
-    private void DeclineBrowserAsk()
-    {
-        var declined = _browserDeclined;
-        ClearBrowserAsk();
-        declined?.Invoke();
-    }
+    /// <summary>Wakes the field and the quick unlock: the person's press, or a browser's row, which their own click made (THREATS.md T-69).</summary>
+    internal void Wake() => IsAsleep = false;
 
     /// <summary>Says that a <c>keypaste:</c> link waits for the unlock, which acts on it once a vault opens.</summary>
     internal void SayLinkWaits(Core.Ownership.HandedLinkKind kind) =>
@@ -892,6 +940,17 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Selects the vault a request waits for, only where nothing is typed or under way here, saying nothing either way.</summary>
+    internal void OfferWaiting(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        if (!_disposed && HandedWait() is null && HandedFile.IsLocal(path))
+        {
+            Offer(path);
+        }
+    }
+
     private string? HandedWait() =>
         !IsOpening ? "this form is open"
         : !IsFree ? "a vault is opening"
@@ -1039,7 +1098,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Asks Windows Hello or Touch ID at once where the screen leads with it, for an act of the person's own that brought the window forward.
-    /// An agent's request or a notice arriving never calls this (THREATS T-7), and the answer is still the person's fingerprint, face or PIN (T-44).
+    /// An agent's or a terminal's request never calls this, and it asks nothing while the screen sleeps (THREATS T-7); the answer is still the person's fingerprint, face or PIN (T-44).
     /// </summary>
     internal void AskQuickUnlockAtOnce()
     {
@@ -1086,10 +1145,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
             {
                 UsesPassword = true;
             }
-            else if (HasBrowserAsk)
+            else
             {
-                // Cancelling the Windows Hello or Touch ID a browser's request asked is the person's no to that request.
-                DeclineBrowserAsk();
+                QuickUnlockCancelled?.Invoke(this, EventArgs.Empty);
             }
 
             if (ExplainResume(outcome) is { } refusal)

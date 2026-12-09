@@ -38,13 +38,24 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="Grid.unlock-row > Button#Unlock">
+    <Style Selector="Grid.unlock-row > Button#Unlock, Grid.unlock-row > Button#Wake">
       <Setter Property="Grid.ColumnSpan" Value="2" />
     </Style>
-    <!-- A browser's request puts Not now beside Unlock, the two halves of the row. -->
-    <Style Selector="Grid.unlock-row.asking > Button#Unlock">
-      <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Grid.ColumnSpan" Value="1" />
+    <!-- Waiting to unlock: one quiet card of rows above the form, each the requester, what it asked, and its time draining. -->
+    <Style Selector="Border.waiting-list">
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="0,0,0,20" />
+    </Style>
+    <Style Selector="ProgressBar.waiting-time">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="MinHeight" Value="2" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="Margin" Value="0,4,0,0" />
     </Style>
 
     <!-- A wrong password draws the field's edge in the danger colour until the next keystroke; the message under it says so in words. -->
@@ -127,6 +138,27 @@
 
     <!-- Opening the selected vault: its tile in its hue, its title and where its file is, then the password, Unlock, and the other ways in. -->
     <StackPanel IsVisible="{Binding IsOpening}">
+      <!-- The requests waiting for this vault's unlock (GL-130), as each named itself; a row asks nothing (THREATS.md T-7). -->
+      <Border Name="WaitingList" Classes="waiting-list" IsVisible="{Binding HasWaiting}">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WaitingToUnlock}" AutomationProperties.HeadingLevel="2" />
+          <ItemsControl Name="WaitingRows" ItemsSource="{Binding Waiting}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WaitingRow">
+                <StackPanel Margin="0,2" AutomationProperties.Name="{Binding Spoken}">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="size-13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                      <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{DynamicResource KpTextSecondary}" /><Run Text="{Binding Asked}" Foreground="{DynamicResource KpTextSecondary}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding TimeLeft}" />
+                  </Grid>
+                  <ProgressBar Classes="waiting-time" Value="{Binding Left}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
       <ctl:Monogram Name="VaultTile" Id="{Binding SelectedHue}" Mark="{x:Static ctl:ItemMark.Vault}" Size="64" CornerRadius="14" HorizontalAlignment="Center" />
       <TextBlock Name="UnlockHeading" Classes="h1 form-heading" Margin="0,16,0,0" Text="{Binding Heading}" />
       <TextBlock Name="UnlockFile" Classes="caption form-file" Margin="0,2,0,0" Text="{Binding SelectedPlace}" ToolTip.Tip="{Binding SelectedLocation}" />
@@ -159,10 +191,16 @@
       <Button Name="RestoreBackup" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding OffersRestoreLink}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
 
       <!-- A YubiKey's touch is asked in Unlock's own place, so the form never grows a second prompt. -->
-      <Grid Classes="unlock-row" Classes.asking="{Binding HasBrowserAsk}" ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,12,0,0">
-        <!-- A paired browser's request this unlock would finish (THREATS.md T-69): Not now lets it go. -->
-        <Button Name="BrowserNotNow" IsVisible="{Binding HasBrowserAsk}" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" />
+      <Grid Classes="unlock-row" ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,12,0,0">
+        <!-- Asleep, Unlock is the person's press that wakes the field and asks Touch ID or Windows Hello at once with keypaste in front (THREATS.md T-7). -->
+        <Button Name="Wake"
+                Classes="primary"
+                IsVisible="{Binding IsAsleep}"
+                Command="{Binding WakeCommand}"
+                Content="{x:Static res:Strings.Unlock}"
+                AutomationProperties.Name="{x:Static res:Strings.Unlock}" />
         <Button Name="Unlock"
+                IsVisible="{Binding !IsAsleep}"
                 Classes.primary="{Binding UnlockIsPrimary}"
                 Classes.busy="{Binding Busy}"
                 IsDefault="{Binding UnlocksOnReturn}"

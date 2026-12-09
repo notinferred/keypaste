@@ -6,7 +6,7 @@ namespace Keypaste.Core.Ownership;
 /// <summary>Who waits for a locked vault, as its requester names itself.</summary>
 public enum UnlockWaitKind
 {
-    /// <summary>An agent, through its bridge.</summary>
+    /// <summary>An agent, through its bridge, or a browser whose pairing nothing proved, which wakes nothing either.</summary>
     Agent = 0,
 
     /// <summary>A terminal: <c>keypaste run</c> or the shell hook.</summary>

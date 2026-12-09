@@ -8,7 +8,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// An unlock a browser asked for (THREATS.md T-69): held only for a pairing this computer lists, one at a time, bound to its
-/// site and action, gone when refused, locked or expired, a refusal holding the next back, and reached over the locked app's pipe.
+/// site and action, waiting in the one list beside agents' for 45 seconds (S-0008a), gone when refused, locked or expired, a refusal holding
+/// the next back, and reached over the locked app's pipe.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class BrowserUnlocksTests : IDisposable
@@ -33,13 +34,17 @@ public sealed class BrowserUnlocksTests : IDisposable
     [Fact]
     public void A_request_is_held_for_a_pairing_this_computer_lists_naming_the_browser_the_site_and_what_it_finishes()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
 
-        var held = unlocks.TryHold(Ask(), out var refusal);
+        var held = unlocks.TryHold(Ask(), Vault, out var refusal);
 
         Assert.NotNull(held);
         Assert.Empty(refusal);
-        Assert.Equal("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", held.Said);
+        Assert.Equal(("fill github.com", "fill your login", "laptop"), (held.Asked, held.Purpose, held.Pairing));
+        var row = Assert.Single(unlocks.Waiting.Waiting);
+        Assert.Equal((held.Token, UnlockWaitKind.Browser, "laptop", "fill github.com", Vault.Path), (row.Token, row.Kind, row.Requester, row.Asked, row.Vault));
+        Assert.True(row.WakesTheUnlock);
+        Assert.Equal(TimeSpan.FromSeconds(45), held.Expires - _clock.GetUtcNow());
         Assert.Equal(BrowserUnlockState.Waiting, unlocks.StateOf(held.Token));
         Assert.DoesNotContain(_key, Ask().ToString(), StringComparison.Ordinal);
     }
@@ -51,22 +56,22 @@ public sealed class BrowserUnlocksTests : IDisposable
     [InlineData("chrome-extension://kabnajpeogcbndlfgibmhiichfkgpdla/", "laptop", "https://github.com/", "delete-entry")]
     public void Nothing_else_is_held(string browser, string pairing, string url, string action)
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
 
-        Assert.Null(unlocks.TryHold(new BrowserUnlockAsk(browser, pairing, _key, url, action), out var refusal));
+        Assert.Null(unlocks.TryHold(new BrowserUnlockAsk(browser, pairing, _key, url, action), Vault, out var refusal));
         Assert.NotEmpty(refusal);
-        Assert.Null(unlocks.TryHold(Ask() with { IdentificationKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }, out _));
+        Assert.Null(unlocks.TryHold(Ask() with { IdentificationKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }, Vault, out _));
     }
 
     [Fact]
     public void One_is_held_at_a_time_until_it_expires()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
-        var first = unlocks.TryHold(Ask(), out _)!;
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
+        var first = unlocks.TryHold(Ask(), Vault, out _)!;
 
-        var second = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, out var refusal);
-        _clock.Advance(BrowserUnlocks.Expiry + BrowserUnlocks.FirstHoldBack);
-        var afterExpiry = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, out _);
+        var second = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, Vault, out var refusal);
+        _clock.Advance(WaitingToUnlock.Expiry + BrowserUnlocks.FirstHoldBack);
+        var afterExpiry = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, Vault, out _);
 
         Assert.Null(second);
         Assert.Contains("already unlocking", refusal, StringComparison.Ordinal);
@@ -77,22 +82,22 @@ public sealed class BrowserUnlocksTests : IDisposable
     [Fact]
     public void An_unlock_finishes_only_the_held_request_and_a_refusal_holds_the_next_back_while_a_lock_does_not()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
-        var held = unlocks.TryHold(Ask(), out _)!;
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
+        var held = unlocks.TryHold(Ask(), Vault, out _)!;
 
-        unlocks.Unlocked();
+        unlocks.Waiting.Unlocked(Vault.Path);
 
         Assert.Equal(BrowserUnlockState.Unlocked, unlocks.StateOf(held.Token));
         Assert.Equal(BrowserUnlockState.Gone, unlocks.StateOf(new string('0', 32)));
         Assert.Null(unlocks.Held);
 
-        var refused = unlocks.TryHold(Ask(), out _)!;
+        var refused = unlocks.TryHold(Ask(), Vault, out _)!;
         unlocks.Refused();
-        var heldBack = unlocks.TryHold(Ask(), out var why);
+        var heldBack = unlocks.TryHold(Ask(), Vault, out var why);
         _clock.Advance(BrowserUnlocks.FirstHoldBack);
-        var locked = unlocks.TryHold(Ask(), out _)!;
-        unlocks.Locked();
-        var afterLock = unlocks.TryHold(Ask(), out _);
+        var locked = unlocks.TryHold(Ask(), Vault, out _)!;
+        unlocks.Waiting.Lock();
+        var afterLock = unlocks.TryHold(Ask(), Vault, out _);
 
         Assert.Equal(BrowserUnlockState.Gone, unlocks.StateOf(refused.Token));
         Assert.Null(heldBack);
@@ -104,18 +109,18 @@ public sealed class BrowserUnlocksTests : IDisposable
     [Fact]
     public void An_unlock_left_to_expire_counts_as_a_refusal_and_each_refusal_holds_the_next_back_twice_as_long_up_to_an_hour()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
-        var expired = unlocks.TryHold(Ask(), out _)!;
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
+        var expired = unlocks.TryHold(Ask(), Vault, out _)!;
 
-        _clock.Advance(BrowserUnlocks.Expiry);
-        var heldBack = unlocks.TryHold(Ask(), out var why);
+        _clock.Advance(WaitingToUnlock.Expiry);
+        var heldBack = unlocks.TryHold(Ask(), Vault, out var why);
         _clock.Advance(BrowserUnlocks.FirstHoldBack);
-        unlocks.TryHold(Ask(), out _);
+        unlocks.TryHold(Ask(), Vault, out _);
         unlocks.Refused();
         _clock.Advance(BrowserUnlocks.FirstHoldBack);
-        var stillHeldBack = unlocks.TryHold(Ask(), out _);
+        var stillHeldBack = unlocks.TryHold(Ask(), Vault, out _);
         _clock.Advance(BrowserUnlocks.FirstHoldBack);
-        var afterTwo = unlocks.TryHold(Ask(), out _);
+        var afterTwo = unlocks.TryHold(Ask(), Vault, out _);
 
         Assert.Equal(BrowserUnlockState.Gone, unlocks.StateOf(expired.Token));
         Assert.Null(heldBack);
@@ -127,28 +132,28 @@ public sealed class BrowserUnlocksTests : IDisposable
         {
             unlocks.Refused();
             _clock.Advance(BrowserUnlocks.LongestHoldBack);
-            Assert.NotNull(unlocks.TryHold(Ask(), out _));
+            Assert.NotNull(unlocks.TryHold(Ask(), Vault, out _));
         }
 
         unlocks.Refused();
         _clock.Advance(BrowserUnlocks.LongestHoldBack - TimeSpan.FromSeconds(1));
-        Assert.Null(unlocks.TryHold(Ask(), out _));
+        Assert.Null(unlocks.TryHold(Ask(), Vault, out _));
     }
 
     [Fact]
     public void A_refused_or_expired_unlock_is_told_to_the_app_and_recorded_without_its_key_and_a_later_unlock_finishes_neither()
     {
         using var log = new OwnerLog(_directory);
-        var unlocks = new BrowserUnlocks(_pairings, _clock, () => log.Log);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock, () => log.Log), _clock);
         List<BrowserUnlockHeld> ended = [];
         unlocks.Ended += (_, held) => ended.Add(held);
 
-        var refused = unlocks.TryHold(Ask(), out _)!;
+        var refused = unlocks.TryHold(Ask(), Vault, out _)!;
         unlocks.Refused();
         _clock.Advance(BrowserUnlocks.LongestHoldBack);
-        var expired = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, out _)!;
-        _clock.Advance(BrowserUnlocks.Expiry);
-        unlocks.Unlocked();
+        var expired = unlocks.TryHold(Ask() with { Url = "https://gitlab.com/" }, Vault, out _)!;
+        _clock.Advance(WaitingToUnlock.Expiry);
+        unlocks.Waiting.Unlocked(Vault.Path);
 
         Assert.Equal([refused, expired], ended);
         Assert.Equal(BrowserUnlockState.Gone, unlocks.StateOf(refused.Token));
@@ -169,12 +174,12 @@ public sealed class BrowserUnlocksTests : IDisposable
     [Fact]
     public void An_unlock_left_to_expire_is_let_go_when_its_time_runs_out_with_nobody_asking()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
         var ended = 0;
         unlocks.Ended += (_, _) => ended++;
-        unlocks.TryHold(Ask(), out _);
+        unlocks.TryHold(Ask(), Vault, out _);
 
-        _clock.Advance(BrowserUnlocks.Expiry);
+        _clock.Advance(WaitingToUnlock.Expiry);
 
         Assert.Equal(1, ended);
     }
@@ -183,10 +188,10 @@ public sealed class BrowserUnlocksTests : IDisposable
     public void Nothing_is_held_while_a_vault_is_unlocked()
     {
         var changed = 0;
-        var unlocks = new BrowserUnlocks(_pairings, _clock, everyVaultLocked: () => false);
-        unlocks.Changed += (_, _) => changed++;
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock, () => false);
+        unlocks.Waiting.Changed += (_, _) => changed++;
 
-        var held = unlocks.TryHold(Ask(), out var refusal);
+        var held = unlocks.TryHold(Ask(), Vault, out var refusal);
 
         Assert.Null(held);
         Assert.Contains("unlocked", refusal, StringComparison.Ordinal);
@@ -199,9 +204,9 @@ public sealed class BrowserUnlocksTests : IDisposable
     {
         var name = BrowserUnlockEndpoint.NameFor(VaultIdentity.Of(_directory, Path.Combine(_directory, "vault.kdbx")));
         var locked = true;
-        var unlocks = new BrowserUnlocks(_pairings, _clock, everyVaultLocked: () => locked);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock, () => locked);
         var shown = 0;
-        using var endpoint = BrowserUnlockEndpoint.Listen(name, unlocks, _ => shown++, _ => { });
+        using var endpoint = BrowserUnlockEndpoint.Listen(name, Vault, unlocks, _ => shown++, _ => { });
 
         var whileLocked = await BrowserUnlockEndpoint.LockedAsync(name, Token);
         locked = false;
@@ -219,15 +224,15 @@ public sealed class BrowserUnlocksTests : IDisposable
     [Fact]
     public async Task The_relay_asks_and_follows_the_unlock_over_the_locked_app_s_pipe()
     {
-        var unlocks = new BrowserUnlocks(_pairings, _clock);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
         var name = BrowserUnlockEndpoint.NameFor(VaultIdentity.Of(_directory, Path.Combine(_directory, "vault.kdbx")));
         BrowserUnlockHeld? shown = null;
-        using (var endpoint = BrowserUnlockEndpoint.Listen(name, unlocks, held => shown = held, _ => { }))
+        using (var endpoint = BrowserUnlockEndpoint.Listen(name, Vault, unlocks, held => shown = held, _ => { }))
         {
             var (token, refusal) = await BrowserUnlockEndpoint.AskAsync(name, Ask(), Token);
             var (second, busy) = await BrowserUnlockEndpoint.AskAsync(name, Ask(), Token);
             var waiting = await BrowserUnlockEndpoint.StateAsync(name, token!, Token);
-            unlocks.Unlocked();
+            unlocks.Waiting.Unlocked(Vault.Path);
             var unlocked = await BrowserUnlockEndpoint.StateAsync(name, token!, Token);
 
             Assert.NotNull(token);
@@ -243,6 +248,8 @@ public sealed class BrowserUnlocksTests : IDisposable
         Assert.Equal((null, string.Empty), await BrowserUnlockEndpoint.AskAsync(name, Ask(), Token));
         Assert.Null(await BrowserUnlockEndpoint.StateAsync(name, "token", Token));
     }
+
+    private VaultIdentity Vault => VaultIdentity.Of(_directory, Path.Combine(_directory, "vault.kdbx"));
 
     private BrowserUnlockAsk Ask() => new(BrowserIdentity.ChromeWebStore.Caller, "laptop", _key, "https://github.com/login", "get-logins");
 }

@@ -22,9 +22,6 @@ internal sealed class CrashReporting : IDisposable
     /// <summary>The assembly metadata only ci.yml's packages carry, naming api.keypaste.com.</summary>
     internal const string EndpointMetadata = "KeypasteCrashEndpoint";
 
-    /// <summary>The locked notice an agent's request raises could not be shown.</summary>
-    internal const string LockedNoticeSite = "LockedNotice.Show";
-
     /// <summary>A prompt window could not be shown, so the request was refused.</summary>
     internal const string PromptSite = "WindowApprovalChannel.Show";
 

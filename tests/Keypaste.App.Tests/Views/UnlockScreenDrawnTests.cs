@@ -15,6 +15,7 @@ using Keypaste.App.Tests.Rendering;
 using Keypaste.App.Tests.Session;
 using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -195,38 +196,60 @@ public sealed class UnlockScreenDrawnTests
     });
 
     [Fact]
-    public Task A_browsers_request_draws_the_form_as_a_small_centred_card_naming_it_with_Not_now() => HeadlessSession.On(() =>
+    public Task Waiting_to_unlock_lists_each_request_above_the_form_and_an_asleep_field_takes_nothing_until_Unlock_is_pressed_T7() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock);
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var woken = 0;
+        model.Woken += (_, _) => woken++;
+        var window = Show(model);
+        var waiting = new WaitingToUnlock(clock);
+        var vault = VaultIdentity.Of(fixture.Home, model.SelectedPath!);
+        waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", vault, "a value", out _);
+        waiting.TryAdd(UnlockWaitKind.Agent, "elsewhere", VaultIdentity.Of(fixture.Home, Path.Combine(fixture.Home, "other.kdbx")), "a value", out _);
+        clock.Advance(TimeSpan.FromSeconds(3));
+
+        model.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
+        model.Sleep();
+        WindowInput.Drain();
+
+        var list = Named<Border>(window, "WaitingList");
+        var password = Named<MaskedInput>(window, "Password");
+        var wake = Named<Button>(window, "Wake");
+        Assert.True(list.IsEffectivelyVisible);
+        Assert.True(list.TranslatePoint(default, window)!.Value.Y < password.TranslatePoint(default, window)!.Value.Y, "the list is not above the form");
+        var row = Assert.Single(model.Waiting);
+        Assert.Equal(("claude-code", "a value", "0:42"), (row.Requester, row.Asked, row.TimeLeft));
+        Assert.False(password.IsEffectivelyEnabled, "an asleep field can be typed in");
+        Assert.False(password.IsFocused, "an asleep field holds the keyboard");
+        Assert.False(model.AsksQuickUnlockAtOnce);
+        Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible);
+
+        wake.Command!.Execute(null);
+        WindowInput.Drain();
+
+        Assert.Equal(1, woken);
+        Assert.False(model.IsAsleep);
+        Assert.True(password.IsEffectivelyEnabled);
+        Assert.False(wake.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public Task A_screen_with_a_password_begun_does_not_fall_asleep() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
-        var window = Show(model);
-        var card = Named<Border>(window, "FormCard");
-        Assert.DoesNotContain("asking", card.Classes);
+        Show(model);
 
-        var declined = 0;
-        model.ShowBrowserAsk("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", () => declined++);
-        WindowInput.Drain();
+        model.Type('h');
+        model.Sleep();
 
-        Assert.Contains("asking", card.Classes);
-        Assert.True(card.Bounds.Width <= 360, "the card is not small");
-        var left = card.TranslatePoint(default, window)!.Value.X;
-        var content = Named<ScrollViewer>(window, "FormScroller");
-        var contentLeft = content.TranslatePoint(default, window)!.Value.X;
-        Assert.Equal(contentLeft + ((content.Bounds.Width - card.Bounds.Width) / 2), left, 1);
-
-        var said = Named<TextBlock>(window, "BrowserAskText");
-        Assert.True(said.IsEffectivelyVisible);
-        Assert.Contains(card, said.GetVisualAncestors());
-        var notNow = Named<Button>(window, "BrowserNotNow");
-        Assert.Contains(card, notNow.GetVisualAncestors());
-        Assert.Equal(Named<Button>(window, "Unlock").TranslatePoint(default, window)!.Value.Y, notNow.TranslatePoint(default, window)!.Value.Y);
-
-        notNow.Command!.Execute(null);
-        WindowInput.Drain();
-        Assert.Equal(1, declined);
-        Assert.DoesNotContain("asking", card.Classes);
+        Assert.False(model.IsAsleep);
     });
 
     [Fact]

@@ -82,7 +82,7 @@ public static class CrashScrubber
 
     /// <summary>A report of an exception a catch-everything block in keypaste's code caught.</summary>
     /// <param name="exception">The exception, of which only its type, HResult, frames and inner exceptions are read.</param>
-    /// <param name="site">A constant in keypaste's code naming the block, such as <c>LockedNotice.Show</c>.</param>
+    /// <param name="site">A constant in keypaste's code naming the block, such as <c>WindowApprovalChannel.Show</c>.</param>
     /// <param name="context">When, and what the app knew.</param>
     public static CrashReport Unexpected(Exception exception, string site, CrashContext context) =>
         FromException(_unexpected, Name(site), exception, context);

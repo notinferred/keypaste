@@ -90,9 +90,14 @@ internal sealed partial class UnlockForm : UserControl
     /// <summary>Asks for the next frame of a window: the window's own, which a test replaces with frames it hands out itself.</summary>
     internal static Action<TopLevel, Action<TimeSpan>> RequestFrame { get; set; } = (window, frame) => window.RequestAnimationFrame(frame);
 
-    /// <summary>Puts the keyboard in the field the form shows now.</summary>
+    /// <summary>Puts the keyboard in the field the form shows now, unless the field sleeps until the person presses Unlock (THREATS.md T-7).</summary>
     internal void FocusForm()
     {
+        if (Model is { IsAsleep: true })
+        {
+            return;
+        }
+
         Control target = Model switch
         {
             { IsCreating: true } => Field("NewPassword"),
@@ -110,6 +115,17 @@ internal sealed partial class UnlockForm : UserControl
         if (e.PropertyName is nameof(UnlockViewModel.IsCreating) or nameof(UnlockViewModel.IsRestoring))
         {
             Announcer.Clear(this);
+            FocusForm();
+        }
+
+        // Asleep, the field gives the keyboard up, so nothing typed lands in it; woken by the press, it takes the keyboard back.
+        if (e.PropertyName is nameof(UnlockViewModel.IsAsleep))
+        {
+            if (Model is { IsAsleep: true } && Field("Password").IsFocused)
+            {
+                TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+            }
+
             FocusForm();
         }
 

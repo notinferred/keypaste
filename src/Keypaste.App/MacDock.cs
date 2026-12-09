@@ -36,6 +36,17 @@ internal static class MacDock
         }
     }
 
+    /// <summary>Shows the Dock icon and leaves the app in use in front, for a window raised without the keyboard.</summary>
+    internal static void ShowWithoutFocus()
+    {
+        var app = Send(GetClass("NSApplication\0"u8.ToArray()), Selector("sharedApplication\0"u8.ToArray()));
+
+        if (app != IntPtr.Zero)
+        {
+            _ = Send(app, Selector("setActivationPolicy:\0"u8.ToArray()), _regular);
+        }
+    }
+
     /// <summary>Hides the app's windows, as Hide keypaste does.</summary>
     internal static void Hide() => Tell("hide:\0"u8.ToArray());
 

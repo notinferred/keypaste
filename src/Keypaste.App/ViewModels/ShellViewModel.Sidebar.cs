@@ -486,6 +486,7 @@ internal sealed partial class ShellViewModel
             _post,
             paste: Clipboard.TryPasteIntoAsync,
             tools: Tools);
+        FollowLockedForm?.Invoke(unlock);
 
         if (_creating is { } creating && creating.Vault == vault)
         {

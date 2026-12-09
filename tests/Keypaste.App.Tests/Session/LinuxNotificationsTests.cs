@@ -27,7 +27,7 @@ public sealed class LinuxNotificationsTests
 
         using var notifications = new LinuxNotifications("unix:path=/nonexistent/keypaste-q14-bus");
 
-        Assert.Null(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }).WaitAsync(_wait, Token));
+        Assert.Null(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class LinuxNotificationsTests
         using var bus = PrivateBus.Start();
         using var notifications = new LinuxNotifications(bus.Address);
 
-        Assert.Null(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }).WaitAsync(_wait, Token));
+        Assert.Null(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class LinuxNotificationsTests
         using var server = await FakeServer.StartAsync(bus.Address, ["body"]);
         using var notifications = new LinuxNotifications(bus.Address);
 
-        Assert.Null(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }).WaitAsync(_wait, Token));
+        Assert.Null(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
         Assert.Empty(server.Notified);
     }
 
@@ -72,7 +72,7 @@ public sealed class LinuxNotificationsTests
 
         // The bus delivers presses in order, so once a press of this second notice arrives every press sent before it has been heard.
         using var laterPressed = new SemaphoreSlim(0);
-        var later = await notifications.PostAsync(SystemNotice.VaultLocked, () => laterPressed.Release()).WaitAsync(_wait, Token);
+        var later = await notifications.PostAsync(SystemNotice.BrowserTaken, () => laterPressed.Release()).WaitAsync(_wait, Token);
         Assert.NotNull(later);
         var laterId = server.Notified[^1].Id;
 
@@ -98,18 +98,18 @@ public sealed class LinuxNotificationsTests
     }
 
     [Fact]
-    public async Task The_locked_notice_is_ordinary_where_a_request_is_urgent()
+    public async Task A_notice_that_comes_with_no_prompt_is_ordinary_where_a_request_is_urgent()
     {
         using var bus = PrivateBus.Start();
         using var server = await FakeServer.StartAsync(bus.Address, ["actions"]);
         using var notifications = new LinuxNotifications(bus.Address);
 
-        Assert.NotNull(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }).WaitAsync(_wait, Token));
+        Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
 
         var notified = Assert.Single(server.Notified);
         Assert.Equal(1, notified.Urgency);
         Assert.Equal(-1, notified.Expiry);
-        Assert.Equal(["default", "Open keypaste", "press", "Open keypaste"], notified.Actions);
+        Assert.Equal(["default", "Open Settings", "press", "Open Settings"], notified.Actions);
     }
 
     [Theory]

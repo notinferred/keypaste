@@ -45,7 +45,7 @@ public sealed class WindowsNotificationsTests
         {
             using var notifications = new WindowsNotifications(id);
 
-            Assert.Null(await notifications.PostAsync(SystemNotice.VaultLocked, () => { }));
+            Assert.Null(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }));
         }
         finally
         {

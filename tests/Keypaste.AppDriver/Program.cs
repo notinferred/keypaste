@@ -107,7 +107,7 @@ internal static class Program
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
         "       launch [--background | --updates]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
-        "             per line of standard input: notice open, which presses a locked notice's Unlock… once armed;\n" +
+        "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
         "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
         "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
         "             --updates gives the app Core's own updater, as an installed copy has)\n" +

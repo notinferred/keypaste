@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.App;
 using Keypaste.App.Clipboard;
 using Keypaste.App.Notifications;
@@ -30,9 +31,9 @@ namespace Keypaste.AppDriver;
 /// <c>screen unlock</c> or <c>screen shell</c> for what the window holds and each time that
 /// changes; it quits as the app quits once standard input closes, printing <c>shut down with exit code &lt;n&gt;</c>.
 /// A start the running app took prints nothing.
-/// While the app is locked, the notice an agent's request raises prints <c>locked-notice shown</c> with its
-/// heading and text, and <c>locked-notice closed</c> when it comes down; the line <c>notice open</c> presses its
-/// Unlock… once armed, by a click the display routes to the button.
+/// While the app is locked, each agent's or terminal's request that joins Waiting to unlock prints <c>waiting row</c> with its
+/// requester and what it asked; the line <c>press unlock</c> prints whether the asleep password field holds the keyboard and
+/// presses the asleep screen's Unlock, by a click the display routes to the button.
 /// </para>
 /// <para>
 /// The line <c>reports on</c> turns crash reports on and agrees to the terms, as Settings' switch and its Agree do, printing
@@ -118,14 +119,9 @@ internal static class AppLaunch
             }
         };
 
-        if (app.LockedNotice is { } locked)
+        if (app.WaitingList is { } waiting)
         {
-            locked.Shown += (_, notice) =>
-            {
-                notice.CaptureRenderedFrame();
-                Console.Out.WriteLine($"locked-notice shown head={Text(notice, "HeadText")} text={Text(notice, "NoticeText")}");
-                notice.Closed += (_, _) => Console.Out.WriteLine("locked-notice closed");
-            };
+            waiting.Joined += (_, request) => Console.Out.WriteLine($"waiting row requester={request.Requester} asked={request.Asked}");
         }
 
         var input = new Thread(() =>
@@ -137,8 +133,8 @@ internal static class AppLaunch
                     case ["ping"]:
                         Dispatcher.UIThread.Invoke(() => Console.Out.WriteLine("pong"), DispatcherPriority.Background);
                         break;
-                    case ["notice", "open"]:
-                        Act(() => PressOpenAsync(app));
+                    case ["press", "unlock"]:
+                        Act(() => PressUnlockAsync(app));
                         break;
                     case ["online"]:
                         Dispatcher.UIThread.Invoke(() => Console.Out.WriteLine(Online(app)));
@@ -215,8 +211,6 @@ internal static class AppLaunch
         });
     }
 
-    private static string? Text(Window window, string name) => window.FindControl<TextBlock>(name)?.Text;
-
     // Not inlined, so nothing in the caller keeps the failed task reachable when the collector looks.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void DropFailedTask(string text)
@@ -249,23 +243,14 @@ internal static class AppLaunch
             }
         }).GetAwaiter().GetResult();
 
-    private static async Task PressOpenAsync(App.App app)
+    private static Task PressUnlockAsync(App.App app)
     {
-        var notice = app.LockedNotice?.Showing ?? throw new DriverException("no locked notice is on screen");
-        var open = notice.FindControl<Button>("Open") ?? throw new DriverException("the locked notice has no Open button");
-        var armedBy = DateTime.UtcNow + _armingWait;
-
-        while (!open.IsEffectivelyEnabled)
-        {
-            if (DateTime.UtcNow > armedBy)
-            {
-                throw new DriverException("Unlock… never became pressable");
-            }
-
-            await Task.Delay(50).ConfigureAwait(true);
-        }
-
-        PromptScreen.Click(notice, open);
+        var window = app.Main ?? throw new DriverException("launch composed no main window");
+        var wake = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "Wake" && button.IsEffectivelyVisible)
+            ?? throw new DriverException("the unlock screen is not asleep");
+        Console.Out.WriteLine($"unlock asleep password-focused={window.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "Password" && control.IsFocused)}");
+        PromptScreen.Click(window, wake);
+        return Task.CompletedTask;
     }
 
     private static Task ReportsOnAsync(App.App app)

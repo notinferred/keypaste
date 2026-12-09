@@ -1,25 +1,25 @@
-using System.IO.Pipes;
-using System.Net.Sockets;
-using System.Security.Principal;
+using System.Text.Json.Nodes;
 
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// The endpoint the desktop app listens on for a vault while it is locked, which a bridge about to refuse
-/// its agent for want of an owner connects to, so the app can tell the person an agent asked.
+/// The endpoint the desktop app listens on for a vault while it is locked, where an agent's bridge or a terminal that finds no owner
+/// asks to wait for the unlock, and then asks how its wait stands.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A pipe restricted to the current user, as the approver's is, named from the vault's identity alone, so
-/// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. A connection is the whole request: nothing
-/// is written to it, and nothing sent on it is used, so a process that reaches it can at most make the app
-/// say that an agent asked (THREATS.md T-11). The bridge hangs up as soon as it has connected; the app hangs
-/// up at once, or on Windows once the bridge has, ending a connection still open after 100 ms.
+/// <c>KEYPASTE_APPROVER</c> and <c>--approver</c> never move it. Each connection carries one line of JSON and gets one back:
+/// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
+/// a token while <see cref="WaitingToUnlock"/> holds it; or <c>wait-state</c>, naming a token, answered with where it stands. A line
+/// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
+/// app cannot read is refused (SECURITY.md law 7).
 /// </para>
 /// <para>
-/// Each side refuses a peer running as another user, as on the approver's endpoint (T-10). Another user who
-/// takes the name first stops only the notice: the bridge's connection is refused, and its agent is told
-/// what it would be told with no app open.
+/// What a same-user process sends here can at most put rows of its own words on the vault's unlock screen and bring keypaste's
+/// window forward without the keyboard; a row asks nothing and wakes no password field, Touch ID or Windows Hello (THREATS.md T-7).
+/// Each side refuses a peer running as another user, as on the approver's endpoint (T-10). Another user who takes the name first
+/// stops only the waiting: the requester is told what it would be told with no app open.
 /// </para>
 /// </remarks>
 public sealed class LockedAppEndpoint : IDisposable
@@ -27,24 +27,25 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <summary>What every locked app endpoint's name starts with.</summary>
     public const string Prefix = "keypaste-locked-";
 
-    private static readonly TimeSpan _connectBound = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan _hangUpBound = TimeSpan.FromMilliseconds(100);
+    /// <summary>The longest line either side sends.</summary>
+    public const int LongestLine = EndpointLines.LongestLine;
+
+    private static readonly TimeSpan _connectBound = TimeSpan.FromMilliseconds(500);
+
+    // Asked every quarter second by a requester that waits; an app that is up keeps a listener waiting.
+    private static readonly TimeSpan _stateConnectBound = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 
     private readonly KnockListener _listener;
-    private int _requests;
 
-    private LockedAppEndpoint(string name, Action asked, Action<string> unreachable)
+    private LockedAppEndpoint(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider clock)
     {
         Name = name;
-        // A bridge hangs up as soon as it connects, so one that lands before the app waits again is still a knock.
-        _listener = new KnockListener(name, (pipe, stop) => HearAsync(pipe, asked, stop), unreachable, _ => Heard(asked));
+        _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, added), _lineBound, clock, stop), unreachable);
     }
 
     /// <summary>The pipe this listens on.</summary>
     public string Name { get; }
-
-    /// <summary>How many bridges have connected. A status, not a decision input.</summary>
-    internal int Requests => Volatile.Read(ref _requests);
 
     /// <summary>The endpoint a locked app listens on for <paramref name="vault"/>.</summary>
     /// <param name="vault">The vault, as every keypaste process names it.</param>
@@ -58,119 +59,113 @@ public sealed class LockedAppEndpoint : IDisposable
         return Prefix + vault.Key;
     }
 
-    /// <summary>Listens on <paramref name="name"/> for bridges that find the app locked.</summary>
+    /// <summary>Listens on <paramref name="name"/> for requests to <paramref name="vault"/> that wait for its unlock.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
-    /// <param name="asked">Told each time a bridge connects; called on a pool thread.</param>
-    /// <param name="unreachable">Told why, when the endpoint cannot be bound and no bridge can reach this app.</param>
+    /// <param name="vault">The vault, which each request held here names.</param>
+    /// <param name="waiting">The list each request waits in.</param>
+    /// <param name="added">Told of each request held, on a pool thread.</param>
+    /// <param name="unreachable">Told why, when the endpoint cannot be bound and no requester can reach this app.</param>
+    /// <param name="clock">The clock a peer's line is bounded on; null for the system's.</param>
     /// <returns>The endpoint, bound before this returns; disposing it stops listening.</returns>
     /// <exception cref="ArgumentException"><paramref name="name"/> is null or empty.</exception>
-    /// <exception cref="ArgumentNullException">A delegate is null.</exception>
-    public static LockedAppEndpoint Listen(string name, Action asked, Action<string> unreachable)
+    /// <exception cref="ArgumentNullException">Another argument is null.</exception>
+    public static LockedAppEndpoint Listen(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider? clock = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        ArgumentNullException.ThrowIfNull(asked);
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(added);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new LockedAppEndpoint(name, asked, unreachable);
+        return new LockedAppEndpoint(name, vault, waiting, added, unreachable, clock ?? TimeProvider.System);
     }
 
-    /// <summary>Tells the app listening on <paramref name="name"/> that an agent asked.</summary>
+    /// <summary>Asks the app listening on <paramref name="name"/> to hold a request until the vault's unlock.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
-    /// <param name="cancellationToken">Cancelled before the connection, it stops the call from being made.</param>
+    /// <param name="kind">Who asks: <see cref="UnlockWaitKind.Agent"/> or <see cref="UnlockWaitKind.Terminal"/>.</param>
+    /// <param name="requester">Who asks, as it names itself.</param>
+    /// <param name="asked">A short plain description of what it asked.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>
-    /// Whether an app was reached. False, and never an exception, when nothing listens, the runtime refuses
-    /// the endpoint, the listener hangs up before the runtime has checked who made it, or
-    /// <paramref name="cancellationToken"/> was cancelled first.
+    /// The token it is held under and empty; null and why not; or null and empty when no app answered, never an exception, as when
+    /// nothing listens, the runtime refuses the endpoint, or <paramref name="cancellationToken"/> was cancelled.
     /// </returns>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is null or empty.</exception>
-    /// <remarks>
-    /// Connecting is given 200 ms, and the bridge hangs up as soon as it has connected. The connection is made on a thread of its own, never the pool, for the reason
-    /// <see cref="Ipc.ApproverClient.TryConnectAsync"/> gives. The pipe is opened at the identification
-    /// level, so whoever made it cannot act as this user.
-    /// </remarks>
-    public static Task<bool> TellAsync(string name, CancellationToken cancellationToken)
+    public static async Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(asked);
 
-        return Task.Factory.StartNew(
-            () => Tell(name, cancellationToken),
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
-            TaskScheduler.Default);
+        var request = new JsonObject
+        {
+            ["kind"] = "wait",
+            ["from"] = kind == UnlockWaitKind.Terminal ? "terminal" : "agent",
+            ["requester"] = Capped(requester, WaitingToUnlock.LongestRequester),
+            ["asked"] = Capped(asked, WaitingToUnlock.LongestAsked),
+        };
+        // Nothing listening answers at once, so a computer with no keypaste app open waits for nothing.
+        if (!Ipc.ApproverEndpoint.MayListen(name))
+        {
+            return (null, string.Empty);
+        }
+
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken).ConfigureAwait(false);
+
+        if (reply is null)
+        {
+            return (null, string.Empty);
+        }
+
+        return EndpointLines.Text(reply, "token") is { Length: > 0 } token
+            ? (token, string.Empty)
+            : (null, EndpointLines.Text(reply, "refusal") is { Length: > 0 } refusal ? refusal : "keypaste did not hold the request");
+    }
+
+    /// <summary>Asks the locked app on <paramref name="name"/> where a held request stands.</summary>
+    /// <param name="name">From <see cref="NameFor"/>.</param>
+    /// <param name="token">The token it is held under.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>Its state, or null when no app answered, as when the vault was unlocked and the app stopped listening.</returns>
+    public static async Task<UnlockWaitState?> StateAsync(string name, string token, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        var reply = await EndpointLines.ExchangeAsync(name, _stateConnectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "wait-state", ["token"] = token }, cancellationToken).ConfigureAwait(false);
+
+        return reply is not null && EndpointLines.Text(reply, "state") is { } text && Enum.TryParse<UnlockWaitState>(text, ignoreCase: false, out var state) && Enum.IsDefined(state)
+            ? state
+            : null;
     }
 
     /// <summary>Stops listening.</summary>
     public void Dispose() => _listener.Dispose();
 
-    private static bool Tell(string name, CancellationToken cancellationToken)
+    private static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added)
     {
-        if (cancellationToken.IsCancellationRequested)
+        string? Text(string name) => EndpointLines.Text(line, name);
+
+        UnlockWaitKind? From(string? from) => from switch
         {
-            return false;
-        }
+            "agent" => UnlockWaitKind.Agent,
+            "terminal" => UnlockWaitKind.Terminal,
+            _ => null,
+        };
 
-        using var pipe = new NamedPipeClientStream(
-            ".",
-            name,
-            PipeDirection.InOut,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
-            TokenImpersonationLevel.Identification);
-
-        try
+        switch (Text("kind"))
         {
-            pipe.Connect(_connectBound);
-        }
-        // InvalidOperationException: on Windows the listener hung up before the runtime's check of who made the pipe, so that is not known.
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or SocketException or InvalidOperationException)
-        {
-            return false;
-        }
+            case "wait" when From(Text("from")) is { } kind && Text("requester") is { } requester && Text("asked") is { } asked:
+                if (waiting.TryAdd(kind, requester, vault, asked, out var refusal) is { } held)
+                {
+                    added(held);
+                    return new JsonObject { ["token"] = held.Token };
+                }
 
-        return true;
-    }
-
-    private void Heard(Action asked)
-    {
-        Interlocked.Increment(ref _requests);
-        asked();
-    }
-
-    private async Task HearAsync(NamedPipeServerStream pipe, Action asked, CancellationToken stop)
-    {
-        Heard(asked);
-
-        // On Windows the bridge hangs up first: ending the connection under it fails its runtime's check of who
-        // made the pipe. Elsewhere the app hangs up at once, so a bridge queued behind it is accepted sooner.
-        if (OperatingSystem.IsWindows())
-        {
-            await AwaitHangUpAsync(pipe, stop).ConfigureAwait(false);
-        }
-
-        try
-        {
-            pipe.Disconnect();
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException)
-        {
-            // The bridge already hung up.
+                return new JsonObject { ["refusal"] = refusal };
+            case "wait-state" when Text("token") is { } token:
+                return new JsonObject { ["state"] = waiting.StateOf(token).ToString() };
+            default:
+                return new JsonObject { ["refusal"] = "keypaste did not understand the request" };
         }
     }
 
-    private static async Task AwaitHangUpAsync(NamedPipeServerStream pipe, CancellationToken stop)
-    {
-        using var bound = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        bound.CancelAfter(_hangUpBound);
-        var discarded = new byte[256];
-
-        try
-        {
-            while (await pipe.ReadAsync(discarded, bound.Token).ConfigureAwait(false) > 0)
-            {
-            }
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException)
-        {
-            // Still connected at the bound, stopping, or gone.
-        }
-    }
+    private static string Capped(string text, int length) => text.Length <= length ? text : text[..length];
 }
