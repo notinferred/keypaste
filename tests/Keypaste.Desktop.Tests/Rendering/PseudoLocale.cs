@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Resources;
 using Avalonia;
 using Avalonia.Styling;
-using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Theme;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
@@ -38,7 +38,7 @@ internal sealed class PseudoLocale : IDisposable
         }
     }
 
-    internal static PseudoLocale RightToLeft() => new(null, CultureInfo.GetCultureInfo("ar-SA"), ReadingDirection.RightToLeftWindows());
+    internal static PseudoLocale RightToLeft() => new(null, CultureInfo.GetCultureInfo("ar-SA"), ReadingDirectionStyles.RightToLeftWindows());
 
     internal static PseudoLocale Long() => new(new LongManager(), null, null);
 

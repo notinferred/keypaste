@@ -27,6 +27,7 @@ using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
+using Keypaste.Desktop.Theme;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 
@@ -105,7 +106,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
-            Styles.Insert(0, ReadingDirection.RightToLeftWindows());
+            Styles.Insert(0, ReadingDirectionStyles.RightToLeftWindows());
         }
 
         // macOS reads the app menu once, as the platform starts and before Launch, so it is made here and filled there.
