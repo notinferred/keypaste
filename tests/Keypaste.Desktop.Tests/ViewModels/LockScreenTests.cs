@@ -207,7 +207,7 @@ public sealed class LockScreenTests : IDisposable
     {
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(_vault.Home),
-            [new(_vault.Path_, DateTimeOffset.UtcNow), new(gone, DateTimeOffset.UtcNow.AddHours(-1))]);
+            [new(_vault.Path_, AppClock.Start), new(gone, AppClock.Start.AddHours(-1))]);
         Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, _vault.Path_));
         Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, gone));
         Assert.Equal(Core.Settings.ChooseOutcome.Chosen, Core.Settings.ChosenVault.Choose(_vault.Home, gone, onlyIfNone: false));

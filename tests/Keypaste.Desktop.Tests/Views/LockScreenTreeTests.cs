@@ -76,7 +76,7 @@ public sealed class LockScreenTreeTests
     public Task A_vault_whose_recent_entry_records_a_slot_shows_its_YubiKey_directly() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), [new RecentVault(fixture.Path_, DateTimeOffset.UtcNow, HardwareKeySlot: 2)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), [new RecentVault(fixture.Path_, AppClock.Start, HardwareKeySlot: 2)]);
 
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });

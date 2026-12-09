@@ -325,7 +325,7 @@ public sealed class UnlockScreenDrawnTests
         File.Copy(fixture.Path_, other);
         Core.Recent.RecentVaults.Save(
             Core.Audit.KeypasteHome.RecentPath(fixture.Home),
-            [new Core.Recent.RecentVault(fixture.Path_, DateTimeOffset.UtcNow), new Core.Recent.RecentVault(other, DateTimeOffset.UtcNow.AddDays(-1))]);
+            [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start), new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1))]);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);

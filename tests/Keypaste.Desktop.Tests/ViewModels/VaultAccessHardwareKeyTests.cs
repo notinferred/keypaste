@@ -147,7 +147,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
         using var master = TempVault.Secret(_master);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, master.Value, null, slot));
         RecentVaults.Save(
-            KeypasteHome.RecentPath(_home), [new RecentVault(_vaultPath, DateTimeOffset.UtcNow, null, slot)]);
+            KeypasteHome.RecentPath(_home), [new RecentVault(_vaultPath, AppClock.Start, null, slot)]);
 
         return session;
     }
