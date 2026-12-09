@@ -152,7 +152,7 @@ public sealed class BrowserPairings(string path)
     public const string FileName = "browsers.json";
 
     /// <summary>The title of the vault's record that holds its sealing key.</summary>
-    internal const string KeyTitle = "browser-pairings";
+    internal const string KeyTitle = ReservedGroups.BrowserPairingsKey;
 
     /// <summary>The record's field that holds the key, as base64.</summary>
     internal const string KeyField = "key";

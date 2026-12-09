@@ -48,6 +48,18 @@ public static class ReservedGroups
     /// <remarks>An entry per project, since KeePassXC's merge keeps both sides' entries where it keeps only one side's database custom data.</remarks>
     public const string Projects = Root + "/projects";
 
+    /// <summary>The title of the record in <see cref="Keys"/> holding the key that seals each computer's agent rules; that computer's records beside it add a dash and more.</summary>
+    internal const string AgentRulesKey = "agent-rules";
+
+    /// <summary>The title of the record in <see cref="Keys"/> holding the key that seals browsers' pairings; each computer's count beside it adds a dash and more.</summary>
+    internal const string BrowserPairingsKey = "browser-pairings";
+
+    /// <summary>The title of the record in <see cref="Keys"/> holding the key that signs the audit log's checkpoints.</summary>
+    internal const string AuditCheckpointsKey = "audit-checkpoints";
+
+    /// <summary>The field of a record in <see cref="Audit"/> holding where one computer's audit log stood.</summary>
+    internal const string AuditAnchorField = "anchor";
+
     /// <summary>Whether a group path is reserved or inside a reserved group.</summary>
     /// <param name="groupPath">A group path as <see cref="VaultEntry.GroupPath"/> spells it.</param>
     /// <returns><see langword="true"/> for <see cref="Root"/> and everything under it, in any case.</returns>
