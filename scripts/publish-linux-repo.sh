@@ -18,7 +18,8 @@
 #
 # It uploads what the signed files name first and the signed files last, so a reader meets old or new and rarely a mix,
 # then reads back each file as dl.keypaste.com serves it. It writes dists/stable/ (Release, InRelease, Release.gpg,
-# Packages, Packages.gz), rpm/repodata/, keypaste.asc and keypaste.gpg, and nothing else; publish-release.sh writes the
+# Packages, Packages.gz), rpm/repodata/, keypaste.asc, keypaste.gpg, and keypaste.sources and keypaste.repo, the sources
+# people are given, from the release's attested archive, and nothing else; publish-release.sh writes the
 # version folders the metadata names.
 #
 # Usage:
@@ -143,6 +144,8 @@ CURL
     gzip -9 -n -c "$1/dists/stable/main/binary-amd64/Packages" > "$1/dists/stable/main/binary-amd64/Packages.gz"
     printf 'Origin: keypaste\nDate: %s\n' "$2" > "$1/dists/stable/Release"
     printf '<package><checksum type="sha256" pkgid="YES">%s</checksum></package>\n' "$3" | gzip -n > "$1/rpm/repodata/abc-primary.xml.gz"
+    printf 'Types: deb\n' > "$1/keypaste.sources"
+    printf 'repo_gpgcheck=1\n' > "$1/keypaste.repo"
   }
   rebuilt "$tmp/published" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
   rebuilt "$tmp/later" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
@@ -153,6 +156,9 @@ CURL
   expect refused 'rebuilt metadata dated no later, the old one replayed' linux_repo_check_rebuilt "$tmp/published" "$tmp/same-date"
   expect refused 'rebuilt metadata naming another .rpm' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-rpm"
   expect refused 'rebuilt metadata with another Packages' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-deb"
+  rebuilt "$tmp/other-repo" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
+  printf 'repo_gpgcheck=0\n' > "$tmp/other-repo/keypaste.repo"
+  expect refused 'rebuilt metadata with another keypaste.repo' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-repo"
 
   [ "$failed" -eq 0 ] || die "publish-linux-repo.sh's refusals do not hold"
   echo "publish-linux-repo.sh refuses what it should"
@@ -191,6 +197,7 @@ if [ "$mode" = prepare ]; then
   [ -f "$work/release/$rpm_name" ] || die "the published release holds no $rpm_name"
   mkdir -p "$out/dists/stable/main/binary-amd64" "$out/rpm" "$work/rpms"
   cp "$work/dists/stable/main/binary-amd64/Packages" "$work/dists/stable/main/binary-amd64/Packages.gz" "$out/dists/stable/main/binary-amd64/"
+  cp "$work/keypaste.sources" "$work/keypaste.repo" "$out/"
   linux_repo_write_release "$out/dists/stable"
   cp "$work/release/$rpm_name" "$work/rpms/"
   createrepo_c --no-database --general-compress-type gz --revision "$(date -u +%s)" --baseurl "$ORIGIN/v$version/" \
@@ -210,6 +217,7 @@ if [ "$mode" = back ]; then
   linux_repo_check_rebuilt "$work" "$metadata"
   rm -rf "$work/dists" "$work/rpm"
   cp -R "$metadata/dists" "$metadata/rpm" "$work/"
+  cp "$metadata/keypaste.sources" "$metadata/keypaste.repo" "$work/"
 else
   # 2. Only forward, or this version again.
   linux_repo_require_forward "$ORIGIN" "$version" "$work" same
@@ -234,6 +242,8 @@ done
 put "$work/dists/stable/main/binary-amd64/Packages" dists/stable/main/binary-amd64/Packages no-cache
 put "$work/dists/stable/main/binary-amd64/Packages.gz" dists/stable/main/binary-amd64/Packages.gz no-cache
 put "$PUBLIC_KEY" keypaste.asc no-cache
+put "$work/keypaste.sources" keypaste.sources no-cache
+put "$work/keypaste.repo" keypaste.repo no-cache
 put "$work/keyring.gpg" keypaste.gpg no-cache
 for name in Release Release.gpg InRelease; do put "$work/dists/stable/$name" "dists/stable/$name" no-cache; done
 put "$work/rpm/repodata/repomd.xml.asc" rpm/repodata/repomd.xml.asc no-cache
@@ -241,7 +251,7 @@ put "$work/rpm/repodata/repomd.xml" rpm/repodata/repomd.xml no-cache
 
 # 5. What the origin serves now is what was verified here.
 for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease dists/stable/main/binary-amd64/Packages \
-  dists/stable/main/binary-amd64/Packages.gz rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg; do
+  dists/stable/main/binary-amd64/Packages.gz rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg keypaste.sources keypaste.repo; do
   curl -fsS -H 'Cache-Control: no-cache' -o "$work/served" "$ORIGIN/$key" || die "$ORIGIN/$key is not served"
   local_copy="$work/$key"
   [ "$key" != keypaste.gpg ] || local_copy="$work/keyring.gpg"

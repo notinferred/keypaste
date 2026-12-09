@@ -105,7 +105,7 @@ export R2_ACCOUNT_ID=rehearsal AWS_ACCESS_KEY_ID=rehearsal AWS_SECRET_ACCESS_KEY
 
   echo "3. Old metadata, the published $GOOD's, signed again, refused:"
   mkdir -p "$stage/old/dists/stable" "$stage/old-signatures"
-  tar -xzf "$stage/release/$(name repository "$GOOD")" -C "$stage/old" dists rpm
+  tar -xzf "$stage/release/$(name repository "$GOOD")" -C "$stage/old" dists rpm keypaste.sources keypaste.repo
   "${sign[@]}" --clearsign -o "$stage/old-signatures/InRelease" "$stage/old/dists/stable/Release"
   "${sign[@]}" --detach-sign --armor -o "$stage/old-signatures/Release.gpg" "$stage/old/dists/stable/Release"
   "${sign[@]}" --detach-sign --armor -o "$stage/old-signatures/repomd.xml.asc" "$stage/old/rpm/repodata/repomd.xml"
@@ -121,7 +121,7 @@ export R2_ACCOUNT_ID=rehearsal AWS_ACCESS_KEY_ID=rehearsal AWS_SECRET_ACCESS_KEY
 grep -q "^Filename: v[^/]*/$(basename "$deb")\$" "$origin/dists/stable/main/binary-amd64/Packages" \
   || die "the origin's Packages does not name the last known good's .deb"
 # What the origin now serves, as a repository archive exercise-linux-packages.sh installs from.
-tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$out/back-to-repository.tar.gz" -C "$origin" dists rpm
+tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$out/back-to-repository.tar.gz" -C "$origin" dists rpm keypaste.sources keypaste.repo
 cp "$deb" "$out/"
 cp "$rpm" "$out/$(name rpm "$GOOD")"
 echo "rehearsed: $WITHDRAWN withdrawn, the repository moved back to $GOOD with metadata rebuilt and signed again; the old metadata refused" | tee -a "$out/rehearsal.log"

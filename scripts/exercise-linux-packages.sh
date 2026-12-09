@@ -36,28 +36,21 @@ else
     || die "dl.keypaste.com must point at this container: start it with --add-host. It resolves to: $(getent ahosts dl.keypaste.com | awk '{print $1}' | sort -u | tr '\n' ' ')"
 fi
 
-# The source as the install page will write it.
+fetch() { curl -fsS --proto '=https' "$1" -o "$2" || die "$1 could not be fetched"; }
+
+# The source exactly as people are given it: the origin's keypaste.sources or keypaste.repo, fetched as they fetch it,
+# never a copy written here, with its signature check on; apt's keyring goes where that source's Signed-By names.
 add_source() {
   case "$kind" in
     deb)
-      cat > /etc/apt/sources.list.d/keypaste.sources <<'SOURCE'
-Types: deb
-URIs: https://dl.keypaste.com
-Suites: stable
-Components: main
-Signed-By: /usr/share/keyrings/keypaste.gpg
-SOURCE
-      ;;
+      fetch https://dl.keypaste.com/keypaste.sources /etc/apt/sources.list.d/keypaste.sources
+      keyring="$(sed -n 's/^Signed-By: //p' /etc/apt/sources.list.d/keypaste.sources)"
+      [ -n "$keyring" ] || die "keypaste.sources names no Signed-By keyring, so apt would trust any key it holds"
+      fetch https://dl.keypaste.com/keypaste.gpg "$keyring"
+      [ ! -f /tmp/keypaste.gpg ] || cmp -s /tmp/keypaste.gpg "$keyring" || die "dl.keypaste.com served another keypaste.gpg than the one whose fingerprint was checked" ;;
     rpm)
-      cat > /etc/yum.repos.d/keypaste.repo <<'REPO'
-[keypaste]
-name=keypaste
-baseurl=https://dl.keypaste.com/rpm
-gpgcheck=0
-repo_gpgcheck=1
-gpgkey=https://dl.keypaste.com/keypaste.asc
-REPO
-      ;;
+      fetch https://dl.keypaste.com/keypaste.repo /etc/yum.repos.d/keypaste.repo
+      grep -qx 'repo_gpgcheck=1' /etc/yum.repos.d/keypaste.repo || die "keypaste.repo does not turn on repo_gpgcheck" ;;
   esac
 }
 
@@ -67,11 +60,11 @@ if [ "$public" = true ]; then
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
       apt-get install -y -qq --no-install-recommends gpg curl ca-certificates >/dev/null
-      curl -fsS --proto '=https' https://dl.keypaste.com/keypaste.gpg -o /usr/share/keyrings/keypaste.gpg
-      key=/usr/share/keyrings/keypaste.gpg ;;
+      fetch https://dl.keypaste.com/keypaste.gpg /tmp/keypaste.gpg
+      key=/tmp/keypaste.gpg ;;
     rpm)
       dnf install -y -q gnupg2 curl ca-certificates >/dev/null
-      curl -fsS --proto '=https' https://dl.keypaste.com/keypaste.asc -o /tmp/keypaste.asc
+      fetch https://dl.keypaste.com/keypaste.asc /tmp/keypaste.asc
       key=/tmp/keypaste.asc ;;
     *) die "no package kind $kind; use deb or rpm" ;;
   esac
@@ -91,8 +84,8 @@ if [ "$public" = false ]; then
     deb)
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
-      apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 ca-certificates >/dev/null ;;
-    rpm) dnf install -y -q gnupg2 openssl python3 ca-certificates >/dev/null ;;
+      apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 curl ca-certificates >/dev/null ;;
+    rpm) dnf install -y -q gnupg2 openssl python3 curl ca-certificates >/dev/null ;;
     *) die "no package kind $kind; use deb or rpm" ;;
   esac
 
@@ -100,7 +93,7 @@ if [ "$public" = false ]; then
   # container trusts for dl.keypaste.com.
   root=/srv/dl
   mkdir -p "$root/v$version"
-  tar -xzf "$repository" -C "$root" dists rpm
+  tar -xzf "$repository" -C "$root" dists rpm keypaste.sources keypaste.repo
   cp "$package" "$root/v$version/"
   export GNUPGHOME=/tmp/gnupg
   mkdir -m 700 "$GNUPGHOME"
@@ -153,8 +146,6 @@ SERVE
   untamper() { mv "$1.signed" "$1"; }
   case "$kind" in
     deb)
-      curl_key() { python3 -c 'import sys, urllib.request; sys.stdout.buffer.write(urllib.request.urlopen(sys.argv[1]).read())' "$1"; }
-      curl_key https://dl.keypaste.com/keypaste.gpg > /usr/share/keyrings/keypaste.gpg
       add_source
       tamper "$root/dists/stable/main/binary-amd64/Packages"
       tamper "$root/dists/stable/InRelease"

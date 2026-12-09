@@ -127,7 +127,9 @@ cp "$out/$rpm" "$work/rpms/"
 createrepo_c --no-database --general-compress-type gz --baseurl "$ORIGIN/v$version/" --outputdir "$repo/rpm" "$work/rpms" >&2
 [ -f "$repo/rpm/repodata/repomd.xml" ] || die "createrepo_c wrote no repomd.xml"
 
-tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$out/$repository" -C "$repo" dists rpm
+# The sources people are given, published beside the metadata so the release attests them with it.
+cp "$ROOT/packaging/linux/keypaste.sources" "$ROOT/packaging/linux/keypaste.repo" "$repo/"
+tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$out/$repository" -C "$repo" dists rpm keypaste.sources keypaste.repo
 
 echo "$out/$deb"
 echo "$out/$rpm"
