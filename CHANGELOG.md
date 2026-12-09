@@ -11,6 +11,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 - **Waiting to unlock:** When an agent, `keypaste run` or your browser asks for a locked vault, the request waits up to 45 seconds on its unlock screen, which comes forward without taking the keyboard. Press Unlock and it goes on; if nobody unlocks, it is refused and told to ask again. The shell hook adds its row without holding your prompt.
 - **Several prompts:** Each says which it is, such as "1 of 3". The next opens where you left the last.
 - **Browser extension:** The next store version shows what each field offers: the k. for a login, a timer for a one-time code and a wand for a new password. Its list names what a pick fills, such as Fill one-time code, and each login says what goes in.
+- **Installing on a Mac:** The disk image opens with keypaste beside Applications, an arrow between them and the line "Drag keypaste to Applications to install".
 - **keypaste in Terminal on a Mac:** The app installed from the disk image offers Use keypaste in Terminal after each unlock while a terminal can't find the `keypaste` command, until you use or dismiss it. It links the command as Settings does, after an administrator password. Settings no longer offers a link where Homebrew already links the app's own `keypaste`.
 
 ### Changed

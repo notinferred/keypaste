@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wraps the keypaste.app that build-macos-app.sh zipped and checked in the disk image release-targets.json
-# declares: the bundle beside a link to /Applications, built by hdiutil and signed with KEYPASTE_MACOS_IDENTITY, which
-# the workflow then notarizes; an ad-hoc build leaves the image unsigned. The image is then attached read-only and checked as a person would open it: its entries,
+# declares: the bundle beside a link to /Applications, in the window macos-dmg-window.py lays out, built by hdiutil
+# and signed with KEYPASTE_MACOS_IDENTITY, which the workflow then notarizes; an ad-hoc build leaves the image unsigned. The image is then attached read-only and checked as a person would open it: its entries,
 # the bundle's bytes and modes against the zip's, its seal verified strictly with no extended attribute added, the plist
 # versions, the binary's version and the bridge from the image, and a --selftest started through LaunchServices from a
 # copy dragged out of it, as a person installs it; the image is detached afterwards.
@@ -18,6 +18,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
 readonly RID='osx-arm64'
+# The Python libraries macos-dmg-window.py writes the window's .DS_Store with, without Finder, which a runner may not
+# have a session for: <url> <sha256>, each a pure-Python wheel; these versions run on any Python 3.7 or later.
+readonly WINDOW_LIBRARIES='
+https://files.pythonhosted.org/packages/47/bf/b1c10362a0d670ee8ae086d92c3ab795fca2a927e4ff25e7cd15224d3863/ds_store-1.3.1-py3-none-any.whl fbacbb0bd5193ab3e66e5a47fff63619f15e374ffbec8ae29744251a6c8f05b5
+https://files.pythonhosted.org/packages/39/a1/4136777ed6a56df83e7c748ad28892f0672cbbcdc3b3d15a57df6ba72443/mac_alias-2.2.2-py3-none-any.whl 504ab8ac546f35bbd75ad014d6ad977c426660aa721f2cd3acf3dc2f664141bd
+'
 
 die() { echo "::error::$*" >&2; exit 1; }
 jqr() { command jq -r "$@" | tr -d '\r'; }
@@ -68,17 +74,40 @@ detach_filled() {
   hdiutil detach "$fill" -force >&2 || die "the blank image did not detach from $fill after ditto filled it, even forced"
 }
 
+# Puts the window's background beside the bundle and its link, in a folder Finder hides.
+stage_window() {
+  mkdir -p "$1/.background"
+  cp "$ROOT/packaging/macos/dmg-background.tiff" "$1/.background/background.tiff"
+}
+
+# Unpacks each pinned library for macos-dmg-window.py into $work/python/<name>, once.
+window_libraries() {
+  local url sha
+  [ ! -d "$work/python" ] || return 0
+  while read -r url sha; do
+    [ -n "$url" ] || continue
+    "$ROOT/scripts/fetch-pinned-asset.sh" "$url" "$sha" "$work/$(basename "$url")" >&2
+    ditto -x -k "$work/$(basename "$url")" "$work/python/$(basename "$url" .whl)"
+  done <<< "$WINDOW_LIBRARIES"
+}
+
 # Writes folder into a UDZO image through a blank HFS+ volume that ditto fills without attributes. makehybrid -hfs,
 # which attaches nothing, gave every entry a com.apple.FinderInfo that codesign --strict refuses; -nobrowse at a
-# private mount point keeps Spotlight off the volume, whose busy eject made create -srcfolder fail.
+# private mount point keeps Spotlight off the volume, whose busy eject made create -srcfolder fail. The window's
+# .DS_Store is written on the mounted volume, at its root alone, since its alias of the background names that volume;
+# nothing is written on keypaste.app.
 write_image() {
-  local folder="$1" image="$2" size
+  local folder="$1" image="$2" size python
   # A quarter more than the files, and 32 MB for the HFS+ journal and catalog, which a small volume cannot spare.
   size=$(($(du -sk "$folder" | cut -f1) * 5 / 4 + 32768))
   hdiutil create -size "${size}k" -fs HFS+ -volname keypaste -o "$work/blank.dmg" >&2
   mkdir -p "$fill"
   hdiutil attach "$work/blank.dmg" -nobrowse -noautoopen -mountpoint "$fill" >&2
   ditto --norsrc --noextattr --noqtn --noacl "$folder" "$fill"
+  window_libraries
+  python=("$work"/python/*)
+  python3 -I "$ROOT/scripts/macos-dmg-window.py" layout "$fill" "${python[@]}" >&2 \
+    || die "the window's .DS_Store could not be written on the blank image"
   detach_filled
   hdiutil convert "$work/blank.dmg" -format UDZO -o "$image" >&2
   rm -f "$work/blank.dmg"
@@ -93,6 +122,10 @@ sealed_without_attributes() {
   added="$(grep -v ': com\.apple\.provenance$' <<< "$listed" || true)"
   [ -z "$added" ] || die "the keypaste.app in $what carries extended attributes: $added"
 }
+
+entries() { (cd "$1" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
+# The window's layout and background, then the link and the bundle, in the order entries lists them.
+readonly IMAGE_ENTRIES='.DS_Store .background Applications keypaste.app '
 
 selftest() {
   if [ "$(uname -s)" != Darwin ]; then
@@ -113,6 +146,7 @@ selftest() {
   codesign --sign - --options runtime --force "$app/Contents/MacOS/keypaste" 2> /dev/null
   codesign --sign - --options runtime --force "$app" 2> /dev/null
   ln -s /Applications "$stage/Applications"
+  stage_window "$stage"
 
   refuses() {
     local why="$1" expected="$2"
@@ -132,13 +166,15 @@ selftest() {
   mkdir -p "$volume"
   hdiutil attach "$work/image.dmg" -readonly -nobrowse -noautoopen -mountpoint "$volume" > /dev/null
   sealed_without_attributes "$volume/keypaste.app" 'the selftest image'
+  [ "$(entries "$volume")" = "$IMAGE_ENTRIES" ] || die "selftest: the image holds $(entries "$volume")rather than $IMAGE_ENTRIES"
+  [ -s "$volume/.DS_Store" ] || die "selftest: the image's .DS_Store is empty"
   # Started as the build starts keypaste.app: copied out of the image, then by LaunchServices within a bound.
   copy_out "$volume/keypaste.app" "$work/opened/keypaste.app"
   : > "$work/launched"
   open_bounded 60 "$work/opened/keypaste.app" "$work/launched" "$work/launched.err" --selftest
   grep -qx 'selftest bundle ran with --selftest' "$work/launched" || die "selftest: LaunchServices did not start the bundle copied out of the image"
   hdiutil detach "$volume" > /dev/null || die "selftest: the image did not detach from $volume"
-  echo "build-macos-dmg.sh: an image it writes keeps a signed bundle strictly verified, without attributes and, copied out, started by LaunchServices; a FinderInfo and a stray attribute refused"
+  echo "build-macos-dmg.sh: an image it writes holds its window's layout and keeps a signed bundle strictly verified, without attributes and, copied out, started by LaunchServices; a FinderInfo and a stray attribute refused"
 }
 
 if [ "${1:-}" = "--selftest" ]; then
@@ -161,13 +197,13 @@ name="$(jqr "$package | .pattern" "$DEFINITION" | sed -e "s/{version}/$version/g
 
 new_work
 trap cleanup EXIT
-entries() { (cd "$1" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' '); }
 
 stage="$work/stage"
 mkdir -p "$stage"
 ditto -x -k "$zip" "$stage"
 [ "$(entries "$stage")" = "keypaste.app " ] || die "$zip holds $(entries "$stage")rather than keypaste.app alone"
 ln -s /Applications "$stage/Applications"
+stage_window "$stage"
 
 mkdir -p "$out"
 rm -f "$out/$name"
@@ -179,7 +215,7 @@ hdiutil verify "$out/$name" >&2
 mkdir -p "$volume"
 hdiutil attach "$out/$name" -readonly -nobrowse -noautoopen -mountpoint "$volume" >&2
 attached "$volume" || die "$name did not attach at $volume"
-[ "$(entries "$volume")" = "Applications keypaste.app " ] || die "$name holds $(entries "$volume")rather than keypaste.app beside Applications"
+[ "$(entries "$volume")" = "$IMAGE_ENTRIES" ] || die "$name holds $(entries "$volume")rather than $IMAGE_ENTRIES"
 [ -L "$volume/Applications" ] && [ "$(readlink "$volume/Applications")" = /Applications ] \
   || die "$name's Applications is not a link to /Applications"
 

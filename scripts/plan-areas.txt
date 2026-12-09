@@ -218,6 +218,7 @@ scripts/rehearse-linux-back-to.sh                 scripts
 scripts/lib/linux-repo.sh                         packaging,scripts
 scripts/build-macos-app.sh                        packaging
 scripts/build-macos-dmg.sh                        packaging
+scripts/macos-dmg-window.py                       packaging
 scripts/sign-macos.sh                             packaging
 scripts/macos-signing.sh                          packaging
 scripts/verify-macos-signature.sh                 packaging
