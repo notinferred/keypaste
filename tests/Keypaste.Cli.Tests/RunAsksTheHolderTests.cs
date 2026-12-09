@@ -47,12 +47,92 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
     private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
 
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
+    }
+
     /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
     private VaultClaim Hold(OwnerKind holder)
     {
         var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
         Assert.True(VaultClaim.TryAcquire(home, _harness.VaultPath, holder, out var claim, out var refusal), refusal);
         return claim;
+    }
+
+    [Fact]
+    public async Task A_plain_run_with_the_vault_locked_in_the_app_waits_on_its_unlock_screen_and_then_asks_the_app_never_for_a_password_T7()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedApp(waiting, held => added.TrySetResult(held));
+        UnlockedOwner? owner = null;
+        VaultClaim? claim = null;
+
+        // The person unlocks once the row is up: the app takes the claim and listens, and the list says the vault opened.
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                claim = Hold(OwnerKind.DesktopApp);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run());
+            await unlocking;
+
+            Assert.Equal((UnlockWaitKind.Terminal, "run deploy --to staging"), ((await added.Task).Kind, (await added.Task).Asked));
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+            Assert.Empty(_harness.Prompt.SecretPrompts);
+            Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+        }
+        finally
+        {
+            claim?.Dispose();
+
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void A_plain_run_with_the_vault_left_locked_in_the_app_is_refused_and_never_asks_for_a_password_T7()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(CliApp.ExitInternalError, Run());
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+        Assert.Contains("run this again, so nothing was started", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_session_with_the_vault_locked_in_the_app_still_opens_it_here_and_puts_up_no_row()
+    {
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedApp(waiting, _ => { });
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, Run("--no-session"));
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+        Assert.Empty(waiting.Waiting);
     }
 
     [Theory]
