@@ -36,7 +36,7 @@ for prefix in "$@"; do
   published="$ROOT/artifacts/app/$rid"
   stage="$ROOT/artifacts/stage"
   rm -rf "$published" "$stage"
-  dotnet publish "$ROOT/src/Keypaste.App/Keypaste.App.csproj" -c Release -r "$rid" -f "$framework" --self-contained \
+  dotnet publish "$ROOT/src/Keypaste.Desktop/Keypaste.Desktop.csproj" -c Release -r "$rid" -f "$framework" --self-contained \
     --no-restore -o "$published" -p:VersionPrefix="$prefix" -p:VersionSuffix="$SUFFIX" >&2
 
   "$ROOT/scripts/publish-desktop-bridge.sh" "$rid" "$published" -p:VersionPrefix="$prefix" -p:VersionSuffix="$SUFFIX" >&2

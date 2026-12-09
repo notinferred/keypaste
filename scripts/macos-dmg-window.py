@@ -38,7 +38,7 @@ ARROW_BOX = 64
 SUPERSAMPLE = 4
 
 # Light, since Finder draws the icons' names black on a background picture in either appearance. From
-# src/Keypaste.App/Theme/Tokens.axaml's light theme: KpBgPanel, KpTextSecondary and KpBorderControl.
+# src/Keypaste.Desktop/Theme/Tokens.axaml's light theme: KpBgPanel, KpTextSecondary and KpBorderControl.
 SURFACE = (0xF5, 0xF5, 0xF7)
 TEXT = "#515154"
 ARROW = "#86868B"

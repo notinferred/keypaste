@@ -11,7 +11,7 @@
     <!-- Per-user files under LocalAppData cannot carry the HKCU key paths ICE38 wants, and ICE91 only warns that they do not follow ALLUSERS, which a perUser package never reads. -->
     <!-- ICE61 warns that the package removes a product of its own version, which Package.wxs's AllowSameVersionUpgrades asks for. -->
     <SuppressIces>ICE38;ICE61;ICE91</SuppressIces>
-    <DefineConstants>PayloadDir=$(PayloadDir);FullVersion=$(FullVersion);ProductVersion=$(ProductVersion);AppIcon=$(MSBuildThisFileDirectory)..\..\src\Keypaste.App\Assets\keypaste.ico</DefineConstants>
+    <DefineConstants>PayloadDir=$(PayloadDir);FullVersion=$(FullVersion);ProductVersion=$(ProductVersion);AppIcon=$(MSBuildThisFileDirectory)..\..\src\Keypaste.Desktop\Assets\keypaste.ico</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

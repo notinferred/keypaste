@@ -1,0 +1,132 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>Over a drawn frame: a field someone types in or chooses from has a visible label above it, or before it in its row.</summary>
+internal static class LabelledFields
+{
+    private const double _labelReach = 56;
+    private const double _besideReach = 16;
+
+    /// <summary>A sentence for each field on show with no label above it.</summary>
+    internal static IEnumerable<string> Problems(TopLevel window)
+    {
+        var shown = window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        var labels = shown.OfType<TextBlock>().Where(text => text.Classes.Contains("label") && !string.IsNullOrEmpty(text.Text)).ToList();
+
+        foreach (var field in shown.Where(AsksForAValue))
+        {
+            if (field.TransformToVisual(window) is not { } placed)
+            {
+                continue;
+            }
+
+            // A bare input in a field's cell is edged by the cell, which is what the label stands beside.
+            var edged = field.FindAncestorOfType<FieldCell>() is { } cell && cell.Classes.Contains("input")
+                ? cell.GetVisualDescendants().OfType<Border>().First(border => border.Name == "Cell")
+                : field;
+
+            if (edged.TransformToVisual(window) is not { } edge)
+            {
+                continue;
+            }
+
+            var bounds = new Rect(edged.Bounds.Size).TransformToAABB(edge);
+
+            if (!labels.Exists(label => IsAbove(label, field, bounds, window) || IsBeside(label, field, bounds, window)))
+            {
+                yield return $"the field {Automation(field)} has no label above it or beside it";
+            }
+        }
+    }
+
+    // The search field names itself by its icon and its one word and a title's picker is its heading; a mapping row's field takes its column's head; the box inside an AutoCompleteBox is that box's own.
+    // A custom field's row in Edit is named by the name typed where its label reads, so its name and value are the row's own label (founder, 2026-11-29).
+    private static bool AsksForAValue(Control control) =>
+        control is TextBox or MaskedInput or AutoCompleteBox or ComboBox or NumericUpDown or CalendarDatePicker
+        && !control.Classes.Contains("search")
+        && !control.Classes.Contains("title")
+        && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)
+        && !control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("map-row"))
+        && control.FindAncestorOfType<FieldRow>()?.LabelContent is not Control { IsVisible: true };
+
+    // A grouped row's label over its content labels all of it, as a narrow tag row's does its box under its chips.
+    private static bool IsAbove(TextBlock label, Control control, Rect field, TopLevel window)
+    {
+        if (label.TransformToVisual(window) is not { } placed)
+        {
+            return false;
+        }
+
+        var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
+        var zoom = Math.Abs(placed.M11);
+        var row = label.FindAncestorOfType<FieldRow>();
+        var sameRow = row is not null && ReferenceEquals(row, control.FindAncestorOfType<FieldRow>());
+
+        return bounds.Bottom <= field.Top + (2 * zoom)
+            && (sameRow || bounds.Bottom >= field.Top - (_labelReach * zoom))
+            && bounds.Left < field.Right
+            && field.Left < bounds.Right;
+    }
+
+    // A row of grouped rows, or a pop-up row such as Save in, puts its label before its field on the same line: left of it, or right of it under right to left.
+    // An item's row may put the field's own buttons between them, as it reads label, actions, field, and an Edit row the room it keeps for them.
+    private static bool IsBeside(TextBlock label, Control field, Rect fieldBounds, TopLevel window)
+    {
+        if (label.TransformToVisual(window) is not { } placed)
+        {
+            return false;
+        }
+
+        var bounds = new Rect(label.Bounds.Size).TransformToAABB(placed);
+        var zoom = Math.Abs(placed.M11);
+        var row = label.FindAncestorOfType<FieldRow>();
+        var sameRow = row is not null && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>());
+        var sameLine = bounds.Top < fieldBounds.Bottom && fieldBounds.Top < bounds.Bottom;
+        var buttons = sameRow
+            ? row!.GetVisualDescendants().OfType<Control>()
+                .Where(control => control is Button || control.Classes.Contains("edit-actions"))
+                .Where(control => control.IsEffectivelyVisible && control.TransformToVisual(window) is not null)
+                .Select(control => (Control: control, Bounds: new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value)))
+                // A button counts on the field's line; an Edit row's action room is a column of the whole row, so it counts on any line of it.
+                .Where(step => step.Control is not Button || (step.Bounds.Top < fieldBounds.Bottom && fieldBounds.Top < step.Bounds.Bottom))
+                .Select(step => step.Bounds).ToList()
+            : [];
+
+        return (Reaches(bounds.Right, fieldBounds.Left, buttons, zoom, leftToRight: true) || Reaches(bounds.Left, fieldBounds.Right, buttons, zoom, leftToRight: false))
+            && (sameRow || sameLine);
+    }
+
+    /// <summary>Whether the field starts within reach of <paramref name="edge"/>, stepping over any of <paramref name="buttons"/> that each start within reach of the last.</summary>
+    private static bool Reaches(double edge, double field, List<Rect> buttons, double zoom, bool leftToRight)
+    {
+        bool Near(double from, double to) => leftToRight
+            ? to >= from - (2 * zoom) && to <= from + (_besideReach * zoom)
+            : to <= from + (2 * zoom) && to >= from - (_besideReach * zoom);
+
+        for (var steps = 0; steps <= buttons.Count; steps++)
+        {
+            if (Near(edge, field))
+            {
+                return true;
+            }
+
+            var next = buttons.FirstOrDefault(button => Near(edge, leftToRight ? button.Left : button.Right));
+
+            if (next == default)
+            {
+                return false;
+            }
+
+            edge = leftToRight ? next.Right : next.Left;
+        }
+
+        return false;
+    }
+
+    private static string Automation(Control field) =>
+        Avalonia.Automation.AutomationProperties.GetName(field) ?? field.Name ?? field.GetType().Name;
+}

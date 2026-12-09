@@ -1,0 +1,364 @@
+using System.ComponentModel;
+using Keypaste.Core;
+using Keypaste.Core.Activity;
+
+namespace Keypaste.Desktop.ViewModels;
+
+/// <summary>
+/// One line of the entry list: a name, where it lives, its username and its web address, and nothing else.
+/// </summary>
+/// <param name="Title">The entry's title.</param>
+/// <param name="GroupPath">Its group, or empty at the root.</param>
+/// <param name="Fields">
+/// Which of the entry's fields the current query was found in, or
+/// <see cref="MatchedFields.None"/> when there is no query.
+/// </param>
+/// <remarks>
+/// <para>
+/// <b>The list shows title, kind, group, agent use, username and URL, and never a password or a
+/// custom field's value.</b> A username and a web address are what KeePassXC's table shows
+/// too; the password, the notes and every custom field stay out of the row, so "the list holds no
+/// secret" is a claim about the list rather than about which entry happens to be selected. An
+/// implementation that read every password into every row would fail <c>SecretHygieneTests</c> on the
+/// entry it never selected.
+/// </para>
+/// <para>
+/// <b><see cref="Fields"/> and <see cref="Tags"/> are what came from a search, and neither is a
+/// value.</b> The matching happens in <see cref="Core.Vault.Search"/>: what comes back is a member of a
+/// fixed enum and the entry's own tags the query was in, which are labels rather than values.
+/// </para>
+/// </remarks>
+internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fields = MatchedFields.None) : INotifyPropertyChanged
+{
+    private EntryUseState _use;
+    private string _lastUsedText = string.Empty;
+
+    /// <inheritdoc/>
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>In use while an agent's request waits on this entry, which the row's dot shows; else recent or idle by its last use, an agent's or the person's browser's.</summary>
+    internal EntryUseState Use
+    {
+        get => _use;
+        private set
+        {
+            if (_use != value)
+            {
+                _use = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Use)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsInUse)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRecent)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsIdle)));
+            }
+        }
+    }
+
+    internal bool IsInUse => _use == EntryUseState.InUse;
+
+    internal bool IsRecent => _use == EntryUseState.Recent;
+
+    internal bool IsIdle => _use == EntryUseState.Idle;
+
+    /// <summary>"in use", "4m ago", "3h ago", "2d ago" or "never"; empty until activity is read.</summary>
+    internal string LastUsedText
+    {
+        get => _lastUsedText;
+        private set
+        {
+            if (!string.Equals(_lastUsedText, value, StringComparison.Ordinal))
+            {
+                _lastUsedText = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LastUsedText)));
+            }
+        }
+    }
+
+    private bool _needsAttention;
+
+    /// <summary>Whether Security's last check found a problem with the item's password that nobody dismissed, which the row's dot shows.</summary>
+    internal bool NeedsAttention
+    {
+        get => _needsAttention;
+        set
+        {
+            if (_needsAttention != value)
+            {
+                _needsAttention = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NeedsAttention)));
+            }
+        }
+    }
+
+    /// <summary>When the person last copied one of its values in keypaste (GL-098), or null when never, which search ranks by.</summary>
+    internal long? CopiedTicks { get; set; }
+
+    /// <summary>The item's usage count while it counts as copied from, which ranks items copied from at the same time.</summary>
+    internal ulong CopyCount { get; set; }
+
+    /// <summary>When it was last used, for sorting: in use is the latest there is, and never answered has no time.</summary>
+    internal long? LastUsedTicks { get; private set; }
+
+    /// <summary>Takes this entry's use from the latest picture, without rebuilding the list.</summary>
+    /// <param name="activity">The picture.</param>
+    /// <param name="now">The time to measure from.</param>
+    internal void Apply(EntryActivity activity, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+
+        // A path names both items of a pair, so of one of them only what names its UUID is its own.
+        var use = activity.Use(Name, byItem: SharesItsName);
+        Use = use.State;
+        LastUsedText = UseText.LastUsed(use, now);
+        LastUsedTicks = use.State == EntryUseState.InUse ? long.MaxValue : use.LastUsed?.UtcTicks;
+    }
+
+    /// <summary>Rows are the same row when they are the same item of the same kind, show the same fields and are found for the same reason; their use is not identity.</summary>
+    /// <param name="other">The other row.</param>
+    /// <returns>Whether they are equal.</returns>
+    public bool Equals(EntryRow? other) =>
+        other is not null
+        && ReferenceEquals(Vault, other.Vault)
+        && string.Equals(Uuid, other.Uuid, StringComparison.Ordinal)
+        && string.Equals(Title, other.Title, StringComparison.Ordinal)
+        && string.Equals(GroupPath, other.GroupPath, StringComparison.Ordinal)
+        && string.Equals(Username, other.Username, StringComparison.Ordinal)
+        && string.Equals(Url, other.Url, StringComparison.Ordinal)
+        && Kind == other.Kind
+        && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
+        && Fields == other.Fields
+        && SearchScore == other.SearchScore
+        && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal)
+        && Marks.Count == other.Marks.Count
+        && Marks.Zip(other.Marks).All(pair => pair.First.Field == pair.Second.Field && pair.First.Tag == pair.Second.Tag && pair.First.Spans.SequenceEqual(pair.Second.Spans));
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Title, GroupPath, Fields);
+
+    /// <summary>The item's KDBX UUID, which tells this row from another of the same name.</summary>
+    internal required string Uuid { get; init; }
+
+    /// <summary>The vault the item is in, whose session reads and writes it, or null for the list's own vault.</summary>
+    internal Session.AppVaultSession? Vault { get; init; }
+
+    /// <summary>The vault's title, muted on the row where the list holds several vaults' items; otherwise empty.</summary>
+    internal string VaultName { get; init; } = string.Empty;
+
+    /// <summary>Whether the row is one of a search's results, which names its folder.</summary>
+    internal bool IsResult { get; init; }
+
+    /// <summary>Where the item is, in its badge: a result's folder, and its vault where the list holds several vaults' items.</summary>
+    internal string Trail =>
+        string.Join(" · ", new[] { IsResult && VaultFolders.IsFolder(GroupPath) ? VaultFolders.NameOf(GroupPath) : string.Empty, VaultName }.Where(part => part.Length > 0));
+
+    internal bool HasTrail => Trail.Length > 0;
+
+    /// <summary>What core reads and writes this item through.</summary>
+    /// <remarks>
+    /// Carries the title the vault holds and is never sanitized. <see cref="Path"/> is the two
+    /// joined, and joining is lossy: a title containing a separator and a group of that name
+    /// produce the same string, so a mutation addressed by path can reach the wrong entry.
+    /// </remarks>
+    internal EntryName Name => new(GroupPath, Title) { Uuid = Uuid };
+
+    /// <summary>Whether another item holds this UUID too, which KeePass's format forbids and a damaged file can do.</summary>
+    internal bool SharesItsUuid { get; init; }
+
+    /// <summary>Whether <paramref name="item"/> reaches this row's item: its UUID, and its name too where the UUID alone cannot say.</summary>
+    /// <param name="item">A name carrying a UUID, or null.</param>
+    /// <returns>Whether it is this item.</returns>
+    internal bool Is(EntryName? item) =>
+        item is not null
+        && string.Equals(item.Uuid, Uuid, StringComparison.Ordinal)
+        && (!SharesItsUuid || item == Name);
+
+    /// <summary>Whether another item in this group has this title.</summary>
+    internal bool SharesItsName => SharedNameTell is not null;
+
+    /// <summary>What tells this item from the others of its name, empty when nothing does, or null when no other has it.</summary>
+    internal string? SharedNameTell { get; init; }
+
+    /// <summary>The path as a sentence names this item, with its tell when another item has the path too.</summary>
+    internal string DisplayPath => SameNameTells.WithTell(EntryNameSanitizer.SanitizePath(Path).Text, SharedNameTell);
+
+    /// <summary>The title as a sentence names this item, with its tell when another item has the path too.</summary>
+    internal string DisplayName => SameNameTells.WithTell(DisplayTitle, SharedNameTell);
+
+    /// <summary>The entry's full path, as a person reads and types it.</summary>
+    /// <remarks>
+    /// <b>A label and a lookup, not an identity</b> — see <see cref="Name"/>. It carries the title
+    /// the vault holds and is never sanitized, because selection matching goes through it. What the
+    /// screen shows is <see cref="DisplayTitle"/>.
+    /// </remarks>
+    internal string Path => GroupPath.Length == 0 ? Title : GroupPath + "/" + Title;
+
+    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
+    internal string DisplayTitle { get; } = EntryNameSanitizer.Sanitize(Title).Text;
+
+    /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
+    /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
+    public override string ToString() =>
+        string.Join(", ", new[] { DisplayTitle, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
+
+    /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
+    internal string Username { get; init; } = string.Empty;
+
+    /// <summary>The entry's web address, as the vault holds it. Never drawn; see <see cref="DisplayUrl"/>.</summary>
+    internal string Url { get; init; } = string.Empty;
+
+    /// <summary>The username column, scrubbed as the item's preview scrubs it.</summary>
+    internal string DisplayUsername => DisplayTextSanitizer.Sanitize(Username, DisplayTextSanitizer.MaximumLength).Text;
+
+    /// <summary>The URL column, scrubbed as the item's preview scrubs it.</summary>
+    internal string DisplayUrl => DisplayTextSanitizer.Sanitize(Url, DisplayTextSanitizer.MaximumLength).Text;
+
+    /// <summary>
+    /// The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind, followed by its
+    /// folder when only the folder matched, such as "maya@acme.dev · in Work"; never a password or a field's value.
+    /// </summary>
+    internal string SecondLine => Why.Length > 0 ? Why
+        : FolderReason.Length > 0 ? Telling + UseText.DetailSeparator + FolderReason
+        : Telling;
+
+    private string Telling =>
+        SharedNameTell is { Length: > 0 } tell ? tell
+        : DisplayUsername.Length > 0 ? DisplayUsername
+        : KindLabel;
+
+    /// <summary>The folder a search found the item by when nothing else matched, such as "in Work / AWS"; empty otherwise.</summary>
+    internal string FolderReason => Fields == MatchedFields.GroupPath && VaultFolders.IsFolder(GroupPath) ? UseText.InFolder(VaultFolders.NameOf(GroupPath)) : string.Empty;
+
+    /// <summary>Where the search found its words in <see cref="FolderReason"/>; none where scrubbing changed a name the folder draws.</summary>
+    internal IReadOnlyList<TextSpan> FolderReasonMarks
+    {
+        get
+        {
+            var name = VaultFolders.NameOf(GroupPath);
+
+            if (FolderReason.Length == 0 || !string.Equals(name, GroupPath.Replace("/", VaultFolders.Separator, StringComparison.Ordinal), StringComparison.Ordinal))
+            {
+                return [];
+            }
+
+            // Each '/' of the path is drawn as " / ", so a mark moves on by the separator's extra width for every '/' before it.
+            var at = FolderReason.LastIndexOf(name, StringComparison.Ordinal);
+            int Drawn(int index) => at + index + ((VaultFolders.Separator.Length - 1) * GroupPath.AsSpan(0, index).Count('/'));
+            return [.. SpansIn(MatchedFields.GroupPath).Select(span => new TextSpan(Drawn(span.Start), Drawn(span.Start + span.Length) - Drawn(span.Start)))];
+        }
+    }
+
+    /// <summary>Whether the item carries the favorite tag, which lists it in Favorites.</summary>
+    internal bool IsFavorite { get; init; }
+
+    /// <summary>Whether the item carries the shared tag, which lists it in Shared with me.</summary>
+    internal bool IsShared { get; init; }
+
+    /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
+    internal bool InProject { get; init; }
+
+    /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
+    internal string Site => _site ??= Core.Browser.WebOrigin.TryReadItem(Url.Trim(), out var origin)
+        ? DisplayTextSanitizer.Sanitize(origin.Site ?? origin.Host, DisplayTextSanitizer.MaximumLength).Text
+        : string.Empty;
+
+    private string? _site;
+
+    /// <summary>What the row's tile draws in place of the letter, from the item's website and kind.</summary>
+    internal Controls.ItemMark Mark => _mark ??= Controls.ItemMarks.Of(Url, Kind, InProject);
+
+    private Controls.ItemMark? _mark;
+
+    /// <summary>When the item last changed, as its file records it, or null when it was not read.</summary>
+    internal DateTimeOffset? Modified { get; init; }
+
+    /// <summary>When the item last changed, for sorting.</summary>
+    internal long? ModifiedTicks => Modified?.UtcTicks;
+
+    /// <summary>When the item last changed, "Changed" and the moment; empty when it was not read.</summary>
+    internal string ChangedText { get; init; } = string.Empty;
+
+    /// <summary>The row's tooltip, which carries the time the row does not draw.</summary>
+    internal string? ChangedTip => ChangedText.Length > 0 ? ChangedText : null;
+
+    /// <summary>The item's UUID as a <see cref="Guid"/>, which picks its monogram's hue.</summary>
+    internal Guid Hue => Guid.TryParseExact(Uuid, "N", out var id) ? id : Guid.Empty;
+
+    /// <summary>Where the search found its words in each field that matched, as Core places them; none outside a search.</summary>
+    internal IReadOnlyList<MatchMarks> Marks { get; init; } = [];
+
+    /// <summary>Where the search found its words in the title the row draws; none where scrubbing changed what it draws.</summary>
+    internal IReadOnlyList<TextSpan> TitleMarks => string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title) : [];
+
+    /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
+    internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];
+
+    /// <summary>Where the search found its words in the second line: its username, the tags its reason names, or the folder it was found by.</summary>
+    internal IReadOnlyList<TextSpan> SecondLineMarks =>
+        Why.Length > 0 && string.Equals(SecondLine, Why, StringComparison.Ordinal) ? TagMarksIn(Why)
+        : FolderReason.Length > 0 ? [.. FolderReasonMarks.Select(span => span with { Start = span.Start + SecondLine.Length - FolderReason.Length })]
+        : string.Equals(SecondLine, DisplayUsername, StringComparison.Ordinal) ? UsernameMarks
+        : [];
+
+    /// <summary>Where the search found its words in the tags a line names, each tag found where the line first spells it.</summary>
+    /// <param name="line">A line naming the matched tags, scrubbed as names are.</param>
+    /// <returns>The marks, moved to where each tag lies in the line.</returns>
+    internal IReadOnlyList<TextSpan> TagMarksIn(string line)
+    {
+        List<TextSpan> spans = [];
+
+        foreach (var mark in Marks.Where(mark => mark.Field == MatchedFields.Tag && mark.Tag is not null))
+        {
+            var at = line.IndexOf(mark.Tag!, StringComparison.Ordinal);
+
+            if (at >= 0 && string.Equals(EntryNameSanitizer.Sanitize(mark.Tag!).Text, mark.Tag, StringComparison.Ordinal))
+            {
+                spans.AddRange(mark.Spans.Select(span => span with { Start = span.Start + at }));
+            }
+        }
+
+        return [.. spans.OrderBy(span => span.Start)];
+    }
+
+    private IReadOnlyList<TextSpan> SpansIn(MatchedFields field) => Marks.FirstOrDefault(mark => mark.Field == field)?.Spans ?? [];
+
+    /// <summary>How well the current query matched, as Core scores it: higher ranks first; zero outside a search.</summary>
+    internal int SearchScore { get; init; }
+
+    /// <summary>The entry's own tags the current query was in, or none when there is no query or it matched no tag.</summary>
+    internal IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>What sort of entry this is, read from which fields are filled in.</summary>
+    internal EntryKind Kind { get; init; }
+
+    /// <summary>The icon the row draws for its kind.</summary>
+    internal string Icon => EntryKinds.Icon(Kind);
+
+    /// <summary>The kind column: login, note and so on.</summary>
+    internal string KindLabel => EntryKinds.Label(Kind);
+
+    /// <summary>What a match the row does not draw was found in, the website or tags by name; empty when the title or the username shows it.</summary>
+    /// <remarks>A tag is a label, scrubbed as a name is.</remarks>
+    internal string Why
+    {
+        get
+        {
+            if (Fields.HasFlag(MatchedFields.Title) || Fields.HasFlag(MatchedFields.Username))
+            {
+                return string.Empty;
+            }
+
+            List<string> reasons = [];
+
+            if (Fields.HasFlag(MatchedFields.Url))
+            {
+                reasons.Add(Resources.Strings.URL);
+            }
+
+            if (Fields.HasFlag(MatchedFields.Tag) && Tags.Count > 0)
+            {
+                reasons.Add(UseText.MatchedTags(Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text)));
+            }
+
+            return string.Join(", ", reasons);
+        }
+    }
+}

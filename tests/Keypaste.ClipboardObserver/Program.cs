@@ -8,15 +8,15 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
-using Keypaste.App.Views;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
-using DesktopApp = Keypaste.App.App;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using DesktopApp = Keypaste.Desktop.App;
 
 namespace Keypaste.ClipboardObserver;
 
@@ -60,7 +60,7 @@ internal static class Program
         }
 
         var observer = new Observer(options, Path.Combine(home, "observer.kdbx"));
-        var code = Keypaste.App.Program.BuildAvaloniaApp()
+        var code = Keypaste.Desktop.Program.BuildAvaloniaApp()
             .StartWithClassicDesktopLifetime([], desktop => desktop.Startup += (_, _) =>
                 Dispatcher.UIThread.Post(() => _ = observer.RunAsync(desktop)));
 

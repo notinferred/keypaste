@@ -1,0 +1,189 @@
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+using static Keypaste.Desktop.Tests.Session.JourneyDriver;
+
+namespace Keypaste.Desktop.Tests.Session;
+
+/// <summary>
+/// Through the app as launch composes it, each advanced feature is reached from its one home:
+/// diagnostics from its Settings section, the log's hash check from Activity, and an
+/// agent's settings from its row on Agents; none of them is left on Agents or on Settings' own sections.
+/// </summary>
+/// <remarks>
+/// Driven as <see cref="FourPlacesJourneyTests"/> is, pressing controls where the window draws them.
+/// The home is the process's own, so the journey writes and reads only under its own client label.
+/// </remarks>
+[Trait("Level", "UI")]
+public sealed class OneHomeJourneyTests
+{
+    private const string _client = "one-home-journey";
+    private const string _label = "one-home";
+
+    /// <summary>What only the moved controls and facts are called; none may be named where they no longer live.</summary>
+    private static readonly string[] _moved =
+        ["Check log integrity", "Copy latest hash", "KEYPASTE_HOME", "keypaste home"];
+
+    [Fact]
+    public Task Every_advanced_feature_is_reached_from_its_one_home() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            var vault = Path.Combine(fixture.Home, "one-home.kdbx");
+
+            using (var created = ClaimedVault.Create(vault, TempVault.Password))
+            {
+                ProjectVariables.Set(created, "billing", "STRIPE_KEY", "sk-one-home");
+                created.Save();
+            }
+
+            var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
+            Record(vault);
+
+            // A person who has seen the tour, whose dialog would cover the places this journey goes to.
+            new DesktopPreferences(home).KeepTourSeen();
+
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy };
+            app.Launch(lifetime);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+
+            var main = lifetime.MainWindow!;
+            main.Width = 1280;
+            main.Height = 800;
+            main.Show();
+            var root = main.FindControl<ContentControl>("Root")!;
+
+            var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);
+            Assert.True(unlock.Offer(vault, null));
+            WindowInput.Drain();
+            WindowInput.Click(main, Named<MaskedInput>(main, "Password"));
+            WindowInput.Type(main, TempVault.Password);
+            Key(main, PhysicalKey.Enter, RawInputModifiers.None);
+            await Until(() => root.Content is ShellView);
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+
+            // Settings' own sections carry none of the controls or facts of the sections that are screens of their own.
+            Chord(main, PhysicalKey.Digit4);
+            AssertNamesNone(main, "Settings");
+            AccentElements.AssertOne(main, null, "Settings");
+
+            // The facts a support question needs, from Settings › Diagnostics.
+            OpenSection(main, SettingsSectionChoice.Diagnostics);
+            var diagnostics = Assert.IsType<DiagnosticsViewModel>(shell.Content);
+            var facts = AutomationNames(main);
+            Assert.Contains(vault, facts);
+            Assert.Contains(KeypasteHome.Resolve(home), facts);
+            Assert.Contains(diagnostics.Version, facts);
+            AccentElements.AssertOne(main, null, "Diagnostics");
+
+            // An agent's settings, opened by choosing its row on Agents, which carries no dropdown until they are.
+            await using var bridge = await ConnectAsync(app.Authority!, vault);
+            Chord(main, PhysicalKey.Digit2);
+            await Until(() => AgentRowOf(main) is not null, () => "no row for the bridge");
+            AssertNamesNone(main, "Agents");
+            Assert.DoesNotContain(main.GetVisualDescendants().OfType<ComboBox>(), box => box.IsEffectivelyVisible);
+            AccentElements.AssertOne(main, null, "Agents");
+
+            DismissToasts(shell);
+            PressRow(main, "AgentRows", row => row is AgentRow { Label: _label });
+            await Until(
+                () => main.GetVisualDescendants().OfType<AgentSettingsView>().Any(panel => panel is { IsEffectivelyVisible: true, DataContext: AgentSettingsViewModel { Agent: _label } }),
+                () => "the settings did not open");
+            AccentElements.AssertOne(main, null, "Agents, an agent's settings open");
+            AccentElements.AssertOne(main, null, "Agents, the mode changed");
+
+            // Activity holds the records and the chain's hash check.
+            Press(main, Named<Button>(main, "OpenActivity"));
+            var log = Assert.IsType<LogViewModel>(shell.Content);
+            // The app reads and checks the log off the screen's thread and posts the rows back, so they arrive after the press.
+            await Until(() => log.Rows.Any(row => row.Actor == _label), () => $"Activity shows {log.Rows.Count} rows, none from {_label}");
+            AccentElements.AssertOne(main, null, "Activity");
+            log.VerifyCommand.Press();
+            Assert.True(log.VerdictShown);
+            Press(main, Named<Button>(main, "CopyHash"));
+            await Until(() => shell.Clipboard.Label == "Latest hash");
+            AccentElements.AssertOne(main, null, "Activity, its verdict shown");
+
+            Chord(main, PhysicalKey.L);
+            await Until(() => root.Content is UnlockView);
+            main.Close();
+        });
+
+    /// <summary>Closes the toasts and the clipboard's countdown, which the clock here never ends, so they lie over the middle of the window where the journey presses.</summary>
+    private static void DismissToasts(ShellViewModel shell)
+    {
+        shell.Toasts.Shown.ToList().ForEach(toast => toast.CloseCommand.Press());
+        if (shell.Clipboard.ClearNowCommand.CanExecute(null))
+        {
+            shell.Clipboard.ClearNowCommand.Execute(null);
+        }
+
+        WindowInput.Drain();
+    }
+
+    /// <summary>Fails when the automation tree names a control or fact that has moved to Settings › Advanced.</summary>
+    private static void AssertNamesNone(Window window, string where)
+    {
+        var names = AutomationNames(window);
+        var left = _moved.Where(names.Contains).ToList();
+        Assert.True(left.Count == 0, $"{where} still carries {string.Join(", ", left)}");
+    }
+
+    /// <summary>Chooses a section in the Settings section list in view, as a press on its row does.</summary>
+    private static void OpenSection(Window window, SettingsSectionChoice section)
+    {
+        window.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "SettingsSections", IsEffectivelyVisible: true }).SelectedItem = section;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>This journey's agent's row in the Agents list, once the screen lists it.</summary>
+    private static ListBoxItem? AgentRowOf(Window window) =>
+        window.GetVisualDescendants().OfType<ListBoxItem>()
+            .SingleOrDefault(item => item is { DataContext: AgentRow { Label: _label }, IsEffectivelyVisible: true });
+
+    /// <summary>A record of this journey's own, so the log has a table to check.</summary>
+    private static void Record(string vault)
+    {
+        var path = KeypasteHome.AuditPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+        Assert.True(AuditLog.TryOpen(path, TimeProvider.System, out var log, out var error), error);
+
+        using (log)
+        {
+            Assert.True(
+                log!.TryAppend(
+                    new AuditRecord
+                    {
+                        Tool = "request_credential",
+                        Client = new AuditClient(_client, "1.0", _label),
+                        Decision = AuditDecision.Denied,
+                        Method = AuditMethod.Prompt,
+                        Reason = "the journey's own record",
+                        Vault = vault,
+                    },
+                    out var failure),
+                failure);
+        }
+    }
+
+    private static async Task<ApproverClient> ConnectAsync(AppAuthority authority, string vault)
+    {
+        var endpoint = Assert.IsType<AuthorityStatus.Serving>(authority.Status).Endpoint;
+        var client = await ApproverClient.TryConnectAsync(endpoint, Wait, Token);
+        Assert.NotNull(client);
+        Assert.True((await client.AttachAsync(new AttachRequest(vault) { Client = new AttachClient(_client, "1.0", _label) }, Token))!.Attached);
+        return client;
+    }
+}

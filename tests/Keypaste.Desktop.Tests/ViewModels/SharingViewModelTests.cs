@@ -1,0 +1,720 @@
+using System.Net;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Account;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Sharing;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels;
+
+/// <summary>
+/// The Sharing screen's form and list, against a fake share service: the link leaves only through the
+/// clipboard's countdown, the list shows limits and statuses, never a key or a value, and a server
+/// that does not take shares is shown as such rather than as a success.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class SharingViewModelTests : IDisposable
+{
+    private const string _stripeValue = "sk_live_THE-VALUE-THAT-MUST-NOT-SHOW";
+
+    private readonly TempVault _vault = new();
+    private readonly FakeShareServer _server = new();
+    private readonly Tests.Clipboard.FakeClipboard _clipboard = new();
+    private readonly ManualClock _clock = new(AppClock.Start);
+    private readonly AppVaultSession _session;
+    private readonly ClipboardCountdown _countdown;
+    private readonly List<string> _toasts = [];
+
+    public SharingViewModelTests()
+    {
+        using (var vault = ClaimedVault.Open(_vault.Path_, TempVault.Password))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "env/acme-api", Title = "STRIPE_KEY", Password = _stripeValue });
+            vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "no-password", Username = "sam" });
+            vault.AddEntry(new VaultEntry { GroupPath = ReservedGroups.Tokens, Title = "hidden", Password = "verifier" });
+            vault.Save();
+        }
+
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _vault.Home);
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_vault.Path_, master.Value));
+        }
+
+        _server.Now = _clock.GetUtcNow();
+        _countdown = new ClipboardCountdown(_clipboard, _clock);
+        TestAccount.SignIn(_vault.Home);
+    }
+
+    public void Dispose()
+    {
+        _countdown.Dispose();
+        _session.Dispose();
+        _server.Dispose();
+        _vault.Dispose();
+    }
+
+    /// <summary>What the sign-in's polls wait on, apart from the session's clock and its timers.</summary>
+    private readonly ManualClock _polls = new(AppClock.Start);
+
+    private AccountSignIn SignIn() => new(new AccountClient(_server), new AccountStore(_vault.Home), _polls);
+
+    private SharingViewModel Sheet(EntryName what) => new(
+        _session,
+        _countdown,
+        new ShareService(
+            new ShareClient(_server, ShareEndpoint.Default),
+            _clock,
+            _vault.Home,
+            () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
+        _toasts.Add,
+        what: what,
+        account: SignIn());
+
+    private static readonly EntryName _stripe = new("env/acme-api", "STRIPE_KEY");
+
+    [Fact]
+    public void SignedIn_TheSheetShowsItsForm()
+    {
+        using var sheet = Sheet(_stripe);
+
+        Assert.False(sheet.NeedsAccount);
+        Assert.True(sheet.ShowsForm);
+        Assert.Same(sheet.CreateCommand, sheet.ConfirmCommand);
+        Assert.True(sheet.CreateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task SignedOut_TheSheetSignsInByAnEmailedLink_ThenShowsItsForm()
+    {
+        new AccountStore(_vault.Home).Forget();
+        _server.AccountRequired = true;
+        using var sheet = Sheet(_stripe);
+
+        Assert.True(sheet.NeedsAccount);
+        Assert.False(sheet.ShowsForm);
+        Assert.False(sheet.CreateCommand.CanExecute(null));
+        var signIn = sheet.SignIn!;
+        Assert.True(signIn.IsAsking);
+        Assert.Same(signIn.SendCommand, sheet.ConfirmCommand);
+        Assert.False(signIn.SendCommand.CanExecute(null));
+        Assert.Empty(_server.Requests);
+
+        signIn.Email = "new@acme.dev";
+        await signIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+        Assert.True(signIn.IsWaiting);
+
+        Assert.Single(_server.Logins.Values);
+        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", signIn.WaitingText);
+        Assert.Equal("Waiting… (expires in 15 minutes)", signIn.ExpiresText);
+        Assert.False(signIn.IsAsking);
+        Assert.Null(sheet.ConfirmCommand);
+
+        _server.Confirm(_server.Logins.Keys.Single());
+        _polls.Advance(AccountSignIn.PollInterval);
+        await signIn.Waiting;
+
+        Assert.False(sheet.NeedsAccount);
+        Assert.Same(sheet.CreateCommand, sheet.ConfirmCommand);
+        Assert.Equal("new@acme.dev", new AccountStore(_vault.Home).Read()!.Email);
+
+        await sheet.CreateCommand.PressAsync();
+        Assert.Null(sheet.Error);
+        Assert.Single(_server.Shares);
+    }
+
+    [Fact]
+    public async Task SignedOut_SendAgain_MailsANewCode_AndALinkThatExpiresSaysSo()
+    {
+        new AccountStore(_vault.Home).Forget();
+        using var sheet = Sheet(_stripe);
+        var signIn = sheet.SignIn!;
+        signIn.Email = "new@acme.dev";
+
+        await signIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+        await signIn.SendAgainCommand.ExecuteAsync(null);
+        await Until(() => _server.Requests.Count == 4 && _polls.PendingTimers > 0);
+        Assert.Equal(["new@acme.dev", "new@acme.dev"], _server.Mailed);
+
+        _server.Now += TimeSpan.FromMinutes(16);
+        _polls.Advance(AccountSignIn.PollInterval);
+        await signIn.Waiting;
+
+        Assert.True(signIn.IsAsking);
+        Assert.Equal("The link expired before it was confirmed. Send another.", signIn.Error);
+        Assert.True(sheet.NeedsAccount);
+    }
+
+    [Fact]
+    public async Task ATokenTheServiceRefuses_PutsTheSheetBackToSigningIn()
+    {
+        _server.AccountRequired = true;
+        _server.Tokens.Clear();
+        using var sheet = Sheet(_stripe);
+        Assert.False(sheet.NeedsAccount);
+
+        await sheet.CreateCommand.PressAsync();
+
+        Assert.True(sheet.NeedsAccount);
+        Assert.Null(sheet.Error);
+        Assert.Null(_clipboard.Content);
+        Assert.Empty(_server.Shares);
+        Assert.Null(new AccountStore(_vault.Home).Read());
+    }
+
+    [Fact]
+    public async Task ClosingTheSheet_StopsTheWait()
+    {
+        new AccountStore(_vault.Home).Forget();
+        var sheet = Sheet(_stripe);
+        sheet.SignIn!.Email = "new@acme.dev";
+        await sheet.SignIn.SendCommand.ExecuteAsync(null);
+        await Until(() => _polls.PendingTimers > 0);
+
+        sheet.Dispose();
+        await Until(() => _polls.PendingTimers == 0);
+        _server.Confirm(_server.Logins.Keys.Single());
+        _polls.Advance(AccountSignIn.PollInterval);
+
+        Assert.Equal(2, _server.Requests.Count);
+        Assert.Null(new AccountStore(_vault.Home).Read());
+    }
+
+    private SharingViewModel Screen(string? unavailable = null, EntryName? what = null) => new(
+        _session,
+        _countdown,
+        new ShareService(
+            new ShareClient(_server, ShareEndpoint.Default),
+            _clock,
+            _vault.Home,
+            () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
+        _toasts.Add,
+        unavailable,
+        what);
+
+    /// <summary>Two saved items at <c>services/Mail</c> with these usernames, each addressed by its UUID.</summary>
+    private (EntryName First, EntryName Second) PlantPair(string firstUsername, string secondUsername)
+    {
+        var vault = _session.Unlocked!;
+        vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = firstUsername, Password = "first-mail-password" });
+        vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = secondUsername, Password = "second-mail-password" });
+        vault.Save();
+
+        var uuids = vault.ReadEntries().Where(entry => entry.Title == "Mail").Select(entry => entry.Uuid).ToList();
+        var name = new EntryName("services", "Mail");
+        return (name with { Uuid = uuids[0] }, name with { Uuid = uuids[1] });
+    }
+
+    /// <summary>Shares the item as its Share… dialog does and returns the link's id.</summary>
+    private async Task<string> ShareFromTheDialog(EntryName item)
+    {
+        using var dialog = Screen(what: item);
+        await dialog.CreateCommand.PressAsync();
+        Assert.Null(dialog.Error);
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out _));
+        return id;
+    }
+
+    [Fact]
+    public void Defaults_Are24hOneViewAndTheWholeItem()
+    {
+        using var screen = Screen();
+
+        Assert.Equal("24h", screen.Ttl);
+        Assert.Equal(1, screen.Views);
+        Assert.Equal(ShareService.WholeItem, screen.Field);
+        Assert.True(screen.RequirePassphrase);
+        Assert.True(screen.Passphrase.IsGenerated);
+        Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
+        Assert.Null(screen.Draft());
+        Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
+        Assert.Equal([1, 3, 10], screen.ViewChoices);
+        Assert.Empty(screen.Rows);
+        Assert.True(screen.IsEmpty);
+        Assert.False(screen.IsUnavailable);
+        Assert.Contains("env/acme-api/STRIPE_KEY", screen.Candidates);
+        Assert.DoesNotContain(screen.Candidates, path => path.StartsWith(ReservedGroups.Root, StringComparison.Ordinal));
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task Create_CopiesTheLink_AndAddsARow()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.Views = 3;
+        screen.Recipient = "sam@acme.dev";
+        screen.RequirePassphrase = false;
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Null(screen.Error);
+        Assert.False(screen.HasMadePassphrase);
+        Assert.NotNull(_clipboard.Content);
+        Assert.True(_clipboard.ContentWasSetAsASecret);
+        Assert.True(_countdown.IsCounting);
+        Assert.True(ShareLink.TryParse(_clipboard.Content, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out _));
+        Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
+
+        // The link stays on screen with its terms, and nothing hurries the person: no toast, no countdown of its own.
+        Assert.Empty(_toasts);
+        Assert.True(screen.IsMade);
+        Assert.Equal(_clipboard.Content, screen.Link);
+        Assert.Equal("Opens 3 times. Expires in 24 hours.", screen.MadeTerms);
+        Assert.Same(screen.DoneCommand, screen.ConfirmCommand);
+        Assert.Null(screen.Draft());
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal(id, row.Id);
+        Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
+        Assert.Equal("For sam@acme.dev · 3 views · 24 hours", row.Detail);
+        Assert.Equal("Not opened yet", row.Status);
+        Assert.Equal(ShareStatusTone.Ok, row.StatusTone);
+        Assert.StartsWith("Status checked ", screen.CheckedText, StringComparison.Ordinal);
+        Assert.Equal("Revoke…", row.RevokeLabel);
+        Assert.DoesNotContain(key, row.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_toasts, toast => toast.Contains(key, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Create_WithAPassphrase_SealsWithIt()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.Passphrase.Clear();
+
+        await screen.CreateCommand.PressAsync();
+        Assert.NotNull(screen.Error);
+        Assert.Empty(_server.Requests);
+
+        foreach (var c in "a long enough passphrase")
+        {
+            screen.Passphrase.Type(c);
+        }
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Null(screen.Error);
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, "a long enough passphrase", out _, out _));
+        Assert.EndsWith(" · needs a passphrase", Assert.Single(screen.Rows).Detail, StringComparison.Ordinal);
+        Assert.Equal("a long enough passphrase", screen.MadePassphrase.Compose());
+        Assert.True(screen.Passphrase.IsGenerated, "the next link gets a passphrase of its own");
+    }
+
+    [Fact]
+    public async Task Create_ByDefault_SealsWithAGeneratedPassphraseShownBesideTheLinkAndCopiedOnlyWhenAsked()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Null(screen.Error);
+        Assert.True(screen.HasMadePassphrase);
+        var passphrase = screen.ShownPassphrase.Reveal()!;
+        Assert.Equal(passphrase.Length, screen.ShownPassphrase.MaskedLength);
+        Assert.Equal(6, passphrase.Split('.').Length);
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
+        Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
+        Assert.False(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out _, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out _, out _));
+        Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        using (var log = new FileStream(KeypasteHome.AuditPath(_vault.Home), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var reader = new StreamReader(log))
+        {
+            Assert.DoesNotContain(passphrase, reader.ReadToEnd(), StringComparison.Ordinal);
+        }
+
+        await screen.CopyPassphraseCommand.PressAsync();
+        Assert.Equal(passphrase, _clipboard.Content);
+        Assert.True(_clipboard.ContentWasSetAsASecret);
+
+        screen.Dispose();
+        Assert.True(screen.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
+        Assert.Null(screen.ShownPassphrase.Reveal());
+    }
+
+    [Fact]
+    public async Task Create_ClipboardFailure_KeepsTheLinkOnScreenToCopy()
+    {
+        _clipboard.SetFails = true;
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Equal(Resources.Strings.TheLinkCouldNotBeCopied, screen.Error);
+        Assert.True(ShareLink.TryParse(screen.Link!, out var id, out _));
+        Assert.True(_server.Shares.ContainsKey(id));
+
+        _clipboard.SetFails = false;
+        await screen.CopyLinkCommand.PressAsync();
+        Assert.Null(screen.Error);
+        Assert.Equal(screen.Link, _clipboard.Content);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task Create_WhileTheServerTakesNoShares_SaysSo_AndDisablesTheForm(HttpStatusCode answer)
+    {
+        _server.Answer = _ => FakeShareServer.Json(answer, "{\"error\":\"not found\"}");
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.True(screen.IsUnavailable);
+        Assert.Equal("api.keypaste.com is not accepting shares right now.", screen.Unavailable);
+        Assert.Null(screen.Error);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.True(screen.CanRetry);
+        Assert.Null(_clipboard.Content);
+        Assert.Empty(_toasts);
+        Assert.Empty(screen.Rows);
+
+        _server.Answer = null;
+        await screen.RetryCommand.PressAsync();
+
+        Assert.False(screen.IsUnavailable);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+        Assert.NotNull(_clipboard.Content);
+        Assert.Single(screen.Rows);
+    }
+
+    [Fact]
+    public async Task Create_WhenTheServerCannotBeReached_SaysSo_AndDisablesTheForm()
+    {
+        _server.Unreachable = true;
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Equal("api.keypaste.com could not be reached.", screen.Unavailable);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.Null(_clipboard.Content);
+        Assert.Empty(_toasts);
+        Assert.Empty(screen.Rows);
+    }
+
+    [Fact]
+    public async Task Create_ARefusal_IsAnError_AndLeavesTheFormUsable()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "Work/no-password";
+        screen.Field = "password";
+
+        await screen.CreateCommand.PressAsync();
+
+        Assert.Equal("'Work/no-password' has no password to share.", screen.Error);
+        Assert.False(screen.IsUnavailable);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public void AnEndpointThatDoesNotResolve_KeepsTheFormOff_WithNoRetry()
+    {
+        using var screen = Screen(unavailable: "Sharing is off: KEYPASTE_SHARE_URL may only name a local development server.");
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+
+        Assert.True(screen.IsUnavailable);
+        Assert.False(screen.CanRetry);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task Revoke_RemovesTheRow()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+
+        screen.Selected = Assert.Single(screen.Rows);
+        await screen.RevokeCommand.PressAsync();
+
+        Assert.Equal("Revoked. The link no longer opens.", _toasts[^1]);
+        Assert.Empty(screen.Rows);
+        Assert.Empty(_server.Shares);
+        Assert.Null(screen.Selected);
+    }
+
+    [Fact]
+    public async Task RevokeRow_OnALiveLink_AsksFirst_AndOnlyConfirmingRevokesThatRow()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        await screen.CreateCommand.PressAsync();
+        Assert.Equal(2, screen.Rows.Count);
+        var target = screen.Rows[1];
+
+        screen.RevokeRowCommand.Press(target);
+
+        Assert.True(screen.Rows[1].IsConfirming);
+        Assert.False(screen.Rows[0].IsConfirming);
+        Assert.Equal(2, _server.Shares.Count);
+
+        screen.CancelRevokeCommand.Press();
+        Assert.False(screen.Rows[1].IsConfirming);
+        Assert.Equal(2, _server.Shares.Count);
+
+        screen.RevokeRowCommand.Press(screen.Rows[1]);
+        screen.ConfirmRevokeCommand.Press(screen.Rows[1]);
+        await Until(() => screen.Rows.Count == 1);
+
+        Assert.DoesNotContain(screen.Rows, row => row.Id == target.Id);
+        Assert.False(_server.Shares.ContainsKey(target.Id));
+        Assert.Single(_server.Shares);
+    }
+
+    [Fact]
+    public Task The_question_puts_Cancel_first_names_the_action_as_danger_and_Escape_takes_it_back() => HeadlessSession.On(async () =>
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var window = new Window { Width = 900, Height = 600, Content = new SharingView { DataContext = screen } };
+        window.Show();
+        Rendering.RenderedShell.Drain();
+
+        screen.RevokeRowCommand.Press(Assert.Single(screen.Rows));
+        Rendering.RenderedShell.Drain();
+
+        var buttons = window.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.GetVisualAncestors().OfType<ItemsControl>().Any())
+            .ToList();
+        Assert.Equal(["Cancel", "Revoke link"], buttons.Select(button => button.Content as string));
+        Assert.Contains("danger", buttons[1].Classes);
+        Assert.True(buttons[0].IsFocused);
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Rendering.RenderedShell.Drain();
+
+        Assert.False(Assert.Single(screen.Rows).IsConfirming);
+        Assert.Single(_server.Shares);
+        window.Close();
+    });
+
+    [Fact]
+    public async Task Revoke_NetworkFailure_KeepsTheRow_AndSaysTheLinkStillOpens()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.Unreachable = true;
+
+        screen.Selected = Assert.Single(screen.Rows);
+        await screen.RevokeCommand.PressAsync();
+
+        Assert.Equal("api.keypaste.com could not be reached. The link still opens.", screen.Error);
+        Assert.Single(screen.Rows);
+        Assert.Single(_server.Shares);
+    }
+
+    [Fact]
+    public async Task Refresh_ShowsWhatTheServerSays()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.OpenAll(Assert.Single(screen.Rows).Id);
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Opened or revoked", row.Status);
+        Assert.Equal(ShareStatusTone.Muted, row.StatusTone);
+        Assert.Equal("Remove", row.RevokeLabel);
+    }
+
+    [Fact]
+    public async Task Refresh_APartlyUsedLink_SaysHowManyViewsWereUsed()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.Views = 3;
+        await screen.CreateCommand.PressAsync();
+        var id = Assert.Single(screen.Rows).Id;
+        _server.Shares[id] = _server.Shares[id] with { ViewsLeft = 2 };
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("1 of 3 views used", row.Status);
+        Assert.Equal(ShareStatusTone.Info, row.StatusTone);
+        Assert.Equal("Revoke…", row.RevokeLabel);
+    }
+
+    [Fact]
+    public async Task Refresh_SaysWhoOpenedALink_AsTheServerAttestsIt()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.Views = 3;
+        await screen.CreateCommand.PressAsync();
+        var id = Assert.Single(screen.Rows).Id;
+        var first = _server.Now.AddHours(1);
+        var second = _server.Now.AddHours(2);
+        _server.Shares[id] = _server.Shares[id] with { ViewsLeft = 1 };
+        _server.Opens[id] = [(first, "bob@example.com"), (second, null)];
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("2 of 3 views used", row.Status);
+        Assert.Equal(
+            $"Opened by bob@example.com · {Globalization.PersonTime.MonthDay(first.ToLocalTime())}\nOpened (not signed in) · {Globalization.PersonTime.MonthDay(second.ToLocalTime())}",
+            row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_ALinkNotOpenedYet_SaysSoOnce()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Not opened yet", row.Status);
+        Assert.Empty(row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_ALinkThatNoLongerOpens_SaysWhetherAnyoneOpenedIt()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.OpenAll(Assert.Single(screen.Rows).Id);
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Opened or revoked", row.Status);
+        Assert.Equal("Not opened yet", row.Receipt);
+    }
+
+    [Fact]
+    public async Task Refresh_AServerThatKeepsNoReceipts_ShowsNoReceiptLine()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _server.BeforeIdentities = true;
+
+        await screen.RefreshCommand.PressAsync();
+
+        var row = Assert.Single(screen.Rows);
+        Assert.Equal("Not opened yet", row.Status);
+        Assert.Empty(row.Receipt);
+    }
+
+    [Fact]
+    public async Task Opening_TheScreen_AsksTheServerNothing()
+    {
+        using (var first = Screen())
+        {
+            first.SelectedWhat = "env/acme-api/STRIPE_KEY";
+            await first.CreateCommand.PressAsync();
+        }
+
+        var asked = _server.Requests.Count;
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 1);
+
+        Assert.Equal(asked, _server.Requests.Count);
+        Assert.Empty(screen.Rows[0].Status);
+        Assert.Equal("Not checked yet", screen.CheckedText);
+    }
+
+    [Fact]
+    public async Task Dispose_ForgetsEverythingReadFromTheVault()
+    {
+        var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+
+        screen.Dispose();
+
+        Assert.Empty(screen.Rows);
+        Assert.Empty(screen.Candidates);
+        Assert.Null(screen.SelectedWhat);
+        Assert.Null(screen.Error);
+        Assert.True(screen.Passphrase.IsZeroed);
+    }
+
+    [Fact]
+    public async Task TwoItemsOfOneName_EachRowSaysWhichWasShared_AndItsRevokeLineNamesIt()
+    {
+        var (first, second) = PlantPair("alice", "bob");
+        var firstId = await ShareFromTheDialog(first);
+        var secondId = await ShareFromTheDialog(second);
+
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 2);
+
+        var firstRow = screen.Rows.Single(row => row.Id == firstId);
+        var secondRow = screen.Rows.Single(row => row.Id == secondId);
+        Assert.Equal("services/Mail (alice)", firstRow.What);
+        Assert.Equal("services/Mail (bob)", secondRow.What);
+        Assert.Equal("Revoke the link to services/Mail (bob)? It stops working for good.", secondRow.ConfirmText);
+
+        screen.Selected = secondRow;
+        await screen.RevokeCommand.PressAsync();
+
+        Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(_vault.Home), out var lines, out _, out var error), error);
+        Assert.Equal(second.Uuid, Assert.Single(lines, line => line.Method == "share-revoked").Item);
+        Assert.Equal(first.Uuid, lines.Single(line => line.Method == "share-created" && line.Reason.Contains(firstId, StringComparison.Ordinal)).Item);
+    }
+
+    [Fact]
+    public async Task TwoItemsWithNothingToTell_EachRowNamesItsUuid()
+    {
+        var (first, second) = PlantPair(string.Empty, string.Empty);
+        var firstId = await ShareFromTheDialog(first);
+        var secondId = await ShareFromTheDialog(second);
+
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 2);
+
+        Assert.Equal($"services/Mail (item {first.Uuid![..8]})", screen.Rows.Single(row => row.Id == firstId).What);
+        Assert.Equal($"services/Mail (item {second.Uuid![..8]})", screen.Rows.Single(row => row.Id == secondId).What);
+    }
+
+    [Fact]
+    public async Task ARecordNamingNoItem_OnAPairsPath_StaysThePathAlone()
+    {
+        const string id = "Qm9vYmFyQm9vYmFyQm9vYg";
+        PlantPair("alice", "bob");
+        var now = _clock.GetUtcNow();
+        new ShareStore(_session.Unlocked!).Add(new ShareInfo(id, "services/Mail", "password", null, now, now.AddDays(1), 1, false, "https://keypaste.com"), "t");
+        _session.Unlocked!.Save();
+
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 1);
+
+        Assert.Equal("services/Mail", screen.Rows[0].What);
+    }
+
+    private static Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? expected = null) =>
+        Eventually.HoldsAsync(condition, TimeSpan.FromSeconds(10), $"never held: {expected}");
+}

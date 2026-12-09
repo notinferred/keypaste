@@ -8,7 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// The desktop app's crash reports across real processes: tests/Keypaste.AppDriver runs keypaste-app's own start on a headless
 /// display, crash reports composed as that start composes them, and stands in on loopback for api.keypaste.com's /v1/crash.
 /// </summary>
-/// <remarks>A first start, which asks for no terms, and what a UI-thread exception does inside the app are App.Tests' <c>CrashJourneyTests</c>.</remarks>
+/// <remarks>A first start, which asks for no terms, and what a UI-thread exception does inside the app are Desktop.Tests' <c>CrashJourneyTests</c>.</remarks>
 [Trait("Level", "Process")]
 public sealed class CrashReportTests
 {

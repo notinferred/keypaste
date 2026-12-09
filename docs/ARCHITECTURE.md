@@ -1,6 +1,6 @@
 # Code map
 
-Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Cli/`, `Mcp/`, `Browser/` and `App/` are in `src/Keypaste.<Project>/`. [SECURITY](../SECURITY.md#security-laws) owns the security laws.
+Where each part of keypaste lives, so a change starts from the right files. Paths under `Core/`, `Cli/`, `Mcp/`, `Browser/` and `Desktop/` are in `src/Keypaste.<Project>/`. [SECURITY](../SECURITY.md#security-laws) owns the security laws.
 
 ## Projects
 
@@ -11,7 +11,7 @@ Where each part of keypaste lives, so a change starts from the right files. Path
 | `src/Keypaste.Cli` | The `keypaste` command. The binary also carries the bridge and the browser relay, which `Program.cs` dispatches to before any vault access. | `Program.cs`, `CliApp.cs` |
 | `src/Keypaste.Mcp` | The bridge, `keypaste mcp`: a vault-free MCP server over stdio, a library whose one public type is `BridgeEntry` | `BridgeEntry.cs` |
 | `src/Keypaste.Browser` | The vault-free relay a browser starts as native messaging host `com.keypaste.browser`, speaking KeePassXC-Browser's protocol. One public type, `BrowserEntry`. | `BrowserEntry.cs`, `Relay.cs` |
-| `src/Keypaste.App` | The Avalonia desktop app | `Program.cs`, `App.axaml.cs` |
+| `src/Keypaste.Desktop` | The Avalonia desktop app | `Program.cs`, `App.axaml.cs` |
 | `extension` | The browser extension, a GPL-3.0 fork of KeePassXC-Browser 1.10.4.1 ([UPSTREAM.md](../extension/UPSTREAM.md)). Submodule of [keypaste-extension](https://github.com/notinferred/keypaste-extension). | `src/background/keepass.js`, `build.js` |
 | `third_party/KeePassLib` | The vendored KDBX engine, with BouncyCastle's Twofish compiled in. [KeePassLib's](../third_party/KeePassLib/UPSTREAM.md) and [BouncyCastle's](../third_party/KeePassLib/bouncycastle-twofish/UPSTREAM.md) UPSTREAM.md own provenance. Submodule of [keypaste-keepasslib](https://github.com/notinferred/keypaste-keepasslib). | — |
 
@@ -38,7 +38,7 @@ Both solutions write into `artifacts/`.
 
 | Process | Started by | Vault | Entry |
 |---|---|---|---|
-| Desktop app | The person, the login entry with `--background`, or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `App/Program.cs` |
+| Desktop app | The person, the login entry with `--background`, or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `Desktop/Program.cs` |
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
 | `keypaste run` | The person | Opens, reads and closes it, or asks the app | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |
@@ -54,20 +54,20 @@ Both solutions write into `artifacts/`.
 
 ### Desktop app
 
-- `App/Session/OpenVaults.cs` holds the open vaults, each an `AppVaultSession.cs` with its own claim, lifetime and pipe.
+- `Desktop/Session/OpenVaults.cs` holds the open vaults, each an `AppVaultSession.cs` with its own claim, lifetime and pipe.
 - One copy runs per user and `KEYPASTE_HOME` (`Core/Ownership/AppClaim.cs`). A second start, a handed file (`HandedFile.cs`) or a `keypaste:` link (`HandedLink.cs`) goes to the running copy; the app holds a link while every vault is locked. Each installer registers the scheme; on Linux every start points `Login/XdgLinkHandler.cs`'s entry at the running program. Every start keeps Open at login current (`Core/Login/`): Linux's entry re-pointed from a copy since moved, and on macOS an earlier LaunchAgent moved to the app's own login item, `MacLoginItem` over `SMAppService.mainApp` (`MacAppService.cs`). On a Mac's installed app each unlock offers Use keypaste in Terminal until the person answers it (`App.OfferTerminalLink`), the answer recorded in `app.toml`.
-- `App/Session/SessionHost.cs` serves each vault to agents. `WindowApprovalChannel.cs` asks the person, one prompt at a time across all vaults, in a window under `Views/`.
-- Waiting to unlock: `App/Session/WaitingList.cs` listens on each locked vault's endpoints and shows the requests `Core/Ownership/WaitingToUnlock.cs` holds (`ViewModels/WaitingRow.cs`).
+- `Desktop/Session/SessionHost.cs` serves each vault to agents. `WindowApprovalChannel.cs` asks the person, one prompt at a time across all vaults, in a window under `Views/`.
+- Waiting to unlock: `Desktop/Session/WaitingList.cs` listens on each locked vault's endpoints and shows the requests `Core/Ownership/WaitingToUnlock.cs` holds (`ViewModels/WaitingRow.cs`).
 - `WindowRaising.cs` brings the window forward without the keyboard, and `UnlockViewModel.IsAsleep` keeps the field asleep until Unlock. Requesters wait through `Core/Ownership/UnlockHold.cs`.
 - Started for a request: `--for-request <vault>` opens the window at that vault's unlock, taken as a handed file, without the keyboard, asleep (`App.Launch`'s `forRequest`), and a second start with it exits as `--background`'s does (`Program.Run`). Requesters start it through `Core/Ownership/ClosedApp.cs`, which asks `AppClaim.IsHeld` whether an app runs, looking at the claim without a lock (`ClaimLook.cs`), finds the app beside them with `InstalledApp.cs`, limits starts by a stamp under `sessions/`, and waits for the vault's endpoint. On Windows `WindowsAppStart.cs` starts it out of the requester's job.
-- All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`App/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
+- All vaults lock together on idle, `Ctrl/Cmd+L`, the tray's Lock (`Desktop/AppTray.cs`) and quitting. Closing the window into the tray hides it and locks none, so agents are still answered. One locks alone for `keypaste lock`, an access change or a refused reload.
 - A person's copy counts as use through `AppVaultSession.CountUse` into `Vault.CountUse`, from the item pane's copies (`EntryDetailViewModel.CopyCountedAsync`, which its field rows, one-time code and the search use) and a project's variables (`EnvProjectViewModel.CopyCountedAsync`). Selection copies reach them through `ICountsCopies`, the data context of the text copied. A lock with uses pending ends the lifetime at once and saves them on a thread of its own (`SavingUses`) before it drops the key and the claim; an unlock or a quit waits at most `UsesSaveWait` for it, a reload and an unlock replacing the vault save them first.
 - Projects (`Views/EnvSetsView.axaml`): `ViewModels/EnvProjectViewModel.cs` holds a project's stages and rows; `EnvPasteViewModel.cs` its add row, Name and Value (`EnvNameTyping.cs`, `Controls/EnvNameInput.cs`), and its paste and preview through `Core/EnvImport.cs`'s `PlanText`; `EnvCopyMenu.cs` Copy ▾, Copy as .env through `Core/EnvDotEnvCopy.cs`; `ProjectFolderViewModel.cs` its folder, the one this computer allowed for it, and Move into keypaste through `Core/Projects/FolderAdoption.cs`, undone through `ImportUndo.cs`. The app starts no program: `keypaste run` and the shell hook do.
 - Quick unlock: `Session/QuickUnlockCopies.cs`, with `Session/WindowsHello.cs` and `Session/TouchId.cs` as `MachineQuickUnlock.cs` picks them.
 - The search shortcut: `GlobalShortcuts/SearchShortcut.cs` keeps `app.toml`'s chord registered through `IGlobalShortcut`, which `PlatformShortcut.cs` picks: Carbon's hot keys, Windows's `RegisterHotKey` or X11's `XGrabKey`. A press runs `App.SearchAtPersonsAct`, as Search… in the tray and Dock does: a waiting prompt first, then the window with the title bar's search focused, handing back after a copy when pressed from another app. The search bar (`Views/SearchBarView.axaml`, `ViewModels/SearchBarViewModel.cs`) asks the shell, its `ISearchBarHost` (`ViewModels/ShellViewModel.Search.cs`), for suggestions from an `EntriesViewModel` over the scope's vaults, which matches through `Vault.Search`, and copies through that list's pane commands and the shell's `ClipboardCountdown`. Return fills Items' list (`EntriesViewModel.Search.cs`: scope, filter as smart group conditions, Top and All results); Save search writes a `SmartRule.SearchFinds` group through Core. With every vault locked it shows the unlock screen, which asks quick unlock at once, and searches once a vault opens; any lock ends it.
 - A browser's Unlock… and New login… come through `SessionBrowsers.ShowAsync` to `App.ShowAsked`. Once the vault Unlock… named opens, or the new login, started from `Core/Browser/NewLoginPage.cs`, is saved or cancelled, `App.HandBackToBrowser` hides keypaste so the browser is in front.
-- Updates: `App/AppUpdates.cs` checks at launch and every 24 hours while Settings › General's Check for updates automatically is on, and readies a release a check finds with `Core/Updates/Updater.cs`, which downloads and checks it and leaves the installed app as it is; `Views/UpdateNoticeView.axaml` among the notices at the window's foot, the app menu and Settings offer Update now, which reads the feed again and quits into it, and `MayInstallAtQuit` alone decides whether the person's own quit installs it unasked. A copy that can't update itself says who updates it from `Core/Updates/InstallRoute.cs`, and on a Mac's disk image offers Move to Applications (`MoveToApplications.cs`), which quits into the moved copy as Update now does. It never needs a vault.
-- Agents › Connect registers an AI tool through `Core/Clients/`. `App/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `App/CrashReporting.cs` sends crash reports only under the terms the person accepted.
+- Updates: `Desktop/AppUpdates.cs` checks at launch and every 24 hours while Settings › General's Check for updates automatically is on, and readies a release a check finds with `Core/Updates/Updater.cs`, which downloads and checks it and leaves the installed app as it is; `Views/UpdateNoticeView.axaml` among the notices at the window's foot, the app menu and Settings offer Update now, which reads the feed again and quits into it, and `MayInstallAtQuit` alone decides whether the person's own quit installs it unasked. A copy that can't update itself says who updates it from `Core/Updates/InstallRoute.cs`, and on a Mac's disk image offers Move to Applications (`MoveToApplications.cs`), which quits into the moved copy as Update now does. It never needs a vault.
+- Agents › Connect registers an AI tool through `Core/Clients/`. `Desktop/Terms/TermsGate.cs` asks for the terms of use the first time the person signs in, makes a share link on keypaste.com or turns crash reports on, and `Desktop/CrashReporting.cs` sends crash reports only under the terms the person accepted.
 
 The [desktop guide](desktop.md) describes what the person sees.
 
@@ -96,10 +96,10 @@ The [desktop guide](desktop.md) describes what the person sees.
 - `Relay.cs` speaks the extension's protocol; `NativeMessages.cs` frames messages and `NonceLedger.cs` keeps nonces. It sends the owner only typed requests over `Core/Ipc/BrowserLink.cs` and writes no audit line.
 - `RelayOptions.cs` finds the owners it may reach again at each attach, as a browser keeps one relay running: the vaults the app has open, then the chosen vault and `app.toml`'s local account.
 - The NaCl box is `Sodium.cs` alone, over libsodium, which [build-libsodium.sh](../scripts/build-libsodium.sh) builds from its signed release. `KnownAnswers.cs` holds the vectors `keypaste --selftest` checks.
-- On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`) and a login's save, update, draft, discard and undo; several matching logins are put to the person in `App/Views/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key, and the sign-in frames the person trusted beside them. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
+- On the owner's side, `Core/Ownership/SessionBrowsers.cs` handles pairing, list, release, show, a one-time code, a generated password (recipe from `Core/PagePasswordRules.cs`) and a login's save, update, draft, discard and undo; several matching logins are put to the person in `Desktop/Views/LoginChoiceWindow` through the gate's `LoginChoicePrompt`. `Core/Browser/BrowserPairings.cs` keeps pairings in `browsers.json`, sealed under each unlocked vault's key, and the sign-in frames the person trusted beside them. `Core/Browser/SharedSignIns.cs` reads Apple's bundled list of sites that share a sign-in, which `LoginLookup` matches with.
 - The owner tells a browser's attachment what it decides beyond 1.0.0 (`BrowserFeatures` in `Core/Ipc/BrowserMessages.cs`), and the relay forwards only those: a fill of the parts a page shows, a login's or a one-time code's fill that continues the last (`Core/Browser/ContinuedFill.cs`, kept by `OwnerPairings`), a frame of another origin (`Core/Browser/SignInFrames.cs` is the built-in list), and the extension's version on a check, whose answer asks an extension older than the app expects to check its store for an update (`Core/Browser/ExtensionVersions.cs` holds the version the app expects; `OwnerPairings` keeps what each check reported). A one-time code leaves only through a code fill (`get-totp`), never a login's.
 - With every vault locked, a request that may unlock is held. The relay asks the app on `Core/Ownership/BrowserUnlockEndpoint.cs`, and `Core/Browser/BrowserUnlocks.cs` holds one request at a time in `WaitingToUnlock`. With keypaste closed, `Relay.HoldUnlockAsync` first starts the app through `RelayOptions.ClosedApp`.
-- `App/Session/WaitingList.cs` puts the vault's unlock up, awake, through `App.AskUnlockForBrowser`. The relay waits for an owner to attach, then finishes the request.
+- `Desktop/Session/WaitingList.cs` puts the vault's unlock up, awake, through `App.AskUnlockForBrowser`. The relay waits for an owner to attach, then finishes the request.
 
 ### keypaste run
 
@@ -125,7 +125,7 @@ A run's or the hook's folder file arrives as its folder and its exact bytes (`En
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
 - `keypaste update` (`Commands/UpdateCommand.cs`) asks the feed once through `Core/Updates/LatestRelease.cs` and names `InstallRoute.cs`'s route and command; it installs nothing, and the CLI's `BannedSymbols.txt` keeps the feed and the updater out of every other file.
-- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Sharing/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `App/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
+- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Sharing/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `Desktop/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
 
@@ -180,7 +180,7 @@ Paths are in `src/Keypaste.Core/`.
 | Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
-| Setting browsers up: each browser's manifest (`BrowserHosts.cs`), the extension found in its profiles (`ExtensionPresence.cs`) and `browser-hosts.toml` (`BrowserHostChoices.cs`), which the app checks at start and every 30 seconds (`App/Session/BrowserHostWatch.cs`) and `keypaste browser on --found` once | `Browser/` |
+| Setting browsers up: each browser's manifest (`BrowserHosts.cs`), the extension found in its profiles (`ExtensionPresence.cs`) and `browser-hosts.toml` (`BrowserHostChoices.cs`), which the app checks at start and every 30 seconds (`Desktop/Session/BrowserHostWatch.cs`) and `keypaste browser on --found` once | `Browser/` |
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
@@ -214,14 +214,14 @@ Paths are in `src/Keypaste.Core/`.
 | Resolving the vault | `Cli/VaultLocator.cs` |
 | Prompts, opening a vault, edits through the owner | `Cli/VaultSession.cs`, `Cli/OwnerEdit.cs`, `Cli/OwnerFile.cs` |
 | Styling and `--json`, a write's object included | `Cli/Styling/`, `Cli/Output/CliJson.cs`, `Cli/Output/EditJson.cs` |
-| Desktop screens and view models | `App/ViewModels/`, `App/Views/`; signing in is `AccountSignInViewModel` in Share… and Settings › Account |
-| A field's row: its value with copy and reveal icons (`Controls/CopyableValue.cs`), a plain value's selection (`Controls/SelectableValueText.cs`), a hidden one drawn (`Controls/RevealedValue.cs`); an item edited in place in `Views/EntriesView.axaml` (`EditedFieldRow.cs`), a project's variable in its row (`EnvVariableRow.cs`) | `App/Controls/`, `App/ViewModels/` |
-| Design tokens, styles, icons | `App/Theme/` |
-| Labels (`Strings.resx`, generated by `scripts/generate-strings.py`) | `App/Resources/` |
-| Culture and ICU | `App/Globalization/` |
-| System notifications | `App/Notifications/` |
-| YubiKeys | `App/HardwareKeys/YubiKeyHardware.cs` |
-| Desktop targets (Windows, and Linux and macOS) | `App/Keypaste.App.csproj` |
+| Desktop screens and view models | `Desktop/ViewModels/`, `Desktop/Views/`; signing in is `AccountSignInViewModel` in Share… and Settings › Account |
+| A field's row: its value with copy and reveal icons (`Controls/CopyableValue.cs`), a plain value's selection (`Controls/SelectableValueText.cs`), a hidden one drawn (`Controls/RevealedValue.cs`); an item edited in place in `Views/EntriesView.axaml` (`EditedFieldRow.cs`), a project's variable in its row (`EnvVariableRow.cs`) | `Desktop/Controls/`, `Desktop/ViewModels/` |
+| Design tokens, styles, icons | `Desktop/Theme/` |
+| Labels (`Strings.resx`, generated by `scripts/generate-strings.py`) | `Desktop/Resources/` |
+| Culture and ICU | `Desktop/Globalization/` |
+| System notifications | `Desktop/Notifications/` |
+| YubiKeys | `Desktop/HardwareKeys/YubiKeyHardware.cs` |
+| Desktop targets (Windows, and Linux and macOS) | `Desktop/Keypaste.Desktop.csproj` |
 | Extension: native messaging, NaCl, pairing | `extension/src/background/` |
 | Extension: field icon and fill | `extension/src/content/` |
 | Extension builds and their keys | `extension/build.js`, `extension/keys/` |
@@ -235,7 +235,7 @@ Paths are in `src/Keypaste.Core/`.
 | Local verification | `scripts/verify.sh` or `verify.ps1` ([CONTRIBUTING](../CONTRIBUTING.md#verification)) |
 | KeePassXC compatibility | `Keypaste.Core.Tests.KeePassXC`, `scripts/verify-keepassxc-*.sh` |
 | Across process boundaries | `Keypaste.Processes.Tests`, and the `Process` classes of the other projects |
-| The headless desktop | The `UI` classes of `Keypaste.App.Tests` |
+| The headless desktop | The `UI` classes of `Keypaste.Desktop.Tests` |
 | Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1`, which `verify.sh aot` runs on the NativeAOT binary |
 | Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |

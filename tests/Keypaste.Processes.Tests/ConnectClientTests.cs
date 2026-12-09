@@ -10,7 +10,7 @@ namespace Keypaste.Processes.Tests;
 /// Cursor, and the bridge each registers is the built keypaste, started as the tool starts it.
 /// </summary>
 /// <remarks>
-/// Which tools a plan names and how a row reads are App.Tests' and Core.Tests' tests of the AI tools; here a registration is shown to
+/// Which tools a plan names and how a row reads are Desktop.Tests' and Core.Tests' tests of the AI tools; here a registration is shown to
 /// start a real bridge that reaches the app, and keypaste doctor and keypaste alone to read it from outside, changing nothing.
 /// </remarks>
 [Trait("Level", "Process")]

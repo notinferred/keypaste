@@ -1,0 +1,12 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Keypaste.Desktop.Views.TermsLink">
+
+  <StackPanel Orientation="Horizontal" Spacing="6">
+    <Button Name="OpenTerms" Classes="link" Content="{x:Static res:Strings.ReadTheTerms}" />
+    <TextBlock Classes="muted" Text="·" VerticalAlignment="Center" />
+    <Button Name="OpenSourceCode" Classes="link" Content="{x:Static res:Strings.SourceCode}" />
+  </StackPanel>
+
+</UserControl>

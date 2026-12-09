@@ -251,10 +251,10 @@ selftest() {
     check "verify-demo.sh's $page plans the backend" backend branch "$page"
   done
   check "an App test plans the desktop alone" desktop \
-    branch tests/Keypaste.App.Tests/Views/UnlockFormTests.cs README.md
+    branch tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs README.md
   # The backend's source rules read all of src/, and the extension's scripts build AppDriver, which references the App.
   check 'an App change plans the backend, the desktop and the extension' 'backend desktop extension' \
-    branch src/Keypaste.App/Views/MainWindow.axaml
+    branch src/Keypaste.Desktop/Views/MainWindow.axaml
   check 'a Core change plans the backend, the desktop and the extension' 'backend desktop extension' \
     branch src/Keypaste.Core/Vault.cs
   check 'a CLI change plans the extension too' 'backend desktop extension' branch src/Keypaste.Cli/Program.cs
@@ -266,7 +266,7 @@ selftest() {
     branch tests/Keypaste.FakeBrowser/Program.cs
   # WorkflowRulesTests reads these, and ci's rules job runs it for a change beyond documents that plans no backend.
   check 'a desktop project file plans the desktop, not documents' desktop \
-    branch tests/Keypaste.App.Tests/Keypaste.App.Tests.csproj keypaste.app.slnx
+    branch tests/Keypaste.Desktop.Tests/Keypaste.Desktop.Tests.csproj keypaste.app.slnx
   check 'a shared build input plans the extension too' 'backend desktop extension' branch Directory.Packages.props
   check 'a workflow change plans everything, and setup' 'full setup' branch .github/workflows/ci.yml
   check 'an install script plans setup beside its areas' 'backend scripts setup' branch scripts/install-keepassxc.sh
@@ -281,10 +281,10 @@ selftest() {
   check 'a pull request plans everything on every runner' 'full every_runner' plan_paths pull_request refs/pull/1/merge README.md
   check 'the schedule plans everything on every runner' 'full every_runner' plan_paths schedule refs/heads/main README.md
   check 'a dispatch plans everything on every runner, even on a branch' 'full every_runner' plan_paths workflow_dispatch refs/heads/task/example README.md
-  check 'a release branch tests what the whole release affects, on every runner' 'backend desktop extension every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.App/App.axaml.cs
+  check 'a release branch tests what the whole release affects, on every runner' 'backend desktop extension every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.Desktop/App.axaml.cs
 
   : > "$work/output"
-  echo tests/Keypaste.App.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
+  echo tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
   check 'the outputs reach GITHUB_OUTPUT too' desktop env GITHUB_OUTPUT="$work/output" GITHUB_EVENT_NAME=push \
     GITHUB_REF=refs/heads/task/example bash "$SELF" --paths "$work/app-paths"
   if [ "$(cat "$work/output")" != "$(expected desktop)" ]; then

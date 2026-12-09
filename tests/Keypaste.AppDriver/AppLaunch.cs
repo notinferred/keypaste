@@ -6,16 +6,16 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.App;
-using Keypaste.App.Clipboard;
-using Keypaste.App.Notifications;
-using Keypaste.App.ViewModels;
-using Keypaste.App.Views;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Updates;
+using Keypaste.Desktop;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
 
 namespace Keypaste.AppDriver;
 
@@ -56,7 +56,7 @@ internal static class AppLaunch
     private static readonly TimeSpan _screenWait = TimeSpan.FromSeconds(30);
 
     internal static int Run(string home, string[] args, bool updates = false) =>
-        App.Program.Run(
+        Desktop.Program.Run(
             args,
             home,
             CliLinks.ForThisProcess(),
@@ -66,7 +66,7 @@ internal static class AppLaunch
                 int code;
 
                 // Ended before the line, so a run marker the run removes is gone once the line says it shut down.
-                using (var crashes = App.Program.StartCrashReports(preferences))
+                using (var crashes = Desktop.Program.StartCrashReports(preferences))
                 {
                     code = Headless(claim, preferences, crashes, updates).StartWithClassicDesktopLifetime(args);
                 }
@@ -75,10 +75,10 @@ internal static class AppLaunch
                 return code;
             },
             Console.Error,
-            App.Program.ReopenWait);
+            Desktop.Program.ReopenWait);
 
     private static AppBuilder Headless(AppClaim claim, DesktopPreferences preferences, CrashReporting crashes, bool updates) =>
-        AppBuilder.Configure(() => new App.App
+        AppBuilder.Configure(() => new Desktop.App
         {
             Claim = claim,
             Preferences = preferences,
@@ -90,9 +90,9 @@ internal static class AppLaunch
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .AfterSetup(builder => Dispatcher.UIThread.Post(() => Watch((App.App)builder.Instance!)));
+            .AfterSetup(builder => Dispatcher.UIThread.Post(() => Watch((Desktop.App)builder.Instance!)));
 
-    private static void Watch(App.App app)
+    private static void Watch(Desktop.App app)
     {
         var window = app.Main ?? throw new DriverException("launch composed no main window");
         var root = window.FindControl<ContentControl>("Root") ?? throw new DriverException("the main window has no root");
@@ -194,7 +194,7 @@ internal static class AppLaunch
     }
 
     /// <summary>Which of the app's own timed requests are running: the crash sender and the scheduled update check.</summary>
-    private static string Online(App.App app) => string.Create(
+    private static string Online(Desktop.App app) => string.Create(
         CultureInfo.InvariantCulture,
         $"online crash-sender={(app.Crashes?.HasSender == true ? "running" : "stopped")} update-schedule={(app.Updates?.ChecksAutomatically == true ? "on" : "off")} updater={(app.Updates?.CanUpdateItself == true ? "yes" : "no")}");
 
@@ -243,7 +243,7 @@ internal static class AppLaunch
             }
         }).GetAwaiter().GetResult();
 
-    private static Task PressUnlockAsync(App.App app)
+    private static Task PressUnlockAsync(Desktop.App app)
     {
         var window = app.Main ?? throw new DriverException("launch composed no main window");
         var wake = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "Wake" && button.IsEffectivelyVisible)
@@ -253,7 +253,7 @@ internal static class AppLaunch
         return Task.CompletedTask;
     }
 
-    private static Task ReportsOnAsync(App.App app)
+    private static Task ReportsOnAsync(Desktop.App app)
     {
         var crashes = app.Crashes ?? throw new DriverException("the app composed no crash reports");
         crashes.Agree(send: true);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vendors the Simple Icons keypaste draws and writes src/Keypaste.App/Theme/ServiceIcons.axaml from them.
+"""Vendors the Simple Icons keypaste draws and writes src/Keypaste.Desktop/Theme/ServiceIcons.axaml from them.
 
 Each icon becomes a StreamGeometry keyed Service.<slug> on Simple Icons' 24-unit grid, filled with the
 non-zero rule its SVG uses, and its brand colour a Color keyed ServiceColor.<slug>. Draw them with
@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VENDORED = ROOT / "third_party" / "simple-icons"
-TARGET = ROOT / "src" / "Keypaste.App" / "Theme" / "ServiceIcons.axaml"
+TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "ServiceIcons.axaml"
 
 # The services ItemMarks matches; no other password manager's mark is drawn.
 ICONS = """

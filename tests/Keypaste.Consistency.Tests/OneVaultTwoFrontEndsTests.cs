@@ -1,5 +1,5 @@
-using Keypaste.App.Session;
 using Keypaste.Cli;
+using Keypaste.Desktop.Session;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;

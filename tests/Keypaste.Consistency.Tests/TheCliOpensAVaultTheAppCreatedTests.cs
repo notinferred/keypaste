@@ -1,8 +1,8 @@
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Cli.Tests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -117,7 +117,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 
     /// <summary>The picker, answering whatever the test chose.</summary>
     /// <remarks>
-    /// Written here rather than reused from <c>Keypaste.App.Tests</c>: this project deliberately
+    /// Written here rather than reused from <c>Keypaste.Desktop.Tests</c>: this project deliberately
     /// references the two front ends and nothing else, and a reference to another test assembly
     /// would be the second thing it depends on.
     /// </remarks>

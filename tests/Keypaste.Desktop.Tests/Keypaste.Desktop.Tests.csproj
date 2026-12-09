@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Keypaste.Desktop.Tests</RootNamespace>
+    <AssemblyName>Keypaste.Desktop.Tests</AssemblyName>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
+    <PackageReference Include="Avalonia.Headless" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
+  </ItemGroup>
+
+  <!-- The programs these tests start, a Run's child and the CLI a terminal runs: built beside them, never referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="../Keypaste.EnvReporter/Keypaste.EnvReporter.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Keypaste.Cli/Keypaste.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Compiled in rather than copied, so every front end's suite checks the one statement of who publishes this project. -->
+  <ItemGroup>
+    <Compile Include="../Keypaste.Core.Tests/PublisherMetadata.cs" Link="PublisherMetadata.cs" />
+    <!-- Every vault these tests create takes a token Argon2 cost, so the suite does not pay the production cost per vault. -->
+    <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
+    <!-- A project's variables written as env set writes them, for fixtures. -->
+    <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
+    <!-- The same software YubiKey the core's hardware-key tests prove against KeePassXC's vectors. -->
+    <Compile Include="../Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs" Link="HardwareKeys/SoftwareYubiKey.cs" />
+    <!-- The core's hand-moved clock and /v1/share fake, so the app is tested against the same ones. -->
+    <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
+    <Compile Include="../Keypaste.Core.Tests/Eventually.cs" Link="Eventually.cs" />
+    <Compile Include="../Keypaste.Core.Tests/FakeShareServer.cs" Link="FakeShareServer.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestAccount.cs" Link="TestAccount.cs" />
+    <!-- The core's /v1/crash fake, which the app's sender is tested against too. -->
+    <Compile Include="../Keypaste.Core.Tests/FakeCrashServer.cs" Link="FakeCrashServer.cs" />
+    <!-- The channels the core's scripted bridge speaks over, which need no thread-pool worker. -->
+    <Compile Include="../Keypaste.Core.Tests/ScriptedBridgeChannels.cs" Link="ScriptedBridgeChannels.cs" />
+    <!-- Another KeePass program's edit, as the core's lost-tag tests make one. -->
+    <Compile Include="../Keypaste.Core.Tests/ForeignEdit.cs" Link="ForeignEdit.cs" />
+    <!-- A vault's XML holding what another program wrote, as the core's tests make one. -->
+    <Compile Include="../Keypaste.Core.Tests/ForeignXml.cs" Link="ForeignXml.cs" />
+    <!-- A vault saved again as KDBX 3.1, as the core's tests make one. -->
+    <Compile Include="../Keypaste.Core.Tests/Kdbx31.cs" Link="Kdbx31.cs" />
+    <!-- A folder the system cannot flush a rename into, for a save that says so. -->
+    <Compile Include="../Keypaste.Core.Tests/UnflushableFolder.cs" Link="UnflushableFolder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every vault these open or create for writing takes a claim of its own. -->
+    <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- Audit lines as keypaste 1.0.0 wrote them, checkpoints included. -->
+    <Compile Include="../Keypaste.Core.Tests/ReleasedAuditLog.cs" Link="ReleasedAuditLog.cs" />
+  </ItemGroup>
+
+</Project>

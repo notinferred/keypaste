@@ -89,7 +89,7 @@ publish_payload() {
   # Only these packages name where crash reports go; a source build sends none.
   args=(-c Release -r "$rid" -f "$framework" --self-contained --no-restore -o "$payload" -p:KeypasteCrashEndpoint=https://api.keypaste.com)
   if [ -n "$suffix" ]; then args+=("-p:VersionSuffix=$suffix"); fi
-  dotnet publish src/Keypaste.App/Keypaste.App.csproj "${args[@]}"
+  dotnet publish src/Keypaste.Desktop/Keypaste.Desktop.csproj "${args[@]}"
 
   # A client connected from the app starts this copy, so the package carries it. No empty array: macOS bash 3.2 refuses
   # one under set -u.

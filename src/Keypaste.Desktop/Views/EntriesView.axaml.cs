@@ -1,0 +1,417 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.ViewModels;
+
+namespace Keypaste.Desktop.Views;
+
+/// <summary>
+/// The Entries screen.
+/// </summary>
+/// <remarks>
+/// Everything this screen does — searching, building the group tree, reading and writing the vault —
+/// belongs to <see cref="ViewModels.EntriesViewModel"/>, which names no Avalonia type and is
+/// therefore assertable with no application and no display. What is here is layout: the keyboard's place when a narrow width swaps the list for the detail.
+/// </remarks>
+internal sealed partial class EntriesView : UserControl
+{
+    private readonly ListDetail _split;
+    private readonly ListBox _rows;
+    private EntriesViewModel? _entries;
+    private EntryDetailViewModel? _detail;
+    private EntryRow? _opened;
+
+    public EntriesView()
+    {
+        AvaloniaXamlLoader.Load(this);
+
+        _split = this.FindControl<ListDetail>("Split")!;
+        _split.HidKeyboardPane += OnKeyboardPaneHid;
+
+        _rows = this.FindControl<ListBox>("Rows")!;
+        _rows.ContainerPrepared += OnRowPrepared;
+        _rows.SelectionChanged += OnRowsSelectionChanged;
+        _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerPressedEvent, OnRowPressed, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerMovedEvent, OnRowDragged, RoutingStrategies.Tunnel);
+        _rows.AddHandler(PointerReleasedEvent, OnRowReleased, RoutingStrategies.Tunnel);
+
+        // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
+        AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
+    }
+
+    private static void OnFieldGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is TextBox { Name: "DraftTitle" } title && e.NavigationMethod != NavigationMethod.Pointer)
+        {
+            title.SelectAll();
+        }
+    }
+
+    /// <summary>
+    /// The arrows in the title bar's search choose through the matches while the keyboard stays there, and Return chooses the first, as in Spotlight.
+    /// Where the detail would replace the list, only Return chooses, since a choice there hides the list.
+    /// </summary>
+    /// <returns>Whether the key chose something.</returns>
+    internal bool ChooseFromSearch(Key key, KeyModifiers modifiers)
+    {
+        if (modifiers != KeyModifiers.None || _entries is null)
+        {
+            return false;
+        }
+
+        switch (key)
+        {
+            case Key.Down or Key.Up when !_split.ListStandsAlone:
+                _entries.MoveChoice(key == Key.Down ? 1 : -1);
+                ShowChosenRow();
+                return true;
+            case Key.Enter:
+                _entries.ChooseFirstMatch();
+                ShowChosenRow();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void ShowChosenRow()
+    {
+        if (_entries?.Selected is { } chosen && _rows.Items.IndexOf(chosen) is >= 0 and var index)
+        {
+            _rows.ScrollIntoView(index);
+        }
+    }
+
+    /// <summary>The keyboard goes with the pane it was in: from the list to the open item's Back, but not to a form that takes it itself, and from the detail back to the row it came from.</summary>
+    private void OnKeyboardPaneHid(ListDetail.Pane pane)
+    {
+        if (pane == ListDetail.Pane.List)
+        {
+            _opened = _entries?.Selected;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (TopLevel.GetTopLevel(this) is not Window { IsVisible: true })
+                {
+                    return;
+                }
+
+                if (pane == ListDetail.Pane.Detail)
+                {
+                    FocusRow(_opened);
+                }
+                else if (_entries is { IsAdding: false })
+                {
+                    this.FindControl<Button>("BackToList")?.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private void FocusRow(object? row)
+    {
+        var index = row is null ? -1 : _rows.Items.IndexOf(row);
+
+        if (index < 0)
+        {
+            _rows.Focus(NavigationMethod.Tab);
+            return;
+        }
+
+        _rows.ScrollIntoView(index);
+        (_rows.ContainerFromIndex(index) ?? _rows).Focus(NavigationMethod.Tab);
+    }
+
+    /// <summary>A section's heading and a same-site row fold rows and cannot be chosen; a row under a same-site row draws indented.</summary>
+    private void OnRowPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        var item = e.Container.DataContext;
+        e.Container.Classes.Set("heading", item is ListSection);
+        e.Container.Classes.Set("site", item is SiteRow);
+        e.Container.Classes.Set("under-site", item is EntryRow row && _entries?.IsUnderSite(row) == true);
+
+        // A container is reused for another row, so a heading's spoken fold is set or cleared each time.
+        if (item is ListSection or SiteRow)
+        {
+            AutomationProperties.SetName(e.Container, item.ToString());
+        }
+        else
+        {
+            e.Container.ClearValue(AutomationProperties.NameProperty);
+        }
+    }
+
+    /// <summary>
+    /// Shift with an arrow and type-ahead select through the list's own keys, which know no headings, so a heading chosen that way gives the choice back;
+    /// rows added with Command- or Ctrl-click and Shift-click are the chosen rows Move to folder and a drag act on.
+    /// </summary>
+    private void OnRowsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_rows.SelectedItem is not null and not EntryRow)
+        {
+            _rows.SelectedItem = _entries?.Selected;
+        }
+
+        if (_entries is not null)
+        {
+            _entries.Chosen = [.. _rows.SelectedItems?.OfType<EntryRow>() ?? []];
+        }
+    }
+
+    /// <summary>What a drag of items from the list carries: only that it is one, since the shell moves the rows chosen.</summary>
+    internal static readonly DataFormat<string> ItemsFormat = DataFormat.CreateInProcessFormat<string>("keypaste-items");
+
+    /// <summary>
+    /// The same mark in a format the system's drag pasteboard holds, empty and never read back: macOS makes one dragging item per item and aborts when
+    /// an item writes nothing, as one with only an in-process format does.
+    /// </summary>
+    internal static readonly DataFormat<string> ItemsPasteboardFormat = DataFormat.CreateStringApplicationFormat("keypaste-items");
+
+    /// <summary>A drag of the chosen rows: one item that names no row and holds no value, since other apps can read a drag's pasteboard.</summary>
+    internal static DataTransfer ChosenItemsDrag()
+    {
+        var item = new DataTransferItem();
+        item.Set(ItemsFormat, string.Empty);
+        item.Set(ItemsPasteboardFormat, string.Empty);
+        var data = new DataTransfer();
+        data.Add(item);
+        return data;
+    }
+
+    private const double _dragStartsAfter = 6;
+    private PointerPressedEventArgs? _press;
+    private EntryRow? _pressedChosen;
+
+    /// <summary>A press on a row that may start a drag; one on a row among several chosen keeps them chosen until the press ends without a drag.</summary>
+    private void OnRowPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _press = null;
+        _pressedChosen = null;
+
+        if (_entries is null || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed
+            || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is not EntryRow row)
+        {
+            return;
+        }
+
+        _press = e;
+
+        if (e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row))
+        {
+            _pressedChosen = row;
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>A press that moves far enough drags the chosen rows, which a folder in the sidebar takes (Interaction 11).</summary>
+    private void OnRowDragged(object? sender, PointerEventArgs e)
+    {
+        if (_press is not { } press || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var moved = e.GetPosition(_rows) - press.GetPosition(_rows);
+
+        if (Math.Abs(moved.X) + Math.Abs(moved.Y) < _dragStartsAfter)
+        {
+            return;
+        }
+
+        _press = null;
+        _pressedChosen = null;
+        _ = DragChosenAsync(press);
+    }
+
+    private static async Task DragChosenAsync(PointerPressedEventArgs press)
+    {
+        using var data = ChosenItemsDrag();
+        await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Move).ConfigureAwait(true);
+    }
+
+    /// <summary>A press on one of several chosen rows that did not drag chooses that row alone, as a click does.</summary>
+    private void OnRowReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_pressedChosen is { } row && _entries is not null)
+        {
+            _rows.SelectedItem = row;
+            _entries.Selected = row;
+        }
+
+        _press = null;
+        _pressedChosen = null;
+    }
+
+    /// <summary>
+    /// The arrows walk the rows as drawn, headings included, and choose an item as they reach it, or only move the keyboard where the detail would replace
+    /// the list; on a heading or a same-site row, Return, Space and Left or Right fold it.
+    /// </summary>
+    private void OnRowsKeyDown(object? sender, KeyEventArgs e)
+    {
+        // Shift with an arrow walks as the arrow does: the list chooses one row at a time.
+        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift) || _entries is null)
+        {
+            return;
+        }
+
+        var focused = (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
+        var rows = _rows.Items.Cast<object>().ToList();
+        var at = focused?.DataContext is { } current ? rows.IndexOf(current) : -1;
+        var last = rows.Count - 1;
+
+        switch (e.Key)
+        {
+            case Key.Down or Key.Up or Key.Home or Key.End when last >= 0:
+                var next = rows[Math.Clamp(e.Key switch { Key.Down => at + 1, Key.Up => at < 0 ? 0 : at - 1, Key.Home => 0, _ => last }, 0, last)];
+                FocusRow(next);
+
+                if (next is EntryRow chosen && !_split.ListStandsAlone)
+                {
+                    _entries.Selected = chosen;
+                }
+
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is ListSection section && Folds(e.Key, !section.IsCollapsed):
+                _entries.ToggleSectionCommand.Execute(section);
+                FocusAfterFold(row => row is ListSection folded && folded.Key == section.Key);
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is SiteRow site && Folds(e.Key, site.IsExpanded):
+                _entries.ToggleSiteCommand.Execute(site);
+                FocusAfterFold(row => row is SiteRow folded && folded.Key == site.Key);
+                e.Handled = true;
+                break;
+            case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:
+                _entries.Selected = row;
+                e.Handled = true;
+                break;
+        }
+    }
+
+    // A fold lists the rows again, so the keyboard goes back to the heading once its new row is drawn.
+    private void FocusAfterFold(Func<object, bool> heading) =>
+        Dispatcher.UIThread.Post(() => FocusRow(_rows.Items.Cast<object>().FirstOrDefault(heading)), DispatcherPriority.Loaded);
+
+    // Left folds only what is open and Right opens only what is folded, as a tree's keys do; Return and Space flip it.
+    private static bool Folds(Key key, bool open) => key switch
+    {
+        Key.Left => open,
+        Key.Right => !open,
+        _ => true,
+    };
+
+    /// <summary>Find asks for the search, so it comes into reach first; the shell focuses it after the next layout.</summary>
+    internal void MakeSearchReachable() => _entries?.MakeSearchReachable(_split.ShowsBack);
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+
+        if (_entries is not null)
+        {
+            _entries.PropertyChanged -= OnEntriesChanged;
+        }
+
+        _entries = DataContext as EntriesViewModel;
+
+        if (_entries is not null)
+        {
+            _entries.PropertyChanged += OnEntriesChanged;
+        }
+
+        WatchDetail();
+    }
+
+    private void WatchDetail()
+    {
+        if (_detail is not null)
+        {
+            _detail.FieldRebuilt -= FocusField;
+            _detail.EditedFieldAdded -= FocusEditedFieldName;
+            _detail.EditedFieldMoved -= FocusMovedField;
+        }
+
+        _detail = _entries?.Detail;
+
+        if (_detail is not null)
+        {
+            _detail.FieldRebuilt += FocusField;
+            _detail.EditedFieldAdded += FocusEditedFieldName;
+            _detail.EditedFieldMoved += FocusMovedField;
+        }
+    }
+
+    // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
+    private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");
+
+    // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
+    private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");
+
+    private void FocusInRow(EditedFieldRow row, string control) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.GetVisualDescendants().OfType<Control>().FirstOrDefault(found => found.Name == control && ReferenceEquals(found.DataContext, row)) is { } target)
+                {
+                    target.BringIntoView();
+                    target.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
+
+    /// <summary>A rebuilt row took the keyboard's place with it, so its new value takes it, keeping the Item menu's field commands on.</summary>
+    private void FocusField(string field) =>
+        Dispatcher.UIThread.Post(
+            () => this.GetVisualDescendants().OfType<CopyableValue>()
+                .FirstOrDefault(value => value.Name == "CopyFieldValue" && value.DataContext is EntryFieldRow row && row.Name == field)
+                ?.CopyButton.Focus(NavigationMethod.Tab),
+            DispatcherPriority.Loaded);
+
+    private void OnEntriesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EntriesViewModel.Detail))
+        {
+            WatchDetail();
+        }
+
+        if (e.PropertyName == nameof(EntriesViewModel.Search))
+        {
+            FadeInResults();
+        }
+
+        // A new list of rows clears the ListBox's selection, and its binding re-reads Selected inside that change, where the value is lost and then counts as already published.
+        if (e.PropertyName == nameof(EntriesViewModel.Selected) && !ReferenceEquals(_rows.SelectedItem, _entries?.Selected))
+        {
+            _rows.SelectedItem = _entries?.Selected;
+        }
+    }
+
+    /// <summary>A search's results come in over 120 ms, as DESIGN's motion has them; a fade, which reduced motion keeps.</summary>
+    private void FadeInResults()
+    {
+        _rows.Transitions = null;
+        _rows.Opacity = 0;
+        _rows.Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120), Easing = new Avalonia.Animation.Easings.SplineEasing(0, 0, 0, 1) }];
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _rows.Opacity = 1, Avalonia.Threading.DispatcherPriority.Render);
+    }
+
+    // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
+    private void OnNotesCopying(object? sender, RoutedEventArgs e)
+    {
+        if (sender is SelectableTextBlock { SelectedText: { Length: > 0 } selection, DataContext: EntryDetailViewModel detail })
+        {
+            e.Handled = true;
+            _ = detail.CopyNotesSelectionAsync(selection);
+        }
+    }
+}
