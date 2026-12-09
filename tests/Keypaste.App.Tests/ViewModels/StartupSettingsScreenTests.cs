@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Keypaste.App.Tests.ViewModels;
 
-/// <summary>Settings › Startup: staying in the menu bar or tray, and opening at login.</summary>
+/// <summary>Settings › Startup: staying in the menu bar or tray, minimizing into the tray, and opening at login.</summary>
 [Trait("Level", "Integration")]
 public sealed class StartupSettingsScreenTests
 {
@@ -37,6 +37,42 @@ public sealed class StartupSettingsScreenTests
         Assert.Equal(1, changes);
         Assert.Equal(chosen, new DesktopPreferences(fixture.Home).StaysInTray);
         Assert.Equal(chosen, AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(fixture.Home)).StayInTray);
+    }
+
+    [Fact]
+    public void Minimizing_to_the_tray_is_off_by_default_and_offered_on_Windows_and_Linux()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
+        var preferences = new DesktopPreferences(fixture.Home);
+        using var screen = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+
+        Assert.False(screen.MinimizeToTray);
+        Assert.False(preferences.MinimizesToTray);
+        Assert.Equal(OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), screen.MinimizeToTraySupported);
+    }
+
+    [Fact]
+    public void Minimizing_to_the_tray_survives_a_restart_and_acts_only_while_keypaste_stays_in_the_tray()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
+        var preferences = new DesktopPreferences(fixture.Home);
+
+        using (var screen = new SettingsViewModel(session, fixture.Home, preferences, _ => { }))
+        {
+            screen.StayInTray = true;
+            screen.MinimizeToTray = true;
+            Assert.Equal(DesktopPreferences.OffersMinimizeToTray, preferences.MinimizesToTray);
+
+            screen.StayInTray = false;
+            Assert.False(preferences.MinimizesToTray);
+            Assert.True(screen.MinimizeToTray);
+        }
+
+        var restarted = new DesktopPreferences(fixture.Home);
+        Assert.True(restarted.Current.MinimizeToTray);
+        Assert.True(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(fixture.Home)).MinimizeToTray);
     }
 
     [Fact]

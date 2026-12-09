@@ -14,13 +14,19 @@
 #     code, which would mean the package's dependencies missed the system libargon2;
 #   - a missing desktop entry, link handler or icon;
 #   - a copy keypaste update does not say apt or dnf installed, which is what turns the app's updater off;
-#   - a removal that leaves any file the package installed.
+#   - a removal that leaves any file the package installed;
+#   - a removal in the documented order, keypaste uninstall and then apt purge or dnf remove, that leaves keypaste in an
+#     AI tool, browser fill for Chrome or Firefox or Open at login, set up first as a person does
+#     (scripts/lib/registrations.sh), or anything else of keypaste's but ~/.keypaste, the first original of the AI
+#     tool's file, and the source and key added by hand, which the docs say to delete; or that takes ~/.keypaste.
 #
 # Usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version>
 #        exercise-linux-packages.sh --public <deb|rpm> <version> <key-fingerprint>
 set -euo pipefail
 
 die() { echo "::error::$*" >&2; exit 1; }
+# shellcheck source=scripts/lib/registrations.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/registrations.sh"
 usage() { die "usage: exercise-linux-packages.sh <deb|rpm> <package-file> <repository-archive> <version> <binary-version> | --public <deb|rpm> <version> <key-fingerprint>"; }
 
 [ "$(id -u)" = 0 ] || die "run as root inside a throwaway container"
@@ -39,15 +45,18 @@ fi
 fetch() { curl -fsS --proto '=https' "$1" -o "$2" || die "$1 could not be fetched"; }
 
 # The source exactly as people are given it: the origin's keypaste.sources or keypaste.repo, fetched as they fetch it,
-# never a copy written here, with its signature check on; apt's keyring goes where that source's Signed-By names.
+# never a copy written here, with its signature check on. apt's key, downloaded first, goes where the install steps put
+# it, so a Signed-By naming another keyring fails here as it would for them.
+readonly KEYRING=/etc/apt/keyrings/keypaste.gpg
 add_source() {
   case "$kind" in
     deb)
+      [ -f /tmp/keypaste.gpg ] || fetch https://dl.keypaste.com/keypaste.gpg /tmp/keypaste.gpg
+      install -d -m 0755 "$(dirname "$KEYRING")"
+      install -m 0644 /tmp/keypaste.gpg "$KEYRING"
       fetch https://dl.keypaste.com/keypaste.sources /etc/apt/sources.list.d/keypaste.sources
-      keyring="$(sed -n 's/^Signed-By: //p' /etc/apt/sources.list.d/keypaste.sources)"
-      [ -n "$keyring" ] || die "keypaste.sources names no Signed-By keyring, so apt would trust any key it holds"
-      fetch https://dl.keypaste.com/keypaste.gpg "$keyring"
-      [ ! -f /tmp/keypaste.gpg ] || cmp -s /tmp/keypaste.gpg "$keyring" || die "dl.keypaste.com served another keypaste.gpg than the one whose fingerprint was checked" ;;
+      [ "$(sed -n 's/^Signed-By: //p' /etc/apt/sources.list.d/keypaste.sources)" = "$KEYRING" ] \
+        || die "keypaste.sources does not name $KEYRING, where the install steps put the key, as its Signed-By keyring" ;;
     rpm)
       fetch https://dl.keypaste.com/keypaste.repo /etc/yum.repos.d/keypaste.repo
       grep -qx 'repo_gpgcheck=1' /etc/yum.repos.d/keypaste.repo || die "keypaste.repo does not turn on repo_gpgcheck" ;;
@@ -196,10 +205,13 @@ update="$(keypaste update --json 2>/dev/null || true)"
 printf '%s\n' "$update"
 grep -q "\"installed_by\": *\"$installed_by\"" <<<"$update" || die "keypaste update does not say $installed_by installed this copy"
 
+register keypaste "$(readlink -f "$(command -v keypaste-app)")"
+keypaste uninstall --yes || die "keypaste uninstall failed before removing the $kind"
 case "$kind" in
   deb) apt-get purge -y -qq keypaste ;;
   rpm) dnf remove -y -q keypaste ;;
 esac
+unregistered
 left=0
 while IFS= read -r file; do
   [ -n "$file" ] && [ "$file" != / ] || continue
@@ -209,9 +221,18 @@ done <<<"$files"
 [ ! -e /usr/lib/keypaste ] || { echo "::error::removal left /usr/lib/keypaste" >&2; left=1; }
 [ "$left" -eq 0 ] || die "removing the $kind left files it installed"
 
+# What may stay: keypaste's own folder, the first original of the AI tool's file, the source and key added by hand and
+# the package manager's copies of that source's metadata and downloads, and this container's certificate for its origin.
+kept='^(/root/\.keypaste(/.*)?|/root/\.cursor/mcp\.json\.keypaste-backup'
+kept="$kept|/etc/apt/sources\.list\.d/keypaste\.sources|$KEYRING|/var/lib/apt/lists/dl\.keypaste\.com_.*|/var/cache/apt/archives/keypaste_.*"
+kept="$kept|/etc/yum\.repos\.d/keypaste\.repo|/var/cache/(dnf|libdnf5)/keypaste-.*"
+kept="$kept|/usr/local/share/ca-certificates/dl\.keypaste\.com\.crt|/etc/ssl/certs/dl\.keypaste\.com\.pem|/etc/pki/ca-trust/source/anchors/dl\.keypaste\.com\.crt)$"
+stray="$(find /root /etc /usr /opt /var/lib /var/cache -xdev -iname '*keypaste*' 2>/dev/null | grep -Ev "$kept" || true)"
+[ -z "$stray" ] || die "keypaste uninstall and then removing the $kind left: $(tr '\n' ' ' <<<"$stray")"
+
 system="$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
 if [ "$public" = true ]; then
-  echo "$package on $system: installed by $installed_by through the live signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed."
+  echo "$package on $system: installed by $installed_by through the live signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed; keypaste uninstall first leaves only ~/.keypaste and the source and key."
 else
-  echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed."
+  echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed; keypaste uninstall first leaves only ~/.keypaste and the source and key."
 fi

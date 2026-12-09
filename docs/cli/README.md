@@ -56,7 +56,7 @@ Help names these three beneath its flags, since none of them is part of the ever
 |---|---|---|
 | `version` | Prints the version. | |
 | `update` | Says how to update this copy: the installed and latest versions, how it was installed and the command that updates it. It asks dl.keypaste.com only when you run it, and installs nothing. | [keypaste update](update.md) |
-| `uninstall` | Lists what keypaste added to this computer, keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login and, on Linux, the handler for `keypaste:` links, and removes it once you agree, or at once with `--yes`. Anything at those places that keypaste didn't write stays. Your vaults, their backups and `~/.keypaste` stay. Quit the app first; then delete the app. Exits 2 when anything is left or couldn't be checked. | [Removing keypaste](../desktop.md#removing-keypaste) |
+| `uninstall` | Lists what keypaste added to this computer, keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, on Windows keypaste's Windows Hello key, on a Mac the Touch ID keys keypaste left if it quit unexpectedly and, on Linux, the handler for `keypaste:` links and the AppImage's entry in the applications menu, and removes it once you agree, or at once with `--yes`. Anything at those places that keypaste didn't write stays. Your vaults, their backups and `~/.keypaste` stay. Quit the app first. Its last line names what removes keypaste itself the way it was installed. Exits 2 when anything is left or couldn't be checked; a Windows Hello or Touch ID key it couldn't check is listed as left, since it opens nothing alone. | [Removing keypaste](../desktop.md#removing-keypaste) |
 
 ## Removed commands
 

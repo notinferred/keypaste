@@ -192,6 +192,7 @@ scripts/lib/desktop-checks.sh                     desktop,scripts
 scripts/lib/desktop-drive.sh                      desktop,scripts
 scripts/lib/macos-install.sh                      desktop,scripts
 scripts/lib/terminal.sh                           desktop,packaging,scripts
+scripts/lib/registrations.sh                      desktop,packaging,scripts
 
 # The extension's checks.
 extension                                         extension
@@ -251,6 +252,7 @@ scripts/release-completion.sh                     scripts
 scripts/lib/advertised-release.jq                 scripts
 scripts/lib/all-withdrawn.jq                      scripts
 scripts/fixtures/release-matrix/*                 scripts
+scripts/fixtures/winget-schemas/*                 scripts
 scripts/require-*.sh                              scripts
 scripts/slowest-tests.sh                          scripts
 scripts/update-public-suffix.sh                   scripts

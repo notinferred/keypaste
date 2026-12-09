@@ -29,6 +29,9 @@ public enum UpdateRefusal
 
     /// <summary>keypaste could not write beside the installed app to put the update in place.</summary>
     CannotReplace,
+
+    /// <summary>This account may not change the installed Mac app or its folder, so only an administrator can update it; found before anything downloads.</summary>
+    NeedsAdministrator,
 }
 
 /// <summary>Where an update is.</summary>

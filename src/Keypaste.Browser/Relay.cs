@@ -834,10 +834,14 @@ internal sealed class Relay : IAsyncDisposable
         {
             var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", vaults[0].Path, stop).ConfigureAwait(false);
 
+            // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
+            if (reason.Length > 0)
+            {
+                await Console.Error.WriteLineAsync($"keypaste: {reason}").ConfigureAwait(false);
+            }
+
             if (started == ClosedAppOutcome.Failed)
             {
-                // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
-                await Console.Error.WriteLineAsync($"keypaste: {reason}").ConfigureAwait(false);
                 return null;
             }
 

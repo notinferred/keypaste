@@ -36,7 +36,8 @@ public sealed class InstalledApp : IAppStarter
 
     internal const string MacOpener = "/usr/bin/open";
 
-    private const string _appName = "keypaste-app";
+    /// <summary>The app's program name, beside the command; <c>.exe</c> follows it on Windows.</summary>
+    internal const string AppName = "keypaste-app";
 
     private static readonly TimeSpan _openerBound = TimeSpan.FromSeconds(10);
 
@@ -83,23 +84,23 @@ public sealed class InstalledApp : IAppStarter
             case HostSystem.MacOS:
                 return directory is { Name: "MacOS", Parent: { Name: "Contents", Parent: { } bundle } }
                     && bundle.Name.EndsWith(".app", StringComparison.Ordinal)
-                    && isProgram(Path.Combine(directory.FullName, _appName))
+                    && isProgram(Path.Combine(directory.FullName, AppName))
                     ? new AppStartCommand(MacOpener, ["-n", "-g", bundle.FullName, "--args", StartFlag], BreaksAwayFromJob: false)
                     : null;
 
             case HostSystem.Windows:
-                var exe = Path.Combine(directory.FullName, _appName + ".exe");
+                var exe = Path.Combine(directory.FullName, AppName + ".exe");
                 return isProgram(exe) ? new AppStartCommand(exe, [StartFlag], BreaksAwayFromJob: true) : null;
 
             default:
                 if (appImage is { Length: > 0 } && appDir is { Length: > 0 } && IsWithin(directory.FullName, appDir))
                 {
-                    return isProgram(Path.Combine(directory.FullName, _appName)) && isProgram(appImage)
+                    return isProgram(Path.Combine(directory.FullName, AppName)) && isProgram(appImage)
                         ? new AppStartCommand(Path.GetFullPath(appImage), [StartFlag], BreaksAwayFromJob: false)
                         : null;
                 }
 
-                var beside = Path.Combine(directory.FullName, _appName);
+                var beside = Path.Combine(directory.FullName, AppName);
                 return isProgram(beside) ? new AppStartCommand(beside, [StartFlag], BreaksAwayFromJob: false) : null;
         }
     }

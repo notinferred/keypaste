@@ -22,7 +22,8 @@ namespace Keypaste.App.Session;
 /// </para>
 /// <para>
 /// <b>Each home has its own service.</b> The app deletes every key under its home's service when it starts, since a key
-/// left by a run that ended without forgetting it opens nothing: its copy lived only in that run's memory.
+/// left by a run that ended without forgetting it opens nothing: its copy lived only in that run's memory. Help › Uninstall
+/// keypaste… deletes every home's, through <see cref="TouchIdKeys"/>.
 /// </para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
@@ -49,11 +50,13 @@ internal sealed class TouchId : IQuickUnlockKeys
     /// <summary>The program lacks the entitlement the data protection keychain admits it by.</summary>
     internal const int MissingEntitlement = -34018;
 
+    /// <summary>What every home's keychain service starts with.</summary>
+    internal const string ServicePrefix = "com.keypaste.app.quick-unlock.";
+
     private const string _security = "/System/Library/Frameworks/Security.framework/Security";
     private const string _coreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string _localAuthentication = "/System/Library/Frameworks/LocalAuthentication.framework/LocalAuthentication";
     private const string _objc = "/usr/lib/libobjc.A.dylib";
-    private const string _servicePrefix = "com.keypaste.app.quick-unlock.";
     private const string _probeAccount = "probe";
     private const string _makeReason = "unlock this vault after a lock without its master password";
     private const string _answerReason = "unlock your vault";
@@ -91,7 +94,7 @@ internal sealed class TouchId : IQuickUnlockKeys
 
     /// <summary>The keychain service an app under <paramref name="home"/> keeps its keys under.</summary>
     internal static string ServiceFor(string home) =>
-        _servicePrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(home)))))[..16];
+        ServicePrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(home)))))[..16];
 
     /// <summary>What a keychain call's <paramref name="status"/> comes to as an outcome; null for one no outcome names.</summary>
     internal static KeyOutcome? Outcome(int status) => status switch
@@ -342,19 +345,97 @@ internal sealed class TouchId : IQuickUnlockKeys
         }
     }
 
+    /// <summary>The services this app's items in the data protection keychain are under, every home's, read without asking the person.</summary>
+    /// <param name="services">Each service once.</param>
+    /// <returns>The keychain's status: <see cref="Succeeded"/>, or <see cref="ItemNotFound"/> where it holds none.</returns>
+    internal static int ListServices(out IReadOnlyList<string> services)
+    {
+        var found = new List<string>();
+        services = found;
+        var pool = AutoreleasePoolPush();
+        nint context = 0;
+
+        try
+        {
+            context = NewContext(reason: null);
+
+            // Reading attributes never needs the person; a context that may not ask makes sure no prompt shows.
+            _ = Send(context, Sel("setInteractionNotAllowed:"), 1);
+            using var query = new KeychainQuery();
+            query.Set("kSecClass", Constant(_security, "kSecClassGenericPassword"));
+            query.Set("kSecUseDataProtectionKeychain", Constant(_coreFoundation, "kCFBooleanTrue"));
+            query.Set("kSecReturnAttributes", Constant(_coreFoundation, "kCFBooleanTrue"));
+            query.Set("kSecMatchLimit", Constant(_security, "kSecMatchLimitAll"));
+            query.Set("kSecUseAuthenticationContext", context);
+            var status = SecItemCopyMatching(query.Handle, out var items);
+
+            if (status == Succeeded && items != 0)
+            {
+                try
+                {
+                    var serviceKey = Constant(_security, "kSecAttrService");
+
+                    for (nint i = 0, count = CFArrayGetCount(items); i < count; i++)
+                    {
+                        var service = CFDictionaryGetValue(CFArrayGetValueAtIndex(items, i), serviceKey);
+
+                        if (service != 0 && CFGetTypeID(service) == CFStringGetTypeID() && Text(service) is { } text && !found.Contains(text))
+                        {
+                            found.Add(text);
+                        }
+                    }
+                }
+                finally
+                {
+                    CFRelease(items);
+                }
+            }
+
+            return status;
+        }
+        finally
+        {
+            if (context != 0)
+            {
+                _ = Send(context, Sel("release"));
+            }
+
+            AutoreleasePoolPop(pool);
+        }
+    }
+
+    /// <summary>Deletes every item under <paramref name="service"/>, which asks the person nothing.</summary>
+    /// <returns>The keychain's status: <see cref="Succeeded"/>, or <see cref="ItemNotFound"/> where none was there.</returns>
+    internal static int DeleteService(string service)
+    {
+        var pool = AutoreleasePoolPush();
+
+        try
+        {
+            using var query = Query(service, account: null);
+            return SecItemDelete(query.Handle);
+        }
+        finally
+        {
+            AutoreleasePoolPop(pool);
+        }
+    }
+
     private void Delete(string? account)
     {
         using var query = Query(account);
         _ = SecItemDelete(query.Handle);
     }
 
-    // Every query names the data protection keychain, its generic password class and this home's service.
-    private KeychainQuery Query(string? account)
+    private KeychainQuery Query(string? account) => Query(_service, account);
+
+    // Every query names the data protection keychain, its generic password class and one home's service.
+    private static KeychainQuery Query(string service, string? account)
     {
         var query = new KeychainQuery();
         query.Set("kSecClass", Constant(_security, "kSecClassGenericPassword"));
         query.Set("kSecUseDataProtectionKeychain", Constant(_coreFoundation, "kCFBooleanTrue"));
-        query.Set("kSecAttrService", query.Own(CFString(_service)));
+        query.Set("kSecAttrService", query.Own(CFString(service)));
 
         if (account is not null)
         {
@@ -408,6 +489,13 @@ internal sealed class TouchId : IQuickUnlockKeys
         var bytes = Encoding.UTF8.GetBytes(text + "\0");
         var made = CFStringCreateWithCString(0, bytes, _utf8);
         return made != 0 ? made : throw new InvalidOperationException("CoreFoundation made no string.");
+    }
+
+    // A CoreFoundation string's text, or null where it does not fit a buffer far longer than any service keypaste names.
+    private static string? Text(nint text)
+    {
+        var buffer = new byte[1024];
+        return CFStringGetCString(text, buffer, buffer.Length, _utf8) ? Encoding.UTF8.GetString(buffer, 0, Array.IndexOf(buffer, (byte)0)) : null;
     }
 
     private static nint Class(string name) => GetClass(Encoding.UTF8.GetBytes(name + "\0"));
@@ -489,6 +577,25 @@ internal sealed class TouchId : IQuickUnlockKeys
 
     [DllImport(_coreFoundation)]
     private static extern void CFRelease(nint value);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFArrayGetCount(nint array);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFArrayGetValueAtIndex(nint array, nint index);
+
+    [DllImport(_coreFoundation)]
+    private static extern nint CFDictionaryGetValue(nint dictionary, nint key);
+
+    [DllImport(_coreFoundation)]
+    private static extern nuint CFGetTypeID(nint value);
+
+    [DllImport(_coreFoundation)]
+    private static extern nuint CFStringGetTypeID();
+
+    [DllImport(_coreFoundation)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static extern bool CFStringGetCString(nint text, byte[] buffer, nint bufferSize, uint encoding);
 
     [DllImport(_objc, EntryPoint = "objc_getClass")]
     private static extern nint GetClass(byte[] name);

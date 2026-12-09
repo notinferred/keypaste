@@ -177,6 +177,24 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(stays, AppSettings.Load(SettingsFile).StayInTray);
     }
 
+    [Fact]
+    public void Minimizing_to_the_tray_is_off_until_chosen_and_kept_in_its_own_section()
+    {
+        AppSettings.Save(SettingsFile, AppSettings.Default);
+
+        Assert.DoesNotContain("[[tray]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+
+        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = true });
+
+        Assert.Contains("[[tray]]\nminimize = 1", File.ReadAllText(SettingsFile).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.True(AppSettings.Load(SettingsFile).MinimizeToTray);
+
+        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = false });
+
+        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

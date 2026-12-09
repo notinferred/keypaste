@@ -1,6 +1,7 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.App.Controls;
 using Keypaste.App.Session;
@@ -22,7 +23,8 @@ namespace Keypaste.App.Tests.Session;
 /// <summary>
 /// Without the tray, closing the main window quits and ends the session even while a request's prompt window is open:
 /// the request is refused as locked and the prompt comes down. With the tray the app stays in the menu bar or tray,
-/// its vaults unlocked and answering agents, until Lock in the tray or the menus, <c>keypaste lock</c> or quitting.
+/// its vaults unlocked and answering agents, until Lock in the tray or the menus, <c>keypaste lock</c> or quitting. Minimizing into the
+/// tray, where chosen, waits while an agent's prompt waits.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -145,6 +147,51 @@ public sealed class ClosingTheMainWindowTests
 
             Item(app, AppTray.QuitHeader).Command!.Press();
             Assert.True(requested, "Quit on the tray menu did not ask the app to quit");
+        });
+
+    /// <summary>
+    /// With Minimize to tray on, minimizing hides the window into the tray on Windows and Linux, never while an agent's prompt waits,
+    /// and the tray's Open brings it back; a Mac minimizes into the Dock whatever the file says.
+    /// </summary>
+    [Fact]
+    public Task Minimizing_into_the_tray_waits_until_no_prompt_is_waiting() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            var vault = Vault(fixture);
+
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(AppSettings.Default with { StayInTray = true, MinimizeToTray = true });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences };
+            app.Launch(lifetime);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+
+            var main = lifetime.MainWindow!;
+            main.Show();
+
+            Unlock(app, vault);
+            await using var client = await ConnectAsync(app.Authority!, vault);
+
+            var reply = Request(client, app, vault);
+            var prompt = await PromptAsync(lifetime);
+
+            Minimize(main);
+            Assert.True(main.IsVisible, "minimizing hid the window while an agent's prompt waited");
+            Assert.True(prompt.IsVisible);
+
+            Item(app, AppTray.LockHeader).Command!.Press();
+            await AssertRefusedAsLocked(reply);
+            await Until(() => !prompt.IsVisible);
+
+            main.WindowState = WindowState.Normal;
+            Minimize(main);
+            Assert.Equal(!DesktopPreferences.OffersMinimizeToTray, main.IsVisible);
+
+            Item(app, AppTray.OpenHeader).Command!.Press();
+            Assert.True(main.IsVisible);
+            Assert.Equal(WindowState.Normal, main.WindowState);
         });
 
     /// <summary>With the window closed, the menus' Lock (Ctrl/Cmd+L) and <c>keypaste lock</c> still lock the vault, as the tray's Lock does.</summary>
@@ -418,6 +465,12 @@ public sealed class ClosingTheMainWindowTests
         var preferences = new DesktopPreferences(fixture.Home);
         preferences.Update(AppSettings.Default with { StayInTray = stays });
         return preferences;
+    }
+
+    private static void Minimize(Window window)
+    {
+        window.WindowState = WindowState.Minimized;
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static NativeMenuItem Item(App app, string header) =>

@@ -8,6 +8,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 
@@ -117,7 +118,8 @@ internal static class Program
             ReopenWait,
             browserHosts.Hosts,
             LoginItems.ForThisProcess(),
-            XdgLinkHandler.ForThisProcess());
+            XdgLinkHandler.ForThisProcess(),
+            XdgMenuEntry.ForThisProcess());
     }
 
     private static Func<AppClaim, int> OnceADisplayIsAwake(Func<AppClaim, int> start) =>
@@ -127,24 +129,28 @@ internal static class Program
     /// Runs the app as the one process for this user and home, or hands a start to the process that already is.
     /// </summary>
     /// <param name="args">The process's arguments, where <c>--background</c> marks a start at login, <c>--for-request</c> a start by a request that found keypaste closed, and the first that is no flag names a file for the unlock screen or a <c>keypaste:</c> link.</param>
-    /// <param name="home">keypaste's home.</param>
-    /// <param name="cliLink">The link a terminal finds <c>keypaste</c> through, which every start keeps current, one the running app takes included; null where there is none.</param>
+    /// <param name="home">keypaste's home, whose <see cref="UninstalledMark"/> a start that is not a request's clears once it holds the claim, and a request's start exits on.</param>
+    /// <param name="cliLink">The link a terminal finds <c>keypaste</c> through, which every start keeps current, one the running app takes included, though a request's start only once it holds the claim; null where there is none.</param>
     /// <param name="start">Runs the app under its claim and returns its exit code.</param>
     /// <param name="stderr">Where a start the running app never answered says so.</param>
     /// <param name="wait">How long to wait for the running app to answer.</param>
     /// <param name="browserHosts">The browsers' manifests, which every start re-points as it does the link; null where there is no <c>keypaste</c> to name.</param>
     /// <param name="loginItem">The open-at-login entry, which every start re-points from a program since moved, as an AppImage or a Mac's app bundle is; null where there is none.</param>
     /// <param name="links">Linux's handler for <c>keypaste:</c> links, which every start points at the running program; null elsewhere, where the installer registers the scheme.</param>
+    /// <param name="menuEntry">A bare AppImage's entry in the applications menu, which every start points at the running AppImage; null for any other copy, which its installer lists.</param>
     /// <returns>The app's exit code, 0 when the running app showed its window, or 1 when it never answered.</returns>
-    internal static int Run(string[] args, string home, ICliLink? cliLink, Func<AppClaim, int> start, TextWriter stderr, TimeSpan wait, BrowserHosts? browserHosts = null, ILoginItem? loginItem = null, XdgLinkHandler? links = null)
+    internal static int Run(string[] args, string home, ICliLink? cliLink, Func<AppClaim, int> start, TextWriter stderr, TimeSpan wait, BrowserHosts? browserHosts = null, ILoginItem? loginItem = null, XdgLinkHandler? links = null, XdgMenuEntry? menuEntry = null)
     {
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(stderr);
 
-        cliLink?.KeepCurrent();
-        browserHosts?.KeepCurrent();
-        loginItem?.KeepCurrent();
-        links?.KeepCurrent();
+        var forRequest = App.StartsForRequest(args);
+
+        // A start by a request writes only once it holds the claim, so one that exits on a claim keypaste uninstall holds writes nothing.
+        if (!forRequest)
+        {
+            KeepCurrent();
+        }
 
         AppClaim? claim = null;
 
@@ -177,11 +183,35 @@ internal static class Program
                 }
             }
 
+            if (forRequest)
+            {
+                // An uninstall that finished after the request found keypaste closed leaves the copy it started nothing to do.
+                if (UninstalledMark.IsLeft(home))
+                {
+                    return 0;
+                }
+
+                KeepCurrent();
+            }
+            else
+            {
+                UninstalledMark.Clear(home);
+            }
+
             return start(claim);
         }
         finally
         {
             claim?.Dispose();
+        }
+
+        void KeepCurrent()
+        {
+            cliLink?.KeepCurrent();
+            browserHosts?.KeepCurrent();
+            loginItem?.KeepCurrent();
+            links?.KeepCurrent();
+            menuEntry?.KeepCurrent();
         }
     }
 
@@ -219,6 +249,16 @@ internal static class Program
         if (Array.Exists(args, a => string.Equals(a, SelfTestFlag, StringComparison.Ordinal)))
         {
             exitCode = SelfTest.Run(stdout, stderr);
+            return true;
+        }
+
+        if (WindowsHelloKeyCommand.TryRun(args, WindowsHelloKeys.ForThisProcess(), stderr, out exitCode))
+        {
+            return true;
+        }
+
+        if (TouchIdKeysCommand.TryRun(args, OperatingSystem.IsMacOS() ? TouchIdKeys.ForThisMac(unexpected: null, unadmittedHoldsNone: false) : null, stderr, out exitCode))
+        {
             return true;
         }
 

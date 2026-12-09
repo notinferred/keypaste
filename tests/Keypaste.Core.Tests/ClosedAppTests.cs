@@ -1,4 +1,5 @@
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -122,6 +123,162 @@ public sealed class ClosedAppTests : IDisposable
         {
             Assert.True(AppClaim.IsHeld(_home), "a running app's claim did not read as held");
 
+            using var app = new FakeAppStarter(Listen);
+
+            Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token));
+            Assert.Equal(0, app.Starts);
+        }
+    }
+
+    [Fact]
+    public async Task A_claim_held_without_listening_as_keypaste_uninstall_holds_it_starts_nothing_and_the_mark_it_leaves_ends_the_wait_T81()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows' claim can't be looked at without taking it");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            Assert.False(AppClaim.IsHeld(_home), "a claim nobody listens on read as an app running");
+            Assert.True(AppClaim.IsTaken(_home), "a claim nobody listens on read as not taken");
+
+            using var app = new FakeAppStarter(Listen);
+            var waiting = Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+            Assert.False(waiting.IsCompleted, "the request did not wait on the claim's holder");
+
+            UninstalledMark.Leave(_home, _clock.GetUtcNow());
+            await AdvanceUntilAsync(waiting, ClosedApp.AppearsWithin);
+
+            Assert.Equal((ClosedAppOutcome.NotStarted, UninstalledMark.Reason), await waiting);
+            Assert.Equal(0, app.Starts);
+        }
+    }
+
+    [Fact]
+    public async Task A_claim_held_by_an_app_still_starting_is_waited_on_and_no_second_app_is_started()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows' claim can't be looked at without taking it");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            using var app = new FakeAppStarter(Listen);
+            var waiting = Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+
+            using (Listen())
+            {
+                await AdvanceUntilAsync(waiting, ClosedApp.AppearsWithin);
+                Assert.Equal(ClosedAppOutcome.Appeared, (await waiting).Outcome);
+            }
+
+            Assert.Equal(0, app.Starts);
+        }
+    }
+
+    // An uninstall that ended unfinished lets the claim go with no mark, so keypaste is closed and is started as such.
+    [Fact]
+    public async Task A_claim_let_go_without_listening_or_a_mark_is_followed_by_a_start_as_for_keypaste_closed()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows' claim can't be looked at without taking it");
+
+        using var app = new FakeAppStarter(Listen);
+        Task<(ClosedAppOutcome Outcome, string Reason)> waiting;
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            waiting = Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+            Assert.False(waiting.IsCompleted, "the request did not wait on the claim's holder");
+            Assert.Equal(0, app.Starts);
+        }
+
+        await AdvanceUntilAsync(waiting, ClosedApp.AppearsWithin);
+
+        Assert.Equal((ClosedAppOutcome.Appeared, string.Empty), await waiting);
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task A_claim_held_without_listening_until_the_wait_ends_says_keypaste_was_not_started()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows' claim can't be looked at without taking it");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            using var app = new FakeAppStarter(Listen);
+            var waiting = Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+
+            await AdvanceUntilAsync(waiting, ClosedApp.AppearsWithin);
+
+            Assert.Equal((ClosedAppOutcome.Failed, "keypaste was not started: another keypaste process held its home for 45 seconds without opening at this vault's unlock"), await waiting);
+            Assert.Equal(0, app.Starts);
+        }
+    }
+
+    // A claim file the look can't read, here one nobody may open, is no holder: the app is started as before the look.
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_claim_whose_lock_cannot_be_looked_at_is_not_taken_so_the_app_is_started()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows' claim can't be looked at without taking it");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        claim.Dispose();
+        var claimFile = Directory.GetFiles(Path.Combine(_home, VaultClaim.DirectoryName), AppClaim.FileName).Single();
+        File.SetUnixFileMode(claimFile, UnixFileMode.None);
+
+        try
+        {
+            Assert.False(AppClaim.IsTaken(_home), "a look that could not tell read as a holder");
+            using var app = new FakeAppStarter(Listen);
+
+            var waiting = Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token);
+            await AdvanceUntilAsync(waiting, ClosedApp.AppearsWithin);
+
+            Assert.Equal((ClosedAppOutcome.Appeared, string.Empty), await waiting);
+            Assert.Equal(1, app.Starts);
+        }
+        finally
+        {
+            File.SetUnixFileMode(claimFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, "Free")]
+    [InlineData(-1, 35, "Held")]
+    [InlineData(-1, 13, "Held")]
+    [InlineData(-1, 9, "Unknown")]
+    public void Only_the_errors_a_held_lock_gives_read_as_held_on_a_Mac(int result, int error, string expected) =>
+        Assert.Equal(expected, ClaimLook.FromTest(result, error).ToString());
+
+    [Fact]
+    public async Task After_an_uninstall_a_request_starts_nothing_and_is_no_app_saying_keypaste_was_uninstalled_until_the_mark_is_cleared_T81()
+    {
+        UninstalledMark.Leave(_home, _clock.GetUtcNow());
+        using var app = new FakeAppStarter(Listen);
+        var closed = new ClosedAppStart(Closed(app, _clock), _vault.Path);
+
+        var outcome = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, closed, Token);
+
+        Assert.Equal((UnlockHoldOutcome.NoApp, UninstalledMark.Reason), outcome);
+        Assert.Equal((ClosedAppOutcome.NotStarted, UninstalledMark.Reason), closed.App.StartWithoutWaiting("terminal:" + _name, _vault.Path));
+        Assert.Equal(0, app.Starts);
+
+        UninstalledMark.Clear(_home);
+        Assert.Equal(ClosedAppOutcome.Appeared, (await closed.App.StartAsync([_name], "agent:" + _name, _vault.Path, Token)).Outcome);
+        Assert.Equal(1, app.Starts);
+    }
+
+    // Help › Uninstall keypaste… with nothing to remove leaves the mark while the app keeps running.
+    [Fact]
+    public async Task A_running_app_beside_the_mark_starts_nothing_and_says_nothing_of_an_uninstall_T81()
+    {
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        using (claim.Listen(() => Task.CompletedTask, _ => { }))
+        {
+            UninstalledMark.Leave(_home, _clock.GetUtcNow());
             using var app = new FakeAppStarter(Listen);
 
             Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token));

@@ -8,6 +8,8 @@ The app arrived with keypaste 1.0.0. Download it from [keypaste.com/download](ht
 
 The packages are a Windows MSI, a Linux AppImage and a macOS DMG holding `keypaste.app`. They include the .NET runtime. [RELEASE](RELEASE.md) owns what is packaged, signed, published and installation-verified.
 
+The AppImage adds keypaste to your desktop's applications menu, and to Open With for `.kdbx` files, each time it starts: the entry the .deb and .rpm install, with its icons, under `~/.local/share` (`$XDG_DATA_HOME`), naming the AppImage that started. It leaves an entry you wrote at `applications/com.keypaste.app.desktop` alone. A copy installed with apt or dnf is listed by its package and adds nothing.
+
 | Platform | What it needs |
 |---|---|
 | Windows | Nothing more |
@@ -326,6 +328,8 @@ The vault locks after thirty minutes without keyboard or mouse input; Settings a
 
 Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste running with your vaults unlocked: agents are still answered, until a lock. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste. With the setting off, closing the window quits.
 
+On Windows and Linux, Minimize to tray, off by default and available while Keep in tray is on, puts the window in the tray instead of the taskbar when you minimize it; the tray icon's Open brings it back. While an agent's prompt or a request in Waiting to unlock waits for you, minimizing leaves the window in the taskbar. On a Mac, minimizing goes to the Dock, as for other apps.
+
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 
 Locking a vault also ends every Allow until locked given for it; another open vault keeps its own.
@@ -361,11 +365,9 @@ Every command is also in the menus.
 
 ## Removing keypaste
 
-Help › Uninstall keypaste…, which also works from the unlock screen with every vault locked, lists what keypaste added to this computer and removes it once you agree: keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, and on Linux the handler for `keypaste:` links. It removes only what keypaste wrote: a login entry or link handler you wrote yourself at keypaste's place is listed as left alone. Where Settings once moved another `keypaste` aside to link its own, it puts that one back. It says what it couldn't remove or check, and then quits. Browser fill is removed rather than turned off, so installing keypaste again sets it up again. From a terminal, quit the app first and run `keypaste uninstall`, which lists and removes the same things and asks once, or not at all with `--yes`; it exits 2 when anything is left or couldn't be checked.
+Help › Uninstall keypaste…, which also works from the unlock screen with every vault locked, lists what keypaste added to this computer and removes it once you agree: keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu with its icons, and on a Mac the Touch ID keys an earlier keypaste left in the keychain, under any `KEYPASTE_HOME`, if it quit unexpectedly. It removes only what keypaste wrote: a login entry, link handler or menu entry you wrote yourself at keypaste's place is listed as left alone. Where Settings once moved another `keypaste` aside to link its own, it puts that one back. It says what it couldn't remove or check, and then quits; a Windows Hello or Touch ID key it couldn't check is listed as left, since it opens nothing alone. Browser fill is removed rather than turned off, so installing keypaste again sets it up again. Once it finishes, an AI tool, a terminal or a browser no longer starts keypaste until you open it yourself. From a terminal, quit the app first and run `keypaste uninstall`, which lists and removes the same things, Touch ID keys through the app installed with it, and asks once, or not at all with `--yes`; it exits 2 when anything is left or couldn't be checked, a key aside. It ends by naming the command that removes keypaste the way it was installed, such as `sudo apt purge keypaste`.
 
-Then delete the app. On macOS, drag `keypaste.app` out of Applications. On Windows, uninstall keypaste from Settings › Apps, which also removes its Start menu shortcut, its PATH entry, Open at login's value while it starts this copy, and browser fill's keys that name keypaste's own files; the desktop ZIP has no uninstaller, so delete its folder. On Linux, delete the AppImage or the archive's folder.
-
-None of this touches your vault, `<vault>.backups` or `~/.keypaste`. An AI tool's configuration file that keypaste edited keeps its original as `<name>.keypaste-backup`. Delete `~/.keypaste` (`rm -rf ~/.keypaste`, or `Remove-Item -Recurse "$HOME\.keypaste"`) only when you want keypaste to forget this computer's settings and log.
+[Uninstall keypaste](help/uninstall-keypaste.md) gives the steps for each way of installing keypaste, in order, and what stays.
 
 ### When the app is already gone
 
@@ -381,7 +383,7 @@ case "$(readlink /usr/local/bin/keypaste)" in *.app/Contents/MacOS/keypaste) sud
 for f in ~/Library/Application\ Support/*/NativeMessagingHosts/com.keypaste.browser.json ~/Library/Application\ Support/*/*/NativeMessagingHosts/com.keypaste.browser.json; do grep -q 's browser fill"' "$f" 2>/dev/null && rm "$f"; done
 ```
 
-On Windows, after deleting the desktop ZIP's folder, delete Open at login's value while it is keypaste's, each browser's key while it names keypaste's own manifest, and the folder of those manifests:
+On Windows, after deleting the desktop ZIP's folder, delete Open at login's value while it is keypaste's, each browser's key while it names keypaste's own manifest, the folder of those manifests, and keypaste's folder in `%LOCALAPPDATA%` once it is empty:
 
 ```powershell
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -392,9 +394,10 @@ $manifests = "$env:LOCALAPPDATA\keypaste\NativeMessagingHosts"
   if ($key -and $key.GetValue('') -like "$manifests\*") { Remove-Item $key.PSPath }
 }
 Remove-Item -Recurse $manifests -ErrorAction SilentlyContinue
+if (-not (Get-ChildItem "$env:LOCALAPPDATA\keypaste" -Force -ErrorAction SilentlyContinue)) { Remove-Item "$env:LOCALAPPDATA\keypaste" -ErrorAction SilentlyContinue }
 ```
 
-On Linux, delete the autostart entry, `~/.local/bin/keypaste` only while it is the script Settings wrote, putting back what Settings moved aside, the handler for `keypaste:` links and its default, and keypaste's file in each browser's `NativeMessagingHosts` folder:
+On Linux, delete the autostart entry, `~/.local/bin/keypaste` only while it is the script Settings wrote, putting back what Settings moved aside, the handler for `keypaste:` links and its default, the AppImage's menu entry and its icons, and keypaste's file in each browser's `NativeMessagingHosts` folder:
 
 ```sh
 config="${XDG_CONFIG_HOME:-$HOME/.config}" data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -403,6 +406,7 @@ grep -q 'wrote this; a newer keypaste re-points it' ~/.local/bin/keypaste && rm 
 [ -e ~/.local/bin/keypaste.keypaste-backup ] && [ ! -e ~/.local/bin/keypaste ] && mv -n ~/.local/bin/keypaste.keypaste-backup ~/.local/bin/keypaste
 grep -q 'Comment=Opens keypaste share links and sign-in links' "$data/applications/com.keypaste.app.links.desktop" && rm "$data/applications/com.keypaste.app.links.desktop"
 sed -i '/^x-scheme-handler\/keypaste=com\.keypaste\.app\.links\.desktop;*$/d' "$config/mimeapps.list"
+grep -q '^TryExec=.' "$data/applications/com.keypaste.app.desktop" && grep -qx 'Comment=AI agents get your secrets only when you say yes' "$data/applications/com.keypaste.app.desktop" && rm "$data/applications/com.keypaste.app.desktop" "$data"/icons/hicolor/*/apps/com.keypaste.app.*
 for f in ~/.mozilla/native-messaging-hosts/com.keypaste.browser.json "$config"/*/NativeMessagingHosts/com.keypaste.browser.json "$config"/*/*/NativeMessagingHosts/com.keypaste.browser.json; do grep -q 's browser fill"' "$f" 2>/dev/null && rm "$f"; done
 ```
 

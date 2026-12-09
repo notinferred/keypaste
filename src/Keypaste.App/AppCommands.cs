@@ -170,7 +170,7 @@ internal sealed class AppCommands
         var update = new AppCommand(Strings.UpdateToValue, [], () => host.Updates?.UpdateCommand.CanExecute(null) == true, () => host.Updates?.UpdateCommand.Execute(null))
         {
             Says = () => host.Updates?.UpdateHeader ?? Strings.UpdateToValue,
-            Shows = () => host.Updates?.IsOffered == true,
+            Shows = () => host.Updates?.OffersUpdateNow == true,
         };
 
         if (host.Updates is { } updates)

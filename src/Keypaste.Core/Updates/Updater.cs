@@ -73,6 +73,15 @@ public sealed class Updater : IDisposable
         return new Updater(new UpdateClient(transport, UpdateClient.Origin, running.ToString()), running, target, Path.Combine(home, StagingDirectoryName), platform, transport);
     }
 
+    /// <summary>Whether only an administrator can update <paramref name="target"/>, as readying an update finds before it downloads.</summary>
+    /// <param name="target">The installed copy, from <see cref="InstallRoute.SelfUpdate"/>.</param>
+    /// <returns>True for a Mac's <c>keypaste.app</c> this account may not replace; false for every other copy.</returns>
+    public static bool NeedsAdministrator(UpdateTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Kind == UpdateKind.MacBundle && MacBundleUpdate.NeedsAdministrator(target.InstalledPath);
+    }
+
     /// <summary>Asks the feed whether a later release is offered to this copy.</summary>
     /// <param name="ct">Cancels the request.</param>
     /// <returns>The offer, none, or that nothing usable answered.</returns>
@@ -95,6 +104,12 @@ public sealed class Updater : IDisposable
         if (!offer.IsOfferedTo(Running))
         {
             return UpdateInstall.Refused(UpdateRefusal.NotNewer);
+        }
+
+        // An install this account may not replace is refused before the feed is read again or anything downloads.
+        if (_platform.RefusalBeforeDownload(Target) is { } blocked)
+        {
+            return UpdateInstall.Refused(blocked);
         }
 
         // The offer may predate a withdrawal that moved the feed back, so the feed is read again before anything downloads.

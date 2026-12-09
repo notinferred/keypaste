@@ -3,6 +3,7 @@ using Keypaste.App.Globalization;
 using Keypaste.App.Resources;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.App.ViewModels;
 
@@ -108,11 +109,22 @@ internal static class UseText
     /// <summary>Something a removal could not read, so it leaves it, and why.</summary>
     internal static string CouldNotCheck(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteCouldNotCheckValueSoItLeavesItValue, what, reason);
 
-    /// <summary>Something at a place keypaste writes that keypaste did not write, which a removal leaves, and why.</summary>
+    /// <summary>Something at a place keypaste writes that keypaste did not write, or a quick unlock key it could not check, which a removal leaves, and why.</summary>
     internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
 
     /// <summary>What a removal keeps: the vaults, their backups and keypaste's own folder.</summary>
     internal static string VaultsAndFolderStay(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.YourVaultsTheirBackupsAndValueStay, folder);
+
+    /// <summary>What removes keypaste itself after a removal, the way this copy was installed.</summary>
+    internal static string FinishRemoval(InstallRoute route) => route.LastRemovalStep switch
+    {
+        LastRemovalStep.RunRemoveCommand => string.Format(CultureInfo.CurrentCulture, Strings.ThenRemoveKeypasteItselfByRunningValue, route.RemoveCommand),
+        LastRemovalStep.WindowsSettingsApps => Strings.ThenRemoveKeypasteInSettingsApps,
+        LastRemovalStep.MacTrash => Strings.ThenDragKeypasteFromApplicationsToTheTrash,
+        LastRemovalStep.DeleteAppImage => Strings.ThenDeleteTheKeypasteAppImage,
+        LastRemovalStep.DeleteArchiveFiles => Strings.ThenDeleteTheFilesYouUnpackedFromKeypastesArchive,
+        _ => Strings.ThenDeleteTheApp,
+    };
 
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
     internal static string KeysInNotes(int count, string item) => string.Format(CultureInfo.CurrentCulture, Strings.NKeysInTheNotesOfValue, count, item);

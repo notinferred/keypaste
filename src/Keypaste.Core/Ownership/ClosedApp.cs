@@ -1,12 +1,13 @@
 using System.Globalization;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Removal;
 
 namespace Keypaste.Core.Ownership;
 
 /// <summary>What came of starting the app for a request that found keypaste closed.</summary>
 public enum ClosedAppOutcome
 {
-    /// <summary>Nothing was started: no app is installed with this one, or an app already runs; the requester goes on as with no app.</summary>
+    /// <summary>Nothing was started: no app is installed with this one, an app already runs, or keypaste was uninstalled, which the reason then says; the requester goes on as with no app.</summary>
     NotStarted = 0,
 
     /// <summary>The app listens for the vault now, so the requester waits on its unlock screen.</summary>
@@ -33,6 +34,11 @@ public sealed record ClosedAppStart(ClosedApp App, string Vault);
 /// A start opens no vault, asks for no password and counts as no unlock: the app opens at its unlock screen, its field asleep, as any
 /// same-user program could open it (THREATS.md T-81). An app already running is never started again, and each requester kind starts it
 /// for a vault at most once every <see cref="StartsAtMostEvery"/>, so a loop cannot spawn starts; one under way is waited on instead.
+/// </para>
+/// <para>
+/// Nothing is started while the home's claim is held, listening or not, nor while <see cref="UninstalledMark"/> is there, so neither
+/// <c>keypaste uninstall</c> nor the files a package removes after it can be raced into setting keypaste up again. A claim held without
+/// listening is waited on; once it is let go with no mark left, the app is started as for keypaste closed.
 /// </para>
 /// <para>
 /// The stamp of each start is a file under the home's <c>sessions</c> folder holding its time, since a terminal's <c>keypaste run</c> is a
@@ -95,7 +101,7 @@ public sealed class ClosedApp
             return (ClosedAppOutcome.NotStarted, string.Empty);
         }
 
-        var (outcome, reason, deadline) = Start(limited, vault);
+        var (outcome, reason, deadline, onHolder) = Start(limited, vault);
 
         if (outcome != ClosedAppOutcome.Started)
         {
@@ -109,9 +115,29 @@ public sealed class ClosedApp
                 return (ClosedAppOutcome.Appeared, string.Empty);
             }
 
+            if (UninstalledMark.IsLeft(_home))
+            {
+                return (ClosedAppOutcome.NotStarted, UninstalledMark.Reason);
+            }
+
+            // The holder let the claim go without listening, as an unfinished uninstall or an app that failed to start does.
+            if (onHolder && !AppClaim.IsTaken(_home))
+            {
+                (outcome, reason, deadline, onHolder) = Start(limited, vault);
+
+                if (outcome != ClosedAppOutcome.Started)
+                {
+                    return (outcome, reason);
+                }
+
+                continue;
+            }
+
             if (_clock.GetUtcNow() >= deadline)
             {
-                return (ClosedAppOutcome.Failed, string.Create(CultureInfo.InvariantCulture, $"keypaste was started but did not open at this vault's unlock within {AppearsWithin.TotalSeconds:0} seconds"));
+                return (ClosedAppOutcome.Failed, onHolder
+                    ? string.Create(CultureInfo.InvariantCulture, $"keypaste was not started: another keypaste process held its home for {AppearsWithin.TotalSeconds:0} seconds without opening at this vault's unlock")
+                    : string.Create(CultureInfo.InvariantCulture, $"keypaste was started but did not open at this vault's unlock within {AppearsWithin.TotalSeconds:0} seconds"));
             }
 
             await Task.Delay(Poll, _clock, cancellationToken).ConfigureAwait(false);
@@ -127,18 +153,29 @@ public sealed class ClosedApp
         ArgumentException.ThrowIfNullOrEmpty(limited);
         ArgumentException.ThrowIfNullOrEmpty(vault);
 
-        var (outcome, reason, _) = Start(limited, vault);
+        var (outcome, reason, _, _) = Start(limited, vault);
         return (outcome, reason);
     }
 
-    // Started also for a start under way, whose own deadline the requester then waits to.
-    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline) Start(string limited, string vault)
+    // Started also for a start under way, whose own deadline the requester then waits to; OnHolder when it is only the claim's holder that is waited on.
+    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline, bool OnHolder) Start(string limited, string vault)
     {
         var now = _clock.GetUtcNow();
 
         if (AppClaim.IsHeld(_home))
         {
-            return (ClosedAppOutcome.NotStarted, string.Empty, now);
+            return (ClosedAppOutcome.NotStarted, string.Empty, now, false);
+        }
+
+        if (UninstalledMark.IsLeft(_home))
+        {
+            return (ClosedAppOutcome.NotStarted, UninstalledMark.Reason, now, false);
+        }
+
+        // Held without listening: an app still starting, or keypaste uninstall, whose mark ends the wait.
+        if (AppClaim.IsTaken(_home))
+        {
+            return (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin, true);
         }
 
         var stamp = StampPath(limited);
@@ -146,14 +183,14 @@ public sealed class ClosedApp
         // A start under way, this requester's own or its kind's, is waited on, never repeated.
         if (LastStart(stamp) is { } last && now - last < StartsAtMostEvery && now >= last)
         {
-            return (ClosedAppOutcome.Started, string.Empty, last + AppearsWithin);
+            return (ClosedAppOutcome.Started, string.Empty, last + AppearsWithin, false);
         }
 
         Stamp(stamp, now);
 
         return _starter.Start(vault) is { } failure
-            ? (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now)
-            : (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin);
+            ? (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now, false)
+            : (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin, false);
     }
 
     private string StampPath(string limited)

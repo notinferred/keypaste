@@ -8,7 +8,14 @@
 #   - an app entry that installed no app;
 #   - a copy keypaste update does not say its route installed: the app for the cask, which updates itself, homebrew for
 #     the formula, scoop for both of Scoop's;
-#   - an uninstall that leaves the entry's folder or its command on PATH.
+#   - an uninstall that leaves the entry's folder or its command on PATH;
+#   - a removal that leaves keypaste in an AI tool, browser fill for Chrome or Firefox, or on Windows Open at login, or
+#     that takes ~/.keypaste (scripts/lib/registrations.sh). Each copy sets them up as a person does first. The cask's
+#     zap and Scoop's uninstall run keypaste uninstall themselves; the formula's caveat asks the person to run it before
+#     brew uninstall, so that order is what is checked. A plain brew uninstall --cask runs no script, which its caveat says;
+#   - a Scoop keypaste-app whose keypaste: links and .kdbx Open with do not open its current folder's app once installed
+#     and once updated, or are left after its uninstall. A forced scoop update of the same version stands in for an
+#     update, running the old copy's uninstaller and the new one's post_install, and must keep the registrations too.
 #
 # Usage:
 #   exercise-package-managers.sh local <version> <origin-dir>    release.yml's preinstall: <origin-dir>/v<version>/ holds
@@ -25,6 +32,8 @@ readonly SCOOP_TAG='v0.6.0'
 readonly SCOOP_COMMIT='e6aa3b366bdee8ed138c1e0f7b85192ebdd35d0f'
 
 die() { echo "::error::$*" >&2; exit 1; }
+# shellcheck source=scripts/lib/registrations.sh
+. "$ROOT/scripts/lib/registrations.sh"
 usage() { die "usage: exercise-package-managers.sh local <version> <origin-dir> | public <version> | --selftest"; }
 
 # The entries for this version, rendered by the writer that pushes them, from a folder laid out as the origin is.
@@ -43,6 +52,26 @@ check() {
   update="$("$command" update --json 2>/dev/null || true)"
   by="$(jq -r '.installed_by // empty' <<<"$update" 2>/dev/null || true)"
   [ "$by" = "$route" ] || die "keypaste update says ${by:-nothing} installed $command, not $route: $update"
+}
+
+# scoop_links <expected>: what keypaste: links and .kdbx Open with name in the user's classes, or absent.
+scoop_links() {
+  local found
+  found="$(registrations_powershell "$(cat <<'POWERSHELL'
+$classes = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Classes')
+$found = @()
+foreach ($class in 'keypaste', 'keypaste.Vault') {
+  $command = $classes.OpenSubKey("$class\shell\open\command")
+  if ($command) { $found += "$class=$($command.GetValue(''))" }
+}
+$link = $classes.OpenSubKey('keypaste')
+if ($link -and $null -ne $link.GetValue('URL Protocol')) { $found += 'link' }
+$progids = $classes.OpenSubKey('.kdbx\OpenWithProgids')
+if ($progids -and $null -ne $progids.GetValue('keypaste.Vault')) { $found += 'open-with' }
+if ($found) { $found -join ' | ' } else { 'absent' }
+POWERSHELL
+)")"
+  [ "$found" = "$1" ] || die "keypaste: links and .kdbx Open with read [$found], expected [$1]"
 }
 
 gone() {
@@ -67,6 +96,8 @@ exercise_homebrew() {
     tap="$OWNER/keypaste"
     brew tap "$tap"
   fi
+  # Homebrew 7 loads no formula or cask from a tap outside its own until the tap is trusted.
+  brew trust --tap "$tap" >/dev/null
   [ "$(brew info --json=v2 --cask "$tap/keypaste" | jq -r '.casks[0].version')" = "$version" ] || die "$tap's cask does not name $version"
   [ "$(brew info --json=v2 --formula "$tap/keypaste" | jq -r '.formulae[0].versions.stable')" = "$version" ] || die "$tap's formula does not name $version"
 
@@ -74,15 +105,20 @@ exercise_homebrew() {
   [ -x /Applications/keypaste.app/Contents/MacOS/keypaste-app ] || die "the cask installed no /Applications/keypaste.app"
   [ "$(command -v keypaste)" = "$prefix/bin/keypaste" ] || die "the cask linked no keypaste onto PATH at $prefix/bin"
   check keypaste app
+  register keypaste
   brew uninstall --cask --zap "$tap/keypaste"
   gone /Applications/keypaste.app "$prefix/bin/keypaste" "$prefix/Caskroom/keypaste"
-  echo "Homebrew's cask from $tap: installed keypaste.app and the keypaste command at $version, which the app updates, and uninstalled both"
+  unregistered
+  echo "Homebrew's cask from $tap: installed keypaste.app and the keypaste command at $version, which the app updates; its zap removed keypaste from an AI tool and the browsers, kept ~/.keypaste, and uninstalled both"
 
   brew install --formula "$tap/keypaste"
   check keypaste homebrew
+  register keypaste
+  keypaste uninstall --yes
   brew uninstall --formula "$tap/keypaste"
   gone "$prefix/bin/keypaste" "$prefix/Cellar/keypaste" "$prefix/opt/keypaste"
-  echo "Homebrew's formula from $tap: installed the keypaste command at $version, which brew upgrades, and uninstalled it"
+  unregistered
+  echo "Homebrew's formula from $tap: installed the keypaste command at $version, which brew upgrades; keypaste uninstall then brew uninstall left nothing of it but ~/.keypaste"
 }
 
 exercise_scoop() {
@@ -108,7 +144,7 @@ exercise_scoop() {
     run_scoop bucket add "$bucket" "https://github.com/$OWNER/scoop-keypaste"
   fi
 
-  local app
+  local app opens
   for app in keypaste-app keypaste; do
     [ "$(jq -r .version "$home/buckets/$bucket/bucket/$app.json")" = "$version" ] || die "$bucket's $app does not name $version"
     # --no-update-scoop keeps Scoop at the commit cloned above.
@@ -117,9 +153,25 @@ exercise_scoop() {
       [ -f "$home/apps/$app/current/keypaste-app.exe" ] || die "Scoop's $app installed no keypaste-app.exe"
     fi
     check keypaste scoop
+    if [ "$app" = keypaste-app ]; then register keypaste "$home/apps/$app/current/keypaste-app.exe"; else register keypaste; fi
+    if [ "$app" = keypaste-app ]; then
+      opens="\"$(cygpath -w "$home/apps/$app/current/keypaste-app.exe")\" \"%1\""
+      scoop_links "keypaste=$opens | keypaste.Vault=$opens | link | open-with"
+      # A last update this recent keeps scoop update from updating Scoop and its buckets past the pinned commit.
+      run_scoop config last_update "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      run_scoop update "$app" --force
+      registered
+      scoop_links "keypaste=$opens | keypaste.Vault=$opens | link | open-with"
+    fi
     run_scoop uninstall "$app"
     gone "$home/apps/$app" "$home/shims/keypaste.exe" "$home/shims/keypaste.shim"
-    echo "Scoop's $app from $bucket: installed keypaste $version, which scoop updates, and uninstalled it"
+    unregistered
+    if [ "$app" = keypaste-app ]; then
+      scoop_links absent
+      echo "Scoop's $app from $bucket: installed keypaste $version, which scoop updates, with keypaste: links and .kdbx Open with, which a forced update kept with keypaste's other registrations; its uninstall removed them and keypaste from an AI tool, the browsers and Open at login, kept ~/.keypaste, and uninstalled it"
+    else
+      echo "Scoop's $app from $bucket: installed keypaste $version, which scoop updates; its uninstall removed keypaste from an AI tool, the browsers and Open at login, kept ~/.keypaste, and uninstalled it"
+    fi
   done
 }
 

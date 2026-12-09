@@ -499,6 +499,7 @@ public static class Strings
     public static string KeypasteHome => Manager.GetString("KeypasteHome", CultureInfo.CurrentUICulture)!;
     public static string KeypasteIgnoresItsAgentSettings => Manager.GetString("KeypasteIgnoresItsAgentSettings", CultureInfo.CurrentUICulture)!;
     public static string KeypasteInATerminal => Manager.GetString("KeypasteInATerminal", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteInTheApplicationsMenu => Manager.GetString("KeypasteInTheApplicationsMenu", CultureInfo.CurrentUICulture)!;
     public static string KeypasteInValue => Manager.GetString("KeypasteInValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteIsRefusingEveryAgentRequest => Manager.GetString("KeypasteIsRefusingEveryAgentRequest", CultureInfo.CurrentUICulture)!;
     public static string KeypasteIsUpToDate => Manager.GetString("KeypasteIsUpToDate", CultureInfo.CurrentUICulture)!;
@@ -510,6 +511,8 @@ public static class Strings
     public static string KeypasteValueIsReady => Manager.GetString("KeypasteValueIsReady", CultureInfo.CurrentUICulture)!;
     public static string KeypasteVersionValue => Manager.GetString("KeypasteVersionValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteWasAskedToOpenThisFileX50ed11 => Manager.GetString("KeypasteWasAskedToOpenThisFileX50ed11", CultureInfo.CurrentUICulture)!;
+    public static string KeypastesTouchIdKeys => Manager.GetString("KeypastesTouchIdKeys", CultureInfo.CurrentUICulture)!;
+    public static string KeypastesWindowsHelloKey => Manager.GetString("KeypastesWindowsHelloKey", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNotes => Manager.GetString("KeysLeftInNotes", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNotesPasswordsThatAreXc4a5b0 => Manager.GetString("KeysLeftInNotesPasswordsThatAreXc4a5b0", CultureInfo.CurrentUICulture)!;
     public static string Keywords => Manager.GetString("Keywords", CultureInfo.CurrentUICulture)!;
@@ -580,6 +583,8 @@ public static class Strings
     public static string Menu => Manager.GetString("Menu", CultureInfo.CurrentUICulture)!;
     public static string Merge => Manager.GetString("Merge", CultureInfo.CurrentUICulture)!;
     public static string Minimize => Manager.GetString("Minimize", CultureInfo.CurrentUICulture)!;
+    public static string MinimizeToTray => Manager.GetString("MinimizeToTray", CultureInfo.CurrentUICulture)!;
+    public static string MinimizingTheWindowPutsItInTheTray => Manager.GetString("MinimizingTheWindowPutsItInTheTray", CultureInfo.CurrentUICulture)!;
     public static string MinimumDigits => Manager.GetString("MinimumDigits", CultureInfo.CurrentUICulture)!;
     public static string MinimumSymbols => Manager.GetString("MinimumSymbols", CultureInfo.CurrentUICulture)!;
     public static string Missing => Manager.GetString("Missing", CultureInfo.CurrentUICulture)!;
@@ -1018,6 +1023,12 @@ public static class Strings
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string Theme => Manager.GetString("Theme", CultureInfo.CurrentUICulture)!;
+    public static string ThenDeleteTheApp => Manager.GetString("ThenDeleteTheApp", CultureInfo.CurrentUICulture)!;
+    public static string ThenDeleteTheFilesYouUnpackedFromKeypastesArchive => Manager.GetString("ThenDeleteTheFilesYouUnpackedFromKeypastesArchive", CultureInfo.CurrentUICulture)!;
+    public static string ThenDeleteTheKeypasteAppImage => Manager.GetString("ThenDeleteTheKeypasteAppImage", CultureInfo.CurrentUICulture)!;
+    public static string ThenDragKeypasteFromApplicationsToTheTrash => Manager.GetString("ThenDragKeypasteFromApplicationsToTheTrash", CultureInfo.CurrentUICulture)!;
+    public static string ThenRemoveKeypasteInSettingsApps => Manager.GetString("ThenRemoveKeypasteInSettingsApps", CultureInfo.CurrentUICulture)!;
+    public static string ThenRemoveKeypasteItselfByRunningValue => Manager.GetString("ThenRemoveKeypasteItselfByRunningValue", CultureInfo.CurrentUICulture)!;
     public static string TheseRulesApplyToEachOne => Manager.GetString("TheseRulesApplyToEachOne", CultureInfo.CurrentUICulture)!;
     public static string ThisComputer => Manager.GetString("ThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyCannotUpdateItself => Manager.GetString("ThisCopyCannotUpdateItself", CultureInfo.CurrentUICulture)!;
@@ -1112,6 +1123,7 @@ public static class Strings
     public static string UpdateReferencesValue => Manager.GetString("UpdateReferencesValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedCannotReplace => Manager.GetString("UpdateRefusedCannotReplace", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedChecksum => Manager.GetString("UpdateRefusedChecksum", CultureInfo.CurrentUICulture)!;
+    public static string UpdateRefusedNeedsAdministrator => Manager.GetString("UpdateRefusedNeedsAdministrator", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedNoLongerOffered => Manager.GetString("UpdateRefusedNoLongerOffered", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedNotNewer => Manager.GetString("UpdateRefusedNotNewer", CultureInfo.CurrentUICulture)!;
     public static string UpdateRefusedNotarization => Manager.GetString("UpdateRefusedNotarization", CultureInfo.CurrentUICulture)!;

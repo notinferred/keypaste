@@ -49,7 +49,7 @@ keypaste's browser extension makes no request of its own: it talks only to keypa
 
 ## What keypaste never sends
 
-Your vault file, your master password, your key file, any value, name or note in the vault except an item you share, which goes encrypted, your audit log, and which agents and apps you allow. keypaste opens a vault and its key file only as files: a path that is a web address or a `data:` URI is refused (Unreleased), since KeePassLib, the KeePass engine keypaste uses, would otherwise read and write it over the network.
+Your vault file, your master password, your key file, any value, name or note in the vault except an item you share, which goes encrypted, your audit log, and which agents and apps you allow. keypaste opens a vault and its key file only as files: a path that is a web address or a `data:` URI is refused (1.0.1), since KeePassLib, the KeePass engine keypaste uses, would otherwise read and write it over the network.
 
 A vault or key file you keep on a network share or a mounted network drive, such as a Windows `\\server\share` path, SMB or NFS, is a file to keypaste, but your system reads and writes it over that network, encrypted as the vault is on any disk. On Windows, opening a file on a `\\server` path can send that server your Windows sign-in's NTLM credentials, as for any program that opens one. A sync folder such as Dropbox or iCloud Drive is a local file that the sync app sends.
 

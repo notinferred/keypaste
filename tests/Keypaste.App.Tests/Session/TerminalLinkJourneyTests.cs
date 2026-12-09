@@ -7,6 +7,7 @@ using Keypaste.App.ViewModels;
 using Keypaste.App.Views;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
@@ -17,7 +18,8 @@ namespace Keypaste.App.Tests.Session;
 
 /// <summary>
 /// Each start keeps the terminal's link and Open at login current once, before the app runs, a start the running app takes
-/// included; Settings links it from the button the install exercise presses, and a Mac's installed app offers it until answered.
+/// included, though a request's start only once it holds the claim; Settings links it from the button the install exercise presses,
+/// and a Mac's installed app offers it until answered.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class TerminalLinkJourneyTests
@@ -49,6 +51,43 @@ public sealed class TerminalLinkJourneyTests
 
         Assert.Equal(1, keptBeforeTheApp);
         Assert.Equal(1, login.KeepCurrents);
+    }
+
+    // During keypaste uninstall, which holds the claim, a copy a request started exits writing nothing the removal takes out.
+    [Fact]
+    public void A_start_by_a_request_keeps_nothing_current_until_it_holds_the_claim_T81()
+    {
+        using var home = new TempHome();
+        var link = FakeCliLink.At(CliLinkState.OtherCopy, linkedTo: _olderImage);
+        var login = new RecordingLoginItem();
+        string[] forRequest = [InstalledApp.StartFlag, Path.Combine(home.Path, "vault.kdbx")];
+
+        Assert.True(AppClaim.TryAcquire(home.Path, out var uninstalling));
+        using (uninstalling)
+        {
+            Assert.Equal(0, Program.Run(forRequest, home.Path, link, _ => throw new InvalidOperationException("a second app ran"), TextWriter.Null, Wait, loginItem: login));
+            Assert.Equal((0, 0), (link.KeepCurrents, login.KeepCurrents));
+        }
+
+        var keptBeforeTheApp = 0;
+        Assert.Equal(7, Program.Run(forRequest, home.Path, link, _ => { keptBeforeTheApp = link.KeepCurrents; return 7; }, TextWriter.Null, Wait, loginItem: login));
+        Assert.Equal((1, 1, 1), (keptBeforeTheApp, link.KeepCurrents, login.KeepCurrents));
+    }
+
+    // An uninstall that finished between a request's look and its copy taking the claim leaves that copy nothing to set up again.
+    [Fact]
+    public void Only_the_persons_own_start_clears_the_mark_an_uninstall_left_and_a_requests_start_exits_on_it_T81()
+    {
+        using var home = new TempHome();
+        var link = FakeCliLink.At(CliLinkState.OtherCopy, linkedTo: _olderImage);
+        UninstalledMark.Leave(home.Path, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(0, Program.Run([InstalledApp.StartFlag, Path.Combine(home.Path, "vault.kdbx")], home.Path, link, _ => throw new InvalidOperationException("a request's start ran the app"), TextWriter.Null, Wait));
+        Assert.True(UninstalledMark.IsLeft(home.Path), "a request's start cleared the mark");
+        Assert.Equal(0, link.KeepCurrents);
+
+        Assert.Equal(7, Program.Run([], home.Path, null, _ => 7, TextWriter.Null, Wait));
+        Assert.False(UninstalledMark.IsLeft(home.Path), "the person's start left the mark");
     }
 
     [Theory]

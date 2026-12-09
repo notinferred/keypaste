@@ -2,4 +2,4 @@ Types: deb
 URIs: https://dl.keypaste.com
 Suites: stable
 Components: main
-Signed-By: /usr/share/keyrings/keypaste.gpg
+Signed-By: /etc/apt/keyrings/keypaste.gpg

@@ -25,9 +25,6 @@ public enum InstalledBy
     /// <summary>A Scoop bucket's entry.</summary>
     Scoop,
 
-    /// <summary>winget's portable package of the command.</summary>
-    Winget,
-
     /// <summary>keypaste's apt repository.</summary>
     Apt,
 
@@ -75,34 +72,76 @@ internal sealed record InstallPlace(
     string? AppDir,
     string? LocalAppData);
 
+/// <summary>What removes a copy's own files once what keypaste added is gone, by how it was installed.</summary>
+public enum LastRemovalStep
+{
+    /// <summary>Running the route's own command, <see cref="InstallRoute.RemoveCommand"/>.</summary>
+    RunRemoveCommand,
+
+    /// <summary>Removing keypaste in Windows's Settings › Apps, for the MSI's copy.</summary>
+    WindowsSettingsApps,
+
+    /// <summary>Dragging keypaste from Applications to the Trash, for a Mac's app.</summary>
+    MacTrash,
+
+    /// <summary>Deleting the AppImage.</summary>
+    DeleteAppImage,
+
+    /// <summary>Deleting the files unpacked from keypaste's archive.</summary>
+    DeleteArchiveFiles,
+
+    /// <summary>Deleting the app, when the route is not known.</summary>
+    DeleteApp,
+}
+
 /// <summary>How this copy was installed, and how it gets a new version.</summary>
 /// <param name="By">Who installed it.</param>
 /// <param name="SelfUpdate">The installed app the app's own updater replaces, or null when something else updates this copy.</param>
 /// <param name="UpdateCommand">The command that updates this copy, for a package manager's; null otherwise.</param>
 public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, string? UpdateCommand)
 {
+    /// <summary>The command that removes this copy, for a package manager's or Homebrew's cask; null otherwise.</summary>
+    public string? RemoveCommand { get; init; }
+
+    /// <summary>What removes this copy's own files once what keypaste added is gone, which each program says in its own words.</summary>
+    /// <remarks>Each route removes its own files and records, such as the MSI's registry entries, so the person is pointed to it rather than to deleting by hand.</remarks>
+    public LastRemovalStep LastRemovalStep => this switch
+    {
+        { RemoveCommand: not null } => LastRemovalStep.RunRemoveCommand,
+        { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.WindowsInstaller } => LastRemovalStep.WindowsSettingsApps,
+        { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.MacBundle } => LastRemovalStep.MacTrash,
+        { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.LinuxAppImage } => LastRemovalStep.DeleteAppImage,
+        { By: InstalledBy.Archive } => LastRemovalStep.DeleteArchiveFiles,
+        _ => LastRemovalStep.DeleteApp,
+    };
+
     /// <summary>Where a person downloads keypaste's installers and archives.</summary>
     public static Uri DownloadPage { get; } = new("https://keypaste.com/download/");
 
     /// <summary>
     /// The package managers keypaste can be installed by, first match first: where each puts keypaste, keypaste's own record
-    /// in that manager, and the command that updates it.
+    /// in that manager, and the commands that update and remove it.
     /// </summary>
     /// <remarks>
     /// A copy counts as a package manager's only with both, so a copy unpacked into a similar folder still updates itself. A
     /// record starting <c>./</c> or <c>../</c> is beside the program. No package is published yet, so each row's names and
     /// folders are checked against its package once it is. Homebrew's cask and winget's MSI install the app, which updates
-    /// itself as any installed copy, so only their packages of the command alone are theirs to update.
+    /// itself as any installed copy, so only Homebrew's formula of the command alone is Homebrew's to update.
     /// </remarks>
     internal static IReadOnlyList<PackageSign> PackageSigns { get; } =
     [
-        new(InstalledBy.Homebrew, [HostSystem.MacOS, HostSystem.Linux], "/Cellar/keypaste/", ["../INSTALL_RECEIPT.json"], null, "brew upgrade keypaste"),
-        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste-app/", ["./install.json"], null, "scoop update keypaste-app"),
-        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste/", ["./install.json"], null, "scoop update keypaste"),
-        new(InstalledBy.Winget, [HostSystem.Windows], "/Microsoft/WinGet/Packages/notinferred.keypaste_", [], null, "winget upgrade --id notinferred.keypaste"),
-        new(InstalledBy.Apt, [HostSystem.Linux], "/usr/lib/keypaste/", ["/var/lib/dpkg/info/keypaste.list"], null, "sudo apt update && sudo apt install --only-upgrade keypaste"),
-        new(InstalledBy.Dnf, [HostSystem.Linux], "/usr/lib/keypaste/", [], RpmOwner, "sudo dnf upgrade keypaste"),
+        new(InstalledBy.Homebrew, [HostSystem.MacOS, HostSystem.Linux], "/Cellar/keypaste/", ["../INSTALL_RECEIPT.json"], null, "brew upgrade keypaste", "brew uninstall keypaste"),
+        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste-app/", ["./install.json"], null, "scoop update keypaste-app", "scoop uninstall keypaste-app"),
+        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste/", ["./install.json"], null, "scoop update keypaste", "scoop uninstall keypaste"),
+        new(InstalledBy.Apt, [HostSystem.Linux], "/usr/lib/keypaste/", ["/var/lib/dpkg/info/keypaste.list"], null, "sudo apt update && sudo apt install --only-upgrade keypaste", "sudo apt purge keypaste"),
+        new(InstalledBy.Dnf, [HostSystem.Linux], "/usr/lib/keypaste/", [], RpmOwner, "sudo dnf upgrade keypaste", "sudo dnf remove keypaste"),
     ];
+
+    /// <summary>Homebrew's record of its keypaste cask, under each prefix Homebrew installs to by default.</summary>
+    /// <remarks>The cask's app updates itself as any installed copy, so its record decides only the command that removes it.</remarks>
+    internal static IReadOnlyList<string> CaskRecords { get; } = ["/opt/homebrew/Caskroom/keypaste", "/usr/local/Caskroom/keypaste"];
+
+    private const string _caskRemoval = "brew uninstall --cask keypaste";
 
     /// <summary>The package database rpm keeps, asked which package owns the program.</summary>
     internal const string RpmOwner = "/usr/bin/rpm";
@@ -149,7 +188,7 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
 
         if (place.ProcessPath is { Length: > 0 } running && PackagedBy(place.System, running, probe) is { } sign)
         {
-            return new InstallRoute(sign.By, null, sign.UpdateCommand);
+            return new InstallRoute(sign.By, null, sign.UpdateCommand) { RemoveCommand = sign.RemoveCommand };
         }
 
         var platform = place.System switch
@@ -161,7 +200,8 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
 
         if (UpdateTarget.Find(platform, place.Architecture, place.ProcessPath, place.AppDirectory, place.AppImage, place.AppDir, place.LocalAppData) is { } target)
         {
-            return new InstallRoute(InstalledBy.App, target, null);
+            var cask = target.Kind == UpdateKind.MacBundle && CaskRecords.Any(probe.Exists);
+            return new InstallRoute(InstalledBy.App, target, null) { RemoveCommand = cask ? _caskRemoval : null };
         }
 
         if (place.System == HostSystem.MacOS && place.ProcessPath is { Length: > 0 } path && path.Contains(".app/Contents/MacOS/", StringComparison.Ordinal))
@@ -244,7 +284,7 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
         return answer.Succeeded ? answer.StandardOutput.Trim() : null;
     }
 
-    /// <summary>The program a path names, its links followed, as Homebrew's <c>bin</c> and winget's <c>Links</c> link to it.</summary>
+    /// <summary>The program a path names, its links followed, as Homebrew's <c>bin</c> links to it.</summary>
     /// <param name="path">The process's program.</param>
     /// <returns>The final target, or the path itself when it is no link or cannot be read.</returns>
     internal static string? Followed(string? path)
@@ -278,4 +318,5 @@ internal sealed record InstallProbe(Func<string, bool> Exists, Func<string, stri
 /// <param name="Records">keypaste's record in the manager, of which one must exist: absolute, or beside the program.</param>
 /// <param name="OwnerTool">The manager's tool asked which package owns the program, which must answer <c>keypaste</c>; null for none.</param>
 /// <param name="UpdateCommand">What updates its install.</param>
-internal sealed record PackageSign(InstalledBy By, IReadOnlyList<HostSystem> Systems, string PathContains, IReadOnlyList<string> Records, string? OwnerTool, string UpdateCommand);
+/// <param name="RemoveCommand">What removes its install.</param>
+internal sealed record PackageSign(InstalledBy By, IReadOnlyList<HostSystem> Systems, string PathContains, IReadOnlyList<string> Records, string? OwnerTool, string UpdateCommand, string RemoveCommand);

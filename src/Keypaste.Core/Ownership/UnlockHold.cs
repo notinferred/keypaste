@@ -3,7 +3,7 @@ namespace Keypaste.Core.Ownership;
 /// <summary>What came of waiting for a locked vault's unlock.</summary>
 public enum UnlockHoldOutcome
 {
-    /// <summary>No app listens locked on the vault, so the requester is refused as with no app open.</summary>
+    /// <summary>No app listens locked on the vault, so the requester is refused as with no app open; the refusal says why nothing was started, when keypaste was uninstalled.</summary>
     NoApp = 0,
 
     /// <summary>The vault was unlocked while the request waited, or the app stopped listening, so the requester takes its normal path.</summary>
@@ -68,6 +68,8 @@ public static class UnlockHold
             {
                 case ClosedAppOutcome.Failed:
                     return (UnlockHoldOutcome.StartFailed, reason);
+                case ClosedAppOutcome.NotStarted when reason.Length > 0:
+                    return (UnlockHoldOutcome.NoApp, reason);
                 case ClosedAppOutcome.Appeared:
                     (token, refusal) = await LockedAppEndpoint.WaitAsync(name, kind, requester, asked, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
