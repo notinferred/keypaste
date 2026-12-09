@@ -237,7 +237,7 @@ internal static class TerminalValuePrompt
             }
 
             vault.Save();
-            EditLines.Done(context, $"picked {Named(clash.Key)}", ApprovalPrompt.Shown(clash.Holders[number - 1].Source.Entry), $"{Named(clash.Project)} {Named(clash.Stage)}");
+            EditLines.Done(context, $"picked {Named(clash.Key)}", EntryName.Shown(clash.Holders[number - 1].Source.Entry), $"{Named(clash.Project)} {Named(clash.Stage)}");
         }
 
         return null;

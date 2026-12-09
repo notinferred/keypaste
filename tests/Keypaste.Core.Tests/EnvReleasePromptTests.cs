@@ -63,8 +63,8 @@ public sealed class EnvReleasePromptTests
         var env = EnvReleasePrompt.For(preview, ["make"], "/d");
         var shell = ShellLoadPrompt.For(preview, "/d", "zsh", null);
 
-        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], env.Entries);
-        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], shell.Entries);
+        Assert.Equal([EntryName.Shown(item), string.Empty], env.Entries);
+        Assert.Equal([EntryName.Shown(item), string.Empty], shell.Entries);
     }
 
     /// <summary>A key whose reference's ID released a variable under another name shows that variable, since its value is what leaves.</summary>

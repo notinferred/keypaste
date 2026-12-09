@@ -2150,7 +2150,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var unsaved = ShownSession.Unsaved;
         var items = unsaved.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
-        List<string> named = [.. items.Take(3).Select(Core.Approval.ApprovalPrompt.Shown)];
+        List<string> named = [.. items.Take(3).Select(Core.EntryName.Shown)];
 
         if (items.Count > 3)
         {

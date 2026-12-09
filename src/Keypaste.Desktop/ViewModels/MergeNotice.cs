@@ -1,6 +1,5 @@
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
@@ -59,7 +58,7 @@ internal static class MergeNotice
     private static string Carried(IReadOnlyList<EntryName> carried)
     {
         var items = carried.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
-        List<string> named = [.. items.Take(_named).Select(ApprovalPrompt.Shown)];
+        List<string> named = [.. items.Take(_named).Select(EntryName.Shown)];
 
         if (items.Count > _named)
         {
@@ -85,18 +84,18 @@ internal static class MergeNotice
         foreach (var conflict in report.Conflicts)
         {
             yield return conflict.OpenCopyCurrent
-                ? $"You and the other program both changed {ApprovalPrompt.Shown(conflict.Item)}. Your version is current; the other program's is in its history."
-                : $"You and the other program both changed {ApprovalPrompt.Shown(conflict.Item)}. The other program's version is current; yours is in its history.";
+                ? $"You and the other program both changed {EntryName.Shown(conflict.Item)}. Your version is current; the other program's is in its history."
+                : $"You and the other program both changed {EntryName.Shown(conflict.Item)}. The other program's version is current; yours is in its history.";
         }
 
         foreach (var combined in report.Combined)
         {
-            yield return $"You and the other program both changed {ApprovalPrompt.Shown(combined)}. keypaste kept each change, and where you both changed one field the newer value is current and the other is in its history.";
+            yield return $"You and the other program both changed {EntryName.Shown(combined)}. keypaste kept each change, and where you both changed one field the newer value is current and the other is in its history.";
         }
 
         foreach (var kept in report.Kept)
         {
-            var item = ApprovalPrompt.Shown(kept.Item);
+            var item = EntryName.Shown(kept.Item);
 
             yield return (kept.DeletedInFile, kept.Recycled) switch
             {

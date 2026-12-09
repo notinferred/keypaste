@@ -525,7 +525,7 @@ public sealed record AuditRecord
     /// <summary>On an agent's request for a value, its bridge's label when that names one agent; null otherwise.</summary>
     public string? RequesterLabel { get; init; }
 
-    /// <summary>Each entry a release named or a run asked about, as <c>ApprovalPrompt.Shown</c> writes it, or null.</summary>
+    /// <summary>Each entry a release named or a run asked about, as <c>EntryName.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
 
     /// <summary>The command a run started or asked to, one line, at most <see cref="CommandLength"/> characters, or null.</summary>

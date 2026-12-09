@@ -1,7 +1,7 @@
 namespace Keypaste.Core.Approval;
 
 /// <summary>One field of a linked set as the person is shown it.</summary>
-/// <param name="Entry">The item, sanitized as <see cref="ApprovalPrompt.Shown"/> writes it.</param>
+/// <param name="Entry">The item, sanitized as <see cref="EntryName.Shown"/> writes it.</param>
 /// <param name="Field">The field, scrubbed for display.</param>
 /// <param name="EntryWasAltered">Whether <paramref name="Entry"/> differs from the name the vault holds.</param>
 public sealed record SetPromptField(string Entry, string Field, bool EntryWasAltered)
@@ -86,7 +86,7 @@ public sealed record SetPrompt
 
     private static SetPromptField Shown(EntryName entry, string field)
     {
-        var shown = ApprovalPrompt.Display(entry);
+        var shown = EntryName.Display(entry);
         return new SetPromptField(shown.Text, EntryNameSanitizer.Sanitize(field).Text, shown.WasAltered) { ItemTitle = EntryNameSanitizer.Sanitize(entry.Title).Text };
     }
 }

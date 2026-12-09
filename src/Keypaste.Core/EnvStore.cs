@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 
@@ -349,7 +348,7 @@ public sealed class EnvStore(Vault vault)
             }
             else if (!_vault.SetFields(writes.Key, fields))
             {
-                rejection = $"{ApprovalPrompt.Shown(writes.Key)} could not be found to write";
+                rejection = $"{EntryName.Shown(writes.Key)} could not be found to write";
                 return false;
             }
         }
@@ -418,7 +417,7 @@ public sealed class EnvStore(Vault vault)
 
         if (!FieldNameRules.IsWritable(key, out var unwritable))
         {
-            return new EnvRemoval(EnvRemoveOutcome.Refused, source, $"{unwritable} ({ApprovalPrompt.Shown(source.Entry)})");
+            return new EnvRemoval(EnvRemoveOutcome.Refused, source, $"{unwritable} ({EntryName.Shown(source.Entry)})");
         }
 
         return _vault.RemoveField(source.Entry, key)
@@ -462,7 +461,7 @@ public sealed class EnvStore(Vault vault)
     private static string? JudgeTarget(EnvSnapshot snapshot, EntryName target, bool explicitly, string project, string environment, string tag, out bool createsHome)
     {
         createsHome = false;
-        var shown = ApprovalPrompt.Shown(target);
+        var shown = EntryName.Shown(target);
         var found = snapshot.Entries
             .Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath) && entry.Name == target)
             .ToList();
@@ -490,5 +489,5 @@ public sealed class EnvStore(Vault vault)
 
     /// <summary>The entries holding some members, as a prompt shows them, in ordinal order.</summary>
     private static string Where(IEnumerable<EnvMember> members) =>
-        string.Join(", ", members.Select(member => ApprovalPrompt.Shown(member.Entry.Name)).Order(StringComparer.Ordinal));
+        string.Join(", ", members.Select(member => EntryName.Shown(member.Entry.Name)).Order(StringComparer.Ordinal));
 }

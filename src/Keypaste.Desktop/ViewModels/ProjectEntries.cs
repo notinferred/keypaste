@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -33,7 +32,7 @@ internal sealed record EnvMemberRow(EntryName Entry, string Environment, IReadOn
     internal string Display => EntryNameSanitizer.Sanitize(Entry.Title).Text;
 
     /// <summary>The item's group path and title, for its tooltip.</summary>
-    internal string DisplayPath => ApprovalPrompt.Shown(Entry);
+    internal string DisplayPath => EntryName.Shown(Entry);
 
     internal bool HasKeys => Keys.Count > 0;
 
@@ -57,7 +56,7 @@ internal sealed record EnvMemberRow(EntryName Entry, string Environment, IReadOn
 internal sealed record EnvEntryCandidate(EntryName Entry, string Display)
 {
     /// <summary>The item's group path and title, for its tooltip.</summary>
-    internal string DisplayPath => ApprovalPrompt.Shown(Entry);
+    internal string DisplayPath => EntryName.Shown(Entry);
 
     /// <inheritdoc/>
     public override string ToString() => Display;

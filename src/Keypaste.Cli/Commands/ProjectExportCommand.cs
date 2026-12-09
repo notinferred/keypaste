@@ -2,7 +2,6 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
 
@@ -245,7 +244,7 @@ internal static class ProjectExportCommand
         }
 
         context.Stderr.WriteLine(
-            $"keypaste project export: {EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({ApprovalPrompt.Shown(named.Entry)}); nothing was written.");
+            $"keypaste project export: {EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({EntryName.Shown(named.Entry)}); nothing was written.");
         return CliApp.ExitInternalError;
     }
 

@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>
@@ -161,7 +159,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
     private List<string> Sentences()
     {
-        var entry = ApprovalPrompt.Shown(Entry);
+        var entry = EntryName.Shown(Entry);
         var tags = string.Join(", ", Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
 
         if (Read.Kind == ProjectTagKind.Malformed)

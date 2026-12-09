@@ -1,7 +1,6 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
 
@@ -171,7 +170,7 @@ internal static class ProjectSetCommand
     internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, string folder, CliContext context)
     {
         var written = done.Keys[0];
-        var where = ApprovalPrompt.Shown(written.Entry);
+        var where = EntryName.Shown(written.Entry);
         var generated = recipe is { } used
             ? $" ({used.Describe("value")} generated)"
             : string.Empty;

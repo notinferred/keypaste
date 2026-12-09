@@ -1,7 +1,6 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
 using Keypaste.Infrastructure;
 
@@ -249,7 +248,7 @@ internal static class ProjectImportCommand
 
         if (plan.CreatesHome)
         {
-            context.Stderr.WriteLine($"{ApprovalPrompt.Shown(plan.Home)} will be created and tagged into {where}.");
+            context.Stderr.WriteLine($"{EntryName.Shown(plan.Home)} will be created and tagged into {where}.");
         }
 
         if (plan.Updated.Count > 0)
@@ -467,7 +466,7 @@ internal static class ProjectImportCommand
     {
         foreach (var entry in keys.Where(key => key.Change == change).GroupBy(key => key.Entry))
         {
-            context.Stderr.WriteLine($"  {label,-9} {string.Join(", ", entry.Select(key => key.Key))} on {ApprovalPrompt.Shown(entry.Key)}");
+            context.Stderr.WriteLine($"  {label,-9} {string.Join(", ", entry.Select(key => key.Key))} on {EntryName.Shown(entry.Key)}");
         }
     }
 

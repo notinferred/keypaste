@@ -50,7 +50,7 @@ public sealed partial class ApproverHandler
                     : ForSet(Unresolved(failure), shown);
             }
 
-            shown.Add(ApprovalPrompt.Shown(name));
+            shown.Add(EntryName.Shown(name));
 
             if (Within(exposure, name, item.Field) is { } outside)
             {
@@ -79,7 +79,7 @@ public sealed partial class ApproverHandler
 
             if (decided.Rule == CategoryRule.Block)
             {
-                var blocked = $"the set asks for the {field} of {ApprovalPrompt.Shown(entry)}, and {Blocked(category, decided.Level)}";
+                var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(category, decided.Level)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
                 return SetRefused(AuditMethod.Blocked, blocked, shown);
             }
@@ -148,7 +148,7 @@ public sealed partial class ApproverHandler
         {
             if (!entry.Equals(anchor) && !links.Any(link => link.Name.Equals(entry)))
             {
-                var reason = $"{ApprovalPrompt.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
+                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
                 _narrate?.Invoke($"refused a set: {reason}");
                 return SetRefused(AuditMethod.OutOfScope, reason, shown);
             }

@@ -206,7 +206,7 @@ public sealed class ImportUndo : IDisposable
                     {
                         if (store.Remove(Record.Project, Record.Stage, variable.Key, variable.Entry).Outcome != EnvRemoveOutcome.FieldRemoved)
                         {
-                            stopped = $"{variable.Key} could not be removed from {Approval.ApprovalPrompt.Shown(variable.Entry)}";
+                            stopped = $"{variable.Key} could not be removed from {EntryName.Shown(variable.Entry)}";
                             return false;
                         }
                     }
