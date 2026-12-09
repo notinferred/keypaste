@@ -1,0 +1,169 @@
+using Keypaste.Core.Ownership;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// The one list of requests waiting for a locked vault (S-0008a): each held up to 45 seconds with its requester's words sanitized
+/// (THREATS.md T-1), bounded in all and per requester (T-81), finished by its vault's unlock, and recorded before it reads as gone (law 3).
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class WaitingToUnlockTests : IDisposable
+{
+    private readonly string _home = Directory.CreateTempSubdirectory("keypaste-waiting-").FullName;
+    private readonly ManualClock _clock = new();
+    private readonly VaultIdentity _vault;
+    private readonly VaultIdentity _other;
+
+    public WaitingToUnlockTests()
+    {
+        _vault = VaultIdentity.Of(_home, Path.Combine(_home, "vault.kdbx"));
+        _other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
+    }
+
+    public void Dispose() => Directory.Delete(_home, recursive: true);
+
+    [Fact]
+    public void A_request_waits_naming_its_requester_its_vault_and_what_it_asked_until_its_time_runs_out()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out var refusal);
+
+        Assert.NotNull(held);
+        Assert.Empty(refusal);
+        Assert.Equal(("claude-code", "a value", _vault.Path, _vault.Key), (held.Requester, held.Asked, held.Vault, held.VaultKey));
+        Assert.Equal(_clock.GetUtcNow() + WaitingToUnlock.Expiry, held.Expires);
+        Assert.Equal(TimeSpan.FromSeconds(45), WaitingToUnlock.Expiry);
+        Assert.False(held.WakesTheUnlock);
+        Assert.Equal([held], waiting.Waiting);
+        Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(held.Token));
+    }
+
+    [Fact]
+    public void What_a_requester_says_is_sanitized_and_capped_as_an_item_title_is_T1_T81()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "evil‮agent\n<b>" + new string('x', 200), _vault, "run\u0007 npm​ test" + new string('y', 400), out _)!;
+
+        Assert.DoesNotContain('‮', held.Requester);
+        Assert.DoesNotContain('\n', held.Requester);
+        Assert.DoesNotContain('<', held.Requester);
+        Assert.True(held.Requester.Length <= WaitingToUnlock.LongestRequester, $"the requester's name was {held.Requester.Length} long");
+        Assert.DoesNotContain('\u0007', held.Asked);
+        Assert.DoesNotContain('​', held.Asked);
+        Assert.True(held.Asked.Length <= WaitingToUnlock.LongestAsked, $"what it asked was {held.Asked.Length} long");
+    }
+
+    [Fact]
+    public void Each_requester_holds_at_most_three_and_the_list_at_most_twelve_the_rest_refused_as_busy_T81()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+
+        for (var i = 0; i < WaitingToUnlock.MostPerRequester; i++)
+        {
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+        }
+
+        var fourth = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out var perRequester);
+        var terminal = waiting.TryAdd(UnlockWaitKind.Terminal, "claude-code", _vault, "run npm test", out _);
+
+        for (var i = 0; waiting.Waiting.Count < WaitingToUnlock.MostWaiting; i++)
+        {
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, $"agent {i}", _vault, "a value", out _));
+        }
+
+        var past = waiting.TryAdd(UnlockWaitKind.Agent, "someone new", _vault, "a value", out var full);
+
+        Assert.Null(fourth);
+        Assert.Contains("ask again once it is unlocked", perRequester, StringComparison.Ordinal);
+        Assert.NotNull(terminal);
+        Assert.Null(past);
+        Assert.Contains("too many requests", full, StringComparison.Ordinal);
+        Assert.Equal(WaitingToUnlock.MostWaiting, waiting.Waiting.Count);
+    }
+
+    [Fact]
+    public void An_unlock_lets_its_vaults_requests_and_any_browsers_go_on_and_leaves_another_vaults_waiting()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+        List<UnlockWaitEnded> ended = [];
+        waiting.Ended += (_, end) => ended.Add(end);
+        var mine = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
+        var browser = waiting.TryAdd(UnlockWaitKind.Browser, "laptop", _other, "fill github.com", out _)!;
+        var theirs = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _other, "run npm test", out _)!;
+
+        waiting.Unlocked(_vault.Path);
+
+        Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(mine.Token));
+        Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(browser.Token));
+        Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(theirs.Token));
+        Assert.True(browser.WakesTheUnlock);
+        Assert.Equal([new UnlockWaitEnded(mine, UnlockWaitEnd.Unlocked), new UnlockWaitEnded(browser, UnlockWaitEnd.Unlocked)], ended);
+
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(mine.Token));
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(new string('0', 32)));
+    }
+
+    [Fact]
+    public void A_request_left_to_expire_is_recorded_before_it_reads_as_gone_even_with_nobody_asking_law_3()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        UnlockWaitState? whenEnded = null;
+        var lineWhenEnded = 0;
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "run npm test", out _)!;
+        waiting.Ended += (_, _) =>
+        {
+            whenEnded = waiting.StateOf(held.Token);
+            lineWhenEnded = log.Lines().Count;
+        };
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Equal(UnlockWaitState.Gone, whenEnded);
+        Assert.Equal(1, lineWhenEnded);
+        var line = Assert.Single(log.Lines());
+        Assert.Equal(("wait_for_unlock", "denied", "timed-out", "claude-code"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("client").GetProperty("label").GetString()));
+        Assert.Contains("run npm test", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(_vault.Key, line.GetProperty("vault").GetString());
+        Assert.Empty(waiting.Waiting);
+    }
+
+    [Fact]
+    public void A_refusal_and_a_lock_are_recorded_and_an_unlock_is_not()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var refused = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
+        var unlocked = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _other, "a value", out _)!;
+
+        waiting.Refuse(refused.Token);
+        waiting.Unlocked(_other.Path);
+        var locked = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "load acme", out _)!;
+        waiting.Lock();
+
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(refused.Token));
+        Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(unlocked.Token));
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(locked.Token));
+        Assert.Equal(["cancelled", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
+        Assert.Equal("terminal", log.Lines()[1].GetProperty("client").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public void Adding_and_ending_each_say_the_list_changed()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+        var changed = 0;
+        waiting.Changed += (_, _) => changed++;
+
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
+        waiting.Refuse(held.Token);
+        waiting.Refuse(held.Token);
+
+        Assert.Equal(2, changed);
+    }
+}
