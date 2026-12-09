@@ -221,12 +221,20 @@ done <<<"$files"
 [ ! -e /usr/lib/keypaste ] || { echo "::error::removal left /usr/lib/keypaste" >&2; left=1; }
 [ "$left" -eq 0 ] || die "removing the $kind left files it installed"
 
+# This container's certificate for its origin is the harness's, not keypaste's: withdrawn through the system's own tool,
+# every copy the trust store derived from it goes too, such as Fedora's directory-hash file named after its subject.
+if [ "$public" = false ]; then
+  case "$kind" in
+    deb) rm /usr/local/share/ca-certificates/dl.keypaste.com.crt && update-ca-certificates --fresh >/dev/null ;;
+    rpm) rm /etc/pki/ca-trust/source/anchors/dl.keypaste.com.crt && update-ca-trust ;;
+  esac
+fi
+
 # What may stay: keypaste's own folder, the first original of the AI tool's file, the source and key added by hand and
-# the package manager's copies of that source's metadata and downloads, and this container's certificate for its origin.
+# the package manager's copies of that source's metadata and downloads.
 kept='^(/root/\.keypaste(/.*)?|/root/\.cursor/mcp\.json\.keypaste-backup'
 kept="$kept|/etc/apt/sources\.list\.d/keypaste\.sources|$KEYRING|/var/lib/apt/lists/dl\.keypaste\.com_.*|/var/cache/apt/archives/keypaste_.*"
-kept="$kept|/etc/yum\.repos\.d/keypaste\.repo|/var/cache/(dnf|libdnf5)/keypaste-.*"
-kept="$kept|/usr/local/share/ca-certificates/dl\.keypaste\.com\.crt|/etc/ssl/certs/dl\.keypaste\.com\.pem|/etc/pki/ca-trust/source/anchors/dl\.keypaste\.com\.crt)$"
+kept="$kept|/etc/yum\.repos\.d/keypaste\.repo|/var/cache/(dnf|libdnf5)/keypaste-.*)$"
 stray="$(find /root /etc /usr /opt /var/lib /var/cache -xdev -iname '*keypaste*' 2>/dev/null | grep -Ev "$kept" || true)"
 [ -z "$stray" ] || die "keypaste uninstall and then removing the $kind left: $(tr '\n' ' ' <<<"$stray")"
 
