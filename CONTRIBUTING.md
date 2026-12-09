@@ -186,7 +186,9 @@ git commit -s -m "your subject line"
 
 The `Signed-off-by` trailer certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the change or have the right to submit it under the project's licence. `dco.yml` checks the commits each pull request adds. There is no CLA.
 
-Use a subject of at most 72 characters and the trailer, with no other body unless requested. Project commits are authored as `keypaste <contact@keypaste.com>`.
+Each commit is one logical change that builds and passes `verify.sh prepush`'s checks on its own and can be reverted on its own, since `main` merges by rebase and keeps every commit as it was pushed. A subject that needs "and" is two commits. Behaviour changes, refactors, formatting, dependency updates and CI changes go in separate commits.
+
+Use a subject of at most 72 characters and the trailer. A body is optional and at most three lines; include one only when the subject cannot carry the reason for the change. Project commits are authored as `keypaste <contact@keypaste.com>`.
 
 ## Building a native binary
 
