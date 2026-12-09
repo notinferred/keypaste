@@ -19,51 +19,18 @@ namespace Keypaste.Cli;
 /// </remarks>
 internal static class CliApp
 {
-    internal const int ExitSuccess = 0;
-    internal const int ExitUsageError = 1;
-    internal const int ExitInternalError = 2;
-
-    /// <summary>The vault or entry named does not exist.</summary>
-    internal const int ExitNotFound = 3;
-
-    /// <summary>The master password was wrong, or none was supplied.</summary>
-    internal const int ExitAuthFailed = 4;
-
-    /// <summary>
-    /// The audit log is not the file keypaste wrote.
-    /// </summary>
-    /// <remarks>
-    /// Its own code because none of the others fits and because a script has to be able to branch on
-    /// it: a tampered log is not a usage error, not a missing file, and not an internal failure, and
-    /// conflating it with any of them would make "did anything touch my audit trail" unanswerable
-    /// from a shell.
-    /// </remarks>
-    internal const int ExitTamperDetected = 5;
-
-    /// <summary>
-    /// <c>setup</c> found AI clients and every one refused, or could not be started or reached.
-    /// </summary>
-    /// <remarks>Its own code so a script can tell it from finding none, which is <see cref="ExitNotFound"/>.</remarks>
-    internal const int ExitClientsRefused = 6;
-
-    /// <summary><c>doctor</c> found something that needs fixing; a note alone does not count.</summary>
-    internal const int ExitNeedsFixing = 7;
-
-    /// <summary>A person said no, in the app's prompt or at a terminal's question, or a rule they set refused it, so nothing was done.</summary>
-    /// <remarks>Its own code so a script can tell a refusal from a usage error and from a failure, and need not retry one.</remarks>
-    internal const int ExitRefused = 8;
-
-    /// <summary>
-    /// The command <c>run</c> was given exists but could not be executed. The shell convention,
-    /// used because scripts already branch on it.
-    /// </summary>
-    internal const int ExitCommandNotExecutable = 126;
-
-    /// <summary>Ctrl+C stopped the command. The shell convention, 128 and SIGINT's 2, used because scripts already branch on it.</summary>
-    internal const int ExitInterrupted = 130;
-
-    /// <summary>There is no such command. The shell convention, used because scripts already branch on it.</summary>
-    internal const int ExitCommandNotFound = 127;
+    internal const int ExitSuccess = ExitCode.Success;
+    internal const int ExitUsageError = ExitCode.UsageError;
+    internal const int ExitInternalError = ExitCode.InternalError;
+    internal const int ExitNotFound = ExitCode.NotFound;
+    internal const int ExitAuthFailed = ExitCode.AuthFailed;
+    internal const int ExitTamperDetected = ExitCode.TamperDetected;
+    internal const int ExitClientsRefused = ExitCode.ClientsRefused;
+    internal const int ExitNeedsFixing = ExitCode.NeedsFixing;
+    internal const int ExitRefused = ExitCode.Refused;
+    internal const int ExitCommandNotExecutable = ExitCode.CommandNotExecutable;
+    internal const int ExitInterrupted = ExitCode.Interrupted;
+    internal const int ExitCommandNotFound = ExitCode.CommandNotFound;
 
     internal static int Run(string[] args, TextWriter stdout, TextWriter stderr)
     {
