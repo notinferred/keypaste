@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Keypaste.Browser/Keypaste.Browser.csproj" />
     <ProjectReference Include="../Keypaste.FakeBrowser/Keypaste.FakeBrowser.csproj" />
   </ItemGroup>

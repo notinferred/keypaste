@@ -28,6 +28,9 @@ internal sealed record RelayVault(string Path, string PipeName, string LockedApp
 /// </remarks>
 internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList<RelayVault>> Vaults)
 {
+    /// <summary>Starts the app installed with the relay when the person's click finds keypaste closed; null starts nothing, as a command installed alone.</summary>
+    internal ClosedApp? ClosedApp { get; init; }
+
     /// <summary>
     /// Finds, at each attach, the vaults the app has unlocked now, then the vault from
     /// <c>KEYPASTE_VAULT</c> or chosen in <c>app.toml</c>, then the local account's others, and their pipes; a browser passes
@@ -62,7 +65,7 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
             return false;
         }
 
-        options = new RelayOptions(identity, () => Find(home, approver, named));
+        options = new RelayOptions(identity, () => Find(home, approver, named)) { ClosedApp = ClosedApp.ForThisProcess(KeypasteHome.Resolve(home)) };
         return true;
     }
 

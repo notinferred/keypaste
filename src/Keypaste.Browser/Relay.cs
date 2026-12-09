@@ -822,8 +822,41 @@ internal sealed class Relay : IAsyncDisposable
         return reply is { Outcome: BrowserOutcome.Done } ? (new Pairing(pairing, key, session), true) : (null, reply is not null and not { Outcome: BrowserOutcome.Locked });
     }
 
-    /// <summary>Asks each vault's locked app in turn to hold the request, knocking as before on one that won't; the app and token that hold it, or null.</summary>
+    /// <summary>
+    /// Asks each vault's locked app in turn to hold the request, knocking as before on one that won't; the app and token that hold it, or
+    /// null. With keypaste closed, the person's click starts the app installed with the relay and asks it once it listens (S-0008c).
+    /// </summary>
     private async Task<(string Name, string Token)?> HoldUnlockAsync(BrowserUnlockAsk ask, CancellationToken stop)
+    {
+        var (held, answered) = await AskToHoldAsync(ask, stop).ConfigureAwait(false);
+
+        if (held is null && !answered && _options.ClosedApp is { } closed && _options.Vaults() is { Count: > 0 } vaults)
+        {
+            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", stop).ConfigureAwait(false);
+
+            if (started == ClosedAppOutcome.Failed)
+            {
+                // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
+                await Console.Error.WriteLineAsync($"keypaste: {reason}").ConfigureAwait(false);
+                return null;
+            }
+
+            if (started == ClosedAppOutcome.Appeared)
+            {
+                (held, answered) = await AskToHoldAsync(ask, stop).ConfigureAwait(false);
+            }
+        }
+
+        if (held is null && !answered)
+        {
+            await KnockAsync(_options.Vaults(), stop).ConfigureAwait(false);
+        }
+
+        return held;
+    }
+
+    /// <summary>The app and token that hold the request, or null; and whether an app answered at all, a refusal included.</summary>
+    private async Task<((string Name, string Token)? Held, bool Answered)> AskToHoldAsync(BrowserUnlockAsk ask, CancellationToken stop)
     {
         foreach (var vault in _options.Vaults())
         {
@@ -831,19 +864,17 @@ internal sealed class Relay : IAsyncDisposable
 
             if (token is not null)
             {
-                return (vault.UnlockName, token);
+                return ((vault.UnlockName, token), true);
             }
 
             // An app that answered no is not knocked on: its refusal is the answer.
             if (refusal.Length > 0)
             {
-                return null;
+                return (null, true);
             }
         }
 
-        await KnockAsync(_options.Vaults(), stop).ConfigureAwait(false);
-
-        return null;
+        return (null, false);
     }
 
     /// <summary>

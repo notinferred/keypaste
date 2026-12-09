@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
 using Xunit;
 
@@ -313,6 +314,52 @@ public sealed class RelayTests
         Assert.Equal(new BrowserCheckRequest(_pairing, key) { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[0]);
         Assert.Equal(new BrowserListRequest(_pairing, key, "https://github.com/login") { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[1]);
         Assert.Equal(2, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
+    public async Task With_keypaste_closed_a_click_that_asks_to_unlock_starts_the_app_beside_the_relay_once_and_finishes_once_unlocked_S0008c()
+    {
+        var key = Key();
+        var held = new TaskCompletionSource<BrowserUnlockHeld>(TaskCreationOptions.RunContinuationsAsynchronously);
+        BrowserUnlocks? unlocks = null;
+        RelayRig? opened = null;
+        using var app = new FakeAppStarter(() =>
+        {
+            unlocks = new BrowserUnlocks(Paired(opened!, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+            return BrowserUnlockEndpoint.Listen(opened!.UnlockName, opened.Identity, unlocks, shown => held.TrySetResult(shown), _ => { });
+        });
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        opened = rig;
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        Assert.Equal(1, app.Starts);
+        rig.Owner.Listen();
+        unlocks!.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task With_keypaste_closed_a_start_that_fails_is_answered_as_not_open_and_a_request_that_asks_no_unlock_starts_nothing_S0008c()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        var key = Key();
+
+        var quiet = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: false, Token);
+        Assert.Equal(0, app.Starts);
+
+        var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal(1, app.Starts);
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.NotNull(quiet.ErrorCode);
+        Assert.Empty(rig.Owner.Heard);
     }
 
     [Fact]
