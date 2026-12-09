@@ -155,16 +155,17 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task A_start_by_a_request_that_found_keypaste_closed_opens_at_the_unlock_without_the_keyboard_its_field_asleep_T7() =>
+    public Task A_start_by_a_request_that_found_keypaste_closed_opens_at_its_vaults_unlock_without_the_keyboard_its_field_asleep_T7() =>
         HeadlessSession.On(async () =>
         {
             using var home = new TempHome();
+            using var vault = new TempVault();
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
 
-            // Without the tray, where a start at login would show the window as usual.
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications() };
+            // Without the tray, where a start at login would show the window as usual; the start names the request's vault, as Program reads it.
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications(), HandedPath = vault.Path_ };
             app.Launch(lifetime, forRequest: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
@@ -174,6 +175,7 @@ public sealed class WaitingListTests
             Assert.True(screen.IsAsleep, "a start by a request left the password field awake");
             Assert.False(screen.CanTypePassword);
             Assert.False(screen.Busy, "a start by a request asked Touch ID or Windows Hello");
+            Assert.Equal(vault.Path_, screen.SelectedPath);
             Assert.False(app.Main!.IsActive, "a start by a request took the keyboard");
             Assert.Same(app.Main, lifetime.MainWindow);
             app.Main.Close();

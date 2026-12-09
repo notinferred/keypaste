@@ -24,12 +24,20 @@ internal sealed class FakeAppStarter : IAppStarter, IDisposable
     /// <summary>How many times the app was started.</summary>
     internal int Starts => Volatile.Read(ref _starts);
 
+    /// <summary>The vault each start was for, in order.</summary>
+    internal List<string> Vaults { get; } = [];
+
     /// <summary>The endpoint the last start bound, which disposing this stops.</summary>
     internal IDisposable? Opened { get; private set; }
 
-    public string? Start()
+    public string? Start(string vault)
     {
         Interlocked.Increment(ref _starts);
+
+        lock (Vaults)
+        {
+            Vaults.Add(vault);
+        }
 
         if (_fails is not null)
         {

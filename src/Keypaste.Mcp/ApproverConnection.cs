@@ -379,7 +379,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp, withdrawn).ConfigureAwait(false);
+            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
 
             // The agent is told keypaste did not open; why goes to the bridge's own log, which its client keeps.
             if (outcome == UnlockHoldOutcome.StartFailed)

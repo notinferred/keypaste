@@ -8,14 +8,15 @@ namespace Keypaste.Core.Ownership;
 /// <summary>Starts keypaste's desktop app for a request that found it closed.</summary>
 public interface IAppStarter
 {
-    /// <summary>Starts the app detached, at its unlock and without the keyboard, and returns without waiting for it.</summary>
+    /// <summary>Starts the app detached, at <paramref name="vault"/>'s unlock and without the keyboard, and returns without waiting for it.</summary>
+    /// <param name="vault">The vault the request is for, a full path, which the unlock screen offers.</param>
     /// <returns>Null once it was started, or why it could not be.</returns>
-    string? Start();
+    string? Start(string vault);
 }
 
-/// <summary>What starts the app: a program, its arguments, and whether the system's shell starts it.</summary>
+/// <summary>What starts the app: a program, its arguments before the vault's path, and whether the system's shell starts it.</summary>
 /// <param name="Program">An absolute path, never looked up on <c>PATH</c>.</param>
-/// <param name="Arguments">Its arguments, which name nothing but <see cref="InstalledApp.StartFlag"/> and, for <c>open</c>, the bundle.</param>
+/// <param name="Arguments">Its arguments, which name nothing but <see cref="InstalledApp.StartFlag"/> and, for <c>open</c>, the bundle; the vault's path follows them.</param>
 /// <param name="ThroughShell">Windows' shell starts it, so it inherits none of the requester's handles.</param>
 public sealed record AppStartCommand(string Program, IReadOnlyList<string> Arguments, bool ThroughShell);
 
@@ -25,12 +26,12 @@ public sealed record AppStartCommand(string Program, IReadOnlyList<string> Argum
 /// </summary>
 /// <remarks>
 /// A command unpacked from its own archive has no app beside it, so it starts nothing. The app is started with
-/// <see cref="StartFlag"/> alone, no vault, password or other secret in its arguments, and the requester's environment less
-/// <c>KEYPASTE_LAUNCH</c>; a second start with the flag, while another is under way, exits showing nothing.
+/// <see cref="StartFlag"/> and the vault's path, which is no secret, no password or other secret in its arguments, and the requester's
+/// environment less <c>KEYPASTE_LAUNCH</c>; a second start with the flag, while another is under way, exits showing nothing.
 /// </remarks>
 public sealed class InstalledApp : IAppStarter
 {
-    /// <summary>The argument a start for a request carries: the app opens at its unlock without the keyboard, its field asleep.</summary>
+    /// <summary>The argument a start for a request carries, before the vault's path: the app opens at that vault's unlock without the keyboard, its field asleep.</summary>
     public const string StartFlag = "--for-request";
 
     internal const string MacOpener = "/usr/bin/open";
@@ -104,31 +105,54 @@ public sealed class InstalledApp : IAppStarter
     }
 
     /// <inheritdoc/>
-    public string? Start()
+    public string? Start(string vault)
     {
-        var info = new ProcessStartInfo { FileName = Command.Program, UseShellExecute = Command.ThroughShell };
+        ArgumentException.ThrowIfNullOrEmpty(vault);
 
-        foreach (var argument in Command.Arguments)
+        var arguments = Command.Arguments.Append(Path.GetFullPath(vault)).ToList();
+
+        if (Command.ThroughShell)
+        {
+            var shell = new ProcessStartInfo { FileName = Command.Program, UseShellExecute = true };
+
+            foreach (var argument in arguments)
+            {
+                shell.ArgumentList.Add(argument);
+            }
+
+            try
+            {
+                using var started = Process.Start(shell);
+                return started is null ? $"{Command.Program} did not start" : null;
+            }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+            {
+                return $"could not start {Command.Program}: {ex.Message}";
+            }
+        }
+
+        var info = new ProcessStartInfo
+        {
+            FileName = Command.Program,
+
+            // Nothing of the requester's own reaches the app: not a bridge's or a relay's standard streams, nor a run's launch pass.
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+
+        foreach (var argument in arguments)
         {
             info.ArgumentList.Add(argument);
         }
 
-        var session = OperatingSystem.IsLinux() ? ChildContainment.SessionLeader : null;
+        info.Environment.Remove("KEYPASTE_LAUNCH");
 
-        if (!Command.ThroughShell)
+        // Its own session on Linux, so neither a terminal's Ctrl+C nor its closing ends the app.
+        if (OperatingSystem.IsLinux() && ChildContainment.SessionLeader is { } session)
         {
-            // Nothing of the requester's own reaches the app: not a bridge's or a relay's standard streams, nor a run's launch pass.
-            info.RedirectStandardInput = true;
-            info.RedirectStandardOutput = true;
-            info.RedirectStandardError = true;
-            info.Environment.Remove("KEYPASTE_LAUNCH");
-
-            // Its own session on Linux, so neither a terminal's Ctrl+C nor its closing ends the app.
-            if (session is not null)
-            {
-                info.FileName = session;
-                info.ArgumentList.Insert(0, Command.Program);
-            }
+            info.FileName = session;
+            info.ArgumentList.Insert(0, Command.Program);
         }
 
         try
@@ -154,12 +178,6 @@ public sealed class InstalledApp : IAppStarter
 
                     return process.ExitCode == 0 ? null : $"macOS could not open keypaste: {said.GetAwaiter().GetResult().Trim()}";
                 }
-            }
-
-            if (Command.ThroughShell)
-            {
-                process.Dispose();
-                return null;
             }
 
             // Closed here so the app's writes fail at once rather than fill a pipe nobody reads.

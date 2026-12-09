@@ -40,7 +40,7 @@ public static class UnlockHold
     /// <param name="asked">A short plain description of what it asked.</param>
     /// <param name="clock">The clock the requester's own polls and its outer bound run on.</param>
     /// <param name="held">Told once the app holds the request, before the wait begins, so a terminal can say it waits; or null.</param>
-    /// <param name="closed">Starts the app installed with the requester when none listens, so the request waits on its unlock; or null to start nothing.</param>
+    /// <param name="closed">Starts the app installed with the requester at the request's vault when none listens, so the request waits on its unlock; or null to start nothing.</param>
     /// <param name="cancellationToken">Ends the wait at once.</param>
     /// <returns>What came of it.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -51,7 +51,7 @@ public static class UnlockHold
         string asked,
         TimeProvider clock,
         Action? held,
-        ClosedApp? closed,
+        ClosedAppStart? closed,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -62,7 +62,7 @@ public static class UnlockHold
 
         if (token is null && refusal.Length == 0 && closed is not null)
         {
-            var (started, reason) = await closed.StartAsync([name], $"{kind}:{name}", cancellationToken).ConfigureAwait(false);
+            var (started, reason) = await closed.App.StartAsync([name], $"{kind}:{name}", closed.Vault, cancellationToken).ConfigureAwait(false);
 
             switch (started)
             {

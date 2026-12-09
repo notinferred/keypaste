@@ -221,6 +221,7 @@ public sealed class LockedAppTests
         // The request reached the owner the unlock started, which answered it under its usual rules.
         Assert.Single(approver.Received);
         Assert.NotEqual(ToolText.AppNotStarted, TextOf(result));
+        Assert.Equal([harness.VaultPath], app.Vaults);
         Assert.DoesNotContain("keypaste app is open", TextOf(result), StringComparison.Ordinal);
         Assert.Equal(1, app.Starts);
     }

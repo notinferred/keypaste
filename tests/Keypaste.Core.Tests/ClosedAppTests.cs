@@ -45,10 +45,10 @@ public sealed class ClosedAppTests : IDisposable
         using var app = new FakeAppStarter(Listen);
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, Closed(app, TimeProvider.System), Token);
+        var waiting = UnlockHold.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", TimeProvider.System, held.SetResult, new ClosedAppStart(Closed(app, TimeProvider.System), _vault.Path), Token);
         await held.Task.WaitAsync(_wait, Token);
 
-        Assert.Equal(1, app.Starts);
+        Assert.Equal([_vault.Path], app.Vaults);
         Assert.Equal("run npm test", Assert.Single(_waiting.Waiting).Asked);
         Assert.False(waiting.IsCompleted, "the requester went on before the unlock");
 
@@ -62,11 +62,11 @@ public sealed class ClosedAppTests : IDisposable
         using var app = new FakeAppStarter(() => null, fails: "it quit at once");
         var closed = Closed(app, _clock);
 
-        Assert.Equal(ClosedAppOutcome.Failed, (await closed.StartAsync([_name], "agent:" + _name, Token)).Outcome);
+        Assert.Equal(ClosedAppOutcome.Failed, (await closed.StartAsync([_name], "agent:" + _name, _vault.Path, Token)).Outcome);
         Assert.Equal(1, app.Starts);
 
         // Again at once, as in a loop: nothing is started, and the request waits out the first start's time, then is refused.
-        var again = closed.StartAsync([_name], "agent:" + _name, Token);
+        var again = closed.StartAsync([_name], "agent:" + _name, _vault.Path, Token);
         await AdvanceUntilAsync(again, ClosedApp.AppearsWithin);
         var (outcome, reason) = await again;
         Assert.Equal(ClosedAppOutcome.Failed, outcome);
@@ -75,9 +75,9 @@ public sealed class ClosedAppTests : IDisposable
 
         // Once 30 seconds have passed it may start again, and another kind of requester was never held back by this one's start.
         Assert.True(_clock.GetUtcNow() - new ManualClock().GetUtcNow() >= ClosedApp.StartsAtMostEvery);
-        await closed.StartAsync([_name], "agent:" + _name, Token);
+        await closed.StartAsync([_name], "agent:" + _name, _vault.Path, Token);
         Assert.Equal(2, app.Starts);
-        await closed.StartAsync([_name], "terminal:" + _name, Token);
+        await closed.StartAsync([_name], "terminal:" + _name, _vault.Path, Token);
         Assert.Equal(3, app.Starts);
     }
 
@@ -87,9 +87,9 @@ public sealed class ClosedAppTests : IDisposable
         using var app = new FakeAppStarter(() => null);
         var closed = Closed(app, _clock);
 
-        var first = closed.StartAsync([_name], "agent:" + _name, Token);
+        var first = closed.StartAsync([_name], "agent:" + _name, _vault.Path, Token);
         await Eventually.HoldsAsync(() => app.Starts == 1, _wait, "the first request started no app");
-        var second = closed.StartAsync([_name], "agent:" + _name, Token);
+        var second = closed.StartAsync([_name], "agent:" + _name, _vault.Path, Token);
 
         using (Listen())
         {
@@ -106,7 +106,7 @@ public sealed class ClosedAppTests : IDisposable
     {
         using var app = new FakeAppStarter(Listen, fails: "no such file");
 
-        var (outcome, reason) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, Closed(app, _clock), Token);
+        var (outcome, reason) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, new ClosedAppStart(Closed(app, _clock), _vault.Path), Token);
 
         Assert.Equal(UnlockHoldOutcome.StartFailed, outcome);
         Assert.Equal("keypaste could not be started: no such file", reason);
@@ -124,7 +124,7 @@ public sealed class ClosedAppTests : IDisposable
 
             using var app = new FakeAppStarter(Listen);
 
-            Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, Token));
+            Assert.Equal((ClosedAppOutcome.NotStarted, string.Empty), await Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token));
             Assert.Equal(0, app.Starts);
         }
     }
@@ -144,7 +144,7 @@ public sealed class ClosedAppTests : IDisposable
             Assert.False(AppClaim.IsHeld(_home), "a leftover socket file read as an app running");
 
             using var app = new FakeAppStarter(Listen);
-            Assert.Equal(ClosedAppOutcome.Appeared, (await Closed(app, _clock).StartAsync([_name], "agent:" + _name, Token)).Outcome);
+            Assert.Equal(ClosedAppOutcome.Appeared, (await Closed(app, _clock).StartAsync([_name], "agent:" + _name, _vault.Path, Token)).Outcome);
             Assert.Equal(1, app.Starts);
         }
         finally
