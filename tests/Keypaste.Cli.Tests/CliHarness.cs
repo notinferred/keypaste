@@ -11,6 +11,7 @@ using Keypaste.Core.Import;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
@@ -107,6 +108,9 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The feed <c>update</c> reads; none answers unless a test serves one, so no test reaches dl.keypaste.com.</summary>
     internal UpdateFeed? LatestRelease { get; set; }
 
+    /// <summary>The desktop app installed beside the command under test, which a terminal's request may start; none, as a command installed alone, unless a test gives one.</summary>
+    internal IAppStarter? App { get; set; }
+
     internal int Run(params string[] args) => CliApp.Run(args, NewContext());
 
     /// <summary>The context <see cref="Run"/> uses, for tests that call below the verb layer.</summary>
@@ -131,6 +135,7 @@ internal sealed class CliHarness : IDisposable
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,
         LinkHandler = () => LinkHandler,
+        ClosedApp = home => App is { } app ? new ClosedApp(app, home, TimeProvider.System) : null,
         StdoutIsTerminal = StdoutIsTerminal,
         StderrIsTerminal = StderrIsTerminal,
         ExportReaders = ExportReaders,

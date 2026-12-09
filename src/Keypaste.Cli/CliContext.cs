@@ -92,6 +92,9 @@ internal sealed class CliContext
     /// <summary>The handler for <c>keypaste:</c> links on Linux, or null elsewhere; none unless the real program's context names it.</summary>
     internal Func<XdgLinkHandler?> LinkHandler { get; init; } = () => null;
 
+    /// <summary>What starts the app installed with this <c>keypaste</c> for a terminal's request that finds keypaste closed, in a home; none unless the real program's context names it.</summary>
+    internal Func<string, Core.Ownership.ClosedApp?> ClosedApp { get; init; } = _ => null;
+
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; init; } = ExportImport.Readers;
 
@@ -157,6 +160,7 @@ internal sealed class CliContext
             TerminalLink = CliLinks.ForThisProcess,
             LoginItem = LoginItems.ForThisProcess,
             LinkHandler = XdgLinkHandler.ForThisProcess,
+            ClosedApp = Core.Ownership.ClosedApp.ForThisProcess,
             KeyDerivation = KeyDerivationPolicy.Production,
         };
     }

@@ -122,6 +122,81 @@ public sealed class RunAsksTheHolderTests : IDisposable
     }
 
     [Fact]
+    public async Task With_keypaste_closed_a_run_in_a_terminal_starts_the_app_beside_it_once_waits_on_its_unlock_and_never_asks_for_a_password_S0008c()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = new FakeAppStarter(() => LockedApp(waiting, held => added.TrySetResult(held)));
+        _harness.App = app;
+        UnlockedOwner? owner = null;
+        VaultClaim? claim = null;
+
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                claim = Hold(OwnerKind.DesktopApp);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run());
+            await unlocking;
+
+            Assert.Equal(1, app.Starts);
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+            Assert.Empty(_harness.Prompt.SecretPrompts);
+        }
+        finally
+        {
+            claim?.Dispose();
+
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void With_keypaste_closed_a_start_that_fails_refuses_the_run_with_the_reason_and_asks_for_no_password_S0008c()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        _harness.App = app;
+
+        _harness.AssertExit(CliApp.ExitInternalError, Run());
+
+        Assert.Equal(1, app.Starts);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Contains("keypaste could not be started: no such file", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("--no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, "--no-session")]
+    [InlineData(true, null)]
+    public void With_keypaste_closed_piped_input_or_no_session_start_nothing_and_open_the_vault_here_as_before_S0008c(bool piped, string? flag)
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        _harness.App = app;
+        _harness.Prompt.Interactive = !piped;
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, flag is null ? Run() : Run(flag));
+
+        Assert.Equal(0, app.Starts);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+    }
+
+    [Fact]
     public void No_session_with_the_vault_locked_in_the_app_still_opens_it_here_and_puts_up_no_row()
     {
         var waiting = new WaitingToUnlock(TimeProvider.System);
