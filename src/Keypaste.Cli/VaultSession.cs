@@ -48,19 +48,19 @@ internal static class VaultSession
         if (!File.Exists(path))
         {
             context.Stderr.WriteLine($"keypaste: no vault at '{path}'");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (!TryKeyfile(line, context, out var keyfile))
         {
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         using var master = context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
         if (master is null)
         {
             context.Stderr.WriteLine("keypaste: no master password given");
-            return CliApp.ExitAuthFailed;
+            return ExitCode.AuthFailed;
         }
 
         try
@@ -89,12 +89,12 @@ internal static class VaultSession
                 context.Stderr.WriteLine(HardwareKeyRefusal);
             }
 
-            return CliApp.ExitAuthFailed;
+            return ExitCode.AuthFailed;
         }
         catch (UnreadableKeyfileException ex)
         {
             context.Stderr.WriteLine($"keypaste: {ex.Message}");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
         catch (VaultChangedOnDiskException)
         {
@@ -104,12 +104,12 @@ internal static class VaultSession
             // --force: an override flag on every command that saves would buy nothing and be reached for.
             context.Stderr.WriteLine(
                 "keypaste: that vault changed while keypaste was writing it. Nothing was saved — run the command again.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
         catch (VaultException ex)
         {
             context.Stderr.WriteLine($"keypaste: {ex.Message}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
     }
 
@@ -231,7 +231,7 @@ internal static class VaultSession
             }
 
             context.Stderr.WriteLine($"keypaste: {said}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         using (claim)
@@ -403,7 +403,7 @@ internal static class VaultSession
         });
 
         // By this line the vault has been disposed and the master password buffer zeroed.
-        return exit == CliApp.ExitSuccess && loaded is not null ? use(loaded) : exit;
+        return exit == ExitCode.Success && loaded is not null ? use(loaded) : exit;
     }
 
     /// <summary>
@@ -433,7 +433,7 @@ internal static class VaultSession
             return code;
         });
 
-        return exit == CliApp.ExitSuccess && loaded is not null ? use(loaded) : exit;
+        return exit == ExitCode.Success && loaded is not null ? use(loaded) : exit;
     }
 
     /// <summary>

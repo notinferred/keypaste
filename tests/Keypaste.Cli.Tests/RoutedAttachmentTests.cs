@@ -209,7 +209,7 @@ public sealed class RoutedAttachmentTests : IDisposable
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, Run("set", "Work/github", "--attach", Written("statement.pdf", bytes)));
+            _harness.AssertExit(ExitCode.Success, Run("set", "Work/github", "--attach", Written("statement.pdf", bytes)));
 
             Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _harness.Prompt.PromptsSeen);
             Assert.Equal(1, owner.Channel.EditsAsked);
@@ -230,7 +230,7 @@ public sealed class RoutedAttachmentTests : IDisposable
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, Run("set", "Work/github", "--attach", Written("newer.txt", [4, 5]), "--name", "Recovery codes.txt"));
+            _harness.AssertExit(ExitCode.Success, Run("set", "Work/github", "--attach", Written("newer.txt", [4, 5]), "--name", "Recovery codes.txt"));
             Assert.Equal(["Replaces the attachment Recovery codes.txt on Work/github with the file the terminal sent, 2 bytes; what it held stays in history."], owner.Channel.LastEdit!.Changes);
         }
 
@@ -245,7 +245,7 @@ public sealed class RoutedAttachmentTests : IDisposable
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, Run("rm", "Work/github", "--attachment", "notes.txt"));
+            _harness.AssertExit(ExitCode.Success, Run("rm", "Work/github", "--attachment", "notes.txt"));
 
             Assert.Equal("keypaste rm --attachment", owner.Channel.LastEdit!.Command);
             Assert.Equal(["Removes the attachment notes.txt from Work/github; it stays in history."], owner.Channel.LastEdit.Changes);
@@ -265,7 +265,7 @@ public sealed class RoutedAttachmentTests : IDisposable
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
         _harness.AssertExit(
-            CliApp.ExitNotFound,
+            ExitCode.NotFound,
             verb == "set" ? Run("set", item, "--attach", Written("notes.txt", [1])) : Run("rm", item, "--attachment", "notes.txt"));
 
         Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
@@ -279,7 +279,7 @@ public sealed class RoutedAttachmentTests : IDisposable
     {
         await using (Owner(ApprovalAnswer.ApprovedOnce))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, Run("set", "Work/github", "--attach", Written("notes.txt", "secret-bytes"u8.ToArray()), "--json"));
+            _harness.AssertExit(ExitCode.Success, Run("set", "Work/github", "--attach", Written("notes.txt", "secret-bytes"u8.ToArray()), "--json"));
         }
 
         using (var attached = System.Text.Json.JsonDocument.Parse(_harness.Out))
@@ -294,7 +294,7 @@ public sealed class RoutedAttachmentTests : IDisposable
 
         await using (Owner(ApprovalAnswer.ApprovedOnce))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, Run("rm", "Work/github", "--attachment", "notes.txt", "--json"));
+            _harness.AssertExit(ExitCode.Success, Run("rm", "Work/github", "--attachment", "notes.txt", "--json"));
         }
 
         using var removed = System.Text.Json.JsonDocument.Parse(_harness.Out);
@@ -307,7 +307,7 @@ public sealed class RoutedAttachmentTests : IDisposable
         var before = File.ReadAllBytes(_harness.VaultPath);
         await using var owner = Owner(ApprovalAnswer.Denied);
 
-        _harness.AssertExit(CliApp.ExitRefused, Run("set", "Work/github", "--attach", Written("notes.txt", [1, 2, 3])));
+        _harness.AssertExit(ExitCode.Refused, Run("set", "Work/github", "--attach", Written("notes.txt", [1, 2, 3])));
 
         Assert.Equal(1, owner.Channel.EditsAsked);
         Assert.Contains("keypaste set: not saved: a person refused this change", _harness.Err, StringComparison.Ordinal);
@@ -320,7 +320,7 @@ public sealed class RoutedAttachmentTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("set", "Work/github", "--attach", Written("large.bin", new byte[EntryAttachment.MaximumSize + 1])));
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "Work/github", "--attach", Written("large.bin", new byte[EntryAttachment.MaximumSize + 1])));
 
         Assert.Contains("is larger than 5 MiB, the most keypaste attaches", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("has this vault open", _harness.Err, StringComparison.Ordinal);

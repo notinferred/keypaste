@@ -47,8 +47,8 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls"));
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("use"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("ls"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("use"));
         Assert.Equal(_cli.VaultPath, _cli.Out.Trim());
     }
 
@@ -64,7 +64,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue("not the master password");
 
-        Assert.Equal(CliApp.ExitAuthFailed, _cli.Run("ls", "--vault", _cli.VaultPath));
+        Assert.Equal(ExitCode.AuthFailed, _cli.Run("ls", "--vault", _cli.VaultPath));
     }
 
     [Fact]
@@ -74,12 +74,12 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master, "s3cret");
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("set", "work/github", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("set", "work/github", "--vault", _cli.VaultPath));
 
         _cli.Stdout.GetStringBuilder().Clear();
         _cli.Prompt.Enqueue(_master);
         _cli.AssertExit(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             _cli.Run("get", "work/github", "--reveal", "--vault", _cli.VaultPath));
 
         Assert.Contains("s3cret", _cli.Out, StringComparison.Ordinal);

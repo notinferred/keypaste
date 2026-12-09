@@ -177,12 +177,12 @@ internal sealed class CliHarness : IDisposable
     {
         Prompt.Interactive = false;
         Prompt.Enqueue(masterPassword, masterPassword);
-        Check(Run("init", VaultPath) == CliApp.ExitSuccess, "SeedVault: init failed");
+        Check(Run("init", VaultPath) == ExitCode.Success, "SeedVault: init failed");
 
         foreach (var (path, password) in entries)
         {
             Prompt.Enqueue(masterPassword, password);
-            Check(Run("set", path, "--vault", VaultPath) == CliApp.ExitSuccess, $"SeedVault: set {path} failed");
+            Check(Run("set", path, "--vault", VaultPath) == ExitCode.Success, $"SeedVault: set {path} failed");
         }
 
         ResetOutput();

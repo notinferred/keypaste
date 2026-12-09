@@ -67,7 +67,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
             using (Hold())
             {
                 _harness.Prompt.Enqueue("gh-after");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal(1, owner.Channel.EditsAsked);
@@ -93,7 +93,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         using (Hold())
         {
             _harness.AssertExit(
-                CliApp.ExitSuccess,
+                ExitCode.Success,
                 _harness.Run("run", "--session", "--vault", _harness.VaultPath, "dev", "--", "deploy", "--to", "staging"));
         }
 

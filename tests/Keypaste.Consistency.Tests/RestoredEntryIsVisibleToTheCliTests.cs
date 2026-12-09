@@ -44,7 +44,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
 
         // The deletion is real from the CLI's side, which is what makes the recovery below worth
         // anything: a trash that listed a live entry would pass every assertion after this one.
-        Assert.NotEqual(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.NotEqual(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
 
         using var trash = Trash(fixture);
         var row = Assert.Single(trash.Model.Rows);
@@ -54,7 +54,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Null(trash.Model.Error);
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_password, fixture.Cli.Out.Trim());
     }
 
@@ -71,8 +71,8 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["v1-first"], "set", "env/billing/ROTATED"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["v2-current"], "set", "env/billing/ROTATED"));
+        Assert.Equal(ExitCode.Success, fixture.RunAnswering(["v1-first"], "set", "env/billing/ROTATED"));
+        Assert.Equal(ExitCode.Success, fixture.RunAnswering(["v2-current"], "set", "env/billing/ROTATED"));
 
         using var screen = Entries(fixture);
 
@@ -96,7 +96,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
             Assert.Single(HistoryOf(fixture, "ROTATED")).Fields.Password,
             StringComparer.Ordinal);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "env/billing/ROTATED", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "env/billing/ROTATED", "--reveal"));
         Assert.Equal("v2-current", fixture.Cli.Out.Trim());
     }
 
@@ -109,22 +109,22 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
     {
         using var fixture = new VaultFixture(("seed", "seed-password"), ("services/Stripe", "stripe-login"));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["sk-live"], "set", "services/Stripe", "--field", "STRIPE_KEY"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "tag", "billing", "services/Stripe", "--yes"));
+        Assert.Equal(ExitCode.Success, fixture.RunAnswering(["sk-live"], "set", "services/Stripe", "--field", "STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "tag", "billing", "services/Stripe", "--yes"));
 
         using (var screen = Entries(fixture))
         {
             await DeleteAsync(screen, "Stripe");
         }
 
-        Assert.Equal(CliApp.ExitNotFound, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.NotFound, fixture.Run("run", "billing", "--", "deploy"));
 
         using var trash = Trash(fixture);
         trash.Model.Selected = Assert.Single(trash.Model.Rows);
         await trash.Model.RestoreCommand.ExecuteAsync(null);
 
         Assert.Null(trash.Model.Error);
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal("sk-live", fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"], StringComparer.Ordinal);
     }
 
@@ -144,7 +144,7 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         await screen.Model.UndoCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_password, fixture.Cli.Out.Trim());
     }
 

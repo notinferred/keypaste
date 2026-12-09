@@ -46,7 +46,7 @@ public sealed class GetTotpVerbTests : IDisposable
     [Fact]
     public void With_reveal_it_prints_the_current_code_and_nothing_of_the_seed()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "web/Bank", "totp", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "web/Bank", "totp", "--reveal"));
 
         Assert.Equal(_code + Environment.NewLine, _harness.Out);
         Assert.Equal(0, _harness.Clipboard.SetCount);
@@ -57,7 +57,7 @@ public sealed class GetTotpVerbTests : IDisposable
     [Fact]
     public void Field_totp_gives_the_same_code()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "web/Bank", "--field", "totp", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "web/Bank", "--field", "totp", "--reveal"));
 
         Assert.Equal(_code + Environment.NewLine, _harness.Out);
         Assert.DoesNotContain(_seed, _harness.Out + _harness.Err, StringComparison.OrdinalIgnoreCase);
@@ -69,7 +69,7 @@ public sealed class GetTotpVerbTests : IDisposable
         string? copied = null;
         _harness.ClearStrategy.DuringWait = () => copied = _harness.Clipboard.Content;
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "web/Bank", "totp"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "web/Bank", "totp"));
 
         Assert.Equal(_code, copied);
         Assert.DoesNotContain(_code, _harness.Out, StringComparison.Ordinal);
@@ -82,11 +82,11 @@ public sealed class GetTotpVerbTests : IDisposable
     [Fact]
     public void An_item_with_no_TOTP_is_not_found_and_one_keypaste_refuses_says_why_without_its_seed()
     {
-        _harness.AssertExit(CliApp.ExitNotFound, Run("get", "web/Plain", "totp", "--reveal"));
+        _harness.AssertExit(ExitCode.NotFound, Run("get", "web/Plain", "totp", "--reveal"));
         Assert.Contains("'web/Plain' has no one-time code", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run("get", "web/Counter", "totp", "--reveal"));
+        _harness.AssertExit(ExitCode.InternalError, Run("get", "web/Counter", "totp", "--reveal"));
         Assert.Contains("counter-based HOTP", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_seed, _harness.Err, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(_harness.Out);
@@ -98,7 +98,7 @@ public sealed class GetTotpVerbTests : IDisposable
     [InlineData("password")]
     public void Only_totp_may_follow_the_item_name(string operand)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("get", "web/Bank", operand, "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("get", "web/Bank", operand, "--vault", _harness.VaultPath));
 
         Assert.Contains("only totp may follow", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -107,7 +107,7 @@ public sealed class GetTotpVerbTests : IDisposable
     [Fact]
     public void Totp_and_field_are_not_used_together()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("get", "web/Bank", "totp", "--field", "otp", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("get", "web/Bank", "totp", "--field", "otp", "--vault", _harness.VaultPath));
 
         Assert.Contains("totp and --field cannot be used together", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -116,21 +116,21 @@ public sealed class GetTotpVerbTests : IDisposable
     [Fact]
     public void Show_lists_totp_with_no_value_even_with_reveal()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "web/Bank", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "web/Bank", "--reveal"));
 
         Assert.Contains("  totp      ********" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_code, _harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste get web/Bank totp", _harness.Err, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "web/Plain", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "web/Plain", "--reveal"));
         Assert.DoesNotContain("totp", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Show_json_names_totp_and_carries_no_value_for_it()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "web/Bank", "--json", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "web/Bank", "--json", "--reveal"));
 
         using var document = JsonDocument.Parse(_harness.Out);
         var fields = document.RootElement.GetProperty("fields").EnumerateArray().ToList();

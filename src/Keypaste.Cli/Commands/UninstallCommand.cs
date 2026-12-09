@@ -38,14 +38,14 @@ internal static class UninstallCommand
         if (!assumeYes && !context.Prompt.IsInteractive)
         {
             context.Stderr.WriteLine($"{_verb}: --yes is required when stdin is not a terminal; nothing was changed");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // The running app sets each browser up again within seconds, so removing beneath it would not hold.
         if (!AppClaim.TryAcquire(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), out var claim))
         {
             context.Stderr.WriteLine($"{_verb}: the keypaste app is running; quit it, or use Help › Uninstall keypaste… there. Nothing was changed.");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         using (claim)
@@ -87,7 +87,7 @@ internal static class UninstallCommand
         if (!assumeYes && !Confirmed(context, plan.Steps.Count == 1 ? "Remove this from this computer? [y/N] " : $"Remove these {plan.Steps.Count} from this computer? [y/N] "))
         {
             context.Stderr.WriteLine("Cancelled. Nothing was changed.");
-            return CliApp.ExitRefused;
+            return ExitCode.Refused;
         }
 
         var failed = 0;
@@ -143,13 +143,13 @@ internal static class UninstallCommand
         if (plan.Unchecked.Count > 0)
         {
             context.Stdout.WriteLine($"Not finished: keypaste couldn't check {string.Join(" or ", plan.Unchecked.Select(note => note.Name))}, so keypaste may still be there. Remove it by hand as keypaste's docs say, then {last}.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         if (failed > 0)
         {
             context.Stdout.WriteLine($"Not finished: remove what's left by hand as keypaste's docs say, then {last}.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         // Until the person opens keypaste again, no request starts it while the way it was installed removes its files.
@@ -157,7 +157,7 @@ internal static class UninstallCommand
 
         var finish = $"{char.ToUpperInvariant(last[0])}{last[1..]} to finish.";
         context.Stdout.WriteLine(nothingAdded ? $"keypaste added nothing here that needs removing. {finish}" : finish);
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     internal static string LastStep(InstallRoute route) => route.LastRemovalStep switch

@@ -80,29 +80,29 @@ internal static class HookCommand
     {
         if (!TryShell(line, "keypaste hook", context, out var shell))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         context.Stdout.WriteLine(ShellScripts.InstallLine(shell));
         context.Stderr.WriteLine(Muted(context, $"add this line to {ShellScripts.RcFile(shell)}; keypaste never edits it"));
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static int PrintHook(ParseResult line, CliContext context)
     {
         if (!TryShell(line, "keypaste hook init", context, out var shell))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (context.ProcessPath is not { } path || !Path.IsPathFullyQualified(path))
         {
             context.Stderr.WriteLine("keypaste hook init: cannot tell where this keypaste is, so the hook could not name it");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         context.Stdout.Write(ShellScripts.Hook(shell, path));
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Reached only without the hook, whose own <c>keypaste</c> function sends <c>stage</c> to <c>hook export --stage</c>.</summary>
@@ -111,26 +111,26 @@ internal static class HookCommand
         if (!EnvProfileNames.IsValid(line.GetValue(_stageName)!, out var error))
         {
             context.Stderr.WriteLine($"keypaste stage: {error}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         context.Stderr.WriteLine(
             "keypaste stage: this terminal doesn't run keypaste's shell hook, which loads a stage; "
             + $"`keypaste hook zsh` (or bash, fish, pwsh) prints the line that adds it, and `keypaste run --stage <stage>` runs one command with a stage");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 
     private static int Export(ParseResult line, CliContext context)
     {
         if (!TryShell(line, "keypaste hook export", context, out var shell))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!int.TryParse(line.GetValue(_shellPid), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) || pid <= 1)
         {
             context.Stderr.WriteLine("keypaste hook export: --shell-pid takes the shell's process id");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var chosen = line.GetValue(_stage);
@@ -138,7 +138,7 @@ internal static class HookCommand
         if (chosen is not null && !EnvProfileNames.IsValid(chosen, out var stageError))
         {
             context.Stderr.WriteLine($"keypaste stage: {stageError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var before = HookState.Parse(line.GetValue(_state));
@@ -534,7 +534,7 @@ internal static class HookCommand
             Leave();
             State = State with { Noted = true };
             Emit(context);
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         /// <summary>Prints what the shell applies, or nothing when nothing changed.</summary>
@@ -546,7 +546,7 @@ internal static class HookCommand
                 context.Stdout.Flush();
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
     }
 }

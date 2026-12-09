@@ -90,7 +90,7 @@ public sealed class LogVerbTests : IDisposable
     {
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, ".keypaste");
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Contains("No audit log at", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -99,7 +99,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
 
         Assert.Contains("2026-07-26 14:00:00", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("claude-code", _cli.Out, StringComparison.Ordinal);
@@ -114,7 +114,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--denied"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--denied"));
 
         Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
@@ -133,7 +133,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "DESKTOP"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "DESKTOP"));
 
         Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
@@ -152,7 +152,7 @@ public sealed class LogVerbTests : IDisposable
             new DateTimeOffset(2026, 7, 26, 14, 30, 0, TimeSpan.Zero),
             Record("claude-code", "env/dev/NEW_KEY", AuditDecision.Granted, AuditMethod.Prompt));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--since", "2h"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--since", "2h"));
 
         Assert.Contains("NEW_KEY", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("OLD_KEY", _cli.Out, StringComparison.Ordinal);
@@ -171,7 +171,7 @@ public sealed class LogVerbTests : IDisposable
             new DateTimeOffset(2026, 7, 26, 14, 30, 0, TimeSpan.Zero),
             Record("claude-code", "env/dev/NEW_KEY", AuditDecision.Granted, AuditMethod.Prompt));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--since", "2026-07-25"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--since", "2026-07-25"));
 
         Assert.Contains("NEW_KEY", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("OLD_KEY", _cli.Out, StringComparison.Ordinal);
@@ -182,7 +182,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitUsageError, _cli.Run("log", "--since", "last tuesday"));
+        _cli.AssertExit(ExitCode.UsageError, _cli.Run("log", "--since", "last tuesday"));
         Assert.Contains("is not a moment", _cli.Err, StringComparison.Ordinal);
     }
 
@@ -192,7 +192,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--client", "DESKTOP"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--client", "DESKTOP"));
 
         Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
@@ -204,7 +204,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "nobody"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "nobody"));
         Assert.Contains("No records matched", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -213,7 +213,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitUsageError, _cli.Run("log", "--everything"));
+        _cli.AssertExit(ExitCode.UsageError, _cli.Run("log", "--everything"));
         Assert.Contains("keypaste log:", _cli.Err, StringComparison.Ordinal);
     }
 
@@ -243,7 +243,7 @@ public sealed class LogVerbTests : IDisposable
                 Exposure = ["env/**"],
             });
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
 
         Assert.DoesNotContain("\u001b", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("31mred", _cli.Out, StringComparison.Ordinal);
@@ -260,11 +260,11 @@ public sealed class LogVerbTests : IDisposable
             removal with { Args = removal.Args with { Field = "unallow" } },
             RequestRecords.BrowserFill(browser, "laptop", new EntryName("web", "GitHub"), "https://github.com:443", AuditDecision.Granted, AuditMethod.Picked, "the person picked it in the page's list", "session-one", null));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Contains("picked", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("removed", _cli.Out, StringComparison.Ordinal);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify"));
         Assert.Contains("2 records verified", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -273,7 +273,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify"));
 
         Assert.Contains("2 records verified", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("Latest: seq 2, hash ", _cli.Out, StringComparison.Ordinal);
@@ -289,7 +289,7 @@ public sealed class LogVerbTests : IDisposable
         Seed();
         Tamper();
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify"));
 
         Assert.Contains("THE CHAIN IS BROKEN", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("its own bytes have changed", _cli.Out, StringComparison.Ordinal);
@@ -301,7 +301,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify", "--json"));
 
         using (var intact = JsonDocument.Parse(_cli.Out))
         {
@@ -314,7 +314,7 @@ public sealed class LogVerbTests : IDisposable
         Tamper();
         _cli.Stdout.GetStringBuilder().Clear();
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--json"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify", "--json"));
 
         using var broken = JsonDocument.Parse(_cli.Out);
         Assert.Equal("broken", broken.RootElement.GetProperty("verdict").GetString());
@@ -332,7 +332,7 @@ public sealed class LogVerbTests : IDisposable
         Seed();
         Tamper();
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log"));
 
         Assert.Contains("env/dev/DB_URL", _cli.Out, StringComparison.Ordinal);
         Assert.Contains(_cli.ConsoleStyle.Alarms, a => a.Contains("tampered", StringComparison.Ordinal));
@@ -347,7 +347,7 @@ public sealed class LogVerbTests : IDisposable
     {
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, ".keypaste");
 
-        _cli.AssertExit(CliApp.ExitNotFound, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.NotFound, _cli.Run("log", "verify"));
         Assert.Contains("nothing was checked", _cli.Err, StringComparison.Ordinal);
     }
 
@@ -356,7 +356,7 @@ public sealed class LogVerbTests : IDisposable
     {
         SeedSigned(signedWith: null, anchored: false);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify"));
 
         Assert.Contains("Signatures not checked: --checkpoints opens the vault to check its lines, checkpoints and anchor.", _cli.Out, StringComparison.Ordinal);
     }
@@ -367,7 +367,7 @@ public sealed class LogVerbTests : IDisposable
         SeedSigned(signedWith: null, anchored: true);
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
 
         Assert.Contains("Signed: 2 records by this vault's key.", _cli.Out, StringComparison.Ordinal);
         Assert.Contains(AuditText.Kept(AuditAnchorCheck.Holds), _cli.Out, StringComparison.Ordinal);
@@ -379,7 +379,7 @@ public sealed class LogVerbTests : IDisposable
         SeedSigned(signedWith: RandomNumberGenerator.GetBytes(32), anchored: false);
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
 
         Assert.Contains(AuditText.Describe(AuditChainFault.Forged), _cli.Out, StringComparison.Ordinal);
     }
@@ -393,13 +393,13 @@ public sealed class LogVerbTests : IDisposable
         File.WriteAllText(LogPath, lines[0] + "\n");
 
         _cli.Prompt.Enqueue(_master);
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
         Assert.Contains(AuditText.Kept(AuditAnchorCheck.Shortened), _cli.Out, StringComparison.Ordinal);
 
         File.Delete(LogPath);
 
         _cli.Prompt.Enqueue(_master);
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
         Assert.Contains(AuditText.Kept(AuditAnchorCheck.Missing), _cli.Out, StringComparison.Ordinal);
     }
 
@@ -412,11 +412,11 @@ public sealed class LogVerbTests : IDisposable
         File.WriteAllText(LogPath, lines[0] + "\n");
 
         _cli.Prompt.Enqueue(_master);
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--accept", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify", "--checkpoints", "--accept", "--vault", _cli.VaultPath));
         Assert.Contains("now keeps this log's latest record as its anchor", _cli.Out, StringComparison.Ordinal);
 
         _cli.Prompt.Enqueue(_master);
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify", "--checkpoints", "--vault", _cli.VaultPath));
     }
 
     /// <summary>Two records about the vault, signed with <paramref name="signedWith"/> or else the key the vault holds, and the vault's anchor when <paramref name="anchored"/>.</summary>
@@ -461,7 +461,7 @@ public sealed class LogVerbTests : IDisposable
         var report = AuditChainVerifier.Verify(LogPath);
         var anchor = report.LatestHash;
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify", "--expect", anchor));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify", "--expect", anchor));
         Assert.Contains("is here, and it verifies", _cli.Out, StringComparison.Ordinal);
 
         // Truncation: the last record is removed and everything left still verifies perfectly.
@@ -470,7 +470,7 @@ public sealed class LogVerbTests : IDisposable
 
         Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath).Verdict);
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify", "--expect", anchor));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify", "--expect", anchor));
         Assert.Contains("NOT IN THIS FILE", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -498,17 +498,17 @@ public sealed class LogVerbTests : IDisposable
 
         File.WriteAllText(LogPath, string.Join('\n', lines) + "\n");
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log"));
 
         // Shown, because hiding it would be worse - but never as a record the chain stands behind.
         Assert.Contains("env/prod/PAYROLL_DB", _cli.Out, StringComparison.Ordinal);
         Assert.Contains($"{AuditText.UnverifiedMark}  the hash chain does not vouch", _cli.Out, StringComparison.Ordinal);
 
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "verify"));
         Assert.Contains("it is not a record keypaste wrote", _cli.Out, StringComparison.Ordinal);
 
         _cli.Stdout.GetStringBuilder().Clear();
-        _cli.AssertExit(CliApp.ExitTamperDetected, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.TamperDetected, _cli.Run("log", "--json"));
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         var records = document.RootElement.EnumerateArray().ToList();
         var forged = Assert.Single(records, record => record.GetProperty("entry").GetString() == "env/prod/PAYROLL_DB");
@@ -526,7 +526,7 @@ public sealed class LogVerbTests : IDisposable
         Seed();
         File.AppendAllText(LogPath, "{\"v\":2,\"ts\":\"2026-07-26T14:03:1");
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "verify"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "verify"));
         Assert.Contains("interrupted write", _cli.Out, StringComparison.Ordinal);
     }
 
@@ -535,14 +535,14 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitUsageError, _cli.Run("log", "verify", "--expect", "probably"));
+        _cli.AssertExit(ExitCode.UsageError, _cli.Run("log", "verify", "--expect", "probably"));
         Assert.Contains("64 lowercase hex", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]
     public void HelpNamesBothFormsAndTheTamperExitCode()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--help"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--help"));
 
         Assert.Contains("  verify ", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("--denied", _cli.Out, StringComparison.Ordinal);
@@ -554,7 +554,7 @@ public sealed class LogVerbTests : IDisposable
     {
         Seed();
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--denied", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--denied", "--json"));
 
         Assert.Single(_cli.Out.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
@@ -572,7 +572,7 @@ public sealed class LogVerbTests : IDisposable
         Assert.True(record.GetProperty("verified").GetBoolean());
 
         _cli.Stdout.GetStringBuilder().Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--agent", "nobody-like-this", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "nobody-like-this", "--json"));
         Assert.Equal("[]" + Environment.NewLine, _cli.Out);
     }
 
@@ -590,7 +590,7 @@ public sealed class LogVerbTests : IDisposable
             },
             Record("claude-desktop", "env/dev/DB_URL", AuditDecision.Denied, AuditMethod.OutOfScope));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
 
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         var records = document.RootElement.EnumerateArray().ToList();
@@ -615,11 +615,11 @@ public sealed class LogVerbTests : IDisposable
             },
             Record("claude-desktop", "env/dev/DB_URL", AuditDecision.Denied, AuditMethod.OutOfScope));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Contains("(from vault fedcba9876543210)", _cli.Out, StringComparison.Ordinal);
 
         _cli.Stdout.GetStringBuilder().Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
 
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         var records = document.RootElement.EnumerateArray().ToList();
@@ -635,7 +635,7 @@ public sealed class LogVerbTests : IDisposable
             Record("claude-code", "env/dev/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             Record("claude-desktop", "env/dev/DB_URL", AuditDecision.Denied, AuditMethod.OutOfScope));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
 
         using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
         Assert.Equal(2, document.RootElement.GetArrayLength());
@@ -653,7 +653,7 @@ public sealed class LogVerbTests : IDisposable
             [.. Enumerable.Range(1, count).Select(index =>
                 Record("claude-code", Key(index), AuditDecision.Granted, AuditMethod.Prompt))]);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
 
         Assert.True(_cli.Out.Length > 64 * 1024, $"only {_cli.Out.Length} characters, too few to span a chunk");
         Assert.Single(_cli.Out.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
@@ -668,7 +668,7 @@ public sealed class LogVerbTests : IDisposable
     {
         _cli.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(_cli.Directory, ".keypaste");
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log", "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--json"));
 
         Assert.Equal("[]" + Environment.NewLine, _cli.Out);
     }
@@ -682,7 +682,7 @@ public sealed class LogVerbTests : IDisposable
             Record("claude-code", "env/acme", AuditDecision.Granted, AuditMethod.Prompt) with { Tool = "run" },
             Record("claude-code", "env/acme/staging", AuditDecision.Granted, AuditMethod.Prompt) with { Tool = "run" });
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
 
         Assert.Contains("acme · dev", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("acme · staging", _cli.Out, StringComparison.Ordinal);
@@ -697,7 +697,7 @@ public sealed class LogVerbTests : IDisposable
             new DateTimeOffset(2026, 7, 27, 9, 57, 42, TimeSpan.Zero),
             Record("claude-code", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt));
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("log"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
 
         var lines = _cli.Out.Split(Environment.NewLine);
         Assert.Contains("  time (UTC)           agent        item                 decision  method", lines);

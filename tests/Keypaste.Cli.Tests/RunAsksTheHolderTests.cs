@@ -114,7 +114,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
         var waiting = new WaitingToUnlock(clock);
         using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run());
+        _harness.AssertExit(ExitCode.InternalError, Run());
 
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -171,7 +171,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
         using var app = new FakeAppStarter(() => null, fails: "no such file");
         _harness.App = app;
 
-        _harness.AssertExit(CliApp.ExitInternalError, Run());
+        _harness.AssertExit(ExitCode.InternalError, Run());
 
         Assert.Equal(1, app.Starts);
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -275,7 +275,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitRefused, Run());
+            _harness.AssertExit(ExitCode.Refused, Run());
         }
 
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -347,7 +347,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
     [Fact]
     public void Session_and_no_session_together_are_a_usage_error()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Run("--session", "--no-session"));
+        _harness.AssertExit(ExitCode.UsageError, Run("--session", "--no-session"));
 
         Assert.Contains("pass one of them", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);

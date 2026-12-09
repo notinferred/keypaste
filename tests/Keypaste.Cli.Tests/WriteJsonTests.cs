@@ -47,7 +47,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master, "new-secret");
 
-        var done = Run(CliApp.ExitSuccess, "set", "Work/new");
+        var done = Run(ExitCode.Success, "set", "Work/new");
 
         Assert.Equal("set", done.GetProperty("action").GetString());
         Assert.Equal("created", done.GetProperty("outcome").GetString());
@@ -61,7 +61,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master);
 
-        var done = Run(CliApp.ExitSuccess, "rm", "Work/github", "--field", "KEY");
+        var done = Run(ExitCode.Success, "rm", "Work/github", "--field", "KEY");
 
         Assert.Equal("rm --field", done.GetProperty("action").GetString());
         Assert.Equal("field_removed", done.GetProperty("outcome").GetString());
@@ -73,7 +73,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitNotFound, _cli.Run("rm", "Work/absent", "--field", "KEY", "--json", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.NotFound, _cli.Run("rm", "Work/absent", "--field", "KEY", "--json", "--vault", _cli.VaultPath));
 
         Assert.Empty(_cli.Out);
     }
@@ -83,7 +83,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master, "deploy-after");
 
-        var done = Run(CliApp.ExitSuccess, "project", "set", "ci", "DEPLOY_KEY");
+        var done = Run(ExitCode.Success, "project", "set", "ci", "DEPLOY_KEY");
 
         Assert.Equal("project set", done.GetProperty("action").GetString());
         Assert.Equal("ci", done.GetProperty("project").GetString());
@@ -101,7 +101,7 @@ public sealed class WriteJsonTests : IDisposable
         File.WriteAllText(file, "NEW_KEY=new-value\n");
         _cli.Prompt.Enqueue(_master);
 
-        var done = Run(CliApp.ExitSuccess, "project", "import", "ci", file, "--yes", "--keep");
+        var done = Run(ExitCode.Success, "project", "import", "ci", file, "--yes", "--keep");
 
         Assert.Equal("imported", done.GetProperty("outcome").GetString());
         Assert.Contains(done.GetProperty("variables").EnumerateArray(), row => row.GetProperty("name").GetString() == "NEW_KEY" && row.GetProperty("change").GetString() == "new");
@@ -113,7 +113,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master);
 
-        var done = Run(CliApp.ExitSuccess, "project", "tag", "ci", "Work/github", "--yes");
+        var done = Run(ExitCode.Success, "project", "tag", "ci", "Work/github", "--yes");
 
         Assert.Equal("project tag", done.GetProperty("action").GetString());
         Assert.Equal("tagged", done.GetProperty("outcome").GetString());
@@ -128,7 +128,7 @@ public sealed class WriteJsonTests : IDisposable
         _cli.ClearStrategy.DuringWait = () => (onClipboard, printedBeforeTheWait) = (_cli.Clipboard.Content, _cli.Out);
         _cli.Prompt.Enqueue(_master);
 
-        var copied = Run(CliApp.ExitSuccess, "get", "Work/github");
+        var copied = Run(ExitCode.Success, "get", "Work/github");
 
         Assert.Equal("password", copied.GetProperty("field").GetString());
         Assert.True(copied.GetProperty("copied").GetBoolean());
@@ -138,7 +138,7 @@ public sealed class WriteJsonTests : IDisposable
 
         _cli.Prompt.Enqueue(_master);
 
-        var revealed = Run(CliApp.ExitSuccess, "get", "Work/github", "--field", "KEY", "--reveal");
+        var revealed = Run(ExitCode.Success, "get", "Work/github", "--field", "KEY", "--reveal");
 
         Assert.Equal("Work/github", revealed.GetProperty("item").GetString());
         Assert.Equal("KEY", revealed.GetProperty("field").GetString());
@@ -151,7 +151,7 @@ public sealed class WriteJsonTests : IDisposable
         var file = Path.Combine(_cli.Directory, "ci.env");
         _cli.Prompt.Enqueue(_master);
 
-        var done = Run(CliApp.ExitSuccess, "project", "export", "ci", file, "--reveal", "--yes");
+        var done = Run(ExitCode.Success, "project", "export", "ci", file, "--reveal", "--yes");
 
         Assert.Equal("project export", done.GetProperty("action").GetString());
         Assert.Equal(file, done.GetProperty("file").GetString());
@@ -166,7 +166,7 @@ public sealed class WriteJsonTests : IDisposable
     {
         _cli.Prompt.Enqueue(_master);
 
-        var done = Run(CliApp.ExitSuccess, "project", "export", "ci", "--reveal", "--stdout");
+        var done = Run(ExitCode.Success, "project", "export", "ci", "--reveal", "--stdout");
 
         Assert.Contains("DEPLOY_KEY=", done.GetProperty("text").GetString(), StringComparison.Ordinal);
         Assert.False(done.TryGetProperty("file", out _));

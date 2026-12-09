@@ -26,7 +26,7 @@ internal static class DoctorCommand
             + "checks, reading only, that this keypaste and its Argon2, your vault, the keypaste app "
             + "with it open, your AI tools' connections, keypaste's settings files, the keypaste account and PATH work together. it opens no "
             + "vault, asks for no password and changes nothing.\n\n"
-            + $"exits {CliApp.ExitSuccess} when nothing needs fixing and {CliApp.ExitNeedsFixing} when something does.",
+            + $"exits {ExitCode.Success} when nothing needs fixing and {ExitCode.NeedsFixing} when something does.",
         Execute)
     {
         CliOptions.Json, CliOptions.Vault,
@@ -60,7 +60,7 @@ internal static class DoctorCommand
             WriteReport(context, findings);
         }
 
-        return findings.Any(finding => finding.Status == HealthStatus.Fix) ? CliApp.ExitNeedsFixing : CliApp.ExitSuccess;
+        return findings.Any(finding => finding.Status == HealthStatus.Fix) ? ExitCode.NeedsFixing : ExitCode.Success;
     }
 
     private static void WriteReport(CliContext context, IReadOnlyList<HealthFinding> findings)

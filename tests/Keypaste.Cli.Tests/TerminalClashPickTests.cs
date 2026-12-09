@@ -53,7 +53,7 @@ public sealed class TerminalClashPickTests : IDisposable
         _harness.Clock.Now = DateTimeOffset.UtcNow.AddMinutes(1);
         _harness.Prompt.Enqueue(_master, "y", "2");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Equal(_other, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Contains("npm run seed needs STRIPE_KEY, which two items in myapp · dev hold with different values", _harness.Err, StringComparison.Ordinal);
@@ -68,7 +68,7 @@ public sealed class TerminalClashPickTests : IDisposable
         Assert.DoesNotContain(_other, audit, StringComparison.Ordinal);
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
         Assert.Equal(_other, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
@@ -98,7 +98,7 @@ public sealed class TerminalClashPickTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, "y", string.Empty);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Contains("no item was picked for STRIPE_KEY, so nothing was started", _harness.Err, StringComparison.Ordinal);
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
@@ -116,7 +116,7 @@ public sealed class TerminalClashPickTests : IDisposable
 
         _harness.Prompt.Enqueue(_master, "y");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Equal(_mine, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.DoesNotContain("different values", _harness.Err, StringComparison.Ordinal);

@@ -60,7 +60,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "api", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "api", "--reveal"));
 
         var value = fixture.Cli.Out.Trim();
         Assert.Equal(PasswordGenerator.DefaultLength, value.Length);
@@ -91,7 +91,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "api", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "api", "--reveal"));
 
         var value = fixture.Cli.Out.Trim();
         Assert.NotEmpty(value);
@@ -122,7 +122,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         await screen.Model.ConfirmAddCommand.ExecuteAsync(null);
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("show", "visa", "--json", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("show", "visa", "--json", "--reveal"));
         Assert.NotEmpty(fixture.Cli.Out);
 
         using var json = System.Text.Json.JsonDocument.Parse(fixture.Cli.Out);
@@ -150,7 +150,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.Null(screen.Model.Error);
 
         // The password the GUI did not touch is the one the CLI still hands back.
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal("gh-password", fixture.Cli.Out.Trim());
     }
 
@@ -161,16 +161,16 @@ public sealed class GuiEditIsVisibleToTheCliTests
         using var screen = Entries(fixture);
 
         // The positive control first: it is there before it is not.
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
 
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
         await screen.Model.DeleteCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
-        Assert.Equal(CliApp.ExitNotFound, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.NotFound, fixture.Run("get", "github", "--reveal"));
 
         // And nothing else went with it.
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "keep", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "keep", "--reveal"));
     }
 
     /// <summary>
@@ -198,10 +198,10 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "ls"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "ls"));
         Assert.Contains("billing", fixture.Cli.Out, StringComparison.Ordinal);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
     }
 
@@ -228,7 +228,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var stored = project.Read(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
         Assert.NotNull(stored);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
 
         // The positive control: a child was started at all.
         Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
@@ -246,7 +246,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
         project.BeginRemove(project.Variables.Single());
@@ -295,7 +295,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var cliExit = fixture.RunAnswering(["value-for-" + key], "project", "set", "billing", key);
 
         Assert.True(
-            guiRefused == (cliExit != CliApp.ExitSuccess),
+            guiRefused == (cliExit != ExitCode.Success),
             $"the GUI {(guiRefused ? "refused" : "accepted")} '{key}' and the CLI exited {cliExit}");
     }
 
@@ -317,7 +317,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var detail = screen.Model.Detail!;
 
         Assert.Equal(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             fixture.RunAnswering(["from-the-terminal"], "set", "from-the-terminal"));
 
         detail.EditCommand.Execute(null);
@@ -327,7 +327,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         Assert.NotNull(screen.Model.Error);
 
         // The terminal's write is still there, which is the whole point.
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "from-the-terminal", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "from-the-terminal", "--reveal"));
         Assert.Equal("from-the-terminal", fixture.Cli.Out.Trim());
     }
 
@@ -361,10 +361,10 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--field", "API_TOKEN", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--field", "API_TOKEN", "--reveal"));
         Assert.Equal("token-from-the-app", fixture.Cli.Out.Trim());
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "ls"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "ls"));
         Assert.Equal("billing\n  prod  protected\n    github", fixture.Cli.Out.ReplaceLineEndings("\n").Trim());
     }
 

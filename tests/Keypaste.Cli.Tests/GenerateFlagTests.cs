@@ -30,7 +30,7 @@ public sealed class GenerateFlagTests
         // Only the master password is enqueued. A --generate that still prompted would drain an
         // empty queue and fail, which is the point of not enqueueing a second answer.
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "svc/api", "--generate", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("set", "svc/api", "--generate", "--vault", harness.VaultPath));
 
         Assert.Equal(20, Read(harness, "svc/api").Length);
     }
@@ -67,7 +67,7 @@ public sealed class GenerateFlagTests
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             harness.Run("set", "svc/api", "--generate", "--length", "16", "--symbols", "$%", "--min-digits", "4", "--min-symbols", "2", "--vault", harness.VaultPath));
 
         var value = Read(harness, "svc/api");
@@ -85,7 +85,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "svc/api", "--generate", "--length", "24", "--min-digits", "3", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("set", "svc/api", "--generate", "--length", "24", "--min-digits", "3", "--vault", harness.VaultPath));
         var value = Read(harness, "svc/api");
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -122,7 +122,7 @@ public sealed class GenerateFlagTests
 
         var args = new[] { "set", "svc/api" }.Concat(flags).Concat(["--vault", harness.VaultPath]).ToArray();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run(args));
+        Assert.Equal(ExitCode.UsageError, harness.Run(args));
         Assert.Contains("--generate", harness.Err, StringComparison.Ordinal);
     }
 
@@ -132,7 +132,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         Assert.Equal(
-            CliApp.ExitUsageError,
+            ExitCode.UsageError,
             harness.Run("project", "set", "billing", "STRIPE_KEY=literal", "--generate", "--vault", harness.VaultPath));
     }
 
@@ -143,7 +143,7 @@ public sealed class GenerateFlagTests
         using var harness = Seeded();
 
         Assert.Equal(
-            CliApp.ExitUsageError,
+            ExitCode.UsageError,
             harness.Run("set", "svc/api", "--generate", "--length", "7", "--vault", harness.VaultPath));
         Assert.Equal("keypaste set: a generated password must be between 8 and 256 characters" + Environment.NewLine, harness.Err);
     }
@@ -194,7 +194,7 @@ public sealed class GenerateFlagTests
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             harness.Run("project", "set", "billing", "STRIPE_KEY", "--generate", "--words", "6", "--vault", harness.VaultPath));
 
         Assert.Equal(
@@ -214,7 +214,7 @@ public sealed class GenerateFlagTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run([.. verb, "--help"]));
+        Assert.Equal(ExitCode.Success, harness.Run([.. verb, "--help"]));
         Assert.Contains("--generate", harness.Out, StringComparison.Ordinal);
         Assert.Contains("`keypaste generate --help` shows how to shape it", string.Join(' ', harness.Out.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
 
@@ -242,7 +242,7 @@ public sealed class GenerateFlagTests
 
         string[] named = field is null ? [] : ["--field", field];
         Assert.Equal(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             harness.Run([.. new[] { "get", entryPath }, .. named, .. new[] { "--reveal", "--vault", harness.VaultPath }]));
 
         return harness.Out.Trim();

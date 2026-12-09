@@ -42,16 +42,16 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         Replace(detail, _middle);
         Replace(detail, _current);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_current, fixture.Cli.Out.Trim());
 
         Restore(detail, oldest: true);
 
         Assert.Null(screen.Model.Error);
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_oldest, fixture.Cli.Out.Trim());
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("ls"));
+        Assert.Equal(ExitCode.Success, fixture.Run("ls"));
         Assert.Single(
             fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries),
             line => line.Contains("github", StringComparison.Ordinal));
@@ -74,7 +74,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         foreach (var value in new[] { "v1-first", "v2-second", "v3-third", "v4-current" })
         {
             Assert.Equal(
-                CliApp.ExitSuccess,
+                ExitCode.Success,
                 fixture.RunAnswering([value], "project", "set", "billing", "ROTATED"));
         }
 
@@ -86,10 +86,10 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         Restore(detail, oldest: true);
 
         Assert.Null(screen.Model.Error);
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "env/billing/.env", "--field", "ROTATED", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "env/billing/.env", "--field", "ROTATED", "--reveal"));
         Assert.Equal("v1-first", fixture.Cli.Out.Trim());
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
         Assert.Equal("v1-first", fixture.Cli.ProcessLauncher.Environment["ROTATED"]);
     }
