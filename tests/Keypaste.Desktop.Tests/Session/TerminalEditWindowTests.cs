@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;

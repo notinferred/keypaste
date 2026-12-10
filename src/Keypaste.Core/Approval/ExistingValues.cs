@@ -108,7 +108,7 @@ public static class ExistingValues
                 {
                     found.Add((rank, order, new ValueSuggestion(
                         item,
-                        Editing.TerminalEdit.PathOf(name),
+                        TerminalEdit.PathOf(name),
                         field,
                         EntryNameSanitizer.Sanitize(entry.Title).Text,
                         PlaceOf(name),

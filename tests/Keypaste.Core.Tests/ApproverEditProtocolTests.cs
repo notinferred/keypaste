@@ -1,6 +1,5 @@
 using System.Text;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;

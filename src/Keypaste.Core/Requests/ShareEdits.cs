@@ -1,7 +1,7 @@
 
 using Keypaste.Core.Online;
 
-namespace Keypaste.Core.Editing;
+namespace Keypaste.Core.Requests;
 
 /// <summary><c>keypaste share open --add</c>: what a share link held, opened in the terminal, as a new item at the vault's top level.</summary>
 /// <param name="Title">The title <c>--title</c> gave, or null for the shared title or its first free variant.</param>

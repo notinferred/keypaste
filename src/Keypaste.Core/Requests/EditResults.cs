@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Editing;
+namespace Keypaste.Core.Requests;
 
 /// <summary>Why an edit is refused, which a CLI turns into its exit code.</summary>
 public enum EditRefusalKind

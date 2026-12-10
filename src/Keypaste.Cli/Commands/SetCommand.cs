@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

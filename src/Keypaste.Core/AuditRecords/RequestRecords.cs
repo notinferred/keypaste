@@ -1,6 +1,5 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
@@ -527,7 +526,7 @@ public static class RequestRecords
     {
         ArgumentNullException.ThrowIfNull(clash);
 
-        var item = Editing.TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
+        var item = TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
         return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage, in {madeIn}", item, session, vault);
     }
 
@@ -588,7 +587,7 @@ public static class RequestRecords
             Client = client,
             Args = new AuditArgs
             {
-                Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
+                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
             },
             Decision = AuditDecision.Granted,
@@ -870,7 +869,7 @@ public static class RequestRecords
         {
             Args = line.Args with
             {
-                Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
+                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
                 Item = item.Uuid,
             },
         };

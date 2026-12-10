@@ -1,3 +1,4 @@
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -119,13 +120,13 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void A_terminal_edit_planting_the_url_is_judged_by_the_same_rule_that_fills_it()
     {
-        var scene = new Editing.EditScene(DateTimeOffset.UnixEpoch);
-        var planted = Editing.TerminalEdits.Check(_vault, new Editing.SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}:{S:Port}")]), scene).Preview!;
+        var scene = new EditScene(DateTimeOffset.UnixEpoch);
+        var planted = Editing.TerminalEdits.Check(_vault, new SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}:{S:Port}")]), scene).Preview!;
 
         Assert.Contains("The new value of OTHER_URL fills in {S:Host} and {S:Port} from this item when it leaves.", planted.Changes);
 
         Assert.True(_vault.SetFields(_billing, [new FieldWrite(IndexedEntry.HostField, "db.acme.internal", Protect: true)]));
-        var refused = Editing.TerminalEdits.Check(_vault, new Editing.SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}")]), scene).Preview!;
+        var refused = Editing.TerminalEdits.Check(_vault, new SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}")]), scene).Preview!;
 
         Assert.Contains("The new value of OTHER_URL holds {S:Host}, which names a field keypaste never releases, so it is refused wherever it would leave.", refused.Changes);
     }

@@ -1,4 +1,6 @@
 
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Editing;
 
 /// <summary>

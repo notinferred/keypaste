@@ -1,12 +1,12 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;

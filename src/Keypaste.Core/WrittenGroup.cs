@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Editing;
+namespace Keypaste.Core;
 
 /// <summary>The group a new entry lands in, spelled the way the vault will store it.</summary>
 public static class WrittenGroup

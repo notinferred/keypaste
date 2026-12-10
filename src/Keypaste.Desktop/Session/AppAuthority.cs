@@ -1,5 +1,4 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;

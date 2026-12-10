@@ -7,6 +7,7 @@ using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 
