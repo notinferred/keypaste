@@ -28,6 +28,9 @@ public sealed class OpenVaultsTests : IDisposable
 
     private readonly TempVault _fixture = new();
     private readonly ManualClock _clock = new(AppClock.Start);
+
+    // Another program's clock, a minute behind the app's, so its stamps come before any edit made in the app.
+    private readonly ManualClock _otherProgram = new(AppClock.Start - TimeSpan.FromMinutes(1));
     private readonly Dictionary<AppVaultSession, HeldPrompt> _prompts = [];
     private readonly OpenVaults _vaults;
     private readonly OpenVault _personal;
@@ -35,7 +38,7 @@ public sealed class OpenVaultsTests : IDisposable
 
     public OpenVaultsTests()
     {
-        using (var acme = ClaimedVault.Create(AcmePath, TempVault.Password))
+        using (var acme = ClaimedVault.Create(AcmePath, TempVault.Password, _otherProgram))
         {
             acme.AddEntry(new VaultEntry { Title = "example", Password = "acme-secret-5Rt8Lw2" });
             acme.Save();
@@ -177,7 +180,7 @@ public sealed class OpenVaultsTests : IDisposable
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
 
-        using (var other = ClaimedVault.Open(AcmePath, TempVault.Password))
+        using (var other = ClaimedVault.Open(AcmePath, TempVault.Password, _otherProgram))
         {
             Assert.True(other.UpdateEntry(other.Find("example")! with { Password = "theirs-example" }));
             other.Save();
