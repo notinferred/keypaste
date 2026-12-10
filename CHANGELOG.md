@@ -4,7 +4,7 @@ What changed in each keypaste release, newest first. Downloads are at `https://d
 
 Each version groups its changes the same way: **Security**, **New**, **Improved**, **Changed**, **Removed** and **Fixed**. Changed and Removed hold what may need you to do something, such as update a script.
 
-## Unreleased
+## 1.0.2
 
 ### Security
 
