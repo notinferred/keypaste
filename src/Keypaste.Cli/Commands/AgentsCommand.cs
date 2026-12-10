@@ -5,6 +5,7 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;

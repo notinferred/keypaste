@@ -2,6 +2,7 @@ using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ipc;
 

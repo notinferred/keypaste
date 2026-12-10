@@ -1,4 +1,4 @@
-using Keypaste.Core.Account;
+using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels;
 using Xunit;

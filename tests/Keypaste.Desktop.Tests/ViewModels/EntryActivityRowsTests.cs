@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;

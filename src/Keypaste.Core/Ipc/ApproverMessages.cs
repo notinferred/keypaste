@@ -379,7 +379,7 @@ public sealed record CredentialReply
     /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
     public bool Recorded { get; init; }
 
-    /// <summary>Whether this answers a request for an attachment, whose reply may fill <see cref="ApproverProtocol.MaximumAttachmentReplyFrameBytes"/>; never sent.</summary>
+    /// <summary>Whether this answers a request for an attachment, whose reply may fill <see cref="ApproverWire.MaximumAttachmentReplyFrameBytes"/>; never sent.</summary>
     internal bool ForAttachment { get; init; }
 
     /// <summary>A description with the credential left out.</summary>
@@ -585,7 +585,7 @@ public sealed record ShareReceivedReply(bool Taken);
 /// </summary>
 /// <param name="Total">The whole file's length in bytes, the same in every part.</param>
 /// <param name="Offset">Where this part starts, which is how many bytes the parts before it held.</param>
-/// <param name="Data">This part's bytes, at most <see cref="ApproverProtocol.MaximumAttachmentPartBytes"/>.</param>
+/// <param name="Data">This part's bytes, at most <see cref="ApproverWire.MaximumAttachmentPartBytes"/>.</param>
 /// <remarks><see cref="ToString"/> names the offset and length only, so no interpolated request prints the file.</remarks>
 public sealed record AttachmentPartRequest(int Total, int Offset, byte[] Data)
 {

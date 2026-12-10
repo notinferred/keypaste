@@ -3,13 +3,13 @@ using System.Text.Json;
 using Keypaste.Core.Audit;
 using Keypaste.Infrastructure;
 
+using static Keypaste.Core.Ipc.ApproverWire;
+
 namespace Keypaste.Core.Ipc;
 
 // An agent's request that the person save a value, and whether it was saved: only a value the agent itself supplies crosses, toward the owner, and no reply carries one.
 public static partial class ApproverProtocol
 {
-    internal const string SaveKind = "save";
-
     /// <summary>Encodes an agent's request to save a value.</summary>
     /// <param name="request">Where the value goes and why, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

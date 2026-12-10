@@ -4,13 +4,13 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
 
+using static Keypaste.Core.Ipc.ApproverWire;
+
 namespace Keypaste.Core.Ipc;
 
 // An agent's search of the items it may be shown, and what it found: names, origins, usernames, links and projects, never a value.
 public static partial class ApproverProtocol
 {
-    internal const string FindKind = "find";
-
     /// <summary>Encodes an agent's search.</summary>
     /// <param name="request">What to search for, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

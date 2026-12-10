@@ -34,7 +34,7 @@ namespace Keypaste.Core.Ipc;
 /// <para>
 /// Every request is read, and every reply written, under <see cref="MessageFramer.MaximumFrameBytes"/>,
 /// except a reply carrying an env set to its runner, which is written under
-/// <see cref="ApproverProtocol.MaximumEnvReplyFrameBytes"/>.
+/// <see cref="ApproverWire.MaximumEnvReplyFrameBytes"/>.
 /// </para>
 /// <para>
 /// <b>At most <see cref="MaxConnections"/> are served at once</b>, and one more is closed as soon as
@@ -288,10 +288,10 @@ public sealed class ApproverListener : IDisposable
     /// <summary>The bound a reply to this kind of request is written under: an env set's, which only its runner reads, or one frame.</summary>
     private static int MaximumReplyFrameBytes(ApproverMessageKind request) => request switch
     {
-        ApproverMessageKind.EnvProfile or ApproverMessageKind.ShellLoad => ApproverProtocol.MaximumEnvReplyFrameBytes,
+        ApproverMessageKind.EnvProfile or ApproverMessageKind.ShellLoad => ApproverWire.MaximumEnvReplyFrameBytes,
 
         // The encoder holds every reply but an attachment's to one frame.
-        ApproverMessageKind.Credential => ApproverProtocol.MaximumAttachmentReplyFrameBytes,
+        ApproverMessageKind.Credential => ApproverWire.MaximumAttachmentReplyFrameBytes,
         _ => MessageFramer.MaximumFrameBytes,
     };
 

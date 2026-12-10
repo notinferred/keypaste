@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>Where shares are uploaded, and so which host serves the page that reads a link's key.</summary>
 /// <remarks>

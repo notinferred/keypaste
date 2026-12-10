@@ -5,11 +5,10 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

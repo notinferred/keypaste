@@ -114,7 +114,7 @@ The app's Run on macOS carries a launch pass in `KEYPASTE_LAUNCH`, which the own
 
 A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) is answered by `Ownership/SessionAuthority.Shell.cs`: `Ownership/ShellBinding.cs` finds the interactive shell above the connection through `PeerLineage`'s chain, `Ownership/ShellGrants.cs` holds each shell's Allow in this terminal until the lock, in memory only, and `Approval/ShellLoadPrompt.cs` is what the person is asked.
 
-A run's or the hook's folder file arrives as its folder and its exact bytes (`EnvRequest.SealedFile`, `ShellLoadRequest.SealedFile`, at most `ApproverProtocol.MaximumSealedFileBytes`). `Ownership/SessionAuthority.Folders.cs` finds the one unlocked vault holding the file's project ID (`SessionEnvironments.OtherVaults`, which the app fills from its other open vaults), verifies them there (`Projects/SealedEnvFile.cs`), asks `Approval/FileSealPrompt.cs` for a changed or unsealed file and seals it again only at the person's word (`Projects/FolderSeal.cs`), asks `Approval/FolderAllowPrompt.cs` the first time a folder is used and keeps the answer (`Projects/FolderAllowances.cs`), then resolves the verified file under the usual release or shell prompt (`SessionEnvResolver.ResolveSealedAsync`).
+A run's or the hook's folder file arrives as its folder and its exact bytes (`EnvRequest.SealedFile`, `ShellLoadRequest.SealedFile`, at most `ApproverWire.MaximumSealedFileBytes`). `Ownership/SessionAuthority.Folders.cs` finds the one unlocked vault holding the file's project ID (`SessionEnvironments.OtherVaults`, which the app fills from its other open vaults), verifies them there (`Projects/SealedEnvFile.cs`), asks `Approval/FileSealPrompt.cs` for a changed or unsealed file and seals it again only at the person's word (`Projects/FolderSeal.cs`), asks `Approval/FolderAllowPrompt.cs` the first time a folder is used and keeps the answer (`Projects/FolderAllowances.cs`), then resolves the verified file under the usual release or shell prompt (`SessionEnvResolver.ResolveSealedAsync`).
 
 ### The shell hook
 
@@ -125,7 +125,7 @@ A run's or the hook's folder file arrives as its folder and its exact bytes (`En
 - `keypaste lock` and `keypaste doctor` attach to the owner as the bridge does. `doctor` (`Core/Health/`) opens no vault and writes nothing.
 - `keypaste` alone reports status and starts nothing (`Commands/StatusCommand.cs`).
 - `keypaste update` (`Commands/UpdateCommand.cs`) asks the feed once through `Core/Updates/LatestRelease.cs` and names `Core/Install/InstallRoute.cs`'s route and command; it installs nothing, and the CLI's `BannedSymbols.txt` keeps the feed and the updater out of every other file.
-- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Account/` keeps and which no other endpoint is sent. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Sharing/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `Desktop/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Sharing/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
+- `keypaste share` seals one field and uploads the ciphertext to api.keypaste.com's `/v1/share`, with the keypaste account's token, which `Core/Online/AccountStore.cs` keeps and which no other endpoint is sent. While the app holds the vault, a terminal's `share`, `share revoke` and `share open --add` are edits the app asks about: `Online/ShareTarget.cs` finds the item for both front ends, and the app makes and ends links through `SessionServerOptions.Shares`, which `Desktop/Session/SessionHost.cs` builds, saving through `WriteEdit` (`Ownership/SessionEditor.Shares.cs`, `Editing/TerminalEdits.Shares.cs`). The app's receive sheet and `keypaste share open` send that token when they open a link on keypaste.com, after saying so, so the link's sender sees who opened it (`Core/Online/ShareOpening.cs`). `keypaste account` signs in by an emailed link and polls `/v1/account/login/<id>/poll` for the token. Both ask for the terms of use first unless `app.toml` records them agreed to (`Cli/OnlineTerms.cs`).
 
 ## Request paths
 
@@ -177,8 +177,7 @@ Paths are in `src/Keypaste.Core/`.
 | Auto-Type planning (nothing here types) | `AutoType/` |
 | keypaste's hidden groups and the names its records are known by there | `ReservedGroups.cs` |
 | One-time codes | `Totp/` |
-| Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
-| The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
+| keypaste's online services, which share the account's token and terms: share links, making them and opening one received (`Share*.cs`, `ShareOpening.cs`), and the keypaste account links need, with `account.json`, its client, signing in and the sign-ins waiting on their link (`Account*.cs`, `PendingSignIns.cs`) | `Online/` |
 | A web address's origin and site, from Mozilla's Public Suffix List (`PublicSuffixList.cs`), and why one is refused, for browser fill, an agent's search, recommendations and site password rules | `Web/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
 | Setting browsers up: each browser's manifest (`BrowserHosts.cs`), the extension found in its profiles (`ExtensionPresence.cs`) and `browser-hosts.toml` (`BrowserHostChoices.cs`), which the app checks at start and every 30 seconds (`Desktop/Session/BrowserHostWatch.cs`) and `keypaste browser on --found` once | `Browser/` |
@@ -192,11 +191,12 @@ Paths are in `src/Keypaste.Core/`.
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `EntryNameSanitizer.cs`, `Clipboard/` |
 | What an agent may name | `EntryExposure.cs` |
 | Approval and release | `Approval/` |
-| The pipe protocol and caller identity | `Ipc/`, `Approval/RequesterIdentity.cs` |
+| The pipe protocol and caller identity: the wire version, kind names, words and limits every frame reads (`ApproverWire.cs`), the frames (`ApproverJsonContext.cs`) and the codec above them (`ApproverProtocol*.cs`) | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): Every agent's and each agent's own | `Agents/` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipe is named (`VaultIdentity.cs`) | `Home/` |
-| Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
+| Audit log, the tool names its lines carry (`AuditTools.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
+| Each request's audit line, built in one place for every process that records one, above the request types and below their callers (`RequestRecords.cs`, `BrowserAct.cs`) | `AuditRecords/` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |
 | Opening at login, and Linux's `keypaste:` link handler | `Login/` |
 | `keypaste` on a terminal's PATH | `Linking/` |
@@ -249,7 +249,7 @@ Paths are in `src/Keypaste.Core/`.
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |
 | Gate helpers | `scripts/lib/common.sh`, `scripts/lib/kpxc.sh` |
-| Test vectors shared with keypaste.com | `tests/vectors/` |
+| Test vectors shared with keypaste.com, and the approver bridge's exact frame bytes (`approver-frames.json`) | `tests/vectors/` |
 
 Unshipped helpers the tests and gates drive:
 

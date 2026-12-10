@@ -1,4 +1,5 @@
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 
@@ -317,7 +318,7 @@ public sealed class WaitingToUnlock
 
             var line = request.ForBrowser is { } browser
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
-                : RequestRecords.Waited(request, method, why);
+                : RequestRecords.Waited(request.Kind == UnlockWaitKind.Terminal, request.Requester, request.Asked, request.VaultKey, method, why);
 
             log.TryAppend(line, out _);
         }

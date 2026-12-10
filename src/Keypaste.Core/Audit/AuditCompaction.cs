@@ -482,7 +482,7 @@ public static class AuditCompaction
 
     private static bool IsBrowserLookup(Line line) =>
         string.Equals(line.Tool, AuditTools.Browser, StringComparison.Ordinal)
-        && string.Equals(line.Field, RequestRecords.BrowserListField, StringComparison.Ordinal);
+        && string.Equals(line.Field, AuditArgs.BrowserListField, StringComparison.Ordinal);
 
     private static AuditRecord Removal(IReadOnlyList<Line> removed)
     {

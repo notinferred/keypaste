@@ -520,7 +520,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.Equal(bytes, decodedShell!.SealedFile);
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Folder = null }), out EnvRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { SealedFile = new byte[ApproverProtocol.MaximumSealedFileBytes + 1] }), out EnvRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { SealedFile = new byte[ApproverWire.MaximumSealedFileBytes + 1] }), out EnvRequest? _));
         Assert.DoesNotContain("myapp id", request.ToString(), StringComparison.Ordinal);
     }
 

@@ -1,8 +1,9 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Ownership;
 
@@ -131,5 +132,5 @@ public sealed partial class SessionAuthority
     /// <summary>The terminal edits this owner takes, by wire word: none without an editor, and no link made or ended without <see cref="Shares"/>.</summary>
     private IReadOnlyList<string>? TakenEdits() => _editor is null
         ? []
-        : [.. ApproverProtocol.EditWords.Where(word => Shares is not null || word is not ("share-create" or "share-revoke"))];
+        : [.. ApproverWire.EditWords.Where(word => Shares is not null || word is not ("share-create" or "share-revoke"))];
 }

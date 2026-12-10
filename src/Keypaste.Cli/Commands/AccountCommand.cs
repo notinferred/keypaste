@@ -3,9 +3,8 @@ using System.CommandLine;
 using System.Globalization;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Home;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

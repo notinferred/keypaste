@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>One share link as the vault remembers it: what, to whom and until when, never the key.</summary>
 /// <param name="Id">The server-made id.</param>

@@ -104,8 +104,8 @@ public sealed class ApproverShellProtocolTests
     [Fact]
     public void File_lines_past_the_frame_bounds_are_refused()
     {
-        var tooLong = Sent with { FileLines = [new string('x', ApproverProtocol.MaximumFileLineLength + 1)] };
-        var tooMany = Sent with { FileLines = [.. Enumerable.Repeat("A ← B", ApproverProtocol.MaximumEnvListLength + 1)] };
+        var tooLong = Sent with { FileLines = [new string('x', ApproverWire.MaximumFileLineLength + 1)] };
+        var tooMany = Sent with { FileLines = [.. Enumerable.Repeat("A ← B", ApproverWire.MaximumEnvListLength + 1)] };
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooLong), out ShellLoadRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(tooMany), out ShellLoadRequest? _));

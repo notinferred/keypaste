@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>A share link: <c>https://share.keypaste.com/#&lt;id&gt;.&lt;key&gt;</c>.</summary>
 /// <remarks>

@@ -1,10 +1,9 @@
 using System.Net;
-using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 

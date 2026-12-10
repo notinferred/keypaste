@@ -31,9 +31,9 @@ internal static class OwnerFile
         var who = holder.Describe();
         using var sending = new CancellationTokenSource(_sendBound);
 
-        for (var offset = 0; offset < file.Length; offset += ApproverProtocol.MaximumAttachmentPartBytes)
+        for (var offset = 0; offset < file.Length; offset += ApproverWire.MaximumAttachmentPartBytes)
         {
-            var data = file[offset..Math.Min(file.Length, offset + ApproverProtocol.MaximumAttachmentPartBytes)];
+            var data = file[offset..Math.Min(file.Length, offset + ApproverWire.MaximumAttachmentPartBytes)];
             var part = new AttachmentPartRequest(file.Length, offset, data) { Vault = request.Vault, Session = request.Session };
 
             try

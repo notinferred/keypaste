@@ -1,6 +1,6 @@
 using Keypaste.Core.Editing;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>
 /// The item <c>keypaste share &lt;item&gt;</c> names, found the same way by the CLI on a vault it opened and by the app that

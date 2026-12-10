@@ -41,13 +41,13 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Cli/Commands/ShareOpenCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/UpdateCommand.cs"] = 1,
         ["src/Keypaste.Cli/Program.cs"] = 1,
-        ["src/Keypaste.Core/Account/AccountClient.cs"] = 1,
-        ["src/Keypaste.Core/Account/AccountSignIn.cs"] = 1,
+        ["src/Keypaste.Core/Online/AccountClient.cs"] = 1,
+        ["src/Keypaste.Core/Online/AccountSignIn.cs"] = 1,
         ["src/Keypaste.Core/CrashReports/CrashSender.cs"] = 1,
         ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareClient.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareOpening.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareService.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareClient.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareOpening.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareService.cs"] = 1,
         ["src/Keypaste.Core/Updates/UpdateClient.cs"] = 1,
     };
 
@@ -62,8 +62,8 @@ public sealed class BanExemptionsTests
         var noVault = File.ReadAllLines(Path.Combine(root, "src", "BannedSymbols.NoVault.txt"));
         var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
 
-        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountStore;", StringComparison.Ordinal));
-        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountSignIn;", StringComparison.Ordinal));
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Online.AccountStore;", StringComparison.Ordinal));
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Online.AccountSignIn;", StringComparison.Ordinal));
         foreach (var project in new[] { "Keypaste.Mcp", "Keypaste.Browser" })
         {
             Assert.Matches($@"'{project}'"">[^<]*\bNoVault\b", props);

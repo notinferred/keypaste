@@ -784,9 +784,9 @@ internal static class RunCommand
         // The app verifies and resolves from exactly the bytes read here; nothing in the file is read here first.
         if (set.Sealed is { } folder)
         {
-            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
             {
-                unaskable = $"{OneLine(folder.Found.Path)} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
+                unaskable = $"{OneLine(folder.Found.Path)} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
                 return false;
             }
 
@@ -839,8 +839,8 @@ internal static class RunCommand
 
         // Measured with a session of the length every owner issues, so a request the framer would
         // refuse is never sent and mistaken for an owner that did not answer.
-        if (lines.Count > ApproverProtocol.MaximumEnvListLength
-            || lines.Any(fileLine => fileLine.Length > ApproverProtocol.MaximumFileLineLength)
+        if (lines.Count > ApproverWire.MaximumEnvListLength
+            || lines.Any(fileLine => fileLine.Length > ApproverWire.MaximumFileLineLength)
             || ApproverProtocol.Encode(request with { Session = VaultOwner.NewSession() }).Length > MessageFramer.MaximumPayloadBytes)
         {
             unaskable = $"{OneLine(set.Label)} is too long for the prompt to show whole";

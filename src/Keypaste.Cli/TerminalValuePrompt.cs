@@ -2,6 +2,7 @@ using Keypaste.Cli.Commands;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;

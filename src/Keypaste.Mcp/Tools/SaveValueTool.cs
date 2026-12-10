@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

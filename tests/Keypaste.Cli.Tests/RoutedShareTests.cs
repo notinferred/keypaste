@@ -7,8 +7,8 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
 using Xunit;
@@ -680,7 +680,7 @@ public sealed class RoutedShareTests : IDisposable
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github"),
             Recorded = true,
         };
-        var owner = AnswerAsync(AttachReply.To("current-session") with { Edits = ApproverProtocol.EditWords }, readsEdit: true, done.Token, made);
+        var owner = AnswerAsync(AttachReply.To("current-session") with { Edits = ApproverWire.EditWords }, readsEdit: true, done.Token, made);
 
         var exit = Held("Work/github", "--no-passphrase");
         await owner;

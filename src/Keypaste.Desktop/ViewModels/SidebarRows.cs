@@ -40,7 +40,7 @@ internal enum ItemPlace
     /// <summary>Items of a kind no other place lists: identities, SSH keys and Wi-Fi networks.</summary>
     Other = 10,
 
-    /// <summary>Items added from a share link, which carry <see cref="Core.Sharing.ShareReceipt.SharedTag"/>.</summary>
+    /// <summary>Items added from a share link, which carry <see cref="Core.Online.ShareReceipt.SharedTag"/>.</summary>
     Shared = 11,
 
     /// <summary>The items one of the vault's folders holds itself.</summary>
@@ -216,7 +216,7 @@ internal sealed class VaultSection
             _counts[ItemPlace.Environments] = projects.Count;
             var tagged = vault.ReadTags();
             _counts[ItemPlace.Favorites] = tagged.Count(item => Favorites.AreFavorite(item.Tags));
-            _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal));
+            _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
             Folders = VaultFolders.Read(vault);
             var items = Core.SmartGroups.ItemsOf(vault);

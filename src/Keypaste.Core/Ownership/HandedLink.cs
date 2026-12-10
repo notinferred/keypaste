@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Keypaste.Core.Account;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Ownership;
 

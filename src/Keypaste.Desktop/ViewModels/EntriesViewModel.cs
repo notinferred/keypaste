@@ -718,7 +718,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             used = vault.ReadUses();
             tags = TagsByName(vault);
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
-            shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Sharing.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
+            shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(session.Unlocked, vault))
         {

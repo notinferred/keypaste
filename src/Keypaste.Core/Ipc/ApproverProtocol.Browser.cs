@@ -3,22 +3,14 @@ using System.Text.Json;
 using Keypaste.Core.Browser;
 using Keypaste.Infrastructure;
 
+using static Keypaste.Core.Ipc.ApproverWire;
+
 namespace Keypaste.Core.Ipc;
 
 // The requests a browser's attachment may make, and their replies. Typed as every other request is: the relay sends the owner
 // only what each extension message asks, never the extension's JSON.
 public static partial class ApproverProtocol
 {
-    internal const string BrowserPairKind = "browser-pair";
-    internal const string BrowserCheckKind = "browser-check";
-    internal const string BrowserListKind = "browser-list";
-    internal const string BrowserReleaseKind = "browser-release";
-    internal const string BrowserShowKind = "browser-show";
-    internal const string BrowserLockKind = "browser-lock";
-
-    /// <summary>The kind of the reply to a pairing, a pairing check, a lock and a show, which carry nothing of an item.</summary>
-    internal const string BrowserReplyKind = "browser";
-
     /// <summary>Encodes a browser's request to pair.</summary>
     /// <param name="request">The identification key, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

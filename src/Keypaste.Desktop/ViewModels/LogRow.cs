@@ -1,7 +1,8 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Online;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 

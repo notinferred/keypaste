@@ -10,18 +10,18 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Core.Updates;
@@ -2793,13 +2793,13 @@ internal static class ScreenDrawing
     {
         var now = clock.GetUtcNow();
         var server = new FakeShareServer { Now = now };
-        var store = new Core.Sharing.ShareStore(vault);
+        var store = new Core.Online.ShareStore(vault);
 
         void Add(string what, string field, string? to, TimeSpan ttl, TimeSpan age, int views, bool passphrase, int? viewsLeft)
         {
             var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
             var created = now - age;
-            store.Add(new Core.Sharing.ShareInfo(id, what, field, to, created, created + ttl, views, passphrase, "https://api.keypaste.com"), "demo-revoke-" + id);
+            store.Add(new Core.Online.ShareInfo(id, what, field, to, created, created + ttl, views, passphrase, "https://api.keypaste.com"), "demo-revoke-" + id);
 
             if (viewsLeft is { } left)
             {

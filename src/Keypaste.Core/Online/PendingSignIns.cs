@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Keypaste.Core.Home;
 
-namespace Keypaste.Core.Account;
+namespace Keypaste.Core.Online;
 
 /// <summary>
 /// The sign-ins this computer asked for and has not finished, in <c>account-pending.json</c> under keypaste's home, which the

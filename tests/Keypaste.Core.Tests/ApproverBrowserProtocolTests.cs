@@ -332,7 +332,7 @@ public sealed class ApproverBrowserProtocolTests
         var refusedWithPassword = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(generated)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var refusedWithCode = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(filled)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var unknownWrite = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(save)).Replace("\"write\":2", "\"write\":9", StringComparison.Ordinal));
-        var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverProtocol.LongestPageRule + 1) });
+        var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverWire.LongestPageRule + 1) });
         var shortLength = ApproverProtocol.Encode(generate with { MaxLength = 0 });
 
         Assert.False(ApproverProtocol.TryDecode(refusedWithPassword, out BrowserGenerateReply? _));

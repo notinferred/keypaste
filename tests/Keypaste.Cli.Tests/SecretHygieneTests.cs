@@ -386,7 +386,7 @@ public sealed class SecretHygieneTests
 
         Assert.Equal(ExitCode.Success, exit);
         var link = print ? harness.Out.Trim() : copied;
-        Assert.True(Core.Sharing.ShareLink.TryParse(link!, out _, out var key));
+        Assert.True(Core.Online.ShareLink.TryParse(link!, out _, out var key));
         Assert.Equal(print ? link + Environment.NewLine : string.Empty, harness.Out);
         Assert.DoesNotContain(key, harness.Err, StringComparison.Ordinal);
 

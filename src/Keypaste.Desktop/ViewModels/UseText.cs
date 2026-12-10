@@ -157,7 +157,7 @@ internal static class UseText
         : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpeningTellsThemAsValue, opensAs);
 
     /// <summary>A link's receipt for its sender: "Not opened yet", or each open as "Opened by bob@example.com · 29 Nov" or "Opened (not signed in) · 29 Nov".</summary>
-    internal static IReadOnlyList<string> ShareReceipt(IReadOnlyList<Core.Sharing.ShareOpenReceipt> opens)
+    internal static IReadOnlyList<string> ShareReceipt(IReadOnlyList<Core.Online.ShareOpenReceipt> opens)
     {
         ArgumentNullException.ThrowIfNull(opens);
 

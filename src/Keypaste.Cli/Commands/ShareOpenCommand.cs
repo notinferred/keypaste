@@ -3,12 +3,11 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -178,7 +177,7 @@ internal static class ShareOpenCommand
             }
 
             // Asked before the link is opened, so an app that can't take the item leaves no view spent for nothing.
-            if (!attachment.Takes(ApproverProtocol.ActionWord(EditAction.AddShared)))
+            if (!attachment.Takes(ApproverWire.ActionWord(EditAction.AddShared)))
             {
                 return Refuse(context, OwnerEdit.OlderAppForShares, ExitCode.UsageError);
             }

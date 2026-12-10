@@ -623,7 +623,7 @@ public sealed class ApproverProtocolTests
     {
         using var parsed = JsonDocument.Parse(ApproverProtocol.Encode(Request()));
 
-        Assert.Equal(ApproverProtocol.Version, parsed.RootElement.GetProperty("v").GetInt32());
+        Assert.Equal(ApproverWire.Version, parsed.RootElement.GetProperty("v").GetInt32());
     }
 
     /// <summary>A note nobody could send is answered with a refusal, not with an unsendable frame.</summary>
@@ -781,11 +781,11 @@ public sealed class ApproverProtocolTests
         static EnvReply Set(string value) => new(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty);
 
         var envelope = ApproverProtocol.Encode(Set(string.Empty)).Length;
-        var exact = new string('a', ApproverProtocol.MaximumEnvReplyPayloadBytes - envelope);
+        var exact = new string('a', ApproverWire.MaximumEnvReplyPayloadBytes - envelope);
 
         var fits = ApproverProtocol.Encode(Set(exact));
 
-        Assert.Equal(ApproverProtocol.MaximumEnvReplyPayloadBytes, fits.Length);
+        Assert.Equal(ApproverWire.MaximumEnvReplyPayloadBytes, fits.Length);
         Assert.True(ApproverProtocol.Fits(Set(exact)));
         Assert.True(ApproverProtocol.TryDecode(fits, out EnvReply? delivered));
         Assert.Equal(exact, Assert.Single(delivered.Set.Variables).Value, StringComparer.Ordinal);
@@ -925,7 +925,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AnAttachWithTooManyGlobs_IsRefused()
     {
-        var globs = Enumerable.Range(0, ApproverProtocol.MaximumExposureGlobs + 1).Select(i => $"g{i}/*").ToList();
+        var globs = Enumerable.Range(0, ApproverWire.MaximumExposureGlobs + 1).Select(i => $"g{i}/*").ToList();
 
         Assert.False(ApproverProtocol.TryDecode(
             ApproverProtocol.Encode(new AttachRequest("/v.kdbx") { Exposure = globs }), out AttachRequest? _));
@@ -1220,7 +1220,7 @@ public sealed class ApproverProtocolTests
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindRequest([], null, null, null, overlong)), out FindRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindRequest([], null, null, null, null) { Project = overlong }), out FindRequest? _));
         Assert.False(ApproverProtocol.TryDecode(
-            ApproverProtocol.Encode(new FindRequest([.. Enumerable.Repeat("env/**", ApproverProtocol.MaximumExposureGlobs + 1)], "stripe", null, null, null)),
+            ApproverProtocol.Encode(new FindRequest([.. Enumerable.Repeat("env/**", ApproverWire.MaximumExposureGlobs + 1)], "stripe", null, null, null)),
             out FindRequest? _));
     }
 

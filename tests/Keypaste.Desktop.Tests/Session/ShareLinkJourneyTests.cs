@@ -7,8 +7,8 @@ using Avalonia.Controls.Presenters;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
@@ -293,7 +293,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     [Fact]
     public Task Signed_out_the_sheet_says_the_sender_learns_only_that_it_was_opened() => HeadlessSession.On(async () =>
     {
-        new Core.Account.AccountStore(_fixture.Home).Forget();
+        new Core.Online.AccountStore(_fixture.Home).Forget();
         var (shell, window) = Open();
         using var _ = shell;
 

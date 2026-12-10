@@ -206,7 +206,7 @@ public sealed class RoutedAttachmentTests : IDisposable
     [Fact]
     public async Task An_allowed_attach_sends_the_file_in_parts_and_the_app_saves_it()
     {
-        var bytes = RandomNumberGenerator.GetBytes((3 * ApproverProtocol.MaximumAttachmentPartBytes) + 100);
+        var bytes = RandomNumberGenerator.GetBytes((3 * ApproverWire.MaximumAttachmentPartBytes) + 100);
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
