@@ -50,6 +50,8 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 - **Installing on Windows over a test build:** Installing a release over its own test build, such as 1.0.2 over 1.0.2-rc.1, by hand or from the app, added a second keypaste to Settings › Apps for the same folder. It now replaces the test build.
 
+- **The window's buttons on Windows:** Minimize, maximize and close sat in a box shorter than keypaste's title bar, clear of its top edge, so in a maximized window a click in the screen's top-right corner missed close. They now fill the title bar's height and meet the window's top and right edges, at every zoom.
+
 ## 1.0.1
 
 Released 2026-12-08. Fixes a security issue with HOTP seeds, adds one search across the app, and gives each job a single command, screen and name.
