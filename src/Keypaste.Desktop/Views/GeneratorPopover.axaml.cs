@@ -152,7 +152,7 @@ internal sealed partial class GeneratorPopover : UserControl
         {
             _previewWasShown = false;
 
-            if (shown.Value.HasValue)
+            if (shown.HasValue)
             {
                 _showsOnItsOwn = false;
             }
@@ -298,7 +298,7 @@ internal sealed partial class GeneratorPopover : UserControl
     // The slider shows the setting one way and writes it back only when moved, so its shorter range never clamps the number.
     private void TakeSlider(Slider slider, RangeBaseValueChangedEventArgs e, Func<GeneratorViewModel, int> read, Action<GeneratorViewModel, int> write)
     {
-        if (_shown?.Generator is not { } generator)
+        if (_shown is null || slider.DataContext is not GeneratorViewModel generator)
         {
             return;
         }
