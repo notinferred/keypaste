@@ -1004,13 +1004,13 @@
                             Classes="link"
                             HorizontalAlignment="Left"
                             IsVisible="{Binding HasOffer}"
-                            Content="{Binding Offer.Label}"
+                            Content="{Binding OfferLabel}"
                             Command="{Binding ActCommand}" />
                     <Button Name="ToastSecondOffer"
                             Classes="link"
                             HorizontalAlignment="Left"
                             IsVisible="{Binding HasSecondOffer}"
-                            Content="{Binding SecondOffer.Label}"
+                            Content="{Binding SecondOfferLabel}"
                             Command="{Binding ActSecondCommand}" />
                   </StackPanel>
                 </StackPanel>

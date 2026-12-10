@@ -599,7 +599,7 @@ public sealed class ShellViewModelTests : IDisposable
         }
 
         var shown = Assert.Single(shell.Toasts.Shown);
-        Assert.Equal("Link the keypaste command…", shown.Offer!.Label);
+        Assert.Equal("Link the keypaste command…", shown.OfferLabel);
 
         shown.ActCommand.Execute(null);
 

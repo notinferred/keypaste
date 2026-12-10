@@ -39,7 +39,7 @@ internal sealed class Toast : IDisposable
     internal ToastTone Tone { get; }
 
     /// <summary>What the toast offers to do, or null for a toast that only says something.</summary>
-    internal ToastAction? Offer { get; }
+    private ToastAction? Offer { get; }
 
     internal bool HasOffer => Offer is not null;
 
@@ -47,7 +47,7 @@ internal sealed class Toast : IDisposable
     internal string? OfferLabel => Offer?.Label;
 
     /// <summary>A second thing it offers beside the first, such as a move's Undo beside its Show, or null.</summary>
-    internal ToastAction? SecondOffer { get; }
+    private ToastAction? SecondOffer { get; }
 
     internal bool HasSecondOffer => SecondOffer is not null;
 

@@ -126,7 +126,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Null(entries.Notice);
         var toast = Assert.Single(shell.Toasts.Shown);
         Assert.Equal("Moved 2 items to Work / AWS.", toast.Message);
-        Assert.Equal(["Show", "Undo"], [toast.Offer!.Label, toast.SecondOffer!.Label]);
+        Assert.Equal(("Show", "Undo"), (toast.OfferLabel, toast.SecondOfferLabel));
         Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work/AWS", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work/AWS", "gmail")));
         Assert.Equal("3", Folder(shell, "Work / AWS").Count);
