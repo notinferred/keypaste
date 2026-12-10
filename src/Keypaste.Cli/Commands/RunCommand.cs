@@ -152,7 +152,7 @@ internal static class RunCommand
         var launch = session ? context.Environment.Get(LaunchPasses.EnvironmentVariable) : null;
 
         // Refused rather than sent without it, which would ask the person a second time.
-        if (launch is not null && !LaunchPasses.IsWellFormed(launch))
+        if (launch is not null && !EnvRequestRules.IsWellFormedPass(launch))
         {
             return Fail(context, $"{LaunchPasses.EnvironmentVariable} does not hold a run started in the keypaste app, so nothing was started");
         }

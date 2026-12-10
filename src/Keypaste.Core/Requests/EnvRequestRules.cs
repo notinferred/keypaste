@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 
 namespace Keypaste.Core.Requests;
 
@@ -12,6 +13,15 @@ public static class EnvRequestRules
 
     /// <summary>The longest directory shown, and so the longest accepted.</summary>
     public const int MaximumDirectoryLength = 1024;
+
+    /// <summary>How many characters a launch pass has: 32 random bytes in unpadded base64url.</summary>
+    public const int PassLength = 43;
+
+    /// <summary>Whether text has a launch pass's shape, which a request may carry for the run an app's Run confirmed.</summary>
+    /// <param name="pass">The text.</param>
+    /// <returns><see langword="true"/> for exactly <see cref="PassLength"/> base64url characters.</returns>
+    public static bool IsWellFormedPass([NotNullWhen(true)] string? pass) =>
+        pass is { Length: PassLength } && pass.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>Why a request cannot be asked about, or null when it can.</summary>
     /// <param name="project">The project named.</param>

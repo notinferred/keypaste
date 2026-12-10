@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels;

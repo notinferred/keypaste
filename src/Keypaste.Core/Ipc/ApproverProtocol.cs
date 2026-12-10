@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
@@ -893,7 +892,7 @@ public static partial class ApproverProtocol
     private static bool TryOptionalPass(JsonElement root, out string? pass)
     {
         pass = null;
-        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && LaunchPasses.IsWellFormed(pass));
+        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && EnvRequestRules.IsWellFormedPass(pass));
     }
 
     /// <summary>Decodes the answer to an env request.</summary>
