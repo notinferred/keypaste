@@ -18,6 +18,8 @@ namespace Keypaste.Desktop.ViewModels;
 /// </remarks>
 internal sealed partial class GeneratorViewModel : ObservableObject
 {
+    private const bool _symbolsByDefault = true;
+
     private string _separator = PasswordGenerator.DefaultSeparator.ToString();
     private bool _advancedOpen;
 
@@ -78,6 +80,12 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         IsAdvancedOpen = SetsAdvanced;
     }
 
+    /// <summary>Makes letters and digits alone, since a database's password fills into its DATABASE_URL unencoded.</summary>
+    internal void LeaveOutSymbolsForDatabase() => Symbols = false;
+
+    /// <summary>Draws symbols again, as a new generator does, once the item is no longer a database.</summary>
+    internal void TakeBackSymbols() => Symbols = _symbolsByDefault;
+
     /// <summary>Whether to draw words from the list rather than characters from an alphabet.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UseCharacters), nameof(Error))]
@@ -109,7 +117,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Error))]
-    internal partial bool Symbols { get; set; } = true;
+    internal partial bool Symbols { get; set; } = _symbolsByDefault;
 
     /// <summary>The punctuation symbols are drawn from, as the box holds it.</summary>
     [ObservableProperty]

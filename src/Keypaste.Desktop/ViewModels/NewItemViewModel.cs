@@ -589,10 +589,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
         }
 
-        // A database's password fills into its DATABASE_URL unencoded, so it is made of letters and digits alone.
         if (template == ItemTemplate.Database)
         {
-            Generator.Symbols = false;
+            Generator.LeaveOutSymbolsForDatabase();
         }
 
         if (_hasPassword && _generatePassword)
