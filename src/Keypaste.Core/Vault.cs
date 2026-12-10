@@ -838,7 +838,7 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         CheckClaim(claim, path);
-        return OpenWith(claim, SeenSaveCount.Read(claim.Home, claim.Vault), path, masterPassword, keyfilePath, hardwareKey, clock);
+        return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
     /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
@@ -903,7 +903,7 @@ public sealed class Vault : IDisposable
             throw new ArgumentException("The hardware key is not in the slot the key's parts name.", nameof(hardwareKey));
         }
 
-        var seen = SeenSaveCount.Read(claim.Home, claim.Vault);
+        var seen = claim.ReadSeenSaveCount();
         var stamp = SourceSnapshot.Digest(path);
         var interop = KeePassInterop.Open(path, parts, hardwareKey);
         return Opened(interop, path, stamp ?? SourceSnapshot.Digest(path), claim, seen, TimeProvider.System);
@@ -4473,7 +4473,7 @@ public sealed class Vault : IDisposable
                 () => _changes,
                 () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
                 cancellationToken);
-            SeenSaveCount.Remember(_claim!.Home, _claim.Vault, _interop.SaveCount);
+            _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();
 
             lock (_state)

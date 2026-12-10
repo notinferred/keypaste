@@ -48,6 +48,14 @@ public sealed class VaultClaim : IDisposable
     /// <returns><see langword="true"/> when both canonicalise to one file.</returns>
     public bool Names(string vaultPath) => Vault.Names(vaultPath);
 
+    /// <summary>The save count this home remembers of the claimed vault.</summary>
+    /// <returns>Its remembered count, which may be none.</returns>
+    internal SeenSaveCount ReadSeenSaveCount() => SeenSaveCount.Read(Home, Vault);
+
+    /// <summary>Remembers the save count of a copy of the claimed vault this home just saved or restored.</summary>
+    /// <param name="count">Its count, or null for a copy carrying none, which changes nothing.</param>
+    internal void RememberSaveCount(long? count) => SeenSaveCount.Remember(Home, Vault, count);
+
     /// <summary>This process, as another one is told about it.</summary>
     public VaultOwner Owner { get; }
 

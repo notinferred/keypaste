@@ -143,7 +143,7 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
                 return new JsonObject { ["refusal"] = refusal };
             case "browser-unlock-state" when Text("token") is { } token:
-                return new JsonObject { ["state"] = unlocks.StateOf(token).ToString(), ["locked"] = unlocks.EveryVaultLocked() };
+                return new JsonObject { ["state"] = unlocks.StateOf(token).ToString(), ["locked"] = unlocks.EveryVaultLocked };
             default:
                 return new JsonObject { ["refusal"] = "keypaste did not understand the request" };
         }

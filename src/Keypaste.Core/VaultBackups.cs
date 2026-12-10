@@ -469,7 +469,7 @@ public static class VaultBackups
         claim.CheckHolds(validated.VaultPath, nameof(claim));
 
         var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System));
-        SeenSaveCount.Remember(claim.Home, claim.Vault, validated.SaveCount);
+        claim.RememberSaveCount(validated.SaveCount);
         return restored;
     }
 

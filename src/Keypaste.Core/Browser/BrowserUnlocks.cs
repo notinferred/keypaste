@@ -76,6 +76,7 @@ public sealed class BrowserUnlocks
 
     private readonly BrowserPairings _pairings;
     private readonly TimeProvider _clock;
+    private readonly Func<bool> _everyVaultLocked;
     private readonly Lock _gate = new();
     private int _refusals;
     private DateTimeOffset _refusedAt;
@@ -87,7 +88,7 @@ public sealed class BrowserUnlocks
     /// <param name="everyVaultLocked">Whether every vault open in the app is locked now; null for always.</param>
     public BrowserUnlocks(BrowserPairings pairings, WaitingToUnlock waiting, TimeProvider clock, Func<bool>? everyVaultLocked = null)
     {
-        EveryVaultLocked = everyVaultLocked ?? (() => true);
+        _everyVaultLocked = everyVaultLocked ?? (() => true);
         _pairings = pairings ?? throw new ArgumentNullException(nameof(pairings));
         Waiting = waiting ?? throw new ArgumentNullException(nameof(waiting));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -98,7 +99,7 @@ public sealed class BrowserUnlocks
     public WaitingToUnlock Waiting { get; }
 
     /// <summary>Whether every vault open in the app is locked now.</summary>
-    public Func<bool> EveryVaultLocked { get; }
+    public bool EveryVaultLocked => _everyVaultLocked();
 
     /// <summary>Raised, on whichever thread let it go, once a held request is refused, closed, left to expire or ended by a lock, and so will not be finished.</summary>
     public event EventHandler<BrowserUnlockHeld>? Ended;
@@ -128,7 +129,7 @@ public sealed class BrowserUnlocks
         }
 
         // With a vault unlocked the relay can attach to it, so nothing waits on an unlock that would never come.
-        if (!EveryVaultLocked())
+        if (!EveryVaultLocked)
         {
             refusal = "a vault is unlocked in keypaste, so nothing is held for an unlock; ask again";
             return null;
