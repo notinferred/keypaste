@@ -834,9 +834,20 @@ public sealed class Vault : IDisposable
     internal static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, TimeProvider clock) =>
         Open(claim, path, masterPassword, keyfilePath: null, hardwareKey: null, clock);
 
-    private static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey, TimeProvider clock)
+    /// <summary><see cref="Open(VaultClaim, string, ReadOnlySpan{char}, string?, HardwareKey?)"/>, reading the time from <paramref name="clock"/> (<see cref="Clock"/>) from the open on.</summary>
+    /// <param name="claim">This process's claim on <paramref name="path"/>, which every save of the vault needs.</param>
+    /// <param name="path">The vault file.</param>
+    /// <param name="masterPassword">The master password, as the overload without a clock takes it.</param>
+    /// <param name="keyfilePath">The keyfile, or <see langword="null"/> for a vault that has none.</param>
+    /// <param name="hardwareKey">The hardware key's slot, or <see langword="null"/> for a vault that needs none.</param>
+    /// <param name="clock">What every time the vault stamps is read from.</param>
+    /// <exception cref="ArgumentException"><paramref name="claim"/> names another vault or was released.</exception>
+    /// <exception cref="InvalidMasterPasswordException">The factors do not open the vault, which is also what a wrong hardware key or slot gives.</exception>
+    /// <exception cref="HardwareKeyException">The hardware key did not answer, so nothing was opened.</exception>
+    public static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey, TimeProvider clock)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(clock);
         CheckClaim(claim, path);
         return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }

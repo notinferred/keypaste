@@ -19,15 +19,23 @@ internal sealed class TempVault : IDisposable
     internal const string ExamplePassword = "entry-secret-7Kq2Vx9mZ4";
 
     private readonly string _directory;
+    private readonly TimeProvider _clock;
 
     internal TempVault()
+        : this(TimeProvider.System)
     {
+    }
+
+    /// <summary>A vault whose item, and each save the fixture itself makes, reads the time from <paramref name="clock"/>.</summary>
+    internal TempVault(TimeProvider clock)
+    {
+        _clock = clock;
         _directory = Path.Combine(Path.GetTempPath(), "keypaste-app-tests", Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(_directory);
 
         Path_ = Path.Combine(_directory, "test.kdbx");
 
-        using var vault = ClaimedVault.Create(Path_, Password);
+        using var vault = ClaimedVault.Create(Path_, Password, clock);
         vault.AddEntry(new VaultEntry { Title = "example", Password = ExamplePassword });
         vault.Save();
     }
@@ -71,7 +79,7 @@ internal sealed class TempVault : IDisposable
     /// <param name="agents">The agents' names; none gives <see cref="Agent"/>.</param>
     internal void Sees(params string[] agents)
     {
-        using var vault = ClaimedVault.Open(Path_, Password);
+        using var vault = ClaimedVault.Open(Path_, Password, _clock);
         Sees(vault, agents.Length == 0 ? [Agent] : agents);
     }
 
