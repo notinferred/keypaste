@@ -9,6 +9,39 @@ namespace Keypaste.Core;
 /// </param>
 internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IReadOnlyList<KeyValuePair<string, string>> Fields)
 {
+    private VaultEntry Entry { get; } = Entry;
+
+    private IReadOnlyList<string> Tags { get; } = Tags;
+
+    private IReadOnlyList<KeyValuePair<string, string>> Fields { get; } = Fields;
+
+    /// <summary>The item's UUID as hex, or null when it could not be read.</summary>
+    public string? Uuid => Entry.Uuid;
+
+    /// <summary>Its own tags, each as a project tag reads it.</summary>
+    public IEnumerable<ProjectTag> ProjectTags => Tags.Select(ProjectTag.Read);
+
+    /// <summary>Each environment its own tags put it in.</summary>
+    public IEnumerable<ProjectMembership> Memberships =>
+        ProjectTags.Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new ProjectMembership(tag.Project!, tag.Environment!));
+
+    /// <summary>The projects its own tags put it in, each once.</summary>
+    public IEnumerable<string> Projects => Memberships.Select(membership => membership.Project).Distinct(StringComparer.Ordinal);
+
+    /// <summary>Whether releasing one of its values must be asked about live, by any of its own tags.</summary>
+    public bool RequiresLiveApproval => EnvProfileNames.RequiresLiveApproval(Tags);
+
+    /// <summary>The value of one of its standard fields: <c>username</c>, <c>url</c>, <c>notes</c>, or its password for any other name.</summary>
+    /// <param name="field">The standard field's name.</param>
+    /// <returns>The field's value.</returns>
+    public string StandardValue(string field) => field switch
+    {
+        "username" => Entry.Username,
+        "url" => Entry.Url,
+        "notes" => Entry.Notes,
+        _ => Entry.Password,
+    };
+
     /// <summary>The entry's name.</summary>
     public EntryName Name => EntryName.Of(Entry);
 

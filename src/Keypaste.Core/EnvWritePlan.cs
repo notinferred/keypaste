@@ -108,6 +108,9 @@ public sealed class EnvWritePlan
     /// <summary>How many keys already hold the value.</summary>
     public int Unchanged => Keys.Count(key => key.Change == EnvWriteChange.Unchanged);
 
+    /// <summary>Whether it adds one new name that no other environment holds, and changes nothing else.</summary>
+    public bool AddsOneNameAlone => Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }];
+
     /// <summary>Whether applying would write anything.</summary>
     public bool WritesAnything => Refusal is null && Keys.Any(key => key.Change != EnvWriteChange.Unchanged);
 

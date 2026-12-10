@@ -347,7 +347,7 @@ public sealed class EnvReferenceResolutionTests : IDisposable
     {
         var id = StripeId();
         var staging = ProjectVariables.Home("acme-api", "staging");
-        var tags = _vault.ReadEnvSnapshot().Entries.Single(entry => entry.Name == staging).Tags;
+        var tags = _vault.Tags(staging)!;
         _vault.EditItem(staging, new ItemEdit { RemovedTags = tags, AddedTags = ["env:billing:staging"] });
         _vault.Save();
 

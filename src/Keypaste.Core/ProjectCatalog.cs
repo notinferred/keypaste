@@ -172,7 +172,7 @@ public sealed class ProjectCatalog
                 continue;
             }
 
-            foreach (var tag in entry.Tags.Select(ProjectTag.Read))
+            foreach (var tag in entry.ProjectTags)
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {

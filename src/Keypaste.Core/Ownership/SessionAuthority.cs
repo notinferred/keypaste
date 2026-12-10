@@ -1653,7 +1653,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var (outcome, method, reason) =
-            !RunRequestRules.Answers(asked, [.. reply.Set.Variables.Select(variable => variable.Key)])
+            !RunRequestRules.Answers(asked, reply.Set.Keys)
                 ? (EnvOutcome.Unreadable, AuditMethod.Failed, "the resolved variables are not the ones the request named")
                 : !ApproverProtocol.Fits(reply with { Recorded = true })
                     ? (EnvOutcome.TooLarge, AuditMethod.Undeliverable, ApproverProtocol.UndeliverableReason(reply.Method))

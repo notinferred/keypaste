@@ -174,11 +174,22 @@ public sealed class EnvResolved
     /// </summary>
     public IReadOnlyList<EnvVariable> Fills { get; }
 
+    /// <summary>Each variable's name, in <see cref="Variables"/> order.</summary>
+    public IReadOnlyList<string> Keys => [.. Variables.Select(variable => variable.Key)];
+
+    /// <summary>Every text what a run prints is scrubbed of: each value of <see cref="Variables"/>, then each of <see cref="Fills"/>.</summary>
+    public IReadOnlyList<EnvVariable> ScrubbedFromOutput => [.. Variables, .. Fills];
+
     /// <summary>Each reference of a file that resolved by its ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; empty for any other set.</summary>
     public IReadOnlyList<EnvReferenceWarning> Warnings { get; private init; } = [];
 
     /// <summary>Each variable the set names that its stage does not hold; empty for a released set, and for one refused for any other reason alone.</summary>
     public IReadOnlyList<EnvMissing> Missing { get; private init; } = [];
+
+    /// <summary>Whether the variable named <paramref name="key"/> is one of <see cref="Missing"/>.</summary>
+    /// <param name="key">The variable's name.</param>
+    /// <returns><see langword="true"/> when the set's stage does not hold it.</returns>
+    public bool IsMissing(string key) => Missing.Any(gap => string.Equals(gap.Key, key, StringComparison.Ordinal));
 
     /// <summary>Whether nothing but missing variables refused the set, so typing them is all it lacks.</summary>
     public bool LacksOnlyMissing =>
@@ -263,7 +274,7 @@ public sealed class EnvResolved
     }
 
     /// <summary>The names a person is asked about.</summary>
-    public EnvPreview Preview => new(Project, [.. Variables.Select(variable => variable.Key)])
+    public EnvPreview Preview => new(Project, Keys)
     {
         Profile = Profile,
         Sources = Sources,
@@ -509,7 +520,7 @@ public static class EnvResolution
             [.. members.Select(member => new EnvVariable(member.Key, member.Value))],
             profile,
             [.. members.Select(member => member.Source)],
-            EnvProfileNames.IsProtected(profile) || members.Any(member => RequiresLiveApproval(member.Entry)),
+            EnvProfileNames.IsProtected(profile) || members.Any(member => member.Entry.RequiresLiveApproval),
             [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]).WithSettling([], settled);
     }
 
@@ -626,7 +637,7 @@ public static class EnvResolution
 
                 if (Projects.ProjectRecords.Picked(records, project, stage, same.Key) is { } pick)
                 {
-                    chosen = holders.FirstOrDefault(holder => string.Equals(holder.Entry.Entry.Uuid, pick.Item, StringComparison.OrdinalIgnoreCase)
+                    chosen = holders.FirstOrDefault(holder => string.Equals(holder.Entry.Uuid, pick.Item, StringComparison.OrdinalIgnoreCase)
                         && string.Equals(holder.Field, pick.Field, StringComparison.Ordinal));
                     picked = chosen is not null;
                 }
@@ -644,7 +655,7 @@ public static class EnvResolution
 
         return dropped.Count == 0 ? members : [.. members.Where(member => !dropped.Contains(member))];
 
-        static EnvHolder Holder(EnvMember member) => new(member.Source, member.Entry.Entry.Uuid ?? string.Empty);
+        static EnvHolder Holder(EnvMember member) => new(member.Source, member.Entry.Uuid ?? string.Empty);
     }
 
     /// <summary>Whether a vault holds a project: an entry tagged into any of its environments.</summary>
@@ -695,9 +706,6 @@ public static class EnvResolution
             }
         }
     }
-
-    /// <summary>Whether releasing a member's value must be asked about live, by any of its entry's own tags.</summary>
-    internal static bool RequiresLiveApproval(EnvEntry entry) => EnvProfileNames.RequiresLiveApproval(entry.Tags);
 
     /// <summary>A member's value with its own entry's placeholders filled in, or why it cannot leave.</summary>
     private static PlaceholderFill Fill(EnvMember member) => KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders);
