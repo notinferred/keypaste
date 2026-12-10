@@ -135,7 +135,7 @@
                            Target="keypaste-app.exe"
                            EndSessionMessage="yes"
                            RebootPrompt="no"
-                           Timeout="15000"
+                           Timeout="15"
                            Condition="(Installed OR WIX_UPGRADE_DETECTED) AND NOT UPGRADINGPRODUCTCODE" />
     <!-- keypaste's entries in AI tools sit in each tool's own configuration, which only keypaste uninstall knows, so the installed command removes them, with browser fill and Open at login, before its files go. CloseKeypaste has closed the app by then; were it still running, the command would refuse and change nothing, since the app would set browsers up again. A refusal or failure, as with the actions below, never stops the uninstall. -->
     <CustomAction Id="RemoveRegistrations"
