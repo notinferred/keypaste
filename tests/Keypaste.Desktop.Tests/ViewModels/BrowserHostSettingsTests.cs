@@ -264,18 +264,18 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
     });
 
     [Fact]
-    public void A_switch_pressed_while_another_keypaste_changes_the_browsers_says_try_again_at_once()
+    public async Task A_switch_pressed_while_another_keypaste_changes_the_browsers_says_try_again_at_once()
     {
-        var screen = Screen();
+        // A clock that never moves: a switch that waited on the other keypaste would still be waiting when the test gives up on it.
+        var screen = new BrowserHostsViewModel(_browsers.Hosts(clock: new ManualClock()), string.Empty);
         Directory.CreateDirectory(Path.GetDirectoryName(_browsers.Choices)!);
-        var pressed = TimeProvider.System.GetTimestamp();
 
         using (new FileStream(_browsers.Choices + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         {
-            screen.ChangeCommand.Press(Row(screen, HostBrowser.Chromium));
+            var pressing = Task.Run(() => screen.ChangeCommand.Press(Row(screen, HostBrowser.Chromium)), TestContext.Current.CancellationToken);
+            await pressing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
 
-        Assert.True(TimeProvider.System.GetElapsedTime(pressed) < TimeSpan.FromSeconds(1), "the switch waited on the other keypaste");
         Assert.Equal("Chromium was not turned on: another keypaste is changing the browsers' settings. Try again.", screen.Message);
         Assert.False(File.Exists(_browsers.Places.ManifestFile(HostBrowser.Chromium)));
     }
