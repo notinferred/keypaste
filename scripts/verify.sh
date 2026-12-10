@@ -44,7 +44,9 @@ prepush        What a development machine runs before each push: only what the c
                or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
                verify-release-matrix.sh when release-targets.json changed; dotnet format of
-               the changed C# files; a build of each solution plan says the change affects; and the test classes the
+               the changed C# files; a build of each solution plan says the change affects; third-party-notices.sh check
+               for the CLI and the app when Directory.Packages.props, a lock file, a project or global.json changed and
+               both solutions built; and the test classes the
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
                workflow, script, solution or project changed, ScriptRulesTests when a document did, and TestLabelRulesTests
                when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
@@ -747,7 +749,7 @@ planned_area() { grep -qx "$1=true" <<<"$prepush_areas"; }
 # Only what the change since the merge-base with origin/main, or with the release branch it came from, touches, the
 # working tree included; ci runs the rest.
 profile_prepush() {
-  local base from paths path class target name script selftest words
+  local base from paths path class target name script selftest words product notices=false
   local changed=() shells=() workflows=() classes=() own_selftests=() format_files=() format_targets=() included=()
   stop_build_servers_on_exit
   base="$(bash scripts/plan.sh --branch-base)" || return 1
@@ -782,6 +784,8 @@ profile_prepush() {
     # A document may hold a script's last mention.
     case "$path" in *.md) classes+=(Keypaste.Core.Tests.ScriptRulesTests) ;; esac
     case "$path" in tests/*.cs) classes+=(Keypaste.Core.Tests.TestLabelRulesTests) ;; esac
+    # What restore resolves, and so what THIRD_PARTY_NOTICES.md must list, which only packaging checks otherwise.
+    case "$path" in Directory.Packages.props|*packages.lock.json|*.csproj|global.json) notices=true ;; esac
     script="$path"
     if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi
     # A release record changes only the definition, which verify-release-matrix.sh holds to the pages and workflows.
@@ -850,6 +854,11 @@ profile_prepush() {
     prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
   else
     prepush_skip 'desktop build: the change plans no desktop'
+  fi
+  if [ "$notices" = true ] && planned_area backend && planned_area desktop; then
+    for product in cli desktop; do timed "notices $product" run bash scripts/third-party-notices.sh check "$product" THIRD_PARTY_NOTICES.md; done
+  elif [ "$notices" = true ]; then
+    prepush_skip 'notices: the change does not build both solutions; packaging checks them'
   fi
   if planned_area extension; then prepush_skip 'extension: ci builds and tests it with Node and real browsers'; fi
   if planned_area packaging; then prepush_skip 'packaging: ci packages every target'; fi
