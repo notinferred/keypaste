@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:app="using:Keypaste.Desktop">
+                    xmlns:platform="using:Keypaste.Desktop.Platform">
 
   <!--
     Fluent's own resource keys, re-pointed at the tokens so every stock control is on-brand before
@@ -305,7 +305,7 @@
       <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#E5E5EA" />
     </ResourceDictionary>
 
-    <ResourceDictionary x:Key="{x:Static app:HighContrast.Dark}">
+    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Dark}">
       <SolidColorBrush x:Key="ButtonBorderBrush" Color="#A1A1A6" />
       <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#A1A1A6" />
       <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#A1A1A6" />
@@ -367,7 +367,7 @@
       <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#C7C7CC" />
     </ResourceDictionary>
 
-    <ResourceDictionary x:Key="{x:Static app:HighContrast.Light}">
+    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Light}">
       <SolidColorBrush x:Key="ButtonBorderBrush" Color="#545458" />
       <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#545458" />
       <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#545458" />

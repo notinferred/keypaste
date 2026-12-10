@@ -2,9 +2,11 @@ using System.Net.Sockets;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
@@ -123,7 +125,7 @@ public sealed class SecondStartTests
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
             using var stderr = new StringWriter();
-            Assert.Equal(0, Program.Run([Core.Ownership.InstalledApp.StartFlag, Path.Combine(home.Path, "vault.kdbx")], home.Path, null, NoSecondApp, stderr, _wait));
+            Assert.Equal(0, Program.Run([InstalledApp.StartFlag, Path.Combine(home.Path, "vault.kdbx")], home.Path, null, NoSecondApp, stderr, _wait));
 
             WindowInput.Drain();
             Assert.False(app.Main!.IsVisible, "a second start by a request showed the running app's window");

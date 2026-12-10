@@ -1,6 +1,7 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 
 namespace Keypaste.Desktop.Session;
@@ -28,7 +29,7 @@ internal sealed record BrowserHostSetup(BrowserHosts? Hosts, string Unavailable)
     /// <returns>The hosts, or why they could not be read.</returns>
     internal static (BrowserHosts? Hosts, string? Unreadable) ForRemoval()
     {
-        var program = Environment.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, McpServerLocator.ExecutableName);
+        var program = Environment.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, CliProgram.ExecutableName);
         var choices = KeypasteHome.BrowserHostsPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
 
         try

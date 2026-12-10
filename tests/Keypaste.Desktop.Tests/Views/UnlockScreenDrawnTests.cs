@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -324,7 +325,7 @@ public sealed class UnlockScreenDrawnTests
         var other = Path.Combine(fixture.Home, "other.kdbx");
         File.Copy(fixture.Path_, other);
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(fixture.Home),
+            KeypasteHome.RecentPath(fixture.Home),
             [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start), new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1))]);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });

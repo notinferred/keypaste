@@ -145,9 +145,7 @@ public sealed partial class SessionSaver
             return targets;
         }
 
-        var members = ProjectCatalog.Read(vault).Projects
-            .FirstOrDefault(listing => string.Equals(listing.Name, request.Project, StringComparison.Ordinal))?.Environments
-            .FirstOrDefault(environment => string.Equals(environment.Name, request.Environment, StringComparison.Ordinal))?.Members ?? [];
+        var members = ProjectCatalog.Read(vault).Find(request.Project, request.Environment)?.Members ?? [];
 
         foreach (var member in members)
         {

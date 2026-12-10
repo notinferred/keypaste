@@ -9,6 +9,9 @@ namespace Keypaste.Desktop.Views;
 /// <summary>"Read the terms · Source code": opens the terms in its <see cref="TermsOfUse"/> data context in a small window over this one, having the keyboard back when it closes, or the app's source in the browser.</summary>
 internal sealed partial class TermsLink : UserControl
 {
+    /// <summary>keypaste's source code, which this link and the app's Help menu open.</summary>
+    internal const string SourceAddress = "https://github.com/notinferred/keypaste";
+
     private TermsWindow? _open;
 
     public TermsLink()
@@ -23,7 +26,7 @@ internal sealed partial class TermsLink : UserControl
     {
         if (TopLevel.GetTopLevel(this) is { } top)
         {
-            _ = new PlatformWebLauncher(top).OpenAsync(new Uri(AppCommands.SourceAddress));
+            _ = new PlatformWebLauncher(top).OpenAsync(new Uri(SourceAddress));
         }
     }
 

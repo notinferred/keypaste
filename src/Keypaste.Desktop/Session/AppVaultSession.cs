@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Desktop.Session;
@@ -386,7 +386,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>Whether the line was written.</returns>
     internal bool RecordKindChange(EntryName name, ItemKind to, IReadOnlyList<Core.Agents.CategoryMove> moves, bool confirmed)
     {
-        using var log = Core.Audit.AuditLog.TryOpen(Core.Audit.KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+        using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
 
         return log is not null && log.TryAppend(
             Core.Audit.RequestRecords.KindChange(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), name, to, moves, confirmed, Lifetime?.Id, Identity?.Key),
@@ -401,7 +401,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         ArgumentNullException.ThrowIfNull(clash);
 
-        using var log = Core.Audit.AuditLog.TryOpen(Core.Audit.KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+        using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
 
         return log is not null && log.TryAppend(
             Core.Audit.RequestRecords.Pick(Core.Audit.AuditClient.Of(SessionHost.Surface, CoreInfo.Version, null), clash, holder, "Projects", Lifetime?.Id, Identity?.Key),
@@ -1080,9 +1080,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_gate)
         {
-            var held = _claim is { } own && own.Vault.Names(path) ? own
-                : _restoring is { } restored && restored.Vault.Names(path) ? restored
-                : abandoned is { } kept && kept.Vault.Names(path) ? kept
+            var held = _claim is { } own && own.Names(path) ? own
+                : _restoring is { } restored && restored.Names(path) ? restored
+                : abandoned is { } kept && kept.Names(path) ? kept
                 : null;
 
             if (abandoned is not null && !ReferenceEquals(held, abandoned))

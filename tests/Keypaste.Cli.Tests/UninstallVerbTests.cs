@@ -1,13 +1,13 @@
 using System.Text;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Updates;
 using Microsoft.Win32;
 using Xunit;
 
@@ -34,7 +34,7 @@ public sealed class UninstallVerbTests : IDisposable
         _harness.Environment["PATH"] = Path.Combine(_harness.Directory, "bin");
         _harness.Environment["XDG_CONFIG_HOME"] = Path.Combine(_harness.Directory, "config");
         _harness.Environment["LOCALAPPDATA"] = Path.Combine(_harness.Directory, "local");
-        _harness.ProcessPath = Path.Combine(_harness.Directory, "app", McpServerLocator.ExecutableName);
+        _harness.ProcessPath = Path.Combine(_harness.Directory, "app", CliProgram.ExecutableName);
         Directory.CreateDirectory(Path.GetDirectoryName(_harness.ProcessPath)!);
         File.WriteAllText(_harness.ProcessPath, string.Empty);
 

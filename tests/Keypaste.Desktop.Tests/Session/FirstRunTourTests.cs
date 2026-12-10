@@ -1,9 +1,10 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;

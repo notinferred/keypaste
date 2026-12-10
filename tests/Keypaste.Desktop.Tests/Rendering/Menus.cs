@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 

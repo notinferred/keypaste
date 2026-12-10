@@ -1,4 +1,5 @@
-namespace Keypaste.Core.Audit;
+
+namespace Keypaste.Core.Home;
 
 /// <summary>Where keypaste keeps the state that belongs to a machine rather than to a vault.</summary>
 /// <remarks>Deliberately not beside the vault.</remarks>
@@ -28,7 +29,7 @@ public static class KeypasteHome
     /// <summary>Release 1.0.0's folder links, which the app moves into each folder's sealed <c>.env.keypaste</c> at each vault's unlock.</summary>
     public const string ProjectsFileName = "projects.json";
 
-    /// <summary>The mark a finished uninstall leaves, so no request starts keypaste until the person opens it (<see cref="Removal.UninstalledMark"/>).</summary>
+    /// <summary>The mark a finished uninstall leaves, so no request starts keypaste until the person opens it (<c>Install.UninstalledMark</c>).</summary>
     public const string UninstalledFileName = "uninstalled";
 
     /// <summary>Resolves keypaste's home directory. The directory is not created.</summary>
@@ -111,7 +112,7 @@ public static class KeypasteHome
 
     /// <summary>Resolves a vault's agent rules: what every agent's request to that vault is decided by, and each known agent's run switch. The file is not created.</summary>
     /// <remarks>Not <c>app.toml</c>, which holds the desktop's preferences.</remarks>
-    public static string AgentsPath(string? fromEnvironment, Ownership.VaultIdentity vault)
+    public static string AgentsPath(string? fromEnvironment, VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
@@ -131,7 +132,7 @@ public static class KeypasteHome
 
     /// <summary>Resolves where this home remembers a vault's save count. The file is not created.</summary>
     /// <remarks>It holds one number and is named by the vault's identity, never its path.</remarks>
-    public static string SaveCountPath(string? fromEnvironment, Ownership.VaultIdentity vault)
+    public static string SaveCountPath(string? fromEnvironment, VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
@@ -142,7 +143,7 @@ public static class KeypasteHome
     public const string FoldersDirectoryName = "folders";
 
     /// <summary>Resolves which folders this home allowed to use which of a vault's projects, with each folder's last verified file. The file is not created.</summary>
-    public static string FoldersPath(string? fromEnvironment, Ownership.VaultIdentity vault)
+    public static string FoldersPath(string? fromEnvironment, VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 

@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels;
 using Xunit;

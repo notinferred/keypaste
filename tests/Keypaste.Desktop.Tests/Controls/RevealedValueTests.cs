@@ -3,7 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;

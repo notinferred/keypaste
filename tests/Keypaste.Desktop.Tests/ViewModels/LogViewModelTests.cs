@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -377,7 +378,7 @@ public sealed class LogViewModelTests : IDisposable
     public void The_sealing_vault_is_named_by_its_file_among_the_paths_known_here()
     {
         var work = Path.Combine(_home.Home, "work.kdbx");
-        var sealedBy = Core.Ownership.VaultIdentity.Of(_home.Home, work).Key;
+        var sealedBy = VaultIdentity.Of(_home.Home, work).Key;
 
         Assert.Equal("work.kdbx", LogViewModel.SealerName(_home.Home, [Path.Combine(_home.Home, "personal.kdbx"), work], sealedBy));
         Assert.Equal(string.Empty, LogViewModel.SealerName(_home.Home, [Path.Combine(_home.Home, "personal.kdbx")], sealedBy));

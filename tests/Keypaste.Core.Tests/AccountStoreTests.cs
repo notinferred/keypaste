@@ -1,5 +1,5 @@
 using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

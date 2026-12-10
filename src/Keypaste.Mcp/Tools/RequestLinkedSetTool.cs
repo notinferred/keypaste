@@ -149,7 +149,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
         }
 
         // After the exchange as well as before: a person can say yes between the client giving up and the reply arriving.
-        if (cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = reply is not null };
         }

@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>
 /// Turns a native minimize into a lock, when the person asked for that.
@@ -15,7 +15,7 @@ namespace Keypaste.Desktop;
 /// </para>
 /// <para>
 /// <b>The setting is read at the minimize, never captured here.</b> The one
-/// <see cref="DesktopPreferences"/> this process holds is the same object the Settings screen
+/// <c>DesktopPreferences</c> this process holds is the same object the Settings screen
 /// writes through, so ticking the box arms this on the next minimize rather than the next launch,
 /// and no change notification has to exist for that to be true.
 /// </para>

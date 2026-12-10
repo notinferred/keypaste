@@ -738,9 +738,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The entries tagged into one of this project's environments.</summary>
     private IReadOnlyList<EntryName> MembersOf(string environment) =>
-        _catalog?.Projects
-            .FirstOrDefault(project => string.Equals(project.Name, Name, StringComparison.Ordinal))?.Environments
-            .FirstOrDefault(listed => string.Equals(listed.Name, environment, StringComparison.Ordinal))?.Members ?? [];
+        _catalog?.Find(Name, environment)?.Members ?? [];
 
     private void ListEnvironments(Vault vault)
     {

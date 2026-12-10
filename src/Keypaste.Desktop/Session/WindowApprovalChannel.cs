@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 
@@ -393,7 +394,7 @@ internal sealed class WindowApprovalChannel(
                 // A prompt that cannot be shown is a failure to ask, and a failure to ask is a no.
                 request.Fail();
                 TakeDown();
-                unexpected?.Invoke(ex, CrashReporting.PromptSite);
+                unexpected?.Invoke(ex, CrashSites.PromptSite);
             }
         });
 

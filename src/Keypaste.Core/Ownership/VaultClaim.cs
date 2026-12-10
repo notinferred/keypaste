@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Ownership;
 
@@ -41,6 +42,11 @@ public sealed class VaultClaim : IDisposable
 
     /// <summary>The vault this claim holds.</summary>
     public VaultIdentity Vault { get; }
+
+    /// <summary>Whether a path names the vault this claim holds.</summary>
+    /// <param name="vaultPath">The path another process named.</param>
+    /// <returns><see langword="true"/> when both canonicalise to one file.</returns>
+    public bool Names(string vaultPath) => Vault.Names(vaultPath);
 
     /// <summary>This process, as another one is told about it.</summary>
     public VaultOwner Owner { get; }

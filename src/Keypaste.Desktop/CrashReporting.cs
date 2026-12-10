@@ -1,10 +1,11 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop;
 
@@ -21,18 +22,6 @@ internal sealed class CrashReporting : IDisposable
 {
     /// <summary>The assembly metadata only ci.yml's packages carry, naming api.keypaste.com.</summary>
     internal const string EndpointMetadata = "KeypasteCrashEndpoint";
-
-    /// <summary>A prompt window could not be shown, so the request was refused.</summary>
-    internal const string PromptSite = "WindowApprovalChannel.Show";
-
-    /// <summary>Windows Hello failed in a way it does not report as an outcome.</summary>
-    internal const string WindowsHelloSite = "WindowsHello.Sign";
-
-    /// <summary>Touch ID failed in a way it does not report as an outcome.</summary>
-    internal const string TouchIdSite = "TouchId.Keychain";
-
-    /// <summary>The owner refused a request as one that could not be completed.</summary>
-    internal const string OwnerSite = "SessionAuthority.Decided";
 
     private readonly DesktopPreferences _preferences;
     private readonly CrashOutbox _outbox;

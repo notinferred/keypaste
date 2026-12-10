@@ -5,6 +5,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;

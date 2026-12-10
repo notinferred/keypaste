@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;

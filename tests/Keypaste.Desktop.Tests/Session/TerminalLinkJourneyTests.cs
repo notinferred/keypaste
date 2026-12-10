@@ -1,13 +1,14 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
-using Keypaste.Core.Updates;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
@@ -149,12 +150,12 @@ public sealed class TerminalLinkJourneyTests
             Assert.True(shell.OffersTerminalLink, $"the offer did not show for a Mac's installed app Terminal can't find; tour seen: {preferences.Current.TourSeen}");
             WindowInput.Drain();
             Assert.True(Named<Border>(main, "TerminalLinkOffer").IsVisible);
-            Assert.False(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "the offer was kept as answered before the person answered it");
+            Assert.False(AppSettings.Load(KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "the offer was kept as answered before the person answered it");
             Assert.Equal(0, link.Links);
 
             Press(main, Named<Button>(main, "UseKeypasteInTerminal"));
             await Until(() => link.Links == 1, () => $"links: {link.Links}");
-            Assert.True(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "app.toml does not keep the answer");
+            Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "app.toml does not keep the answer");
 
             Assert.IsType<SettingsViewModel>(shell.Content);
             Assert.False(shell.OffersTerminalLink, "the offer stayed after its button was pressed");
@@ -191,7 +192,7 @@ public sealed class TerminalLinkJourneyTests
             var link = FakeCliLink.At(CliLinkState.Absent);
 
             // A person who has seen the tour, whose dialog would keep the menus from reaching Settings.
-            new DesktopPreferences(Environment.GetEnvironmentVariable(Core.Audit.KeypasteHome.EnvironmentVariable)).KeepTourSeen();
+            new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)).KeepTourSeen();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);

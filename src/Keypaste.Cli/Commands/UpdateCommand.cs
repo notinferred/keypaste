@@ -2,6 +2,7 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
+using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 

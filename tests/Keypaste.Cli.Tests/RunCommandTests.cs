@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Keypaste.Cli.Commands;
+using Keypaste.Core.Home;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
@@ -322,9 +323,9 @@ public sealed class RunCommandTests
     {
         using var harness = Profiled();
         var home = Path.Combine(harness.Directory, "home");
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = home;
+        harness.Environment[KeypasteHome.EnvironmentVariable] = home;
         Directory.CreateDirectory(home);
-        File.WriteAllText(Core.Audit.KeypasteHome.ProjectsPath(home), $"{{\"projects\":[{{\"vault\":{System.Text.Json.JsonSerializer.Serialize(Path.GetFullPath(harness.VaultPath))},\"project\":\"acme-api\",\"directory\":{System.Text.Json.JsonSerializer.Serialize(harness.WorkingDirectory)},\"command\":\"npm start\"}}]}}");
+        File.WriteAllText(KeypasteHome.ProjectsPath(home), $"{{\"projects\":[{{\"vault\":{System.Text.Json.JsonSerializer.Serialize(Path.GetFullPath(harness.VaultPath))},\"project\":\"acme-api\",\"directory\":{System.Text.Json.JsonSerializer.Serialize(harness.WorkingDirectory)},\"command\":\"npm start\"}}]}}");
 
         harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
 
@@ -605,7 +606,7 @@ public sealed class RunCommandTests
     public void Run_AFoundFileWithNoProjectLine_IsRefusedUnreadAndUnasked(string text)
     {
         using var harness = Profiled();
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
+        harness.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
         Write(harness, Core.EnvReferenceFile.FileName, text);
 
         harness.AssertExit(ExitCode.UsageError, harness.Run("run", "--vault", harness.VaultPath, "--", "node"));
@@ -782,7 +783,7 @@ public sealed class RunCommandTests
         var harness = new CliHarness();
         harness.SeedVault(Master);
         harness.WorkingDirectory = harness.Directory;
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
+        harness.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
 
         using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
         {

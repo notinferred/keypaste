@@ -1,4 +1,5 @@
 using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 
@@ -53,7 +54,7 @@ public sealed record PathReading(string? Found, bool ThisCopy, string? Version, 
         foreach (var entry in (pathVariable ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             if (Path.IsPathFullyQualified(entry)
-                && Path.Combine(entry, McpServerLocator.ExecutableName) is var candidate
+                && Path.Combine(entry, CliProgram.ExecutableName) is var candidate
                 && File.Exists(candidate))
             {
                 return Path.GetFullPath(candidate);

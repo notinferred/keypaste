@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 
 namespace Keypaste.Core.Ipc;
 
@@ -25,8 +25,8 @@ internal sealed class KeypasteBinaries
     internal static KeypasteBinaries ForThisProcess { get; } = new(
         new[]
         {
-            Path.Combine(AppContext.BaseDirectory, McpServerLocator.ExecutableName),
-            Environment.ProcessPath is { } self && string.Equals(Path.GetFileName(self), McpServerLocator.ExecutableName, PathIdentity.Comparison) ? self : null,
+            Path.Combine(AppContext.BaseDirectory, CliProgram.ExecutableName),
+            Environment.ProcessPath is { } self && string.Equals(Path.GetFileName(self), CliProgram.ExecutableName, PathIdentity.Comparison) ? self : null,
         }.OfType<string>());
 
     /// <summary>Whether <paramref name="executable"/> is keypaste's own program.</summary>

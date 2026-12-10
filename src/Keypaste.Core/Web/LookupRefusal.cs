@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Browser;
+namespace Keypaste.Core.Web;
 
 /// <summary>Why a request for logins gets none, whatever the vault holds.</summary>
 public enum LookupRefusal

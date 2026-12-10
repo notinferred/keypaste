@@ -1,3 +1,5 @@
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -52,7 +54,7 @@ public sealed class Updater : IDisposable
     public UpdateTarget Target { get; }
 
     /// <summary>The updater for the running copy.</summary>
-    /// <param name="home">keypaste's home, from <see cref="Audit.KeypasteHome.Resolve"/>.</param>
+    /// <param name="home">keypaste's home, from <see cref="KeypasteHome.Resolve"/>.</param>
     /// <returns>Null for a copy that cannot update itself, as <see cref="UpdateTarget.ForThisProcess"/> decides, or a version that is not semver.</returns>
     public static Updater? ForThisProcess(string home)
     {

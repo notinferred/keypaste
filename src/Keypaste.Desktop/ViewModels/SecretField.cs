@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -163,6 +164,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         Changed();
     }
+
+    /// <inheritdoc/>
+    public IRevealSource? RevealEntered() => new SecretFieldReveal(this);
 
     /// <inheritdoc/>
     public void Clear()

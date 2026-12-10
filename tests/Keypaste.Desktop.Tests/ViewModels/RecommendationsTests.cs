@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;

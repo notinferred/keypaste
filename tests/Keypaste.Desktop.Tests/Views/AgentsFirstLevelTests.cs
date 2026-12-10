@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels;

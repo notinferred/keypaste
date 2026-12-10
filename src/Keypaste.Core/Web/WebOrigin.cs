@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Keypaste.Core.Browser;
+namespace Keypaste.Core.Web;
 
 /// <summary>A page's, a form's or an item's origin as browser fill compares it: its scheme, its host and its port.</summary>
 /// <remarks>
@@ -46,6 +46,13 @@ public sealed record WebOrigin
 
     /// <summary>Whether the host is a single label such as <c>nas</c>, which anyone on the network can answer to.</summary>
     public bool IsSingleLabel { get; }
+
+    /// <summary>The origin as a person writes it: <c>scheme://host</c>, with <c>:port</c> only when it is not the scheme's default.</summary>
+    public string Website =>
+        Port == (string.Equals(Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) ? 443 : 80) ? $"{Scheme}://{Host}" : ToString();
+
+    /// <summary>The site, or the host itself for a public suffix, which has no site.</summary>
+    public string SiteOrHost => Site ?? Host;
 
     /// <summary>The origin as <c>scheme://host:port</c>, with no path, query or fragment.</summary>
     /// <returns>The origin.</returns>

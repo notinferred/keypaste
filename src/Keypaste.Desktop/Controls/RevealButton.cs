@@ -5,8 +5,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Controls;
 

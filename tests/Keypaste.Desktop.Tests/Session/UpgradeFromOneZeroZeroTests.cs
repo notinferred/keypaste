@@ -1,6 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels;

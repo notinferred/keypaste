@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
@@ -11,6 +12,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
@@ -175,7 +177,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (authority is not null && _session.Identity is { } identity)
         {
             EntryActivity = new EntryActivitySource(
-                authority, Core.Audit.KeypasteHome.AuditPath(home), identity.Key, _clock, post);
+                authority, KeypasteHome.AuditPath(home), identity.Key, _clock, post);
         }
 
         Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session));
@@ -665,7 +667,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         using var read = session.Read();
 
         return read.Vault is { } open
-            && ProjectCatalog.Read(open).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal));
+            && ProjectCatalog.Read(open).Find(project) is not null;
     }
 
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
@@ -916,7 +918,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             List<string> held = [.. open.Select(session => Vaults?.PathOf(session) ?? session.VaultPath).OfType<string>()];
             named = Task.Run<string?>(() => LogViewModel.SealerName(
                 home,
-                held.Concat(Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(home)).Select(recent => recent.Path)),
+                held.Concat(Core.Recent.RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(recent => recent.Path)),
                 sealedBy));
             _sealerNames[sealedBy] = named;
         }
@@ -929,7 +931,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
 
-        return open.Select(AuthorityOf).Any(authority => authority?.Answering?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
+        return open.Select(AuthorityOf).Any(authority => authority?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
     }
 
     /// <summary>Builds the current destination's content.</summary>
@@ -966,8 +968,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
-                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.Answering?.EndShellGrants(project, stage),
-                AskSeal = prompt => AuthorityOf(itemsVault)?.Answering is { } answering ? answering.AskSealAgainAsync(prompt, CancellationToken.None).AsTask() : Task.FromResult(false),
+                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
+                AskSeal = prompt => AuthorityOf(itemsVault) is { } authority ? authority.AskSealAgainAsync(prompt, CancellationToken.None) : Task.FromResult(false),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1339,13 +1341,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 #pragma warning disable RS0030 // The shell makes the share service's client.
         var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
 #pragma warning restore RS0030
-        var auditPath = Core.Audit.KeypasteHome.AuditPath(Home);
+        var auditPath = KeypasteHome.AuditPath(Home);
         var service = new ShareService(
 #pragma warning disable RS0030 // The shell makes the share service's client.
             new ShareClient(transport, endpoint ?? ShareEndpoint.Default),
 #pragma warning restore RS0030
             _clock,
-            Core.Audit.KeypasteHome.Resolve(Home),
+            KeypasteHome.Resolve(Home),
             () => Core.Audit.AuditLog.TryOpen(auditPath, _clock, out var log, out _) ? log : null);
 
         return new SharingViewModel(
@@ -1366,7 +1368,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 #pragma warning disable RS0030 // The shell makes the account service's client.
         var client = new AccountClient(ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport()));
 #pragma warning restore RS0030
-        return new AccountSignIn(client, new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)), _clock);
+        return new AccountSignIn(client, new AccountStore(KeypasteHome.Resolve(Home)), _clock);
     }
 
     /// <summary>Generate password…, as the generator's popover at the toolbar's Generate ▾, over whatever screen is showing.</summary>
@@ -1517,7 +1519,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseReceived();
 #pragma warning disable RS0030 // The shell makes the share service's client.
         var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
-        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)));
+        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(KeypasteHome.Resolve(Home)));
 #pragma warning restore RS0030
         var received = new ReceiveShareViewModel(
             address,
@@ -1824,7 +1826,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (ReferenceEquals(watch.Watched, ShownSession))
+        if (watch.Watches(ShownSession))
         {
             ReadVaultStatus();
         }

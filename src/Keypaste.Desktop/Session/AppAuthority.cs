@@ -37,6 +37,7 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
+    /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     internal AppAuthority(
         AppVaultSession session,
         string? approverOverride,
@@ -46,7 +47,8 @@ internal sealed class AppAuthority : IDisposable
         PromptTurns? turns = null,
         Func<IReadOnlyList<Core.Audit.AuditCheckpointKey>>? otherKeys = null,
         Core.Ownership.OwnerPairings? pairings = null,
-        Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null)
+        Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null,
+        Action<Core.Ownership.SessionAuthority>? started = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -57,11 +59,12 @@ internal sealed class AppAuthority : IDisposable
             approvals,
             requestLock,
             servesLaunches: OperatingSystem.IsMacOS(),
-            unexpected: unexpected is null ? null : exception => unexpected(exception, CrashReporting.OwnerSite),
+            unexpected: unexpected is null ? null : exception => unexpected(exception, CrashSites.OwnerSite),
             turns,
             otherKeys,
             pairings,
-            otherVaults);
+            otherVaults,
+            started);
     }
 
     /// <summary>What <c>keypaste lock</c> does to the app: locks the session as requested, started from the thread <paramref name="post"/> runs it on and run off it.</summary>
@@ -79,8 +82,16 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>The session agents are answered from.</summary>
     internal AppVaultSession Session { get; }
 
-    /// <summary>What answers each request under the live unlock, or null while locked.</summary>
-    internal Core.Ownership.SessionAuthority? Answering => _host.Answering;
+    /// <inheritdoc cref="SessionHost.LetAskAgain"/>
+    internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
+        _host.LetAskAgain(session, requester, requesterLabel, where, variable);
+
+    /// <inheritdoc cref="SessionHost.EndShellGrants"/>
+    internal int EndShellGrants(string project, string stage) => _host.EndShellGrants(project, stage);
+
+    /// <inheritdoc cref="SessionHost.AskSealAgainAsync"/>
+    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
+        _host.AskSealAgainAsync(prompt, cancellationToken);
 
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
@@ -418,7 +419,7 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>The name of the vault among <paramref name="paths"/> that <paramref name="sealedBy"/> names in <paramref name="home"/>, shown as a notice names a file, or empty when none is.</summary>
     /// <remarks>Each path is resolved on disk, which a drive that is offline can hold up, so it is called off the screen's thread.</remarks>
     internal static string SealerName(string home, IEnumerable<string> paths, string sealedBy) =>
-        paths.FirstOrDefault(path => Core.Ownership.VaultIdentity.Of(home, path).Key == sealedBy) is { } sealer
+        paths.FirstOrDefault(path => VaultIdentity.Of(home, path).Key == sealedBy) is { } sealer
             ? Core.DisplayTextSanitizer.Sanitize(Path.GetFileName(sealer)).Text
             : string.Empty;
 

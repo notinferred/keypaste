@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>Whether the system asks apps to reduce motion, read each time it is asked so a change in the system's settings holds at once: macOS's Reduce motion, Windows's Show animations off.</summary>
 /// <remarks>Linux has no one setting every desktop shares, so it reads as not asked.</remarks>

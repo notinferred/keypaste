@@ -3,15 +3,15 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 

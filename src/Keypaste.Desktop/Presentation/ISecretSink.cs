@@ -1,11 +1,11 @@
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>
 /// Something that takes the characters of a secret somebody is entering.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The seam between <see cref="Controls.MaskedInput"/> and whatever is behind it, and the sibling
+/// The seam between <c>MaskedInput</c> and whatever is behind it, and the sibling
 /// of <see cref="IRevealSource"/> in both shape and purpose: the control knows how many dots to
 /// draw and where to send a keystroke, and nothing about vaults.
 /// </para>
@@ -39,6 +39,10 @@ internal interface ISecretSink
     /// <summary>Appends what is on the clipboard, if it is something a person could have typed.</summary>
     /// <returns>A task that completes when the clipboard has answered and the buffer reflects it.</returns>
     Task Paste();
+
+    /// <summary>What was entered, for the field's eye to show, or null when this sink keeps nothing it shows.</summary>
+    /// <returns>A source over the entered characters, read only while shown.</returns>
+    IRevealSource? RevealEntered() => null;
 }
 
 /// <summary>A sink whose field submits what was entered on Return, such as a line pasted into a list.</summary>

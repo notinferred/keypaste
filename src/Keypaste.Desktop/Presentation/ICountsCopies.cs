@@ -1,6 +1,6 @@
 using Keypaste.Desktop.Clipboard;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>A view model of one item's value or values, through which a copy of a value counts as the person's use of that item (GL-098).</summary>
 internal interface ICountsCopies

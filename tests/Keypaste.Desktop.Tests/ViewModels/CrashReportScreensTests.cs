@@ -1,9 +1,10 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -139,7 +140,7 @@ public sealed class CrashReportScreensTests : IDisposable
     {
         _crashes.Agree(send: true);
         _crashes.Crash(Thrown());
-        _crashes.Unexpected(Thrown(), CrashReporting.PromptSite);
+        _crashes.Unexpected(Thrown(), CrashSites.PromptSite);
         var waiting = _crashes.Waiting();
 
         var diagnostics = new DiagnosticsViewModel(_session, _fixture.Home, _crashes);

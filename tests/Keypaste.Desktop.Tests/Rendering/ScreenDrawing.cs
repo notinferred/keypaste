@@ -16,6 +16,8 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
@@ -26,6 +28,8 @@ using Keypaste.Core.Updates;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
@@ -237,6 +241,7 @@ internal static class ScreenDrawing
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
                 Path.Combine(demo.Home, ".keypaste"),
                 new InstallRoute(InstalledBy.Unknown, null, null),
+                TimeProvider.System,
                 () => { },
                 () => { },
                 () => { });
@@ -831,7 +836,7 @@ internal static class ScreenDrawing
             made.Save();
         }
 
-        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
+        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
         using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
@@ -962,7 +967,7 @@ internal static class ScreenDrawing
             }
 
             Core.Recent.RecentVaults.Save(
-                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start, null, 2)]);
+                KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start, null, 2)]);
 
             using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home, hardwareKeys: device);
             using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
@@ -986,7 +991,7 @@ internal static class ScreenDrawing
             }
 
             Core.Recent.RecentVaults.Save(
-                Core.Audit.KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start)]);
+                KeypasteHome.RecentPath(home), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
             using (var unlock = new UnlockViewModel(session, home, new FakeVaultFilePicker(), () => { }))
             {
@@ -1097,7 +1102,7 @@ internal static class ScreenDrawing
         Save(window, output, "20a-agents-looking");
         SetDrawnState(agents, nameof(agents.IsLooking), false);
 
-        SetDrawnState(agents, nameof(agents.ClientsProblem), $"{System.IO.Path.Combine(Core.Audit.KeypasteHome.AgentsDirectory(demo.Home), "4f1c2a9e7b3d5a60.toml")}: line 3: [[client]] is not a section keypaste reads here. Every agent request is refused until it is fixed; deleting it asks about every value again.");
+        SetDrawnState(agents, nameof(agents.ClientsProblem), $"{System.IO.Path.Combine(KeypasteHome.AgentsDirectory(demo.Home), "4f1c2a9e7b3d5a60.toml")}: line 3: [[client]] is not a section keypaste reads here. Every agent request is refused until it is fixed; deleting it asks about every value again.");
         Save(window, output, "20b-agents-clients-unreadable");
         SetDrawnState(agents, nameof(agents.ClientsProblem), string.Empty);
 
@@ -1601,7 +1606,7 @@ internal static class ScreenDrawing
     private static void DrawLockAndImport(DemoVault demo, string output)
     {
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(demo.Home),
+            KeypasteHome.RecentPath(demo.Home),
             [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         var picker = new FakeVaultFilePicker();
@@ -1789,7 +1794,7 @@ internal static class ScreenDrawing
         }
 
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(demo.Home),
+            KeypasteHome.RecentPath(demo.Home),
             [
                 new Core.Recent.RecentVault(demo.Path, AppClock.Start),
                 new Core.Recent.RecentVault(source, AppClock.Start.AddMinutes(-5)),
@@ -2266,7 +2271,7 @@ internal static class ScreenDrawing
     private static void DrawUnlock(DemoVault demo, string output)
     {
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(demo.Home),
+            KeypasteHome.RecentPath(demo.Home),
             [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
 
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -2362,7 +2367,7 @@ internal static class ScreenDrawing
         var others = Enumerable.Range(1, 5).Select(number => Path.Combine(withRecents.Home, $"vault-{number}.kdbx")).ToList();
         others.ForEach(other => File.Copy(withRecents.Path_, other));
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(withRecents.Home),
+            KeypasteHome.RecentPath(withRecents.Home),
             [new Core.Recent.RecentVault(withRecents.Path_, AppClock.Start), .. others.Select(other => new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1)))]);
         using var recents = new UnlockViewModel(session, withRecents.Home, new FakeVaultFilePicker(), () => { });
 

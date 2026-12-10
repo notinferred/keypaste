@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security;
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Login;
@@ -31,7 +31,7 @@ public sealed class MacLaunchAgent : ILoginItem
 
         _approval = approval;
         _home = home;
-        RunsFromTemporaryLocation = McpServerLocator.IsTransient(program, McpClientPlatform.MacOS);
+        RunsFromTemporaryLocation = MacAppLocation.IsTransient(program);
         FilePath = Path.Combine(home, "Library", "LaunchAgents", Label + ".plist");
         Document = string.Join(
             '\n',

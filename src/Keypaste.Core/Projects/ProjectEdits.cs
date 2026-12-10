@@ -195,7 +195,7 @@ public sealed class ProjectRename
         {
             refusal = "the new name is the one it has";
         }
-        else if (ProjectCatalog.Read(vault).Projects.Any(listing => string.Equals(listing.Name, renamed, StringComparison.Ordinal)))
+        else if (ProjectCatalog.Read(vault).Find(renamed) is not null)
         {
             refusal = $"'{EntryNameSanitizer.Sanitize(renamed).Text}' is already a project; choose another name";
         }
@@ -338,7 +338,7 @@ public sealed class StageRename
         var retagged = (IReadOnlyList<ProjectTagged>)[.. ProjectEdit.Members(vault, project)
             .Select(tagged => tagged with { Tags = [.. tagged.Tags.Where(tag => string.Equals(ProjectTag.Read(tag).Environment, stage, StringComparison.Ordinal))] })
             .Where(tagged => tagged.Tags.Count > 0)];
-        var stages = ProjectCatalog.Read(vault).Projects.FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal))?.Environments.Select(environment => environment.Name).ToList() ?? [];
+        var stages = ProjectCatalog.Read(vault).Find(project)?.Environments.Select(environment => environment.Name).ToList() ?? [];
         string? refusal = null;
 
         if (string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal))

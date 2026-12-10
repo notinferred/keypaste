@@ -5,6 +5,7 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;
 
@@ -127,7 +128,7 @@ internal static class AgentsCommand
         }
 
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
-        var file = AgentRulesFile.For(home, Core.Ownership.VaultIdentity.Of(home, vaultPath));
+        var file = AgentRulesFile.For(home, VaultIdentity.Of(home, vaultPath));
 
         if (!file.TryRead(out var rules, out var problem))
         {
@@ -260,7 +261,7 @@ internal static class AgentsCommand
         }
 
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
-        var file = AgentRulesFile.For(home, Core.Ownership.VaultIdentity.Of(home, vaultPath));
+        var file = AgentRulesFile.For(home, VaultIdentity.Of(home, vaultPath));
 
         if (!file.TryReadFile(out var read, out var problem))
         {

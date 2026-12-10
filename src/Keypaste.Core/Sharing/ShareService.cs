@@ -3,7 +3,7 @@ using System.Buffers.Text;
 using Keypaste.Core.Account;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Sharing;
 
@@ -163,7 +163,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         var accounts = new AccountStore(_home);
         string? accountToken = null;
-        if (ShareEndpoint.IsDefault(_client.Endpoint))
+        if (_client.IsDefaultEndpoint)
         {
             if (accounts.Read() is not { } account)
             {
@@ -262,7 +262,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             accepted.ExpiresAt,
             request.Views,
             sealedShare.HasPassphrase,
-            _client.Endpoint.GetLeftPart(UriPartial.Authority),
+            _client.Origin,
             matches[0].Uuid);
 
         var store = new ShareStore(vault);
@@ -280,7 +280,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return Refused("the audit log could not be written, so the link was withdrawn");
         }
 
-        return new ShareOutcome(true, ShareLink.Format(_client.Endpoint, info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty);
+        return new ShareOutcome(true, _client.LinkTo(info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty);
     }
 
     /// <summary>Revokes the one share whose id starts with <paramref name="idPrefix"/> and forgets it.</summary>

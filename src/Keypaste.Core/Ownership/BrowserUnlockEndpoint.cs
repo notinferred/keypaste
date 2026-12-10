@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Ownership;
 

@@ -4,7 +4,7 @@ using System.Globalization;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 

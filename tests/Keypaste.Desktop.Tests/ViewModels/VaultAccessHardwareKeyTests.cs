@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Xunit;

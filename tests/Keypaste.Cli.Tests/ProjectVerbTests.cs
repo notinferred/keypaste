@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -671,7 +672,7 @@ public sealed class ProjectVerbTests
         var home = Path.Combine(harness.Directory, "home");
         var directory = Path.Combine(harness.Directory, "work", project);
         Directory.CreateDirectory(directory);
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = home;
+        harness.Environment[KeypasteHome.EnvironmentVariable] = home;
 
         using var vault = ClaimedVault.Open(harness.VaultPath, master);
         var made = Core.Projects.FolderSeal.New(vault, project);
@@ -683,7 +684,7 @@ public sealed class ProjectVerbTests
         {
             Assert.Equal(Core.Projects.SealedEnvFileRead.Read, Core.Projects.SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(made.Text), out var file, out _));
             Assert.Equal(Core.Projects.EnvSealCheck.Verified, file!.TryVerify(vault, out var verified, out _));
-            var allows = Core.Projects.FolderAllowances.For(home, Core.Ownership.VaultIdentity.Of(home, Path.GetFullPath(harness.VaultPath)), () => vault, edit =>
+            var allows = Core.Projects.FolderAllowances.For(home, VaultIdentity.Of(home, Path.GetFullPath(harness.VaultPath)), () => vault, edit =>
             {
                 edit(vault);
                 vault.Save();

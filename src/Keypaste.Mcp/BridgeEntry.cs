@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
@@ -93,7 +94,9 @@ public static class BridgeEntry
         // Nothing connects here: a client spawns the bridge long before anybody unlocks the vault, so
         // each owner is reached on the first call that needs it.
         // A request that finds keypaste closed starts the app installed with this bridge, which opens no vault (law 11).
-        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home));
+        // Each attach says who the client is once the handshake has named it, for the owners' display alone (THREATS.md T-3).
+        McpServer? named = null;
+        await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home), () => named is null ? null : McpAudit.AttachIdentity(named.ClientInfo, options));
 
         if (options.AllowRun)
         {
@@ -105,7 +108,7 @@ public static class BridgeEntry
 
         await using var transport = new StdioServerTransport(serverOptions, loggerFactory: null);
         await using var server = McpServer.Create(transport, serverOptions, loggerFactory: null, serviceProvider: null);
-        vaults.Describe(() => McpAudit.AttachIdentity(server.ClientInfo, options), options.Exposure.Globs);
+        named = server;
 
         // The server waits for the calls in flight once the client closes standard input, so a call
         // still waiting for the owner is withdrawn then, as one the client gives up on is.

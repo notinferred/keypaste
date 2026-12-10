@@ -83,7 +83,7 @@ internal sealed record ValueDecided(ValueReply Reply, string? UseOnce)
 /// </summary>
 /// <remarks>
 /// <para>
-/// What the person types never leaves the owner except into one command: an agent's Use once is held in <see cref="OneUse"/> for
+/// What the person types never leaves the owner except into one command: an agent's Use once is held (<see cref="HoldOneUse"/>) for
 /// its next run, a run's or the hook's goes back into that one command's set. A save, a link and a reuse are asked every time, never
 /// under a rule, and each line is written before the vault is saved; one whose line or save fails is taken back out of the open vault.
 /// </para>
@@ -103,6 +103,8 @@ public sealed partial class SessionValues
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly TimeProvider _clock;
+    private readonly OneUseValues _oneUse;
+    private readonly ValueDenials _denials = new();
     private readonly Action<string>? _narrate;
 
     internal SessionValues(ApprovalGate gate, Func<SessionLifetime, Func<Vault, bool>, AgentSave> write, TimeProvider clock, Action<string>? narrate)
@@ -111,14 +113,34 @@ public sealed partial class SessionValues
         _write = write;
         _clock = clock;
         _narrate = narrate;
-        OneUse = new OneUseValues(clock);
+        _oneUse = new OneUseValues(clock);
     }
 
-    /// <summary>The values typed with Use once for an agent's next run, for this unlock.</summary>
-    public OneUseValues OneUse { get; }
+    /// <summary>When a name was denied in this unlock, which refuses it unasked for the same requester until the vault locks.</summary>
+    /// <param name="key">The denied name's key.</param>
+    /// <param name="lifetime">The unlock.</param>
+    /// <returns>When it was denied, or null.</returns>
+    public DateTimeOffset? DeniedAt(string key, string lifetime) => _denials.DeniedAt(key, lifetime);
 
-    /// <summary>The names denied in this unlock, each refused unasked for the same requester until the vault locks.</summary>
-    public ValueDenials Denials { get; } = new();
+    /// <summary>Ends the denials of one name, as Let it ask again does.</summary>
+    /// <param name="where">Where the name was asked for.</param>
+    /// <param name="variable">The name.</param>
+    /// <param name="requester">Which requesters' denials end.</param>
+    /// <param name="recorded">Records the end first; nothing ends when it cannot.</param>
+    /// <returns>How many ended.</returns>
+    public int ForgetDenials(string where, string variable, Func<string, bool> requester, Func<bool> recorded) =>
+        _denials.Forget(where, variable, requester, recorded);
+
+    /// <summary>Holds a value typed with Use once for the agent's next run of that stage, for this unlock.</summary>
+    /// <param name="binding">The agent, project, stage and variable it is for.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="lifetime">The unlock.</param>
+    public void HoldOneUse(OneUseBinding binding, string value, string lifetime) => _oneUse.Hold(binding, value, lifetime);
+
+    /// <summary>Takes the values held with Use once for an agent's run of a stage, which then hold them no longer.</summary>
+    /// <returns>The values, none when none are held.</returns>
+    public IReadOnlyList<EnvVariable> TakeOneUse(string agent, string project, string stage, string lifetime) =>
+        _oneUse.TakeFor(agent, project, stage, lifetime);
 
     /// <summary>What a vault holds for a project's variable: in the stage, in another stage, or nowhere, and where it may go.</summary>
     /// <param name="vault">The open vault.</param>
@@ -164,7 +186,7 @@ public sealed partial class SessionValues
         }
 
         var catalog = ProjectCatalog.Read(vault);
-        var stages = catalog.Projects.FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal))?.Environments ?? [];
+        var stages = catalog.Find(project)?.Environments ?? [];
 
         // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
         // stage a folder loads unless another is chosen.
@@ -345,7 +367,7 @@ public sealed partial class SessionValues
     {
         if (answer == ApprovalAnswer.Denied)
         {
-            Denials.Deny(ask.DeniedKey, _clock.GetLocalNow(), lifetime.Id);
+            _denials.Deny(ask.DeniedKey, _clock.GetLocalNow(), lifetime.Id);
         }
 
         var why = answer switch

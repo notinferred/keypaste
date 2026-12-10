@@ -1,8 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Xunit;
 

@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
-using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 
-namespace Keypaste.Core.Updates;
+namespace Keypaste.Core.Install;
 
 /// <summary>How this copy of keypaste came to be on the computer, which decides who updates it.</summary>
 public enum InstalledBy
@@ -173,7 +172,7 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
             new InstallProbe(
                 path => File.Exists(path) || Directory.Exists(path),
                 (tool, path) => OwnerOf(runner, tool, path),
-                volume => MoveToApplications.IsMountedDiskImage(volume, runner)));
+                volume => MacAppLocation.IsMountedDiskImage(volume, runner)));
     }
 
     /// <summary>Decides a copy's route from what its process sees.</summary>
@@ -206,12 +205,12 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
 
         if (place.System == HostSystem.MacOS && place.ProcessPath is { Length: > 0 } path && path.Contains(".app/Contents/MacOS/", StringComparison.Ordinal))
         {
-            if (MacCliLink.IsTranslocated(path))
+            if (MacAppLocation.IsTranslocated(path))
             {
                 return new InstallRoute(InstalledBy.DiskImage, null, null);
             }
 
-            if (MoveToApplications.VolumeOf(path) is { } volume)
+            if (MacAppLocation.VolumeOf(path) is { } volume)
             {
                 return new InstallRoute(probe.IsMountedDiskImage(volume) ? InstalledBy.DiskImage : InstalledBy.OtherVolume, null, null);
             }

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Approval;
 
@@ -71,8 +72,26 @@ public sealed partial class ApproverHandler
         _requiresLiveApproval = requiresLiveApproval ?? source.RequiresLiveApproval;
     }
 
-    /// <summary>The Always allows that last until the vault locks, held in this owner's memory alone.</summary>
-    public UntilLockedAnswers UntilLocked => _untilLocked;
+    /// <summary>Raised as Always allows that last until the vault locks end, naming each and why.</summary>
+    public event EventHandler<UntilLockedEnding>? UntilLockedEnding
+    {
+        add => _untilLocked.Ending += value;
+        remove => _untilLocked.Ending -= value;
+    }
+
+    /// <summary>The Always allows one agent holds until the vault locks.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers.</returns>
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => _untilLocked.Of(agent);
+
+    /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _untilLocked.Forget(answer);
+
+    /// <summary>Holds Always allows until <paramref name="lifetime"/> ends, ending every one an earlier unlock held.</summary>
+    /// <param name="lifetime">The unlock now served.</param>
+    public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
     /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
     public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
@@ -521,7 +540,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>Holds a person's Always allow in memory until the vault locks, under the agent's rules now.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Hold(UntilLockedAnswer answer, string shown)
+    internal string? Hold(UntilLockedAnswer answer, string shown)
     {
         if (!_rules.TryRead(out var now, out var problem))
         {

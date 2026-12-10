@@ -1,7 +1,7 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:app="using:Keypaste.Desktop"
+             xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:views="using:Keypaste.Desktop.Views"
@@ -703,7 +703,7 @@
                       </ctl:FieldRow>
                       <!-- The one-time code is not edited here, but keeps its row so nothing below it moves; the ⋯ and Item menus replace or remove it. -->
                       <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
-                        <ctl:CopyableValue x:Name="EditCopyTotp" Masked="True" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static app:ShortcutText.CopyOneTimeCode}">
+                        <ctl:CopyableValue x:Name="EditCopyTotp" Masked="True" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
                           <ctl:RevealedValue Source="{Binding Totp}" MaskedLength="{Binding Totp.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.TheTOTPCode}" />
                         </ctl:CopyableValue>
                       </ctl:FieldRow>
@@ -915,14 +915,14 @@
 
                     <ctl:FieldRow Classes="item-field" Label="{Binding UsernameLabel}" IsVisible="{Binding HasUsername}">
                       <!-- A plain value is selectable text, as in any text view: a click places the insertion point, a double-click takes a word, a drag what it passes. -->
-                      <ctl:CopyableValue x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" Subject="{Binding UsernameLabel}" CopyTip="{x:Static app:ShortcutText.CopyUsername}">
+                      <ctl:CopyableValue x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" Subject="{Binding UsernameLabel}" CopyTip="{x:Static platform:ShortcutText.CopyUsername}">
                         <ctl:SelectableValueText x:Name="UsernameText" Classes="value" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:CopyableValue>
                     </ctl:FieldRow>
 
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Password}" IsVisible="{Binding HasPassword}">
                       <!-- Dots until its eye shows it; its copy icon or the Copy command copies it through the clipboard that clears itself. Never selectable text. -->
-                      <ctl:CopyableValue x:Name="CopyPasswordValue" Masked="True" Command="{Binding CopyPasswordCommand}" Subject="{x:Static res:Strings.Password}" CopyTip="{x:Static app:ShortcutText.CopyPassword}">
+                      <ctl:CopyableValue x:Name="CopyPasswordValue" Masked="True" Command="{Binding CopyPasswordCommand}" Subject="{x:Static res:Strings.Password}" CopyTip="{x:Static platform:ShortcutText.CopyPassword}">
                         <!-- Not a TextBlock: its automation peer publishes its text as the element's name. RevealedValue draws the characters itself, only while revealed. -->
                         <ctl:RevealedValue x:Name="CurrentPassword"
                                            Source="{Binding}"
@@ -933,7 +933,7 @@
 
                     <!-- The TOTP code is masked and computed at the reveal or the copy, as the password is read; only the seconds until the next code are bound. -->
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
-                      <ctl:CopyableValue x:Name="CopyTotp" Masked="True" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static app:ShortcutText.CopyOneTimeCode}">
+                      <ctl:CopyableValue x:Name="CopyTotp" Masked="True" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
                         <ctl:RevealedValue x:Name="CurrentTotp"
                                            Source="{Binding Totp}"
                                            MaskedLength="{Binding Totp.MaskedLength}"

@@ -5,9 +5,10 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Prompting;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
+using Keypaste.Core.Install;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -140,7 +141,7 @@ internal sealed class CliHarness : IDisposable
         ConsoleStyle = ConsoleStyle,
         Clock = Clock,
         WorkingDirectory = WorkingDirectory,
-        ProcessPath = ProcessPath ?? Path.Combine(Directory, McpServerLocator.ExecutableName),
+        ProcessPath = ProcessPath ?? Path.Combine(Directory, CliProgram.ExecutableName),
         AppImage = () => AppImage,
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,

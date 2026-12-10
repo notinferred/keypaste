@@ -258,7 +258,7 @@ public sealed class DesktopFolderSealTests
             var edited = Encoding.UTF8.GetString(bytes).Replace("\n#", "\nLOG_LEVEL=debug\n#", StringComparison.Ordinal);
             File.WriteAllText(path, edited);
             var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.Answering!.AskSealAgainAsync(prompt, Token).AsTask());
+                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
             seal.Refresh();
             Assert.True(seal.OffersSeal);
 
@@ -290,7 +290,7 @@ public sealed class DesktopFolderSealTests
             var path = Path.Combine(folder, EnvReferenceFile.FileName);
             File.WriteAllText(path, "# from the old setup\nDEPLOY_KEY=kp://ci/dev/DEPLOY_KEY\nGREETING=\"hello\"\n");
             var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.Answering!.AskSealAgainAsync(prompt, Token).AsTask());
+                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
             seal.Refresh();
 
             var sealing = seal.SealCommand.ExecuteAsync(null);

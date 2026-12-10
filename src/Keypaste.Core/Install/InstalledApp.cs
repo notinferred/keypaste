@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using Keypaste.Core.Launch;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Home;
+using Keypaste.Core.Processes;
 
-namespace Keypaste.Core.Ownership;
+namespace Keypaste.Core.Install;
 
 /// <summary>Starts keypaste's desktop app for a request that found it closed.</summary>
 public interface IAppStarter
@@ -56,7 +56,7 @@ public sealed class InstalledApp : IAppStarter
             || Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 };
 
         // LaunchServices starts the bundle with launchd's environment, so a home set apart reaches no app started there.
-        var homeReaches = system != HostSystem.MacOS || Environment.GetEnvironmentVariable(Audit.KeypasteHome.EnvironmentVariable) is not { Length: > 0 };
+        var homeReaches = system != HostSystem.MacOS || Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable) is not { Length: > 0 };
 
         return display && homeReaches
             && Find(system, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"), Environment.GetEnvironmentVariable("APPDIR"), IsProgram) is { } command

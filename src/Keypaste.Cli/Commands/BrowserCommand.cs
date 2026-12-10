@@ -3,9 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -218,7 +219,7 @@ internal static class BrowserCommand
     internal static BrowserHosts ForRemoval(CliContext context) => new(
         Places(context),
         OperatingSystem.IsWindows() ? new RegistryHostKeys() : null,
-        new HostProgram(context.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, McpServerLocator.ExecutableName)),
+        new HostProgram(context.ProcessPath is { } running && Path.IsPathFullyQualified(running) ? running : Path.Combine(AppContext.BaseDirectory, CliProgram.ExecutableName)),
         KeypasteHome.BrowserHostsPath(context.Environment.Get(KeypasteHome.EnvironmentVariable)));
 
     private static bool TryHosts(CliContext context, string verb, [NotNullWhen(true)] out BrowserHosts? hosts)

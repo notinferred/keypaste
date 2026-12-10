@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Session;
@@ -77,7 +79,19 @@ internal sealed class WaitingList : IDisposable
     internal WaitingToUnlock Waiting { get; }
 
     /// <summary>A paired browser's requests to a locked keypaste (THREATS.md T-69), or null when the app answers none.</summary>
-    internal BrowserUnlocks? BrowserUnlocks { get; init; }
+    internal BrowserUnlocks? BrowserUnlocks { private get; init; }
+
+    /// <summary>Whether any request waits for a vault to unlock.</summary>
+    internal bool HasWaiting => Waiting.Waiting.Count > 0;
+
+    /// <summary>Whether a request other than a browser's waits for <paramref name="vault"/>, so the unlock it wakes is not the browser's alone.</summary>
+    /// <param name="vault">The vault's path.</param>
+    /// <returns><see langword="true"/> when another request waits for it.</returns>
+    internal bool WaitsBesidesTheUnlock(string vault) =>
+        Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
+
+    /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
+    internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
 
     /// <summary>Puts a vault's unlock in front of the person, awake, for a browser's held request, on the UI thread: the vault's path and the request.</summary>
     internal Action<string, BrowserUnlockHeld>? AskUnlock { get; init; }
@@ -317,7 +331,7 @@ internal sealed class WaitingList : IDisposable
     // With no vault unlocked, the window shows the unlock screen last given to Watch.
     private bool AllLocked => _vaults.Unlocked.Count == 0;
 
-    private string Home => _vaults.InView.Session.Home;
+    private string Home => _vaults.Home;
 
     // An agent's or a terminal's request: the first after a lock brings the window forward, asleep, and a hidden one comes back at most every 30 seconds.
     private void Added(UnlockWait request, string vault)
@@ -388,7 +402,7 @@ internal sealed class WaitingList : IDisposable
             return;
         }
 
-        var settings = Core.Audit.KeypasteHome.SettingsPath(Home);
+        var settings = KeypasteHome.SettingsPath(Home);
 
         try
         {

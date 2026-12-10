@@ -1,7 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;

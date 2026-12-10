@@ -1,4 +1,4 @@
-using Keypaste.Core.Updates;
+using Keypaste.Core.Install;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Login;

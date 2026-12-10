@@ -2,6 +2,7 @@ using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Xunit;
@@ -654,7 +655,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     {
         _rules.Rules = _rules.Rules.Allowing(FieldCategory.ProjectVariable, confirmed: true);
         var item = _vault.EntryUuid(EnvStore.HomeEntry("acme", "dev"))!;
-        Assert.True(_handler.UntilLocked.Keep(new UntilLockedAnswer(_agent, item, field), _rules.Rules.GoverningAgent(_agent), "acme/dev"));
+        Assert.Null(_handler.Hold(new UntilLockedAnswer(_agent, item, field), "acme/dev"));
     }
 
     private void LogHoldsNo(string value)

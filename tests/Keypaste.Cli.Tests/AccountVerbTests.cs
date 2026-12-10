@@ -1,5 +1,5 @@
 using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;

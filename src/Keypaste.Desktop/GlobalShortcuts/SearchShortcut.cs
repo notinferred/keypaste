@@ -1,3 +1,5 @@
+using Keypaste.Desktop.Preferences;
+
 namespace Keypaste.Desktop.GlobalShortcuts;
 
 /// <summary>Where the search shortcut stands, as Settings says it.</summary>

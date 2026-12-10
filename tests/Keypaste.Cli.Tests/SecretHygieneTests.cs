@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -373,7 +374,7 @@ public sealed class SecretHygieneTests
         using var harness = new CliHarness();
         using var server = new FakeShareServer();
         Seed(harness);
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
+        harness.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
         TestAccount.SignIn(Path.Combine(harness.Directory, "home"));
         TestAccount.AgreeToTerms(Path.Combine(harness.Directory, "home"));
         string? copied = null;
@@ -522,7 +523,7 @@ public sealed class SecretHygieneTests
         harness.ConsoleStyle.Terminal = true;
         var pipe = "keypaste-tests-" + Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
         harness.Environment[Core.Ipc.ApproverEndpoint.EnvironmentVariable] = pipe;
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = harness.Directory;
+        harness.Environment[KeypasteHome.EnvironmentVariable] = harness.Directory;
         var command = UnlockedOwner.InTerminal("deploy");
 
         await using var owner = UnlockedOwner.Start(harness, pipe, Master, Core.Approval.ApprovalAnswer.Denied);
@@ -565,7 +566,7 @@ public sealed class SecretHygieneTests
     {
         using var harness = new CliHarness();
         Seed(harness);
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
+        harness.Environment[KeypasteHome.EnvironmentVariable] = Path.Combine(harness.Directory, "home");
 
         var target = Path.Combine(harness.Directory, "target.kdbx");
         harness.Prompt.Enqueue(Master, Master);

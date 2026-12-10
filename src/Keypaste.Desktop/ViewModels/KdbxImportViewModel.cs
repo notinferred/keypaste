@@ -3,6 +3,7 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Import;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;

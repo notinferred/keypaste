@@ -1,6 +1,7 @@
 using System.CommandLine;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
@@ -309,7 +310,7 @@ internal static class SetupCommand
     {
         if (link is not null)
         {
-            Line(context, McpServerLocator.FileName, link.Display);
+            Line(context, CliProgram.FileName, link.Display);
         }
 
         foreach (var tool in tools)

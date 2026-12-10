@@ -97,8 +97,19 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
 
     private readonly HttpMessageHandler _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
-    /// <summary>The origin this client speaks to.</summary>
-    public Uri Endpoint { get; } = endpoint ?? throw new ArgumentNullException(nameof(endpoint));
+    private readonly Uri _endpoint = endpoint ?? throw new ArgumentNullException(nameof(endpoint));
+
+    /// <summary>Whether this client speaks to keypaste's own share service, the only one a keypaste account's token is sent to.</summary>
+    public bool IsDefaultEndpoint => ShareEndpoint.IsDefault(_endpoint);
+
+    /// <summary>The origin this client speaks to, as a share's record keeps it: scheme, host and any port.</summary>
+    public string Origin => _endpoint.GetLeftPart(UriPartial.Authority);
+
+    /// <summary>The link a recipient opens for a share made here.</summary>
+    /// <param name="id">The share's ID.</param>
+    /// <param name="key">The key that opens it, which the link carries after its fragment mark.</param>
+    /// <returns>The link.</returns>
+    public string LinkTo(string id, string key) => ShareLink.Format(_endpoint, id, key);
 
     /// <summary>How long one exchange may take, from sending the request to reading the last body byte.</summary>
     internal TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
@@ -145,7 +156,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         request.Content = new ByteArrayContent(buffer.ToArray());
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         request.Headers.Add(_checkHeader, _checksAfterOpen);
-        if (accountToken is not null && ShareEndpoint.IsDefault(Endpoint))
+        if (accountToken is not null && IsDefaultEndpoint)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accountToken);
         }
@@ -156,7 +167,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
             return (null, failure, Describe(failure));
         }
 
-        if (status == HttpStatusCode.Unauthorized && ShareEndpoint.IsDefault(Endpoint))
+        if (status == HttpStatusCode.Unauthorized && IsDefaultEndpoint)
         {
             return (null, ShareFailure.AccountRequired, Describe(ShareFailure.AccountRequired));
         }
@@ -243,7 +254,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
 
         using var request = Request(HttpMethod.Post, "/v1/share/" + id + "/open");
         request.Headers.Add(_checkHeader, _checksAfterOpen);
-        var sendsToken = accountToken is not null && ShareEndpoint.IsDefault(Endpoint);
+        var sendsToken = accountToken is not null && IsDefaultEndpoint;
         if (sendsToken)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accountToken);
@@ -409,9 +420,9 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     /// <summary>What a front end says once the account has made as many links as the service allows in a day.</summary>
     public const string QuotaReached = "this keypaste account has made as many share links as it may today; try again tomorrow";
 
-    private string Server => ShareEndpoint.IsDefault(Endpoint) ? Endpoint.Host : Endpoint.Authority;
+    private string Server => IsDefaultEndpoint ? _endpoint.Host : _endpoint.Authority;
 
-    private HttpRequestMessage Request(HttpMethod method, string path) => NewRequest(Endpoint, method, path);
+    private HttpRequestMessage Request(HttpMethod method, string path) => NewRequest(_endpoint, method, path);
 
     private Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
         SendAsync(_handler, request, Timeout, ct);

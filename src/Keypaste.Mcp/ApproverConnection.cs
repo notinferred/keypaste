@@ -125,14 +125,17 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
     /// <summary>Who this bridge's client says it is, sent on every attach so the owner can count it; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): read when attaching, because the handshake that names the client comes after this connection is built.</remarks>
-    internal Func<AttachClient?>? Identity { get; set; }
+    internal Func<AttachClient?>? Identity { get; init; }
 
     /// <summary>The globs this bridge answers with, sent on every attach so the owner can say what its agents can see; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): every request still carries its own exposure, which is what is enforced.</remarks>
-    internal IReadOnlyList<string>? Exposure { get; set; }
+    internal IReadOnlyList<string>? Exposure { get; init; }
 
     /// <summary>Cancelled once the client has closed the bridge's standard input, which withdraws every exchange still in flight.</summary>
     internal CancellationToken InputEnded { get; init; }
+
+    /// <summary>Whether the client has closed the bridge's standard input, so a call made now is never sent and is recorded as cancelled.</summary>
+    internal bool HasInputEnded => InputEnded.IsCancellationRequested;
 
     /// <summary>
     /// The longest an exchange one prompt answers may take: the longest window a person can be given

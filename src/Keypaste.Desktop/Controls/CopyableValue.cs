@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Controls;
@@ -309,7 +310,7 @@ internal sealed class CopyableValue : FieldCell
         if (e.Source is SelectableTextBlock { SelectedText: { Length: > 0 } selection } && GetValue(ClipboardProperty) is { } clipboard)
         {
             e.Handled = true;
-            _ = DataContext is ViewModels.ICountsCopies item
+            _ = DataContext is ICountsCopies item
                 ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }

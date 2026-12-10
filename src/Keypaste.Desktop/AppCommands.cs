@@ -3,10 +3,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
@@ -120,7 +121,6 @@ internal sealed class AppCommands
     internal static string GenerateHeader => Strings.GeneratePasswordXf22f07;
     internal const string HelpAddress = "https://keypaste.com/help/";
     internal const string ProblemAddress = "https://github.com/notinferred/keypaste/issues";
-    internal const string SourceAddress = "https://github.com/notinferred/keypaste";
 
     private static readonly AppMenuSeparator _line = new();
 
@@ -762,7 +762,7 @@ internal sealed class AppCommands
         else if (CopyableValue.GetClipboard(value) is { } clipboard && value.Text is { Length: > 0 } text)
         {
             var label = value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection;
-            _ = value.DataContext is ViewModels.ICountsCopies item
+            _ = value.DataContext is ICountsCopies item
                 ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(text, label))
                 : clipboard.CopyAsync(text, label);
         }

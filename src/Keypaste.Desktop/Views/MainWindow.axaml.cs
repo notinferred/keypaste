@@ -8,6 +8,8 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views;
 

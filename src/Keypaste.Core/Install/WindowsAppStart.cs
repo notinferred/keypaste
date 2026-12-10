@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace Keypaste.Core.Ownership;
+namespace Keypaste.Core.Install;
 
 /// <summary>What starting a program on Windows asks of the system.</summary>
 internal interface IWindowsProcesses

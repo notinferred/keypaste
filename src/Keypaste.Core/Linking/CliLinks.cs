@@ -1,6 +1,5 @@
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
-using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Linking;
@@ -66,7 +65,7 @@ public static class CliLinks
         ArgumentException.ThrowIfNullOrEmpty(home);
         ArgumentException.ThrowIfNullOrEmpty(appDirectory);
 
-        var beside = Path.Combine(appDirectory, McpServerLocator.FileName);
+        var beside = Path.Combine(appDirectory, CliProgram.FileName);
 
         if (!File.Exists(beside))
         {
@@ -86,7 +85,7 @@ public static class CliLinks
     internal static string? BundledProgram(string appDirectory)
     {
         var macOS = new DirectoryInfo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDirectory)));
-        var program = Path.Combine(macOS.FullName, McpServerLocator.FileName);
+        var program = Path.Combine(macOS.FullName, CliProgram.FileName);
 
         return macOS is { Name: "MacOS", Parent: { Name: "Contents", Parent.Name: var bundle } }
             && bundle.EndsWith(".app", StringComparison.Ordinal)

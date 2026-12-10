@@ -1,9 +1,10 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
@@ -702,7 +703,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return string.Empty;
         }
 
-        var listing = ProjectCatalog.Read(vault).Projects.FirstOrDefault(project => project.Name == stage.Project)?.Environments.FirstOrDefault(environment => environment.Name == stage.Environment);
+        var listing = ProjectCatalog.Read(vault).Find(stage.Project, stage.Environment);
         var variables = (vault.Fields(row.Keys[0].Finding.Entry) ?? [])
             .Select(field => field.Name)
             .Where(EnvConvention.IsEnvNamedField)

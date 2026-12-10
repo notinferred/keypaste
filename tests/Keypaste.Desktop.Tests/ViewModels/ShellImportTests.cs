@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels;

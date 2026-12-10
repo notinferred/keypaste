@@ -1,11 +1,11 @@
 using System.CommandLine;
 using Keypaste.Cli.Styling;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Updates;
 
 namespace Keypaste.Cli.Commands;
 

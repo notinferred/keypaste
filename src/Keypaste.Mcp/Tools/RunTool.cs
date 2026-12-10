@@ -206,7 +206,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
         line.Recorded = reply is not null;
 
         // A client that closed the bridge's input has gone as surely as one that cancelled.
-        if (cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return Finish(client, line, Verdict.Denied(AuditMethod.Cancelled, "the agent withdrew the request"), null);
         }

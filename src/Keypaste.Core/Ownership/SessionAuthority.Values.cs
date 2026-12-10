@@ -182,7 +182,7 @@ public sealed partial class SessionAuthority
             survey.Holding,
             rule,
             runs: request.AllowRun && AgentNames.IsNamed(label) && rules.Runs(label),
-            values.Denials.DeniedAt(deniedKey, lifetime.Id));
+            values.DeniedAt(deniedKey, lifetime.Id));
 
         if (plan.Step == ValueStep.Refuse)
         {
@@ -233,7 +233,7 @@ public sealed partial class SessionAuthority
 
         if (decided is { UseOnce: { } typed, Reply.Decision: AuditDecision.Granted } && label is not null)
         {
-            values.OneUse.Hold(new OneUseBinding(label, survey.Project, survey.Stage, survey.Variable), typed, lifetime.Id);
+            values.HoldOneUse(new OneUseBinding(label, survey.Project, survey.Stage, survey.Variable), typed, lifetime.Id);
         }
 
         return decided.Reply;
@@ -295,7 +295,7 @@ public sealed partial class SessionAuthority
 
             var where = $"{survey.Project}/{survey.Stage}";
             var deniedKey = ValueRequestRules.DeniedKey(deniedBy, where, survey.Variable);
-            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, CategoryRule.Ask, runs: true, values.Denials.DeniedAt(deniedKey, lifetime.Id));
+            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, CategoryRule.Ask, runs: true, values.DeniedAt(deniedKey, lifetime.Id));
 
             bool Record(ValueReply reply, string? origin) =>
                 _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key));
@@ -400,7 +400,7 @@ public sealed partial class SessionAuthority
             return false;
         }
 
-        return values.Denials.Forget(
+        return values.ForgetDenials(
             where,
             variable,
             held,

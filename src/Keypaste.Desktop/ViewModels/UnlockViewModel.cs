@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;

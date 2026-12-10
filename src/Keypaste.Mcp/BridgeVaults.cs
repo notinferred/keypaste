@@ -87,29 +87,20 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <param name="options">The bridge's options.</param>
     /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
     /// <param name="closedApp">Starts the app installed with the bridge when keypaste is closed, or null to start nothing.</param>
-    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null)
+    /// <param name="identity">Who the client says it is, read on each attach for the owners' display alone (THREATS.md T-3), or null to say nothing.</param>
+    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null, Func<AttachClient?>? identity = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
 #pragma warning disable CA2000 // Each connection goes into its route, and DisposeAsync disposes every route's.
         VaultRoute Route(BridgeVault? vault)
         {
-            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, ClosedApp = closedApp };
+            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, ClosedApp = closedApp, Identity = identity, Exposure = options.Exposure.Globs };
             return new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault));
         }
 #pragma warning restore CA2000
 
         return new BridgeVaults(options.Vaults.Count == 0 ? [Route(null)] : [.. options.Vaults.Select(Route)], inputEnded);
-    }
-
-    /// <summary>Has every attach say who the client is and what this bridge exposes, for the owners' display alone (THREATS.md T-3).</summary>
-    internal void Describe(Func<AttachClient?> identity, IReadOnlyList<string> exposure)
-    {
-        foreach (var route in Routes)
-        {
-            route.Connection.Identity = identity;
-            route.Connection.Exposure = exposure;
-        }
     }
 
     /// <summary>The routes a search or listing naming <paramref name="vault"/> reaches: that vault's, or every one when it names none.</summary>

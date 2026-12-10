@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Avalonia.Controls;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;

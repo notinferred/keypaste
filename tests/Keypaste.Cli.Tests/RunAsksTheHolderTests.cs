@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Xunit;
 

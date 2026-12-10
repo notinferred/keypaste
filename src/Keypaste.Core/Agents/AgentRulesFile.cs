@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Agents;
@@ -90,8 +91,8 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// seal is checked over the text as 1.0.0 rendered it, and the owner writes it again in this form once (<see cref="IAgentRules.TryRewriteEarlierForm"/>).
 /// </para>
 /// </remarks>
-/// <param name="path">The rules, from <see cref="Audit.KeypasteHome.AgentsPath"/>.</param>
-/// <param name="homeIdPath">This home's identity, from <see cref="Audit.KeypasteHome.HomeIdPath"/>.</param>
+/// <param name="path">The rules, from <see cref="KeypasteHome.AgentsPath"/>.</param>
+/// <param name="homeIdPath">This home's identity, from <see cref="KeypasteHome.HomeIdPath"/>.</param>
 public sealed class AgentRulesFile(string path, string homeIdPath)
 {
     private const string _sealTable = "seal";
@@ -140,14 +141,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
     /// <param name="vault">The vault.</param>
     /// <returns>The file.</returns>
-    public static AgentRulesFile For(string? home, Ownership.VaultIdentity vault) =>
-        new(Audit.KeypasteHome.AgentsPath(home, vault), Audit.KeypasteHome.HomeIdPath(home));
+    public static AgentRulesFile For(string? home, VaultIdentity vault) =>
+        new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home));
 
     /// <summary>The one <c>agents.toml</c> every vault in a home shared before each vault kept its own, read only to move its rules to the vault that sealed them.</summary>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
     /// <returns>The file.</returns>
     public static AgentRulesFile Shared(string? home) =>
-        new(Audit.KeypasteHome.SharedAgentsPath(home), Audit.KeypasteHome.HomeIdPath(home));
+        new(KeypasteHome.SharedAgentsPath(home), KeypasteHome.HomeIdPath(home));
 
     /// <summary>The rules the file says, unverified: what <c>keypaste agents</c> lists.</summary>
     /// <param name="rules">The rules, when the file could be read.</param>

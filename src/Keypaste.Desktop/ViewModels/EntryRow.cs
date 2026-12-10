@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Web;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -256,7 +257,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal bool InProject { get; init; }
 
     /// <summary>The registrable domain of the item's website, scrubbed for drawing, which folds accounts on one site together; empty without a website.</summary>
-    internal string Site => _site ??= Core.Browser.WebOrigin.TryReadItem(Url.Trim(), out var origin)
+    internal string Site => _site ??= WebOrigin.TryReadItem(Url.Trim(), out var origin)
         ? DisplayTextSanitizer.Sanitize(origin.Site ?? origin.Host, DisplayTextSanitizer.MaximumLength).Text
         : string.Empty;
 

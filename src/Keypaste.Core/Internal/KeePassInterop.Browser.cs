@@ -2,6 +2,8 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 
+using Keypaste.Core.Web;
+
 namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
@@ -227,5 +229,5 @@ internal sealed partial class KeePassInterop
             group.CustomData.Get(_browserRestrictKey) ?? parent.RestrictKey);
     }
 
-    private static Browser.WebOrigin? OriginOf(string value) => Browser.WebOrigin.TryReadItem(value.Trim(), out var origin) ? origin : null;
+    private static WebOrigin? OriginOf(string value) => WebOrigin.TryReadItem(value.Trim(), out var origin) ? origin : null;
 }

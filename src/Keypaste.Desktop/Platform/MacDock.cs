@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>
 /// Gives the app its Dock icon on macOS only while its window is open, and answers the app menu's Hide

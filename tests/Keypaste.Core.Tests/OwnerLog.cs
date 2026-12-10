@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

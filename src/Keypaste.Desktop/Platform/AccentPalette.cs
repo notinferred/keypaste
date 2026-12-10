@@ -3,7 +3,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>
 /// Every accent colour the app draws, derived from the system's accent for one palette, each moved only as far as it must be to read on its grounds.

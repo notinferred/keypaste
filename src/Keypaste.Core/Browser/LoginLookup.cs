@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Browser;
 

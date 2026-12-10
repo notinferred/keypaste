@@ -1,10 +1,12 @@
 using System.Text.RegularExpressions;
-using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Session;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -122,7 +124,7 @@ public sealed partial class CrashReportingTests : IDisposable
         using var crashes = Reporting();
         crashes.Agree(send: true);
 
-        crashes.Unexpected(Thrown("SENTINEL-UNEXPECTED"), CrashReporting.PromptSite);
+        crashes.Unexpected(Thrown("SENTINEL-UNEXPECTED"), CrashSites.PromptSite);
 
         var report = Assert.Single(crashes.Waiting()).Text;
         Assert.Contains("\"kind\":\"unexpected\",\"site\":\"WindowApprovalChannel.Show\"", report, StringComparison.Ordinal);
@@ -200,7 +202,7 @@ public sealed partial class CrashReportingTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).SendCrashReports);
         Assert.False(Directory.Exists(Folder));
         Assert.False(crashes.Crash(Thrown("SENTINEL-AFTER-OFF")));
-        crashes.Unexpected(Thrown("SENTINEL-AFTER-OFF"), CrashReporting.PromptSite);
+        crashes.Unexpected(Thrown("SENTINEL-AFTER-OFF"), CrashSites.PromptSite);
         Assert.False(Directory.Exists(Folder));
     }
 

@@ -3,6 +3,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop.Session;
 
@@ -75,6 +76,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     /// <summary>The vault the unlock screen opens, and the window is built on while it is unlocked.</summary>
     internal OpenVault InView { get; }
+
+    /// <summary>keypaste's home, which every vault open here shares.</summary>
+    internal string Home => InView.Session.Home;
 
     /// <summary>Every vault open in the app, the one in view first, unlocked or not.</summary>
     internal IReadOnlyList<OpenVault> All

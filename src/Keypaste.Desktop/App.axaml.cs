@@ -10,8 +10,9 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -26,6 +27,8 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Theme;
@@ -442,9 +445,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>Whether the arguments start the app for a request that found keypaste closed (S-0008c).</summary>
     /// <param name="args">The process's arguments.</param>
-    /// <returns>True when <see cref="Core.Ownership.InstalledApp.StartFlag"/> is among them.</returns>
+    /// <returns>True when <see cref="InstalledApp.StartFlag"/> is among them.</returns>
     internal static bool StartsForRequest(IEnumerable<string> args) =>
-        args.Any(arg => string.Equals(arg, Core.Ownership.InstalledApp.StartFlag, StringComparison.Ordinal));
+        args.Any(arg => string.Equals(arg, InstalledApp.StartFlag, StringComparison.Ordinal));
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>
@@ -626,7 +629,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         // Closing the window is the person's no to a browser's request it was asking to unlock for.
-        _waitingList?.BrowserUnlocks?.Refused();
+        _waitingList?.RefuseBrowserUnlock();
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -769,7 +772,7 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>Whether an agent's prompt, or a request on the unlock screen's Waiting to unlock, waits for the person.</summary>
-    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.Waiting.Waiting.Count > 0;
+    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.HasWaiting == true;
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -916,6 +919,7 @@ internal sealed partial class App : Application, IDisposable
         RemovalFor ?? RemovalFromThisComputer,
         KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
         _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
+        TimeProvider.System,
         StopSettingUpBrowsers,
         StartSettingUpBrowsers,
         QuitAfterRemoval);
@@ -1422,7 +1426,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _unlock.Woken += OnUnlockWoken;
-        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.BrowserUnlocks?.Refused();
+        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.RefuseBrowserUnlock();
         _waitingList?.Watch(_unlock);
 
         ShowUnlockScreen();
@@ -1650,7 +1654,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (_unlock is { } unlock)
         {
-            var besides = _waitingList?.Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault)) == true;
+            var besides = _waitingList?.WaitsBesidesTheUnlock(vault) == true;
             _unlockForBrowser = besides ? null : vault;
             unlock.TakeHanded(vault);
             unlock.Wake();
@@ -1723,7 +1727,7 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     private WaitingList WaitingListFor(OpenVaults vaults)
     {
-        var auditPath = Core.Audit.KeypasteHome.AuditPath(vaults.InView.Session.Home);
+        var auditPath = KeypasteHome.AuditPath(vaults.Home);
         var waiting = new WaitingToUnlock(
             TimeProvider.System,
             () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null);

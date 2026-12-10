@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Projects;
 
@@ -29,7 +30,7 @@ public sealed record FolderAllowance(string Folder, string ProjectId, string Ver
 /// without counting, since a copy only decides what a change is shown against.
 /// </para>
 /// </remarks>
-/// <param name="path">This vault's file in this home, from <see cref="Audit.KeypasteHome.FoldersPath"/>.</param>
+/// <param name="path">This vault's file in this home, from <see cref="KeypasteHome.FoldersPath"/>.</param>
 /// <param name="home">This home's identity, kept beside the agent rules.</param>
 /// <param name="vault">The unlocked vault, or null while it is locked.</param>
 /// <param name="save">Saves an edit to that vault: under the app's claim, or by the command holding it open.</param>
@@ -60,8 +61,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <param name="vault">The unlocked vault, or null while it is locked.</param>
     /// <param name="save">Saves an edit to that vault.</param>
     /// <returns>The allows.</returns>
-    public static FolderAllowances For(string? keypasteHome, Ownership.VaultIdentity identity, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save) =>
-        new(Audit.KeypasteHome.FoldersPath(keypasteHome, identity), AgentRulesFile.For(keypasteHome, identity), vault, save);
+    public static FolderAllowances For(string? keypasteHome, VaultIdentity identity, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save) =>
+        new(KeypasteHome.FoldersPath(keypasteHome, identity), AgentRulesFile.For(keypasteHome, identity), vault, save);
 
     /// <summary>The file this vault's allows live in.</summary>
     public string Path => _path;

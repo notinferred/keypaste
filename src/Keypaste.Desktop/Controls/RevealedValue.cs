@@ -4,7 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 

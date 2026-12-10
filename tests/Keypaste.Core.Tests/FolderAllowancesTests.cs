@@ -1,5 +1,5 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Xunit;
 

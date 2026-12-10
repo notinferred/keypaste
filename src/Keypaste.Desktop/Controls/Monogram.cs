@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Controls;
 

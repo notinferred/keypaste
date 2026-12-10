@@ -1,11 +1,11 @@
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>
 /// A row that will hand over its value for as long as somebody has it revealed.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The seam between <see cref="Controls.RevealedValue"/> and whatever is behind it. The control is
+/// The seam between <c>RevealedValue</c> and whatever is behind it. The control is
 /// deliberately ignorant of vaults: it knows how many dots to draw, and it knows to ask this for a
 /// value when revealed and to say so when hidden.
 /// </para>

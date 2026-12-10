@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Desktop.Tests;
@@ -43,7 +44,7 @@ internal sealed class TempVault : IDisposable
     internal static void Sees(Vault vault, params string[] agents)
     {
         var home = System.IO.Path.GetDirectoryName(vault.Path)!;
-        var file = AgentRulesFile.For(home, Core.Ownership.VaultIdentity.Of(home, vault.Path));
+        var file = AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path));
         var sealer = new SealedAgentRules(file, () => vault, edit =>
         {
             edit(vault);
@@ -61,7 +62,7 @@ internal sealed class TempVault : IDisposable
     /// <param name="text">What the file holds.</param>
     internal void WriteRules(string text)
     {
-        var path = AgentRulesFile.For(Home, Core.Ownership.VaultIdentity.Of(Home, Path_)).Path;
+        var path = AgentRulesFile.For(Home, VaultIdentity.Of(Home, Path_)).Path;
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
     }
@@ -82,7 +83,7 @@ internal sealed class TempVault : IDisposable
     /// <summary>Writes a recent-vaults list containing this vault.</summary>
     internal void RememberSelf() =>
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(Home),
+            KeypasteHome.RecentPath(Home),
             [new Core.Recent.RecentVault(Path_, AppClock.Start)]);
 
     /// <summary>A path inside the same directory that holds no file at all.</summary>
