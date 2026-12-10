@@ -27,7 +27,7 @@
         "type": "Project",
         "dependencies": {
           "KeePassLib": "[1.0.0, )",
-          "Keypaste.Infrastructure": "[1.0.0, )",
+          "Keypaste.Infrastructure": "[1.0.1, )",
           "Polly.Core": "[8.9.0, )"
         }
       },
@@ -40,7 +40,7 @@
       "keypaste.mcp": {
         "type": "Project",
         "dependencies": {
-          "Keypaste.Core": "[1.0.0, )",
+          "Keypaste.Core": "[1.0.1, )",
           "ModelContextProtocol.Core": "[1.4.1, )"
         }
       },

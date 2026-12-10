@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Gives a macOS runner keypaste's Developer ID for one job, and submits what it signed to Apple's notary service in
-# one job and staples Apple's verdict in a later one, so no job waits on Apple.
+# Gives a macOS runner keypaste's Developer ID for one job, submits what it signed to Apple's notary service, and
+# staples Apple's verdict once asked, so a caller decides whether and how long to wait for it.
 #
 #   identity <policy>     Prints identity=<SHA-1 or -> for $GITHUB_OUTPUT, as the definition's macOS signing policy
 #                         says. Under developer-id the identity is imported from MACOS_CERTIFICATE_P12 and
