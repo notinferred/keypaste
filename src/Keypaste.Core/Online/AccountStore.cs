@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Keypaste.Core.Home;
 
-namespace Keypaste.Core.Account;
+namespace Keypaste.Core.Online;
 
 /// <summary>The keypaste account this computer is signed in to.</summary>
 /// <param name="AccountId">The account's id, as the service made it.</param>

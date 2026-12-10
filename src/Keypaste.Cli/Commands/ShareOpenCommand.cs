@@ -3,12 +3,11 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

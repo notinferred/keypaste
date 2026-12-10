@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>How a share-created audit line words its reason, and how a reader gets the recipient and expiry back.</summary>
 /// <remarks>One format, written and read here, so a screen naming "maya@acme.dev · Link · 24h" cannot drift from the line.</remarks>

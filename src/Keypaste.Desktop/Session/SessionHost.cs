@@ -7,8 +7,8 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 
 namespace Keypaste.Desktop.Session;
 

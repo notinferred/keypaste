@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Account;
+using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;

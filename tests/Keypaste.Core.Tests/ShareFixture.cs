@@ -1,5 +1,5 @@
 using Keypaste.Core.Audit;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Tests;
 

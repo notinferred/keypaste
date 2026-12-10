@@ -1,7 +1,6 @@
 using Avalonia.Data.Converters;
 using Keypaste.Core;
-using Keypaste.Core.Account;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;

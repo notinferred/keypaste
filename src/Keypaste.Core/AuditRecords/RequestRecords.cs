@@ -3,6 +3,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.AuditRecords;
 
@@ -639,7 +640,7 @@ public static class RequestRecords
             AddSharedItem add => (add.Title ?? add.Payload.Title, null, "adds an item from a share link"),
             RevokeShare revoke => (string.Empty, null, $"ends share {revoke.Id}"),
             ForgetExpiredShares => (string.Empty, null, "forgets expired share links"),
-            CreateShare create => (create.Item, create.Field, $"makes a share link, {Count(create.Views, "view")}, {Sharing.ShareInfo.FormatTtl(create.Ttl)}{(create.Seal == ShareSeal.None ? string.Empty : ", passphrase")}"),
+            CreateShare create => (create.Item, create.Field, $"makes a share link, {Count(create.Views, "view")}, {ShareInfo.FormatTtl(create.Ttl)}{(create.Seal == ShareSeal.None ? string.Empty : ", passphrase")}"),
             _ => (string.Empty, null, "an edit"),
         };
 

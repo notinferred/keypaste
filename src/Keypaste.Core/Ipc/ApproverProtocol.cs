@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Infrastructure;
 
 using static Keypaste.Core.Ipc.ApproverWire;

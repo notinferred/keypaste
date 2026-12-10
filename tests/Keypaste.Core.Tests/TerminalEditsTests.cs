@@ -1,4 +1,5 @@
 using Keypaste.Core.Editing;
+using Keypaste.Core.Online;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -55,7 +56,7 @@ public sealed class TerminalEditsTests : IDisposable
     public void A_shared_item_previews_its_title_sender_and_field_names_and_takes_the_first_free_title()
     {
         _vault.AddEntry(new VaultEntry { Title = "github", Password = "held" });
-        var payload = new Sharing.SharePayload("github", [new("password", _sentinel), new("notes", "{CMD:x}"), new("Title", "b")], DateTimeOffset.UnixEpoch);
+        var payload = new SharePayload("github", [new("password", _sentinel), new("notes", "{CMD:x}"), new("Title", "b")], DateTimeOffset.UnixEpoch);
         var edit = new AddSharedItem(null, payload, "sam@acme.dev");
 
         var preview = Check(edit).Preview!;

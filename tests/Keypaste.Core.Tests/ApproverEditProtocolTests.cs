@@ -2,7 +2,7 @@ using System.Text;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Infrastructure;
 using Xunit;
 

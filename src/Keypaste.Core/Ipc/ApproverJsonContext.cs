@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Ipc;
 
@@ -951,7 +952,7 @@ internal sealed class SharedFrame(AddSharedItem add)
     public IEnumerable<SharedFieldFrame> Fields => add.Payload.Fields.Select(each => new SharedFieldFrame(each));
 }
 
-internal sealed class SharedFieldFrame(Sharing.ShareField shared)
+internal sealed class SharedFieldFrame(ShareField shared)
 {
     public string Name => shared.Name;
     public string Value => shared.Value;

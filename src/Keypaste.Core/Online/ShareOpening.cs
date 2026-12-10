@@ -1,10 +1,9 @@
 #pragma warning disable RS0030 // Opening a share drives the share client.
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Keypaste.Core.Account;
 using Keypaste.Core.Ownership;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>Where a share link points: the service that holds its envelope, its id and the key only the link carries.</summary>
 /// <param name="Endpoint">The service to fetch the envelope from.</param>

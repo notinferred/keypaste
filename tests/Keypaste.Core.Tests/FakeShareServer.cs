@@ -4,8 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Account;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Tests;
 

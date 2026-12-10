@@ -1,5 +1,5 @@
 using System.Net;
-using Keypaste.Core.Account;
+using Keypaste.Core.Online;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

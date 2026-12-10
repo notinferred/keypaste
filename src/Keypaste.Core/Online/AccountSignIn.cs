@@ -1,8 +1,7 @@
 #pragma warning disable RS0030 // Signing in drives the account client.
 using System.Collections.Concurrent;
-using Keypaste.Core.Sharing;
 
-namespace Keypaste.Core.Account;
+namespace Keypaste.Core.Online;
 
 /// <summary>How waiting for a sign-in ended.</summary>
 public enum SignInEnd

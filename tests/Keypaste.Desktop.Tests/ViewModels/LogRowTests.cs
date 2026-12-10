@@ -1,6 +1,6 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 

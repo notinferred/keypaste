@@ -1,4 +1,4 @@
-using Keypaste.Core.Account;
+using Keypaste.Core.Online;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Terms;
 

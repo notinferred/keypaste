@@ -2,9 +2,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Keypaste.Core.Sharing;
 
-namespace Keypaste.Core.Account;
+namespace Keypaste.Core.Online;
 
 /// <summary>A sign-in the service has mailed a link for, which this computer polls until it is confirmed.</summary>
 /// <param name="Id">The sign-in's id, which the poll's path names.</param>

@@ -3,9 +3,8 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Keypaste.Core.Account;
 
-namespace Keypaste.Core.Sharing;
+namespace Keypaste.Core.Online;
 
 /// <summary>Why the share server did not do what was asked.</summary>
 public enum ShareFailure
