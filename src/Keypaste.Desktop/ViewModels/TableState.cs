@@ -45,6 +45,16 @@ internal sealed class TableState(string id, IReadOnlyList<TableColumn> columns, 
 
     internal IReadOnlyList<TableColumn> Columns => columns;
 
+    /// <summary>The header's sorts: each column, and which way the one in force runs.</summary>
+    internal IReadOnlyList<SortChoice> SortChoices =>
+    [
+        .. columns.Select(column => new SortChoice(
+            column.Key,
+            column.Name,
+            HeadName(column.Key),
+            Order is { AsRowsArrive: false } order && order.Column == column.Key ? (order.Descending ? "arrow-down" : "arrow-up") : null)),
+    ];
+
     /// <summary>The order in force, or null for the order the rows arrive in.</summary>
     internal TableOrder? Order => _chosen is { } chosen && !_dropped.Contains(chosen.Column) ? chosen : ownOrder;
 
@@ -72,6 +82,9 @@ internal sealed class TableState(string id, IReadOnlyList<TableColumn> columns, 
         _chosen = chosen == ownOrder ? null : chosen;
         OrderChanged?.Invoke();
     }
+
+    /// <summary>What a column is called, or null when <paramref name="key"/> is not one of this table's.</summary>
+    internal string? NameOf(string key) => columns.FirstOrDefault(column => column.Key == key)?.Name;
 
     /// <summary>What a head says of itself: its column and the direction, in words.</summary>
     internal string HeadName(string column)

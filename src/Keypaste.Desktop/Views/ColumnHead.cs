@@ -44,10 +44,10 @@ internal sealed class ColumnHead : TextBlock
 
     private void Label()
     {
-        if (TableColumns.GetTable(this)?.Columns.FirstOrDefault(column => column.Key == Column) is { } column)
+        if (TableColumns.GetTable(this)?.NameOf(Column) is { } name)
         {
-            Text = column.Name.ToUpperInvariant();
-            AutomationProperties.SetName(this, column.Name);
+            Text = name.ToUpperInvariant();
+            AutomationProperties.SetName(this, name);
         }
     }
 }

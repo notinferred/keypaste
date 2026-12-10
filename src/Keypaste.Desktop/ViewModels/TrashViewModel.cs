@@ -123,14 +123,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string DetailTitle => SelectedRows.Count > 1 ? Invariant($"{SelectedRows.Count} items") : _selected?.DisplayTitle ?? string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
-    internal IReadOnlyList<SortChoice> SortChoices =>
-    [
-        .. Table.Columns.Select(column => new SortChoice(
-            column.Key,
-            column.Name,
-            Table.HeadName(column.Key),
-            Table.Order is { AsRowsArrive: false } order && order.Column == column.Key ? (order.Descending ? "arrow-down" : "arrow-up") : null)),
-    ];
+    internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
 
     /// <summary>A sort's choice from the list's header: its column, and again to reverse.</summary>
     [RelayCommand]

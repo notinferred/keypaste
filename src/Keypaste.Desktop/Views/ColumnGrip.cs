@@ -61,9 +61,9 @@ internal sealed class ColumnGrip : Border
 
         Margin = new Thickness(0, 0, Over(Columns?.ColumnSpacing ?? 0) - _target, 0);
 
-        if (TableColumns.GetTable(this)?.Columns.FirstOrDefault(column => column.Key == Column) is { } named)
+        if (TableColumns.GetTable(this)?.NameOf(Column) is { } named)
         {
-            var name = $"Resize the {named.Name} column";
+            var name = $"Resize the {named} column";
             AutomationProperties.SetName(this, name);
             ToolTip.SetTip(this, $"{name}. {_keysHelp}");
         }
