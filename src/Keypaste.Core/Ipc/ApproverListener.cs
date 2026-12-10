@@ -128,6 +128,9 @@ public sealed class ApproverListener : IDisposable
         _waiting[0] = Create();
     }
 
+    /// <summary>The clock a stopping listener's one second more for each delivery runs on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>How many connections have been accepted. A status line, not a decision input.</summary>
     public int Accepted => Volatile.Read(ref _connections);
 
@@ -241,7 +244,7 @@ public sealed class ApproverListener : IDisposable
                     // A reply is delivered for as long as its peer takes to read it, and a stop gives it one
                     // second more: a request a lock or a shutdown withdrew still has its denial to deliver,
                     // which the owner has recorded, rather than a reply that never came.
-                    using var delivery = new CancellationTokenSource();
+                    using var delivery = new CancellationTokenSource(Timeout.InfiniteTimeSpan, Clock);
                     using var stopping = cancellationToken.Register(
                         static state => ((CancellationTokenSource)state!).CancelAfter(_deliveryBound), delivery);
                     if (await DeliverAsync(framer, counted, reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false) is { } failed)
