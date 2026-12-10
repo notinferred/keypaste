@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>Who asks the person to type a value keypaste does not hold.</summary>

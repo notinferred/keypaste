@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>

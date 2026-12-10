@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Pipes;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;

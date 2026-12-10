@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Home;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Agents;
@@ -128,7 +129,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         Lines = 2048 + (_retiredFills * 6),
         Bytes = 256 * 1024,
         LineLength = 1024,
-        StringLength = Approval.CredentialRequestRules.MaximumEntryLength + 128,
+        StringLength = CredentialRequestRules.MaximumEntryLength + 128,
     };
 
     /// <summary>The file the rules are read from and written to.</summary>

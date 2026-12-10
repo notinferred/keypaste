@@ -4,6 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
 

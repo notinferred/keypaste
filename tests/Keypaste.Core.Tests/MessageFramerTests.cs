@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 

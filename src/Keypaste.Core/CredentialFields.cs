@@ -1,6 +1,6 @@
 using Keypaste.Core.Totp;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core;
 
 /// <summary>The one rule for which fields leave by name: to an agent, a run's reference or a share.</summary>
 /// <remarks>

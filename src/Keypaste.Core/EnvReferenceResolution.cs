@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 

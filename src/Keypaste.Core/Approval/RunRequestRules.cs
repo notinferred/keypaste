@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 

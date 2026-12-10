@@ -6,6 +6,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;

@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What kind of value an agent asks for, which decides how its request is answered.</summary>
@@ -96,8 +97,8 @@ public static class FieldCategories
             "username" => FieldCategory.Username,
             "url" => FieldCategory.Url,
             "notes" => FieldCategory.Notes,
-            Approval.CredentialFields.Totp => FieldCategory.Totp,
-            Approval.CredentialFields.Attachment => FieldCategory.Attachment,
+            CredentialFields.Totp => FieldCategory.Totp,
+            CredentialFields.Attachment => FieldCategory.Attachment,
             _ when tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) => FieldCategory.ProjectVariable,
             _ when isProtected && kind == ItemKind.Card => FieldCategory.Card,
             _ when isProtected && kind == ItemKind.Identity => FieldCategory.Identity,

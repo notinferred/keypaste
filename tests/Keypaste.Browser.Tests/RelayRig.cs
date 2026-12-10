@@ -7,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.FakeBrowser;
 using Xunit;
 

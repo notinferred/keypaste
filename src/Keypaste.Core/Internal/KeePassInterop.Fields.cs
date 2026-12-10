@@ -628,7 +628,7 @@ internal sealed partial class KeePassInterop
 
         return PlaceholderFields.Of(
             Read(entry, groupPath),
-            names.Where(Approval.CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
+            names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
             names,
             names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))));
     }

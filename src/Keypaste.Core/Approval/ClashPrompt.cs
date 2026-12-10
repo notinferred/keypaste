@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>A value a prompt may show the person when they press Reveal, which no log, debugger or string of the prompt prints.</summary>

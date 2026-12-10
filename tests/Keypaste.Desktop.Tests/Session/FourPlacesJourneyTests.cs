@@ -13,6 +13,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
