@@ -9,6 +9,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;
 
