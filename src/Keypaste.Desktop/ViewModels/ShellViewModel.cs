@@ -130,7 +130,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
-        Toasts.Shown.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowsUpdateNotice));
+        Toasts.ShownChanged += () => OnPropertyChanged(nameof(ShowsUpdateNotice));
         Clipboard.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ClipboardCountdown.IsVisible) or null or "")
@@ -1313,7 +1313,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// Whether the update notice shows among the notices: while it has something to say and no toast is showing, since one
     /// toast shows at a time and the update notice, which waits for the person, comes back once the toast has gone.
     /// </summary>
-    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && Toasts.Shown.Count == 0;
+    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && !Toasts.IsShowing;
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes

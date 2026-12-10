@@ -43,10 +43,19 @@ internal sealed class Toast : IDisposable
 
     internal bool HasOffer => Offer is not null;
 
+    /// <summary>The offer's button words, or null when it offers nothing.</summary>
+    internal string? OfferLabel => Offer?.Label;
+
     /// <summary>A second thing it offers beside the first, such as a move's Undo beside its Show, or null.</summary>
     internal ToastAction? SecondOffer { get; }
 
     internal bool HasSecondOffer => SecondOffer is not null;
+
+    /// <summary>The second offer's button words, or null when there is none.</summary>
+    internal string? SecondOfferLabel => SecondOffer?.Label;
+
+    /// <summary>What the toast says and offers, as it was shown.</summary>
+    internal (string Message, ToastTone Tone, ToastAction? Offer, ToastAction? Second) Content => (Message, Tone, Offer, SecondOffer);
 
     /// <summary>Does what the toast offers and takes the toast away.</summary>
     internal RelayCommand ActCommand { get; }
@@ -116,7 +125,13 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
     private (string Message, ToastTone Tone, ToastAction? Offer, ToastAction? Second)? _waiting;
     private bool _isHeld;
 
+    /// <summary>Raised when a toast shows or goes.</summary>
+    internal event Action? ShownChanged;
+
     internal ObservableCollection<Toast> Shown { get; } = [];
+
+    /// <summary>Whether a toast is on screen.</summary>
+    internal bool IsShowing => Shown.Count > 0;
 
     internal static TimeSpan DurationOf(string message) => TimeSpan.FromTicks(Math.Max(_shortest.Ticks, _perCharacter.Ticks * message.Length));
 
@@ -129,7 +144,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         {
             if (value && !_isHeld && Shown.LastOrDefault() is { } showing)
             {
-                _waiting ??= (showing.Message, showing.Tone, showing.Offer, showing.SecondOffer);
+                _waiting ??= showing.Content;
 
                 foreach (var toast in Shown.ToList())
                 {
@@ -155,7 +170,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
             return;
         }
 
-        if (Shown.FirstOrDefault(toast => toast.Message == message && toast.Tone == tone && toast.Offer == offer && toast.SecondOffer == second) is { } same)
+        if (Shown.FirstOrDefault(toast => toast.Content == (message, tone, offer, second)) is { } same)
         {
             same.Restart();
             return;
@@ -167,6 +182,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         }
 
         Shown.Add(new Toast(message, tone, clock, post, Remove, offer, second));
+        ShownChanged?.Invoke();
     }
 
     public void Dispose()
@@ -180,6 +196,9 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
     private void Remove(Toast toast)
     {
         toast.Dispose();
-        Shown.Remove(toast);
+        if (Shown.Remove(toast))
+        {
+            ShownChanged?.Invoke();
+        }
     }
 }
