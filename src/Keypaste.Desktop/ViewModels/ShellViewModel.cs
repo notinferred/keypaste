@@ -667,7 +667,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         using var read = session.Read();
 
         return read.Vault is { } open
-            && ProjectCatalog.Read(open).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal));
+            && ProjectCatalog.Read(open).Find(project) is not null;
     }
 
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);

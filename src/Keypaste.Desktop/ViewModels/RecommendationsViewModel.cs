@@ -703,7 +703,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return string.Empty;
         }
 
-        var listing = ProjectCatalog.Read(vault).Projects.FirstOrDefault(project => project.Name == stage.Project)?.Environments.FirstOrDefault(environment => environment.Name == stage.Environment);
+        var listing = ProjectCatalog.Read(vault).Find(stage.Project, stage.Environment);
         var variables = (vault.Fields(row.Keys[0].Finding.Entry) ?? [])
             .Select(field => field.Name)
             .Where(EnvConvention.IsEnvNamedField)

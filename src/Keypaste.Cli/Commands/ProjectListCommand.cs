@@ -97,7 +97,7 @@ internal static class ProjectListCommand
 
             var catalog = ProjectCatalog.Read(vault);
 
-            if (catalog.Projects.FirstOrDefault(listed => string.Equals(listed.Name, project, StringComparison.Ordinal)) is not { } listing)
+            if (catalog.Find(project) is not { } listing)
             {
                 context.Stderr.WriteLine($"keypaste project show: no project '{project}'");
                 return ExitCode.NotFound;

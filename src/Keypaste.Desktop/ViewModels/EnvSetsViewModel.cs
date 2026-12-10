@@ -577,7 +577,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        if (ProjectCatalog.Read(vault).Projects.Any(listing => string.Equals(listing.Name, project, StringComparison.Ordinal)))
+        if (ProjectCatalog.Read(vault).Find(project) is not null)
         {
             RefuseNewProject($"'{project}' already exists. Choose another name, or open it from the list.");
             return;

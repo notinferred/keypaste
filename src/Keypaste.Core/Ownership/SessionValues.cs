@@ -164,7 +164,7 @@ public sealed partial class SessionValues
         }
 
         var catalog = ProjectCatalog.Read(vault);
-        var stages = catalog.Projects.FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal))?.Environments ?? [];
+        var stages = catalog.Find(project)?.Environments ?? [];
 
         // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
         // stage a folder loads unless another is chosen.
