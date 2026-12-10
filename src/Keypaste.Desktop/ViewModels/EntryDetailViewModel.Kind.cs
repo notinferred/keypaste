@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 

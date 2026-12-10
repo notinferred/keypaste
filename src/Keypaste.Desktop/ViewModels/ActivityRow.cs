@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ownership;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 

@@ -3,6 +3,7 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;

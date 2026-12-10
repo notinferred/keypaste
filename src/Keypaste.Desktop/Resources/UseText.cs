@@ -3,9 +3,8 @@ using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
-using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Resources;
 
 /// <summary>How the Items rows and the detail pane word when something was last used.</summary>
 internal static class UseText
@@ -410,10 +409,10 @@ internal static class UseText
     internal static string SavedVariable(string key, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.SavedVariableInValue, key, stage);
 
     /// <summary>"Missing in prod", under a variable some stages lack.</summary>
-    internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Words.And(stages));
+    internal static string MissingIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.MissingInValue, Sentence(stages));
 
     /// <summary>"Same as staging", where a value repeats other stages'.</summary>
-    internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Words.And(stages));
+    internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Sentence(stages));
 
     /// <summary>"dev, staging and prod", for two names or more.</summary>
     internal static string And(IReadOnlyList<string> names) =>
@@ -601,5 +600,13 @@ internal static class UseText
         0 => Strings.NoResults,
         1 => Strings.OneResult,
         _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueResults, count),
+    };
+
+    // "dev", "dev and prod", "dev, staging and prod".
+    private static string Sentence(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => string.Empty,
+        1 => names[0],
+        _ => And(names),
     };
 }

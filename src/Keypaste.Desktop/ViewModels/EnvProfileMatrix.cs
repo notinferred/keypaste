@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -224,16 +225,4 @@ internal sealed record EnvPickChoice(string Title, string Origin, IRelayCommand 
 {
     /// <summary>What the menu shows: the title, and the origin beside it where there is one.</summary>
     internal string Shown => Origin.Length > 0 ? $"{Title} · {Origin}" : Title;
-}
-
-/// <summary>Joins names as a sentence lists them.</summary>
-internal static class Words
-{
-    /// <summary>"dev", "dev and prod", "dev, staging and prod".</summary>
-    internal static string And(IReadOnlyList<string> names) => names.Count switch
-    {
-        0 => string.Empty,
-        1 => names[0],
-        _ => UseText.And(names),
-    };
 }
