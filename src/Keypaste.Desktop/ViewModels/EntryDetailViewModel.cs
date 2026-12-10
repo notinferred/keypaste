@@ -4,6 +4,7 @@ using Keypaste.Core.Activity;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 

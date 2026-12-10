@@ -1,12 +1,12 @@
 using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Updates;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
 using Keypaste.Infrastructure;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>What the app asks of its updater: Core's <see cref="Updater"/>, or a test's.</summary>
 internal interface IAppUpdater : IDisposable

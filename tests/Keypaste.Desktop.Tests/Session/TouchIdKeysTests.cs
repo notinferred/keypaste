@@ -113,7 +113,7 @@ public sealed class TouchIdKeysTests
 
         Assert.False(keys.Any(out var reason));
         Assert.Equal("the keychain refused, status -25291", reason);
-        Assert.Equal([CrashReporting.TouchIdSite], reported);
+        Assert.Equal([CrashSites.TouchIdSite], reported);
     }
 
     /// <summary>A keychain of services in memory that records each delete.</summary>

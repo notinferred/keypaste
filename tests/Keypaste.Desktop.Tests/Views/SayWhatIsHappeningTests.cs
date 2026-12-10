@@ -9,6 +9,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;

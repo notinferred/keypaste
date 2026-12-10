@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Keypaste.Core;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels;
 

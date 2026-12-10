@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

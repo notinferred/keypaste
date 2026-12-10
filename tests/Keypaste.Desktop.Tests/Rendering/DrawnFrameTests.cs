@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;

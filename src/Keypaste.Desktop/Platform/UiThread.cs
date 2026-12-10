@@ -1,6 +1,6 @@
 using Avalonia;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>
 /// The running app's UI thread, for code on any thread: <c>Dispatcher.UIThread</c>, read while no

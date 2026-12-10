@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Notifications;
 

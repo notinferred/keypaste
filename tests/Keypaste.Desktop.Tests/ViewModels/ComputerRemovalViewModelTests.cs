@@ -1,4 +1,5 @@
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -20,6 +21,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     private readonly FakeCliLink _link = FakeCliLink.At(CliLinkState.ThisCopy);
     private readonly RecordingLoginItem _login = new();
     private readonly List<string> _happened = [];
+    private readonly FixedClock _clock = new(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero));
     private InstallRoute _route = new(InstalledBy.Archive, null, null);
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
@@ -54,6 +56,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(["stopped setting up browsers", "quit"], _happened);
         Assert.Equal((1, 1), (_link.Unlinks, _login.Disables));
         Assert.True(UninstalledMark.IsLeft(Kept), "a finished removal left no mark, so a request could start keypaste again");
+        Assert.Equal("2026-03-04T05:06:07.0000000+00:00", File.ReadAllText(Path.Combine(Kept, KeypasteHome.UninstalledFileName)));
     }
 
     [Fact]
@@ -186,6 +189,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
             () => new ComputerRemoval(Machine, new NothingRuns()) { Login = _login, MenuEntry = menu, TouchIdKeys = keys },
             Kept,
             _route,
+            _clock,
             () => _happened.Add("stopped setting up browsers"),
             () => _happened.Add("started setting up browsers"),
             () => _happened.Add("quit"));
@@ -247,6 +251,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
         Kept,
         _route,
+        _clock,
         () => _happened.Add("stopped setting up browsers"),
         () => _happened.Add("started setting up browsers"),
         () => _happened.Add("quit"));
@@ -275,5 +280,10 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
             Deletes++;
             return null;
         }
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

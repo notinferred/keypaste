@@ -1,7 +1,7 @@
 using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Preferences;
 
 /// <summary>
 /// The one copy of <c>app.toml</c> this process works from.
@@ -46,7 +46,7 @@ internal sealed class DesktopPreferences
     /// <summary>Whether minimizing the window counts as leaving.</summary>
     /// <remarks>
     /// Read at each minimize rather than handed out once, so ticking the box in Settings arms
-    /// <see cref="MinimizeLock"/> on the spot instead of at the next launch.
+    /// <c>MinimizeLock</c> on the spot instead of at the next launch.
     /// </remarks>
     internal bool LockWhenMinimized => Current.LockWhenMinimized;
 

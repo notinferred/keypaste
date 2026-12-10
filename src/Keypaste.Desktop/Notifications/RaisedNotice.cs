@@ -1,4 +1,6 @@
 
+using Keypaste.Desktop.Platform;
+
 namespace Keypaste.Desktop.Notifications;
 
 /// <summary>

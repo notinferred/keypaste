@@ -6,6 +6,7 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;

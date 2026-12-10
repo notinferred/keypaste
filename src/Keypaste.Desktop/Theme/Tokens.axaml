@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-                    xmlns:app="using:Keypaste.Desktop">
+                    xmlns:platform="using:Keypaste.Desktop.Platform">
 
   <sys:Boolean x:Key="KpScrollBarsAutoHide">True</sys:Boolean>
 
@@ -139,7 +139,7 @@
     </ResourceDictionary>
 
     <!-- Each holds only what differs from the palette it inherits; the grounds stay. -->
-    <ResourceDictionary x:Key="{x:Static app:HighContrast.Dark}">
+    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Dark}">
       <!-- High contrast draws no translucency. -->
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#252528" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#1C1C1F" />
@@ -161,7 +161,7 @@
       <SolidColorBrush x:Key="KpTerminalDivider" Color="#6E7076" />
     </ResourceDictionary>
 
-    <ResourceDictionary x:Key="{x:Static app:HighContrast.Light}">
+    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Light}">
       <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#EEEEF1" />
       <SolidColorBrush x:Key="KpBgRailVibrant" Color="#E6E6EA" />
       <SolidColorBrush x:Key="KpBorderSubtle" Color="#6E6E73" />

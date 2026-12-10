@@ -27,6 +27,8 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Theme;
@@ -917,6 +919,7 @@ internal sealed partial class App : Application, IDisposable
         RemovalFor ?? RemovalFromThisComputer,
         KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
         _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
+        TimeProvider.System,
         StopSettingUpBrowsers,
         StartSettingUpBrowsers,
         QuitAfterRemoval);

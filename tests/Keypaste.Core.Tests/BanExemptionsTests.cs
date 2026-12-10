@@ -22,11 +22,11 @@ public sealed class BanExemptionsTests
     private static readonly Dictionary<string, int> _exemptions = new(StringComparer.Ordinal)
     {
         ["src/Keypaste.Desktop/App.axaml.cs"] = 1,
-        ["src/Keypaste.Desktop/AppUpdates.cs"] = 1,
         ["src/Keypaste.Desktop/Clipboard/AvaloniaClipboard.cs"] = 3,
         ["src/Keypaste.Desktop/CrashReporting.cs"] = 2,
         ["src/Keypaste.Desktop/DiagnosticsRelaunch.cs"] = 1,
         ["src/Keypaste.Desktop/Session/SessionHost.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/AppUpdates.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/ConnectClientViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/EntryAttachmentRow.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/EntryAttachmentsViewModel.cs"] = 9,

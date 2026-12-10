@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Sharing;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 

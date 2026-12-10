@@ -80,7 +80,7 @@ internal sealed class TouchId : IQuickUnlockKeys
 
     /// <summary>Touch ID for the app under <paramref name="home"/>, deleting what an earlier run under it left.</summary>
     /// <param name="home">The keypaste home.</param>
-    /// <param name="unexpected">Keeps a report of a status no outcome names, or of a failure to reach the system, at <see cref="CrashReporting.TouchIdSite"/>.</param>
+    /// <param name="unexpected">Keeps a report of a status no outcome names, or of a failure to reach the system, at <see cref="CrashSites.TouchIdSite"/>.</param>
     internal TouchId(string home, Action<Exception, string>? unexpected = null)
     {
         ArgumentNullException.ThrowIfNull(home);
@@ -208,7 +208,7 @@ internal sealed class TouchId : IQuickUnlockKeys
             return known;
         }
 
-        _unexpected?.Invoke(new InvalidOperationException("A keychain call failed.") { HResult = status }, CrashReporting.TouchIdSite);
+        _unexpected?.Invoke(new InvalidOperationException("A keychain call failed.") { HResult = status }, CrashSites.TouchIdSite);
         return KeyOutcome.Failed;
     }
 
@@ -225,7 +225,7 @@ internal sealed class TouchId : IQuickUnlockKeys
         }
         catch (Exception ex)
         {
-            _unexpected?.Invoke(ex, CrashReporting.TouchIdSite);
+            _unexpected?.Invoke(ex, CrashSites.TouchIdSite);
             return fallback;
         }
         finally

@@ -15,6 +15,7 @@ using Keypaste.Core.Updates;
 using Keypaste.Desktop;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 

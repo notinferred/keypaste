@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views;

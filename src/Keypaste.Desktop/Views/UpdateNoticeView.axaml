@@ -2,9 +2,9 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:app="using:Keypaste.Desktop"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
              x:Class="Keypaste.Desktop.Views.UpdateNoticeView"
-             x:DataType="app:AppUpdates">
+             x:DataType="vm:AppUpdates">
 
   <!-- An update ready, refused or just installed, among the notices at the window's foot (F.130). -->
   <Border Name="UpdateNotice" Classes="toast" IsVisible="{Binding ShowsNotice, FallbackValue=False}">

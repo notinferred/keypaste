@@ -57,7 +57,7 @@ internal sealed class AppAuthority : IDisposable
             approvals,
             requestLock,
             servesLaunches: OperatingSystem.IsMacOS(),
-            unexpected: unexpected is null ? null : exception => unexpected(exception, CrashReporting.OwnerSite),
+            unexpected: unexpected is null ? null : exception => unexpected(exception, CrashSites.OwnerSite),
             turns,
             otherKeys,
             pairings,

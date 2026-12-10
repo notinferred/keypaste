@@ -3,6 +3,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop.Session;
 

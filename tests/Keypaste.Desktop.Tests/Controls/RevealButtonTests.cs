@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;

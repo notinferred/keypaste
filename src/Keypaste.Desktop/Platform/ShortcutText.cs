@@ -1,6 +1,6 @@
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Platform;
 
 /// <summary>Copy that names a chord, written with this platform's key: ⌘ on macOS and Ctrl elsewhere.</summary>
 internal static class ShortcutText

@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Clipboard;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Clipboard;
 
@@ -12,7 +11,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// <b>It names no Avalonia type, and must not.</b> The clipboard arrives as
 /// <see cref="IAppClipboard"/>, the tick arrives on a <see cref="TimeProvider"/> timer, and the hop
 /// to the UI thread arrives as an injected <c>Action&lt;Action&gt;</c> — the same shape
-/// <see cref="ShellViewModel"/> takes <c>applyTheme</c> in, and for the same reason. The whole
+/// <c>ShellViewModel</c> takes <c>applyTheme</c> in, and for the same reason. The whole
 /// countdown is then assertable with a fake clock and no display, which is where the security
 /// assertions live (CONTRIBUTING.md requires tests on the secret path).
 /// </para>
@@ -246,7 +245,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// </summary>
     /// <remarks>
     /// <b>Locking clears the clipboard, and that is a decision rather than a side effect.</b>
-    /// <see cref="ShellViewModel"/>'s rule is that nothing derived from an open vault survives a
+    /// <c>ShellViewModel</c>'s rule is that nothing derived from an open vault survives a
     /// lock, and a secret sitting on the clipboard is derived from an open vault. It is also the one
     /// place the app can promise more than the CLI, which has no lock to hang it on. The clear is
     /// still conditional, so a clipboard the user has since changed is left alone.

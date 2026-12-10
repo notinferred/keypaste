@@ -9,6 +9,8 @@ using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 

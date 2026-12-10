@@ -37,26 +37,30 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     private readonly string _finish;
     private ComputerRemoval? _finding;
     private RemovalPlan? _plan;
+    private readonly TimeProvider _clock;
     private bool _browsersStopped;
     private bool _disposed;
 
     /// <param name="removal">Finds and removes what keypaste added.</param>
     /// <param name="keptFolder">keypaste's own folder, which stays, holding the mark a finished removal leaves (<see cref="UninstalledMark"/>).</param>
     /// <param name="route">How this copy was installed, whose own removal finishes the job.</param>
+    /// <param name="clock">Stamps the mark a finished removal leaves.</param>
     /// <param name="stopSettingUpBrowsers">Stops the app's own check, which would set each browser up again before the app quits.</param>
     /// <param name="resumeSettingUpBrowsers">Starts that check again once the person stays after an unfinished removal.</param>
     /// <param name="quit">Quits the app.</param>
-    internal ComputerRemovalViewModel(Func<ComputerRemoval> removal, string keptFolder, InstallRoute route, Action stopSettingUpBrowsers, Action resumeSettingUpBrowsers, Action quit)
+    internal ComputerRemovalViewModel(Func<ComputerRemoval> removal, string keptFolder, InstallRoute route, TimeProvider clock, Action stopSettingUpBrowsers, Action resumeSettingUpBrowsers, Action quit)
     {
         ArgumentNullException.ThrowIfNull(removal);
         ArgumentException.ThrowIfNullOrEmpty(keptFolder);
         ArgumentNullException.ThrowIfNull(route);
+        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(stopSettingUpBrowsers);
         ArgumentNullException.ThrowIfNull(resumeSettingUpBrowsers);
         ArgumentNullException.ThrowIfNull(quit);
 
         _removal = removal;
         _home = keptFolder;
+        _clock = clock;
         _finish = UseText.FinishRemoval(route);
         Kept = $"{UseText.VaultsAndFolderStay(keptFolder)} {_finish}";
         Unfinished = $"{Strings.KeypasteCouldNotRemoveAllOfIt} {_finish}";
@@ -247,7 +251,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     private void Quit() => _quit();
 
     // Until the person opens keypaste again, no request starts it while the way it was installed removes its files.
-    private void LeaveUninstalledMark() => UninstalledMark.Leave(_home, TimeProvider.System.GetUtcNow());
+    private void LeaveUninstalledMark() => UninstalledMark.Leave(_home, _clock.GetUtcNow());
 
     private void ResumeBrowsers()
     {

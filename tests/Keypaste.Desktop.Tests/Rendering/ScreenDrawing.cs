@@ -28,6 +28,8 @@ using Keypaste.Core.Updates;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
@@ -239,6 +241,7 @@ internal static class ScreenDrawing
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
                 Path.Combine(demo.Home, ".keypaste"),
                 new InstallRoute(InstalledBy.Unknown, null, null),
+                TimeProvider.System,
                 () => { },
                 () => { },
                 () => { });

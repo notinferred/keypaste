@@ -4,6 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels;

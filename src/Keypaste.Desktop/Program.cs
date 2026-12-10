@@ -9,7 +9,10 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Desktop;

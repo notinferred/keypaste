@@ -401,7 +401,7 @@ public sealed class AppCommandsTests : IDisposable
         var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
         using var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start))
         {
-            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), () => { }, () => { }, () => { }),
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }),
         };
         var uninstall = Find(Commands(shell), "Uninstall keypaste…");
 
@@ -421,7 +421,7 @@ public sealed class AppCommandsTests : IDisposable
         var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _vault.Home : null, McpClientMachine.CurrentPlatform);
         using var unlock = new UnlockViewModel(locked, _vault.Home, new FakeVaultFilePicker(), () => { })
         {
-            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), () => { }, () => { }, () => { }),
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(machine, new NothingRuns()) { Login = login }, _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }),
         };
         var commands = new AppCommands(new AppCommandHost { Session = locked, Shell = () => null, Unlock = () => unlock, Home = _vault.Home });
         var remove = Find(commands, "Uninstall keypaste…");

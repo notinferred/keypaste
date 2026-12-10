@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Keypaste.Desktop.Platform;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

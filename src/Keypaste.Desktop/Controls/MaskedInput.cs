@@ -4,8 +4,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -40,7 +40,7 @@ namespace Keypaste.Desktop.Controls;
 /// </para>
 /// <para>
 /// <b>Its eye.</b> Every hidden input has an eye inside its end (DESIGN Interaction 9). It shows the value through a
-/// <see cref="RevealedValue"/> asking <see cref="RevealSource"/>, or a <see cref="SecretField"/> sink's own buffer, only while
+/// <see cref="RevealedValue"/> asking <see cref="RevealSource"/>, or a sink's own entered characters, only while
 /// shown, so the control still holds nothing and publishes nothing; where a row draws the eye in its slot instead,
 /// <see cref="ShowsEye"/> is off and that eye asks the same source.
 /// </para>
@@ -66,7 +66,7 @@ internal sealed class MaskedInput : TemplatedControl
         ContextMenu.Opening += (_, _) => paste.IsEnabled = CanPaste;
     }
 
-    /// <summary>What the eye shows, read only while shown; a <see cref="SecretField"/> sink's buffer when unset.</summary>
+    /// <summary>What the eye shows, read only while shown; the sink's entered characters when unset.</summary>
     internal static readonly StyledProperty<IRevealSource?> RevealSourceProperty =
         AvaloniaProperty.Register<MaskedInput, IRevealSource?>(nameof(RevealSource));
 
@@ -80,7 +80,7 @@ internal sealed class MaskedInput : TemplatedControl
 
     private RevealedValue? _revealed;
     private RevealButton? _eye;
-    private SecretFieldReveal? _sinkReveal;
+    private IRevealSource? _sinkReveal;
 
 
     /// <summary>How many characters the buffer holds, which is all this control knows.</summary>
@@ -191,8 +191,8 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>Its own eye, inside its end.</summary>
     internal RevealButton? Eye => _eye;
 
-    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into a <see cref="SecretField"/> sink.</summary>
-    private IRevealSource? Revealing => RevealSource ?? (Sink is SecretField typed ? _sinkReveal ??= new SecretFieldReveal(typed) : null);
+    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink.</summary>
+    private IRevealSource? Revealing => RevealSource ?? (_sinkReveal ??= Sink?.RevealEntered());
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

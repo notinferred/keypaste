@@ -93,7 +93,7 @@ internal sealed class WindowsHello(Action<Exception, string>? unexpected) : IQui
         }
         catch (Exception ex)
         {
-            unexpected?.Invoke(ex, CrashReporting.WindowsHelloSite);
+            unexpected?.Invoke(ex, CrashSites.WindowsHelloSite);
             return KeyOutcome.Failed;
         }
     }

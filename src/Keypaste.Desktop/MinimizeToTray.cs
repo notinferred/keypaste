@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop;
 

@@ -1,4 +1,5 @@
 using Keypaste.Core.Terms;
+using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop.Terms;
 

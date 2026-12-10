@@ -4,6 +4,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;

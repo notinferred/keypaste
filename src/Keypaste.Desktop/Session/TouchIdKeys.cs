@@ -22,7 +22,7 @@ internal interface ITouchIdKeychain
 /// is a home's <see cref="TouchId.ServicePrefix"/> one, so anything else the app keeps in the keychain stays.
 /// </summary>
 /// <param name="keychain">The keychain.</param>
-/// <param name="unexpected">Keeps a report of a failure to reach the system, at <see cref="CrashReporting.TouchIdSite"/>.</param>
+/// <param name="unexpected">Keeps a report of a failure to reach the system, at <see cref="CrashSites.TouchIdSite"/>.</param>
 /// <param name="unadmittedHoldsNone">Whether a keychain that refuses this program's entitlement reads as holding no key, as for the app's own window, or as one keypaste could not check, as for <c>keypaste uninstall</c> asking through the app.</param>
 [SupportedOSPlatform("macos")]
 internal sealed class TouchIdKeys(ITouchIdKeychain keychain, Action<Exception, string>? unexpected = null, bool unadmittedHoldsNone = true) : ITouchIdKeys
@@ -81,7 +81,7 @@ internal sealed class TouchIdKeys(ITouchIdKeychain keychain, Action<Exception, s
         }
         catch (Exception ex)
         {
-            unexpected?.Invoke(ex, CrashReporting.TouchIdSite);
+            unexpected?.Invoke(ex, CrashSites.TouchIdSite);
             return TouchId.NotAvailable;
         }
     }
