@@ -13,6 +13,9 @@
 #   - any Environment row but one appending the install folder to the per-user PATH, removed on
 #     uninstall, from the UserPath component rather than the payload's;
 #   - a Start menu shortcut without the AppUserModelID the app posts its notifications under;
+#   - an uninstall, upgrade or repair that does not ask a running keypaste-app.exe to quit, with the end-session
+#     message alone, before InstallValidate looks for files in use, or that kills it or schedules a reboot when it
+#     stays, or a first install or an upgrade's removal of the old version that asks;
 #   - an uninstall that does not run the installed keypaste uninstall --yes as the user, its failure ignored, before
 #     the files are removed, or that runs it when an upgrade removes the old version;
 #   - an uninstall that does not remove %LOCALAPPDATA%\keypaste once it is empty;
@@ -101,6 +104,9 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsCondition=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveFiles'\" 1 | ForEach-Object { 'RemoveFilesSequence=' + \$_ }
+  Rows \"SELECT Target, Attributes, Timeout, \`Condition\` FROM Wix4CloseApplication\" 4 | ForEach-Object { 'CloseApplication=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='Wix4CloseApplications_X64'\" 1 | ForEach-Object { 'CloseSequence=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallValidate'\" 1 | ForEach-Object { 'InstallValidateSequence=' + \$_ }
   Rows \"SELECT \`Directory\`, \`Directory_Parent\`, \`DefaultDir\` FROM \`Directory\` WHERE \`Directory\`='KeypasteDataFolder'\" 3 | ForEach-Object { 'DataFolder=' + \$_ }
   Rows \"SELECT \`DirProperty\`, \`InstallMode\` FROM RemoveFile WHERE FileKey='RemoveKeypasteDataFolder'\" 2 | ForEach-Object { 'DataFolderRemoval=' + \$_ }
   Rows \"SELECT Type, Source, Target FROM CustomAction WHERE Action='OpenAfterFirstInstall'\" 3 | ForEach-Object { 'OpenAction=' + \$_ }
@@ -147,6 +153,12 @@ expect "keypaste uninstall's condition" "$(reading RegistrationsCondition)" 'REM
 registrations_at="$(reading RegistrationsSequence)"
 files_at="$(reading RemoveFilesSequence)"
 (( registrations_at < files_at )) || die "$(basename "$msi") runs keypaste uninstall after its files are removed"
+
+# 8 is the end-session message alone: no reboot prompt (2) and no TerminateProcess (32), which could cut a save short.
+expect "the running app's close (target, attributes, timeout, condition)" "$(reading CloseApplication)" \
+  'keypaste-app.exe 8 15000 (Installed OR WIX_UPGRADE_DETECTED) AND NOT UPGRADINGPRODUCTCODE'
+(( $(reading CloseSequence) < $(reading InstallValidateSequence) )) \
+  || die "$(basename "$msi") asks keypaste to quit only after InstallValidate has found its files in use"
 
 # A RemoveFile row with no file name removes its folder only while it is empty; InstallMode 2 is on uninstall.
 # A Directory row's name is "short|long" where the two differ.

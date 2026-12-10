@@ -37,6 +37,10 @@
 # cannot move an MSI: Windows Installer resolves the install folder, the Start menu and HKCU through known
 # folders, so redirecting LOCALAPPDATA sandboxes nothing.
 #
+# On Windows the app is left open, shown, before the upgrade and before the uninstall, as a person leaves it: the
+# package must ask it to quit, and it must have ended before Windows Installer looked for files in use, so the
+# installer's log names no application holding them and Restart Manager shut nothing down.
+#
 # The interrupted install fails inside the transaction, from a copy whose cabinet cannot be extracted, and
 # only a log naming the failed action counts: an install that never failed proves no recovery. On
 # macOS it is a download that stopped halfway, a half-length DMG that hdiutil must refuse to attach.
@@ -190,6 +194,10 @@ classify() {
     elif [ "$platform" = linux ] && ! terminal_runs handed_off "$HIGHER"; then :
     elif ! terminal_runs upgrade "$HIGHER"; then :
     elif [ "$platform" = linux ] && ! terminal_runs older_start "$HIGHER"; then :
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" app_after_upgrade)" != ended ]; then
+      result=contradiction; why="the upgrade left the open $LOWER app running: $(fact_of "$dir" app_after_upgrade)"
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" files_in_use_at_upgrade)" != absent ]; then
+      result=contradiction; why='the open app still held its files when Windows Installer looked, so Restart Manager, not keypaste, closed it'
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" run_value_after_upgrade)" != "$(fact_of "$dir" run_value_after_install)" ]; then
       result=contradiction; why="the upgrade left Open at login's Run value '$(fact_of "$dir" run_value_after_upgrade)', not '$(fact_of "$dir" run_value_after_install)'"
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" file_type_after_upgrade)" != "$FILE_TYPE" ]; then
@@ -245,7 +253,11 @@ classify() {
   emit downgrade-refused
 
   if judge uninstall; then
-    if [ "$(fact_of "$dir" installed_app_after_uninstall)" != absent ]; then result=contradiction; why='the install folder survived the uninstall'
+    if [ "$platform" = windows ] && [ "$(fact_of "$dir" app_after_uninstall)" != ended ]; then
+      result=contradiction; why="the uninstall left the open app running: $(fact_of "$dir" app_after_uninstall)"
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" files_in_use_at_uninstall)" != absent ]; then
+      result=contradiction; why='the open app still held its files when Windows Installer looked, so Restart Manager, not keypaste, closed it'
+    elif [ "$(fact_of "$dir" installed_app_after_uninstall)" != absent ]; then result=contradiction; why='the install folder survived the uninstall'
     elif [ "$(fact_of "$dir" shortcut_after_uninstall)" != absent ]; then result=contradiction; why='the Start menu shortcut survived the uninstall'
     elif [ "$(fact_of "$dir" registration_after_uninstall)" != absent ]; then result=contradiction; why="the installation is still registered: $(fact_of "$dir" registration_after_uninstall)"
     elif [ "$(fact_of "$dir" data_after_uninstall)" != identical ]; then result=contradiction; why="the uninstall changed or removed user data: $(fact_of "$dir" data_after_uninstall)"
@@ -655,6 +667,29 @@ linux_images() { find "$APPS" -maxdepth 1 -name 'keypaste*.AppImage' | grep -c .
 
 # --- Windows transitions --------------------------------------------------------------------------
 
+# The installed app started and shown, then left running for the package to close.
+leave_open() { # leave_open <name>
+  start_app "$APP" "$1" || { echo "the installed app did not start before the $1 transition"; return 1; }
+  drive window 120 > /dev/null || { app_stop; echo "the installed app showed no window before the $1 transition"; return 1; }
+}
+
+# Whether the app left open ended, and whether it was gone before Windows Installer looked for files in use, which
+# its log says by naming the application Restart Manager found holding them.
+closed_by_installer() { # closed_by_installer <when> <log>
+  local pid
+  for pid in "${LAUNCH_PID:-}" "$APP_PID"; do
+    [ -n "$pid" ] || continue
+    if [ "$(powershell_out "if (Get-Process -Id $pid -ErrorAction SilentlyContinue) { 'running' } else { 'ended' }")" = running ]; then
+      fact "app_after_$1" running
+      app_stop
+      break
+    fi
+  done
+  [ -n "${APP_PID:-}" ] && fact "app_after_$1" ended
+  APP_PID='' LAUNCH_PID=''
+  if msi_log_says "$2" 'RESTART MANAGER: Detected that application'; then fact "files_in_use_at_$1" present; else fact "files_in_use_at_$1" absent; fi
+}
+
 msiexec_install() { # msiexec_install <msi> <log> [property...]
   local msi="$1" log="$2" extra='' property
   shift 2
@@ -746,7 +781,9 @@ upgrade() {
   local msi app code higher dmg
   if [ "$PLATFORM" = windows ]; then
     msi="$(candidate "$HIGHER")" || return 1
+    leave_open lower-open || return 1
     code="$(msiexec_install "$msi" "$OUT/upgrade.log")"
+    closed_by_installer upgrade "$OUT/upgrade.log"
     [ "$code" = 0 ] || { echo "msiexec /i of $HIGHER exited $code"; return 1; }
     [ -x "$APP" ] || { echo "the upgrade left no app at $APP"; return 1; }
     fact higher_version "$(app_version "$APP")"
@@ -902,7 +939,9 @@ uninstall() {
     product="$(windows_registrations | head -n 1 | cut -d'|' -f1)"
     [ -n "$product" ] || { echo 'no registered keypaste product to uninstall'; return 1; }
     fact uninstalled_product "$product"
+    leave_open higher-open || return 1
     code="$(powershell_out "(Start-Process msiexec.exe -ArgumentList '/x', '$product', '/qn', '/l*v', '\"$(cygpath -w "$OUT/uninstall.log")\"' -Wait -PassThru).ExitCode")"
+    closed_by_installer uninstall "$OUT/uninstall.log"
     [ "$code" = 0 ] || { echo "msiexec /x exited $code"; return 1; }
     if [ -e "$(dirname "$APP")" ]; then fact installed_app_after_uninstall "$(cygpath -m "$(dirname "$APP")")"; else fact installed_app_after_uninstall absent; fi
     if [ -f "$(windows_shortcut)" ]; then fact shortcut_after_uninstall present; else fact shortcut_after_uninstall absent; fi
@@ -1072,6 +1111,10 @@ selftest() {
     set_fact "$1" data_folder_after_uninstall absent
     set_fact "$1" keypaste_added_after_upgrade present
     set_fact "$1" keypaste_added_after_uninstall absent
+    set_fact "$1" app_after_upgrade ended
+    set_fact "$1" files_in_use_at_upgrade absent
+    set_fact "$1" app_after_uninstall ended
+    set_fact "$1" files_in_use_at_uninstall absent
   }
   # The passing run on Linux, where the lower app links keypaste from Settings and a start of the higher, handed
   # to the running lower app, re-points it.
@@ -1182,6 +1225,14 @@ selftest() {
   set_fact downgrade-silent downgrade_message absent
   passing uninstall-left-the-app
   set_fact uninstall-left-the-app installed_app_after_uninstall 'C:/Users/runner/AppData/Local/Programs/keypaste'
+  passing uninstall-left-the-app-running
+  set_fact uninstall-left-the-app-running app_after_uninstall running
+  passing uninstall-files-in-use
+  set_fact uninstall-files-in-use files_in_use_at_uninstall present
+  passing upgrade-left-the-app-running
+  set_fact upgrade-left-the-app-running app_after_upgrade running
+  passing upgrade-files-in-use
+  set_fact upgrade-files-in-use files_in_use_at_upgrade present
   passing uninstall-left-the-shortcut
   set_fact uninstall-left-the-shortcut shortcut_after_uninstall present
   passing uninstall-left-the-registration
@@ -1339,6 +1390,10 @@ selftest() {
   expect downgrade-installed downgrade-refused contradiction
   expect downgrade-silent downgrade-refused contradiction
   expect uninstall-left-the-app uninstall contradiction
+  expect uninstall-left-the-app-running uninstall contradiction
+  expect uninstall-files-in-use uninstall contradiction
+  expect upgrade-left-the-app-running upgrade contradiction
+  expect upgrade-files-in-use upgrade contradiction
   expect uninstall-left-the-shortcut uninstall contradiction
   expect uninstall-left-the-registration uninstall contradiction
   expect uninstall-took-the-vault uninstall contradiction
