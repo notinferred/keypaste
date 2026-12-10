@@ -4,6 +4,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.AuditRecords;
 

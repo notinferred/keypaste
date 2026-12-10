@@ -1,7 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 using Xunit;

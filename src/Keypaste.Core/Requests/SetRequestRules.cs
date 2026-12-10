@@ -1,8 +1,6 @@
 using System.Globalization;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Requests;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>What a linked set's arguments must satisfy before anything is decided, applied by the bridge and again by the owner.</summary>
 public static class SetRequestRules
