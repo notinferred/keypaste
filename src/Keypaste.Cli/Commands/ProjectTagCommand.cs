@@ -3,6 +3,7 @@ using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -111,7 +112,7 @@ internal static class ProjectTagCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled; nothing was written.");
-                    return CliApp.ExitRefused;
+                    return ExitCode.Refused;
                 }
             }
 
@@ -141,7 +142,7 @@ internal static class ProjectTagCommand
             _ => $"  {mark} untagged {Shown(done.Item)} {string.Join(", ", done.Names)}",
         });
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string Shown(string path) => EntryNameSanitizer.SanitizePath(path).Text;
@@ -149,6 +150,6 @@ internal static class ProjectTagCommand
     private static int Fail(CliContext context, string verb, string message)
     {
         context.Stderr.WriteLine($"keypaste project {verb}: {message}");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

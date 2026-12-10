@@ -1,4 +1,4 @@
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Xunit;
 
@@ -31,7 +31,7 @@ public sealed class ChosenVaultVerbTests
         ChosenVault.Choose(Home(harness), harness.VaultPath, onlyIfNone: false);
 
         harness.Prompt.Enqueue(_master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("get", "solo", "--reveal"));
+        Assert.Equal(ExitCode.Success, harness.Run("get", "solo", "--reveal"));
 
         Assert.Equal("solo-secret", harness.Out.TrimEnd());
     }
@@ -41,7 +41,7 @@ public sealed class ChosenVaultVerbTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("ls"));
+        Assert.Equal(ExitCode.UsageError, harness.Run("ls"));
 
         Assert.Contains("keypaste use <path>", harness.Err, StringComparison.Ordinal);
         Assert.Contains("keypaste app", harness.Err, StringComparison.Ordinal);
@@ -52,7 +52,7 @@ public sealed class ChosenVaultVerbTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("init"));
+        Assert.Equal(ExitCode.UsageError, harness.Run("init"));
 
         Assert.Contains("keypaste init <path>", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("keypaste use", harness.Err, StringComparison.Ordinal);
@@ -63,13 +63,13 @@ public sealed class ChosenVaultVerbTests
     {
         using var harness = Seeded();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("use", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("use", harness.VaultPath));
         Assert.Contains($"agents and the CLI now use {harness.VaultPath}", harness.Err, StringComparison.Ordinal);
         Assert.Equal(harness.VaultPath, ChosenVault.Read(Home(harness)));
 
         using var again = new CliHarness();
         again.Environment[KeypasteHome.EnvironmentVariable] = Home(harness);
-        Assert.Equal(CliApp.ExitSuccess, again.Run("use"));
+        Assert.Equal(ExitCode.Success, again.Run("use"));
         Assert.Equal(harness.VaultPath, again.Out.TrimEnd());
     }
 
@@ -78,7 +78,7 @@ public sealed class ChosenVaultVerbTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("use", Missing(harness, "nope.kdbx")));
+        Assert.Equal(ExitCode.NotFound, harness.Run("use", Missing(harness, "nope.kdbx")));
 
         Assert.Contains("keypaste init", harness.Err, StringComparison.Ordinal);
         Assert.Null(ChosenVault.Read(Home(harness)));
@@ -89,7 +89,7 @@ public sealed class ChosenVaultVerbTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("use"));
+        Assert.Equal(ExitCode.NotFound, harness.Run("use"));
 
         Assert.Empty(harness.Out);
         Assert.Contains("keypaste use <path>", harness.Err, StringComparison.Ordinal);

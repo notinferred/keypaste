@@ -3,6 +3,8 @@ extern alias KeePass;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
 
+
+
 namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
@@ -20,7 +22,7 @@ internal sealed partial class KeePassInterop
 
         PwGroup group = EnsureGroup(entry.GroupPath);
 
-        PwEntry pwEntry = new(true, true);
+        PwEntry pwEntry = NewEntry();
         SetField(pwEntry, PwDefs.TitleField, entry.Title);
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
         SetField(pwEntry, PwDefs.PasswordField, entry.Password);
@@ -64,7 +66,7 @@ internal sealed partial class KeePassInterop
 
         // Nothing above this line writes. The entry is whole before it joins the group, so a
         // refusal can never leave half of one behind.
-        PwEntry pwEntry = new(true, true);
+        PwEntry pwEntry = NewEntry();
         SetField(pwEntry, PwDefs.TitleField, entry.Title);
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
         SetField(pwEntry, PwDefs.PasswordField, entry.Password);
@@ -156,8 +158,7 @@ internal sealed partial class KeePassInterop
 
         if (!_database.RecycleBinEnabled)
         {
-            found.Group.Entries.Remove(found.Entry);
-            _database.DeletedObjects.Add(new PwDeletedObject(found.Entry.Uuid, DateTime.UtcNow));
+            Forget(found.Group, found.Entry);
             return DeletionOutcome.DeletedPermanently;
         }
 
@@ -166,9 +167,8 @@ internal sealed partial class KeePassInterop
         found.Group.Entries.Remove(found.Entry);
         found.Entry.PreviousParentGroup = found.Group.Uuid;
 
-        // The three-argument overload stamps LocationChanged, which is when the entry was
-        // deleted, and leaves LastModificationTime and History alone: a delete is not an edit.
-        bin.AddEntry(found.Entry, true, true);
+        // Dates LocationChanged, which is when the entry was deleted, and leaves LastModificationTime and History alone: a delete is not an edit.
+        MoveInto(bin, found.Entry);
 
         // The same identity ReadRecycled will list for this entry, from the same UUID.
         recycled = RecycledEntryId.FromUuidHex(found.Entry.Uuid.ToHexString());
@@ -222,8 +222,7 @@ internal sealed partial class KeePassInterop
             return false;
         }
 
-        found.Group.Entries.Remove(found.Entry);
-        _database.DeletedObjects.Add(new PwDeletedObject(found.Entry.Uuid, DateTime.UtcNow));
+        Forget(found.Group, found.Entry);
         return true;
     }
 
@@ -335,7 +334,7 @@ internal sealed partial class KeePassInterop
             found.Group.Entries.Remove(found.Entry);
 
             // A move stamps only LocationChanged, and writes no PreviousParentGroup, which raises the file to KDBX 4.1.
-            destination.Group.AddEntry(found.Entry, true, true);
+            MoveInto(destination.Group, found.Entry);
         }
 
         if (renames)
@@ -444,7 +443,7 @@ internal sealed partial class KeePassInterop
         clone.PreviousParentGroup = PwUuid.Zero;
         clone.UsageCount = 0;
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = Now;
         clone.CreationTime = now;
         clone.LastModificationTime = now;
         clone.LastAccessTime = now;
@@ -457,7 +456,7 @@ internal sealed partial class KeePassInterop
         }
 
         SetField(clone, PwDefs.TitleField, title);
-        found.Group.AddEntry(clone, true, true);
+        MoveInto(found.Group, clone);
 
         copy = new EntryName(groupPath, title) { Uuid = source.Uuid is null ? null : clone.Uuid.ToHexString() };
         dropped = projectTags;
@@ -634,7 +633,7 @@ internal sealed partial class KeePassInterop
 
     // KeePassXC's merge keeps one version of an entry per whole second, so each edit takes a later second than every version it keeps.
     // An edit is not a use, so the access time and usage count Touch moves are put back: only a person's copy counts (CountUse).
-    private static void MarkEdited(PwEntry entry)
+    private void MarkEdited(PwEntry entry)
     {
         DateTime previous = entry.LastModificationTime;
         DateTime accessed = entry.LastAccessTime;
@@ -642,7 +641,7 @@ internal sealed partial class KeePassInterop
 
         PruneLayout(entry);
         RenameLegacyAgentCreated(entry);
-        entry.Touch(true);
+        Touch(entry);
         entry.LastAccessTime = accessed;
         entry.UsageCount = used;
         StampAfter(entry, entry.History.Select(revision => revision.LastModificationTime).Append(previous));

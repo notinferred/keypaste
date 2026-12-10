@@ -74,13 +74,19 @@ internal static class KeePassXcCli
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        // A command given no password never reads its input and may exit before a write could reach it.
-        if (stdin is not null)
+        try
         {
-            process.StandardInput.WriteLine(stdin);
-        }
+            if (stdin is not null)
+            {
+                process.StandardInput.WriteLine(stdin);
+            }
 
-        process.StandardInput.Close();
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // The command exited before reading its input, which breaks the pipe (#83); its exit code and error say why.
+        }
 
         if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
         {

@@ -29,7 +29,7 @@ internal static class Built
     internal static string FakeClaude => Program("Keypaste.FakeMcpClient", "claude");
 
     /// <summary>keypaste-app itself, its Windows target on Windows, as the package carries it there.</summary>
-    internal static string App => Program("Keypaste.App", "keypaste-app", OperatingSystem.IsWindows() ? "release_net10.0-windows10.0.19041.0" : "release_net10.0");
+    internal static string App => Program("Keypaste.Desktop", "keypaste-app", OperatingSystem.IsWindows() ? "release_net10.0-windows10.0.19041.0" : "release_net10.0");
 
     private static string Program(string project, string name, string configuration = "release")
     {

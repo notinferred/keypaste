@@ -1,8 +1,8 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -102,7 +102,7 @@ internal static class ProjectImportCommand
                 ? Import(vault, edit with { Project = verified }, assumeYes, json, context)
                 : Fail(context, unverified));
 
-        if (exit != CliApp.ExitSuccess)
+        if (exit != ExitCode.Success)
         {
             return exit;
         }
@@ -145,7 +145,7 @@ internal static class ProjectImportCommand
             {
                 case DotEnvFileFailure.Missing:
                     context.Stderr.WriteLine($"keypaste project import: no file at '{sourcePath}'");
-                    exit = CliApp.ExitNotFound;
+                    exit = ExitCode.NotFound;
                     break;
 
                 case DotEnvFileFailure.TooLarge:
@@ -154,7 +154,7 @@ internal static class ProjectImportCommand
 
                 default:
                     context.Stderr.WriteLine($"keypaste project import: could not read '{sourcePath}': {readError}");
-                    exit = CliApp.ExitInternalError;
+                    exit = ExitCode.InternalError;
                     break;
             }
 
@@ -178,7 +178,7 @@ internal static class ProjectImportCommand
         // the end is allowed to delete is exactly what the import above acted on.
         source = SourceSnapshot.Take(sourcePath, bytes);
 
-        exit = CliApp.ExitSuccess;
+        exit = ExitCode.Success;
         return true;
     }
 
@@ -205,7 +205,7 @@ internal static class ProjectImportCommand
         }
 
         context.Stderr.WriteLine("Nothing was imported.");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 
     /// <summary>Things the reader interpreted, said once, naming keys and never values.</summary>
@@ -249,7 +249,7 @@ internal static class ProjectImportCommand
 
         if (plan.CreatesHome)
         {
-            context.Stderr.WriteLine($"{ApprovalPrompt.Shown(plan.Home)} will be created and tagged into {where}.");
+            context.Stderr.WriteLine($"{EntryName.Shown(plan.Home)} will be created and tagged into {where}.");
         }
 
         if (plan.Updated.Count > 0)
@@ -265,7 +265,7 @@ internal static class ProjectImportCommand
             if (!EditLines.Confirmed(answer))
             {
                 context.Stderr.WriteLine("Cancelled.");
-                return CliApp.ExitRefused;
+                return ExitCode.Refused;
             }
         }
 
@@ -287,7 +287,7 @@ internal static class ProjectImportCommand
         if (done.Outcome == EditOutcome.Unchanged)
         {
             context.Stderr.WriteLine($"{done.Item} already matches the file; nothing to do.");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         return Imported(done, context);
@@ -297,7 +297,7 @@ internal static class ProjectImportCommand
     {
         var written = done.Keys.Count(key => key.Change != EnvWriteChange.Unchanged);
         context.Stderr.WriteLine($"Imported {Count(written, "variable")} into {done.Item}.");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Counts the variables by what happens to them, and names the new and updated ones by item.</summary>
@@ -345,7 +345,7 @@ internal static class ProjectImportCommand
 
         if (keep)
         {
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (!source.Matches(sourcePath))
@@ -361,7 +361,7 @@ internal static class ProjectImportCommand
                 // deletes silently.
                 context.Stderr.WriteLine(
                     $"note: '{sourcePath}' was left in place; pass --delete-source to remove it.");
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             context.Stderr.WriteLine(
@@ -375,7 +375,7 @@ internal static class ProjectImportCommand
             if (answer is null || !answer.Trim().StartsWith('y') && !answer.Trim().StartsWith('Y'))
             {
                 context.Stderr.WriteLine($"Left {sourcePath} in place.");
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
         }
 
@@ -397,7 +397,7 @@ internal static class ProjectImportCommand
                 context.Stderr.WriteLine(
                     $"The file keypaste read is now at '{detail}'; delete it yourself when you are ready.");
                 context.Stderr.WriteLine("The file still contains the values.");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
 
             case SourceCleanup.Unreadable:
                 // The import is already committed, so this is a partial success, and the half that
@@ -406,14 +406,14 @@ internal static class ProjectImportCommand
                     $"keypaste project import: imported, but '{sourcePath}' could not be established as" +
                     $" unchanged ({detail}), so it was not deleted.");
                 context.Stderr.WriteLine("The file still contains the values.");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
 
             default:
                 context.Stderr.WriteLine(
                     $"keypaste project import: imported, but '{sourcePath}' changed while keypaste was asking,");
                 context.Stderr.WriteLine("so it was not deleted and what it holds now was not imported.");
                 context.Stderr.WriteLine("The file still contains the values.");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
         }
 
         context.Stderr.WriteLine($"Deleted {sourcePath}.");
@@ -425,7 +425,7 @@ internal static class ProjectImportCommand
                 "If these values may have leaked, rotate them.");
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Says why the file is still there, and whether that failed anything.</summary>
@@ -442,14 +442,14 @@ internal static class ProjectImportCommand
                 $"note: '{sourcePath}' changed after keypaste read it, so what it holds now was");
             context.Stderr.WriteLine(
                 "      not imported. Leaving it in place; run keypaste project import again to import it.");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         context.Stderr.WriteLine(
             $"keypaste project import: imported, but '{sourcePath}' changed after keypaste read it, so what");
         context.Stderr.WriteLine("it holds now was not imported and it was not deleted.");
         context.Stderr.WriteLine("The file still contains the values.");
-        return CliApp.ExitInternalError;
+        return ExitCode.InternalError;
     }
 
     /// <summary>
@@ -459,7 +459,7 @@ internal static class ProjectImportCommand
     private static int AlreadyGone(string sourcePath, CliContext context)
     {
         context.Stderr.WriteLine($"note: '{sourcePath}' was already gone; keypaste deleted nothing.");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Names the keys of one kind, each with the entry it is written on.</summary>
@@ -467,13 +467,13 @@ internal static class ProjectImportCommand
     {
         foreach (var entry in keys.Where(key => key.Change == change).GroupBy(key => key.Entry))
         {
-            context.Stderr.WriteLine($"  {label,-9} {string.Join(", ", entry.Select(key => key.Key))} on {ApprovalPrompt.Shown(entry.Key)}");
+            context.Stderr.WriteLine($"  {label,-9} {string.Join(", ", entry.Select(key => key.Key))} on {EntryName.Shown(entry.Key)}");
         }
     }
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
 
-    private static int Fail(CliContext context, string message, int exit = CliApp.ExitUsageError)
+    private static int Fail(CliContext context, string message, int exit = ExitCode.UsageError)
     {
         context.Stderr.WriteLine($"keypaste project import: {message}");
         return exit;

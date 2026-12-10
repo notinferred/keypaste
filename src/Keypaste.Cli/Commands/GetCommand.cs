@@ -3,7 +3,6 @@ using System.Globalization;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -52,20 +51,20 @@ internal static class GetCommand
         if (totp && !string.Equals(word, CredentialFields.Totp, StringComparison.Ordinal))
         {
             context.Stderr.WriteLine($"keypaste get: after the item name only {CredentialFields.Totp} may follow; --field <name> reads a custom field");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var field = line.GetValue(_field);
         if (totp && field is not null)
         {
             context.Stderr.WriteLine($"keypaste get: {CredentialFields.Totp} and --field cannot be used together");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (field is { Length: 0 })
         {
             context.Stderr.WriteLine("keypaste get: the field name cannot be empty");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal))
@@ -79,7 +78,7 @@ internal static class GetCommand
             if (field == "title")
             {
                 context.Stderr.WriteLine("keypaste get: the title is the item's name, not a field to read");
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
         }
 
@@ -99,13 +98,13 @@ internal static class GetCommand
                 || timeout > MaximumTimeoutSeconds))
         {
             context.Stderr.WriteLine($"keypaste get: --timeout needs a whole number of seconds, at most {MaximumTimeoutSeconds}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste get: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var entryPath = line.GetValue(_item)!;
@@ -129,17 +128,17 @@ internal static class GetCommand
                         writer.WriteString("field", named);
                         writer.WriteString("value", secret);
                     });
-                    return CliApp.ExitSuccess;
+                    return ExitCode.Success;
                 }
 
                 if (reveal)
                 {
                     context.Stdout.WriteLine(secret);
-                    return CliApp.ExitSuccess;
+                    return ExitCode.Success;
                 }
 
                 // Written once the value is on the clipboard and before the wait to clear it, so a script reads it at once.
-                return Copy(context, secret, timeout, () => EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+                return Copy(context, secret, timeout, () => EditJson.Write(context, json, ExitCode.Success, writer =>
                 {
                     writer.WriteString("item", entryPath);
                     writer.WriteString("field", named);
@@ -163,7 +162,7 @@ internal static class GetCommand
         if (entry is null)
         {
             context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
-            return (CliApp.ExitNotFound, null);
+            return (ExitCode.NotFound, null);
         }
 
         var name = EntryName.Of(entry);
@@ -185,24 +184,24 @@ internal static class GetCommand
         if (stored is null)
         {
             context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
-            return (CliApp.ExitNotFound, null);
+            return (ExitCode.NotFound, null);
         }
 
         var fill = vault.FillPlaceholders(name, stored);
         if (fill is null)
         {
             context.Stderr.WriteLine($"keypaste get: no item '{entryPath}'");
-            return (CliApp.ExitNotFound, null);
+            return (ExitCode.NotFound, null);
         }
 
         if (fill.Value is not { } secret)
         {
             context.Stderr.WriteLine(
                 $"keypaste get: the {field ?? "password"} of '{entryPath}' {fill.Refusal}; keypaste show '{entryPath}' --reveal shows it as the vault holds it");
-            return (CliApp.ExitInternalError, null);
+            return (ExitCode.InternalError, null);
         }
 
-        return (CliApp.ExitSuccess, secret);
+        return (ExitCode.Success, secret);
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
@@ -213,13 +212,13 @@ internal static class GetCommand
         if (readsValue)
         {
             context.Stderr.WriteLine($"keypaste get: --attachment saves a file; {CredentialFields.Totp}, --field, --reveal and --timeout read a value instead");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (attachment is null || output is null)
         {
             context.Stderr.WriteLine("keypaste get: --attachment <name> and -o <file> go together");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var file = Path.GetFullPath(output, context.WorkingDirectory);
@@ -227,13 +226,13 @@ internal static class GetCommand
         if (File.Exists(file) || Directory.Exists(file))
         {
             context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste get: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var entryPath = line.GetValue(_item)!;
@@ -243,7 +242,7 @@ internal static class GetCommand
             if (vault.Find(entryPath) is not { } entry)
             {
                 context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
-                return CliApp.ExitNotFound;
+                return ExitCode.NotFound;
             }
 
             var shown = EditLines.Named(attachment);
@@ -255,19 +254,19 @@ internal static class GetCommand
 
                 case AttachmentSaveOutcome.NotFound:
                     context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
-                    return CliApp.ExitNotFound;
+                    return ExitCode.NotFound;
 
                 case AttachmentSaveOutcome.PathAlreadyExists:
                     context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
-                    return CliApp.ExitUsageError;
+                    return ExitCode.UsageError;
 
                 default:
                     context.Stderr.WriteLine($"keypaste get: could not write '{file}': {failure}");
-                    return CliApp.ExitInternalError;
+                    return ExitCode.InternalError;
             }
 
             EditLines.Done(context, $"saved {shown} from {EditLines.Shown(entry.Path)} to {file}");
-            EditJson.Write(context, line.GetValue(CliOptions.Json), CliApp.ExitSuccess, writer =>
+            EditJson.Write(context, line.GetValue(CliOptions.Json), ExitCode.Success, writer =>
             {
                 writer.WriteString("item", entry.Path);
                 writer.WriteString("attachment", attachment);
@@ -277,7 +276,7 @@ internal static class GetCommand
                 ? "note: the file is not encrypted, and it inherits its directory's permissions; keypaste does not restrict them on Windows."
                 : "note: the file is not encrypted, and only you can read it (mode 600).");
             context.Stderr.WriteLine("      Delete it when you are done; keypaste cannot take it back.");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 
@@ -289,10 +288,10 @@ internal static class GetCommand
             context.Stderr.WriteLine(refusal is null
                 ? $"keypaste get: '{entryPath}' has no one-time code"
                 : $"keypaste get: the one-time code of '{entryPath}' cannot be computed: {refusal}");
-            return (refusal is null ? CliApp.ExitNotFound : CliApp.ExitInternalError, null);
+            return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
         }
 
-        return (CliApp.ExitSuccess, spec.Code(context.Clock).Value);
+        return (ExitCode.Success, spec.Code(context.Clock).Value);
     }
 
     private static int Copy(CliContext context, string secret, int timeoutSeconds, Action copied)
@@ -304,7 +303,7 @@ internal static class GetCommand
             context.Stderr.WriteLine(status == ClipboardStatus.NoDisplay
                 ? $"keypaste get: {error}. Use --reveal to print it instead."
                 : $"keypaste get: could not use the clipboard: {error}. Use --reveal instead.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         copied();
@@ -312,7 +311,7 @@ internal static class GetCommand
         if (timeoutSeconds == 0)
         {
             context.Stderr.WriteLine("Copied to clipboard. It will not be cleared automatically.");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         context.ClipboardClear.ClearAfter(
@@ -321,6 +320,6 @@ internal static class GetCommand
             TimeSpan.FromSeconds(timeoutSeconds),
             context.Stderr);
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 }

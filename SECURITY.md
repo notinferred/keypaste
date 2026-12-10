@@ -63,7 +63,7 @@ Each version's downloads at `https://dl.keypaste.com/v<version>/` include:
 - From `v0.3.0`, a manifest, `keypaste-<version>-manifest.json`, and an attestation bundle, `keypaste-<version>-provenance.sigstore.jsonl`. `v0.2.0` and earlier have neither.
 - In a version that publishes the desktop packages, a second manifest and bundle, `keypaste-app-<version>-manifest.json` and `keypaste-app-<version>-provenance.sigstore.jsonl`.
 
-Up to `v0.3.0`, the binaries are unsigned and un-notarized, so Gatekeeper and SmartScreen may warn. [Install](docs/install.md) shows the macOS quarantine workaround, and its install blocks keep quarantine in place. From 1.0.0, the Windows programs and MSI are signed with keypaste's Authenticode identity, and the macOS code is signed with its Developer ID and notarized, with the disk image's ticket stapled; Linux binaries stay unsigned. SmartScreen may still warn while the identity builds reputation.
+Up to `v0.3.0`, the binaries are unsigned and un-notarized, so Gatekeeper and SmartScreen may warn. [Install](docs/install.md) shows the macOS quarantine workaround, and its install blocks keep quarantine in place. From 1.0.0, the Windows programs and MSI are signed with keypaste's Authenticode identity, and the macOS code is signed with its Developer ID and notarized, with the disk image's ticket stapled; Linux binaries stay unsigned. Unreleased: keypaste's apt and dnf repository is signed with keypaste's repository key, and the system checks each `.deb` or `.rpm` against it ([RELEASE](docs/RELEASE.md#linux-repository)). SmartScreen may still warn while the identity builds reputation.
 
 `release.yml` tests the NativeAOT binaries it uploads, including KeePassXC compatibility in both directions. It publishes a tag only once the tag's own `ci.yml` run is green, including the real AI tools and the signed desktop packages it publishes; only advisory jobs and the jobs a tag's run skips by design are excepted. That run tests an ordinary build of the same commit.
 
@@ -139,8 +139,9 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Every answered request is logged before the reply, and a release that can't be logged is refused (v0.3.0) [T-6].
 - Titles and reasons are sanitized, and the reason is shown as the agent's (v0.3.0) [T-1] [T-2].
 - One prompt at a time across every vault open in the app (1.0.0). A prompt expires after 45 seconds, and a refusal holds the next for 60 seconds (v0.3.0) [T-11].
-- No agent request can make a password prompt appear (v0.3.0) [T-7].
-- The bridge holds no vault and makes no network request (v0.3.0) [T-9].
+- No agent request can make a password prompt appear (v0.3.0) [T-7]. Unreleased: a request to a locked vault waits up to 45 seconds in Waiting to unlock. The password field, Touch ID and Windows Hello sleep until you press Unlock [T-7] [T-81].
+- Unreleased: with keypaste closed, a request starts the app installed beside the `keypaste` that asked, never one found on `PATH`. The app opens at its unlock, asleep, and the request waits there. A start opens no vault and asks for no password. After an uninstall nothing is started until you open keypaste yourself, and a copy started during one writes nothing [T-39] [T-81].
+- The bridge holds no vault and makes no network request (v0.3.0) [T-9]. Unreleased: starting the app for a request is a local program start, with no secret in it.
 - The local pipe admits only the current user (v0.3.0) [T-10].
 - Each vault has one approver; CLI edits go to it and wait for you (1.0.0) [T-29] [T-43].
 - Agent rules hold only while sealed, each vault's apart under its own key; otherwise every value is asked (1.0.0) [T-15].
@@ -172,7 +173,8 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - Next extension: a browser may ask keypaste for a generated password, preset by the page's `passwordrules`, `maxlength` and `pattern` and by the library's rules for the site; it stays in the generator's history, and once filled on a sign-up page it is kept as a draft login until you save it or cancel [T-70] [T-71].
 - Next extension: a save or update is made only on your answer in the extension's bar in the page (Save, Not now, Never for this site; Update, Not now). When several logins match, the bar opens keypaste's own window, which lists them by title, username, last change and folder to update one or save a new login. The old password stays in the item's history, Undo follows, proposals are limited in rate, and each write is logged with the page's origin before the vault is saved [T-68].
 - Next extension: a password typed into a site's sign-in or sign-up form reaches the extension's background, and leaves it only for keypaste, when the person saves it; sites set to Never are not offered.
-- Next extension: a paired browser's request to a locked vault opens one keypaste unlock centered on the desktop, by master password, Touch ID or Windows Hello, which then finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
+- Unreleased: a paired browser's request to a locked vault waits in Waiting to unlock for up to 45 seconds. keypaste comes forward and asks the master password, Touch ID or Windows Hello at once. After the unlock it finishes that request alone, under the rules above, and hands back to the browser. The master password is never typed into the browser [T-69].
+- Unreleased: with keypaste closed, that request starts the app installed beside the relay, at its unlock. A request that asks no unlock starts nothing [T-81].
 - Next extension: the library of sites that share one sign-in and of sites' password rules is Apple's password-manager-resources (MIT), pinned, reviewed before each update ships and bundled with keypaste, never fetched while it runs [T-70].
 - Checked in real Chrome, Edge, Brave, Firefox and LibreWolf on Windows, macOS and Linux with keypaste's test build (8.3a3).
 
@@ -190,7 +192,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 ### What unlocks a vault
 
 - A master password. 1.0.0: also a key file, with or without a password, in every KeePass form; keypaste never creates a key file that is any file at all [T-27] [T-28].
-- 1.0.0: a YubiKey slot in the desktop app [T-37], and Windows Hello on Windows or Touch ID on a Mac after a lock [T-44].
+- 1.0.0: a YubiKey slot in the desktop app [T-37], and Windows Hello on Windows or Touch ID on a Mac after a lock [T-44]. Unreleased: uninstalling keypaste deletes its Windows Hello key and any Touch ID keys a crash left [T-44].
 - New vaults are KDBX4 with Argon2d at 2 iterations, 64 MiB and parallelism 2, pinned in `src/Keypaste.Core/KdbxFormat.cs` rather than taken from KeePassLib's defaults. keypaste writes no cryptography of its own and reaches the format only through `src/Keypaste.Core/Internal/`.
 - 1.0.0: unlocking warns, and still opens the vault, when the file has a lower save count than the copy this computer's keypaste last opened or saved, as putting an older copy back leaves it. keypaste's own restore doesn't warn [T-26].
 
@@ -226,7 +228,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A closed window is not a locked vault: until a lock, anyone at the computer can open the window again from the Dock, the menu bar or the tray [T-23].
 - Clipboard managers can ignore keypaste's markers [T-19].
 - `recent.toml` shows where vaults and key files are [T-24].
-- On Linux an update's only check is its checksum, which comes from the same origin as the AppImage [T-67].
+- On Linux an update's only check is its checksum, which comes from the same origin as the AppImage [T-67]; unreleased, a `.deb` or `.rpm` from keypaste's repository is checked by your system against keypaste's repository key [T-67].
 - An earlier master password and write access to the directory roll the vault back [T-26]; keep backups off the disk too.
 
 ### Memory
@@ -337,3 +339,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-78]: THREATS.md#t-78--a-value-reused-across-stages
 [T-79]: THREATS.md#t-79--an-agent-plants-a-value-it-supplies
 [T-80]: THREATS.md#t-80--a-sign-in-frame-of-another-site
+[T-81]: THREATS.md#t-81--a-same-user-program-brings-keypaste-forward-and-writes-rows-on-its-unlock-screen

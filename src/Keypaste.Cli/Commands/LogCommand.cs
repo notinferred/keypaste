@@ -3,6 +3,7 @@ using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -39,7 +40,7 @@ internal static class LogCommand
             + "shows every call an AI agent made through the bridge: when, which agent, which item, whether it was "
             + "allowed, and how that was decided. each line carries a fingerprint of the one before it, so a line "
             + "edited or taken out shows; log checks that as it reads, and log verify reports it in full.\n\n"
-            + $"a broken chain exits {CliApp.ExitTamperDetected}.",
+            + $"a broken chain exits {ExitCode.TamperDetected}.",
         List)
     {
         LogVerifyCommand.Command, _denied, _agent.Now, _agent.Old, _since, CliOptions.Json, CliOptions.AuditLog,
@@ -55,7 +56,7 @@ internal static class LogCommand
         // log happens to exist yet.
         if (!TryFilters(line, context, out var filters, out var wanted))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var path = Resolve(line.GetValue(CliOptions.AuditLog), context);
@@ -69,12 +70,12 @@ internal static class LogCommand
             if (json)
             {
                 context.Stdout.WriteLine("[]");
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             context.Stdout.WriteLine($"No audit log at {path} yet.");
             context.Stdout.WriteLine("Nothing has asked keypaste for a credential on this machine.");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         // One read serves the rows and the chain check, so a compaction between two reads cannot put a mark on the wrong row.
@@ -108,7 +109,7 @@ internal static class LogCommand
         {
             context.Stderr.WriteLine($"keypaste log: {path} could not be checked: {report.Error}");
             context.Stderr.WriteLine("keypaste log: nothing below has been verified against the chain.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         Alarm(report, context);
@@ -124,13 +125,13 @@ internal static class LogCommand
         }
 
         return report.Verdict == AuditChainVerdict.Broken
-            ? CliApp.ExitTamperDetected
-            : CliApp.ExitSuccess;
+            ? ExitCode.TamperDetected
+            : ExitCode.Success;
 
         int CouldNotRead(string error)
         {
             context.Stderr.WriteLine($"keypaste log: {path} could not be read: {error}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
     }
 

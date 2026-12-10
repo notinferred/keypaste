@@ -37,8 +37,7 @@ internal static class HiddenData
             entry.CustomData.Set(key, value);
 
             // A later second than the version kept, as KeePassXC's merge tells versions apart by the second.
-            var later = entry.LastModificationTime.AddSeconds(1);
-            entry.LastModificationTime = later > DateTime.UtcNow ? later : DateTime.UtcNow;
+            entry.LastModificationTime = entry.LastModificationTime.AddSeconds(1);
         });
 
     /// <summary>Opens the file, reads from it and closes it without saving.</summary>

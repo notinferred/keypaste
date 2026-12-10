@@ -126,6 +126,9 @@ public sealed class BrowserHosts
     /// <summary>Gets the program a manifest names.</summary>
     public string Program => _program;
 
+    /// <summary>The clock a change's wait for another keypaste to let go of <c>browser-hosts.toml</c> runs on.</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>Reads each browser's host and extension.</summary>
     /// <returns>The six, in <see cref="HostPlaces.Browsers"/>' order.</returns>
     public IReadOnlyList<HostStatus> Read()
@@ -420,7 +423,7 @@ public sealed class BrowserHosts
             return null;
         }
 
-        var held = BrowserHostChoices.Hold(_choices, waits);
+        var held = BrowserHostChoices.Hold(_choices, waits, Clock);
         leased = held is not null;
         return held;
     }

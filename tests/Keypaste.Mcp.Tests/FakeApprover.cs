@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp.Tests;
 
@@ -193,7 +194,7 @@ internal sealed class FakeApprover : IAsyncDisposable
         using (var writer = new System.Text.Json.Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("v", ApproverProtocol.Version);
+            writer.WriteNumber("v", ApproverWire.Version);
             writer.WriteString("kind", "run");
             writer.WriteString("project", "acme-api");
             writer.WriteString("profile", "dev");

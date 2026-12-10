@@ -1,0 +1,125 @@
+# shellcheck shell=bash
+# Checks the signer and the publisher of keypaste's apt and dnf repository share, sourced by sign-linux-repo.sh and
+# publish-linux-repo.sh, so the computer that signs and the runner that uploads refuse the same things in the same words.
+# Each function fails through the caller's die.
+
+# The release's repository archive, with its unsigned metadata, as release-targets.json names it.
+linux_repo_archive() { # linux_repo_archive <definition> <version>
+  local name
+  name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "repository") | .pattern' "$1" \
+    | tr -d '\r' | sed -e "s/{version}/$2/g" -e 's/{rid}/linux-x64/g')"
+  [ -n "$name" ] || die "$1 declares no repository metadata for app/linux-x64"
+  printf '%s' "$name"
+}
+
+# A version the definition records published for the app and advertised; the repository carries no other.
+linux_repo_require_advertised() { # linux_repo_require_advertised <definition> <version>
+  [[ "$2" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+    || die "$2 is not a release version; the repository carries releases only, never a prerelease"
+  # shellcheck disable=SC2016 # jq expands these variables, not bash.
+  [ "$(jq -r --arg v "$2" '[.published[] | select(.version == $v and .component == "app" and .advertised == true)] | length' "$1" | tr -d '\r')" -ge 1 ] \
+    || die "$1 does not record $2 published for the app and advertised"
+}
+
+# The release as published, attested by release.yml for its tag, with its unsigned metadata unpacked into <work>.
+linux_repo_fetch() { # linux_repo_fetch <root> <definition> <version> <work>
+  local archive
+  archive="$(linux_repo_archive "$2" "$3")"
+  KEYPASTE_RELEASE_DEFINITION="$2" bash "$1/scripts/verify-provenance.sh" --component app "$3" "$4/release" >&2
+  [ -f "$4/release/$archive" ] || die "the published release holds no $archive"
+  tar -xzf "$4/release/$archive" -C "$4" dists rpm keypaste.sources keypaste.repo
+  [ ! -e "$4/dists/stable/InRelease" ] && [ ! -e "$4/dists/stable/Release.gpg" ] && [ ! -e "$4/rpm/repodata/repomd.xml.asc" ] \
+    || die "$archive already carries a signature"
+}
+
+# Only forward: the live Packages names an earlier version, or there is none yet. With "same", the version the live
+# Packages names may be this one, so a publication that stopped part way can run again; no older one is ever accepted,
+# since older metadata keeps its valid signature for good. Only a 404 means there is none; any other failure is no answer.
+linux_repo_require_forward() { # linux_repo_require_forward <origin> <version> <work> <later|same>
+  local status live
+  status="$(curl -sS -H 'Cache-Control: no-cache' -o "$3/live-Packages" -w '%{http_code}' "$1/dists/stable/main/binary-amd64/Packages")" \
+    || die "$1 did not answer for the live Packages; refusing without a verified answer"
+  if [ "$status" = 200 ]; then
+    live="$(sed -n 's|^Filename: v\([0-9.]*\)/.*|\1|p' "$3/live-Packages" | head -n 1)"
+    [ -n "$live" ] || die "the live Packages names no version; refusing without a verified answer"
+    [ "$live" != "$2" ] || [ "$4" = same ] || die "the live repository already carries $2"
+    [ "$(printf '%s\n%s\n' "$live" "$2" | sort -V | tail -n 1)" = "$2" ] || die "the live repository carries $live, later than $2"
+    echo "the live repository carries $live; moving it to $2" >&2
+  elif [ "$status" = 404 ]; then
+    echo "no live repository yet; publishing the first, $2" >&2
+  else
+    die "$1 answered $status for the live Packages; refusing without a verified answer"
+  fi
+}
+
+# Each signature verifies with <public-key> alone and covers exactly the metadata in <work>: InRelease's signed text is
+# Release as clear-signing carries it, without trailing blanks, so an InRelease signed over another Release is refused.
+linux_repo_verify_signatures() { # linux_repo_verify_signatures <public-key> <work>
+  local keyring="$2/verify-keyring.gpg"
+  gpg --batch --dearmor < "$1" > "$keyring"
+  gpgv --keyring "$keyring" "$2/dists/stable/Release.gpg" "$2/dists/stable/Release" 2>/dev/null || die "Release.gpg does not verify"
+  gpgv --keyring "$keyring" "$2/rpm/repodata/repomd.xml.asc" "$2/rpm/repodata/repomd.xml" 2>/dev/null || die "repomd.xml.asc does not verify"
+  gpgv --keyring "$keyring" --output - "$2/dists/stable/InRelease" 2>/dev/null > "$2/inrelease-text" || die "InRelease does not verify"
+  sed -e 's/[[:blank:]]*$//' "$2/dists/stable/Release" | cmp -s - "$2/inrelease-text" || die "InRelease signs another Release than this release's"
+  rm -f "$keyring" "$2/inrelease-text"
+}
+
+# apt's Release over dists/stable's indexes, with the fields keypaste's repository has always carried, dated now.
+linux_repo_write_release() { # linux_repo_write_release <dists/stable folder>
+  apt-ftparchive \
+    -o APT::FTPArchive::Release::Origin=keypaste -o APT::FTPArchive::Release::Label=keypaste \
+    -o APT::FTPArchive::Release::Suite=stable -o APT::FTPArchive::Release::Codename=stable \
+    -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
+    release "$1" > "$1.Release"
+  mv "$1.Release" "$1/Release"
+}
+
+# The release a withdrawal moves the repository back to: the live repository names a later version that the definition
+# no longer advertises, and <version> is the last known good, the highest version advertised for the app.
+linux_repo_require_back_to() { # linux_repo_require_back_to <origin> <definition> <version> <work> <root>
+  local status live good
+  status="$(curl -sS -H 'Cache-Control: no-cache' -o "$4/live-Packages" -w '%{http_code}' "$1/dists/stable/main/binary-amd64/Packages")" \
+    || die "$1 did not answer for the live Packages; refusing without a verified answer"
+  [ "$status" = 200 ] || die "$1 answered $status for the live Packages; there is no live repository to move back"
+  live="$(sed -n 's|^Filename: v\([0-9.]*\)/.*|\1|p' "$4/live-Packages" | head -n 1)"
+  [ -n "$live" ] || die "the live Packages names no version; refusing without a verified answer"
+  [ "$live" != "$3" ] && [ "$(printf '%s\n%s\n' "$live" "$3" | sort -V | tail -n 1)" = "$live" ] \
+    || die "the live repository carries $live, not a version later than $3, so there is nothing to move back from"
+  # shellcheck disable=SC2016 # jq expands these variables, not bash.
+  [ "$(jq -r --arg v "$live" '[.published[] | select(.version == $v and .component == "app" and .advertised == true)] | length' "$2" | tr -d '\r')" = 0 ] \
+    || die "$2 still advertises $live; withdraw it there first"
+  good="$(jq '{published: [.published[] | select(.component == "app")]}' "$2" | jq -f "$5/scripts/lib/advertised-release.jq" | jq -r '.version // empty' | tr -d '\r')"
+  [ "$good" = "$3" ] || die "$3 is not the last known good; the definition's is ${good:-none}"
+  echo "the live repository carries $live, withdrawn; moving it back to $3" >&2
+}
+
+# Metadata rebuilt for a move back names exactly what <published> named, and is dated later, so its new signatures
+# are never the old ones replayed: the same Packages, the same packages in primary.xml, a later Release date.
+linux_repo_check_rebuilt() { # linux_repo_check_rebuilt <published> <rebuilt>
+  local index was now
+  for index in dists/stable/main/binary-amd64/Packages dists/stable/main/binary-amd64/Packages.gz keypaste.sources keypaste.repo; do
+    cmp -s "$1/$index" "$2/$index" || die "the rebuilt $index is not the published one"
+  done
+  linux_repo_rpm_checksums "$1" > "$2/published-rpms"
+  linux_repo_rpm_checksums "$2" > "$2/rebuilt-rpms"
+  if [ ! -s "$2/published-rpms" ] || ! cmp -s "$2/published-rpms" "$2/rebuilt-rpms"; then
+    die "the rebuilt primary.xml names other packages than the published one"
+  fi
+  rm -f "$2/published-rpms" "$2/rebuilt-rpms"
+  was="$(linux_repo_release_date "$1")" now="$(linux_repo_release_date "$2")"
+  if [ -z "$was" ] || [ -z "$now" ] || [ "$now" -le "$was" ]; then die "the rebuilt Release is not dated later than the published one"; fi
+}
+
+linux_repo_rpm_checksums() { # the package SHA-256s a repodata's primary.xml names, sorted
+  local primary
+  primary="$(find "$1/rpm/repodata" -name '*primary.xml.gz' | head -n 1)"
+  [ -n "$primary" ] || die "$1 holds no primary.xml.gz"
+  gzip -dc "$primary" | sed -n 's|.*<checksum type="sha256" pkgid="YES">\([0-9a-f]*\)</checksum>.*|\1|p' | sort
+}
+
+linux_repo_release_date() { # a Release's Date, in seconds since 1970
+  local date
+  date="$(sed -n 's/^Date: //p' "$1/dists/stable/Release" | head -n 1)"
+  [ -n "$date" ] || return 0
+  date -u -d "$date" +%s 2>/dev/null || date -u -j -f '%a, %d %b %Y %H:%M:%S %Z' "$date" +%s
+}

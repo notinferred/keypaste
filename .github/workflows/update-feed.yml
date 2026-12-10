@@ -8,6 +8,9 @@ name: update-feed
 # scripts/publish-update-feed.sh holds the decision: a release version only, advertised for the app in
 # the definition, whole in the bucket, and later than the version the feed names now. With back_to_last_known_good, it
 # moves the feed back instead, to the last known good release, once the version it names is withdrawn there.
+#
+# Once the feed has moved, the Homebrew tap and Scoop bucket are written for the same version, forward or back, so a
+# package manager offers what installed copies are offered (scripts/publish-package-managers.sh).
 
 on:
   workflow_dispatch:
@@ -67,3 +70,30 @@ jobs:
           else
             scripts/publish-update-feed.sh "$VERSION" "$NOTES"
           fi
+
+  package-managers:
+    name: Homebrew and Scoop entries
+    needs: feed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # The notinferred app's token reaches only these two repositories' contents, and expires within the hour.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ vars.NOTINFERRED_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NOTINFERRED_APP_PRIVATE_KEY }}
+          owner: notinferred
+          repositories: homebrew-keypaste,scoop-keypaste
+          permission-contents: write
+
+      - name: Write the Homebrew cask and formula and the Scoop entries for this version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          VERSION: ${{ inputs.version }}
+        run: scripts/publish-package-managers.sh push "$VERSION"

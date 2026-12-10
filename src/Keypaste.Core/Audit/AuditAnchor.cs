@@ -35,7 +35,7 @@ public sealed record AuditAnchor(long Sequence, string Hash)
     /// <summary>The record's group: keypaste's records about the audit log.</summary>
     internal const string Group = ReservedGroups.Audit;
 
-    internal const string Field = "anchor";
+    internal const string Field = ReservedGroups.AuditAnchorField;
 
     private const string _titlePrefix = "audit-anchor ";
 

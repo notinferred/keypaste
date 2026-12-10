@@ -1,18 +1,15 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
 // The parts of a file a terminal's set --attach sends ahead of its edit, since a file may be larger than one frame.
 public static partial class ApproverProtocol
 {
-    internal const string AttachmentPartKind = "attachment-part";
-
-    /// <summary>The most bytes one part of a terminal's file carries: 32 KiB in base64, leaving the rest of a frame for its vault's path.</summary>
-    public const int MaximumAttachmentPartBytes = 24 * 1024;
-
     /// <summary>Encodes one part of a terminal's file.</summary>
     /// <param name="request">The part, and the attachment it is sent under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -137,8 +134,8 @@ public static partial class ApproverProtocol
 
 internal sealed class AttachmentPartRequestFrame(AttachmentPartRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.AttachmentPartKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.AttachmentPartKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public int Total => request.Total;
@@ -150,10 +147,10 @@ internal sealed class AttachmentPartRequestFrame(AttachmentPartRequest request)
 
 internal sealed class AttachmentPartReplyFrame(AttachmentPartReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.AttachmentPartKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.AttachmentPartKind;
     public bool Accepted => reply.Accepted;
     public int Received => reply.Received;
     public string Reason => reply.Reason;
-    public string? Refusal => reply.Refusal is { } kind ? ApproverProtocol.RefusalWord(kind) : null;
+    public string? Refusal => reply.Refusal is { } kind ? ApproverWire.RefusalWord(kind) : null;
 }

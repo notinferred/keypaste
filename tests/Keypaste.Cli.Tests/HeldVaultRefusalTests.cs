@@ -1,5 +1,5 @@
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -53,7 +53,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         using (claim)
         {
             _harness.Prompt.Enqueue(_master, _master, "value");
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run(args));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run(args));
         }
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -85,7 +85,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         using (claim)
         {
             _harness.Prompt.Enqueue(_master, _master);
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("init", path));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("init", path));
         }
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -107,7 +107,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         using (claim)
         {
             _harness.Prompt.Enqueue("source-held", _master);
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(args));
+            _harness.AssertExit(ExitCode.Success, _harness.Run(args));
         }
 
         Assert.Contains("nothing was written (--dry-run)", _harness.Out, StringComparison.Ordinal);

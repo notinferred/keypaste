@@ -2,8 +2,9 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -88,7 +89,7 @@ public sealed class SessionServerTests : IDisposable
         Assert.Equal(AuditAnchorCheck.Holds, report.AnchorCheck);
     }
 
-    private ValueTask<Keypaste.Core.Ipc.EnvReply> Request(SessionServer server, SessionLifetime lifetime) =>
+    private ValueTask<EnvReply> Request(SessionServer server, SessionLifetime lifetime) =>
         server.Authority.ReleaseEnvAsync(
             new EnvRequest("dev", ["deploy"], _directory) { Vault = VaultPath, Session = lifetime.Id },
             "never-attached",

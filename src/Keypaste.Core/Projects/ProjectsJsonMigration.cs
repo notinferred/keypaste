@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Projects;
 
@@ -100,7 +101,7 @@ public interface IMigratingVault
 public static class ProjectsJsonMigration
 {
     /// <summary>The name <c>projects.json</c> takes once no link in it is left to move.</summary>
-    public const string KeptFileName = Audit.KeypasteHome.ProjectsFileName + ".1.0.0";
+    public const string KeptFileName = KeypasteHome.ProjectsFileName + ".1.0.0";
 
     /// <summary>The name an adopted folder file's 1.0.0 original is kept under, beside the sealed one.</summary>
     public const string KeptEnvFileName = MigratedEnvFiles.KeptFileName;
@@ -119,7 +120,7 @@ public static class ProjectsJsonMigration
     /// <summary>Where <c>projects.json</c> is kept once no link in it is left to move.</summary>
     /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
     /// <returns>The path.</returns>
-    public static string KeptPath(string? keypasteHome) => Path.Combine(Audit.KeypasteHome.Resolve(keypasteHome), KeptFileName);
+    public static string KeptPath(string? keypasteHome) => Path.Combine(KeypasteHome.Resolve(keypasteHome), KeptFileName);
 
     /// <summary>Moves the links of the vault just unlocked and lists what happened.</summary>
     /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
@@ -136,7 +137,7 @@ public static class ProjectsJsonMigration
 
         lock (_gate)
         {
-            var path = Audit.KeypasteHome.ProjectsPath(keypasteHome);
+            var path = KeypasteHome.ProjectsPath(keypasteHome);
 
             if (!target.TryRead((_, allows) => allows.ProjectsJsonMoved, out var finished) || finished)
             {
@@ -200,7 +201,7 @@ public static class ProjectsJsonMigration
     /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
     /// <returns>The links.</returns>
     public static IReadOnlyList<WaitingFolder>? Unmoved(string? keypasteHome) =>
-        Read(Audit.KeypasteHome.ProjectsPath(keypasteHome)) is { } links ? Waiting(links) : null;
+        Read(KeypasteHome.ProjectsPath(keypasteHome)) is { } links ? Waiting(links) : null;
 
     private static List<WaitingFolder> Waiting(Links links) => [.. links.Waiting.Select(link => new WaitingFolder(link.Directory, link.Project, link.Vault))];
 

@@ -1,7 +1,7 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -46,7 +46,7 @@ internal static class LogVerifyCommand
             context.Stderr.WriteLine(
                 "keypaste log verify: --expect takes a hash from an earlier run - 64 lowercase hex characters");
 
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var path = LogCommand.Resolve(line.GetValue(CliOptions.AuditLog), context);
@@ -67,7 +67,7 @@ internal static class LogVerifyCommand
         if (!VaultLocator.TryResolve(line, context.Environment, out var vaultPath, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste log verify: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
@@ -104,7 +104,7 @@ internal static class LogVerifyCommand
                     context.Stdout.WriteLine(AuditText.Kept(AuditAnchorCheck.Missing));
                 }
 
-                return CliApp.ExitTamperDetected;
+                return ExitCode.TamperDetected;
             }
 
             var key = AuditCheckpointKey.Read(vault, VaultIdentity.Of(home, vaultPath));
@@ -128,7 +128,7 @@ internal static class LogVerifyCommand
                 AuditAnchor.Write(vault, home, path, acknowledged: true, out _);
                 vault.Save();
                 (json ? context.Stderr : context.Stdout).WriteLine("The vault now keeps this log's latest record as its anchor.");
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             return exit;
@@ -140,7 +140,7 @@ internal static class LogVerifyCommand
         if (report.Verdict == AuditChainVerdict.Unreadable)
         {
             context.Stderr.WriteLine($"keypaste log verify: {path} could not be read: {report.Error}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         var lost = report.Anchored == false;
@@ -172,7 +172,7 @@ internal static class LogVerifyCommand
             }
         }
 
-        return broken || lost || cut ? CliApp.ExitTamperDetected : CliApp.ExitSuccess;
+        return broken || lost || cut ? ExitCode.TamperDetected : ExitCode.Success;
     }
 
     /// <summary>The report as one object, every count and finding the text verdict states.</summary>
@@ -241,6 +241,6 @@ internal static class LogVerifyCommand
     {
         context.Stderr.WriteLine($"keypaste log verify: there is no log at {path}");
         context.Stderr.WriteLine("keypaste log verify: nothing was checked, which is not the same as nothing being wrong");
-        return CliApp.ExitNotFound;
+        return ExitCode.NotFound;
     }
 }

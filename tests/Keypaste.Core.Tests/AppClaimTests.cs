@@ -264,15 +264,16 @@ public sealed class AppClaimTests : IDisposable
         using (claim)
         {
             AppClaim? taken = null;
-            var started = Stopwatch.GetTimestamp();
-            var asking = Task.Run(() => AppClaim.AskToShow(_home, _wait, out taken), Token);
+            var clock = new ReadCountingClock();
+            var asking = Task.Run(() => AppClaim.AskToShow(_home, _wait, out taken, clock: clock), Token);
 
-            // Time for the start to begin waiting; nothing marks that it has.
-            await Task.Delay(_nobody, Token);
+            // Three reads: the start's own, then one attempt's budget and the look at it after, so the start found the home held and asks again.
+            await Eventually.HoldsAsync(() => asking.IsCompleted || clock.Reads >= 3, _wait, "the start never asked");
+            Assert.False(asking.IsCompleted, "the start ended while the home was held");
             claim.Dispose();
 
+            // Its clock never moves, so only taking the freed home ends the start.
             Assert.False(await asking.WaitAsync(_wait, Token));
-            Assert.True(Stopwatch.GetElapsedTime(started) < _atOnce, "the start waited out its time instead of taking the freed home");
             Assert.NotNull(taken);
             taken.Dispose();
         }
@@ -371,14 +372,20 @@ public sealed class AppClaimTests : IDisposable
         using (claim)
         {
             using var shown = new SemaphoreSlim(0);
-            using var listening = claim.Listen(() => Shown(shown), _ => { });
+            var clock = new ManualClock();
+            using var listening = claim.Listen(() => Shown(shown), _ => { }, clock);
 
             await using var peer = new NamedPipeClientStream(
                 ".", claim.Endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             peer.Connect(_wait);
 
             var reply = new byte[1];
-            Assert.Equal(1, await peer.ReadAsync(reply, Token).AsTask().WaitAsync(_wait, Token));
+            var reading = peer.ReadAsync(reply, Token).AsTask();
+            await Eventually.HoldsAsync(() => clock.PendingTimers > 0, _wait, "the listener set no second for the peer's request");
+            Assert.False(reading.IsCompleted, "the peer was answered before its second to send a request was up");
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal(1, await reading.WaitAsync(_wait, Token));
             Assert.True(await shown.WaitAsync(_atOnce, Token));
         }
     }
@@ -488,5 +495,27 @@ public sealed class AppClaimTests : IDisposable
     private sealed class Removed(string directory) : IDisposable
     {
         public void Dispose() => Directory.Delete(directory);
+    }
+
+    /// <summary>A clock that never moves and counts how often its time is read, so a test can tell a wait on it has begun.</summary>
+    private sealed class ReadCountingClock : TimeProvider
+    {
+        private readonly ManualClock _still = new();
+        private int _reads;
+
+        internal int Reads => Volatile.Read(ref _reads);
+
+        public override long TimestampFrequency => _still.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => _still.GetUtcNow();
+
+        public override long GetTimestamp()
+        {
+            Interlocked.Increment(ref _reads);
+            return _still.GetTimestamp();
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            _still.CreateTimer(callback, state, dueTime, period);
     }
 }

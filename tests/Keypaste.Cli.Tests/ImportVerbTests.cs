@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
@@ -40,7 +40,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword, _master);
         var exit = _cli.Run("import", source, "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Equal(["Password for acme.kdbx: ", CliHarness.MasterPasswordPrompt], _cli.Prompt.PromptsSeen);
         Assert.Contains("  acme.kdbx · KeePass database 4.0 · Argon2d · AES-256", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("  ✓ 2 items · 0 projects · copied into acme", _cli.Err, StringComparison.Ordinal);
@@ -58,11 +58,11 @@ public sealed class ImportVerbTests : IDisposable
         Seed();
         var source = Source("acme.kdbx");
 
-        _cli.AssertExit(CliApp.ExitUsageError, _cli.Run("import", source, "--vault", _cli.VaultPath, "--dry-run", "--json"));
+        _cli.AssertExit(ExitCode.UsageError, _cli.Run("import", source, "--vault", _cli.VaultPath, "--dry-run", "--json"));
         Assert.Empty(_cli.Prompt.PromptsSeen);
 
         _cli.Prompt.Enqueue(_sourcePassword, _master);
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("import", source, "--vault", _cli.VaultPath, "--json"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("import", source, "--vault", _cli.VaultPath, "--json"));
 
         using var done = System.Text.Json.JsonDocument.Parse(_cli.Out);
         Assert.Equal("import", done.RootElement.GetProperty("action").GetString());
@@ -83,7 +83,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword, _master);
         var exit = _cli.Run("import", source, "--vault", _cli.VaultPath, "--dry-run");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Contains("foreign.kdbx · KeePass database 4.0 · Argon2id · ChaCha20", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("  3 items in 4 groups", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("→ foreign/Banking", _cli.Out, StringComparison.Ordinal);
@@ -101,7 +101,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword);
         var exit = _cli.Run("import", source);
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Equal(["Password for acme.kdbx: "], _cli.Prompt.PromptsSeen);
         Assert.Contains("  ✓ 2 items · 0 projects · editing in place", _cli.Err, StringComparison.Ordinal);
         Assert.Contains($"pass --vault {source} or set KEYPASTE_VAULT", _cli.Err, StringComparison.Ordinal);
@@ -117,8 +117,8 @@ public sealed class ImportVerbTests : IDisposable
         Seed();
         var source = Source("acme.kdbx");
 
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("import", source, "--in-place", "--into", "moved", "--vault", _cli.VaultPath));
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("import", source, "--into", "moved"));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("import", source, "--in-place", "--into", "moved", "--vault", _cli.VaultPath));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("import", source, "--into", "moved"));
         Assert.Empty(_cli.Prompt.PromptsSeen);
     }
 
@@ -132,7 +132,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword, _master);
         var exit = _cli.Run("import", source, "--into", "Recycle Bin", "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitUsageError, exit);
+        _cli.AssertExit(ExitCode.UsageError, exit);
         Assert.Contains("Recycle Bin is the Trash's name in a KeePass file", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("nothing was written", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("✓", _cli.Err, StringComparison.Ordinal);
@@ -148,7 +148,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue("not-the-password", _master);
         var exit = _cli.Run("import", source, "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitAuthFailed, exit);
+        _cli.AssertExit(ExitCode.AuthFailed, exit);
         Assert.Contains("keypaste import: wrong password for acme.kdbx", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _cli.Prompt.PromptsSeen);
     }
@@ -163,7 +163,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword);
         var withSibling = _cli.Run("import", source, "--vault", _cli.VaultPath);
 
-        _cli.AssertExit(CliApp.ExitAuthFailed, withSibling);
+        _cli.AssertExit(ExitCode.AuthFailed, withSibling);
         Assert.Contains("key file found: acme.keyx", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("wrong password or key file for acme.kdbx", _cli.Err, StringComparison.Ordinal);
 
@@ -171,7 +171,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.Prompt.Enqueue(_sourcePassword, _master);
         var without = _cli.Run("import", source, "--vault", _cli.VaultPath, "--source-keyfile", "none");
 
-        _cli.AssertExit(CliApp.ExitSuccess, without);
+        _cli.AssertExit(ExitCode.Success, without);
         Assert.DoesNotContain("key file", _cli.Err, StringComparison.Ordinal);
     }
 

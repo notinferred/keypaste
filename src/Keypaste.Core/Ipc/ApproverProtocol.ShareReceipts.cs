@@ -1,14 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
-using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
 // A terminal's receipt for a share link the owner handed it, so a link no terminal received is ended rather than left open.
 public static partial class ApproverProtocol
 {
-    internal const string ShareReceivedKind = "share-received";
-
     /// <summary>Encodes a terminal's receipt for a share link.</summary>
     /// <param name="request">The receipt.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -74,8 +74,8 @@ public static partial class ApproverProtocol
 
 internal sealed class ShareReceivedRequestFrame(ShareReceivedRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ShareReceivedKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ShareReceivedKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Id => request.Id;
@@ -83,7 +83,7 @@ internal sealed class ShareReceivedRequestFrame(ShareReceivedRequest request)
 
 internal sealed class ShareReceivedReplyFrame(ShareReceivedReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ShareReceivedKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ShareReceivedKind;
     public bool Taken => reply.Taken;
 }

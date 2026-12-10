@@ -9,7 +9,7 @@ usage() {
 Usage: bash scripts/verify.sh [--from <profile>] [--list]
        bash scripts/verify.sh <profile> [--list] [--prepare-only|--test-only]
        bash scripts/verify.sh test <class or project>... [--list]
-       bash scripts/verify.sh plan [--base <rev>] [--before <commit>] [--paths <file>]
+       bash scripts/verify.sh plan [--base <rev>] [--paths <file>]
 
 With no profile, runs every profile but compat, tools, aot and extension: workflows and scripts beside the dotnet
 profiles, which run in sequence. A failed run names every failed profile, prints their held
@@ -40,10 +40,13 @@ compat         Prepare the backend and the app driver, and verify what the built
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
                no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
                being named.
-prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main
-               touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
-               scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
-               the changed C# files; a build of each solution plan says the change affects; and the test classes the
+prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
+               or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
+               scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
+               verify-release-matrix.sh when release-targets.json changed; dotnet format of
+               the changed C# files; a build of each solution plan says the change affects; third-party-notices.sh check
+               for the CLI and the app when Directory.Packages.props, a lock file, a project or global.json changed and
+               both solutions built; and the test classes the
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
                workflow, script, solution or project changed, ScriptRulesTests when a document did, and TestLabelRulesTests
                when a test file did; and, unless the change is documents alone, the Level=Unit and Level=Rules tests of each test project compiled against a
@@ -75,8 +78,8 @@ extension      Build the browser extension, lint it and run its own tests, then 
                logins with them. Linux only, with Node; Playwright installs its browsers' system packages. Never run
                without being named.
 plan           Print which areas the change can affect, one key=true|false line each, as scripts/plan.sh decides from
-               scripts/plan-areas.txt: by default against the merge-base with origin/main. CI's jobs run by it. Never
-               run without being named.
+               scripts/plan-areas.txt: by default against the merge-base with origin/main, or with the origin/release/*
+               branch the branch came from. CI's jobs run by it. Never run without being named.
 cultures-full  Build Core.Tests and run all of it, but KeePassXC's namespace, under Turkish, German and Arabic with ICU,
                the culture-free classes backend's cultures leave out among them. Linux only; ci's weekly run. Never run
                without being named.
@@ -265,7 +268,7 @@ build_libsodium() {
 
 # Each test project builds the programs its tests start through its own references, but Processes.Tests, which
 # references none and starts what its Built.cs names.
-processes_programs=(src/Keypaste.Cli src/Keypaste.App tests/Keypaste.AppDriver tests/Keypaste.FakeBrowser tests/Keypaste.FakeMcpClient)
+processes_programs=(src/Keypaste.Cli src/Keypaste.Desktop tests/Keypaste.AppDriver tests/Keypaste.FakeBrowser tests/Keypaste.FakeMcpClient)
 prepare_projects() {
   local i programs=()
   for i in "${!projects[@]}"; do
@@ -301,7 +304,7 @@ test_projects() {
     name="$(basename "${projects[$i]%.csproj}")"
     trx_options "$name"
     options=("${trx[@]}" ${project_filter[@]+"${project_filter[@]}"})
-    if [ "${projects[$i]}" = tests/Keypaste.App.Tests ]; then options+=(--long-running 120); fi
+    if [ "${projects[$i]}" = tests/Keypaste.Desktop.Tests ]; then options+=(--long-running 120); fi
     # A query filter is the only one whose values OR across classes and traits.
     # shellcheck disable=SC2206 # class names hold no spaces or glob characters
     if [ "${#project_levels[@]}" -gt 0 ] && case " ${level_projects[*]:-} " in *" ${projects[$i]} "*) true ;; *) false ;; esac; then
@@ -369,26 +372,26 @@ test_backend() {
   [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so App.Tests runs as four processes split by the times its test reports
+# One process drives one headless UI thread, so Desktop.Tests runs as four processes split by the times its test reports
 # measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
-  "--filter-class Keypaste.App.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.App.Tests.Rendering --filter-not-class Keypaste.App.Tests.Rendering.ScreenRenderer Keypaste.App.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
-  "--filter-not-namespace Keypaste.App.Tests.Rendering Keypaste.App.Tests.Views Keypaste.App.Tests.Controls Keypaste.App.Tests.Clipboard"
+  "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
+  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
 )
 app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
 test_desktop() {
   local shard i code=0 pids=() report
   trx_options app-windows
-  run_tests 'test App.Windows.Tests' dotnet test tests/Keypaste.App.Windows.Tests/Keypaste.App.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
+  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
   mkdir -p artifacts/test-logs
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
-    run_tests "test App.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.App.Tests/release/Keypaste.App.Tests.dll \
+    run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
@@ -688,20 +691,25 @@ prepush_skip() { printf 'verify: skip %s\n' "$*"; }
 
 prepush_shellcheck() {
   [ "$#" -gt 0 ] || return 0
-  if command -v shellcheck >/dev/null 2>&1; then
-    timed shellcheck run shellcheck -x "$@"
-  elif docker info >/dev/null 2>&1; then
+  # The pinned image first, so a local verdict is CI's; an installed copy is a fallback whose version may differ.
+  if docker info >/dev/null 2>&1; then
     timed shellcheck run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo --entrypoint shellcheck "$lint_image" -x "$@"
+  elif command -v shellcheck >/dev/null 2>&1; then
+    printf 'verify: Docker is not running, so shellcheck %s installed here stands in for the pinned %s\n' \
+      "$(shellcheck --version | sed -n 's/^version: //p')" "$lint_image"
+    timed shellcheck run shellcheck -x "$@"
   else
     prepush_skip "shellcheck $*: no shellcheck installed and Docker is not running; ci's checks job runs it"
   fi
 }
 prepush_actionlint() {
   [ "$#" -gt 0 ] || return 0
-  if command -v actionlint >/dev/null 2>&1; then
-    timed actionlint run actionlint "$@"
-  elif docker info >/dev/null 2>&1; then
+  if docker info >/dev/null 2>&1; then
     timed actionlint run env MSYS_NO_PATHCONV=1 docker run --rm -v "$(host_root):/repo:ro" -w /repo "$lint_image" -color "$@"
+  elif command -v actionlint >/dev/null 2>&1; then
+    printf 'verify: Docker is not running, so actionlint %s installed here stands in for the pinned %s\n' \
+      "$(actionlint -version | head -n 1)" "$lint_image"
+    timed actionlint run actionlint "$@"
   else
     prepush_skip "actionlint $*: no actionlint installed and Docker is not running; ci's checks job runs it"
   fi
@@ -807,12 +815,14 @@ prepush_build() {
   fi
 }
 
-# Only what the change since the merge-base with origin/main touches, the working tree included; ci runs the rest.
+# Only what the change since the merge-base with origin/main, or with the release branch it came from, touches, the
+# working tree included; ci runs the rest.
 profile_prepush() {
-  local base paths path class target name script selftest words
+  local base from paths path class target name script selftest words product notices=false
   local changed=() shells=() workflows=() classes=() own_selftests=() format_files=() format_targets=() included=()
   stop_build_servers_on_exit
-  base="$(git merge-base origin/main HEAD 2>/dev/null)" || { echo 'prepush: no merge-base with origin/main; run git fetch origin' >&2; return 1; }
+  base="$(bash scripts/plan.sh --branch-base)" || return 1
+  from="${base#*$'\t'}" base="${base%%$'\t'*}"
   prepush_commits "$base" || return 1
   if [ "$list" != true ] && [ -z "$(git status --porcelain)" ] && tree_passed "$(git rev-parse 'HEAD^{tree}')"; then
     prepush_skip "$(git rev-parse --short HEAD): its tree passed before"
@@ -823,7 +833,7 @@ profile_prepush() {
   paths="$(mktemp)"
   { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u > "$paths"
   while IFS= read -r path; do changed+=("$path"); done < "$paths"
-  echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with origin/main"
+  echo "prepush: ${#changed[@]} paths changed since $(git rev-parse --short "$base"), the merge-base with $from"
   prepush_areas="$(bash scripts/plan.sh --paths "$paths")" || { rm -f "$paths"; return 1; }
   rm -f "$paths"
   if [ "${KEYPASTE_PREPUSH_BUILD_ONLY:-}" = 1 ]; then
@@ -854,8 +864,12 @@ profile_prepush() {
     # A document may hold a script's last mention.
     case "$path" in *.md) classes+=(Keypaste.Core.Tests.ScriptRulesTests) ;; esac
     case "$path" in tests/*.cs) classes+=(Keypaste.Core.Tests.TestLabelRulesTests) ;; esac
+    # What restore resolves, and so what THIRD_PARTY_NOTICES.md must list, which only packaging checks otherwise.
+    case "$path" in Directory.Packages.props|*packages.lock.json|*.csproj|global.json) notices=true ;; esac
     script="$path"
     if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi
+    # A release record changes only the definition, which verify-release-matrix.sh holds to the pages and workflows.
+    if [ "$path" = release-targets.json ]; then script=scripts/verify-release-matrix.sh; fi
     for selftest in "${selftests[@]}"; do
       if [ "${selftest%% *}" = "$script" ]; then own_selftests+=("$selftest"); fi
     done
@@ -888,8 +902,8 @@ profile_prepush() {
 
   for class in $(printf '%s\n' ${classes[@]+"${classes[@]}"} | sort -u); do
     case "$class:$(uname -s)" in
-      Keypaste.App.Windows.Tests.*:MINGW*|Keypaste.App.Windows.Tests.*:MSYS*) ;;
-      Keypaste.App.Windows.Tests.*) prepush_skip "$class: it runs on Windows"; continue ;;
+      Keypaste.Desktop.Windows.Tests.*:MINGW*|Keypaste.Desktop.Windows.Tests.*:MSYS*) ;;
+      Keypaste.Desktop.Windows.Tests.*) prepush_skip "$class: it runs on Windows"; continue ;;
     esac
     add_target "$class"
   done
@@ -904,8 +918,8 @@ profile_prepush() {
       # Browser's tests need the libsodium build, so they sweep only for Browser's own change; ci runs them for the rest.
       if [ "$path" = tests/Keypaste.Browser.Tests ] && ! grep -qE '^(src/Keypaste\.Browser|tests/Keypaste\.Browser\.Tests)/' <<< "$(printf '%s\n' "${changed[@]}")"; then prepush_skip "$path's Unit and Rules tests: the change leaves Browser alone, and ci runs them"; continue; fi
       case "$path:$(uname -s)" in
-        tests/Keypaste.App.Windows.Tests:MINGW*|tests/Keypaste.App.Windows.Tests:MSYS*) ;;
-        tests/Keypaste.App.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;
+        tests/Keypaste.Desktop.Windows.Tests:MINGW*|tests/Keypaste.Desktop.Windows.Tests:MSYS*) ;;
+        tests/Keypaste.Desktop.Windows.Tests:*) prepush_skip "$path's Unit and Rules tests: they run on Windows"; continue ;;
       esac
       add_target "$path"
       level_projects+=("$path")
@@ -915,6 +929,11 @@ profile_prepush() {
   if [ "${#projects[@]}" -gt 0 ]; then build_argon2; fi
   argon2=false
   prepush_build
+  if [ "$notices" = true ] && planned_area backend && planned_area desktop; then
+    for product in cli desktop; do timed "notices $product" run bash scripts/third-party-notices.sh check "$product" THIRD_PARTY_NOTICES.md; done
+  elif [ "$notices" = true ]; then
+    prepush_skip 'notices: the change does not build both solutions; packaging checks them'
+  fi
   if planned_area extension; then prepush_skip 'extension: ci builds and tests it with Node and real browsers'; fi
   if planned_area packaging; then prepush_skip 'packaging: ci packages every target'; fi
   if [ "${#projects[@]}" -gt 0 ]; then

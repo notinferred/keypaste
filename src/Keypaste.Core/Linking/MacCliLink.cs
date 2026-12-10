@@ -1,5 +1,5 @@
 using System.Globalization;
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Linking;
@@ -62,7 +62,6 @@ public sealed class MacCliLink : ICliLink
 
     private const string _osascript = "/usr/bin/osascript";
     private const string _bundled = ".app/Contents/MacOS/keypaste";
-    private const string _translocated = "/AppTranslocation/";
     private const string _homebrew = "/opt/homebrew/bin/keypaste";
     private const string _errorMarker = "execution error: ";
 
@@ -115,22 +114,16 @@ public sealed class MacCliLink : ICliLink
     /// <inheritdoc/>
     public string BackupPath { get; }
 
-    /// <summary>Whether <paramref name="path"/> is in the read-only copy Gatekeeper runs a downloaded app from, which is gone once it quits.</summary>
-    /// <param name="path">A path inside the app.</param>
-    /// <returns><see langword="true"/> for a translocated path.</returns>
-    public static bool IsTranslocated(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-
-        return path.Contains(_translocated, StringComparison.Ordinal);
-    }
-
     /// <inheritdoc/>
     public CliLinkStatus Read()
     {
         var (state, linkedTo) = Inspect();
+        var (earlierCopy, thisCopyAt) = EarlierPlaces();
 
-        return new CliLinkStatus(state, LinkPath, linkedTo, BackupPath, CliLinks.Occupied(BackupPath), DirectoryOnPath: true, RunsFromTemporaryLocation, EarlierCopy());
+        return new CliLinkStatus(state, LinkPath, linkedTo, BackupPath, CliLinks.Occupied(BackupPath), DirectoryOnPath: true, RunsFromTemporaryLocation, earlierCopy)
+        {
+            ThisCopyAt = thisCopyAt,
+        };
     }
 
     /// <inheritdoc/>
@@ -231,7 +224,7 @@ public sealed class MacCliLink : ICliLink
     ];
 
     // A link into a mounted disk image or a translocated copy dangles once it is ejected or quits.
-    private bool RunsFromTemporaryLocation => McpServerLocator.IsTransient(_target, McpClientPlatform.MacOS);
+    private bool RunsFromTemporaryLocation => MacAppLocation.IsTransient(_target);
 
     private static CliLinkResult Refused(CliLinkRefusal refusal) => new(CliLinkOutcome.Refused, refusal);
 
@@ -255,22 +248,34 @@ public sealed class MacCliLink : ICliLink
         return (number, text[(marker + _errorMarker.Length)..open]);
     }
 
-    private string? EarlierCopy()
+    // The first earlier place holding another keypaste, and the first one running this copy.
+    private (string? OtherCopy, string? ThisCopy) EarlierPlaces()
     {
         var target = PathIdentity.Canonical(_target);
+        string? other = null;
+        string? same = null;
 
         foreach (var place in _earlierPlaces)
         {
             // File.Exists counts a dangling link as a file, so it is asked of what the place finally names.
             var named = PathIdentity.Canonical(place);
 
-            if (File.Exists(named) && !string.Equals(named, target, PathIdentity.Comparison))
+            if (!File.Exists(named))
             {
-                return place;
+                continue;
+            }
+
+            if (string.Equals(named, target, PathIdentity.Comparison))
+            {
+                same ??= place;
+            }
+            else
+            {
+                other ??= place;
             }
         }
 
-        return null;
+        return (other, same);
     }
 
     private (CliLinkState State, string? LinkedTo) Inspect()

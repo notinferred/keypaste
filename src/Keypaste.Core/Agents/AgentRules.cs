@@ -1,4 +1,4 @@
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Agents;
 
@@ -126,6 +126,19 @@ public sealed record AgentRules
 
     /// <summary>Whether another answer or pick can be remembered.</summary>
     public bool HasRoom => Answers.Count + Picks.Count < MaximumRemembered;
+
+    /// <summary>Whether any answer or pick is kept.</summary>
+    public bool KeepsAnyAnswer => Answers.Count + Picks.Count > 0;
+
+    /// <summary>The answers kept for one agent, in the order they were given.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers.</returns>
+    public IEnumerable<RememberedAnswer> AnswersOf(string agent) => Answers.Where(answer => Same(answer.Agent, agent));
+
+    /// <summary>The picks kept for one agent, in the order they were given.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its picks.</returns>
+    public IEnumerable<RememberedPick> PicksOf(string agent) => Picks.Where(pick => Same(pick.Agent, agent));
 
     /// <summary>The rule Every agent sets for a category.</summary>
     /// <param name="category">The category.</param>

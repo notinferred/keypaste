@@ -63,7 +63,7 @@ public sealed class EnvStoreTests : IDisposable
         Assert.Equal(0, HistoryCount(reopened, _home));
         Assert.Null(reopened.Find(new EntryName("env/billing", "DATABASE_URL")));
 
-        var resolved = EnvResolution.Resolve(reopened, "billing", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(reopened, "billing", new ManualClock());
         Assert.Equal([new EnvVariable("DATABASE_URL", "postgres://x")], resolved.Variables);
         Assert.Equal([new EnvSource("DATABASE_URL", _home, "DATABASE_URL")], resolved.Sources);
     }
@@ -547,7 +547,7 @@ public sealed class EnvStoreTests : IDisposable
 
         Assert.Equal(
             [new EnvVariable("STRIPE_KEY", "sk"), new EnvVariable("_private", "p"), new EnvVariable("api_url", "https://api")],
-            EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables);
+            EnvResolution.Resolve(vault, "billing", new ManualClock()).Variables);
 
         var onLogin = store.Plan("billing", "dev", [new("token", "t")], _stripe);
         Assert.Equal(
@@ -575,7 +575,7 @@ public sealed class EnvStoreTests : IDisposable
         Assert.True(vault.AddTag(_home, "env:billing"));
         vault.Save();
 
-        var resolved = EnvResolution.Resolve(vault, "billing", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(vault, "billing", new ManualClock());
 
         Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
         Assert.Equal(["API_URL", "api_url"], resolved.Problems.Select(problem => problem.Key).Order(StringComparer.Ordinal));

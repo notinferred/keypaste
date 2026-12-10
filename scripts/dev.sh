@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pushes the current branch and follows the ci run the push starts.
+# Pushes the current release branch and follows the ci run the push starts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -7,8 +7,8 @@ usage() {
   cat <<'USAGE'
 Usage: bash scripts/dev.sh [--wait]
 
-Pushes the current branch and follows the ci run the push starts, which runs every job the change can
-affect: the backend's on Linux alone, the rest on every runner. Needs only git and gh; nothing builds
+Pushes the current release branch, release/<version>, and follows the ci run the push starts, which
+runs every job the whole release can affect, on every runner; a task branch's push starts no run. Needs only git and gh; nothing builds
 on this machine, and no pull request is opened. Each job is printed as it finishes. The first failure
 ends the wait with that job's log and ci-verdict.sh's label for it: infra with the command that reruns
 it, or regression with the command that reproduces it. The run carries on until the next push cancels
@@ -38,6 +38,8 @@ branch="$(git symbolic-ref --short -q HEAD)" || die 'HEAD is detached; check out
 [ "$branch" != main ] || die 'refusing to run on main; work on a branch'
 case "$branch" in
   dependabot/*) die "ci starts no run for a push to $branch; its pull request's run tests it" ;;
+  release/*) ;;
+  *) die "ci starts no run for a push to $branch; a task branch merges into its release branch once bash scripts/verify.sh prepush passes" ;;
 esac
 [ -z "$(git status --porcelain)" ] || die 'the tree has uncommitted or untracked files; commit first; the runner tests the pushed commit'
 

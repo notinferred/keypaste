@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 
@@ -31,9 +32,9 @@ internal static class OwnerFile
         var who = holder.Describe();
         using var sending = new CancellationTokenSource(_sendBound);
 
-        for (var offset = 0; offset < file.Length; offset += ApproverProtocol.MaximumAttachmentPartBytes)
+        for (var offset = 0; offset < file.Length; offset += ApproverWire.MaximumAttachmentPartBytes)
         {
-            var data = file[offset..Math.Min(file.Length, offset + ApproverProtocol.MaximumAttachmentPartBytes)];
+            var data = file[offset..Math.Min(file.Length, offset + ApproverWire.MaximumAttachmentPartBytes)];
             var part = new AttachmentPartRequest(file.Length, offset, data) { Vault = request.Vault, Session = request.Session };
 
             try
@@ -41,7 +42,7 @@ internal static class OwnerFile
                 if (offset == 0 && !ApproverProtocol.Fits(part))
                 {
                     context.Stderr.WriteLine($"keypaste {verb}: this vault's path is too long to send {who} the file in parts; nothing was sent. Make the change there, or run `keypaste lock` and try again.");
-                    return CliApp.ExitInternalError;
+                    return ExitCode.InternalError;
                 }
 
                 var reply = await client.AddAttachmentPartAsync(part, sending.Token);
@@ -53,13 +54,13 @@ internal static class OwnerFile
                         sending.IsCancellationRequested ? $"keypaste {verb}: {who} did not take the file in time; nothing was saved"
                         : offset == 0 ? $"keypaste {verb}: {who} closed the connection at the file's first part, as a version older than this keypaste does; update it. Nothing was sent."
                         : $"keypaste {verb}: {who} closed the connection while the file was being sent; nothing was saved");
-                    return CliApp.ExitInternalError;
+                    return ExitCode.InternalError;
                 }
 
                 if (!reply.Accepted)
                 {
                     context.Stderr.WriteLine($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 1024).Text}");
-                    return reply.Refusal is { } kind ? EditLines.ExitOf(kind) : CliApp.ExitInternalError;
+                    return reply.Refusal is { } kind ? EditLines.ExitOf(kind) : ExitCode.InternalError;
                 }
             }
             finally

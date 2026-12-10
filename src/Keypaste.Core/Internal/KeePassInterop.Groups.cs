@@ -36,7 +36,7 @@ internal sealed partial class KeePassInterop
 
         // Constructed exactly as EnsureGroup constructs one, so a group keypaste made is the same
         // object however it came to exist.
-        var group = new PwGroup(true, true, name, PwIcon.Folder);
+        var group = NewGroup(name, PwIcon.Folder);
         parent.Group.AddGroup(group, true);
 
         created = ChildPath(parentGroupPath, name);
@@ -93,7 +93,7 @@ internal sealed partial class KeePassInterop
         }
 
         located.Group.Name = name;
-        located.Group.Touch(true);
+        Touch(located.Group);
 
         renamedPath = target;
         return GroupOutcome.Renamed;
@@ -160,7 +160,7 @@ internal sealed partial class KeePassInterop
         }
 
         // Added before it is taken out, so a tree too deep for KeePassLib to hold is refused where it was.
-        destination.Group.AddGroup(located.Group, true, true);
+        MoveInto(destination.Group, located.Group);
         parent.Groups.Remove(located.Group);
 
         movedPath = target;
@@ -201,14 +201,13 @@ internal sealed partial class KeePassInterop
                 return GroupOutcome.NotEmpty;
             }
 
-            parent.Groups.Remove(located.Group);
-            _database.DeletedObjects.Add(new PwDeletedObject(located.Group.Uuid, DateTime.UtcNow));
+            Forget(parent, located.Group);
             return GroupOutcome.DeletedPermanently;
         }
 
         PwGroup bin = EnsureBin();
 
-        bin.AddGroup(located.Group, true, true);
+        MoveInto(bin, located.Group);
         parent.Groups.Remove(located.Group);
         located.Group.PreviousParentGroup = parent.Uuid;
         return GroupOutcome.Recycled;
@@ -240,7 +239,7 @@ internal sealed partial class KeePassInterop
             return GroupOutcome.DestinationOccupied;
         }
 
-        parent.AddGroup(recycled, true, true);
+        MoveInto(parent, recycled);
         bin.Groups.Remove(recycled);
         recycled.PreviousParentGroup = PwUuid.Zero;
         return GroupOutcome.Restored;
@@ -273,7 +272,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        EnsureGroup(parentGroupPath).AddGroup(new PwGroup(true, true, name, PwIcon.Folder), true);
+        EnsureGroup(parentGroupPath).AddGroup(NewGroup(name, PwIcon.Folder), true);
     }
 
     /// <summary>The one live group at this path, and the group holding it.</summary>
@@ -498,7 +497,7 @@ internal sealed partial class KeePassInterop
 
             if (next is null)
             {
-                next = new PwGroup(true, true, segment, PwIcon.Folder);
+                next = NewGroup(segment, PwIcon.Folder);
 
                 if (ReservedGroups.IsReserved(path) && ToPwUuid(AcafIds.Group(path)) is var id && !Holds(id))
                 {

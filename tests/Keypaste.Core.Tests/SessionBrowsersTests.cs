@@ -5,8 +5,10 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -186,6 +188,62 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal("fnecgepocmpbfaplbgmoolfkaphlbfpc", refusals[0].GetProperty("client").GetProperty("name").GetString());
         Assert.DoesNotContain(_key, _log.Text(), StringComparison.Ordinal);
         Assert.NotNull(Assert.Single(owner.Browsers.List()).LastUsed);
+    }
+
+    [Fact]
+    public async Task A_check_keeps_the_extension_s_version_for_Settings_and_asks_one_older_than_expected_to_check_for_an_update()
+    {
+        await using var owner = Owner.Start(this);
+        await PairedAsync(owner, "laptop");
+        await using var chrome = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        var changes = 0;
+        owner.Pairings.Changed += (_, _) => changes++;
+        var expected = ExtensionVersions.Shown(ExtensionVersions.Expected);
+        var older = new Version(ExtensionVersions.Expected.Major, ExtensionVersions.Expected.Minor, ExtensionVersions.Expected.Build - 1).ToString(3);
+
+        var unseen = Assert.Single(owner.Browsers.List());
+        await chrome.CheckAsync(Check("laptop", _key), Token);
+        var throughOldRelay = Assert.Single(owner.Browsers.List());
+        var unversioned = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = string.Empty }, Token);
+        var tooOld = Assert.Single(owner.Browsers.List());
+        var behind = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = older }, Token);
+        var current = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = expected }, Token);
+        var again = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = expected }, Token);
+
+        Assert.Null(unseen.ExtensionVersion);
+
+        // A relay that forwards no version says nothing of the extension, so it stays unknown rather than old.
+        Assert.Null(throughOldRelay.ExtensionVersion);
+        Assert.Equal(string.Empty, tooOld.ExtensionVersion);
+
+        // One too old to report has no update check to make, whatever keypaste expects.
+        Assert.False(unversioned?.CheckForUpdate);
+        Assert.True(behind?.CheckForUpdate);
+        Assert.False(current?.CheckForUpdate);
+        Assert.False(again?.CheckForUpdate);
+        Assert.Equal(expected, Assert.Single(owner.Browsers.List()).ExtensionVersion);
+        await chrome.CheckAsync(Check("laptop", _key), Token);
+        Assert.Equal(expected, Assert.Single(owner.Browsers.List()).ExtensionVersion);
+
+        // The first version heard and each change re-read Settings; the same version again does not.
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
+    public async Task A_check_that_fails_keeps_no_version_and_a_removed_pairing_forgets_its_own()
+    {
+        await using var owner = Owner.Start(this);
+        await PairedAsync(owner, "laptop");
+        await using var chrome = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await using var edge = await owner.AttachAsync(BrowserIdentity.EdgeAddOns);
+
+        await edge.CheckAsync(Check("laptop", _key) with { ExtensionVersion = "9.9.9" }, Token);
+        var afterRefusal = owner.Pairings.ExtensionVersion("laptop");
+        await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = "1.0.3" }, Token);
+        owner.Browsers.Remove("laptop");
+
+        Assert.Null(afterRefusal);
+        Assert.Null(owner.Pairings.ExtensionVersion("laptop"));
     }
 
     [Fact]

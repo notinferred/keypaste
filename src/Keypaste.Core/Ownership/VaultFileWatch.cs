@@ -53,8 +53,10 @@ public sealed class VaultFileWatch : IDisposable
         }
     }
 
-    /// <summary>The vault watched.</summary>
-    public IWatchedVault Watched => _watched;
+    /// <summary>Whether this watches <paramref name="vault"/>.</summary>
+    /// <param name="vault">A vault an app shows.</param>
+    /// <returns><see langword="true"/> when it is the one watched.</returns>
+    public bool Watches(IWatchedVault vault) => ReferenceEquals(_watched, vault);
 
     /// <summary>Raised on whichever thread noticed it, when the file may hold another save or a merge started or finished.</summary>
     public event EventHandler? Changed;

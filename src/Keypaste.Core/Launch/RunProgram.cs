@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Launch;
 
@@ -17,7 +18,7 @@ namespace Keypaste.Core.Launch;
 /// </para>
 /// <para>
 /// On Windows a bare name is tried with <c>.exe</c>, <c>.com</c>, <c>.cmd</c> and <c>.bat</c> in
-/// <c>PATHEXT</c> order; <see cref="Approval.RunRequestRules.CheckProgram"/> refuses the arguments
+/// <c>PATHEXT</c> order; <see cref="RunRequestRules.CheckProgram"/> refuses the arguments
 /// <c>cmd.exe</c> would reinterpret for the last two.
 /// </para>
 /// </remarks>
@@ -85,7 +86,7 @@ public static class RunProgram
     }
 
     /// <summary>Resolves every link in an existing directory's path to its final target.</summary>
-    /// <param name="directory">An absolute path <see cref="Approval.RunRequestRules"/> accepted.</param>
+    /// <param name="directory">An absolute path <see cref="RunRequestRules"/> accepted.</param>
     /// <param name="resolved">The directory with no link left in its path, when it exists.</param>
     /// <param name="error">Why it could not be used.</param>
     /// <returns>Whether it names an existing directory.</returns>

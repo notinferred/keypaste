@@ -1,9 +1,9 @@
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.Tests.Clipboard;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -45,14 +45,14 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
         await project.ConfirmTagChangeCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "services/Queue", "QUEUE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal("queue-screen-7c1e", fixture.Cli.ProcessLauncher.Environment["QUEUE_KEY"]);
         Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "services/Stripe", "--field", "STRIPE_KEY", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "services/Stripe", "--field", "STRIPE_KEY", "--reveal"));
         Assert.Contains("sk_live_screen_7c1e", fixture.Cli.Out, StringComparison.Ordinal);
     }
 

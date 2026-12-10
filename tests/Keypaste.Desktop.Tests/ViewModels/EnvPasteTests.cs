@@ -1,0 +1,458 @@
+using KeePassLib;
+using KeePassLib.Security;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels;
+
+/// <summary>
+/// The last row of a stage's variables: a Name typed in capitals and a masked Value, added at once on the stage's home, and a
+/// paste previewed by name and written only on Save, only where core plans it; no value typed or pasted is drawn, published or
+/// kept once it is done with (T-22).
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class EnvPasteTests : IDisposable
+{
+    private const string _devValue = "dev-db-sentinel-31f0";
+    private const string _typedValue = "typed-value-sentinel-8a2c";
+    private const string _pastedValue = "pasted-value-sentinel-55d1";
+
+    private readonly TempVault _fixture = new();
+    private readonly AppVaultSession _session;
+    private readonly FakeClipboard _clipboard = new();
+    private readonly ClipboardCountdown _countdown;
+
+    public EnvPasteTests()
+    {
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", _devValue);
+            vault.Save();
+        }
+
+        _countdown = new ClipboardCountdown(_clipboard, new ManualClock(AppClock.Start));
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+    }
+
+    public void Dispose()
+    {
+        _session.Dispose();
+        _countdown.Dispose();
+        _fixture.Dispose();
+    }
+
+    /// <summary>A name becomes one as it is typed, so nothing typed is ever refused and nothing shows an error while typing.</summary>
+    [Theory]
+    [InlineData("api key", "API_KEY")]
+    [InlineData("stripe-secret", "STRIPE_SECRET")]
+    [InlineData("1password", "_1PASSWORD")]
+    [InlineData("db.url!", "DBURL")]
+    [InlineData("café", "CAF")]
+    [InlineData("", "")]
+    public void A_typed_name_is_normalized_and_Save_waits_for_a_usable_one(string typed, string name)
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var paste = Open(screen).Paste;
+
+        paste.NewName = typed;
+
+        Assert.Equal(name, paste.NewName);
+        Assert.Equal(name.Length > 0, paste.SaveNewCommand.CanExecute(null));
+        Assert.Null(paste.NewProblem);
+    }
+
+    [Fact]
+    public void Typing_at_the_start_keeps_a_digit_off_the_front_and_the_name_within_a_fields_length()
+    {
+        Assert.Equal("_9", EnvNameTyping.Inserted("ABC", 0, "9"));
+        Assert.Equal("9", EnvNameTyping.Inserted("ABC", 3, "9"));
+        Assert.Equal(string.Empty, EnvNameTyping.Inserted(new string('A', EnvNameTyping.MostLength), 0, "B"));
+        Assert.Equal("_", EnvNameTyping.Inserted("A", 1, " "));
+    }
+
+    /// <summary>A new name on the stage's own item changes nothing else, so Save adds it at once and the row is ready for the next.</summary>
+    [Fact]
+    public void Save_adds_a_new_variable_at_once_on_the_stages_home_and_empties_the_row()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var focus = project.Paste.FocusRequests;
+        EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
+        Assert.Equal("this new variable", project.Paste.Draft());
+
+        project.Paste.SaveNewCommand.Press();
+
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.Null(screen.Error);
+        Assert.Equal("Saved API_TOKEN in dev.", screen.Notice);
+        Assert.Equal(_typedValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "API_TOKEN"));
+        Assert.Contains("API_TOKEN", project.Variables.Select(row => row.Key));
+        Assert.Equal(string.Empty, project.Paste.NewName);
+        Assert.True(project.Paste.IsZeroed);
+        Assert.Null(project.Paste.Draft());
+        Assert.Equal(focus + 1, project.Paste.FocusRequests);
+    }
+
+    /// <summary>A name the stage holds already replaces its value, which is asked first; Cancel writes nothing.</summary>
+    [Fact]
+    public void Save_on_a_name_the_stage_holds_previews_the_replacement_and_Cancel_writes_nothing()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var before = File.ReadAllBytes(_fixture.Path_);
+
+        EnvPasting.Fill(project, "DATABASE_URL=" + _typedValue);
+        project.Paste.SaveNewCommand.Press();
+
+        Assert.True(project.Paste.IsPreviewing);
+        Assert.Equal([new EnvPastePreviewRow("DATABASE_URL", "replaces the current value", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "DATABASE_URL, field on acme-api, stage dev" }], project.Paste.Rows);
+        Assert.Equal("Replace 1", project.Paste.SaveLabel);
+        Assert.False(project.Paste.HasDraft);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+
+        project.Paste.CancelCommand.Execute(null);
+        Assert.True(project.Paste.IsZeroed);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+    }
+
+    [Fact]
+    public void Cancel_and_Escape_forget_the_name_and_the_value()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var paste = project.Paste;
+        Assert.False(paste.CancelNewCommand.CanExecute(null));
+
+        EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
+        Assert.True(paste.CancelNewCommand.CanExecute(null));
+        paste.CancelNewCommand.Execute(null);
+
+        Assert.Equal(string.Empty, paste.NewName);
+        Assert.False(paste.NewValue.HasValue);
+        Assert.True(paste.IsZeroed);
+    }
+
+    [Fact]
+    public async Task A_pasted_dotenv_is_previewed_by_name_and_written_only_on_Save()
+    {
+        _clipboard.Plant($"DATABASE_URL={_devValue}\nNEW_TOKEN={_pastedValue}\nREPLACED_LATER=x\nlower_case=y\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var before = File.ReadAllBytes(_fixture.Path_);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        Assert.True(project.Paste.IsPreviewing);
+        Assert.Equal(["DATABASE_URL", "NEW_TOKEN", "REPLACED_LATER", "lower_case"], project.Paste.Rows.Select(row => row.Key));
+        Assert.Equal(["unchanged", "new", "new", "new"], project.Paste.Rows.Select(row => row.Change));
+        Assert.Equal("Add 3", project.Paste.SaveLabel);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+        AssertNoValue(project.Paste);
+
+        project.Paste.ConfirmCommand.Press();
+
+        Assert.Null(screen.Error);
+        Assert.Equal("Saved 3 variables in dev.", screen.Notice);
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.True(project.Paste.IsZeroed);
+        var home = EnvStore.HomeEntry("acme-api", "dev");
+        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(home, "NEW_TOKEN"));
+        Assert.Equal("y", _session.Unlocked.ReadField(home, "lower_case"));
+        Assert.Equal(["DATABASE_URL", "NEW_TOKEN", "REPLACED_LATER", "lower_case"], project.Variables.Select(row => row.Key));
+    }
+
+    /// <summary>The review names the item and stage each variable is written to, so the field a reference will resolve to is visible before saving.</summary>
+    [Fact]
+    public async Task The_review_names_the_item_and_stage_each_variable_goes_to()
+    {
+        var stripe = new EntryName("services", "Stripe");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "login" });
+        Assert.True(_session.Unlocked.SetFields(stripe, [new FieldWrite("STRIPE_KEY", "old")]));
+        Assert.True(_session.Unlocked.AddTag(stripe, "env:acme-api"));
+        _session.Unlocked.Save();
+        _clipboard.Plant($"STRIPE_KEY={_pastedValue}\nNEW_TOKEN={_pastedValue}\nkpxc_note=refused\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        Assert.Equal(["STRIPE_KEY", "NEW_TOKEN", "kpxc_note"], project.Paste.Rows.Select(row => row.Key));
+        Assert.Equal(["→ field on Stripe · dev", "→ field on acme-api · dev", string.Empty], project.Paste.Rows.Select(row => row.Destination));
+        Assert.Equal(["STRIPE_KEY, field on Stripe, stage dev", "NEW_TOKEN, field on acme-api, stage dev", "kpxc_note"], project.Paste.Rows.Select(row => row.Spoken));
+        AssertNoValue(project.Paste);
+    }
+
+    /// <summary>Any of the project's own items, not only a stage's standard home, is named by the project, since its title reads as the file.</summary>
+    [Fact]
+    public async Task A_variable_on_another_of_the_projects_own_items_is_shown_on_the_project()
+    {
+        var second = new EntryName(EnvConvention.GroupPath("acme-api"), ".env (2)");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = second.GroupPath, Title = second.Title });
+        Assert.True(_session.Unlocked.SetFields(second, [new FieldWrite("STAGING_KEY", "old")]));
+        Assert.True(_session.Unlocked.AddTag(second, "env:acme-api:staging"));
+        _session.Unlocked.Save();
+        _clipboard.Plant($"STAGING_KEY={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        project.SelectedProfile = "staging";
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal("→ field on acme-api · staging", row.Destination);
+        Assert.Equal("STAGING_KEY, field on acme-api, stage staging", row.Spoken);
+        AssertNoValue(project.Paste);
+    }
+
+    /// <summary>
+    /// A top-level group whose one name is <c>env/acme-api</c> joins to the project's group's path but is a person's own group, so its
+    /// item is named by its title, as release reads the groups' own names.
+    /// </summary>
+    [Fact]
+    public async Task A_variable_on_an_item_in_a_group_named_env_slash_the_project_is_shown_on_its_item()
+    {
+        _session.Lock(VaultLockReason.Manual);
+        ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database =>
+        {
+            PwGroup lookalike = new(true, true) { Name = "env/acme-api" };
+            database.RootGroup.AddGroup(lookalike, true);
+            PwEntry shared = new(true, true);
+            shared.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "Shared"));
+            shared.Strings.Set("SHARED_KEY", new ProtectedString(true, "old"));
+            shared.Tags.Add("env:acme-api");
+            lookalike.AddEntry(shared, true);
+        });
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        }
+
+        _clipboard.Plant($"SHARED_KEY={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal("→ field on Shared · dev", row.Destination);
+        Assert.Equal("SHARED_KEY, field on Shared, stage dev", row.Spoken);
+        AssertNoValue(project.Paste);
+    }
+
+    [Fact]
+    public async Task Cancel_writes_nothing_and_keeps_nothing_that_was_pasted()
+    {
+        _clipboard.Plant($"NEW_TOKEN={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var before = File.ReadAllBytes(_fixture.Path_);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        project.Paste.CancelCommand.Execute(null);
+
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.True(project.Paste.IsZeroed);
+        Assert.Empty(project.Paste.Rows);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+    }
+
+    [Fact]
+    public async Task A_key_on_an_item_another_stage_reads_is_written_there_and_the_preview_names_that_stage()
+    {
+        var shared = new EntryName("services", "Stripe");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "login" });
+        Assert.True(_session.Unlocked.SetFields(shared, [new FieldWrite("STRIPE_KEY", "old")]));
+        Assert.True(_session.Unlocked.AddTag(shared, "env:acme-api"));
+        Assert.True(_session.Unlocked.AddTag(shared, "env:acme-api:staging"));
+        _session.Unlocked.Save();
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        project.SelectedProfile = "staging";
+
+        await EnvPasting.PreviewAsync(project, "STRIPE_KEY=" + _typedValue);
+
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal("replaces the current value", row.Change);
+        Assert.Equal("also changes dev", row.Also);
+
+        project.Paste.ConfirmCommand.Press();
+        Assert.Equal(_typedValue, _session.Unlocked.ReadField(shared, "STRIPE_KEY"));
+        Assert.Null(_session.Unlocked.Find(EnvStore.HomeEntry("acme-api", "staging")));
+    }
+
+    [Fact]
+    public async Task A_stage_that_changed_since_the_preview_saves_nothing_and_says_so()
+    {
+        _clipboard.Plant("NEW_TOKEN=" + _typedValue);
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        // Another program's write, merged into the open vault before Save is pressed.
+        ProjectVariables.Set(_session.Unlocked!, "acme-api", "NEW_TOKEN", "someone-else");
+        project.Paste.ConfirmCommand.Press();
+
+        Assert.Contains("changed since this was shown, so nothing was saved", screen.Error, StringComparison.Ordinal);
+        Assert.Equal("someone-else", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "NEW_TOKEN"));
+        Assert.DoesNotContain(_typedValue, screen.Error, StringComparison.Ordinal);
+        Assert.True(project.Paste.IsZeroed);
+    }
+
+    [Fact]
+    public async Task Set_value_puts_the_name_in_the_row_and_a_paste_into_Value_is_its_value()
+    {
+        _clipboard.Plant(_pastedValue);
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        var valueFocus = project.Paste.ValueFocusRequests;
+
+        project.Paste.BeginSet("api_url");
+        Assert.Equal("api_url", project.Paste.NewName);
+        Assert.Equal(valueFocus + 1, project.Paste.ValueFocusRequests);
+        await project.Paste.NewValue.Paste();
+        Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
+
+        project.Paste.SaveNewCommand.Press();
+        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "api_url"));
+    }
+
+    /// <summary>
+    /// A paste into the Name is read whole into a buffer, never into the box: lines with = are previewed, a name in a
+    /// variable's shape is the name, and anything else, which could be a secret pasted in the wrong place, goes to the Value.
+    /// </summary>
+    [Fact]
+    public async Task A_paste_into_the_Name_previews_lines_takes_a_name_and_puts_anything_else_in_the_Value()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        _clipboard.Plant($"NEW_TOKEN={_pastedValue}\nOTHER=1\n");
+        await project.Paste.PasteIntoNameCommand.ExecuteAsync(null);
+        Assert.True(project.Paste.IsPreviewing);
+        Assert.Equal(["NEW_TOKEN", "OTHER"], project.Paste.Rows.Select(row => row.Key));
+        Assert.Equal(string.Empty, project.Paste.NewName);
+        project.Paste.CancelCommand.Execute(null);
+
+        _clipboard.Plant("SENTRY_DSN");
+        await project.Paste.PasteIntoNameCommand.ExecuteAsync(null);
+        Assert.Equal("SENTRY_DSN", project.Paste.NewName);
+        Assert.False(project.Paste.NewValue.HasValue);
+
+        project.Paste.CancelNewCommand.Execute(null);
+        _clipboard.Plant(_pastedValue);
+        await project.Paste.PasteIntoNameCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, project.Paste.NewName);
+        Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
+        Assert.Equal("That looked like a value, so it went in Value.", project.Paste.Note);
+    }
+
+    [Fact]
+    public async Task A_clipboard_holding_what_no_file_holds_is_refused_and_plans_nothing()
+    {
+        _clipboard.Plant("A=1\u0007B=2");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.True(project.Paste.HasNote);
+        Assert.True(project.Paste.IsZeroed);
+    }
+
+    [Fact]
+    public async Task A_lock_or_a_change_of_stage_forgets_the_line_and_the_preview()
+    {
+        _clipboard.Plant($"NEW_TOKEN={_pastedValue}\n");
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        EnvPasting.Fill(project, "X=" + _typedValue);
+        project.SelectedProfile = "staging";
+        Assert.Equal(string.Empty, project.Paste.NewName);
+        Assert.True(project.Paste.NewValue.IsZeroed);
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        Assert.True(project.Paste.IsPreviewing);
+
+        _session.Lock(VaultLockReason.Manual);
+        screen.Reload();
+
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.True(project.Paste.IsZeroed);
+    }
+
+    [Fact]
+    public Task Neither_a_typed_value_nor_a_pasted_one_reaches_the_automation_tree() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-paste-row-");
+        var project = shell.OpenProject();
+        var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
+        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
+
+        // Typed as one line, as a person used to NAME=value would: = moves to the Value, which shows only dots.
+        WindowInput.Click(shell.Window, name);
+        WindowInput.Type(shell.Window, "api token=" + _typedValue);
+        RenderedShell.Drain();
+        Assert.Equal("API_TOKEN", name.Text);
+        Assert.True(value.IsFocused, "= left the keyboard in the Name");
+        Assert.Equal(_typedValue.Length, project.Paste.NewValue.MaskedLength);
+        AutomationSurface.AssertNothingExposes(shell.Window, _typedValue);
+        Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains("STRIPE_KEY", StringComparison.Ordinal));
+
+        project.Paste.CancelNewCommand.Execute(null);
+        shell.Clipboard.Plant($"API_TOKEN={_pastedValue}\nOTHER={_pastedValue}\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        RenderedShell.Drain();
+        Assert.True(project.Paste.IsPreviewing);
+        AutomationSurface.AssertNothingExposes(shell.Window, _pastedValue);
+        Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains("API_TOKEN", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task Add_variable_and_Set_value_give_the_paste_row_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-paste-focus-");
+        var project = shell.OpenProject();
+        var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
+        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
+        Assert.False(name.IsFocused);
+
+        project.Paste.FocusCommand.Execute(null);
+        RenderedShell.Drain();
+        Assert.True(name.IsFocused, "Add variable left the keyboard where it was");
+
+        shell.Named<Avalonia.Controls.Button>("AddStage").Focus();
+        project.Paste.BeginSet("NEW_KEY");
+        RenderedShell.Drain();
+        Assert.True(value.IsFocused, "Set value left the keyboard where it was");
+        Assert.Equal("NEW_KEY", name.Text);
+    });
+
+    private static void AssertNoValue(EnvPasteViewModel paste)
+    {
+        var shown = paste.Rows.SelectMany(row => new[] { row.Key, row.Change, row.Also }).Append(paste.Notes).Append(paste.SaveLabel).Append(paste.NewName);
+
+        foreach (var text in shown)
+        {
+            Assert.DoesNotContain(_devValue, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(_pastedValue, text, StringComparison.Ordinal);
+        }
+    }
+
+    private static EnvProjectViewModel Open(EnvSetsViewModel screen)
+    {
+        screen.OpenCommand.Press("acme-api");
+        return screen.OpenProject!;
+    }
+}

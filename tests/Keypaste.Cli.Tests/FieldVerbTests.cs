@@ -61,7 +61,7 @@ public sealed class FieldVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, _secret);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("set", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
 
         Assert.Equal([new EntryField("STRIPE_SECRET_KEY", true, false)], Fields());
         Assert.Equal(_secret, Value("STRIPE_SECRET_KEY"));
@@ -74,11 +74,11 @@ public sealed class FieldVerbTests : IDisposable
     public void Set_plain_writes_a_new_field_plain_and_an_existing_field_keeps_its_flag()
     {
         _harness.Prompt.Enqueue(_master, _plain);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("set", "api/Stripe", "--field", "Region", "--plain"));
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region", "--plain"));
         Assert.Equal([new EntryField("Region", false, false)], Fields());
 
         _harness.Prompt.Enqueue(_master, "us");
-        _harness.AssertExit(CliApp.ExitSuccess, Run("set", "api/Stripe", "--field", "Region"));
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region"));
         Assert.Equal([new EntryField("Region", false, false)], Fields());
         Assert.Equal("us", Value("Region"));
     }
@@ -88,7 +88,7 @@ public sealed class FieldVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, "1", "2", "3");
 
-        _harness.AssertExit(CliApp.ExitSuccess, Run("set", "api/Stripe", "--field", "A", "--field", "B", "--field", "C"));
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "A", "--field", "B", "--field", "C"));
 
         Assert.Equal(1, Revisions());
         Assert.Equal("1", Value("A"));
@@ -104,7 +104,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, "one", "one", "two", "different");
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("set", "api/Stripe", "--field", "A", "--field", "B"));
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", "A", "--field", "B"));
 
         Assert.Equal(before, Bytes());
         Assert.Contains("nothing was saved", _harness.Err, StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, "new");
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("set", "api/Stripe", "--field", "KEY", "--plain"));
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", "KEY", "--plain"));
 
         Assert.Equal(before, Bytes());
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
@@ -137,8 +137,8 @@ public sealed class FieldVerbTests : IDisposable
     {
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("set", "api/Stripe", "--field", name));
-        _harness.AssertExit(CliApp.ExitUsageError, Run("rm", "api/Stripe", "--field", name));
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", name));
+        _harness.AssertExit(ExitCode.UsageError, Run("rm", "api/Stripe", "--field", name));
 
         Assert.Equal(before, Bytes());
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -150,7 +150,7 @@ public sealed class FieldVerbTests : IDisposable
     [InlineData("--field", "A", "--generate")]
     public void Malformed_set_lines_are_usage_errors_before_the_vault_opens(params string[] extra)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Run(["set", "api/Stripe", .. extra]));
+        _harness.AssertExit(ExitCode.UsageError, Run(["set", "api/Stripe", .. extra]));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
     }
@@ -161,7 +161,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, "v");
         var before = Bytes();
 
-        _harness.AssertExit(CliApp.ExitNotFound, Run("set", "api/Nobody", "--field", "KEY"));
+        _harness.AssertExit(ExitCode.NotFound, Run("set", "api/Nobody", "--field", "KEY"));
 
         Assert.Equal(before, Bytes());
     }
@@ -175,14 +175,14 @@ public sealed class FieldVerbTests : IDisposable
         _harness.ClearStrategy.DuringWait = () => copied = _harness.Clipboard.Content;
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
         Assert.Equal(_secret, copied);
         Assert.Equal(TimeSpan.FromSeconds(15), _harness.ClearStrategy.RequestedDelay);
         Assert.True(_harness.ClearStrategy.Cleared);
         Assert.DoesNotContain(_secret, _harness.Out, StringComparison.Ordinal);
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "api/Stripe", "--field", "STRIPE_SECRET_KEY", "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "api/Stripe", "--field", "STRIPE_SECRET_KEY", "--reveal"));
         Assert.Equal(_secret + Environment.NewLine, _harness.Out);
     }
 
@@ -191,7 +191,7 @@ public sealed class FieldVerbTests : IDisposable
     [InlineData("title")]
     public void Get_field_refuses_an_empty_name_and_the_title_before_the_vault_opens(string name)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Run("get", "api/Stripe", "--field", name));
+        _harness.AssertExit(ExitCode.UsageError, Run("get", "api/Stripe", "--field", name));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Null(_harness.Clipboard.Content);
@@ -214,7 +214,7 @@ public sealed class FieldVerbTests : IDisposable
         }
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("get", "api/Stripe", "--field", name, "--reveal"));
+        _harness.AssertExit(ExitCode.Success, Run("get", "api/Stripe", "--field", name, "--reveal"));
 
         Assert.Equal(expected + Environment.NewLine, _harness.Out);
     }
@@ -224,7 +224,7 @@ public sealed class FieldVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Run("get", "api/Stripe", "--field", "username", "--reveal"));
+        _harness.AssertExit(ExitCode.NotFound, Run("get", "api/Stripe", "--field", "username", "--reveal"));
 
         Assert.Contains("keypaste get: 'api/Stripe' has no field 'username'", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Out);
@@ -235,7 +235,7 @@ public sealed class FieldVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Run("get", "api/Stripe", "--field", "ABSENT"));
+        _harness.AssertExit(ExitCode.NotFound, Run("get", "api/Stripe", "--field", "ABSENT"));
 
         Assert.Contains("has no field 'ABSENT'", _harness.Err, StringComparison.Ordinal);
         Assert.Null(_harness.Clipboard.Content);
@@ -247,13 +247,13 @@ public sealed class FieldVerbTests : IDisposable
         Seed(new FieldWrite("STRIPE_SECRET_KEY", _secret), new FieldWrite("Region", _plain, Protect: false));
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe"));
         Assert.Contains("  Region             ********  plain" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
         Assert.Contains("  STRIPE_SECRET_KEY  ********  protected" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("show", "api/Stripe", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json"));
         Assert.Contains(
             """{"name":"Region","standard":false,"protected":false,"readonly":false},{"name":"STRIPE_SECRET_KEY","standard":false,"protected":true,"readonly":false}""",
             _harness.Out,
@@ -270,7 +270,7 @@ public sealed class FieldVerbTests : IDisposable
         Keypaste.Core.Internal.KeePassInterop.WriteForeignUnchecked(path, System.Text.Encoding.UTF8.GetBytes(_master), null, "AES-KDF", "AES-256");
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("show", "Banking/Checking", "--vault", path));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--vault", path));
 
         Assert.Contains("protected, read-only" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
     }
@@ -282,7 +282,7 @@ public sealed class FieldVerbTests : IDisposable
         var revisions = Revisions();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, Run("rm", "api/Stripe", "--field", "KEY"));
+        _harness.AssertExit(ExitCode.Success, Run("rm", "api/Stripe", "--field", "KEY"));
 
         Assert.Equal([new EntryField("OTHER", true, false)], Fields());
         Assert.Equal(revisions + 1, Revisions());
@@ -294,7 +294,7 @@ public sealed class FieldVerbTests : IDisposable
     [InlineData("rm", "api/Stripe", "--field", "KEY", "--attachment", "a.txt")]
     public void Malformed_field_lines_are_usage_errors_before_the_vault_opens(params string[] args)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Run(args));
+        _harness.AssertExit(ExitCode.UsageError, Run(args));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
     }
@@ -303,7 +303,7 @@ public sealed class FieldVerbTests : IDisposable
     public void Rm_field_on_an_item_that_is_not_there_is_not_found()
     {
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitNotFound, Run("rm", "api/Nobody", "--field", "KEY"));
+        _harness.AssertExit(ExitCode.NotFound, Run("rm", "api/Nobody", "--field", "KEY"));
         Assert.Contains("keypaste rm: no item 'api/Nobody'", _harness.Err, StringComparison.Ordinal);
     }
 }

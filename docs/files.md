@@ -27,6 +27,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on. |
+| `uninstalled` | The time an uninstall finished, there until you next open keypaste, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
 
 Item names and agents' reasons are in the audit log, so treat the folder as sensitive. On Windows it takes its parent folder's permissions, so keep it in a folder only you can read. [Run agents safely](safe-agents.md#what-to-protect) lists which of these an agent's commands must not write.
 

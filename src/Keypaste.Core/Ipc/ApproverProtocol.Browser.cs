@@ -1,6 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using Keypaste.Core.Browser;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
@@ -8,16 +12,6 @@ namespace Keypaste.Core.Ipc;
 // only what each extension message asks, never the extension's JSON.
 public static partial class ApproverProtocol
 {
-    internal const string BrowserPairKind = "browser-pair";
-    internal const string BrowserCheckKind = "browser-check";
-    internal const string BrowserListKind = "browser-list";
-    internal const string BrowserReleaseKind = "browser-release";
-    internal const string BrowserShowKind = "browser-show";
-    internal const string BrowserLockKind = "browser-lock";
-
-    /// <summary>The kind of the reply to a pairing, a pairing check, a lock and a show, which carry nothing of an item.</summary>
-    internal const string BrowserReplyKind = "browser";
-
     /// <summary>Encodes a browser's request to pair.</summary>
     /// <param name="request">The identification key, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -145,7 +139,8 @@ public static partial class ApproverProtocol
         request = TryAttached(frame, BrowserCheckKind, out var vault, out var session, out var root)
             && TryBrowserField(root, "pairing", out var pairing)
             && TryBrowserField(root, "identification_key", out var key)
-                ? new BrowserCheckRequest(pairing, key) { Vault = vault, Session = session }
+            && TryExtensionVersion(root, out var version)
+                ? new BrowserCheckRequest(pairing, key) { ExtensionVersion = version, Vault = vault, Session = session }
                 : null;
 
         return request is not null;
@@ -269,12 +264,13 @@ public static partial class ApproverProtocol
             if (!IsKind(root, BrowserReplyKind)
                 || !TryOutcome(root, out var outcome)
                 || !TryString(root, "reason", out var reason)
-                || (root.TryGetProperty("pairing", out _) && !TryBrowserField(root, "pairing", out _)))
+                || (root.TryGetProperty("pairing", out _) && !TryBrowserField(root, "pairing", out _))
+                || !TryCheckForUpdate(root, out var checkForUpdate))
             {
                 return false;
             }
 
-            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing") };
+            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing"), CheckForUpdate = checkForUpdate };
             return true;
         }
     }
@@ -443,6 +439,24 @@ public static partial class ApproverProtocol
     /// <summary>A form's URL, which a request may leave out or send as null.</summary>
     private static bool TrySubmitUrl(JsonElement root) =>
         !root.TryGetProperty("submit_url", out var submit) || submit.ValueKind == JsonValueKind.Null || TryString(root, "submit_url", out _);
+
+    /// <summary>
+    /// The extension's version a check names: absent from a relay that forwards none, empty when the extension sent none, or one
+    /// as a browser's manifest writes it.
+    /// </summary>
+    private static bool TryExtensionVersion(JsonElement root, out string? version)
+    {
+        version = Optional(root, "extension_version");
+        return !root.TryGetProperty("extension_version", out _) || version?.Length == 0 || ExtensionVersions.TryParse(version, out _);
+    }
+
+    /// <summary>Whether a check's answer asks the extension to check for an update; only an explicit <c>true</c> says it does.</summary>
+    private static bool TryCheckForUpdate(JsonElement root, out bool check)
+    {
+        check = false;
+
+        return !root.TryGetProperty("check_for_update", out _) || TryBoolean(root, "check_for_update", out check);
+    }
 
     /// <summary>A pairing's id or a key: a string of one to <see cref="AttachClient.MaximumLength"/> characters.</summary>
     private static bool TryBrowserField(JsonElement root, string name, [NotNullWhen(true)] out string? value) =>

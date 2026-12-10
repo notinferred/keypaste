@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -19,20 +21,20 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public sealed record EnvReleasePrompt
 {
-    /// <summary>The longest command shown, and so the longest accepted.</summary>
-    public const int MaximumCommandLength = 4096;
-
-    /// <summary>The longest directory shown, and so the longest accepted.</summary>
-    public const int MaximumDirectoryLength = 1024;
-
     /// <summary>The project, sanitized.</summary>
     public required string Project { get; init; }
 
     /// <summary>The variable names, which are already exportable names, each shown as <see cref="Moved"/> writes it.</summary>
     public required IReadOnlyList<string> Keys { get; init; }
 
-    /// <summary>The entry each key's value lives in, in <see cref="Keys"/> order, as <see cref="ApprovalPrompt.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
-    public IReadOnlyList<string> Entries { get; init; } = [];
+    /// <summary>The entry each key's value lives in, in <see cref="Keys"/> order, as <see cref="EntryName.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
+    internal IReadOnlyList<string> Entries { get; init; } = [];
+
+    /// <summary>Each key as <see cref="Keys"/> shows it, with the entry its value lives in, or empty when it names none.</summary>
+    public IEnumerable<(string Key, string Entry)> KeyEntries => Keys.Select((key, i) => (key, i < Entries.Count ? Entries[i] : string.Empty));
+
+    /// <summary>The entries the values come from, each once, as <see cref="EntryName.Shown"/> writes them.</summary>
+    public IEnumerable<string> NamedEntries => Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal);
 
     /// <summary>The command, one line, arguments with spaces quoted.</summary>
     public required string Command { get; init; }
@@ -70,39 +72,7 @@ public sealed record EnvReleasePrompt
     /// <summary>The vault a folder's file releases the set from when it is not the vault the request named, sanitized; otherwise null.</summary>
     public string? ReleasedFrom { get; init; }
 
-    /// <summary>Why a request cannot be asked about, or null when it can.</summary>
-    /// <param name="project">The project named.</param>
-    /// <param name="command">The command, one argument per item.</param>
-    /// <param name="directory">The directory.</param>
-    /// <param name="boundCommandLine">Whether the command must fit the prompt as one line; false only for a request held to a claim whose command was bounded when its pass was issued.</param>
-    /// <returns>keypaste's own words, or null.</returns>
-    public static string? Problem(string project, IReadOnlyList<string> command, string directory, bool boundCommandLine = true)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(directory);
-
-        if (!EnvConvention.IsValidProject(project, out var invalid))
-        {
-            return invalid;
-        }
-
-        if (command.Count == 0 || command[0].Length == 0)
-        {
-            return "the request names no command";
-        }
-
-        if (boundCommandLine && CommandLine(command).Length > MaximumCommandLength)
-        {
-            return $"the command is longer than the {MaximumCommandLength} characters a prompt shows whole";
-        }
-
-        return directory.Length is 0 or > MaximumDirectoryLength
-            ? $"the directory must be given, in at most {MaximumDirectoryLength} characters"
-            : null;
-    }
-
-    /// <summary>Builds the prompt for one request that <see cref="Problem"/> accepted.</summary>
+    /// <summary>Builds the prompt for one request that <see cref="EnvRequestRules.Problem"/> accepted.</summary>
     /// <param name="preview">The set's names.</param>
     /// <param name="command">The command, one argument per item.</param>
     /// <param name="directory">The directory.</param>
@@ -113,8 +83,8 @@ public sealed record EnvReleasePrompt
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(directory);
 
-        var shownCommand = OneLine(CommandLine(command), MaximumCommandLength);
-        var shownDirectory = OneLine(directory, MaximumDirectoryLength);
+        var shownCommand = OneLine(EnvRequestRules.CommandLine(command), EnvRequestRules.MaximumCommandLength);
+        var shownDirectory = OneLine(directory, EnvRequestRules.MaximumDirectoryLength);
 
         return new EnvReleasePrompt
         {
@@ -122,7 +92,7 @@ public sealed record EnvReleasePrompt
             Profile = EntryNameSanitizer.Sanitize(preview.Profile).Text,
             Identity = RequesterIdentity.Current(RunnerName),
             Keys = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? Moved(key, preview.Sources[i].Field) : key)],
-            Entries = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? ApprovalPrompt.Shown(preview.Sources[i].Entry) : string.Empty)],
+            Entries = [.. preview.Keys.Select((key, i) => i < preview.Sources.Count ? EntryName.Shown(preview.Sources[i].Entry) : string.Empty)],
             Command = shownCommand.Text,
             CommandWasAltered = shownCommand.WasAltered,
             Directory = shownDirectory.Text,
@@ -151,34 +121,5 @@ public sealed record EnvReleasePrompt
         var text = DisplayTextSanitizer.Sanitize(raw.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0'), maximumLength).Text;
 
         return new SanitizedName(text, !string.Equals(text, raw, StringComparison.Ordinal));
-    }
-
-    /// <summary>The command as one line, quoting an argument that is empty or holds a space or a quote.</summary>
-    /// <param name="command">The command, one argument per item.</param>
-    /// <returns>The line a prompt shows.</returns>
-    public static string CommandLine(IReadOnlyList<string> command)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-
-        var line = new StringBuilder();
-
-        foreach (var argument in command)
-        {
-            if (line.Length > 0)
-            {
-                line.Append(' ');
-            }
-
-            if (argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"'))
-            {
-                line.Append(argument);
-            }
-            else
-            {
-                line.Append('"').Append(argument.Replace("\"", "\\\"", StringComparison.Ordinal)).Append('"');
-            }
-        }
-
-        return line.ToString();
     }
 }

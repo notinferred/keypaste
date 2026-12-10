@@ -1,3 +1,5 @@
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -52,7 +54,7 @@ public sealed class Updater : IDisposable
     public UpdateTarget Target { get; }
 
     /// <summary>The updater for the running copy.</summary>
-    /// <param name="home">keypaste's home, from <see cref="Audit.KeypasteHome.Resolve"/>.</param>
+    /// <param name="home">keypaste's home, from <see cref="KeypasteHome.Resolve"/>.</param>
     /// <returns>Null for a copy that cannot update itself, as <see cref="UpdateTarget.ForThisProcess"/> decides, or a version that is not semver.</returns>
     public static Updater? ForThisProcess(string home)
     {
@@ -71,6 +73,15 @@ public sealed class Updater : IDisposable
         var transport = UpdateClient.CreateTransport();
 
         return new Updater(new UpdateClient(transport, UpdateClient.Origin, running.ToString()), running, target, Path.Combine(home, StagingDirectoryName), platform, transport);
+    }
+
+    /// <summary>Whether only an administrator can update <paramref name="target"/>, as readying an update finds before it downloads.</summary>
+    /// <param name="target">The installed copy, from <see cref="InstallRoute.SelfUpdate"/>.</param>
+    /// <returns>True for a Mac's <c>keypaste.app</c> this account may not replace; false for every other copy.</returns>
+    public static bool NeedsAdministrator(UpdateTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Kind == UpdateKind.MacBundle && MacBundleUpdate.NeedsAdministrator(target.InstalledPath);
     }
 
     /// <summary>Asks the feed whether a later release is offered to this copy.</summary>
@@ -95,6 +106,12 @@ public sealed class Updater : IDisposable
         if (!offer.IsOfferedTo(Running))
         {
             return UpdateInstall.Refused(UpdateRefusal.NotNewer);
+        }
+
+        // An install this account may not replace is refused before the feed is read again or anything downloads.
+        if (_platform.RefusalBeforeDownload(Target) is { } blocked)
+        {
+            return UpdateInstall.Refused(blocked);
         }
 
         // The offer may predate a withdrawal that moved the feed back, so the feed is read again before anything downloads.

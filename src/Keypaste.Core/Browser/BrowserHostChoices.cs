@@ -16,6 +16,7 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
     private const string _turnedOffKey = "off";
 
     private static readonly TimeSpan _holdWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan _holdRetry = TimeSpan.FromMilliseconds(50);
 
     private static readonly string[] _header =
     [
@@ -71,12 +72,15 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="waits">Whether to wait a moment for another keypaste to let it go; false tries once.</param>
+    /// <param name="clock">The clock the wait runs on; null for the system's.</param>
     /// <returns>The held lock; null when another keypaste holds it past the wait, or it cannot be made.</returns>
-    public static IDisposable? Hold(string path, bool waits = true)
+    public static IDisposable? Hold(string path, bool waits = true, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var deadline = Environment.TickCount64 + (waits ? (long)_holdWait.TotalMilliseconds : 0);
+        clock ??= TimeProvider.System;
+        var asked = clock.GetTimestamp();
+        var wait = waits ? _holdWait : TimeSpan.Zero;
 
         while (true)
         {
@@ -85,9 +89,9 @@ public sealed record BrowserHostChoices(IReadOnlySet<HostBrowser> SetUp, IReadOn
                 HomeFiles.CreateFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
                 return HomeFiles.Hold(path + ".lock");
             }
-            catch (IOException) when (Environment.TickCount64 < deadline)
+            catch (IOException) when (clock.GetElapsedTime(asked) < wait)
             {
-                Thread.Sleep(50);
+                Task.Delay(_holdRetry, clock).GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

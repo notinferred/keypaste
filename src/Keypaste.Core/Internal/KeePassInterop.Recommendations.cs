@@ -4,8 +4,8 @@ using KeePass::KeePassLib;
 using KeePass::KeePassLib.Cryptography;
 using KeePass::KeePassLib.Security;
 using KeePass::KeePassLib.Utility;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Recommendations;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Internal;
 

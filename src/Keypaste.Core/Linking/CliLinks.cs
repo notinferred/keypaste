@@ -1,4 +1,4 @@
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -17,7 +17,7 @@ public static class CliLinks
     internal const string BackupSuffix = ".keypaste-backup";
 
     /// <summary>The link for the running app.</summary>
-    /// <returns>The link, or null on Windows and wherever no <c>keypaste</c> is carried beside the app.</returns>
+    /// <returns>The link, or null on Windows, for a Linux package that puts <c>keypaste</c> in <c>/usr/bin</c>, and wherever no <c>keypaste</c> is carried beside the app.</returns>
     public static ICliLink? ForThisProcess()
     {
         var appDirectory = AppContext.BaseDirectory;
@@ -26,6 +26,7 @@ public static class CliLinks
         if (OperatingSystem.IsLinux())
         {
             return home is { Length: > 0 }
+                && !PackageProvidesCommand(InstallRoute.ForThisProcess(KeypasteProgram.App).By)
                 && SemanticVersion.TryParse(CoreInfo.Version, out var version)
                 && TargetFor(home, appDirectory, Environment.GetEnvironmentVariable("APPIMAGE"), Environment.GetEnvironmentVariable("APPDIR")) is { } target
                 ? new LinuxCliLink(home, target, version, Environment.GetEnvironmentVariable("PATH"))
@@ -44,6 +45,11 @@ public static class CliLinks
         return null;
     }
 
+    /// <summary>Whether the package that installed the app already put <c>keypaste</c> on every user's <c>PATH</c>, as apt's and dnf's <c>/usr/bin/keypaste</c>.</summary>
+    /// <param name="by">Who installed the running app.</param>
+    /// <returns>True when no link of the app's own is needed, so none is made or offered.</returns>
+    internal static bool PackageProvidesCommand(InstalledBy by) => by is InstalledBy.Apt or InstalledBy.Dnf;
+
     /// <summary>The program the Linux link starts: the AppImage when the app runs from inside one, else the <c>keypaste</c> beside the app.</summary>
     /// <param name="home">The person's home directory, which holds the link.</param>
     /// <param name="appDirectory">The app's own directory.</param>
@@ -59,7 +65,7 @@ public static class CliLinks
         ArgumentException.ThrowIfNullOrEmpty(home);
         ArgumentException.ThrowIfNullOrEmpty(appDirectory);
 
-        var beside = Path.Combine(appDirectory, McpServerLocator.FileName);
+        var beside = Path.Combine(appDirectory, CliProgram.FileName);
 
         if (!File.Exists(beside))
         {
@@ -79,7 +85,7 @@ public static class CliLinks
     internal static string? BundledProgram(string appDirectory)
     {
         var macOS = new DirectoryInfo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDirectory)));
-        var program = Path.Combine(macOS.FullName, McpServerLocator.FileName);
+        var program = Path.Combine(macOS.FullName, CliProgram.FileName);
 
         return macOS is { Name: "MacOS", Parent: { Name: "Contents", Parent.Name: var bundle } }
             && bundle.EndsWith(".app", StringComparison.Ordinal)

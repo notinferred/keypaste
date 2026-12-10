@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -71,8 +73,26 @@ public sealed partial class ApproverHandler
         _requiresLiveApproval = requiresLiveApproval ?? source.RequiresLiveApproval;
     }
 
-    /// <summary>The Always allows that last until the vault locks, held in this owner's memory alone.</summary>
-    public UntilLockedAnswers UntilLocked => _untilLocked;
+    /// <summary>Raised as Always allows that last until the vault locks end, naming each and why.</summary>
+    public event EventHandler<UntilLockedEnding>? UntilLockedEnding
+    {
+        add => _untilLocked.Ending += value;
+        remove => _untilLocked.Ending -= value;
+    }
+
+    /// <summary>The Always allows one agent holds until the vault locks.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>Its answers.</returns>
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => _untilLocked.Of(agent);
+
+    /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>Whether it was held.</returns>
+    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _untilLocked.Forget(answer);
+
+    /// <summary>Holds Always allows until <paramref name="lifetime"/> ends, ending every one an earlier unlock held.</summary>
+    /// <param name="lifetime">The unlock now served.</param>
+    public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
     /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
     public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
@@ -90,7 +110,7 @@ public sealed partial class ApproverHandler
     /// <summary>An item a remembered answer names, as every prompt shows it, or null when no live item has that UUID.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>The item's name now.</returns>
-    public string? ItemShown(string item) => _source.ItemNamed(item) is { } name ? ApprovalPrompt.Shown(name) : null;
+    public string? ItemShown(string item) => _source.ItemNamed(item) is { } name ? EntryName.Shown(name) : null;
 
     /// <summary>An entry's own tags, as the exposure and the categories read them.</summary>
     /// <param name="name">The entry.</param>
@@ -349,7 +369,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.VaultChanged, "the item the person chose is no longer in the vault, or no longer one item");
         }
 
-        var display = ApprovalPrompt.Shown(name);
+        var display = EntryName.Shown(name);
 
         if (RequiresLiveApproval(name))
         {
@@ -427,7 +447,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
-        var display = ApprovalPrompt.Shown(name);
+        var display = EntryName.Shown(name);
         var itemId = _source.ItemId(name);
         var category = Category(name, request.Field);
         var subject = Subject(request);
@@ -521,7 +541,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>Holds a person's Always allow in memory until the vault locks, under the agent's rules now.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Hold(UntilLockedAnswer answer, string shown)
+    internal string? Hold(UntilLockedAnswer answer, string shown)
     {
         if (!_rules.TryRead(out var now, out var problem))
         {
@@ -621,7 +641,7 @@ public sealed partial class ApproverHandler
         }
 
         var shared = offered[0].Name;
-        var display = ApprovalPrompt.Shown(shared);
+        var display = EntryName.Shown(shared);
         var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(shared), subject);
 
         if (_gate.IsInCooldown(cooldownKey))
@@ -682,7 +702,7 @@ public sealed partial class ApproverHandler
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
-            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), ApprovalPrompt.Shown(picked.Name)),
+            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name)),
             (ApprovalAnswer.AlwaysAllowed, not null, _) => Kept(Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))),
             _ => null,
         };

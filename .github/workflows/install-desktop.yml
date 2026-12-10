@@ -46,6 +46,11 @@ on:
         type: choice
         options: [all, ubuntu-24.04, windows-2025, macos-15]
         default: all
+      back_to:
+        description: With rehearsal, also rehearse moving the Linux repository back to the last known good on these packages, with a throwaway key (docs/RELEASE.md)
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       ci_run_id:
@@ -321,4 +326,85 @@ jobs:
           path: acts/
           if-no-files-found: warn
           retention-days: 30
+
+  # The .deb on Ubuntu 24.04 (apt's gpgv) and Debian 13 (apt's sqv), the first of each with the payload's glibc 2.39, and the
+  # .rpm on Fedora 43 (dnf5), the oldest Fedora still supported, each in a clean container that serves the release's
+  # repository metadata, signed with a throwaway key, as https://dl.keypaste.com. One Linux runner, no desktop.
+  linux-packages:
+    name: install-desktop (deb and rpm)
+    needs: inputs
+    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04') }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: above three image pulls, installs with their dependencies and removals, until green runs give a time.
+    timeout-minutes: 20
+    continue-on-error: ${{ inputs.advisory == true }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-linux-x64
+          path: ${{ runner.temp }}/candidate
+          run-id: ${{ inputs.ci_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install the .deb and the .rpm through their signed repository, and remove them
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_VERSION: ${{ needs.inputs.outputs.version }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
+          FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
+        run: |
+          set -euo pipefail
+          version="$TAG_VERSION"
+          if [ "$REHEARSAL" = true ]; then
+            # The definition's name around a placeholder version gives what comes before and after it.
+            named="$(scripts/verify-desktop-candidate.sh --name VERSION linux-x64 deb)"
+            found="$(find "$RUNNER_TEMP/candidate" -maxdepth 1 -type f -name "${named%%VERSION*}*-dryrun${named#*VERSION}")"
+            [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::app-linux-x64 holds no single -dryrun .deb"; exit 1; }
+            version="$(basename "$found")"; version="${version#"${named%%VERSION*}"}"; version="${version%"${named#*VERSION}"}"
+          fi
+          for kind in deb rpm repository; do
+            name="$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 "$kind")"
+            if [ "$REHEARSAL" = true ]; then
+              (cd "$RUNNER_TEMP/candidate" && sha256sum -c "$name.sha256")
+            else
+              scripts/verify-desktop-candidate.sh "$RUNNER_TEMP/candidate/$name" "$version" linux-x64
+            fi
+          done
+          deb="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 deb)"
+          rpm="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 rpm)"
+          repository="/candidate/$(scripts/verify-desktop-candidate.sh --name "$version" linux-x64 repository)"
+          container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$RUNNER_TEMP/candidate:/candidate:ro" -v "$PWD/scripts:/scripts:ro")
+          exercise=(bash /scripts/exercise-linux-packages.sh)
+          docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker run "${container[@]}" "$DEBIAN_IMAGE" "${exercise[@]}" deb "$deb" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "$rpm" "$repository" "$version" "${version%-dryrun}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The withdrawal's move back, run once against a staging copy before it is relied on: the real publish-linux-repo.sh
+      # modes on these packages, a local origin and a throwaway key, then apt and dnf install from what it serves.
+      - name: Rehearse moving the Linux repository back, then install from it
+        if: inputs.back_to && inputs.rehearsal
+        shell: bash
+        env:
+          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          bash scripts/rehearse-linux-back-to.sh "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/back-to" | tee -a "$GITHUB_STEP_SUMMARY"
+          back="$RUNNER_TEMP/back-to"
+          deb="$(find "$back" -maxdepth 1 -name '*.deb' | head -n 1)" rpm="$(find "$back" -maxdepth 1 -name '*.rpm' | head -n 1)"
+          deb_version="$(sed -n 's|^Filename: v\([^/]*\)/.*|\1|p' "$back/origin/dists/stable/main/binary-amd64/Packages")"
+          rpm_version="$(basename "$rpm")"; rpm_version="${rpm_version#keypaste-app-}"; rpm_version="${rpm_version%-linux-x64.rpm}"
+          binary="${deb_version%-dryrun}"
+          container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$back:/back:ro" -v "$PWD/scripts:/scripts:ro")
+          exercise=(bash /scripts/exercise-linux-packages.sh)
+          docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "/back/$(basename "$deb")" /back/back-to-repository.tar.gz "$deb_version" "$binary" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "/back/$(basename "$rpm")" /back/back-to-repository.tar.gz "$rpm_version" "$binary" | tee -a "$GITHUB_STEP_SUMMARY"
 

@@ -2,6 +2,8 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 
+using Keypaste.Core.Web;
+
 namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
@@ -124,7 +126,7 @@ internal sealed partial class KeePassInterop
             title = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{entry.Title} ({count})");
         }
 
-        PwEntry pwEntry = new(true, true);
+        PwEntry pwEntry = NewEntry();
         SetField(pwEntry, PwDefs.TitleField, title);
         SetField(pwEntry, PwDefs.UserNameField, entry.Username);
         SetField(pwEntry, PwDefs.PasswordField, entry.Password);
@@ -227,5 +229,5 @@ internal sealed partial class KeePassInterop
             group.CustomData.Get(_browserRestrictKey) ?? parent.RestrictKey);
     }
 
-    private static Browser.WebOrigin? OriginOf(string value) => Browser.WebOrigin.TryReadItem(value.Trim(), out var origin) ? origin : null;
+    private static WebOrigin? OriginOf(string value) => WebOrigin.TryReadItem(value.Trim(), out var origin) ? origin : null;
 }

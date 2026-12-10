@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -47,6 +48,27 @@ public sealed class WaitingTurnTests : IDisposable
 
         Assert.Equal((ApprovalAnswer.ApprovedOnce, ApprovalAnswer.ApprovedOnce), (await first.WaitAsync(_wait, Token), await second.WaitAsync(_wait, Token)));
         Assert.Equal(["env/dev/FIRST", "env/dev/SECOND"], _channel.Shown);
+    }
+
+    [Fact]
+    public async Task The_queue_says_each_time_a_request_starts_or_stops_waiting_so_a_prompt_can_say_which_it_is()
+    {
+        var changes = 0;
+        _turns.Changed += (_, _) => Interlocked.Increment(ref changes);
+        var first = Ask("FIRST");
+        await _channel.ShownAsync(1);
+        var second = Ask("SECOND");
+        await Queued(1);
+        var joined = Volatile.Read(ref changes);
+
+        _channel.Answer(0, ApprovalAnswer.Denied);
+        await _channel.ShownAsync(2);
+        _channel.Answer(1, ApprovalAnswer.Denied);
+        await Task.WhenAll(first, second).WaitAsync(_wait, Token);
+
+        Assert.True(joined >= 1, "the queue said nothing as a request joined it");
+        await Eventually.HoldsAsync(() => Volatile.Read(ref changes) >= joined + 2, _wait, "the queue said nothing as each turn was handed on");
+        Assert.Equal(0, _turns.Waiting);
     }
 
     [Fact]
@@ -112,9 +134,9 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         using var end = new CancellationTokenSource();
-        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, ApprovalLimits.MaximumWaiting).Select(index => Ask($"WAITING{index}", token: end.Token))];
+        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, WaitingRequests.MaximumPerAgent).Select(index => Ask($"WAITING{index}", token: end.Token))];
         var other = Ask("OTHER", "agent\0cursor", end.Token);
-        await Queued(ApprovalLimits.MaximumWaiting + 1);
+        await Queued(WaitingRequests.MaximumPerAgent + 1);
 
         Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY").WaitAsync(_wait, Token));
         Assert.Equal(ApprovalAnswer.Busy, await Ask("NAMELESS", asker: null).WaitAsync(_wait, Token));
@@ -160,15 +182,7 @@ public sealed class WaitingTurnTests : IDisposable
         internal void Answer(int index, ApprovalAnswer answer) =>
             _answers.GetOrAdd(index, _ => new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult(answer);
 
-        internal async Task ShownAsync(int count)
-        {
-            var deadline = DateTime.UtcNow + _wait;
-
-            while (_shown.Count < count)
-            {
-                Assert.True(DateTime.UtcNow < deadline, $"only {_shown.Count} of {count} prompts were shown");
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
-        }
+        internal Task ShownAsync(int count) =>
+            Eventually.HoldsAsync(() => _shown.Count >= count, _wait, () => $"only {_shown.Count} of {count} prompts were shown");
     }
 }

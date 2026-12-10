@@ -1,6 +1,9 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Shell;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -50,6 +53,13 @@ public sealed class HookCommandTests : IAsyncLifetime
     {
         var line = _harness.Out.Split('\n').Last(text => text.StartsWith("_KEYPASTE_HOOK=", StringComparison.Ordinal));
         return line["_KEYPASTE_HOOK=".Length..].Trim('\'');
+    }
+
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
     }
 
     private void Clear()
@@ -111,7 +121,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.Prompt.Interactive = stdin;
         _harness.StderrIsTerminal = stderr;
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+        _harness.AssertExit(ExitCode.UsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
 
         Assert.Empty(_owner.Loads);
         Assert.Equal(0, _owner.Attaches);
@@ -129,7 +139,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _owner.Releases(("API_TOKEN", _value));
         _harness.Environment[marker] = "1";
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+        _harness.AssertExit(ExitCode.UsageError, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
 
         Assert.Equal(0, _owner.Attaches);
         Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
@@ -157,6 +167,40 @@ public sealed class HookCommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Entering_the_folder_while_the_app_has_the_vault_locked_puts_a_row_up_and_returns_at_once_and_the_next_prompt_after_the_unlock_loads()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        _owner.Locked = true;
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedApp(waiting, _ => { });
+
+        _harness.AssertExit(0, Export());
+
+        // Returned with the row up and nothing waiting on it: the request leaves no prompt held.
+        var row = Assert.Single(waiting.Waiting);
+        Assert.Equal((UnlockWaitKind.Terminal, "terminal"), (row.Kind, row.Requester));
+        Assert.StartsWith("load ", row.Asked, StringComparison.Ordinal);
+        Assert.Contains("keypaste is locked; unlock it in the keypaste app and the next prompt here loads it", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_owner.Loads);
+
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Single(waiting.Waiting);
+        Assert.Equal(string.Empty, _harness.Err);
+
+        // That prompt changed nothing, so the shell still holds the state the first left it.
+        _owner.Locked = false;
+        waiting.Unlocked(_harness.VaultPath);
+        Clear();
+        _harness.AssertExit(0, Export(state));
+
+        Assert.Contains($"export API_TOKEN={ShellExport.PosixQuoted(_value)}", _harness.Out, StringComparison.Ordinal);
+        Assert.Single(_owner.Loads);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+    }
+
+    [Fact]
     public void With_no_approver_it_loads_nothing_with_one_dim_line()
     {
         _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
@@ -166,6 +210,27 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
         var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("not loaded", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_keypaste_closed_entering_the_folder_starts_the_app_beside_it_once_and_returns_at_once_S0008c()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var app = new FakeAppStarter(() => null);
+        _harness.App = app;
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Equal(1, app.Starts);
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", _harness.Err, StringComparison.Ordinal);
+
+        // The next prompt in the folder starts nothing again.
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(1, app.Starts);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
     }
 
     [Fact]
@@ -380,7 +445,7 @@ public sealed class HookCommandTests : IAsyncLifetime
     {
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), text == "big" ? "[acme id=p4qz9kab]\n" + new string('#', 40 * 1024) + "\n" : text);
 
-        _harness.AssertExit(CliApp.ExitUsageError, Export());
+        _harness.AssertExit(ExitCode.UsageError, Export());
 
         Assert.Contains(expected, _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_owner.Loads);
@@ -450,7 +515,7 @@ public sealed class HookCommandTests : IAsyncLifetime
     [Fact]
     public void Stage_without_the_hook_says_how_to_add_it()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("stage", "staging"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("stage", "staging"));
 
         Assert.Contains("keypaste hook zsh", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, _owner.Attaches);

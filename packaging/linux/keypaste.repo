@@ -1,0 +1,6 @@
+[keypaste]
+name=keypaste
+baseurl=https://dl.keypaste.com/rpm
+gpgcheck=0
+repo_gpgcheck=1
+gpgkey=https://dl.keypaste.com/keypaste.asc

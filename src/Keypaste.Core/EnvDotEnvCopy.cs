@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>A stage formatted as <c>.env</c> text for the clipboard, or why it was not.</summary>
@@ -46,7 +44,7 @@ public sealed class EnvDotEnvCopy : IDisposable
         ArgumentNullException.ThrowIfNull(stage);
 
         return EnvProfileNames.IsProtected(stage)
-            || EnvResolution.Members(vault.ReadEnvSnapshot(), project, stage, out _).Any(member => EnvResolution.RequiresLiveApproval(member.Entry));
+            || EnvResolution.Members(vault.ReadEnvSnapshot(), project, stage, out _).Any(member => member.Entry.RequiresLiveApproval);
     }
 
     /// <summary>
@@ -87,7 +85,7 @@ public sealed class EnvDotEnvCopy : IDisposable
         {
             return Refused(
                 listing.Outcome,
-                $"{EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({ApprovalPrompt.Shown(named.Entry)})");
+                $"{EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({EntryName.Shown(named.Entry)})");
         }
 
         if (unusable.Count > 0)

@@ -67,11 +67,11 @@ desktop_packages() {
   case "$1" in
     win-*)
       tfm="$WINDOWS_TFM"
-      sdk_pack Keypaste.App "$tfm" Microsoft.Windows.SDK.NET.Ref no
+      sdk_pack Keypaste.Desktop "$tfm" Microsoft.Windows.SDK.NET.Ref no
       ;;
   esac
-  restored_packages Keypaste.App "$tfm" "$1"
-  sdk_pack Keypaste.App "$tfm" "Microsoft.NETCore.App.Runtime.$1" yes
+  restored_packages Keypaste.Desktop "$tfm" "$1"
+  sdk_pack Keypaste.Desktop "$tfm" "Microsoft.NETCore.App.Runtime.$1" yes
   cli_packages "$1"
 }
 
@@ -283,7 +283,7 @@ selftest() {
 
   export NOTICES_ASSETS="$dir/obj" NOTICES_TARGETS="$dir/targets.json" NOTICES_LICENSES="$dir/licenses"
   export NOTICES_FILE="$dir/notices.md" NUGET_PACKAGES="$dir/nuget"
-  mkdir -p "$dir/licenses" "$dir/obj/Keypaste.Cli" "$dir/obj/Keypaste.App"
+  mkdir -p "$dir/licenses" "$dir/obj/Keypaste.Cli" "$dir/obj/Keypaste.Desktop"
   printf 'MIT text\n' > "$dir/licenses/MIT.txt"
 
   cat > "$dir/targets.json" <<'JSON'
@@ -299,7 +299,7 @@ JSON
    {"name": "Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64", "version": "[10.0.14, 10.0.14]"},
    {"name": "Microsoft.NETCore.App.Runtime.NativeAOT.win-x64", "version": "[10.0.14, 10.0.14]"}]}}}}
 JSON
-  cat > "$dir/obj/Keypaste.App/project.assets.json" <<'JSON'
+  cat > "$dir/obj/Keypaste.Desktop/project.assets.json" <<'JSON'
 {"targets": {
   "net10.0/linux-x64": {"Native.Linux/2.0.0": {"type": "package", "native": {"runtimes/linux-x64/native/libn.so": {}}}},
   "net10.0-windows10.0.19041.0/win-x64": {"Win.Only/3.0.0": {"type": "package", "runtime": {"lib/net10.0/Win.dll": {}}}}},

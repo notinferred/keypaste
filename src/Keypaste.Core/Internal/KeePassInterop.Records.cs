@@ -68,7 +68,8 @@ internal sealed partial class KeePassInterop
 
         if (kept is null)
         {
-            kept = new PwEntry(false, true) { Uuid = Holds(id) ? new PwUuid(true) : id };
+            kept = NewEntry();
+            kept.Uuid = Holds(id) ? new PwUuid(true) : id;
             SetField(kept, PwDefs.TitleField, name.Title);
             SetField(kept, PwDefs.UserNameField, string.Empty);
             SetField(kept, PwDefs.PasswordField, string.Empty);
@@ -85,14 +86,14 @@ internal sealed partial class KeePassInterop
                 PwEntry copy = kept.CloneDeep();
                 copy.SetUuid(Holds(otherId) ? new PwUuid(true) : otherId, true);
                 Untombstone(copy.Uuid);
-                kept.ParentGroup.AddEntry(copy, true, true);
+                MoveInto(kept.ParentGroup, copy);
             }
 
             if (!placed)
             {
                 kept.ParentGroup.Entries.Remove(kept);
                 kept.PreviousParentGroup = PwUuid.Zero;
-                EnsureGroup(name.GroupPath).AddEntry(kept, true, true);
+                MoveInto(EnsureGroup(name.GroupPath), kept);
             }
 
             if (!titled || !HoldsValue(kept))
@@ -139,13 +140,13 @@ internal sealed partial class KeePassInterop
     private static readonly (string Group, string What, Func<PwEntry, bool> IsRecord)[] _recordGroups =
     [
         (ReservedGroups.Keys, "A key keypaste keeps for this vault", entry =>
-            new[] { Agents.SealedAgentRules.KeyTitle, Browser.BrowserPairings.KeyTitle, Audit.AuditCheckpoint.KeyTitle }
+            new[] { ReservedGroups.AgentRulesKey, ReservedGroups.BrowserPairingsKey, ReservedGroups.AuditCheckpointsKey }
                 .Any(key => ReadField(entry, PwDefs.TitleField) is var title && (title == key || title.StartsWith(key + "-", StringComparison.Ordinal)))),
         (ReservedGroups.Tokens, "A scoped token's verifier, never the token", HoldsDataInNotes),
         (ReservedGroups.Shares, "A share link's revoke token, never its key", HoldsDataInNotes),
         (ReservedGroups.Agents, "An agent's access, as an earlier keypaste kept it", entry =>
             entry.Uuid.Equals(ToPwUuid(Agents.AcafIds.Agent(ReadField(entry, PwDefs.TitleField))))),
-        (ReservedGroups.Audit, "Where one computer's keypaste audit log stood at this vault's last save", entry => entry.Strings.Get(Audit.AuditAnchor.Field) is not null),
+        (ReservedGroups.Audit, "Where one computer's keypaste audit log stood at this vault's last save", entry => entry.Strings.Get(ReservedGroups.AuditAnchorField) is not null),
         (ReservedGroups.Generated, "A password keypaste generated, kept so it is never lost", entry =>
             DateTime.TryParseExact(ReadField(entry, PwDefs.TitleField), _generatedTitleFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)),
         (ReservedGroups.Imports, "A .env file keypaste converted to references, kept so the conversion can be undone", entry => entry.CustomData.Get(_importRecord) is not null),

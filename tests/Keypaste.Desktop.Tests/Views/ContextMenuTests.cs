@@ -1,0 +1,518 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views;
+
+/// <summary>
+/// Each row's context menu opens from a right-click and from Shift+F10 or the menu key, offers the row's
+/// commands from the menus, and runs them on that row.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class ContextMenuTests
+{
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public Task An_items_menu_offers_its_commands_and_duplicates_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-item-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
+
+        var menu = RightClick(shell.Window, row);
+        Assert.Equal("github", entries.Selected?.Title);
+        Assert.Equal(
+            ["Copy username", "Copy password", "Copy the one-time code", "Copy website", "Copy reference", "Open website", "-", "Add to Favorites", "Edit fields…", "Change kind", "Duplicate", "Move to folder", "Share…", "Rotate", "Generate a new password…", "Add one-time code…", "Replace the one-time code…", "Remove the one-time code", "Show history", "-", "Delete"],
+            Headers(menu));
+        string[] needATotp = ["Copy the one-time code", "Replace the one-time code…", "Remove the one-time code"];
+        Assert.All(menu.Items.OfType<MenuItem>().Where(item => !needATotp.Contains(item.Header as string)), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
+        Assert.All(menu.Items.OfType<MenuItem>().Where(item => needATotp.Contains(item.Header as string)), item => Assert.False(item.IsEffectivelyEnabled, $"{item.Header} is on"));
+        menu.Hide();
+
+        menu = FromTheKeyboard(shell.Window, row, PhysicalKey.F10, RawInputModifiers.Shift);
+        Choose(menu, "Duplicate");
+
+        Assert.Equal(2, entries.Rows.Count(entry => entry.Title.StartsWith("github", StringComparison.Ordinal)));
+    });
+
+    [Fact]
+    public Task Change_kind_offers_every_kind_kept_and_keeps_the_chosen_one_as_the_items_icon() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-kind-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
+
+        var menu = RightClick(shell.Window, row);
+        var kinds = Item(menu, "Change kind").Items.OfType<MenuItem>().ToList();
+
+        Assert.Equal(["Login", "API key", "Project", "Card", "Note", "Identity", "SSH key", "Server", "Database", "Wi-Fi"], kinds.Select(item => item.Header as string));
+        kinds.Single(item => item.Header as string == "API key").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        shell.Settle();
+
+        var github = entries.Rows.Single(entry => entry.Title == "github");
+        Assert.Equal(EntryKind.ApiKey, github.Kind);
+        Assert.Equal("key", github.Icon);
+    });
+
+    [Fact]
+    public Task A_variables_menu_copies_through_the_clipboards_countdown_and_names_no_value() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-variable-");
+        var project = shell.OpenProject();
+        var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row"));
+
+        var menu = RightClick(shell.Window, row);
+        Assert.Equal(["Copy value", "Copy reference", "Replace value…", "-", "Remove key"], Headers(menu));
+        var reference = Item(menu, "Copy reference");
+        Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, ToolTip.GetTip(reference));
+        Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, AutomationProperties.GetHelpText(reference));
+        Choose(menu, "Copy value");
+        WindowInput.Drain();
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+
+        Choose(RightClick(shell.Window, row), "Replace value…");
+        Assert.True(project.IsReplacing);
+    });
+
+    /// <summary>Replace value… edits the value in its own row, as an item's field is edited in place: Return saves what was typed, and Escape leaves the value as it was.</summary>
+    [Fact]
+    public Task Replace_value_edits_the_row_in_place_where_Return_saves_and_Escape_cancels() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-key-in-place-");
+        var project = shell.OpenProject();
+        FieldRow Row() => shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row"));
+        var variable = ((EnvKeyRow)Row().DataContext!).Variable!;
+        var source = variable.Source;
+
+        Choose(RightClick(shell.Window, Row()), "Replace value…");
+        RenderedShell.Drain();
+        var input = Row().GetVisualDescendants().OfType<MaskedInput>().Single(found => found.Name == "ReplacementEnvValue");
+        Assert.True(input.IsEffectivelyVisible && input.IsFocused, "the row did not become its editor with the keyboard in it");
+        Assert.False(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the value stayed beside its editor");
+        WindowInput.Type(shell.Window, "first-new-value");
+        WindowInput.Escape(shell.Window);
+        if (shell.Shell.HasDiscardPrompt)
+        {
+            shell.Shell.ConfirmDiscardCommand.Press();
+            RenderedShell.Drain();
+        }
+
+        Assert.False(project.IsReplacing, "Escape left the row's editor open");
+        Assert.Equal(RenderedShell.EnvValue, shell.Session.Unlocked!.ReadField(source.Entry, source.Field));
+
+        Choose(RightClick(shell.Window, Row()), "Replace value…");
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "second-new-value");
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.False(project.IsReplacing, $"Return left the row's editor open: {project.ReplaceProblem}");
+        Assert.Equal("second-new-value", shell.Session.Unlocked!.ReadField(source.Entry, source.Field));
+        Assert.True(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the row did not come back to its value");
+    });
+
+    [Fact]
+    public Task A_key_rows_menu_acts_on_the_row_it_opened_on_and_not_the_one_holding_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-key-rows-", vault => ProjectVariables.Set(vault, "billing", "OTHER_KEY", "other"));
+        var project = shell.OpenProject();
+        var rows = shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(field => field.DataContext is EnvKeyRow && field.Classes.Contains("variable-row")).ToList();
+        Assert.True(rows.Count >= 2, "the project needs two keys");
+
+        rows[0].GetVisualDescendants().OfType<Button>().First(button => button.DataContext is EnvVariableRow && button.IsEffectivelyVisible).Focus();
+        RenderedShell.Drain();
+
+        Choose(RightClick(shell.Window, rows[1]), "Replace value…");
+
+        Assert.Equal(((EnvKeyRow)rows[1].DataContext!).Variable, project.Replacing);
+        Assert.True(shell.Named<MaskedInput>("ReplacementEnvValue").IsFocused, "the form did not take the keyboard");
+        project.CancelReplaceCommand.Press();
+    });
+
+    [Fact]
+    public Task A_rows_menu_does_not_open_behind_Edits_sheet_and_the_menus_go_off_behind_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-discard-", vault => vault.AddEntry(new VaultEntry { Title = "second", Username = "me", Password = "pw" }));
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
+        RenderedShell.Drain();
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftUsername = "someone-else";
+        RenderedShell.Drain();
+
+        // Edit is a sheet over the window, as a dialog is, so no row's menu chooses another item under it.
+        var other = entries.Rows.Single(entry => entry.Title == "second");
+        Assert.Null(shell.Commands.ContextMenu(other));
+
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.Equal("github", entries.Selected?.Title);
+        Assert.Equal("someone-else", entries.Detail.DraftUsername);
+        Assert.Null(shell.Commands.ForChord(shell.Commands.Mac ? Avalonia.Input.Key.Back : Avalonia.Input.Key.Delete, shell.Commands.Mac ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.None));
+        Assert.Null(shell.Commands.ContextMenu(entries.Rows.Single(entry => entry.Title == "github")));
+
+        entries.Detail.CancelCommand.Press();
+        RenderedShell.Drain();
+        shell.Shell.ConfirmDiscardCommand.Press();
+    });
+
+    [Fact]
+    public Task Forms_opened_from_a_rows_menu_take_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-forms-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
+        row.Focus();
+        RenderedShell.Drain();
+
+        Choose(RightClick(shell.Window, row), "Rotate");
+
+        Assert.True(entries.Detail!.IsConfirmingRotate);
+        Assert.IsType<Button>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.NotSame(row, shell.Window.FocusManager!.GetFocusedElement());
+        entries.Detail.CancelRotateCommand.Press();
+    });
+
+    [Fact]
+    public Task A_recommendations_rows_menu_dismisses_it_and_reviews_it_again() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell(
+            "keypaste-context-finding-",
+            seed: vault => vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Password = "p", Notes = "STRIPE_SECRET_KEY=sk_live_SENTINEL4f6a" }));
+        await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
+        var recommendations = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
+        var row = recommendations.Rows.Single();
+        var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, row));
+
+        var menu = RightClick(shell.Window, drawn);
+        Assert.Equal(["Open item", "Move to fields", "Move to stage…", "-", "Dismiss", "Review again"], Headers(menu));
+        Assert.False(Item(menu, "Review again").IsEffectivelyEnabled);
+        Choose(menu, "Dismiss");
+
+        // The first dismissal saves the vault's dismissal key, and that save checks again off the UI thread and redraws every row.
+        await recommendations.Checking.ConfigureAwait(true);
+        RenderedShell.Drain();
+
+        var dismissed = recommendations.Rows.Single();
+        Assert.True(dismissed.IsDismissed);
+
+        var again = RightClick(shell.Window, shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, dismissed)));
+        Assert.False(Item(again, "Move to fields").IsEffectivelyEnabled);
+        Choose(again, "Review again");
+        Assert.False(recommendations.Rows.Single().IsDismissed);
+    });
+
+    [Fact]
+    public Task A_tags_menu_removes_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(
+            "keypaste-context-tag-",
+            seed: vault =>
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Tagged", Password = "p" });
+                vault.AddTag(new EntryName("services", "Tagged"), "blue");
+            });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "Tagged");
+        RenderedShell.Drain();
+        var chip = entries.Detail!.Tags.Single();
+        var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, chip) && control.IsEffectivelyVisible);
+
+        Choose(RightClick(shell.Window, drawn), chip.RemoveLabel);
+        shell.Settle();
+
+        Assert.Empty(entries.Detail!.Tags);
+    });
+
+    [Fact]
+    public Task A_Trash_rows_menu_restores_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-trash-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
+        entries.DeleteCommand.Press();
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        var row = Container(shell.Window.GetVisualDescendants().OfType<ListBox>().Single(list => list.ItemsSource == trash.Rows), trash.Rows.Single());
+
+        var menu = RightClick(shell.Window, row);
+        Assert.Equal(["Restore", "-", "Delete for good", "Empty Trash"], Headers(menu));
+        menu.Hide();
+
+        Choose(FromTheKeyboard(shell.Window, row, PhysicalKey.ContextMenu, RawInputModifiers.None), "Restore");
+
+        Assert.Empty(trash.Rows);
+    });
+
+    [Fact]
+    public Task A_revisions_menu_copies_its_password() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-revision-");
+        shell.Open("revision");
+        var history = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.History;
+        var row = Container(shell.Named<ListBox>("Revisions"), history.Rows[0]);
+
+        var menu = RightClick(shell.Window, row);
+        Assert.Equal(["Copy this revision's password", "Restore this revision"], Headers(menu));
+        menu.Hide();
+
+        Choose(FromTheKeyboard(shell.Window, row, PhysicalKey.F10, RawInputModifiers.Shift), "Copy this revision's password");
+
+        Assert.Equal(RenderedShell.Superseded, shell.Clipboard.Content);
+    });
+
+    [Fact]
+    public Task An_environments_row_menu_renames_and_deletes_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-project-");
+        shell.Shell.ShowEnvironments();
+        RenderedShell.Drain();
+        var list = shell.Named<ListBox>("EnvironmentRows");
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        var billing = screen.Rows.Single(row => row.Name == "billing");
+
+        var menu = RightClick(shell.Window, Container(list, billing));
+        Assert.Equal(
+            ["Add variable", "Paste .env", "Import .env…", "Add stage…", "Add item…", "-", "Copy as .env", "Copy references", "Copy run command", "Export .env.keypaste…", "-", "Rename project…", "Delete project…"],
+            Headers(menu));
+        Choose(menu, "Rename project…");
+        Assert.True(screen.OpenProject!.IsRenaming);
+        screen.OpenProject.CancelRenameCommand.Execute(null);
+
+        Choose(FromTheKeyboard(shell.Window, Container(list, billing), PhysicalKey.ContextMenu, RawInputModifiers.None), "Delete project…");
+        Assert.True(screen.OpenProject.IsConfirmingDelete);
+        Assert.Contains("1 item moves to Trash: env/billing/.env.", screen.OpenProject.DeleteLines);
+    });
+
+    /// <summary>With nothing to warn about, the agents list starts where the items list does, with no empty notice band above it.</summary>
+    [Fact]
+    public Task The_agents_list_starts_where_the_items_list_does_under_Items_toolbar() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsInShell.StartAsync();
+        Assert.False(agents.Model.IsUnavailable || agents.Model.HasAuditRefusal || agents.Model.HasClientsProblem || agents.Model.HasWaiting);
+        var agentsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Single(title => title.Classes.Contains("list-title") && title.Text == Strings.Agents && title.IsEffectivelyVisible));
+
+        agents.Shell.Current = Destinations.Of(DestinationKind.Entries);
+        WindowInput.Drain();
+        agents.Window.UpdateLayout();
+        var itemsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>().Single(title => title.Name == "ListTitle"));
+
+        // Items' toolbar is its own, so Items' list sits that much lower and nothing else moves.
+        Assert.Equal(itemsTop, agentsTop + Keypaste.Desktop.Views.WindowChrome.ToolbarHeight, 0.5);
+    });
+
+    private static double TopOf(Window window, Control control) => control.TranslatePoint(default, window)!.Value.Y;
+
+    /// <summary>An agent's menu opens its settings, and the menu bar's agent commands act on the agent the keyboard is in.</summary>
+    [Fact]
+    public Task An_agents_menu_opens_its_settings_and_the_menu_bar_reaches_the_focused_agent() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsInShell.StartAsync();
+        var claude = agents.Model.Rows.Single(row => row.Key == "claude-code");
+        agents.Model.Choose(agents.Model.Rows.First(row => row != claude));
+        WindowInput.Drain();
+        var card = agents.Card(claude);
+
+        var menu = RightClick(agents.Window, card);
+        Assert.Equal(["Rules…", "Connect Claude Code…", "Repair Claude Code…", "-", "Disconnect…"], Headers(menu));
+        Choose(menu, "Rules…");
+        Assert.Same(claude, agents.Model.Selected);
+        WindowInput.Drain();
+
+        agents.Model.CloseDetailCommand.Press();
+        WindowInput.Drain();
+        Assert.Same(claude, agents.Model.Selected);
+        Choose(RightClick(agents.Window, agents.Card(claude)), "Rules…");
+        Assert.True(agents.Model.IsOpened);
+        WindowInput.Drain();
+
+        var inside = agents.Window.GetVisualDescendants().OfType<Button>().First(button => button is { Name: "DisconnectTool", IsEffectivelyVisible: true });
+        inside.Focus(NavigationMethod.Tab);
+        WindowInput.Drain();
+        var open = FromTheKeyboard(agents.Window, inside, PhysicalKey.F10, RawInputModifiers.Shift);
+        Assert.False(Item(open, "Rules…").IsEffectivelyEnabled);
+        open.Hide();
+
+        var disconnect = agents.Commands.Menus.Single(group => group.Header == "Agents").Entries.OfType<AppCommand>().Single(command => command.Header == "Disconnect…");
+        Assert.True(disconnect.CanRun());
+        agents.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LockButton").Focus();
+        Assert.False(disconnect.CanRun());
+
+        agents.Model.DisconnectCommand.Press(claude);
+        await agents.Model.Opening;
+        WindowInput.Drain();
+
+        // The Connect sheet covers the screen, so nothing behind it acts on an agent until it closes.
+        Assert.True(agents.Model.HasSheet);
+        inside.Focus(NavigationMethod.Tab);
+        Assert.False(disconnect.CanRun());
+    });
+
+    [Fact]
+    public Task A_Control_click_opens_the_menu_on_macOS() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-control-");
+        var host = new AppCommandHost { Session = shell.Session, Shell = () => shell.Shell, Unlock = () => null, Window = () => shell.Window };
+        shell.Root.Content = new ShellView { DataContext = shell.Shell, Commands = new AppCommands(host, mac: true) };
+        RenderedShell.Drain();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = Container(shell.Named<ListBox>("Rows"), entries.Rows.Single(entry => entry.Title == "github"));
+
+        var centre = Centre(shell.Window, row);
+        shell.Window.MouseDown(centre, MouseButton.Left, RawInputModifiers.Control);
+        shell.Window.MouseUp(centre, MouseButton.Left, RawInputModifiers.Control);
+        RenderedShell.Drain();
+
+        Assert.True(Open(row).IsOpen);
+    });
+
+    private static Control Container(ItemsControl list, object item)
+    {
+        RenderedShell.Drain();
+        list.ScrollIntoView(item);
+        RenderedShell.Drain();
+        var container = Assert.IsAssignableFrom<Control>(list.ContainerFromItem(item));
+        container.BringIntoView();
+        RenderedShell.Drain();
+        return container;
+    }
+
+    private static Point Centre(TopLevel window, Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+    private static MenuFlyout RightClick(Window window, Control row)
+    {
+        window.UpdateLayout();
+        var centre = Centre(window, row);
+        window.MouseDown(centre, MouseButton.Right);
+        window.MouseUp(centre, MouseButton.Right);
+        RenderedShell.Drain();
+        return Open(row);
+    }
+
+    private static MenuFlyout FromTheKeyboard(Window window, Control row, PhysicalKey key, RawInputModifiers modifiers)
+    {
+        if (!row.IsKeyboardFocusWithin)
+        {
+            row.Focus(NavigationMethod.Tab);
+            RenderedShell.Drain();
+        }
+
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        RenderedShell.Drain();
+        return Open(row);
+    }
+
+    // The menu is attached to the row it was opened on, or to a row's container the request rose through.
+    private static MenuFlyout Open(Control row)
+    {
+        var menu = row.GetSelfAndVisualAncestors().OfType<Control>().Select(FlyoutBase.GetAttachedFlyout).OfType<MenuFlyout>().FirstOrDefault()
+            ?? row.GetVisualDescendants().OfType<Control>().Select(FlyoutBase.GetAttachedFlyout).OfType<MenuFlyout>().FirstOrDefault();
+        Assert.NotNull(menu);
+        Assert.True(menu.IsOpen, "the context menu is not open");
+        return menu;
+    }
+
+    private static MenuItem Item(MenuFlyout menu, string header) =>
+        menu.Items.OfType<MenuItem>().Single(item => item.Header as string == header);
+
+    private static void Choose(MenuFlyout menu, string header)
+    {
+        Item(menu, header).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        RenderedShell.Drain();
+    }
+
+    private static IEnumerable<string> Headers(MenuFlyout menu) =>
+        menu.Items.Select(item => item is MenuItem { Header: string header } ? header : "-");
+
+    /// <summary>The unlocked shell on Agents, with an authority serving agents and the AI tools a test's computer has.</summary>
+    private sealed class AgentsInShell : IAsyncDisposable
+    {
+        private readonly TempVault _fixture;
+        private readonly AppAuthority _authority;
+        private readonly ShellViewModel _shell;
+
+        private AgentsInShell(TempVault fixture, AppAuthority authority, ShellViewModel shell, Window window, AppCommands commands)
+        {
+            _fixture = fixture;
+            _authority = authority;
+            _shell = shell;
+            Window = window;
+            Commands = commands;
+        }
+
+        internal Window Window { get; }
+
+        internal ShellViewModel Shell => _shell;
+
+        internal AppCommands Commands { get; }
+
+        internal AgentActivityViewModel Model => Assert.IsType<AgentActivityViewModel>(_shell.Content);
+
+        internal static async Task<AgentsInShell> StartAsync()
+        {
+            var fixture = new TempVault();
+            fixture.Sees();
+            var clock = new ManualClock(AppClock.Start);
+#pragma warning disable CA2000 // The authority owns and disposes its session; the shell and window are disposed with the fixture.
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new AgentsFirstLevelTests.Person());
+
+            using (var master = TempVault.Secret(TempVault.Password))
+            {
+                Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+            }
+
+            var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: true);
+            var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock, post: UiThread.Post)
+            {
+                Tools = () => tools.Connector(),
+            };
+            var window = new Window { Width = 1280, Height = 900 };
+            var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null, Window = () => window });
+#pragma warning restore CA2000
+            window.Content = new ShellView { DataContext = shell, Commands = commands };
+            window.Show();
+            shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+            await Assert.IsType<AgentActivityViewModel>(shell.Content).Looking.WaitAsync(_wait, TestContext.Current.CancellationToken);
+            Assert.IsType<AgentActivityViewModel>(shell.Content).Refresh();
+            WindowInput.Drain();
+            window.UpdateLayout();
+            return new AgentsInShell(fixture, authority, shell, window, commands);
+        }
+
+        /// <summary>The agent's row on the screen.</summary>
+        internal Control Card(AgentRow row) =>
+            Container(Window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "AgentRows"), row);
+
+        public ValueTask DisposeAsync()
+        {
+            Window.Close();
+            _shell.Dispose();
+            _authority.Dispose();
+            _fixture.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}

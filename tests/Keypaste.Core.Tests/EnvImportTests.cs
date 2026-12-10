@@ -68,7 +68,7 @@ public sealed class EnvImportTests : IDisposable
                 new EnvVariable("STRIPE_KEY", "sk-new"),
                 new EnvVariable("STRIPE_WEBHOOK", "whsec-new"),
             ],
-            EnvResolution.Resolve(vault, "dev", TimeProvider.System).Variables);
+            EnvResolution.Resolve(vault, "dev", new ManualClock()).Variables);
         Assert.Equal(home, vault.ReadHistory(_home)!.Count);
         Assert.Equal(stripe + 1, vault.ReadHistory(_stripe)!.Count);
         Assert.Equal(["FRESH", "STRIPE_KEY", "STRIPE_WEBHOOK"], vault.Fields(_stripe)!.Select(field => field.Name));

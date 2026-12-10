@@ -29,7 +29,7 @@ public sealed class LockVerbTests : IDisposable
             _harness,
             stopsListening ? SessionOwner.LockKind.StopsListening : SessionOwner.LockKind.KeepsListening);
 
-        _harness.AssertExit(CliApp.ExitSuccess, Lock());
+        _harness.AssertExit(ExitCode.Success, Lock());
 
         Assert.False(owner.Lifetime.IsLive);
         Assert.Equal($"  ✓ locked {_harness.VaultPath} · agents paused" + Environment.NewLine, _harness.Err);
@@ -47,7 +47,7 @@ public sealed class LockVerbTests : IDisposable
     {
         _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 
-        _harness.AssertExit(CliApp.ExitSuccess, Lock());
+        _harness.AssertExit(ExitCode.Success, Lock());
 
         Assert.Equal($"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -69,7 +69,7 @@ public sealed class LockVerbTests : IDisposable
         var exit = Lock();
         await done.CancelAsync();
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal($"  ✓ locked {_harness.VaultPath} · agents paused" + Environment.NewLine, _harness.Err);
         Assert.Equal(0, await owner);
     }
@@ -79,7 +79,7 @@ public sealed class LockVerbTests : IDisposable
     {
         await using var owner = SessionOwner.Start(_harness);
 
-        _harness.AssertExit(CliApp.ExitInternalError, Lock());
+        _harness.AssertExit(ExitCode.InternalError, Lock());
 
         Assert.Contains("keypaste lock: the keypaste app with this vault open cannot be locked from outside", _harness.Err, StringComparison.Ordinal);
         Assert.True(owner.Lifetime.IsLive);

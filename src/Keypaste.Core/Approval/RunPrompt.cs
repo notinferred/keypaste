@@ -1,10 +1,10 @@
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
 /// <summary>One variable a run would inject, as a person is shown it: names, never a value.</summary>
 /// <param name="Name">The variable name the command sees.</param>
-/// <param name="Entry">Where its value lives, as <see cref="ApprovalPrompt.Shown"/> writes it.</param>
+/// <param name="Entry">Where its value lives, as <see cref="EntryName.Shown"/> writes it.</param>
 /// <param name="Field">Which field of that entry.</param>
 public sealed record RunPromptVariable(string Name, string Entry, string Field)
 {
@@ -77,6 +77,12 @@ public sealed record RunPrompt
     /// <summary>The variables, in the order the command receives them.</summary>
     public required IReadOnlyList<RunPromptVariable> Variables { get; init; }
 
+    /// <summary>Where each variable's value lives, in <see cref="Variables"/> order.</summary>
+    public IEnumerable<string> NamedEntries => Variables.Select(variable => variable.Entry);
+
+    /// <summary>Each variable's name, in <see cref="Variables"/> order.</summary>
+    public IEnumerable<string> VariableNames => Variables.Select(variable => variable.Name);
+
     /// <summary>Builds the prompt for a request <see cref="RunRequestRules"/> accepted.</summary>
     /// <param name="request">The request.</param>
     /// <param name="project">The project, or the mixed name for references.</param>
@@ -105,7 +111,7 @@ public sealed record RunPrompt
             ReasonWasTruncated = named.ReasonWasTruncated,
             ReasonWasAltered = named.ReasonWasAltered,
             Program = request.Program,
-            Command = EnvReleasePrompt.CommandLine(request.Command),
+            Command = EnvRequestRules.CommandLine(request.Command),
             Directory = request.Directory,
             Project = EntryNameSanitizer.Sanitize(project).Text,
             Profile = EntryNameSanitizer.Sanitize(profile).Text,

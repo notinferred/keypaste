@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=keypaste
+Comment=Opens keypaste share links and sign-in links
+Exec=keypaste-app %u
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/keypaste;

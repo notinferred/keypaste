@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -153,7 +154,7 @@ public sealed class TerminalRequestsTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), _unix);
 
-        Assert.False(LaunchPasses.IsWellFormed(pass));
+        Assert.False(EnvRequestRules.IsWellFormedPass(pass));
         Assert.Throws<ArgumentException>(() => new TerminalRequests(Folder, _clock).TryWrite(Request() with { Pass = pass }, out _, out _));
         Assert.False(Directory.Exists(Folder));
     }

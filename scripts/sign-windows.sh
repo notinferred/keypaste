@@ -122,10 +122,10 @@ main() {
   policy="$(jqr ".components.\"$component\".signing.policy // empty" "$DEFINITION")"
   [ -n "$policy" ] || die "$DEFINITION records no signing policy for $component"
 
-  local selected files=()
+  local selected file files=()
   selected="$(select_files "$@")" || exit 1
   [ -n "$selected" ] || die "nothing keypaste compiles is in: $*"
-  mapfile -t files <<< "$selected"
+  while IFS= read -r file; do files+=("$file"); done <<< "$selected"
 
   local args=()
   if [ -n "$rehearsal" ]; then
@@ -277,9 +277,9 @@ selftest() {
   definition authenticode "$dlib_sha" "$(printf 'A%.0s' {1..88})"
   ENTRY=restore_dlib expect restore-refuses-another-package refuse "is not the pinned package" --
   definition authenticode "$dlib_sha"
-  sed -i 's/1.0.128/1.0.115/' "$work/Keypaste.Signing.csproj"
+  sed -i.bak 's/1.0.128/1.0.115/' "$work/Keypaste.Signing.csproj"
   ENTRY=restore_dlib expect restore-refuses-a-project-on-another-version refuse "does not download" --
-  sed -i 's/1.0.115/1.0.128/' "$work/Keypaste.Signing.csproj"
+  sed -i.bak 's/1.0.115/1.0.128/' "$work/Keypaste.Signing.csproj"
   definition authenticode "$(printf '%064d' 0)"
   ENTRY=restore_dlib expect restore-refuses-a-changed-dlib refuse "is not the dlib" --
   expect authenticode-dlib-changed refuse "is not the dlib" -- --component app "$work/payload"

@@ -3,12 +3,21 @@
 #
 # What it refuses:
 #   - a file name other than the declared msi pattern expanded for this version;
-#   - a ProductName, summary Subject or Keywords that drop the full version, a ProductVersion other than the
-#     numeric prefix, or a publisher other than keypaste;
+#   - a ProductName, the Apps list's name, other than keypaste alone, which winget matches its package's name to;
+#     a summary Subject or Keywords that drop the full version; a ProductVersion other than the numeric prefix; or a
+#     publisher other than keypaste;
 #   - a per-machine package, or a signature on a package the definition declares unsigned;
+#   - Settings › Apps help, about and update links other than keypaste.com's help, home and download pages;
+#   - a major upgrade that leaves an installed product of the same ProductVersion, such as a release
+#     candidate of this version, beside this one rather than removing it;
 #   - any Environment row but one appending the install folder to the per-user PATH, removed on
 #     uninstall, from the UserPath component rather than the payload's;
 #   - a Start menu shortcut without the AppUserModelID the app posts its notifications under;
+#   - an uninstall that does not run the installed keypaste uninstall --yes as the user, its failure ignored, before
+#     the files are removed, or that runs it when an upgrade removes the old version;
+#   - an uninstall that does not remove %LOCALAPPDATA%\keypaste once it is empty;
+#   - a first install that does not open keypaste-app.exe, without waiting for it, once the install is committed, or that
+#     opens it on an upgrade, a repair or an install with no window of its own;
 #   - a package whose Registry table lacks .kdbx's ProgId and OpenWithProgids rows, or that sets the
 #     default of .kdbx itself, which would take it from whoever holds it;
 #   - an administrative extraction whose files differ from the staged payload, whose binary reports
@@ -63,7 +72,7 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   \$ErrorActionPreference = 'Stop'
   \$i = New-Object -ComObject WindowsInstaller.Installer
   \$db = \$i.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', \$null, \$i, @('$msi_win', 0))
-  foreach (\$p in 'ProductName', 'ProductVersion', 'Manufacturer', 'ALLUSERS', 'MSIINSTALLPERUSER') {
+  foreach (\$p in 'ProductName', 'ProductVersion', 'Manufacturer', 'ALLUSERS', 'MSIINSTALLPERUSER', 'ARPHELPLINK', 'ARPURLINFOABOUT', 'ARPURLUPDATEINFO') {
     \$v = \$db.GetType().InvokeMember('OpenView', 'InvokeMethod', \$null, \$db, @(\"SELECT Value FROM Property WHERE Property='\$p'\"))
     [void]\$v.GetType().InvokeMember('Execute', 'InvokeMethod', \$null, \$v, \$null)
     \$r = \$v.GetType().InvokeMember('Fetch', 'InvokeMethod', \$null, \$v, \$null)
@@ -87,6 +96,17 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   \$environment | ForEach-Object { 'Environment=' + \$_ }
   Rows 'SELECT \`Root\`, \`Key\`, \`Name\`, \`Value\` FROM \`Registry\`' 4 | ForEach-Object { 'Registry=' + \$_ }
   Rows 'SELECT Shortcut_, PropertyKey, PropVariantValue FROM MsiShortcutProperty' 3 | ForEach-Object { 'ShortcutProperty=' + \$_ }
+  Rows \"SELECT VersionMax, Attributes FROM Upgrade WHERE ActionProperty='WIX_UPGRADE_DETECTED'\" 2 | ForEach-Object { 'Upgrade=' + \$_ }
+  Rows \"SELECT Type, Source, Target FROM CustomAction WHERE Action='RemoveRegistrations'\" 3 | ForEach-Object { 'RegistrationsAction=' + \$_ }
+  Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsCondition=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsSequence=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveFiles'\" 1 | ForEach-Object { 'RemoveFilesSequence=' + \$_ }
+  Rows \"SELECT \`Directory\`, \`Directory_Parent\`, \`DefaultDir\` FROM \`Directory\` WHERE \`Directory\`='KeypasteDataFolder'\" 3 | ForEach-Object { 'DataFolder=' + \$_ }
+  Rows \"SELECT \`DirProperty\`, \`InstallMode\` FROM RemoveFile WHERE FileKey='RemoveKeypasteDataFolder'\" 2 | ForEach-Object { 'DataFolderRemoval=' + \$_ }
+  Rows \"SELECT Type, Source, Target FROM CustomAction WHERE Action='OpenAfterFirstInstall'\" 3 | ForEach-Object { 'OpenAction=' + \$_ }
+  Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenCondition=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenSequence=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallFinalize'\" 1 | ForEach-Object { 'InstallFinalizeSequence=' + \$_ }
 " | tr -d "$CR")"
 
 reading() {
@@ -99,19 +119,47 @@ reading() {
 
 expect() { [ "$2" = "$3" ] || die "$(basename "$msi") reports $1 '$2', expected '$3'"; }
 
-expect ProductName "$(reading ProductName)" "keypaste $version"
+expect ProductName "$(reading ProductName)" "keypaste"
 expect ProductVersion "$(reading ProductVersion)" "$numeric"
 expect Manufacturer "$(reading Manufacturer)" "keypaste"
 expect Subject "$(reading Subject)" "keypaste $version installer"
 expect Keywords "$(reading Keywords)" "keypaste;$version"
 expect ALLUSERS "$(reading ALLUSERS)" "<absent>"
 expect MSIINSTALLPERUSER "$(reading MSIINSTALLPERUSER)" "<absent>"
+expect "Settings › Apps help link" "$(reading ARPHELPLINK)" "https://keypaste.com/help/"
+expect "Settings › Apps about link" "$(reading ARPURLINFOABOUT)" "https://keypaste.com/"
+expect "Settings › Apps update link" "$(reading ARPURLUPDATEINFO)" "https://keypaste.com/download/"
 if [ "$signed" = "false" ]; then
   expect Signature "$(reading Signature)" "NotSigned"
 fi
 expect "Environment rows" "$(reading EnvironmentRows)" "1"
 expect "Environment (name, value, component)" "$(reading Environment)" "=-PATH [~];[INSTALLFOLDER] UserPath"
 expect "shortcut property" "$(reading ShortcutProperty)" "KeypasteShortcut System.AppUserModel.ID com.keypaste.app"
+
+# 512 is msidbUpgradeAttributesVersionMaxInclusive, which makes an installed product of this very version one to remove.
+upgrade="$(reading Upgrade)"
+expect "major upgrade's VersionMax" "${upgrade% *}" "$numeric"
+(( ${upgrade##* } & 512 )) || die "$(basename "$msi") would install beside a product of its own version rather than upgrade it"
+
+# 1122 is an EXE run from a directory (34), deferred (1024), its exit code ignored (64), and impersonating, which has no bit.
+expect "keypaste uninstall's action (type, directory, command)" "$(reading RegistrationsAction)" '1122 INSTALLFOLDER "[INSTALLFOLDER]keypaste.exe" uninstall --yes'
+expect "keypaste uninstall's condition" "$(reading RegistrationsCondition)" 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
+registrations_at="$(reading RegistrationsSequence)"
+files_at="$(reading RemoveFilesSequence)"
+(( registrations_at < files_at )) || die "$(basename "$msi") runs keypaste uninstall after its files are removed"
+
+# A RemoveFile row with no file name removes its folder only while it is empty; InstallMode 2 is on uninstall.
+# A Directory row's name is "short|long" where the two differ.
+case "$(reading DataFolder)" in
+  'KeypasteDataFolder LocalAppDataFolder keypaste' | 'KeypasteDataFolder LocalAppDataFolder '*'|keypaste') ;;
+  *) die "$(basename "$msi") reports %LOCALAPPDATA%\\keypaste's folder (id, parent, name) '$(reading DataFolder)'" ;;
+esac
+expect "%LOCALAPPDATA%\\keypaste's removal (folder, mode)" "$(reading DataFolderRemoval)" 'KeypasteDataFolder 2'
+
+# 226 is an EXE run from a directory (34), its exit code ignored (64) and not waited for (128), immediate, after the commit.
+expect "the first install's open (type, directory, command)" "$(reading OpenAction)" '226 INSTALLFOLDER "[INSTALLFOLDER]keypaste-app.exe"'
+expect "the first install's open condition" "$(reading OpenCondition)" 'NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel = 5'
+(( $(reading OpenSequence) > $(reading InstallFinalizeSequence) )) || die "$(basename "$msi") opens keypaste before the install is committed"
 
 # Root 1 is HKCU; a key's default value has no Name, and OpenWithProgids holds a named empty value.
 registry_row() { grep -qxF -- "Registry=1 $1" <<< "$readings" || die "$(basename "$msi") has no Registry row: $1"; }

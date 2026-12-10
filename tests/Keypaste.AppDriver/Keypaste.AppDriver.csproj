@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/Keypaste.App/Keypaste.App.csproj" />
+    <ProjectReference Include="../../src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
   </ItemGroup>
 
   <ItemGroup>

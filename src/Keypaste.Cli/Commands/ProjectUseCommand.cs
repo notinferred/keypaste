@@ -6,8 +6,7 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
 
@@ -86,7 +85,7 @@ internal static class ProjectUseCommand
 
             if (existing is not null && !Verifies(vault, existing) && !Confirmed(context, vault, found, existing, named, allows.Of(folder), assumeYes, out var declined))
             {
-                return declined ? CliApp.ExitRefused : CliApp.ExitUsageError;
+                return declined ? ExitCode.Refused : ExitCode.UsageError;
             }
 
             var made = existing is null ? FolderSeal.New(vault, named!) : FolderSeal.Reseal(vault, existing, named);
@@ -94,7 +93,7 @@ internal static class ProjectUseCommand
             if (!made.Sealed)
             {
                 context.Stderr.WriteLine($"keypaste project use: {EnvReferenceFile.FileName} could not be sealed: {Shown(made.Problem)}");
-                return named is not null && made.Record is null && existing is null ? CliApp.ExitNotFound : CliApp.ExitUsageError;
+                return named is not null && made.Record is null && existing is null ? ExitCode.NotFound : ExitCode.UsageError;
             }
 
             // The key is saved before any file names it.
@@ -106,7 +105,7 @@ internal static class ProjectUseCommand
             if (!FolderSeal.TryReplace(found, existing, made.Text, out var writeProblem))
             {
                 context.Stderr.WriteLine($"keypaste project use: {Shown(writeProblem)}");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
 
             var copy = SealedEnvFile.TryRead(Encoding.UTF8.GetBytes(made.Text), out var file, out _) == SealedEnvFileRead.Read ? file!.ShownText : string.Empty;
@@ -127,7 +126,7 @@ internal static class ProjectUseCommand
                 context.Stderr.WriteLine($"keypaste project use: the folder was sealed but this computer's allow could not be kept: {Shown(allowProblem)}; the first run here asks");
             }
 
-            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+            return EditJson.Write(context, json, ExitCode.Success, writer =>
             {
                 writer.WriteString("action", "project use");
                 writer.WriteString("project", made.Record.Name);
@@ -240,6 +239,6 @@ internal static class ProjectUseCommand
     private static int Fail(CliContext context, string message)
     {
         context.Stderr.WriteLine($"keypaste project use: {message}");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 }

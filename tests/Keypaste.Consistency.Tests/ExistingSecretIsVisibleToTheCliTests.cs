@@ -1,11 +1,11 @@
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.Tests.Clipboard;
-using Keypaste.App.Tests.ViewModels;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -49,7 +49,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "api", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "api", "--reveal"));
         Assert.Equal(_typed, fixture.Cli.Out.Trim());
     }
 
@@ -68,7 +68,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "api", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "api", "--reveal"));
         Assert.Equal(_pasted, fixture.Cli.Out.Trim());
     }
 
@@ -93,7 +93,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
         Assert.Equal(_typed, fixture.Cli.Out.Trim());
 
         Assert.Equal(1, HistoryOf(fixture, string.Empty, "github"));
@@ -134,7 +134,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
 
         // The positive control: a child was started at all.
         Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
@@ -160,7 +160,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal(_pasted, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
     }
 
@@ -171,7 +171,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         // Written from the terminal before the app opens the file: the value being replaced came
         // from somewhere else, and the app's session would otherwise not know it was there.
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
 
         using var screen = EnvSets(fixture);
 
@@ -186,10 +186,10 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal(_typed, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
 
         Assert.Equal(1, HistoryOf(fixture, "env/billing", ".env"));

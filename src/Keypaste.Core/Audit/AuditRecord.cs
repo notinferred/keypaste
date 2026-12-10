@@ -339,6 +339,9 @@ public sealed record AuditArgs
     /// <summary>The longest <c>entry</c> argument kept.</summary>
     public const int EntryLength = 128;
 
+    /// <summary>The field a browser's line names for a page's list of its logins by name.</summary>
+    internal const string BrowserListField = "list";
+
     /// <summary>A call that takes no arguments, such as <c>list_entry_names</c>.</summary>
     public static AuditArgs None { get; } = new();
 
@@ -525,7 +528,7 @@ public sealed record AuditRecord
     /// <summary>On an agent's request for a value, its bridge's label when that names one agent; null otherwise.</summary>
     public string? RequesterLabel { get; init; }
 
-    /// <summary>Each entry a release named or a run asked about, as <c>ApprovalPrompt.Shown</c> writes it, or null.</summary>
+    /// <summary>Each entry a release named or a run asked about, as <c>EntryName.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
 
     /// <summary>The command a run started or asked to, one line, at most <see cref="CommandLength"/> characters, or null.</summary>

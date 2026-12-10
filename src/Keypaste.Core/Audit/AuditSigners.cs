@@ -1,3 +1,5 @@
+using Keypaste.Core.Home;
+
 namespace Keypaste.Core.Audit;
 
 /// <summary>
@@ -15,7 +17,7 @@ internal static class AuditSigners
 
     /// <summary>Signs the lines naming <paramref name="vault"/> written to the log at <paramref name="log"/> with the key <paramref name="key"/> returns, until disposed.</summary>
     /// <param name="log">The log's path.</param>
-    /// <param name="vault">The vault, as <see cref="Ownership.VaultIdentity.Key"/>.</param>
+    /// <param name="vault">The vault, as <see cref="VaultIdentity.Key"/>.</param>
     /// <param name="key">Returns the vault's audit key, or throws when it no longer can, which refuses the line.</param>
     internal static IDisposable Register(string log, string vault, Func<AuditCheckpointKey> key)
     {
@@ -65,7 +67,7 @@ public static class VaultAuditSigning
     /// <param name="log">The log's path.</param>
     /// <param name="vault">The open vault.</param>
     /// <param name="identity">The vault as this home names it.</param>
-    public static IDisposable WhileOpen(string log, Vault vault, Ownership.VaultIdentity identity)
+    public static IDisposable WhileOpen(string log, Vault vault, VaultIdentity identity)
     {
         if (AuditCheckpoint.SavedKeyOf(vault) is not { } saved)
         {

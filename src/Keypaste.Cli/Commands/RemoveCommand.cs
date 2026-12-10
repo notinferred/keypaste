@@ -2,6 +2,7 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -39,13 +40,13 @@ internal static class RemoveCommand
         if (field is not null && attachment is not null)
         {
             context.Stderr.WriteLine("keypaste rm: remove a field or an attachment, one at a time");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (field is not null && !FieldNameRules.IsWritable(field, out var nameError))
         {
             context.Stderr.WriteLine($"keypaste rm: {nameError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var assumeYes = line.GetValue(CliOptions.Yes);
@@ -56,13 +57,13 @@ internal static class RemoveCommand
         if (field is null && attachment is null && !assumeYes && !context.Prompt.IsInteractive)
         {
             context.Stderr.WriteLine("keypaste rm: --yes is required when stdin is not a terminal");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste rm: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (field is not null)
@@ -97,7 +98,7 @@ internal static class RemoveCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled.");
-                    return CliApp.ExitRefused;
+                    return ExitCode.Refused;
                 }
             }
 

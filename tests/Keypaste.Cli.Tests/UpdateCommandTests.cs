@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 using Xunit;
@@ -25,7 +26,7 @@ public sealed class UpdateCommandTests
             LatestRelease = Feed("99.0.0"),
         };
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update"));
 
         Assert.Equal(
             [
@@ -46,9 +47,43 @@ public sealed class UpdateCommandTests
     {
         using var harness = new CliHarness { Route = new InstallRoute(by, null, null), LatestRelease = Feed("99.0.0") };
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update"));
 
         Assert.Equal($"› {step}", Lines(harness.Out)[^1]);
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void A_mac_app_this_account_may_not_replace_is_told_that_updating_needs_an_administrator()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
+        Assert.SkipWhen(string.Equals(Environment.UserName, "root", StringComparison.Ordinal), "the test runs as root, which may write anywhere");
+        var applications = Directory.CreateTempSubdirectory("keypaste-update-command-").FullName;
+        var bundle = Directory.CreateDirectory(Path.Combine(applications, "keypaste.app")).FullName;
+        using var harness = new CliHarness
+        {
+            Route = new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, bundle), null),
+            LatestRelease = Feed("99.0.0"),
+        };
+
+        try
+        {
+            harness.AssertExit(ExitCode.Success, harness.Run("update"));
+            Assert.Equal("› update the keypaste app in Settings › General; it updates this command too", Lines(harness.Out)[^1]);
+
+            File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            harness.ResetOutput();
+            harness.AssertExit(ExitCode.Success, harness.Run("update"));
+
+            Assert.Equal(
+                "› this account can't change the keypaste app where it's installed, so updating needs an administrator: ask one to update keypaste, or download it from https://keypaste.com/download/ and drag it to Applications with an administrator's name and password",
+                Lines(harness.Out)[^1]);
+        }
+        finally
+        {
+            File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(applications, recursive: true);
+        }
     }
 
     [Fact]
@@ -60,7 +95,7 @@ public sealed class UpdateCommandTests
             LatestRelease = Feed(CoreInfo.Version),
         };
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update"));
 
         Assert.Equal(["  installed by Scoop", "› this copy is up to date"], Lines(harness.Out)[^2..]);
     }
@@ -70,7 +105,7 @@ public sealed class UpdateCommandTests
     {
         using var harness = new CliHarness { Route = new InstallRoute(InstalledBy.Apt, null, "sudo apt update && sudo apt install --only-upgrade keypaste") };
 
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("update"));
+        harness.AssertExit(ExitCode.InternalError, harness.Run("update"));
 
         Assert.Contains("  latest    unknown", Lines(harness.Out));
         Assert.Equal("› run `sudo apt update && sudo apt install --only-upgrade keypaste` to update", Lines(harness.Out)[^1]);
@@ -87,13 +122,13 @@ public sealed class UpdateCommandTests
             LatestRelease = Feed("1.0.0"),
         };
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update"));
 
         Assert.Equal("keypaste version unknown", Lines(harness.Out)[0]);
         Assert.Equal("› run `brew upgrade keypaste` to update", Lines(harness.Out)[^1]);
 
         harness.ResetOutput();
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update", "--json"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update", "--json"));
         Assert.Contains("\"installed\":null", harness.Out, StringComparison.Ordinal);
         Assert.Contains("\"update_available\":false", harness.Out, StringComparison.Ordinal);
     }
@@ -103,14 +138,14 @@ public sealed class UpdateCommandTests
     {
         using var harness = new CliHarness
         {
-            Route = new InstallRoute(InstalledBy.Winget, null, "winget upgrade --id notinferred.keypaste"),
+            Route = new InstallRoute(InstalledBy.Scoop, null, "scoop update keypaste"),
             LatestRelease = Feed("99.0.0"),
         };
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("update", "--json"));
+        harness.AssertExit(ExitCode.Success, harness.Run("update", "--json"));
 
         Assert.Equal(
-            $$"""{"installed":"{{CoreInfo.Version}}","latest":"99.0.0","update_available":true,"installed_by":"winget","update_command":"winget upgrade --id notinferred.keypaste"}""",
+            $$"""{"installed":"{{CoreInfo.Version}}","latest":"99.0.0","update_available":true,"installed_by":"scoop","update_command":"scoop update keypaste"}""",
             harness.Out.Trim());
     }
 

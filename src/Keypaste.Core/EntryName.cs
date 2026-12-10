@@ -83,4 +83,38 @@ public sealed record EntryName(string GroupPath, string Title)
 
         return slash < 0 ? new EntryName(string.Empty, path) : new EntryName(path[..slash], path[(slash + 1)..]);
     }
+
+    /// <summary>An entry as every prompt and audit line shows it.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <returns>Group separators kept, everything else scrubbed.</returns>
+    public static string Shown(EntryName entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return Display(entry).Text;
+    }
+
+    /// <summary>The entry rendered for a human: group separators kept, everything else scrubbed.</summary>
+    /// <remarks>
+    /// The title goes through <see cref="EntryNameSanitizer.Sanitize"/> rather than
+    /// <see cref="EntryNameSanitizer.SanitizePath"/>, so a slash inside a title becomes a space.
+    /// That is deliberate: it stops an entry titled <c>../../prod/ROOT_TOKEN</c> from rendering as
+    /// though it lived somewhere it does not, which is the one thing a human reading this line is
+    /// being asked to judge.
+    /// </remarks>
+    internal static SanitizedName Display(EntryName entry)
+    {
+        var title = EntryNameSanitizer.Sanitize(entry.Title);
+
+        if (entry.GroupPath.Length == 0)
+        {
+            return title;
+        }
+
+        var group = EntryNameSanitizer.SanitizePath(entry.GroupPath);
+
+        return new SanitizedName(
+            group.Text + "/" + title.Text,
+            group.WasAltered || title.WasAltered);
+    }
 }

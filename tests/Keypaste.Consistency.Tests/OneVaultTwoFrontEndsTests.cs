@@ -1,5 +1,5 @@
-using Keypaste.App.Session;
 using Keypaste.Cli;
+using Keypaste.Desktop.Session;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -31,7 +31,7 @@ public sealed class OneVaultTwoFrontEndsTests
 
         // The app has the vault open right now. On Windows a reader that took an exclusive handle
         // would make this fail, and every later test in this project would fail with it.
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("ls"));
+        Assert.Equal(ExitCode.Success, fixture.Run("ls"));
         Assert.Contains("production", fixture.Cli.Out, StringComparison.Ordinal);
     }
 }

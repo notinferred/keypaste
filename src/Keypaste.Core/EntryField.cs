@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core;
 
 /// <summary>One custom field of an entry, named and never valued.</summary>

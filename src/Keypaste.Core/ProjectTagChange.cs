@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>
@@ -18,6 +16,19 @@ namespace Keypaste.Core;
 /// </param>
 public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tags, bool Adding, ProjectTag Read, bool Moves, IReadOnlyList<string> Fields)
 {
+    private ProjectTag Read { get; } = Read;
+
+    private IReadOnlyList<string> Fields { get; } = Fields;
+
+    /// <summary>The stage the tags name, sanitized for display; null for a malformed tag.</summary>
+    public string? ShownStage => Read.Environment is { } stage ? EntryNameSanitizer.Sanitize(stage).Text : null;
+
+    /// <summary>Whether the first tag makes every agent request for the entry ask live, as <see cref="ProjectTag.Protects"/> says.</summary>
+    public bool Protects => Read.Protects;
+
+    /// <summary>The fields that join or leave, sanitized and joined by commas; null when none does.</summary>
+    public string? FieldNames => Fields.Count == 0 ? null : string.Join(", ", Fields.Select(name => EntryNameSanitizer.Sanitize(name).Text));
+
     /// <summary>
     /// For each of <see cref="Fields"/> whose value holds a KeePass placeholder, what it fills in from the entry
     /// when it leaves or the first placeholder that refuses it, by keyword and never by value; judged only
@@ -161,7 +172,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
     private List<string> Sentences()
     {
-        var entry = ApprovalPrompt.Shown(Entry);
+        var entry = EntryName.Shown(Entry);
         var tags = string.Join(", ", Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text));
 
         if (Read.Kind == ProjectTagKind.Malformed)
@@ -192,16 +203,14 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
             ];
         }
 
-        var names = string.Join(", ", Fields.Select(field => EntryNameSanitizer.Sanitize(field).Text));
-
         return
         [
             Adding
                 ? $"{tags} puts {entry} in {environment}{protectedNote}."
                 : $"Removing {tags} takes {entry} out of {environment}{protectedNote}.",
-            Fields.Count == 0
-                ? $"None of its fields is a variable, so no key {(Adding ? "joins" : "leaves")} {environment}."
-                : $"{(Adding ? "Joining" : "Leaving")} {environment}: {names}.",
+            FieldNames is { } names
+                ? $"{(Adding ? "Joining" : "Leaving")} {environment}: {names}."
+                : $"None of its fields is a variable, so no key {(Adding ? "joins" : "leaves")} {environment}.",
             .. Placeholders.Select(held => Planting(held.Key, held.Value, entry)),
         ];
     }

@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -67,7 +69,7 @@ public sealed record FolderAllowPrompt
 
         var shown = Under(folder, home) ?? (home is { Length: > 0 } ? Under(PathIdentity.Canonical(folder), PathIdentity.Canonical(home)) : null) ?? folder;
 
-        return DisplayTextSanitizer.Sanitize(shown.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0'), EnvReleasePrompt.MaximumDirectoryLength).Text;
+        return DisplayTextSanitizer.Sanitize(shown.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0'), EnvRequestRules.MaximumDirectoryLength).Text;
     }
 
     /// <summary>The folder written from <c>~</c> when it is the home folder or under it, else null.</summary>

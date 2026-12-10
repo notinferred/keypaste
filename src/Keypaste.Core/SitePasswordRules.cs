@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
-using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 
 namespace Keypaste.Core;
 

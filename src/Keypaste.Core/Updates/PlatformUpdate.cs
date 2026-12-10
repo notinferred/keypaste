@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Keypaste.Core.Install;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Updates;
@@ -13,6 +14,11 @@ internal interface IPlatformUpdate
     /// <param name="staging">An empty folder of the updater's own, under keypaste's home, to work in.</param>
     /// <returns>Ready, with what finishes it once the app quits, or refused.</returns>
     UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging);
+
+    /// <summary>Why <paramref name="target"/> can't be updated whatever the package, found before anything downloads.</summary>
+    /// <param name="target">The installed copy an update would replace.</param>
+    /// <returns>The refusal, or null when nothing stands in the way yet.</returns>
+    UpdateRefusal? RefusalBeforeDownload(UpdateTarget target) => null;
 
     /// <summary>Removes what <see cref="Prepare"/> left beside the installed app, as when its release is dropped.</summary>
     /// <param name="target">The installed copy the update would have replaced.</param>

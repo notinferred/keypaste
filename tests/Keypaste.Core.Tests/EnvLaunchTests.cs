@@ -1,5 +1,6 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -21,7 +22,7 @@ public sealed class EnvLaunchTests : IDisposable
     private static readonly Dictionary<string, string> _noParent = new();
 
     /// <summary>The longest command a mapping holds, full of quotes and spaces.</summary>
-    private static readonly string _longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvReleasePrompt.MaximumCommandLength];
+    private static readonly string _longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvRequestRules.MaximumCommandLength];
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-env-launch-").FullName;
 
@@ -213,7 +214,7 @@ public sealed class EnvLaunchTests : IDisposable
 
         Assert.Equal(_longest, plan.Command);
         Assert.Equal(["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", _longest], plan.Arguments);
-        Assert.True(EnvReleasePrompt.CommandLine(plan.Arguments).Length > EnvReleasePrompt.MaximumCommandLength);
+        Assert.True(EnvRequestRules.CommandLine(plan.Arguments).Length > EnvRequestRules.MaximumCommandLength);
         Assert.Null(TerminalLaunch.ClaimProblem(Claim(plan.Arguments)));
     }
 
@@ -249,7 +250,7 @@ public sealed class EnvLaunchTests : IDisposable
         Assert.NotNull(TerminalLaunch.ClaimProblem(Claim(open) with { Project = "web/app" }));
         Assert.NotNull(TerminalLaunch.ClaimProblem(Claim(open) with { Profile = "Staging" }));
         Assert.NotNull(TerminalLaunch.ClaimProblem(Claim(open) with { Directory = string.Empty }));
-        Assert.NotNull(TerminalLaunch.ClaimProblem(Claim(open) with { Directory = "/" + new string('d', EnvReleasePrompt.MaximumDirectoryLength) }));
+        Assert.NotNull(TerminalLaunch.ClaimProblem(Claim(open) with { Directory = "/" + new string('d', EnvRequestRules.MaximumDirectoryLength) }));
     }
 
     [Fact]

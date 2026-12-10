@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -105,7 +106,7 @@ public sealed class ApproverEnvProtocolTests
     [Fact]
     public void A_set_too_large_for_one_frame_is_refused_whole_rather_than_trimmed()
     {
-        var huge = new string('x', ApproverProtocol.MaximumEnvReplyFrameBytes);
+        var huge = new string('x', ApproverWire.MaximumEnvReplyFrameBytes);
         var reply = new EnvReply(EnvResolved.Released("billing", [new EnvVariable("A", _value), new EnvVariable("B", huge)]), string.Empty);
 
         var frame = ApproverProtocol.Encode(reply);
@@ -289,8 +290,8 @@ public sealed class ApproverEnvProtocolTests
     [Fact]
     public void An_env_profile_frame_past_its_bounds_is_rejected()
     {
-        var sent = new EnvRequest("p", ["npm"], "/d") { Keys = [.. Enumerable.Repeat("A", ApproverProtocol.MaximumEnvListLength + 1)] };
-        var longLine = new EnvRequest("p", ["npm"], "/d") { FileLines = [new string('x', ApproverProtocol.MaximumFileLineLength + 1)] };
+        var sent = new EnvRequest("p", ["npm"], "/d") { Keys = [.. Enumerable.Repeat("A", ApproverWire.MaximumEnvListLength + 1)] };
+        var longLine = new EnvRequest("p", ["npm"], "/d") { FileLines = [new string('x', ApproverWire.MaximumFileLineLength + 1)] };
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(sent), out EnvRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(longLine), out EnvRequest? _));
@@ -344,7 +345,7 @@ public sealed class ApproverEnvProtocolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(_released), out EnvReply? old));
         Assert.Equal("dev", old.Set.Profile);
 
-        var huge = new EnvReply(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", new string('x', ApproverProtocol.MaximumEnvReplyFrameBytes))], "prod"), string.Empty);
+        var huge = new EnvReply(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", new string('x', ApproverWire.MaximumEnvReplyFrameBytes))], "prod"), string.Empty);
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(huge), out EnvReply? tooLarge));
         Assert.Equal(EnvOutcome.TooLarge, tooLarge.Set.Outcome);
         Assert.Equal("prod", tooLarge.Set.Profile);

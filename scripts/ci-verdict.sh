@@ -12,18 +12,24 @@
 #   infra       no verdict on the code: it ran no step, as when no runner started; it stopped in no failed step, as when
 #               its runner was lost; or the step that failed sets up, installs, downloads, caches or uploads, and the
 #               change touched nothing such a step reads. The command that reruns the failed jobs.
-#   regression  any other failure, a failed setup step included when the change touched what setup steps read: the
-#               command that reproduces it, the failed step's own from the workflow, as `bash scripts/verify.sh ...`
-#               where the step runs verify.sh.
+#   unconfirmed any other failure on a run's first attempt: one rerun tells a flake from a regression, so both commands.
+#   regression  such a failure again on a rerun, and not on the commit before the change, or a failed setup step when
+#               the change touched what setup steps read: the command that reproduces it, the failed step's own from
+#               the workflow, as `bash scripts/verify.sh ...` where the step runs verify.sh.
+#   inherited   such a failure again on a rerun that the same job also has on the commit before the change: not this
+#               change's fault, so the earlier change is reverted or the check fixed, apart from this one.
+# A job that failed on an earlier attempt and passed on the rerun gets a ::warning:: titled flake: a test that fails and
+# then passes on the same commit is quarantined or fixed, never left retried (CONTRIBUTING's Testing).
 # Each label is an ::error:: annotation and a line of the job summary. A failed advisory job, one that never fails ci ok,
 # gets its label as a ::warning:: titled advisory instead, with the reason it is advisory, unless it was cancelled, which
-# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on main,
-# up to the 10 that make it blocking.
+# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on
+# release branches and main's schedule, up to the 10 that make it blocking.
 #
 # Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with actions: read and checks: read, for gh api;
 # KEYPASTE_SETUP_CHANGED=true when the change touched what a setup step reads (plan's setup output);
 # KEYPASTE_ADVISORY_JOBS, the space-separated job IDs whose jobs are advisory, each job named after its ID;
-# KEYPASTE_VERDICT=success when ci ok passed, so a run with no failed job is not reported as a puzzle.
+# KEYPASTE_VERDICT=success when ci ok passed, so a run with no failed job is not reported as a puzzle;
+# KEYPASTE_RUN_ATTEMPT, the run's attempt, 1 when unset; KEYPASTE_BASE_SHA, the commit before the change.
 set -euo pipefail
 
 die() { echo "ci-verdict: $*" >&2; exit 1; }
@@ -65,27 +71,27 @@ job_result() {
     | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end'
 }
 
-# How many of main's latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
-# it runs on main, then each finished run before it, newest first. main's runs are its merge queue's, whose branches are
-# gh-readonly-queue/main/*, and its push and schedule runs; a push the queue's run tested runs no install-acts.
+# How many of the latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
+# it is one of them, then each finished run before it, newest first. They are a release branch's push runs, where each
+# release's changes land, and main's schedule runs.
 readonly STREAK_GOAL=10
 install_acts_streak() {
-  local run="$1" jobs="$2" n=0 result id ids queue_runs main_runs
+  local run="$1" jobs="$2" n=0 result id ids release_runs main_runs
   local runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=completed&per_page=50"
   case "${GITHUB_REF:-}" in
-    refs/heads/main | refs/heads/gh-readonly-queue/main/*)
+    refs/heads/main | refs/heads/release/*)
       result="$(job_result install-acts < "$jobs")"
       case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
       ;;
   esac
-  queue_runs="$(gh api "$runs&event=merge_group" \
-    --jq '.workflow_runs[] | select((.head_branch | startswith("gh-readonly-queue/main/")) and .conclusion != "cancelled")
+  release_runs="$(gh api "$runs&event=push" \
+    --jq '.workflow_runs[] | select((.head_branch | startswith("release/")) and .conclusion != "cancelled")
       | "\(.created_at) \(.id)"')" \
-    || die "could not list main's merge queue's ci runs"
+    || die "could not list the release branches' ci runs"
   main_runs="$(gh api "$runs&branch=main" \
-    --jq '.workflow_runs[] | select(.event == "push" or .event == "schedule") | "\(.created_at) \(.id)"')" \
+    --jq '.workflow_runs[] | select(.event == "schedule") | "\(.created_at) \(.id)"')" \
     || die "could not list main's ci runs"
-  ids="$(printf '%s\n%s\n' "$queue_runs" "$main_runs" | tr -d '\r' | sort -r | awk 'NF == 2 { print $2 }')"
+  ids="$(printf '%s\n%s\n' "$release_runs" "$main_runs" | tr -d '\r' | sort -r | awk 'NF == 2 { print $2 }')"
   for id in $ids; do
     [ "$n" -lt "$STREAK_GOAL" ] || break
     [ "$id" != "$run" ] || continue
@@ -142,6 +148,33 @@ reproduce() {
   echo "Reproduce: $command"
 }
 
+# Warns of each job that failed with a failed step in the earlier attempt's jobs at $1 and passed in the latest at $2.
+flakes() {
+  local name
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    echo "::warning title=flake::$name failed on attempt $3 and passed on the rerun of the same commit: quarantine it or fix it, as CONTRIBUTING's Testing says"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      printf -- '- **flake** %s: failed on attempt %s, passed on the rerun\n' "$name" "$3" >> "$GITHUB_STEP_SUMMARY"
+    fi
+  done < <(jq -r --slurpfile now "$2" '.jobs[]
+    | select(.conclusion == "failure" and ([.steps[] | select(.conclusion == "failure")] | length > 0)) | .name as $name
+    | select([$now[0].jobs[] | select(.name == $name and .conclusion == "success")] | length > 0) | $name' "$1" | tr -d '\r')
+}
+
+# passed, failed or none: job $1's result in the latest finished ci run of the commit before the change.
+base_result() {
+  local base="${KEYPASTE_BASE_SHA:-}" id
+  case "$base" in '' | *[!0-9a-f]* | 0000000000000000000000000000000000000000) echo none; return ;; esac
+  id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$base&status=completed&per_page=1" \
+    --jq '.workflow_runs[0].id // empty')" || { echo none; return; }
+  [ -n "$id" ] || { echo none; return; }
+  gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '.jobs[]' 2>/dev/null \
+    | jq -s '{jobs: .}' | jq -r --arg name "$1" '
+      [.jobs[] | select(.name == $name and .conclusion != "skipped" and .conclusion != null)]
+      | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end' || echo none
+}
+
 # Prints one label per failed job in the jobs JSON at $1, for run $2 of workflow $3. A job's timed_out field, which the
 # caller adds from its check run's annotations, marks a job its time limit ended.
 label() {
@@ -167,8 +200,14 @@ label() {
       next="$(reproduce "$failed" "$workflow")"
     elif setup_step "$failed"; then
       verdict=infra why="failed at '$failed', which sets up, installs, downloads or uploads" next="$rerun"
+    elif [ "${KEYPASTE_RUN_ATTEMPT:-1}" -le 1 ]; then
+      verdict=unconfirmed why="failed at '$failed'; one rerun tells a flake from a regression"
+      next="$rerun. $(reproduce "$failed" "$workflow")"
+    elif [ "$(base_result "$job")" = failed ]; then
+      verdict=inherited why="failed at '$failed' again on rerun, and also on ${KEYPASTE_BASE_SHA:0:8}, the commit before this change"
+      next="$(reproduce "$failed" "$workflow"); revert the change that broke it, or fix the check, apart from this one"
     else
-      verdict=regression why="failed at '$failed'" next="$(reproduce "$failed" "$workflow")"
+      verdict=regression why="failed at '$failed' again on rerun" next="$(reproduce "$failed" "$workflow")"
     fi
     level=error
     if advisory_job "$job" && [ "$conclusion" != cancelled ]; then
@@ -193,7 +232,9 @@ selftest() {
   work="$(mktemp -d)"
   # shellcheck disable=SC2064
   trap "rm -rf '$work'" EXIT
-  unset GITHUB_STEP_SUMMARY KEYPASTE_SETUP_CHANGED KEYPASTE_ADVISORY_JOBS KEYPASTE_VERDICT
+  unset GITHUB_STEP_SUMMARY KEYPASTE_SETUP_CHANGED KEYPASTE_ADVISORY_JOBS KEYPASTE_VERDICT KEYPASTE_BASE_SHA
+  # A rerun's labels, with no commit before the change to compare with, unless a case says otherwise.
+  export KEYPASTE_RUN_ATTEMPT=2
   cat > "$work/ci.yml" <<'YAML'
 jobs:
   test:
@@ -253,7 +294,7 @@ JSON
   }
   expect "::error title=infra::desktop (macos-15) ran no step: no runner started it, or the run was stopped first. Rerun: gh run rerun 42 --failed" \
     'a job with no steps is infra'
-  expect "::error title=regression::test (ubuntu-24.04) failed at 'Build and test the backend solution'. Reproduce: bash scripts/verify.sh backend" \
+  expect "::error title=regression::test (ubuntu-24.04) failed at 'Build and test the backend solution' again on rerun. Reproduce: bash scripts/verify.sh backend" \
     "a failed verify.sh step reproduces with its profile"
   expect "::error title=infra::test (windows-2025) failed at 'Install keepassxc-cli', which sets up, installs, downloads or uploads. Rerun: gh run rerun 42 --failed" \
     'a failed install is infra'
@@ -263,16 +304,16 @@ JSON
     'a job its time limit ended prints the rerun and the reproduce command'
   expect "::error title=cancelled::desktop (ubuntu-24.04) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
     'a cancelled job is labelled cancelled'
-  expect "::error title=regression::package (linux-x64) failed at 'Publish the payload and check it'. Reproduce: bash scripts/package-desktop.sh linux-x64 payload" \
+  expect "::error title=regression::package (linux-x64) failed at 'Publish the payload and check it' again on rerun. Reproduce: bash scripts/package-desktop.sh linux-x64 payload" \
     "a step that runs no verify.sh reproduces with its own command"
-  expect "::error title=regression::extension failed at 'Check the extension'. Reproduce: bash scripts/verify.sh extension --test-only" \
+  expect "::error title=regression::extension failed at 'Check the extension' again on rerun. Reproduce: bash scripts/verify.sh extension --test-only" \
     "a block step reproduces with its verify.sh line"
-  expect "::error title=regression::format failed at 'Run bash scripts/verify.sh format'. Reproduce: bash scripts/verify.sh format" \
+  expect "::error title=regression::format failed at 'Run bash scripts/verify.sh format' again on rerun. Reproduce: bash scripts/verify.sh format" \
     'an unnamed step reproduces with the command its name carries'
   expect "::error title=infra::checks failed at 'Run actions/checkout@0000000000000000000000000000000000000000', which sets up, installs, downloads or uploads. Rerun: gh run rerun 42 --failed" \
     'a failed checkout is infra'
   cases=$((cases + 1))
-  expect "::error title=regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution'. Reproduce: bash scripts/verify.sh backend" \
+  expect "::error title=regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution' again on rerun. Reproduce: bash scripts/verify.sh backend" \
     'install-acts is labelled like any job when no job is advisory'
   cases=$((cases + 1))
   if [ "$(grep -c '^::error' "$work/out")" = 11 ]; then
@@ -281,9 +322,9 @@ JSON
     failures=$((failures + 1)); echo "FAIL: expected 11 labels, got:"; sed 's/^/  /' "$work/out"
   fi
   KEYPASTE_ADVISORY_JOBS='branded-browsers install-acts' label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
-  expect "::warning title=advisory, regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution'. install-acts: advisory until it has 10 green runs in a row; plan's install_acts_blocks in ci.yml makes it block. Reproduce: bash scripts/verify.sh backend" \
+  expect "::warning title=advisory, regression::install-acts / install-desktop (linux-x64) failed at 'Build and test the backend solution' again on rerun. install-acts: advisory until it has 10 green runs in a row; plan's install_acts_blocks in ci.yml makes it block. Reproduce: bash scripts/verify.sh backend" \
     'an advisory job is a warning that says why it is advisory'
-  expect "::error title=regression::test (ubuntu-24.04) failed at 'Build and test the backend solution'. Reproduce: bash scripts/verify.sh backend" \
+  expect "::error title=regression::test (ubuntu-24.04) failed at 'Build and test the backend solution' again on rerun. Reproduce: bash scripts/verify.sh backend" \
     'a job that is not advisory stays an error beside one that is'
   printf '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "status": "completed", "conclusion": "cancelled", "steps": [
     {"name": "Set up job", "status": "completed", "conclusion": "success"},
@@ -306,13 +347,13 @@ JSON
     'so is a failed checkout'
   expect "::error title=cancelled::desktop (ubuntu-24.04) was cancelled: a newer push or a person stopped it, not the change's fault, and nothing finished checking it. Rerun: gh run rerun 42 --failed, or push again" \
     'a cancelled job stays cancelled whatever the change touched'
-  # main's runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
-  # The merge queue's and main's own runs come from two lists, merged by when each run was created.
+  # The counted runs, newest first, as a fake gh answers them: 9 passed install-acts, 8 ran without it, 7 passed, 6 failed.
+  # The release branches' and main's runs come from two lists, merged by when each run was created.
   mkdir "$work/bin"
   cat > "$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$2" in
-  *workflows/ci.yml/runs*event=merge_group*) printf '%s\n' '2026-12-05T00:00:00Z 9' '2026-12-03T00:00:00Z 7' '2026-12-01T00:00:00Z 5' ;;
+  *workflows/ci.yml/runs*event=push*) printf '%s\n' '2026-12-05T00:00:00Z 9' '2026-12-03T00:00:00Z 7' '2026-12-01T00:00:00Z 5' ;;
   *workflows/ci.yml/runs*branch=main*) printf '2026-12-04T00:00:00Z 8\n2026-12-02T00:00:00Z 6\n' ;;
   */runs/9/jobs* | */runs/7/jobs* | */runs/5/jobs*) echo '{"jobs": [{"name": "install-acts / install-desktop (linux-x64)", "conclusion": "success"}]}' ;;
   */runs/8/jobs*) echo '{"jobs": [{"name": "install-acts", "conclusion": "skipped"}]}' ;;
@@ -328,8 +369,33 @@ GH
     if [ "$got" = "$2" ]; then echo "ok: $3"; else failures=$((failures + 1)); echo "FAIL: $3: got $got, not $2"; fi
   }
   streak_case refs/heads/main 3 "main's streak counts this run, skips runs without install-acts and stops at a failure"
-  streak_case refs/heads/gh-readonly-queue/main/pr-1-abc 3 "a run in main's merge queue counts itself as on main"
-  streak_case refs/heads/task 2 "a branch's run reads main's streak without counting itself"
+  streak_case refs/heads/release/1.0.2 3 "a release branch's run counts itself"
+  streak_case refs/heads/task 2 "a task branch's run reads the streak without counting itself"
+  # A first attempt cannot tell a flake from a regression; a rerun that fails as the commit before it did is inherited.
+  KEYPASTE_RUN_ATTEMPT=1 label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
+  expect "::error title=unconfirmed::test (ubuntu-24.04) failed at 'Build and test the backend solution'; one rerun tells a flake from a regression. Rerun: gh run rerun 42 --failed. Reproduce: bash scripts/verify.sh backend" \
+    "a first attempt's failure is unconfirmed, with both commands"
+  mkdir "$work/base"
+  cat > "$work/base/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  *head_sha=abcdef12*) echo 77 ;;
+  */runs/77/jobs*) echo '{"name": "test (ubuntu-24.04)", "conclusion": "failure"}' ;;
+  */attempts/1/jobs*) echo '{"name": "test (ubuntu-24.04)", "conclusion": "failure", "steps": [{"name": "Build", "conclusion": "failure"}]}'
+    echo '{"name": "macos", "conclusion": "failure", "steps": []}' ;;
+esac
+GH
+  chmod +x "$work/base/gh"
+  PATH="$work/base:$PATH" GITHUB_REPOSITORY=o/r KEYPASTE_BASE_SHA=abcdef1234 label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
+  expect "::error title=inherited::test (ubuntu-24.04) failed at 'Build and test the backend solution' again on rerun, and also on abcdef12, the commit before this change. Reproduce: bash scripts/verify.sh backend; revert the change that broke it, or fix the check, apart from this one" \
+    'a rerun failing as the commit before it did is inherited'
+  echo '{"jobs": [{"name": "test (ubuntu-24.04)", "conclusion": "success"}, {"name": "macos", "conclusion": "success"}]}' > "$work/now.json"
+  PATH="$work/base:$PATH" GITHUB_REPOSITORY=o/r gh api "runs/42/attempts/1/jobs" | jq -s '{jobs: .}' > "$work/earlier.json"
+  flakes "$work/earlier.json" "$work/now.json" 1 > "$work/out"
+  expect "::warning title=flake::test (ubuntu-24.04) failed on attempt 1 and passed on the rerun of the same commit: quarantine it or fix it, as CONTRIBUTING's Testing says" \
+    'a job that failed in a step and passed on the rerun is a flake'
+  cases=$((cases + 1))
+  if grep -q 'macos' "$work/out"; then failures=$((failures + 1)); echo 'FAIL: a job that ran no step is no flake'; else echo 'ok: a job that ran no step is no flake'; fi
   echo "ci-verdict selftest: $((cases - failures)) of $cases cases passed"
   [ "$failures" = 0 ]
 }
@@ -361,10 +427,18 @@ done < <(jq -r '.jobs[] | select(.name != "ci ok" and .status == "completed" and
 jq --arg ids "$timed_out" '.jobs |= map(.timed_out = (.id as $id | $ids | contains(" \($id) ")))' "$jobs" > "$jobs.labelled"
 mv "$jobs.labelled" "$jobs"
 label "$jobs" "$run" "$workflow"
+if [ "${KEYPASTE_RUN_ATTEMPT:-1}" -gt 1 ]; then
+  for attempt in $(seq 1 $((KEYPASTE_RUN_ATTEMPT - 1))); do
+    gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' \
+      | jq -s '{jobs: .}' > "$jobs.earlier" || die "could not read attempt $attempt of run $run"
+    flakes "$jobs.earlier" "$jobs" "$attempt"
+  done
+  rm -f "$jobs.earlier"
+fi
 if advisory_job install-acts && [ "$(job_result install-acts < "$jobs")" != none ]; then
   streak="$(install_acts_streak "$run" "$jobs")"
-  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row on main"
+  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    echo "- install-acts: $streak of $STREAK_GOAL green in a row on main" >> "$GITHUB_STEP_SUMMARY"
+    echo "- install-acts: $streak of $STREAK_GOAL green in a row" >> "$GITHUB_STEP_SUMMARY"
   fi
 fi

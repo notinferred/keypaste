@@ -1,6 +1,7 @@
 using System.CommandLine;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
@@ -63,7 +64,7 @@ internal static class SetupCommand
         {
             context.Stderr.WriteLine($"keypaste: no AI tool called '{unknown}'.");
             context.Stderr.WriteLine("keypaste: known AI tools: " + KnownClientIds(platform));
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (line.GetValue(_link))
@@ -79,7 +80,7 @@ internal static class SetupCommand
         if (!dryRun && !assumeYes && !context.Prompt.IsInteractive)
         {
             context.Stderr.WriteLine("keypaste setup: --yes is required when stdin is not a terminal; nothing was changed");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var machine = McpClientMachine.From(context.Environment.Get, platform);
@@ -88,7 +89,7 @@ internal static class SetupCommand
 
         if (!removing && !TryRegister(line, context, machine, clients, out target, registrations))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var tools = clients.Select(client => Compose(client, machine, context, removing ? null : registrations[client.Id])).ToList();
@@ -97,7 +98,7 @@ internal static class SetupCommand
         {
             WriteSteps(context, tools, link: null, dryRun, offersLinks: false);
             context.Stderr.WriteLine("keypaste: no AI tool keypaste connects is installed here. Nothing was changed.");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (!removing)
@@ -111,24 +112,24 @@ internal static class SetupCommand
 
         if (dryRun)
         {
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (acting.Count == 0)
         {
-            return tools.Any(tool => tool.Plan is { IsNotConnected: true }) ? CliApp.ExitSuccess : CliApp.ExitClientsRefused;
+            return tools.Any(tool => tool.Plan is { IsNotConnected: true }) ? ExitCode.Success : ExitCode.ClientsRefused;
         }
 
         if (!assumeYes && !Confirmed(context, Question(removing, link, acting.Count)))
         {
             context.Stderr.WriteLine("Cancelled. Nothing was changed.");
-            return CliApp.ExitRefused;
+            return ExitCode.Refused;
         }
 
         if (link is not null && McpClientSetup.Apply(link) is { Status: McpSetupStatus.LinkFailed } failed)
         {
             context.Stderr.WriteLine($"keypaste: could not {link.Verb} {link.Link.LinkPath}: {failed.Said}. Nothing else was changed.");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         var succeeded = tools.Count(tool => tool.Plan is { IsNotConnected: true });
@@ -152,7 +153,7 @@ internal static class SetupCommand
 
         if (succeeded == 0)
         {
-            return CliApp.ExitClientsRefused;
+            return ExitCode.ClientsRefused;
         }
 
         if (!removing)
@@ -160,7 +161,7 @@ internal static class SetupCommand
             WriteNextStep(context);
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static bool TryRegister(
@@ -240,13 +241,13 @@ internal static class SetupCommand
         if (line.GetValue(_remove))
         {
             context.Stderr.WriteLine("keypaste: --link prints links that add keypaste; it does not go with --remove");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (named is { Length: > 0 } && clients.FirstOrDefault(client => !TakesLink(client)) is { } unlinked)
         {
             context.Stderr.WriteLine($"keypaste: {unlinked.Id} takes no install link; {LinkedClientIds(platform)} do");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var linked = clients.Where(TakesLink).ToList();
@@ -255,7 +256,7 @@ internal static class SetupCommand
 
         if (!TryRegister(line, context, machine, linked, out var target, registrations))
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // Inside an AppImage the registration starts a link that only a run of setup makes.
@@ -263,7 +264,7 @@ internal static class SetupCommand
         {
             context.Stderr.WriteLine($"keypaste: {bridge.Link.LinkPath} does not start this copy yet, so a link would start nothing.");
             context.Stderr.WriteLine("keypaste: run keypaste setup, which makes it. Nothing was changed.");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         WriteHeader(context, registrations[linked[0].Id], target.Note, ChosenVault.Read(context.Environment.Get(KeypasteHome.EnvironmentVariable)));
@@ -286,11 +287,11 @@ internal static class SetupCommand
 
         if (offered == 0)
         {
-            return CliApp.ExitClientsRefused;
+            return ExitCode.ClientsRefused;
         }
 
         WriteNextStep(context);
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Prints the link that has the tool add keypaste itself, alone on its line so it is copied whole.</summary>
@@ -309,7 +310,7 @@ internal static class SetupCommand
     {
         if (link is not null)
         {
-            Line(context, McpServerLocator.FileName, link.Display);
+            Line(context, CliProgram.FileName, link.Display);
         }
 
         foreach (var tool in tools)

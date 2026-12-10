@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -74,7 +75,7 @@ internal sealed class FindAccessTool(
             return Record(Denial(client, query, unserved.Method, unserved.Reason, null), ToolResults.Refuse(unserved.Refusal));
         }
 
-        var answers = await BridgeVaults.EachAsync(routes, names => names.FindAsync(query, cancellationToken)).ConfigureAwait(false);
+        var answers = await BridgeVaults.EachAsync(routes, names => names.FindAsync(query, cancellationToken), cancellationToken).ConfigureAwait(false);
         List<Shown> shown = [];
 
         foreach (var (route, search) in answers)

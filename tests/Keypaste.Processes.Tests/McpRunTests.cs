@@ -58,9 +58,9 @@ public sealed class McpRunTests
         using (var bridge = Bridge(workspace, pipe))
         {
             string[] prints = ["sh", "-c", "printf %s \"$DEPLOY_KEY\"; printf %s \"$DEPLOY_KEY\" >&2; exit 3"];
-            printed = Result(Answered(app, bridge, Run(project, prints), "once", 1));
-            again = Result(Answered(app, bridge, Run(project, prints), "once", 2));
-            spliced = Result(Answered(app, bridge, Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"]), "once", 3));
+            printed = Result(Answered(app, bridge, Run(project, prints), "once", 1), workspace, app);
+            again = Result(Answered(app, bridge, Run(project, prints), "once", 2), workspace, app);
+            spliced = Result(Answered(app, bridge, Run(project, ["sh", "-c", "v=${DATABASE_URL#pre-}; v=${v%-post}; printf %s \"$v\"; printf %s \"$v\" >&2"], keys: ["DATABASE_URL"]), "once", 3), workspace, app);
             denied = Answered(app, bridge, Run(project, ["sh", "-c", $"printf ran > \"{deniedMarker}\""]), "deny", 4);
             Assert.DoesNotContain(_core, string.Join('\n', bridge.Process.Output.Concat(bridge.Process.Error)), StringComparison.Ordinal);
             Assert.Equal(0, bridge.Close());
@@ -125,9 +125,17 @@ public sealed class McpRunTests
         return arguments;
     }
 
-    private static JsonElement Result(JsonElement reply)
+    // #66: a refusal's words name no cause, so a failure quotes the owner's line, whose reason does, and the app's errors.
+    private static JsonElement Result(JsonElement reply, Workspace workspace, HeldApp app)
     {
-        Assert.False(McpBridge.IsError(reply), reply.ToString());
+        if (McpBridge.IsError(reply))
+        {
+            Assert.Fail(
+                $"an approved run was refused: {reply}\n" +
+                $"the owner's log:\n{Workspace.Text(workspace.OwnerLog)}\n" +
+                $"the app's standard error:\n{string.Join('\n', app.Driver.Error)}");
+        }
+
         return reply.GetProperty("result").GetProperty("structuredContent");
     }
 

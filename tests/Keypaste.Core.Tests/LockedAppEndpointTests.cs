@@ -1,27 +1,33 @@
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Text;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>The pipe a locked app listens on for a vault, which a bridge about to refuse its agent for want of an owner connects to.</summary>
+/// <summary>
+/// The pipe a locked app listens on for a vault, where a bridge or a terminal that finds no owner asks to wait for the unlock (S-0008a):
+/// one line each way, anything else refused (law 7), a slow peer bounded on the app's clock, and nothing held up by one that never hangs up.
+/// </summary>
 [Trait("Level", "Integration")]
 public sealed class LockedAppEndpointTests : IDisposable
 {
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan _bound = TimeSpan.FromSeconds(1);
 
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-locked-app-tests-").FullName;
     private readonly VaultIdentity _vault;
     private readonly string _name;
+    private readonly ManualClock _clock = new();
+    private readonly WaitingToUnlock _waiting;
 
     public LockedAppEndpointTests()
     {
         _vault = VaultIdentity.Of(_home, Path.Combine(_home, "vault.kdbx"));
         _name = LockedAppEndpoint.NameFor(_vault);
+        _waiting = new WaitingToUnlock(_clock);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -31,7 +37,7 @@ public sealed class LockedAppEndpointTests : IDisposable
     {
         var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
 
-        Assert.Equal(LockedAppEndpoint.Prefix + _vault.Key, _name);
+        Assert.Equal(VaultIdentity.LockedAppPrefix + _vault.Key, _name);
         Assert.NotEqual(LockedAppEndpoint.NameFor(other), _name);
         Assert.NotEqual(ApproverEndpoint.Resolve(null, null, _vault), _name);
         Assert.NotEqual(AppClaim.EndpointFor(_home), _name);
@@ -39,119 +45,116 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task ABridgeThatFindsTheLockedApp_IsToldSo_AndTheAppHearsIt()
+    public async Task ARequesterThatFindsTheLockedApp_IsHeld_NamingItselfAndWhatItAsked_AndFollowsItsWait()
     {
-        using var heard = new SemaphoreSlim(0);
-        using var endpoint = LockedAppEndpoint.Listen(_name, () => heard.Release(), _ => { });
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, held => added.TrySetResult(held), _ => { }, _clock);
+
+        var (token, refusal) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Terminal, "terminal", "run npm test", Token);
+        var held = await added.Task.WaitAsync(_wait, Token);
+        var waitingState = await LockedAppEndpoint.StateAsync(_name, token!, Token);
+        _waiting.Unlocked(_vault.Path);
+        var unlockedState = await LockedAppEndpoint.StateAsync(_name, token!, Token);
 
         Assert.Equal(_name, endpoint.Name);
-        Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), "the bridge did not reach the app");
-        Assert.True(await heard.WaitAsync(_wait, Token), "the app did not hear the bridge");
-
-        Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), "a second bridge did not reach the app");
-        Assert.True(await heard.WaitAsync(_wait, Token), "the app did not hear a second bridge");
-        Assert.Equal(2, endpoint.Requests);
+        Assert.Empty(refusal);
+        Assert.Equal((token, UnlockWaitKind.Terminal, "terminal", "run npm test", _vault.Path), (held.Token, held.Kind, held.Requester, held.Asked, held.Vault));
+        Assert.Equal(UnlockWaitState.Waiting, waitingState);
+        Assert.Equal(UnlockWaitState.Unlocked, unlockedState);
     }
 
     [Fact]
-    public async Task WithNothingListening_TheBridgeHearsNoWithinItsBound()
+    public async Task ARequestPastWhatTheAppHolds_IsRefusedWithWhy_AndAnExpiredOneReadsGone()
     {
-        var started = Stopwatch.GetTimestamp();
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
+        List<string?> tokens = [];
 
-        Assert.False(await LockedAppEndpoint.TellAsync(_name, Token));
-        Assert.True(Stopwatch.GetElapsedTime(started) < _bound, "a bridge with no app to reach waited past its bound");
-    }
-
-    [Fact]
-    public async Task WhatAPeerSends_IsNeverUsed_AndTheNextIsStillHeard()
-    {
-        using var heard = new SemaphoreSlim(0);
-        using var endpoint = LockedAppEndpoint.Listen(_name, () => heard.Release(), _ => { });
-
-        await using (var peer = Peer())
+        for (var i = 0; i <= WaitingToUnlock.MostPerRequester; i++)
         {
-            peer.Connect(_wait);
-
-            try
-            {
-                await peer.WriteAsync(new byte[64 * 1024], Token);
-            }
-            catch (IOException)
-            {
-                // The app ends a connection still open at its bound, which can end the write.
-            }
+            tokens.Add((await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token)).Token);
         }
 
-        Assert.True(await heard.WaitAsync(_wait, Token), "a connection that sent bytes was not heard");
+        var (_, refusal) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token);
+        _clock.Advance(WaitingToUnlock.Expiry);
 
-        Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), "the bridge after it did not reach the app");
-        Assert.True(await heard.WaitAsync(_wait, Token), "the bridge after it was not heard");
-        Assert.Equal(2, endpoint.Requests);
+        Assert.All(tokens.Take(WaitingToUnlock.MostPerRequester), token => Assert.NotNull(token));
+        Assert.Null(tokens[^1]);
+        Assert.Contains("ask again once it is unlocked", refusal, StringComparison.Ordinal);
+        Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(_name, tokens[0]!, Token));
     }
 
     [Fact]
-    public async Task BridgesInQuickSuccession_AreEachHeard()
+    public async Task WithNothingListening_TheRequesterIsToldNoAppAnswered_AndAStoppedListenerLeavesNothing()
     {
-        // Each bridge hangs up as soon as it connects, which can be before the app waits again; on Windows that
-        // connection reaches the app already gone, about 1 in 200 times when measured.
-        const int bridges = 300;
-        // macOS queues 128 connections the app has not yet accepted and refuses the next, so a burst past that fails whenever the app stalls; each bridge is promised to be heard, not any pace.
-        const int unaccepted = 64;
-        var heard = 0;
-        string? unreachable = null;
-        using var endpoint = LockedAppEndpoint.Listen(_name, () => Interlocked.Increment(ref heard), why => unreachable = why);
+        Assert.Equal((null, string.Empty), await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token));
 
-        for (var i = 0; i < bridges; i++)
-        {
-            await Eventually.HoldsAsync(() => i - Volatile.Read(ref heard) < unaccepted, _wait, $"the app stayed {unaccepted} bridges behind at bridge {i} for {_wait.TotalSeconds} s");
-            Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), $"bridge {i} did not reach the app, which had heard {Volatile.Read(ref heard)}; the app stopped listening: {unreachable ?? "no"}");
-        }
+        LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock).Dispose();
 
-        await Eventually.HoldsAsync(() => Volatile.Read(ref heard) >= bridges, _wait, $"the app did not hear all {bridges} bridges that reached it within {_wait.TotalSeconds} s");
-
-        Assert.Equal(bridges, Volatile.Read(ref heard));
-        Assert.Equal(bridges, endpoint.Requests);
-        Assert.Null(unreachable);
+        Assert.Equal((null, string.Empty), await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token));
+        Assert.Null(await LockedAppEndpoint.StateAsync(_name, "token", Token));
     }
 
     [Fact]
-    public async Task AListenerThatHangsUpAtOnce_FailsNoBridge()
+    public void WhetherAnythingListens_IsKnownWithoutConnecting_SoNoAppCostsNoWait()
     {
-        // On Windows the runtime checks who made the pipe after connecting, which a listener that has hung up fails: 178 of 200 times when measured.
-        const int bridges = 50;
-        using var listener = new HangsUpAtOnce(_name);
+        Assert.False(ApproverEndpoint.MayListen(_name), "a name nothing listens on was taken for a listener");
 
-        for (var i = 0; i < bridges; i++)
-        {
-            var thrown = await Record.ExceptionAsync(() => LockedAppEndpoint.TellAsync(_name, Token));
-            Assert.True(thrown is null, $"bridge {i} failed rather than being told no: {thrown}");
-        }
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
+
+        Assert.True(ApproverEndpoint.MayListen(_name), "a listening app was not found");
+        Assert.Empty(_waiting.Waiting);
+    }
+
+    [Theory]
+    [InlineData("{\"kind\":\"wait\",\"from\":\"browser\",\"requester\":\"laptop\",\"asked\":\"fill\"}")]
+    [InlineData("{\"kind\":\"wait\",\"from\":\"agent\",\"requester\":7,\"asked\":\"a value\"}")]
+    [InlineData("{\"kind\":\"unlock\"}")]
+    [InlineData("[1,2]")]
+    [InlineData("not json")]
+    public async Task AnythingTheAppCannotRead_HoldsNothing_FailClosed(string line)
+    {
+        var added = 0;
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => added++, _ => { }, _clock);
+
+        var reply = await ExchangeAsync(line);
+
+        Assert.DoesNotContain("token", reply, StringComparison.Ordinal);
+        Assert.Equal(0, added);
+        Assert.Empty(_waiting.Waiting);
     }
 
     [Fact]
-    public async Task APeerThatNeverHangsUp_HoldsNothingUp()
+    public async Task APeerThatSendsNothing_IsLetGoAtTheLineBoundOnTheAppsClock_AndHoldsNothingUp()
     {
-        using var heard = new SemaphoreSlim(0);
-        using var endpoint = LockedAppEndpoint.Listen(_name, () => heard.Release(), _ => { });
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
+        await using var silent = Peer();
+        await silent.ConnectAsync(_wait, Token);
+
+        // Nothing else is answered while the silent peer holds the one instance; its bound passing on the app's clock lets it go.
+        var behind = LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token);
+        await Eventually.HoldsAsync(() => _clock.PendingTimers > 0, _wait, "the app never started bounding the silent peer's line");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(-1, await ReadAsync(silent));
+        Assert.NotNull((await behind.WaitAsync(_wait, Token)).Token);
+
+        var stopping = Task.Run(endpoint.Dispose, Token);
+        await stopping.WaitAsync(_wait, Token);
+    }
+
+    [Fact]
+    public async Task APeerThatNeverHangsUp_IsLetGoWhenTheAppStops()
+    {
+        var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock);
         await using var peer = Peer();
+        await peer.ConnectAsync(_wait, Token);
+        await peer.WriteAsync(Encoding.UTF8.GetBytes("{\"kind\":\"wait\",\"from\":\"agent\",\"requester\":\"a\",\"asked\":\"b\"}\n"), Token);
+        var reply = await ReadLineAsync(peer);
 
-        peer.Connect(_wait);
-        Assert.True(await heard.WaitAsync(_wait, Token), "a peer's connection was not heard");
+        await Task.Run(endpoint.Dispose, Token).WaitAsync(_wait, Token);
 
-        Assert.True(await LockedAppEndpoint.TellAsync(_name, Token), "a peer holding its connection kept the next bridge out");
-        Assert.True(await heard.WaitAsync(_wait, Token), "the bridge after it was not heard");
-
-        var stopping = Stopwatch.GetTimestamp();
-        endpoint.Dispose();
-        Assert.True(Stopwatch.GetElapsedTime(stopping) < _bound, "a peer holding its connection held up stopping");
-    }
-
-    [Fact]
-    public async Task AStoppedListener_LeavesNothingAnswering()
-    {
-        LockedAppEndpoint.Listen(_name, () => { }, _ => { }).Dispose();
-
-        Assert.False(await LockedAppEndpoint.TellAsync(_name, Token));
+        Assert.Contains("token", reply, StringComparison.Ordinal);
+        Assert.Equal(-1, await ReadAsync(peer));
     }
 
     [Fact]
@@ -160,15 +163,14 @@ public sealed class LockedAppEndpointTests : IDisposable
         using var taken = TakeName(_name);
         string? reason = null;
 
-        using var endpoint = LockedAppEndpoint.Listen(_name, () => { }, why => reason = why);
+        using var endpoint = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, why => reason = why, _clock);
 
         Assert.False(string.IsNullOrEmpty(reason), "a name somebody else holds was not reported");
-        Assert.Equal(0, endpoint.Requests);
     }
 
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public async Task ASocketFileTheRuntimeRefuses_EndsATellAtOnce()
+    public async Task ASocketFileTheRuntimeRefuses_IsNoApp()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Windows has no socket file, and root may connect to any");
 
@@ -181,9 +183,7 @@ public sealed class LockedAppEndpointTests : IDisposable
             squatter.Listen(1);
             File.SetUnixFileMode(path, UnixFileMode.None);
 
-            var started = Stopwatch.GetTimestamp();
-            Assert.False(await LockedAppEndpoint.TellAsync(_name, Token), "a socket the runtime refuses was taken for the app");
-            Assert.True(Stopwatch.GetElapsedTime(started) < _bound, "a refused bridge waited past its bound");
+            Assert.Equal((null, string.Empty), await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", Token));
         }
         finally
         {
@@ -227,53 +227,40 @@ public sealed class LockedAppEndpointTests : IDisposable
         public void Dispose() => Directory.Delete(directory);
     }
 
-    // A listener of this user that hangs up on each connection as soon as it arrives, which no keypaste app does.
-    private sealed class HangsUpAtOnce : IDisposable
+    // One line sent as a requester would, and the app's reply, or empty when it sent none.
+    private async Task<string> ExchangeAsync(string line)
     {
-        private readonly string _name;
-        private readonly Thread _serving;
-        private volatile bool _stopping;
+        await using var peer = Peer();
+        await peer.ConnectAsync(_wait, Token);
+        await peer.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), Token);
+        return await ReadLineAsync(peer);
+    }
 
-        public HangsUpAtOnce(string name)
+    private static async Task<string> ReadLineAsync(Stream peer)
+    {
+        var read = new List<byte>();
+        var one = new byte[1];
+
+        while (await peer.ReadAsync(one, Token).AsTask().WaitAsync(_wait, Token) == 1 && one[0] != (byte)'\n')
         {
-            _name = name;
-            _serving = new Thread(Serve) { IsBackground = true };
-            _serving.Start();
+            read.Add(one[0]);
         }
 
-        public void Dispose()
+        return Encoding.UTF8.GetString([.. read]);
+    }
+
+    // The next byte, or -1 once the app has hung up.
+    private static async Task<int> ReadAsync(Stream peer)
+    {
+        var one = new byte[1];
+
+        try
         {
-            _stopping = true;
-            using var wake = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.None);
-
-            try
-            {
-                wake.Connect(1000);
-            }
-            catch (Exception ex) when (ex is TimeoutException or IOException)
-            {
-                // Nothing is waiting to be woken.
-            }
-
-            _serving.Join(_wait);
+            return await peer.ReadAsync(one, Token).AsTask().WaitAsync(_wait, Token) == 1 ? one[0] : -1;
         }
-
-        private void Serve()
+        catch (IOException)
         {
-            while (!_stopping)
-            {
-                using var pipe = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
-
-                try
-                {
-                    pipe.WaitForConnection();
-                    pipe.Disconnect();
-                }
-                catch (Exception ex) when (ex is IOException or SocketException)
-                {
-                    // The bridge hung up first.
-                }
-            }
+            return -1;
         }
     }
 }

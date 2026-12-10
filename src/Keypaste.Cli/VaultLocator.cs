@@ -1,7 +1,7 @@
 using System.CommandLine;
 using Keypaste.Cli.Prompting;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 
 namespace Keypaste.Cli;

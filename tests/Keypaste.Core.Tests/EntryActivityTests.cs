@@ -264,7 +264,7 @@ public sealed class EntryActivityTests
 
         Assert.Equal("env/acme-api/prod/DATABASE_URL", EntryActivity.KeyOf(name));
         Assert.Equal(
-            EntryNameSanitizer.SanitizePath(ApprovalPrompt.Shown(name), maximumLength: AuditArgs.EntryLength).Text,
+            EntryNameSanitizer.SanitizePath(EntryName.Shown(name), maximumLength: AuditArgs.EntryLength).Text,
             EntryActivity.KeyOf(name));
     }
 }

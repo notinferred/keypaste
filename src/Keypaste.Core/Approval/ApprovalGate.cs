@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -52,7 +53,7 @@ public sealed record WaitingChange(ItemChangePrompt Prompt, TimeSpan Remaining);
 /// <b>One request in front of a human at a time.</b> The MCP SDK dispatches tool calls
 /// concurrently — measured, and pinned by <c>ServerToolsTests.TwoToolCalls_RunAtTheSameTime</c> —
 /// so without this two agents, or one agent twice, really can race two prompts onto one screen. An
-/// agent's second request waits its turn behind the first, at most <see cref="ApprovalLimits.MaximumWaiting"/>
+/// agent's second request waits its turn behind the first, at most <see cref="WaitingRequests.MaximumPerAgent"/>
 /// for each agent, so a looping agent cannot pile prompts up; any other is refused at once (THREATS.md T-11).
 /// </para>
 /// <para>
@@ -89,7 +90,7 @@ public sealed class ApprovalGate : IDisposable
         _channel = channel;
         _clock = clock;
         Limits = limits;
-        _turns = turns ?? new PromptTurns(ApprovalLimits.MaximumWaiting);
+        _turns = turns ?? new PromptTurns(WaitingRequests.MaximumPerAgent);
     }
 
     /// <summary>The window and cooldown in force.</summary>
@@ -195,7 +196,7 @@ public sealed class ApprovalGate : IDisposable
             async token =>
             {
                 var said = await _channel.AskToPickAsync(prompt, token).ConfigureAwait(false);
-                picked = said.Picked is { } index && index >= 0 && index < prompt.Candidates.Count ? index : null;
+                picked = said.Picked is { } index && prompt.HasCandidate(index) ? index : null;
                 return said.Answer switch
                 {
                     ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed when picked is null => ApprovalAnswer.Denied,

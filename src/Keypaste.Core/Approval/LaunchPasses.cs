@@ -33,9 +33,6 @@ public sealed class LaunchPasses : IDisposable
     /// <summary>The variable that carries a pass from Terminal's launcher to <c>keypaste run</c>.</summary>
     public const string EnvironmentVariable = "KEYPASTE_LAUNCH";
 
-    /// <summary>How many characters a pass has: 32 random bytes in unpadded base64url.</summary>
-    public const int Length = 43;
-
     /// <summary>How long a pass lasts once issued.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
 
@@ -52,12 +49,6 @@ public sealed class LaunchPasses : IDisposable
 
         _clock = clock;
     }
-
-    /// <summary>Whether text has a pass's shape.</summary>
-    /// <param name="pass">The text.</param>
-    /// <returns><see langword="true"/> for exactly <see cref="Length"/> base64url characters.</returns>
-    public static bool IsWellFormed([NotNullWhen(true)] string? pass) =>
-        pass is { Length: Length } && pass.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     /// <summary>Issues a pass for one request under one session.</summary>
     /// <param name="claim">The request the confirmation named.</param>

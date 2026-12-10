@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.IO.Pipes;
-using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;
@@ -12,7 +12,13 @@ namespace Keypaste.Core.Ipc;
 /// <para>
 /// A fresh <see cref="NamedPipeServerStream"/> per connection, which is what Windows requires — an
 /// instance is consumed the moment a client connects — and what .NET's Unix implementation supports
-/// by sharing one listening socket between instances on the same path. One accept loop covers both.
+/// by sharing one listening socket between instances on the same path. The same accept loops cover both.
+/// </para>
+/// <para>
+/// <b><see cref="PendingInstances"/> accept loops run at once</b>, each with an instance waiting, so a bridge
+/// opening all its lanes together is connected by the operating system alone. On Windows a connect finds no
+/// instance until a loop has run again to create one, and a busy thread pool can delay that past the
+/// bridge's connect timeout, which reports no approver running; a Unix socket queues the connect instead.
 /// </para>
 /// <para>
 /// <b>Two clients at once is the case that matters</b>, not an edge case: Claude Desktop and Claude
@@ -28,7 +34,7 @@ namespace Keypaste.Core.Ipc;
 /// <para>
 /// Every request is read, and every reply written, under <see cref="MessageFramer.MaximumFrameBytes"/>,
 /// except a reply carrying an env set to its runner, which is written under
-/// <see cref="ApproverProtocol.MaximumEnvReplyFrameBytes"/>.
+/// <see cref="ApproverWire.MaximumEnvReplyFrameBytes"/>.
 /// </para>
 /// <para>
 /// <b>At most <see cref="MaxConnections"/> are served at once</b>, and one more is closed as soon as
@@ -38,7 +44,7 @@ namespace Keypaste.Core.Ipc;
 /// <para>
 /// Each connection's program is named once, as it is accepted, and every line written while answering it names
 /// that program (<see cref="PipeCaller"/>); its prompts name the app it runs in when it is keypaste's own program
-/// (<see cref="RequesterIdentity"/>). Nothing is refused for either.
+/// (Approval's <c>RequesterIdentity</c>). Nothing is refused for either.
 /// </para>
 /// <para>
 /// A listener may answer only some kinds of request, as the app's launch endpoint does, and then ends a
@@ -49,6 +55,9 @@ public sealed class ApproverListener : IDisposable
 {
     /// <summary>How many connections are served at once.</summary>
     public const int MaxConnections = 64;
+
+    /// <summary>How many instances wait for a connection at once: one for each lane a bridge may open together.</summary>
+    internal const int PendingInstances = WaitingRequests.MaximumPerAgent + 1;
 
     private const string _connectionPrefixDefault = "conn-";
 
@@ -62,7 +71,7 @@ public sealed class ApproverListener : IDisposable
     private readonly int _maxConnections;
     private readonly IReadOnlySet<ApproverMessageKind>? _serves;
     private readonly string _connectionPrefix;
-    private NamedPipeServerStream? _pending;
+    private readonly NamedPipeServerStream?[] _waiting = new NamedPipeServerStream?[PendingInstances];
     private int _connections;
     private int _serving;
     private bool _disposed;
@@ -116,8 +125,11 @@ public sealed class ApproverListener : IDisposable
         _maxConnections = maxConnections;
         _serves = serves;
         _connectionPrefix = connectionPrefix;
-        _pending = Create();
+        _waiting[0] = Create();
     }
+
+    /// <summary>The clock a stopping listener's one second more for each delivery runs on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>How many connections have been accepted. A status line, not a decision input.</summary>
     public int Accepted => Volatile.Read(ref _connections);
@@ -129,13 +141,18 @@ public sealed class ApproverListener : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        await Task.WhenAll(Enumerable.Range(0, PendingInstances).Select(slot => AcceptAsync(slot, cancellationToken))).ConfigureAwait(false);
+    }
+
+    private async Task AcceptAsync(int slot, CancellationToken cancellationToken)
+    {
         var live = new List<Task>();
 
         try
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                var pipe = Interlocked.Exchange(ref _pending, null) ?? Create();
+                var pipe = Interlocked.Exchange(ref _waiting[slot], null) ?? Create();
 
                 try
                 {
@@ -158,17 +175,17 @@ public sealed class ApproverListener : IDisposable
 
                 // The next instance goes up before this one is served, so there is no window in
                 // which a second bridge finds nothing listening.
-                _pending = Create();
+                _waiting[slot] = Create();
 
                 // Counted rather than read off the tasks, so a connection is free again by the time its
                 // handler hears it ended, not at some later turn of this loop.
-                if (Volatile.Read(ref _serving) >= _maxConnections)
+                if (Interlocked.Increment(ref _serving) > _maxConnections)
                 {
+                    Interlocked.Decrement(ref _serving);
                     await pipe.DisposeAsync().ConfigureAwait(false);
                     continue;
                 }
 
-                Interlocked.Increment(ref _serving);
                 var id = string.Create(CultureInfo.InvariantCulture, $"{_connectionPrefix}{Interlocked.Increment(ref _connections)}");
 
                 live.RemoveAll(task => task.IsCompleted);
@@ -227,7 +244,7 @@ public sealed class ApproverListener : IDisposable
                     // A reply is delivered for as long as its peer takes to read it, and a stop gives it one
                     // second more: a request a lock or a shutdown withdrew still has its denial to deliver,
                     // which the owner has recorded, rather than a reply that never came.
-                    using var delivery = new CancellationTokenSource();
+                    using var delivery = new CancellationTokenSource(Timeout.InfiniteTimeSpan, Clock);
                     using var stopping = cancellationToken.Register(
                         static state => ((CancellationTokenSource)state!).CancelAfter(_deliveryBound), delivery);
                     if (await DeliverAsync(framer, counted, reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false) is { } failed)
@@ -274,10 +291,10 @@ public sealed class ApproverListener : IDisposable
     /// <summary>The bound a reply to this kind of request is written under: an env set's, which only its runner reads, or one frame.</summary>
     private static int MaximumReplyFrameBytes(ApproverMessageKind request) => request switch
     {
-        ApproverMessageKind.EnvProfile or ApproverMessageKind.ShellLoad => ApproverProtocol.MaximumEnvReplyFrameBytes,
+        ApproverMessageKind.EnvProfile or ApproverMessageKind.ShellLoad => ApproverWire.MaximumEnvReplyFrameBytes,
 
         // The encoder holds every reply but an attachment's to one frame.
-        ApproverMessageKind.Credential => ApproverProtocol.MaximumAttachmentReplyFrameBytes,
+        ApproverMessageKind.Credential => ApproverWire.MaximumAttachmentReplyFrameBytes,
         _ => MessageFramer.MaximumFrameBytes,
     };
 
@@ -521,6 +538,9 @@ public sealed class ApproverListener : IDisposable
         }
 
         _disposed = true;
-        Interlocked.Exchange(ref _pending, null)?.Dispose();
+        for (var slot = 0; slot < _waiting.Length; slot++)
+        {
+            Interlocked.Exchange(ref _waiting[slot], null)?.Dispose();
+        }
     }
 }

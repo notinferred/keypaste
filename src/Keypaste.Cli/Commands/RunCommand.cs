@@ -3,11 +3,12 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 
@@ -151,7 +152,7 @@ internal static class RunCommand
         var launch = session ? context.Environment.Get(LaunchPasses.EnvironmentVariable) : null;
 
         // Refused rather than sent without it, which would ask the person a second time.
-        if (launch is not null && !LaunchPasses.IsWellFormed(launch))
+        if (launch is not null && !EnvRequestRules.IsWellFormedPass(launch))
         {
             return Fail(context, $"{LaunchPasses.EnvironmentVariable} does not hold a run started in the keypaste app, so nothing was started");
         }
@@ -191,6 +192,12 @@ internal static class RunCommand
             return asked;
         }
 
+        // With the app open and the vault locked in it, the run waits on its unlock screen; the password is never asked here then (THREATS.md T-7).
+        if (!here && context.Prompt.IsInteractive && FromLockedApp(path, set, command, context) is { } waited)
+        {
+            return waited;
+        }
+
         if (set.Sealed is { } folder)
         {
             return VaultSession.OpenHeldOrReadThen(
@@ -207,7 +214,7 @@ internal static class RunCommand
             context,
             vault => Typed(vault, canSave: false, Resolve(vault, set, context), Again(vault, set, context), command, context) is { } typed
                 ? Admit(typed, set, refusal: null, context)
-                : (CliApp.ExitUsageError, null),
+                : (ExitCode.UsageError, null),
             resolved => Start(command, resolved, set, context));
     }
 
@@ -223,17 +230,17 @@ internal static class RunCommand
         {
             case EnvSealCheck.NoProject:
                 context.Stderr.WriteLine($"keypaste run: {shownPath}: {problem}, so nothing was started; run with --vault naming the vault that holds it");
-                return (CliApp.ExitNotFound, null);
+                return (ExitCode.NotFound, null);
 
             case EnvSealCheck.Unsealed or EnvSealCheck.Broken or EnvSealCheck.OtherKey:
                 context.Stderr.WriteLine(
                     $"keypaste run: {shownPath}: {problem}, so nothing in it was used and nothing was started; read it, then seal it as it is " +
                     $"with `keypaste project use` in {OneLine(folder.Found.Folder)}, or with Seal again in the keypaste app");
-                return (CliApp.ExitUsageError, null);
+                return (ExitCode.UsageError, null);
 
             case EnvSealCheck.Unusable:
                 context.Stderr.WriteLine($"keypaste run: {shownPath} is sealed but cannot be used, so nothing was started: {Shown(problem)}");
-                return (CliApp.ExitUsageError, null);
+                return (ExitCode.UsageError, null);
         }
 
         var project = verified!.ProjectIn(vault)!.Name;
@@ -263,7 +270,7 @@ internal static class RunCommand
                 context.Stderr.WriteLine(
                     $"keypaste run: {shownFolder} uses project {OneLine(project)}, which this computer has not allowed yet, so nothing was started; " +
                     "run in a terminal to answer, or run `keypaste project use` there");
-                return (CliApp.ExitUsageError, null);
+                return (ExitCode.UsageError, null);
             }
 
             if (allows.AllowedElsewhere(folder.Found.Folder, verified.ProjectId) is { } elsewhere)
@@ -280,7 +287,7 @@ internal static class RunCommand
             if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
             {
                 context.Stderr.WriteLine($"keypaste run: {shownFolder} was not allowed, so nothing was started");
-                return (CliApp.ExitRefused, null);
+                return (ExitCode.Refused, null);
             }
 
             if (!allows.TryAllow(folder.Found.Folder, verified.ProjectId, verified.ShownText, context.Clock.GetUtcNow(), out var keepProblem))
@@ -301,7 +308,7 @@ internal static class RunCommand
         if (verified.Document.Lines.FirstOrDefault(fileLine => fileLine.Reference is null && Literal(fileLine) != Written(fileLine)) is { } hidden)
         {
             context.Stderr.WriteLine($"keypaste run: {shownPath} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
-            return (CliApp.ExitUsageError, null);
+            return (ExitCode.UsageError, null);
         }
 
         context.Stderr.WriteLine($"keypaste run: resolving {OneLine(set.Label)} {Arrow(context.Stderr)} project {OneLine(project)} stage {OneLine(set.Profile)}");
@@ -313,7 +320,7 @@ internal static class RunCommand
 
         return Typed(vault, canSave, verified.Resolve(vault, set.Profile, context.Clock), without => verified.Resolve(vault, set.Profile, context.Clock, without), command, context) is { } typed
             ? Admit(typed, set with { Project = project }, refusal: null, context)
-            : (CliApp.ExitUsageError, null);
+            : (ExitCode.UsageError, null);
     }
 
     /// <summary>
@@ -326,7 +333,7 @@ internal static class RunCommand
         // A variable on two items with different values is the person's to pick, here; the set is then read again.
         if (resolved.LacksOnlyPicks && again is not null)
         {
-            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvReleasePrompt.CommandLine(command), context) is { } pickRefused)
+            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvRequestRules.CommandLine(command), context) is { } pickRefused)
             {
                 context.Stderr.WriteLine($"keypaste run: {Shown(pickRefused)}, so nothing was started");
                 return null;
@@ -347,7 +354,7 @@ internal static class RunCommand
             return resolved;
         }
 
-        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvReleasePrompt.CommandLine(command), context);
+        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvRequestRules.CommandLine(command), context);
 
         if (answered.Refusal is { } refusal)
         {
@@ -384,7 +391,7 @@ internal static class RunCommand
         ParseResult line, IReadOnlyList<string> projects, string? envFile, string profile, string vaultPath, CliContext context, out RunSet set, out int exit)
     {
         set = null!;
-        exit = CliApp.ExitSuccess;
+        exit = ExitCode.Success;
         var profileGiven = ProjectCommand.NamedStage(line) is not null;
 
         if (projects.Count == 1)
@@ -515,7 +522,7 @@ internal static class RunCommand
     private static bool TryStaged(EnvReferenceDocument file, string label, CliContext context, out RunSet set, out int exit)
     {
         set = null!;
-        exit = CliApp.ExitSuccess;
+        exit = ExitCode.Success;
 
         if (file.Lines.FirstOrDefault(fileLine => fileLine.Reference is StageFreeReference) is { } unstaged)
         {
@@ -533,7 +540,7 @@ internal static class RunCommand
     private static bool TryRead(string path, string shown, CliContext context, out EnvReferenceDocument document, out int exit)
     {
         document = null!;
-        exit = CliApp.ExitSuccess;
+        exit = ExitCode.Success;
 
         if (!DotEnvFile.TryRead(path, out var bytes, out var failure, out var readError))
         {
@@ -541,7 +548,7 @@ internal static class RunCommand
             {
                 case DotEnvFileFailure.Missing:
                     context.Stderr.WriteLine($"keypaste run: no file at '{path}'");
-                    exit = CliApp.ExitNotFound;
+                    exit = ExitCode.NotFound;
                     break;
 
                 case DotEnvFileFailure.TooLarge:
@@ -550,7 +557,7 @@ internal static class RunCommand
 
                 default:
                     context.Stderr.WriteLine($"keypaste run: could not read '{path}': {readError}");
-                    exit = CliApp.ExitInternalError;
+                    exit = ExitCode.InternalError;
                     break;
             }
 
@@ -569,7 +576,7 @@ internal static class RunCommand
             context.Stderr.WriteLine($"  {EntryNameSanitizer.SanitizeProse(problem.Message, 512).Text}");
         }
 
-        exit = CliApp.ExitUsageError;
+        exit = ExitCode.UsageError;
         return false;
     }
 
@@ -689,6 +696,39 @@ internal static class RunCommand
         return resolved is null ? exit : Start(command, resolved, set, context);
     }
 
+    /// <summary>
+    /// Waits, when the keypaste app has the vault open and locked, for the person to unlock it there, and then asks the app as
+    /// <see cref="FromHolder"/> does; a vault left locked refuses the run, and nothing opens the vault or asks for its password here.
+    /// </summary>
+    /// <returns>The exit code, or null when no app listens locked on the vault, or the app, once unlocked, cannot be asked for this set.</returns>
+    private static int? FromLockedApp(string vaultPath, RunSet set, IReadOnlyList<string> command, CliContext context)
+    {
+        var (held, refusal) = LockedVault.WaitAsync(
+            vaultPath,
+            "run " + string.Join(' ', command),
+            $"keypaste run: waiting up to {WaitingToUnlock.Expiry.TotalSeconds:0} s for {OneLine(vaultPath)} to be unlocked in the keypaste app; Ctrl+C stops",
+            context,
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
+        {
+            context.Stderr.WriteLine($"keypaste run: {NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again")}");
+            return ExitCode.InternalError;
+        }
+
+        if (held == UnlockHoldOutcome.StartFailed)
+        {
+            context.Stderr.WriteLine($"keypaste run: {NotStarted(StartFailed(refusal))}");
+            return ExitCode.InternalError;
+        }
+
+        return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context) : null;
+    }
+
+    /// <summary>Why a run that started keypaste for its vault was refused, and the way to type the password here instead.</summary>
+    private static string StartFailed(string reason) =>
+        $"{Shown(reason)}; open keypaste and unlock the vault there, or run this again with --no-session to type the password here";
+
     /// <summary>What the owner's reply comes to: the set to start with, or the exit code with its reason on stderr.</summary>
     private static (int Exit, EnvResolved? Loaded) Received(
         EnvReply? reply, string refusal, EnvRequest request, RunSet set, string vaultPath, CliContext context)
@@ -696,7 +736,7 @@ internal static class RunCommand
         if (reply is null)
         {
             context.Stderr.WriteLine($"keypaste run: {refusal}");
-            return (CliApp.ExitInternalError, null);
+            return (ExitCode.InternalError, null);
         }
 
         if (reply.Set.Outcome == EnvOutcome.Resolved
@@ -705,7 +745,7 @@ internal static class RunCommand
             context.Stderr.WriteLine(
                 $"keypaste run: the keypaste app with {vaultPath} open released the '{Shown(reply.Set.Profile)}' stage " +
                 $"when '{request.Profile}' was asked for, so nothing was started");
-            return (CliApp.ExitInternalError, null);
+            return (ExitCode.InternalError, null);
         }
 
         if (request.Launch is not null && reply.Set.Outcome == EnvOutcome.Resolved)
@@ -720,7 +760,7 @@ internal static class RunCommand
         // A person's Deny, or a rule they set, is told apart from a failure, so a script need not retry it.
         if (admitted.Loaded is null && answered.Outcome == EnvOutcome.Declined && reply.Refusal is { } method && EditLines.IsRefusal(method))
         {
-            return (CliApp.ExitRefused, null);
+            return (ExitCode.Refused, null);
         }
 
         return set.File is { } file && admitted.Loaded is { } resolved
@@ -745,9 +785,9 @@ internal static class RunCommand
         // The app verifies and resolves from exactly the bytes read here; nothing in the file is read here first.
         if (set.Sealed is { } folder)
         {
-            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
             {
-                unaskable = $"{OneLine(folder.Found.Path)} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
+                unaskable = $"{OneLine(folder.Found.Path)} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
                 return false;
             }
 
@@ -800,8 +840,8 @@ internal static class RunCommand
 
         // Measured with a session of the length every owner issues, so a request the framer would
         // refuse is never sent and mistaken for an owner that did not answer.
-        if (lines.Count > ApproverProtocol.MaximumEnvListLength
-            || lines.Any(fileLine => fileLine.Length > ApproverProtocol.MaximumFileLineLength)
+        if (lines.Count > ApproverWire.MaximumEnvListLength
+            || lines.Any(fileLine => fileLine.Length > ApproverWire.MaximumFileLineLength)
             || ApproverProtocol.Encode(request with { Session = VaultOwner.NewSession() }).Length > MessageFramer.MaximumPayloadBytes)
         {
             unaskable = $"{OneLine(set.Label)} is too long for the prompt to show whole";
@@ -824,12 +864,40 @@ internal static class RunCommand
     {
         using var bound = new CancellationTokenSource(_answerBound);
 
-        await using var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+        var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
 
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
             return (null, NotStarted($"keypaste can't reach the keypaste app: {problem}"));
         }
+
+        // A run from a terminal waits on the locked app's unlock screen; Run pressed in the app carries a pass its unlock ended, so it does not.
+        if (client is null && request.Launch is null)
+        {
+            var (held, refusal) = await LockedVault.WaitAsync(
+                vaultPath,
+                "run " + string.Join(' ', request.Command),
+                $"keypaste run: waiting up to {WaitingToUnlock.Expiry.TotalSeconds:0} s for {OneLine(vaultPath)} to be unlocked in the keypaste app; Ctrl+C stops",
+                context,
+                bound.Token);
+
+            if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
+            {
+                return (null, NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again"));
+            }
+
+            if (held == UnlockHoldOutcome.StartFailed)
+            {
+                return (null, NotStarted(StartFailed(refusal)));
+            }
+
+            for (var attempt = 0; held == UnlockHoldOutcome.Unlocked && client is null && attempt < 4; attempt++)
+            {
+                client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+            }
+        }
+
+        await using var connected = client;
 
         if (client is null)
         {
@@ -929,7 +997,7 @@ internal static class RunCommand
             case EnvOutcome.NoProject:
             case EnvOutcome.NoProfile:
                 context.Stderr.WriteLine($"keypaste run: {(refusal is null ? resolved.Refusal : Shown(resolved.Refusal))}");
-                return (CliApp.ExitNotFound, null);
+                return (ExitCode.NotFound, null);
 
             case EnvOutcome.Unusable or EnvOutcome.Invalid when set.File is not null:
                 context.Stderr.WriteLine($"keypaste run: {OneLine(set.Label)} cannot be resolved, so nothing was started:");
@@ -940,7 +1008,7 @@ internal static class RunCommand
                     context.Stderr.WriteLine($"  {EntryNameSanitizer.SanitizeProse(line, 512).Text}");
                 }
 
-                return (CliApp.ExitInternalError, null);
+                return (ExitCode.InternalError, null);
 
             case EnvOutcome.Unusable:
                 context.Stderr.WriteLine(
@@ -952,13 +1020,13 @@ internal static class RunCommand
                 }
 
                 context.Stderr.WriteLine("Fix or remove them in KeePassXC or the app, then run again.");
-                return (CliApp.ExitInternalError, null);
+                return (ExitCode.InternalError, null);
 
             default:
                 context.Stderr.WriteLine(refusal is { Length: > 0 }
                     ? $"keypaste run: {Shown(refusal)}, so nothing was started"
                     : $"keypaste run: {resolved.Refusal}");
-                return (CliApp.ExitInternalError, null);
+                return (ExitCode.InternalError, null);
         }
 
         if (EnvironmentMerge.OverridesPath(resolved.Variables))
@@ -967,7 +1035,7 @@ internal static class RunCommand
                 $"warning: '{OneLine(set.Label)}' defines PATH; the command itself is still resolved against yours");
         }
 
-        return (CliApp.ExitSuccess, resolved);
+        return (ExitCode.Success, resolved);
     }
 
     /// <summary>Starts the child and reports its exit code as keypaste's own.</summary>
@@ -1009,15 +1077,15 @@ internal static class RunCommand
 
             case ChildOutcome.NotFound:
                 context.Stderr.WriteLine($"keypaste run: {result.Error}");
-                return CliApp.ExitCommandNotFound;
+                return ExitCode.CommandNotFound;
 
             case ChildOutcome.NotExecutable:
                 context.Stderr.WriteLine($"keypaste run: {result.Error}");
-                return CliApp.ExitCommandNotExecutable;
+                return ExitCode.CommandNotExecutable;
 
             default:
                 context.Stderr.WriteLine($"keypaste run: {result.Error}");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
         }
     }
 
@@ -1078,7 +1146,7 @@ internal static class RunCommand
     /// </summary>
     private static string Moved(EnvResolved resolved, ReferenceLine row) =>
         row.Reference is EnvReference env
-        && resolved.Sources.FirstOrDefault(source => string.Equals(source.Key, row.Name, StringComparison.Ordinal)) is { } source
+        && resolved.SourceOf(row.Name) is { } source
         && !string.Equals(source.Field, env.Key, StringComparison.Ordinal)
             ? $" {OneLine(EnvReleasePrompt.Moved(env.Key, source.Field))}"
             : string.Empty;
@@ -1118,7 +1186,7 @@ internal static class RunCommand
     private static int Fail(CliContext context, string message)
     {
         context.Stderr.WriteLine($"keypaste run: {message}");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 
     /// <summary>What a run injects: one stage of a project, or a reference file.</summary>

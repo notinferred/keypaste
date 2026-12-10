@@ -1,7 +1,7 @@
 <!--
   The desktop app's solution, deliberately separate from keypaste.slnx.
 
-  ci.yml restores and builds keypaste.slnx in each of its backend jobs. Putting Keypaste.App in
+  ci.yml restores and builds keypaste.slnx in each of its backend jobs. Putting Keypaste.Desktop in
   that solution would make every one of them restore roughly twenty Avalonia packages for a GUI
   those jobs do not test. ci.yml's desktop jobs build this solution instead, for a change the plan
   says can affect the desktop.
@@ -18,11 +18,11 @@
   <Folder Name="/src/">
     <Project Path="src/Keypaste.Core/Keypaste.Core.csproj" />
     <Project Path="src/Keypaste.Infrastructure/Keypaste.Infrastructure.csproj" />
-    <Project Path="src/Keypaste.App/Keypaste.App.csproj" />
+    <Project Path="src/Keypaste.Desktop/Keypaste.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Keypaste.App.Tests/Keypaste.App.Tests.csproj" />
-    <Project Path="tests/Keypaste.App.Windows.Tests/Keypaste.App.Windows.Tests.csproj" />
+    <Project Path="tests/Keypaste.Desktop.Tests/Keypaste.Desktop.Tests.csproj" />
+    <Project Path="tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj" />
     <Project Path="tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj" />
     <Project Path="tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj" />
     <Project Path="tests/Keypaste.EnvReporter/Keypaste.EnvReporter.csproj" />

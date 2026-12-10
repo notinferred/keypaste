@@ -24,6 +24,6 @@ internal sealed partial class KeePassInterop
             _database.RootGroup.CustomData.Set(key, value);
         }
 
-        _database.RootGroup.Touch(true, false);
+        Touch(_database.RootGroup, parents: false);
     }
 }

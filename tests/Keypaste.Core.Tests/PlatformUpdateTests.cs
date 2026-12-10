@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Updates;
 using Xunit;
@@ -153,10 +154,31 @@ public sealed class PlatformUpdateTests : IDisposable
 
         update.Prepare(Dmg(), Version.Parsed, target, Staging()).Finish(2, reopen: false);
 
-        Assert.DoesNotContain(tools.Calls, call => call.StartsWith(MacBundleUpdate.Hdiutil, StringComparison.Ordinal) || call.StartsWith(MacBundleUpdate.Ditto, StringComparison.Ordinal));
+        Assert.DoesNotContain(tools.Calls, call => call.StartsWith(MacAppLocation.Hdiutil, StringComparison.Ordinal) || call.StartsWith(MacBundleUpdate.Ditto, StringComparison.Ordinal));
         Assert.Contains(tools.Calls, call => call.StartsWith(MacBundleUpdate.Spctl, StringComparison.Ordinal));
         Assert.Equal(_launcher.Started[0].Arguments[5], _launcher.Started[1].Arguments[5]);
         Assert.Equal(2, Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(target.InstalledPath)!).Count());
+    }
+
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("bundle")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void A_mac_bundle_this_account_may_not_replace_needs_an_administrator_before_anything_downloads(string locked)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
+        Assert.SkipWhen(Internal.UnixFileFacts.CurrentUser == 0, "the test runs as root, which may write anywhere");
+        var (target, tools) = MacFixture();
+        var update = new MacBundleUpdate(tools, _launcher);
+        Assert.Null(update.RefusalBeforeDownload(target));
+        Assert.False(Updater.NeedsAdministrator(target));
+
+        File.SetUnixFileMode(locked == "folder" ? Path.GetDirectoryName(target.InstalledPath)! : target.InstalledPath, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        Assert.Equal(UpdateRefusal.NeedsAdministrator, update.RefusalBeforeDownload(target));
+        Assert.True(Updater.NeedsAdministrator(target));
+        Assert.False(Updater.NeedsAdministrator(target with { Kind = UpdateKind.LinuxAppImage }));
+        Assert.Empty(tools.Calls);
     }
 
     [Fact]
@@ -202,7 +224,8 @@ public sealed class PlatformUpdateTests : IDisposable
         }
 
         using var finish = Process.Start(info)!;
-        Thread.Sleep(300);
+        // The wait loop's sleep runs only once the trap is set, so a termination sent earlier would end the finish unswapped.
+        Eventually.Holds(() => HasChild(finish.Id), TimeSpan.FromSeconds(30), "the finish never reached its wait loop");
         using (var term = Process.Start("/bin/kill", ["-TERM", finish.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]))
         {
             term.WaitForExit();
@@ -285,9 +308,9 @@ public sealed class PlatformUpdateTests : IDisposable
     {
         var tools = new MacTools("/x", string.Empty) { MountedImages = ["/Volumes/A & B"] };
 
-        Assert.True(MoveToApplications.IsMountedDiskImage("/Volumes/A & B", tools));
-        Assert.False(MoveToApplications.IsMountedDiskImage("/Volumes/USB Stick", tools));
-        Assert.False(MoveToApplications.IsMountedDiskImage("/Volumes/A & B", new MacTools("/x", "no-hdiutil")));
+        Assert.True(MacAppLocation.IsMountedDiskImage("/Volumes/A & B", tools));
+        Assert.False(MacAppLocation.IsMountedDiskImage("/Volumes/USB Stick", tools));
+        Assert.False(MacAppLocation.IsMountedDiskImage("/Volumes/A & B", new MacTools("/x", "no-hdiutil")));
     }
 
     [Theory]
@@ -386,7 +409,7 @@ public sealed class PlatformUpdateTests : IDisposable
     [InlineData("/Volumes/keypaste 1.0.1/keypaste.app", "/Volumes/keypaste 1.0.1")]
     [InlineData("/private/var/folders/x/AppTranslocation/1/d/keypaste.app", null)]
     public void The_move_ejects_only_the_disk_image_the_app_runs_from(string bundle, string? volume) =>
-        Assert.Equal(volume, MoveToApplications.VolumeOf(bundle));
+        Assert.Equal(volume, MacAppLocation.VolumeOf(bundle));
 
     [Fact]
     public void A_windows_installer_signed_by_the_running_programs_publisher_is_installed_after_the_app_quits()
@@ -634,6 +657,9 @@ public sealed class PlatformUpdateTests : IDisposable
         return shell.ExitCode;
     }
 
+    private static bool HasChild(int processId) =>
+        Shell("pgrep -P \"$1\" > /dev/null", processId.ToString(System.Globalization.CultureInfo.InvariantCulture)) == 0;
+
     private sealed record FakeVersion(string Text)
     {
         internal Infrastructure.SemanticVersion Parsed => FakeDownloads.Parse(Text);
@@ -661,11 +687,11 @@ public sealed class PlatformUpdateTests : IDisposable
 
             return (fileName, arguments[0]) switch
             {
-                (MacBundleUpdate.Hdiutil, "info") when fault == "no-hdiutil" => new ProcessResult(false, -1, string.Empty, string.Empty),
-                (MacBundleUpdate.Hdiutil, "info") => Exit(0, output: Listing()),
-                (MacBundleUpdate.Hdiutil, "attach") when fault == "not-a-disk-image" => Exit(1, error: "hdiutil: attach failed - image not recognized"),
-                (MacBundleUpdate.Hdiutil, "attach") => Mount(path),
-                (MacBundleUpdate.Hdiutil, "detach") => Exit(0),
+                (MacAppLocation.Hdiutil, "info") when fault == "no-hdiutil" => new ProcessResult(false, -1, string.Empty, string.Empty),
+                (MacAppLocation.Hdiutil, "info") => Exit(0, output: Listing()),
+                (MacAppLocation.Hdiutil, "attach") when fault == "not-a-disk-image" => Exit(1, error: "hdiutil: attach failed - image not recognized"),
+                (MacAppLocation.Hdiutil, "attach") => Mount(path),
+                (MacAppLocation.Hdiutil, "detach") => Exit(0),
                 (MacBundleUpdate.Ditto, _) => Copy(arguments[^2], arguments[^1]),
                 (MacBundleUpdate.Codesign, "--verify") => fault == "tampered" ? Exit(1, error: $"{path}: a sealed resource is missing or invalid") : Exit(0),
                 (MacBundleUpdate.Codesign, "-d") => Exit(0, error: Signature(path)),

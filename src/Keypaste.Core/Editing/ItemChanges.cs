@@ -1,5 +1,5 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Editing;
 

@@ -12,7 +12,11 @@ namespace Keypaste.Core.Tests.Login;
 [Trait("Level", "Integration")]
 public sealed class LoginItemTests : IDisposable
 {
+    private const string _macProgram = "/Applications/keypaste.app/Contents/MacOS/keypaste-app";
+
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-login-").FullName;
+
+    private string AgentPath => Path.Combine(_home, "Library", "LaunchAgents", MacLaunchAgent.Label + ".plist");
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
@@ -236,6 +240,119 @@ public sealed class LoginItemTests : IDisposable
         Assert.Equal(new[] { "/bin/launchctl", "enable", "gui/501/com.keypaste.app" }, runner.Calls[^1]);
     }
 
+    // S-0007: a launch agent naming a bundle since moved started nothing at login and Settings read it as off.
+    [Fact]
+    public void An_earlier_agent_naming_a_moved_bundle_moves_to_the_apps_login_item_and_its_file_goes()
+    {
+        var service = new FakeAppService();
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        Assert.True(new MacLaunchAgent(_home, Path.Combine(_home, "Downloads", "key & paste.app", "Contents", "MacOS", "keypaste-app"), approval).Enable());
+        Assert.False(item.IsEnabled);
+        Assert.Equal(LoginEntry.Keypaste, item.Entry);
+
+        Assert.True(item.KeepCurrent());
+
+        Assert.Equal(1, service.Registers);
+        Assert.True(item.IsEnabled);
+        Assert.False(File.Exists(AgentPath), "the earlier agent was left beside the login item");
+        Assert.Equal(MacLoginItem.LoginItemsPlace, item.Place);
+        Assert.False(item.KeepCurrent());
+        Assert.Equal(1, service.Registers);
+    }
+
+    [Fact]
+    public void An_earlier_agent_stays_until_its_move_succeeds()
+    {
+        var service = new FakeAppService { Refuses = true };
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        Assert.True(new MacLaunchAgent(_home, _macProgram, approval).Enable());
+        var earlier = File.ReadAllBytes(AgentPath);
+
+        Assert.False(item.KeepCurrent());
+
+        Assert.Equal(earlier, File.ReadAllBytes(AgentPath));
+        Assert.Equal(LoginEntry.Keypaste, item.Entry);
+    }
+
+    [Fact]
+    public void An_earlier_agent_launchd_turned_off_is_removed_and_stays_off()
+    {
+        var service = new FakeAppService();
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        Assert.True(new MacLaunchAgent(_home, Path.Combine(_home, "gone.app", "Contents", "MacOS", "keypaste-app"), approval).Enable());
+        approval.Disabled.Add(MacLaunchAgent.Label);
+
+        Assert.True(item.KeepCurrent());
+
+        Assert.Equal(0, service.Registers);
+        Assert.False(item.IsEnabled);
+        Assert.False(File.Exists(AgentPath));
+    }
+
+    [Fact]
+    public void An_agent_for_a_copy_that_exists_one_keypaste_did_not_write_or_a_start_from_a_disk_image_moves_nothing()
+    {
+        var other = Path.Combine(_home, "Other keypaste.app", "Contents", "MacOS", "keypaste-app");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, string.Empty);
+        var service = new FakeAppService();
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+        Assert.True(new MacLaunchAgent(_home, other, approval).Enable());
+
+        Assert.False(item.KeepCurrent());
+        Assert.True(File.Exists(AgentPath));
+
+        var gone = new MacLaunchAgent(_home, Path.Combine(_home, "gone.app", "Contents", "MacOS", "keypaste-app"), approval);
+        var persons = gone.Document.Replace("<string>Interactive</string>", "<string>Background</string>", StringComparison.Ordinal);
+        File.WriteAllText(AgentPath, persons);
+
+        Assert.False(item.KeepCurrent());
+        Assert.Equal(persons, File.ReadAllText(AgentPath));
+        Assert.Equal(LoginEntry.NotKeypaste, item.Entry);
+
+        Assert.True(gone.Enable());
+        const string OnTheImage = "/Volumes/keypaste/keypaste.app/Contents/MacOS/keypaste-app";
+        var fromTheImage = new MacLoginItem(service, new MacLaunchAgent(_home, OnTheImage, approval), OnTheImage);
+
+        Assert.False(fromTheImage.KeepCurrent());
+        Assert.False(fromTheImage.Enable());
+        Assert.True(File.Exists(AgentPath));
+        Assert.Equal(0, service.Registers);
+    }
+
+    [Fact]
+    public void The_apps_login_item_reads_macOSs_status_and_turning_it_off_removes_only_keypastes_agent()
+    {
+        var service = new FakeAppService { Approves = false };
+        var approval = new FakeApproval();
+        var item = Mac(service, approval);
+
+        Assert.True(item.Enable());
+        Assert.False(item.IsEnabled);
+        Assert.True(item.AwaitsApproval);
+        Assert.Equal(LoginEntry.Keypaste, item.Entry);
+
+        service.Approves = true;
+        Assert.True(item.Enable());
+        Assert.True(item.IsEnabled);
+        Assert.False(item.AwaitsApproval);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(AgentPath)!);
+        File.WriteAllText(AgentPath, "<plist>the person's own</plist>");
+        Assert.True(item.Disable());
+        Assert.Equal(MacLoginStatus.NotRegistered, service.Status);
+        Assert.True(File.Exists(AgentPath), "turning Open at login off removed a file keypaste did not write");
+
+        Assert.True(new MacLaunchAgent(_home, _macProgram, approval).Enable());
+        Assert.True(item.Disable());
+        Assert.False(File.Exists(AgentPath));
+        Assert.Equal(1, service.Unregisters);
+    }
+
     [Fact]
     public void The_XDG_entry_quotes_the_program_for_the_desktop_entry_spec()
     {
@@ -337,6 +454,42 @@ public sealed class LoginItemTests : IDisposable
         var mac = new MacLaunchAgent(_home, "/new/keypaste-app", new FakeApproval());
         Directory.CreateDirectory(Path.GetDirectoryName(mac.FilePath)!);
         return (new WindowsRunKey(key, new FakeApproval(), @"C:\new\keypaste-app.exe"), mac, new XdgAutostart(Path.Combine(_home, "autostart"), "/new/keypaste-app"));
+    }
+
+    private MacLoginItem Mac(FakeAppService service, FakeApproval approval) =>
+        new(service, new MacLaunchAgent(_home, _macProgram, approval), _macProgram);
+
+    /// <summary>macOS's login item for the app, as SMAppService answers for a signed bundle.</summary>
+    private sealed class FakeAppService : IMacAppService
+    {
+        internal bool Refuses { get; init; }
+
+        internal bool Approves { get; set; } = true;
+
+        internal int Registers { get; private set; }
+
+        internal int Unregisters { get; private set; }
+
+        public MacLoginStatus Status { get; private set; } = MacLoginStatus.NotRegistered;
+
+        public bool Register()
+        {
+            if (Refuses)
+            {
+                return false;
+            }
+
+            Registers++;
+            Status = Approves ? MacLoginStatus.Enabled : MacLoginStatus.RequiresApproval;
+            return true;
+        }
+
+        public bool Unregister()
+        {
+            Unregisters++;
+            Status = MacLoginStatus.NotRegistered;
+            return true;
+        }
     }
 
     private sealed class FakeApproval : IStartupApproval
