@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Editing;
@@ -410,7 +409,7 @@ public static class RequestRecords
         var group = asked.Project is { } project && asked.References is null
             ? EnvProfileNames.SetName(project, asked.Profile ?? EnvProfileNames.Default)
             : null;
-        var shown = DisplayTextSanitizer.Sanitize(EnvReleasePrompt.CommandLine(asked.Command), EnvReleasePrompt.MaximumCommandLength).Text;
+        var shown = DisplayTextSanitizer.Sanitize(EnvRequestRules.CommandLine(asked.Command), EnvRequestRules.MaximumCommandLength).Text;
 
         return new AuditRecord
         {

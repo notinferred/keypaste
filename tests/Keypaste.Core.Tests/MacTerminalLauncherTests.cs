@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -137,7 +137,7 @@ public sealed class MacTerminalLauncherTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), _macOS);
 
-        var command = string.Concat(Enumerable.Repeat($"echo \"$(touch {Marker})\" 'it''s' `touch {Marker}` ", 200))[..EnvReleasePrompt.MaximumCommandLength];
+        var command = string.Concat(Enumerable.Repeat($"echo \"$(touch {Marker})\" 'it''s' `touch {Marker}` ", 200))[..EnvRequestRules.MaximumCommandLength];
         var request = Bundle(command);
 
         Assert.True(Requests().TryWrite(request, out _, out var refusal), refusal);

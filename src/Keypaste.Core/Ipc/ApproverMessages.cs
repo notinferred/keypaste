@@ -1,6 +1,5 @@
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ipc;
 
@@ -167,68 +166,6 @@ public sealed record AttachReply(string? Session, AuditMethod? Refusal, string R
     /// <param name="reason">keypaste's own words.</param>
     /// <returns>The reply.</returns>
     public static AttachReply Refused(AuditMethod method, string reason) => new(null, method, reason);
-}
-
-/// <summary>
-/// Asks the owner to release a project's env set to a runner, which starts the command with it.
-/// </summary>
-/// <remarks>
-/// The command and directory are what the person is shown; the owner runs nothing. They are the
-/// runner's claim, and a program running as the same user could claim one command and run another
-/// (THREATS.md T-30).
-/// </remarks>
-/// <param name="Project">The project whose set is asked for.</param>
-/// <param name="Command">The command the runner will start, one argument per item.</param>
-/// <param name="Directory">The directory it will start in.</param>
-public sealed record EnvRequest(string Project, IReadOnlyList<string> Command, string Directory)
-{
-    /// <summary>The vault this connection attached to.</summary>
-    public string Vault { get; init; } = string.Empty;
-
-    /// <summary>The session this connection attached to.</summary>
-    public string Session { get; init; } = string.Empty;
-
-    /// <summary>The profile asked for; the default profile travels as the original <c>env</c> kind.</summary>
-    public string Profile { get; init; } = EnvProfileNames.Default;
-
-    /// <summary>The keys the runner will inject, or null for the whole set.</summary>
-    public IReadOnlyList<string>? Keys { get; init; }
-
-    /// <summary>
-    /// Each of <see cref="Keys"/>' variable IDs in the same order, null for a key its file names without one; null from a runner
-    /// that sends none, whose keys resolve by name alone.
-    /// </summary>
-    public IReadOnlyList<string?>? Ids { get; init; }
-
-    /// <summary>What a reference file makes of the set, as the runner claims it: <c>NAME ← KEY</c> and literal <c>NAME=value</c> lines; null outside reference-file mode.</summary>
-    public IReadOnlyList<string>? FileLines { get; init; }
-
-    /// <summary>The launch pass the app's Run confirmation issued for exactly this request, or null to ask the person.</summary>
-    public string? Launch { get; init; }
-
-    /// <summary>The folder holding the <c>.env.keypaste</c> whose bytes <see cref="SealedFile"/> carries, which the person allows; null outside a folder's file.</summary>
-    public string? Folder { get; init; }
-
-    /// <summary>The folder's <c>.env.keypaste</c> exactly as read, which the owner verifies and resolves from; null outside a folder's file.</summary>
-    public byte[]? SealedFile { get; init; }
-
-    /// <summary>A description with the launch pass left out.</summary>
-    /// <returns>The set asked for, never the pass.</returns>
-    public override string ToString() =>
-        $"EnvRequest {{ Project = {Project}, Profile = {Profile}, Launch = {(Launch is null ? "none" : "<redacted>")} }}";
-}
-
-/// <summary>The owner's answer to an <see cref="EnvRequest"/>: the whole set, or why none of it.</summary>
-/// <param name="Set">The set, with its values only when its outcome is <see cref="EnvOutcome.Resolved"/>.</param>
-/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
-public sealed record EnvReply(EnvResolved Set, string Reason)
-{
-    /// <summary>A refusal's code, as its audit line records it, so a caller tells a busy approver or a cooldown from a person's Deny; null when none was sent.</summary>
-    public AuditMethod? Refusal { get; init; }
-
-    /// <summary>A description with every value left out.</summary>
-    /// <returns>The outcome, and never a value.</returns>
-    public override string ToString() => $"EnvReply {{ Outcome = {Set.Outcome}, Variables = {Set.Variables.Count} }}";
 }
 
 /// <summary>Asks the owner to lock now.</summary>
@@ -412,102 +349,4 @@ public sealed record ItemExistsReply(bool? Exists, AuditMethod Method, string Re
 
     /// <summary>Why the vault could not answer for the name, as an edit naming it would be refused; null otherwise.</summary>
     public EditRefusalKind? Refusal { get; init; }
-}
-
-/// <summary>One variable of an agent's run named by a <c>kp://</c> reference, parsed once when it is made.</summary>
-public sealed record RunReference
-{
-    /// <summary>Makes the variable and parses its reference.</summary>
-    /// <param name="name">The variable name the command sees.</param>
-    /// <param name="reference">The reference, as the agent wrote it.</param>
-    public RunReference(string name, string reference)
-    {
-        Name = name ?? throw new ArgumentNullException(nameof(name));
-        Reference = reference ?? throw new ArgumentNullException(nameof(reference));
-        Parsed = KpReferences.TryParse(reference, out var parsed, out _) ? parsed : null;
-    }
-
-    /// <summary>The variable name the command sees.</summary>
-    public string Name { get; }
-
-    /// <summary>The reference, as the agent wrote it: what is sent and shown.</summary>
-    public string Reference { get; }
-
-    /// <summary>What <see cref="Reference"/> names, or null when it is not a reference <see cref="KpReferences.TryParse"/> accepts.</summary>
-    public KpReference? Parsed { get; }
-}
-
-/// <summary>
-/// Asks the owner to release approved secrets for a command an agent's bridge will start with them in
-/// its environment.
-/// </summary>
-/// <remarks>
-/// The owner runs nothing. The program, command and directory are the bridge's claim, as a runner's
-/// are (THREATS.md T-30): they are what the person is shown and what the bridge starts.
-/// </remarks>
-public sealed record RunRequest
-{
-    /// <summary>The program's absolute path, as the bridge resolved it and will start it.</summary>
-    public required string Program { get; init; }
-
-    /// <summary>The command as the agent named it: its first item named the program.</summary>
-    public required IReadOnlyList<string> Command { get; init; }
-
-    /// <summary>The directory, every link resolved.</summary>
-    public required string Directory { get; init; }
-
-    /// <summary>The env project whose set is asked for, or null in reference mode.</summary>
-    public string? Project { get; init; }
-
-    /// <summary>The project's profile.</summary>
-    public string Profile { get; init; } = EnvProfileNames.Default;
-
-    /// <summary>Only these keys of the set, or null for the whole set.</summary>
-    public IReadOnlyList<string>? Keys { get; init; }
-
-    /// <summary>Each variable and its reference, or null in set mode.</summary>
-    public IReadOnlyList<RunReference>? References { get; init; }
-
-    /// <summary>The agent's stated reason, verbatim and untrusted (THREATS.md T-2).</summary>
-    public required string Reason { get; init; }
-
-    /// <summary>The globs the bridge was configured with.</summary>
-    public required IReadOnlyList<string> Exposure { get; init; }
-
-    /// <summary>What the client called itself. Unauthenticated.</summary>
-    public string? ClientName { get; init; }
-
-    /// <summary>What version the client claimed. Unauthenticated.</summary>
-    public string? ClientVersion { get; init; }
-
-    /// <summary>The bridge's <c>--client-label</c>, raw, as <see cref="CredentialRequest.ClientLabel"/> is.</summary>
-    public string? ClientLabel { get; init; }
-
-    /// <summary>The vault this connection attached to.</summary>
-    public string Vault { get; init; } = string.Empty;
-
-    /// <summary>The session this connection attached to.</summary>
-    public string Session { get; init; } = string.Empty;
-}
-
-/// <summary>The owner's answer to a <see cref="RunRequest"/>: the variables, or why none.</summary>
-/// <param name="Set">The variables, with values only when its outcome is <see cref="EnvOutcome.Resolved"/>.</param>
-/// <param name="Method">How it was decided, as its audit line says.</param>
-/// <param name="Reason">keypaste's own words.</param>
-public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason)
-{
-    /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
-    public IReadOnlyList<string> Entries { get; init; } = [];
-
-    /// <summary>The session that answered, or null when none did.</summary>
-    public string? Session { get; init; }
-
-    /// <summary>Whether the process that answered recorded this request in its audit log before replying.</summary>
-    /// <remarks>A frame without it reads as not recorded, the fail-closed reading.</remarks>
-    public bool Recorded { get; init; }
-
-    /// <summary>A description with every value left out.</summary>
-    /// <returns>The outcome and method, never a value.</returns>
-    public override string ToString() =>
-        $"RunReply {{ Outcome = {Set.Outcome}, Method = {Method}, Variables = {Set.Variables.Count} }}";
 }

@@ -1,4 +1,4 @@
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -105,7 +105,7 @@ public sealed record RunPrompt
             ReasonWasTruncated = named.ReasonWasTruncated,
             ReasonWasAltered = named.ReasonWasAltered,
             Program = request.Program,
-            Command = EnvReleasePrompt.CommandLine(request.Command),
+            Command = EnvRequestRules.CommandLine(request.Command),
             Directory = request.Directory,
             Project = EntryNameSanitizer.Sanitize(project).Text,
             Profile = EntryNameSanitizer.Sanitize(profile).Text,

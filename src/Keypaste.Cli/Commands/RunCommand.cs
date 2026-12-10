@@ -8,6 +8,7 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 
@@ -332,7 +333,7 @@ internal static class RunCommand
         // A variable on two items with different values is the person's to pick, here; the set is then read again.
         if (resolved.LacksOnlyPicks && again is not null)
         {
-            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvReleasePrompt.CommandLine(command), context) is { } pickRefused)
+            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvRequestRules.CommandLine(command), context) is { } pickRefused)
             {
                 context.Stderr.WriteLine($"keypaste run: {Shown(pickRefused)}, so nothing was started");
                 return null;
@@ -353,7 +354,7 @@ internal static class RunCommand
             return resolved;
         }
 
-        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvReleasePrompt.CommandLine(command), context);
+        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvRequestRules.CommandLine(command), context);
 
         if (answered.Refusal is { } refusal)
         {

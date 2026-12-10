@@ -1,4 +1,6 @@
 
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>Who asks the person to type a value keypaste does not hold.</summary>
@@ -75,7 +77,7 @@ public sealed record ValueLinkTarget(string Path, string Title, string Place, IR
 public sealed record ValuePrompt
 {
     /// <summary>The longest command line a run's box shows, the same bound a run's own prompt has.</summary>
-    public const int MaximumCommandLength = EnvReleasePrompt.MaximumCommandLength;
+    public const int MaximumCommandLength = EnvRequestRules.MaximumCommandLength;
 
     /// <summary>Who asks.</summary>
     public required ValueRequester Requester { get; init; }
@@ -203,7 +205,7 @@ public sealed record ValuePrompt
             Variable = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text,
             Protected = EnvProfileNames.IsProtected(stage),
             Command = shownCommand.Text,
-            Directory = DisplayTextSanitizer.Sanitize(directory, EnvReleasePrompt.MaximumDirectoryLength).Text,
+            Directory = DisplayTextSanitizer.Sanitize(directory, EnvRequestRules.MaximumDirectoryLength).Text,
             WasAltered = shownCommand.WasAltered,
         };
     }

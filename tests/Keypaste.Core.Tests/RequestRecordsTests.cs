@@ -1,10 +1,9 @@
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

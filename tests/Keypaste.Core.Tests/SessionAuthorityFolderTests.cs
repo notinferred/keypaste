@@ -7,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -266,7 +267,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
     [Fact]
     public async Task A_line_too_long_to_show_whole_is_never_sealed()
     {
-        var edited = Edit(Seal(), "NOTE=" + new string('x', EnvReleasePrompt.MaximumDirectoryLength + 10));
+        var edited = Edit(Seal(), "NOTE=" + new string('x', EnvRequestRules.MaximumDirectoryLength + 10));
         _fixture.Channel.SealAnswer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
 
