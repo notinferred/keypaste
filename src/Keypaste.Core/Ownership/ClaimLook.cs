@@ -12,7 +12,7 @@ namespace Keypaste.Core.Ownership;
 /// .NET claims a file held with no sharing by <c>flock</c> on macOS and Linux. On macOS, <c>lockf</c>'s <c>F_TEST</c> reports a
 /// <c>flock</c> lock, since both share one lock list there, and opening the file through libc's <c>open</c> takes none; <c>lockf</c>
 /// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon. On Linux the two are apart, so the look
-/// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode.
+/// reads <c>/proc/locks</c>, once two reads agree, for a <c>FLOCK</c> write lock on the file's device and inode.
 /// </para>
 /// <para>
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>ChildContainment</c> gives. A look that cannot read the lock
@@ -23,6 +23,7 @@ internal static class ClaimLook
 {
     private const int _readOnly = 0;
     private const int _test = 3;
+    private const int _lockListReads = 8;
 
     // The errors macOS's lockf F_TEST gives when another open file holds the lock: EAGAIN and EACCES.
     private const int _wouldBlock = 35;
@@ -43,7 +44,7 @@ internal static class ClaimLook
         try
         {
             return OperatingSystem.IsMacOS() ? LookOnMac(path)
-                : OperatingSystem.IsLinux() ? LookOnLinux(path, File.ReadAllLines("/proc/locks"))
+                : OperatingSystem.IsLinux() ? LookOnLinux(path)
                 : ClaimState.Unknown;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
@@ -59,6 +60,31 @@ internal static class ClaimLook
     internal static ClaimState FromTest(int result, int error) => result == 0 ? ClaimState.Free
         : error is _wouldBlock or _accessDenied ? ClaimState.Held
         : ClaimState.Unknown;
+
+    /// <summary>The lock list once two reads of it in a row agree, or null where it changed through every read.</summary>
+    /// <param name="read">Reads the whole list.</param>
+    /// <remarks>
+    /// The kernel hands <c>/proc/locks</c> out a page per read and finds its place again by counting entries, so a lock let go of
+    /// between two pages hides the entry after it, and a held claim can read as free; a whole list read twice alike had no such gap.
+    /// </remarks>
+    internal static string? SettledLockList(Func<string> read)
+    {
+        var last = read();
+
+        for (var again = 1; again < _lockListReads; again++)
+        {
+            var next = read();
+
+            if (next == last)
+            {
+                return next;
+            }
+
+            last = next;
+        }
+
+        return null;
+    }
 
     /// <summary>What <paramref name="locks"/>, <c>/proc/locks</c>'s lines, say of <paramref name="path"/>: held while one is a <c>flock</c> write lock on it.</summary>
     internal static ClaimState LookOnLinux(string path, IEnumerable<string> locks)
@@ -108,6 +134,9 @@ internal static class ClaimLook
 
     // libc reads a path as UTF-8 ending in a zero byte.
     private static byte[] NativePath(string path) => System.Text.Encoding.UTF8.GetBytes(path + '\0');
+
+    private static ClaimState LookOnLinux(string path) =>
+        SettledLockList(() => File.ReadAllText("/proc/locks")) is { } locks ? LookOnLinux(path, locks.Split('\n')) : ClaimState.Unknown;
 
     private static ClaimState LookOnMac(string path)
     {
