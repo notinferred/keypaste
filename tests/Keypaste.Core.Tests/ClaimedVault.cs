@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Tests;
 
@@ -10,6 +11,7 @@ namespace Keypaste.Core.Tests;
 /// keypaste under two homes does, never refusing each other. A claim is never released: it lasts as long as its vault,
 /// and the runtime closes its lock once nothing references either. A process's homes outlive it and the next test process
 /// removes them in the background, since deleting thousands of claim files at exit holds Windows' exit past the runner's limit.
+/// Each vault it opens or creates carries projects' upkeep, as one the app or the command line opens does.
 /// </remarks>
 internal static class ClaimedVault
 {
@@ -48,22 +50,36 @@ internal static class ClaimedVault
         Create(path, masterPassword, CheapKeyDerivation.Policy);
 
     internal static Vault Create(string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy keyDerivation) =>
-        Vault.Create(Claim(path), path, masterPassword, keyDerivation);
+        Attached(Vault.Create(Claim(path), path, masterPassword, keyDerivation));
+
+    /// <summary>A new vault that reads the time from <paramref name="clock"/>.</summary>
+    internal static Vault Create(string path, ReadOnlySpan<char> masterPassword, TimeProvider clock) =>
+        Attached(Vault.Create(Claim(path), path, masterPassword, CheapKeyDerivation.Policy, clock));
 
     internal static Vault CreateWith(string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey = null) =>
-        Vault.CreateWith(Claim(path), path, masterPassword, CheapKeyDerivation.Policy, keyfilePath, hardwareKey);
+        Attached(Vault.CreateWith(Claim(path), path, masterPassword, CheapKeyDerivation.Policy, keyfilePath, hardwareKey));
 
     internal static Vault Open(string path, ReadOnlySpan<char> masterPassword) =>
-        Vault.Open(Claim(path), path, masterPassword);
+        Attached(Vault.Open(Claim(path), path, masterPassword));
+
+    /// <summary>The vault at <paramref name="path"/>, reading the time from <paramref name="clock"/> from the open on.</summary>
+    internal static Vault Open(string path, ReadOnlySpan<char> masterPassword, TimeProvider clock) =>
+        Attached(Vault.Open(Claim(path), path, masterPassword, clock));
 
     internal static Vault Open(string path, ReadOnlySpan<char> masterPassword, string? keyfilePath) =>
-        Vault.Open(Claim(path), path, masterPassword, keyfilePath);
+        Attached(Vault.Open(Claim(path), path, masterPassword, keyfilePath));
 
     internal static Vault Open(string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey) =>
-        Vault.Open(Claim(path), path, masterPassword, keyfilePath, hardwareKey);
+        Attached(Vault.Open(Claim(path), path, masterPassword, keyfilePath, hardwareKey));
 
     internal static Vault Open(string path, VaultKeyParts parts, HardwareKey? hardwareKey) =>
-        Vault.Open(Claim(path), path, parts, hardwareKey);
+        Attached(Vault.Open(Claim(path), path, parts, hardwareKey));
+
+    private static Vault Attached(Vault vault)
+    {
+        ProjectUpkeep.Attach(vault);
+        return vault;
+    }
 
     internal static VaultCreationOutcome TryCreate(
         string path, ReadOnlySpan<char> password, ReadOnlySpan<char> confirmation, out Vault? created, out string failure) =>

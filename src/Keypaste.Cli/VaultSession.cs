@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Recent;
 
 namespace Keypaste.Cli;
@@ -70,6 +71,7 @@ internal static class VaultSession
             using var vault = claim is null
                 ? Vault.OpenReadOnly(path, master.Value, keyfile, home: home)
                 : Vault.Open(claim, path, master.Value, keyfile);
+            ProjectUpkeep.Attach(vault);
 
             // A line this command writes about the vault it unlocked is signed, as the app's owner signs it.
             using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, path));

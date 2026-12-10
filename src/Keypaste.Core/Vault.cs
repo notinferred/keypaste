@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.HardwareKeys;
@@ -40,6 +41,8 @@ public sealed class Vault : IDisposable
     private FileRead? _lastRead;
     private bool _keyDerivationChanged;
     private Func<Vault, bool>? _beforeEachSave;
+    private ImmutableArray<Action<VaultUpkeep>> _onOpen = [];
+    private ImmutableArray<Action<VaultUpkeep>> _beforeEachWrite = [];
 
     /// <summary>The key this unlock's base digests content with, zeroed on disposal.</summary>
     private readonly byte[] _baseKey = RandomNumberGenerator.GetBytes(32);
@@ -47,7 +50,13 @@ public sealed class Vault : IDisposable
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
-    private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, TimeProvider clock)
+    /// <param name="interop">What the vault was read into.</param>
+    /// <param name="path">The vault's file.</param>
+    /// <param name="stamp">The digest of the file as it was read, or null for a vault not yet written.</param>
+    /// <param name="claim">This process's claim on the file, or null for a vault that never saves.</param>
+    /// <param name="clock">What the vault reads the time from (<see cref="Clock"/>).</param>
+    /// <param name="copyOf">The open vault this is a fresh copy of, to reload or merge, whose upkeep it takes and runs as it opens; null for an open of its own.</param>
+    private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, TimeProvider clock, Vault? copyOf = null)
     {
         _interop = interop;
         _interop.Clock = clock;
@@ -59,16 +68,24 @@ public sealed class Vault : IDisposable
         _holdsForeignData = interop.ReadForeignData;
         _isOldFormat = interop.ReadOldFormat;
 
-        // Gone from memory at unlock without a save of its own; the next save writes the vault without them.
-        Projects.ImportRecords.ForgetExpired(interop.ReadImports(), clock.GetUtcNow(), interop.ForgetImport);
+        if (copyOf is not null)
+        {
+            lock (copyOf._state)
+            {
+                _onOpen = copyOf._onOpen;
+                _beforeEachWrite = copyOf._beforeEachWrite;
+            }
 
-        // Matched back in memory as well, so an unlock adds no save; the next save writes what was matched.
-        Projects.ProjectRecords.Repair(interop.ReadProjectRecords(), interop.ReadEnvEntries, interop.WriteProjectRecord);
+            foreach (var upkeep in _onOpen)
+            {
+                upkeep(new VaultUpkeep(interop));
+            }
+        }
     }
 
     /// <summary>
     /// What this vault reads the time from: every time it stamps on what it holds and on its backups, the deletion records, the waits
-    /// between save attempts, and import records' expiry (<see cref="Projects.ImportRecords"/>). The system's clock unless a test opens with its own.
+    /// between save attempts, and what its upkeep judges by (<see cref="VaultUpkeep.Now"/>). The system's clock unless a test opens with its own.
     /// </summary>
     /// <remarks>A copy this vault opens of its file, to reload or merge, reads the same clock.</remarks>
     internal TimeProvider Clock
@@ -188,6 +205,45 @@ public sealed class Vault : IDisposable
             combined = (Func<Vault, bool>)Delegate.Combine(current, edit);
         }
         while (!ReferenceEquals(Interlocked.CompareExchange(ref _beforeEachSave, combined, current), current));
+    }
+
+    /// <summary>
+    /// Adds a feature's upkeep of its records to each open of this vault: run now, once however often it is added, and as each copy this
+    /// vault opens of its file, to reload or merge, opens.
+    /// </summary>
+    /// <remarks>The feature attaches it from where it is composed, straight after the open, so the vault names no feature above it.</remarks>
+    internal void AddOnOpen(Action<VaultUpkeep> upkeep)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (_onOpen.Contains(upkeep))
+            {
+                return;
+            }
+
+            _onOpen = _onOpen.Add(upkeep);
+            upkeep(new VaultUpkeep(_interop));
+        }
+    }
+
+    /// <summary>
+    /// Adds a feature's upkeep of its records to each save of this vault and of each copy it opens: run under the vault's lock as the
+    /// save starts writing, so what it changes is in the bytes the save writes, and once however often it is added.
+    /// </summary>
+    /// <remarks>Unlike <see cref="AddBeforeEachSave"/>, which edits as a person's change does, this raises no <see cref="Edited"/>.</remarks>
+    internal void AddBeforeEachWrite(Action<VaultUpkeep> upkeep)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (!_beforeEachWrite.Contains(upkeep))
+            {
+                _beforeEachWrite = _beforeEachWrite.Add(upkeep);
+            }
+        }
     }
 
     /// <summary>Takes an edit <see cref="AddBeforeEachSave"/> added back out, leaving the others.</summary>
@@ -318,7 +374,7 @@ public sealed class Vault : IDisposable
         }
 
         var stamp = SourceSnapshot.Digest(Path) ?? throw new VaultException($"Could not read '{Path}'.");
-        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock);
+        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this);
     }
 
     /// <summary>Merges this open copy into <paramref name="file"/>, a fresh open of the file another program saved, leaving this copy as it was.</summary>
@@ -394,8 +450,8 @@ public sealed class Vault : IDisposable
 
         try
         {
-            using var copy = Reread(copyPath, key, claim: null, Clock);
-            using var file = Reread(Path, key, _claim, Clock);
+            using var copy = Reread(copyPath, key, claim: null, copyOf: this);
+            using var file = Reread(Path, key, _claim, copyOf: this);
             var merged = copy.MergeInto(file, out var report);
 
             if (merged != VaultMergeOutcome.Merged)
@@ -436,7 +492,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, TimeProvider clock)
+    private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, Vault copyOf)
     {
         var bytes = File.ReadAllBytes(path);
 
@@ -445,7 +501,7 @@ public sealed class Vault : IDisposable
             throw new VaultException($"'{path}' is not a KeePass database keypaste can merge.");
         }
 
-        return new Vault(KeePassInterop.Reopen(path, bytes, key), path, SHA256.HashData(bytes), claim, clock);
+        return new Vault(KeePassInterop.Reopen(path, bytes, key), path, SHA256.HashData(bytes), claim, copyOf.Clock, copyOf);
     }
 
     /// <summary>How many times one detection of another program's save starts its merge again for a save that landed before the merged copy's.</summary>
@@ -526,7 +582,7 @@ public sealed class Vault : IDisposable
             {
                 // Disposed below unless it leaves as the result's copy, a lifetime CA2000 cannot follow.
 #pragma warning disable CA2000
-                file = new Vault(KeePassInterop.Reopen(Path, bytes, key), Path, digest, _claim, Clock);
+                file = new Vault(KeePassInterop.Reopen(Path, bytes, key), Path, digest, _claim, Clock, copyOf: this);
 #pragma warning restore CA2000
             }
             catch (InvalidMasterPasswordException ex)
@@ -4395,7 +4451,11 @@ public sealed class Vault : IDisposable
 
             lock (_state)
             {
-                Projects.ImportRecords.ForgetExpired(_interop.ReadImports(), Clock.GetUtcNow(), _interop.ForgetImport);
+                foreach (var upkeep in _beforeEachWrite)
+                {
+                    upkeep(new VaultUpkeep(_interop));
+                }
+
                 _writing = true;
 
                 // A use counted while the bytes are produced may miss them, so only those counted before stay written.

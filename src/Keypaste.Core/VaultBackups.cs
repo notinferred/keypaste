@@ -402,6 +402,7 @@ public static class VaultBackups
         try
         {
             using var vault = Vault.OpenReadOnly(listed.Path, password, keyfilePath, hardwareKey);
+            Projects.ProjectUpkeep.Attach(vault);
             saveCount = vault.SaveCount;
             entries = vault.ReadEntries(includeReserved: true).Count;
             groups = vault.ReadGroupPaths(includeReserved: true).Count;
