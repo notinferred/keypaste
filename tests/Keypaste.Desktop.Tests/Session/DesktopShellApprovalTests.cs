@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Views;

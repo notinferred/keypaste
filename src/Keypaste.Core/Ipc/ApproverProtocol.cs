@@ -2,10 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 using static Keypaste.Core.Ipc.ApproverWire;
@@ -359,7 +358,7 @@ public static partial class ApproverProtocol
 
         var bytes = new byte[MaximumSealedFileBytes];
 
-        if (folder!.Length is 0 or > Approval.EnvReleasePrompt.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
+        if (folder!.Length is 0 or > EnvRequestRules.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
         {
             return false;
         }
@@ -893,7 +892,7 @@ public static partial class ApproverProtocol
     private static bool TryOptionalPass(JsonElement root, out string? pass)
     {
         pass = null;
-        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && LaunchPasses.IsWellFormed(pass));
+        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && EnvRequestRules.IsWellFormedPass(pass));
     }
 
     /// <summary>Decodes the answer to an env request.</summary>
@@ -1759,12 +1758,12 @@ public static partial class ApproverProtocol
                 || !TryString(root, "vault", out var vault)
                 || !TryString(root, "session", out var session)
                 || !TryString(root, "program", out var program)
-                || program.Length > EnvReleasePrompt.MaximumDirectoryLength
+                || program.Length > EnvRequestRules.MaximumDirectoryLength
                 || !TryStrings(root, "command", out var command)
                 || command.Count is 0 or > RunRequestRules.MaximumArguments
                 || command.Any(item => item.Length > RunRequestRules.MaximumArgumentLength)
                 || !TryString(root, "directory", out var directory)
-                || directory.Length > EnvReleasePrompt.MaximumDirectoryLength
+                || directory.Length > EnvRequestRules.MaximumDirectoryLength
                 || !TryString(root, "profile", out var profile)
                 || !TryOptionalStrings(root, "keys", out var keys)
                 || keys?.Count > RunRequestRules.MaximumVariables

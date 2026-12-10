@@ -1,5 +1,5 @@
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
 

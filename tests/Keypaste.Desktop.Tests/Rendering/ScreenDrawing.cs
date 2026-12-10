@@ -22,6 +22,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Core.Updates;
@@ -1254,7 +1255,7 @@ internal static class ScreenDrawing
     private static async Task AskAsync(Core.Ipc.ApproverClient client, AuthorityStatus.Serving serving, string vault, string label, string entry, string field)
     {
         var reply = await client.RequestAsync(
-            new Core.Ipc.CredentialRequest
+            new CredentialRequest
             {
                 Entry = entry,
                 Field = field,

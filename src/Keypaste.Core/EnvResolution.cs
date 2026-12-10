@@ -200,6 +200,9 @@ public sealed class EnvResolved
         && Problems.All(problem => Clashes.Any(clash => string.Equals(clash.Name, problem.Key, StringComparison.Ordinal))
             || Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)));
 
+    /// <summary>Whether nothing but clashes refused the set, so the person's picks are all it lacks, with nothing to type.</summary>
+    public bool LacksPicksAlone => LacksOnlyPicks && Missing.Count == 0;
+
     /// <summary>This set, with the warnings its file's references gave.</summary>
     internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
         warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
@@ -230,6 +233,34 @@ public sealed class EnvResolved
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
     public IReadOnlyList<EntryName> Entries => [.. Sources.Select(source => source.Entry).Distinct()];
+
+    /// <summary>The variable of <see cref="Variables"/> named <paramref name="key"/>, or null when the set holds none.</summary>
+    /// <param name="key">The variable's name.</param>
+    /// <returns>The first variable of that name.</returns>
+    public EnvVariable? VariableOf(string key) =>
+        Variables.FirstOrDefault(variable => string.Equals(variable.Key, key, StringComparison.Ordinal));
+
+    /// <summary>Where the variable named <paramref name="key"/> lives, or null when no source of <see cref="Sources"/> names it.</summary>
+    /// <param name="key">The variable's name.</param>
+    /// <returns>The first source of that name.</returns>
+    public EnvSource? SourceOf(string key) =>
+        Sources.FirstOrDefault(source => string.Equals(source.Key, key, StringComparison.Ordinal));
+
+    /// <summary>Each text a placeholder filled into the value of the variable named <paramref name="key"/>, in <see cref="Fills"/> order.</summary>
+    /// <param name="key">The variable's name.</param>
+    /// <returns>The texts; empty when none were filled in.</returns>
+    public IEnumerable<string> FillsOf(string key) =>
+        Fills.Where(fill => string.Equals(fill.Key, key, StringComparison.Ordinal)).Select(fill => fill.Value);
+
+    /// <summary>Each problem of <see cref="Problems"/> on one of the variables named, in the order resolving found them.</summary>
+    /// <param name="keys">The variables' names.</param>
+    /// <returns>The problems; empty when those variables have none.</returns>
+    public IReadOnlyList<EnvProblem> ProblemsOf(IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        return [.. Problems.Where(problem => keys.Contains(problem.Key, StringComparer.Ordinal))];
+    }
 
     /// <summary>The names a person is asked about.</summary>
     public EnvPreview Preview => new(Project, [.. Variables.Select(variable => variable.Key)])
@@ -555,12 +586,11 @@ public static class EnvResolution
     internal static List<EnvMember> Members(EnvSnapshot snapshot, string project, string profile, out bool exists)
     {
         var tagged = snapshot.Entries
-            .Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath) && entry.IsTaggedInto(project, profile))
+            .Where(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, profile))
             .ToList();
 
         exists = tagged.Count > 0;
-        return [.. tagged.SelectMany(entry => entry.Fields
-            .Where(field => EnvConvention.IsVariableField(field.Key, entry.GroupNames, project))
+        return [.. tagged.SelectMany(entry => entry.VariableFields(project)
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
     }
 
@@ -619,8 +649,7 @@ public static class EnvResolution
 
     /// <summary>Whether a vault holds a project: an entry tagged into any of its environments.</summary>
     internal static bool ProjectExists(EnvSnapshot snapshot, string project) =>
-        snapshot.Entries.Any(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath)
-            && entry.Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, project, StringComparison.Ordinal)));
+        snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project));
 
     /// <summary>Whether a variable is a custom field named like a standard one in another case, which keypaste never releases.</summary>
     /// <param name="source">Where the variable lives.</param>
@@ -678,7 +707,7 @@ public static class EnvResolution
 
     /// <summary>That a member's entry expired at or before now, naming it, or null when it has not.</summary>
     private static EnvProblem? Expired(EnvMember member, DateTimeOffset now) =>
-        member.Entry.Entry.Expires is { } expires && expires <= now
+        member.Entry.ExpiredAt(now) is { } expires
             ? new EnvProblem(member.Key, $"expired {expires.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)} ({Where([member])})")
             : null;
 

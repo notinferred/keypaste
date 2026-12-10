@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Internal;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;

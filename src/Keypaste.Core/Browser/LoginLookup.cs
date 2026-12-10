@@ -40,6 +40,18 @@ public sealed class LoginLookup
     /// <summary>Where the page's form posts when that is another registrable domain, which the person is told; otherwise null.</summary>
     public WebOrigin? OtherSiteForm { get; }
 
+    /// <summary>What the page's list warns of before a pick, such as its connection not being secure, or empty.</summary>
+    public string Warning =>
+        OtherSiteForm is { } form ? $"This form sends what you fill to {form.Host}, another site."
+        : Page.Scheme == Uri.UriSchemeHttp ? "This page's connection is not secure."
+        : Page.IsSingleLabel ? $"Anyone on this network can answer to {Page.Host}."
+        : string.Empty;
+
+    /// <summary>Whether the page, or the other site its form posts to, is on this host.</summary>
+    /// <param name="host">The host, compared ordinally.</param>
+    /// <returns><see langword="true"/> when either is.</returns>
+    public bool IsOn(string host) => host == Page.Host || host == OtherSiteForm?.Host;
+
     /// <summary>Reads the extension's request.</summary>
     /// <param name="url">The page's URL, which a browser writes with its host in A-labels.</param>
     /// <param name="submitUrl">Where the page's form posts, or null or empty when it names nowhere else.</param>

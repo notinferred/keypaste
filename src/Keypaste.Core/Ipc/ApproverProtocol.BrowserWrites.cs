@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using Keypaste.Core.Requests;
 
 using static Keypaste.Core.Ipc.ApproverWire;
 

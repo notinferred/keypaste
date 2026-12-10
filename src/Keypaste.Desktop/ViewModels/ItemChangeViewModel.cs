@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.ViewModels;
 

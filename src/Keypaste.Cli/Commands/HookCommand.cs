@@ -7,6 +7,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 

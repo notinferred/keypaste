@@ -454,7 +454,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
                 var store = new EnvStore(vault);
                 var plan = store.PlanAtHome(project, stage, [new(key, new string(held.Value))]);
 
-                if (!plan.Keys.SequenceEqual(shown) || plan.Refusal is not null)
+                if (!plan.Matches(shown) || plan.Refusal is not null)
                 {
                     stopped = Changed(stage);
                     return false;

@@ -6,6 +6,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using static Keypaste.Browser.ExtensionProtocol;
 

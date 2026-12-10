@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 

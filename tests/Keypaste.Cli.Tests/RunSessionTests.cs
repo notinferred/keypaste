@@ -4,6 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -635,7 +636,7 @@ public sealed class RunSessionTests : IDisposable
     public async Task Without_session_a_pass_is_never_sent_and_the_child_does_not_inherit_it()
     {
         await using var liar = Liar.Start(this, EnvResolved.Released("dev", [new EnvVariable("TOKEN", "from-the-liar")]));
-        _harness.Environment[LaunchPasses.EnvironmentVariable] = new string('A', LaunchPasses.Length);
+        _harness.Environment[LaunchPasses.EnvironmentVariable] = new string('A', EnvRequestRules.PassLength);
         _harness.Prompt.Enqueue(_master);
 
         _harness.AssertExit(0, _harness.Run(["run", "--vault", _harness.VaultPath, "dev", "--", .. _deploy]));

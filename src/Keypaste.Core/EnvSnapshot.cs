@@ -37,8 +37,46 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
             && string.Equals(tag.Project, project, StringComparison.Ordinal)
             && string.Equals(tag.Environment, environment, StringComparison.Ordinal));
 
+    /// <summary>Whether one of its own tags puts it in any environment of a project.</summary>
+    /// <param name="project">The project.</param>
+    /// <returns><see langword="true"/> for a member tag naming it.</returns>
+    public bool IsTaggedInto(string project) =>
+        Tags.Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, project, StringComparison.Ordinal));
+
     /// <summary>Whether any of its own tags puts it in any project.</summary>
     public bool IsTagged => Tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member);
+
+    /// <summary>Whether it sits in one of keypaste's own groups (<see cref="ReservedGroups"/>), which no project reads.</summary>
+    public bool IsInReservedGroup => ReservedGroups.IsReserved(Entry.GroupPath);
+
+    /// <summary>Its fields that are variables of a project, as <see cref="EnvConvention.IsVariableField"/> reads them, in <see cref="Fields"/> order.</summary>
+    /// <param name="project">The project.</param>
+    /// <returns>Each such field with its value.</returns>
+    public IEnumerable<KeyValuePair<string, string>> VariableFields(string project) =>
+        Fields.Where(field => EnvConvention.IsVariableField(field.Key, GroupNames, project));
+
+    /// <summary>When it expired, or null when it has not by <paramref name="now"/>.</summary>
+    /// <param name="now">What expiry is judged against.</param>
+    /// <returns>Its expiry time, when that is at or before now.</returns>
+    public DateTimeOffset? ExpiredAt(DateTimeOffset now) =>
+        Entry.Expires is { } expires && expires <= now ? expires : null;
+
+    /// <summary>The other environments its own tags put it in, besides <paramref name="project"/>/<paramref name="environment"/>, in ordinal order.</summary>
+    /// <param name="project">The project left out.</param>
+    /// <param name="environment">The environment left out.</param>
+    /// <returns>Each other membership once.</returns>
+    public IReadOnlyList<ProjectMembership> AlsoIn(string project, string environment) =>
+    [
+        .. Tags
+            .Select(ProjectTag.Read)
+            .Where(tag => tag.Kind == ProjectTagKind.Member)
+            .Select(tag => new ProjectMembership(tag.Project!, tag.Environment!))
+            .Where(membership => !(string.Equals(membership.Project, project, StringComparison.Ordinal)
+                && string.Equals(membership.Environment, environment, StringComparison.Ordinal)))
+            .Distinct()
+            .OrderBy(membership => membership.Project, StringComparer.Ordinal)
+            .ThenBy(membership => membership.Environment, StringComparer.Ordinal),
+    ];
 }
 
 /// <summary>Every live entry and group path of a vault, read together, for resolving projects.</summary>

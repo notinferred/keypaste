@@ -127,7 +127,7 @@ internal sealed partial class ActivityRow : ObservableObject
     internal static ActivityRow WaitingSet(int number, WaitingSet waiting)
     {
         var prompt = waiting.Prompt;
-        var fields = string.Join(", ", prompt.Fields.Select(field => $"{field.Entry} · {field.Field}"));
+        var fields = prompt.ItemsAndFields;
 
         return new(number, prompt.Client, prompt.Label ?? "none configured", fields, "linked set", "answered for you in " + Seconds(waiting.Remaining))
         {

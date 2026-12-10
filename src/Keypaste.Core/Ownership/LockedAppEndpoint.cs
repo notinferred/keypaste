@@ -25,9 +25,6 @@ namespace Keypaste.Core.Ownership;
 /// </remarks>
 public sealed class LockedAppEndpoint : IDisposable
 {
-    /// <summary>What every locked app endpoint's name starts with.</summary>
-    public const string Prefix = "keypaste-locked-";
-
     /// <summary>The longest line either side sends.</summary>
     public const int LongestLine = EndpointLines.LongestLine;
 
@@ -50,14 +47,14 @@ public sealed class LockedAppEndpoint : IDisposable
 
     /// <summary>The endpoint a locked app listens on for <paramref name="vault"/>.</summary>
     /// <param name="vault">The vault, as every keypaste process names it.</param>
-    /// <returns><see cref="Prefix"/> and the vault's key.</returns>
+    /// <returns><see cref="VaultIdentity.LockedAppPrefix"/> and the vault's key.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
     /// <remarks>As long as the launch endpoint's name, which keeps the socket's path, under the temporary folder, inside macOS's 104 bytes.</remarks>
     public static string NameFor(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return Prefix + vault.Key;
+        return VaultIdentity.LockedAppPrefix + vault.Key;
     }
 
     /// <summary>Listens on <paramref name="name"/> for requests to <paramref name="vault"/> that wait for its unlock.</summary>

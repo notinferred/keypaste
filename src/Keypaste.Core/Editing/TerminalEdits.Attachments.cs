@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Editing;
 
 // set --attach and rm --attachment: an item's attachments, named and sized and never shown.

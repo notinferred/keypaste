@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>
 /// The tokens whose cancellation withdraws the request the calling flow is answering, kept for

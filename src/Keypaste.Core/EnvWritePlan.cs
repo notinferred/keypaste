@@ -118,6 +118,23 @@ public sealed class EnvWritePlan
     internal IEnumerable<IGrouping<EntryName, EnvKeyWrite>> ToWrite =>
         Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => key.Entry);
 
+    /// <summary>The keys to write, grouped by their entry and what the write does to them, in the order each group's first key comes.</summary>
+    internal IEnumerable<IGrouping<(EntryName Entry, EnvWriteChange Change), EnvKeyWrite>> ToWriteByChange =>
+        Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => (key.Entry, key.Change));
+
+    /// <summary>Whether it plans exactly these keys, as a plan shown before did, so applying it does what was shown.</summary>
+    /// <param name="shown">The keys of the plan shown.</param>
+    /// <returns><see langword="true"/> when every key, its change, entry, field and other environments are the same, in the same order.</returns>
+    public bool Matches(IReadOnlyList<EnvKeyWrite> shown) => Keys.SequenceEqual(shown);
+
+    /// <summary>The plan for one key, or null when it has none.</summary>
+    internal EnvKeyWrite? For(string key) =>
+        Keys.FirstOrDefault(write => string.Equals(write.Key, key, StringComparison.Ordinal));
+
+    /// <summary>The field each key on an entry is held in or added as, changed or not.</summary>
+    internal IEnumerable<string> FieldsOn(EntryName entry) =>
+        Keys.Where(key => key.Entry == entry).Select(key => key.Field);
+
     internal string Value(string key) => _values[key];
 
     internal static EnvWritePlan Refused(string project, string environment, string refusal) =>

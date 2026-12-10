@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Principal;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Polly;
 using Polly.Retry;

@@ -7,7 +7,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -362,7 +362,7 @@ internal static class AgentsCommand
                 [.. rules.AgentCategories.Select(own => new[] { Shown(own.Agent), FieldCategories.Key(own.Category), Word(own.Rule) })]);
         }
 
-        if (rules.Answers.Count + rules.Picks.Count > 0)
+        if (rules.KeepsAnyAnswer)
         {
             writer.WriteLine();
             Table(

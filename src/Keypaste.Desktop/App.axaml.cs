@@ -16,9 +16,11 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Clipboard;
@@ -209,7 +211,7 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
         _vaults.OpenedFirstHere += (_, _) => Dispatcher.UIThread.Post(OfferTour);
 
-        InterfaceZoom.Set(_preferences.Current.Window?.ZoomPercent ?? Core.Settings.WindowLayout.ActualSizePercent);
+        InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
         _window = new MainWindow();
         _window.AskForVibrancy(_preferences.ReduceTransparency);
@@ -299,7 +301,7 @@ internal sealed partial class App : Application, IDisposable
             {
                 OpenWindow();
 
-                if (path is not null && Core.Ownership.HandedLink.TryParse(path, out var link))
+                if (path is not null && HandedLink.TryParse(path, out var link))
                 {
                     TakeLink(link);
                 }
@@ -696,7 +698,7 @@ internal sealed partial class App : Application, IDisposable
             OpenWindow();
             TakeHanded(path);
         }
-        else if (e is ProtocolActivatedEventArgs { Uri: { } uri } && Core.Ownership.HandedLink.TryParse(uri.OriginalString, out var link))
+        else if (e is ProtocolActivatedEventArgs { Uri: { } uri } && HandedLink.TryParse(uri.OriginalString, out var link))
         {
             TakeLink(link);
         }
@@ -760,12 +762,12 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        var left = _preferences.Current.Window;
+        var kept = _preferences.Current;
 
         var tables = _shell?.Tables;
 
-        if (_window.Layout(_shell?.SidebarHidden ?? left?.SidebarHidden ?? false, tables is null ? left?.TableSorts : tables.SortsText, tables is null ? left?.TableWidths : tables.WidthsText) is { } layout
-            && (left is not null || layout != _untouchedLayout))
+        if (_window.Layout(_shell?.SidebarHidden ?? kept.SidebarHidden, tables is null ? kept.TableSorts : tables.SortsText, tables is null ? kept.TableWidths : tables.WidthsText) is { } layout
+            && (kept.Window is not null || layout != _untouchedLayout))
         {
             _preferences.KeepWindow(layout);
         }
@@ -1621,11 +1623,11 @@ internal sealed partial class App : Application, IDisposable
     /// What a page's list asked keypaste to show: the window forward, then a vault's unlock form or New login in the shell, or the
     /// vault on the unlock screen when every vault is locked. A locked vault the browser asked to unlock hands keypaste back to it once open.
     /// </summary>
-    private void ShowAsked(Core.Ipc.BrowserShow what, string vault, Core.Browser.NewLoginPage page)
+    private void ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page)
     {
         OpenWindow();
 
-        if (what == Core.Ipc.BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
+        if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
         {
             _unlockForBrowser = _vaults.PathOf(asked.Session);
         }
@@ -1634,7 +1636,7 @@ internal sealed partial class App : Application, IDisposable
         {
             shell.ShowAsked(what, vault, page);
         }
-        else if (what == Core.Ipc.BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
+        else if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
         {
             // Unlock… is the person's press in their paired browser.
             _unlock?.TakeHanded(path);

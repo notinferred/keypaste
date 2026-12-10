@@ -1,9 +1,8 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.AuditRecords;
 
@@ -288,7 +287,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord Save(AuditClient client, Ipc.SaveRequest request, AuditDecision decision, AuditMethod method, string reason, string? session, string? vault)
+    public static AuditRecord Save(AuditClient client, SaveRequest request, AuditDecision decision, AuditMethod method, string reason, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -369,7 +368,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord ItemChange(AuditClient client, Ipc.ItemChangeRequest request, AuditDecision decision, AuditMethod method, string reason, string? resolved, string? item, string? session, string? vault)
+    public static AuditRecord ItemChange(AuditClient client, ItemChangeRequest request, AuditDecision decision, AuditMethod method, string reason, string? resolved, string? item, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -409,7 +408,7 @@ public static class RequestRecords
         var group = asked.Project is { } project && asked.References is null
             ? EnvProfileNames.SetName(project, asked.Profile ?? EnvProfileNames.Default)
             : null;
-        var shown = DisplayTextSanitizer.Sanitize(EnvReleasePrompt.CommandLine(asked.Command), EnvReleasePrompt.MaximumCommandLength).Text;
+        var shown = DisplayTextSanitizer.Sanitize(EnvRequestRules.CommandLine(asked.Command), EnvRequestRules.MaximumCommandLength).Text;
 
         return new AuditRecord
         {
@@ -527,7 +526,7 @@ public static class RequestRecords
     {
         ArgumentNullException.ThrowIfNull(clash);
 
-        var item = Editing.TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
+        var item = TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
         return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage, in {madeIn}", item, session, vault);
     }
 
@@ -588,7 +587,7 @@ public static class RequestRecords
             Client = client,
             Args = new AuditArgs
             {
-                Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
+                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
             },
             Decision = AuditDecision.Granted,
@@ -870,7 +869,7 @@ public static class RequestRecords
         {
             Args = line.Args with
             {
-                Entry = EntryNameSanitizer.SanitizePath(Editing.TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
+                Entry = EntryNameSanitizer.SanitizePath(TerminalEdit.PathOf(item), maximumLength: AuditArgs.EntryLength).Text,
                 Item = item.Uuid,
             },
         };

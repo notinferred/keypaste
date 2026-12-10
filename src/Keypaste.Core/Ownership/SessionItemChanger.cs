@@ -3,7 +3,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -223,9 +223,9 @@ public sealed class SessionItemChanger
 
             if (!written.Made)
             {
-                _narrate?.Invoke($"did not {says}: {written.Saved.Reason}");
+                _narrate?.Invoke($"did not {says}: {written.SaveReason}");
                 var after = written.Recorded ? "the change was recorded and then not saved, so it was not made" : $"{allowed}, and the vault was not saved";
-                return Refused(SessionEditor.MethodOf(written.Saved), $"{after}: {written.Saved.Reason}", where, item.Uuid);
+                return Refused(written.SaveMethod, $"{after}: {written.SaveReason}", where, item.Uuid);
             }
 
             _narrate?.Invoke($"{says}: done");

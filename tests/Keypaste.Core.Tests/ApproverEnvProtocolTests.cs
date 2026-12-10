@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 

@@ -1,6 +1,6 @@
 using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Core.Requests;
 
 /// <summary>
 /// An agent's request for a value by what it is for: a project's variable in one stage, or a field of an item it names. A value

@@ -1,7 +1,5 @@
-using Keypaste.Core.Agents;
-using Keypaste.Core.Ipc;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>The shape of an agent's request to save a value, checked by the bridge before it asks and by the owner again.</summary>
 public static class SaveRequestRules
@@ -50,7 +48,7 @@ public static class SaveRequestRules
         }
 
         return string.Equals(request.Field, Password, StringComparison.Ordinal)
-            || (CredentialFields.IsAgentCustom(request.Field) && !FieldCategories.IsPasskey(request.Field))
+            || (CredentialFields.IsAgentCustom(request.Field) && !CredentialFields.IsPasskey(request.Field))
                 ? null
                 : new CredentialRequestProblem("field", "is password or a custom field's name");
     }

@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;

@@ -4,7 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -408,7 +408,7 @@ public sealed partial class SessionAuthority
             () => _recorder.Recorded(RequestRecords.LetAskAgain(who, where, variable, lifetime.Id, _vault.Key))) > 0;
     }
 
-    private static string TerminalEditPath(EntryName name) => Editing.TerminalEdit.PathOf(name);
+    private static string TerminalEditPath(EntryName name) => TerminalEdit.PathOf(name);
 
     /// <summary>A value line naming, by its ID, the item a suggestion released from; unchanged without one.</summary>
     private static AuditRecord NamingItem(AuditRecord line, string? item) => item is null ? line : line with { Args = line.Args with { Item = item } };

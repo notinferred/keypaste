@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -17,7 +19,7 @@ namespace Keypaste.Core.Approval;
 public sealed record ShellLoadPrompt
 {
     /// <summary>The longest folder shown, and so the longest accepted.</summary>
-    public const int MaximumDirectoryLength = EnvReleasePrompt.MaximumDirectoryLength;
+    public const int MaximumDirectoryLength = EnvRequestRules.MaximumDirectoryLength;
 
     /// <summary>What the requester line calls the hook.</summary>
     public const string HookName = "keypaste hook";

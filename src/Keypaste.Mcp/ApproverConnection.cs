@@ -1,6 +1,7 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp;
 
@@ -117,7 +118,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
     /// <summary>How many exchanges this bridge carries at once: the one on screen and the most its agent may have waiting behind it.</summary>
-    internal const int Lanes = ApprovalLimits.MaximumWaiting + 1;
+    internal const int Lanes = WaitingRequests.MaximumPerAgent + 1;
 
     private readonly object _lanesLock = new();
     private readonly List<Lane> _lanes = [];

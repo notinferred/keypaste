@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
-using Keypaste.Core.Online;
 
-namespace Keypaste.Core.Ownership;
+namespace Keypaste.Core.Online;
 
 /// <summary>What a <c>keypaste:</c> link the system handed the app asks for.</summary>
 public enum HandedLinkKind

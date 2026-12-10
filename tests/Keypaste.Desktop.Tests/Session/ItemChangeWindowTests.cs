@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;

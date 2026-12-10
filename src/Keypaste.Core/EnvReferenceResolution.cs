@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 
@@ -112,7 +111,7 @@ public static class EnvReferenceResolution
                     }
 
                     (value, why) = Pick(set, env);
-                    parts = [.. PartsOf(set, env.Key)];
+                    parts = [.. set.FillsOf(env.Key)];
 
                     if (why is not null && set.Missing.Any(gap => string.Equals(gap.Key, env.Key, StringComparison.Ordinal)))
                     {
@@ -125,7 +124,7 @@ public static class EnvReferenceResolution
                     }
                     live |= set.RequiresLiveApproval;
 
-                    if (set.Sources.FirstOrDefault(candidate => string.Equals(candidate.Key, env.Key, StringComparison.Ordinal)) is { } origin)
+                    if (set.SourceOf(env.Key) is { } origin)
                     {
                         source = origin with { Key = line.Name };
                         Offer(warnings, line, env, Projects.ProjectRecords.IdOf(snapshot, Projects.ProjectRecords.Group(records, env.Project), origin));
@@ -222,10 +221,10 @@ public static class EnvReferenceResolution
             else if (line.Reference is EnvReference env
                 && string.Equals(env.Project, asked ?? released.Project, StringComparison.Ordinal)
                 && string.Equals(env.Profile, released.Profile, StringComparison.Ordinal)
-                && released.Variables.FirstOrDefault(variable => string.Equals(variable.Key, env.Key, StringComparison.Ordinal)) is { } found)
+                && released.VariableOf(env.Key) is { } found)
             {
                 variables.Add(new EnvVariable(line.Name, found.Value));
-                fills.AddRange(PartsOf(released, env.Key).Select(part => new EnvVariable(line.Name, part)));
+                fills.AddRange(released.FillsOf(env.Key).Select(part => new EnvVariable(line.Name, part)));
             }
             else
             {
@@ -366,10 +365,6 @@ public static class EnvReferenceResolution
 
     private const string _stale = "cannot be read: the vault no longer matches its file";
 
-    /// <summary>Each text a placeholder filled into one variable of a set.</summary>
-    private static IEnumerable<string> PartsOf(EnvResolved set, string key) =>
-        set.Fills.Where(fill => string.Equals(fill.Key, key, StringComparison.Ordinal)).Select(fill => fill.Value);
-
     /// <summary>A value, a reason, or neither when the line is withheld because another line of its profile is refused.</summary>
     private static (string? Value, string? Why) Pick(EnvResolved set, EnvReference env)
     {
@@ -382,7 +377,7 @@ public static class EnvReferenceResolution
 
             // The set holds only the file's keys, so each problem is reported on the line naming its
             // key; a line whose key is sound is withheld with the rest of the file.
-            var own = set.Problems.Where(problem => string.Equals(problem.Key, env.Key, StringComparison.Ordinal)).ToList();
+            var own = set.ProblemsOf([env.Key]);
 
             if (own.Count == 0)
             {
@@ -395,7 +390,7 @@ public static class EnvReferenceResolution
                   string.Join("; ", own.Select(problem => $"{problem.Key} {problem.Reason}")));
         }
 
-        return set.Variables.FirstOrDefault(variable => string.Equals(variable.Key, env.Key, StringComparison.Ordinal)) is { } found
+        return set.VariableOf(env.Key) is { } found
             ? (found.Value, null)
             : (null, $"{env.Key} {_missing}");
     }

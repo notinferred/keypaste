@@ -5,6 +5,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Globalization;

@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli.Output;
 

@@ -1,5 +1,5 @@
 using Keypaste.Core.Approval;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;
 
@@ -207,7 +207,7 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <returns>Whether it was made, and keypaste's words.</returns>
-    internal Core.Ipc.RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) => _host.ChangeRules(agent, change);
+    internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) => _host.ChangeRules(agent, change);
 
     /// <summary>The pairings this computer holds for the unlocked vaults, with when each was last proven.</summary>
     internal IReadOnlyList<Core.Ownership.PairingRow> Pairings() => _host.Pairings();

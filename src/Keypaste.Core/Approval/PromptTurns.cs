@@ -1,9 +1,10 @@
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 namespace Keypaste.Core.Approval;
 
 /// <summary>
 /// One prompt in front of the person at a time, and the agents' requests that arrive meanwhile waiting their turn in the
-/// order they came, at most <see cref="ApprovalLimits.MaximumWaiting"/> for each agent.
+/// order they came, at most <see cref="WaitingRequests.MaximumPerAgent"/> for each agent.
 /// </summary>
 /// <remarks>
 /// A request that does not name an agent never waits: it takes the turn now or is refused as busy. A waiting request leaves the queue the moment it is withdrawn, so a lock, which withdraws
@@ -21,9 +22,9 @@ public sealed class PromptTurns
     /// <summary>The one terminal's file this app's vaults hold at a time, shared as the queue is, so its memory is bounded app-wide.</summary>
     public AttachmentStaging Files { get; } = new();
 
-    /// <summary>A queue holding at most <see cref="ApprovalLimits.MaximumWaiting"/> of each agent's requests.</summary>
+    /// <summary>A queue holding at most <see cref="WaitingRequests.MaximumPerAgent"/> of each agent's requests.</summary>
     public PromptTurns()
-        : this(ApprovalLimits.MaximumWaiting)
+        : this(WaitingRequests.MaximumPerAgent)
     {
     }
 

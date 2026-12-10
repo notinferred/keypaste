@@ -100,7 +100,7 @@ public sealed class AccountJourneyTests : IDisposable
         Assert.False(Shows(window, "SendSignInLink"));
 
         // The emailed link, opened on this computer, reaches keypaste through its scheme and needs nothing more.
-        Assert.True(Core.Ownership.HandedLink.TryParse($"keypaste://account/confirm?l={login.Key}&c={_server.LinkSecrets[login.Key]}", out var link));
+        Assert.True(HandedLink.TryParse($"keypaste://account/confirm?l={login.Key}&c={_server.LinkSecrets[login.Key]}", out var link));
         shell.TakeLink(link);
         await shell.SignInConfirming;
         await Until(() => Shows(window, "CreateLink"));
@@ -430,7 +430,7 @@ public sealed class AccountJourneyTests : IDisposable
         var elsewhere = new AccountSignIn(new AccountClient(_server), new AccountStore(Path.Combine(_fixture.Home, "..", "elsewhere")), _clock);
         var (started, _) = await elsewhere.StartAsync("sam@acme.dev", CancellationToken.None);
 
-        shell.TakeLink(new Core.Ownership.HandedLink(Core.Ownership.HandedLinkKind.SignIn, started!.Id, _server.LinkSecrets[started.Id]));
+        shell.TakeLink(new HandedLink(HandedLinkKind.SignIn, started!.Id, _server.LinkSecrets[started.Id]));
         await shell.SignInConfirming;
         WindowInput.Drain();
 

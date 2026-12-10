@@ -1,7 +1,7 @@
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;

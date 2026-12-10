@@ -3,7 +3,6 @@ using System.Globalization;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

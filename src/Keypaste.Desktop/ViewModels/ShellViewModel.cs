@@ -1,12 +1,12 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -116,8 +116,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Authority = authority;
         ApplyTheme = applyTheme ?? (_ => { });
         Preferences = preferences ?? new DesktopPreferences(home);
-        SidebarHidden = Preferences.Current.Window?.SidebarHidden ?? false;
-        Tables = TableStates.Read(Preferences.Current.Window?.TableSorts, Preferences.Current.Window?.TableWidths);
+        SidebarHidden = Preferences.Current.SidebarHidden;
+        Tables = TableStates.Read(Preferences.Current.TableSorts, Preferences.Current.TableWidths);
         _clock = clock ?? TimeProvider.System;
         _post = post;
 

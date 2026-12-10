@@ -1,4 +1,4 @@
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 
@@ -77,6 +77,9 @@ public sealed record RunPrompt
     /// <summary>The variables, in the order the command receives them.</summary>
     public required IReadOnlyList<RunPromptVariable> Variables { get; init; }
 
+    /// <summary>Where each variable's value lives, in <see cref="Variables"/> order.</summary>
+    public IEnumerable<string> NamedEntries => Variables.Select(variable => variable.Entry);
+
     /// <summary>Builds the prompt for a request <see cref="RunRequestRules"/> accepted.</summary>
     /// <param name="request">The request.</param>
     /// <param name="project">The project, or the mixed name for references.</param>
@@ -105,7 +108,7 @@ public sealed record RunPrompt
             ReasonWasTruncated = named.ReasonWasTruncated,
             ReasonWasAltered = named.ReasonWasAltered,
             Program = request.Program,
-            Command = EnvReleasePrompt.CommandLine(request.Command),
+            Command = EnvRequestRules.CommandLine(request.Command),
             Directory = request.Directory,
             Project = EntryNameSanitizer.Sanitize(project).Text,
             Profile = EntryNameSanitizer.Sanitize(profile).Text,

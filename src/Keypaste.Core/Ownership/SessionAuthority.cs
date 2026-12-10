@@ -6,10 +6,10 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -1127,7 +1127,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // A request carrying a pass is never shown on a prompt, and Claims holds its command to the one IssueLaunch bounded.
-        if (EnvReleasePrompt.Problem(request.Project, request.Command, request.Directory, boundCommandLine: launch is null) is { } problem)
+        if (EnvRequestRules.Problem(request.Project, request.Command, request.Directory, boundCommandLine: launch is null) is { } problem)
         {
             return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, problem), launch);
         }
@@ -1263,7 +1263,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 ValueRequester.Run,
                 RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
                 string.Empty,
-                EnvReleasePrompt.CommandLine(request.Command),
+                EnvRequestRules.CommandLine(request.Command),
                 $"pick\0{_runRequester}",
                 null,
                 AuditClient.Of(RunnerClient, CoreInfo.Version, null),
@@ -1286,7 +1286,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 resolved.Missing,
                 ValueRequester.Run,
                 RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
-                EnvReleasePrompt.CommandLine(request.Command),
+                EnvRequestRules.CommandLine(request.Command),
                 request.Directory,
                 _runRequester,
                 AuditClient.Of(RunnerClient, CoreInfo.Version, null),
@@ -1392,7 +1392,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             Record(admitted, answered.Entries, client, "run");
 
-            _environments?.Narrate?.Invoke($"released {answered.Set.Variables.Count} variable(s) to {client} for `{EnvReleasePrompt.CommandLine(request.Command)}` once");
+            _environments?.Narrate?.Invoke($"released {answered.Set.Variables.Count} variable(s) to {client} for `{EnvRequestRules.CommandLine(request.Command)}` once");
         }
         else if (delivered.Set.Outcome == EnvOutcome.Resolved)
         {
@@ -1571,18 +1571,18 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // A whole stage's run gets a typed value only for a name the stage still lacks; one saved meanwhile is the stage's own.
             resolved = stage;
-            typed = [.. typed.Where(value => !stage.Variables.Any(variable => string.Equals(variable.Key, value.Key, StringComparison.Ordinal)))];
+            typed = [.. typed.Where(value => stage.VariableOf(value.Key) is null)];
         }
 
         // A variable on two items with different values is the person's to pick, never the agent's; the run waits on it and is read again.
-        if (resolved.LacksOnlyPicks && resolved.Missing.Count == 0 && environments.VaultFor(admitted) is { } clashing)
+        if (resolved.LacksPicksAlone && environments.VaultFor(admitted) is { } clashing)
         {
             if (await AskClashesAsync(
                 resolved.Clashes,
                 ValueRequester.Agent,
                 RequesterIdentity.Current(ApprovalPrompt.For(request.ClientName, EntryName.Parse("run"), "run", string.Empty, request.ClientLabel).Client),
                 request.Reason,
-                EnvReleasePrompt.CommandLine(request.Command),
+                EnvRequestRules.CommandLine(request.Command),
                 "run\0" + connectionId,
                 ApprovalGate.Asker(request.ClientLabel, connectionId),
                 AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel),

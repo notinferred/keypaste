@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -133,9 +134,9 @@ public sealed class WaitingTurnTests : IDisposable
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         using var end = new CancellationTokenSource();
-        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, ApprovalLimits.MaximumWaiting).Select(index => Ask($"WAITING{index}", token: end.Token))];
+        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, WaitingRequests.MaximumPerAgent).Select(index => Ask($"WAITING{index}", token: end.Token))];
         var other = Ask("OTHER", "agent\0cursor", end.Token);
-        await Queued(ApprovalLimits.MaximumWaiting + 1);
+        await Queued(WaitingRequests.MaximumPerAgent + 1);
 
         Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY").WaitAsync(_wait, Token));
         Assert.Equal(ApprovalAnswer.Busy, await Ask("NAMELESS", asker: null).WaitAsync(_wait, Token));

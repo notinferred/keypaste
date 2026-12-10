@@ -7,6 +7,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -149,7 +150,7 @@ public sealed class LaunchEndpointTests : IDisposable
             "credential" => await client.RequestAsync(Credential(), Token),
             "run" => await client.ReleaseRunAsync(Run(), Token),
             "edit" => await client.EditAsync(
-                new EditRequest(new Editing.RemoveItem("env/dev/STRIPE_KEY")) { Vault = VaultPath, Session = "session-one" },
+                new EditRequest(new RemoveItem("env/dev/STRIPE_KEY")) { Vault = VaultPath, Session = "session-one" },
                 Token),
             _ => await client.LockAsync(new LockRequest { Vault = VaultPath, Session = "session-one" }, Token),
         };

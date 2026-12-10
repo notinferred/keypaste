@@ -1,6 +1,6 @@
 using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Core.Requests;
 
 /// <summary>One field of a linked set as the agent named it: an item, by handle or path, and one field of it.</summary>
 /// <param name="Entry">The <c>entry</c> argument exactly as the agent wrote it.</param>

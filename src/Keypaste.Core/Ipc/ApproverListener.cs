@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.IO.Pipes;
-using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;
@@ -44,7 +44,7 @@ namespace Keypaste.Core.Ipc;
 /// <para>
 /// Each connection's program is named once, as it is accepted, and every line written while answering it names
 /// that program (<see cref="PipeCaller"/>); its prompts name the app it runs in when it is keypaste's own program
-/// (<see cref="RequesterIdentity"/>). Nothing is refused for either.
+/// (Approval's <c>RequesterIdentity</c>). Nothing is refused for either.
 /// </para>
 /// <para>
 /// A listener may answer only some kinds of request, as the app's launch endpoint does, and then ends a
@@ -57,7 +57,7 @@ public sealed class ApproverListener : IDisposable
     public const int MaxConnections = 64;
 
     /// <summary>How many instances wait for a connection at once: one for each lane a bridge may open together.</summary>
-    internal const int PendingInstances = ApprovalLimits.MaximumWaiting + 1;
+    internal const int PendingInstances = WaitingRequests.MaximumPerAgent + 1;
 
     private const string _connectionPrefixDefault = "conn-";
 

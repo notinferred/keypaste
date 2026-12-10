@@ -1,7 +1,6 @@
 using System.Globalization;
-using Keypaste.Core.Ipc;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>A change an agent may make to an item, asking the person first unless it is the needs-update tag (THREATS.md T-57).</summary>
 public enum ItemChangeKind

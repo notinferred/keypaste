@@ -9,6 +9,7 @@ using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;

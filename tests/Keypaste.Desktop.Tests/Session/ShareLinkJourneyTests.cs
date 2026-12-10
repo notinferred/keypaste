@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;

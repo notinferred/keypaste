@@ -1,4 +1,5 @@
-namespace Keypaste.Core.Editing;
+
+namespace Keypaste.Core.Requests;
 
 /// <summary>Which change a terminal asks for, one per CLI verb that edits items.</summary>
 public enum EditAction

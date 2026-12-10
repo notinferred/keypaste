@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
 using Xunit;
@@ -176,14 +177,14 @@ public sealed class ApproverProtocolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShareReceivedReply(true)), out ShareReceivedReply? taken));
         Assert.True(taken.Taken);
 
-        var asking = new Editing.CreateShare("Work/github", "password", 3600, 1, Editing.ShareSeal.None, null, null) { Receipt = true };
+        var asking = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null) { Receipt = true };
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new EditRequest(asking) { Vault = "/v.kdbx", Session = "s" }), out EditRequest? sent));
-        Assert.True(Assert.IsType<Editing.CreateShare>(sent.Edit).Receipt);
+        Assert.True(Assert.IsType<CreateShare>(sent.Edit).Receipt);
 
         var older = asking with { Receipt = false };
         var olderFrame = ApproverProtocol.Encode(new EditRequest(older) { Vault = "/v.kdbx", Session = "s" });
         Assert.True(ApproverProtocol.TryDecode(olderFrame, out EditRequest? old));
-        Assert.False(Assert.IsType<Editing.CreateShare>(old.Edit).Receipt);
+        Assert.False(Assert.IsType<CreateShare>(old.Edit).Receipt);
         Assert.DoesNotContain("receipt", Encoding.UTF8.GetString(olderFrame), StringComparison.Ordinal);
     }
 

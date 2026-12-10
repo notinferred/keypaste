@@ -6,6 +6,7 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -453,7 +454,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(acme.IsLocked);
         Assert.Equal(1, _vaults.Listed.Count(vault => _vaults.PathOf(vault.Session) == AcmePath));
 
-        shell.ShowAsked(Core.Ipc.BrowserShow.Unlock, "acme", NewLoginPage.None);
+        shell.ShowAsked(BrowserShow.Unlock, "acme", NewLoginPage.None);
 
         Assert.Equal("acme", Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock.Heading);
         Assert.Equal(acme, shell.SelectedSidebarRow);
@@ -479,7 +480,7 @@ public sealed class OpenVaultsTests : IDisposable
         var handedBack = 0;
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults, HandBack = () => handedBack++ };
 
-        shell.ShowAsked(Core.Ipc.BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"));
+        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"));
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         var form = Assert.IsType<NewItemViewModel>(items.NewItem);
@@ -495,7 +496,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Null(items.NewItem);
         Assert.Equal(1, handedBack);
 
-        shell.ShowAsked(Core.Ipc.BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login"));
+        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login"));
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.ConfirmAddCommand.Press();
         Assert.Null(items.NewItem);

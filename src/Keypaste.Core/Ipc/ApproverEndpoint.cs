@@ -1,7 +1,6 @@
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Ipc;
 
@@ -84,7 +83,7 @@ public static class ApproverEndpoint
     /// <param name="error">Why not, when it is not.</param>
     /// <returns>
     /// Whether it is 1 to <see cref="MaximumLength"/> characters with no path separator or control character, and does
-    /// not start with <see cref="LockedAppEndpoint.Prefix"/> in any case, as Windows and macOS match pipe names.
+    /// not start with <see cref="VaultIdentity.LockedAppPrefix"/> in any case, as Windows and macOS match pipe names.
     /// </returns>
     /// <remarks>A locked app tells the person an agent asked on a connection alone, so no approver is looked for there.</remarks>
     public static bool IsValidName(string name, out string error)
@@ -112,9 +111,9 @@ public static class ApproverEndpoint
             }
         }
 
-        if (name.StartsWith(LockedAppEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
+        if (name.StartsWith(VaultIdentity.LockedAppPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            error = $"an approver name cannot start with {LockedAppEndpoint.Prefix}, which names a locked keypaste app's pipe";
+            error = $"an approver name cannot start with {VaultIdentity.LockedAppPrefix}, which names a locked keypaste app's pipe";
             return false;
         }
 

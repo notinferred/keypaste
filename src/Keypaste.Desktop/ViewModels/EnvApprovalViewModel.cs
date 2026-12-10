@@ -15,8 +15,8 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
         AskedBy = prompt.Requester ?? string.Empty;
         Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
         Named = RunApprovalViewModel.ShortCommand(prompt.Command);
-        Keys = [.. prompt.Keys.Select((key, i) => new EnvApprovalKey(key, i < prompt.Entries.Count ? prompt.Entries[i] : string.Empty))];
-        Entries = string.Join(", ", prompt.Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal));
+        Keys = [.. prompt.KeyEntries.Select(named => new EnvApprovalKey(named.Key, named.Entry))];
+        Entries = string.Join(", ", prompt.NamedEntries);
         FileLines = string.Join(Environment.NewLine, prompt.FileLines);
         ProjectLine = prompt.ReleasedFrom is { } from ? $"{prompt.Project} \u00b7 in {from}" : prompt.Project;
         Command = prompt.Command;

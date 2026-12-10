@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
@@ -302,10 +301,10 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         Remembered =
         [
-            .. rules.Answers.Where(answer => answer.Agent == Agent).Select(answer => new RememberedRow(
+            .. rules.AnswersOf(Agent).Select(answer => new RememberedRow(
                 $"{(answer.Rule == CategoryRule.Allow ? "Always allowed" : "Always blocked")}: {Item(answer.Item)}, {Field(answer.Field)}",
                 held => held.Forgetting(answer))),
-            .. rules.Picks.Where(pick => pick.Agent == Agent).Select(pick => new RememberedRow(
+            .. rules.PicksOf(Agent).Select(pick => new RememberedRow(
                 $"Always picked: {Item(pick.Item)}, {Field(pick.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
                 held => held.Forgetting(pick))),
             .. _authority.UntilLockedOf(Agent).Select(held => new RememberedRow(

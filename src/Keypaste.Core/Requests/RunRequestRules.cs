@@ -1,8 +1,7 @@
 using System.Buffers;
 using System.Globalization;
-using Keypaste.Core.Ipc;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>What an agent's <c>run</c> call asked for, before anything is resolved.</summary>
 /// <param name="Command">The program as the agent named it, then its arguments.</param>
@@ -88,7 +87,7 @@ public static class RunRequestRules
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(command);
 
-        if (program.Length is 0 or > EnvReleasePrompt.MaximumDirectoryLength
+        if (program.Length is 0 or > EnvRequestRules.MaximumDirectoryLength
             || !Path.IsPathFullyQualified(program)
             || !Shown(program))
         {
@@ -208,16 +207,16 @@ public static class RunRequestRules
             return new("command", "must hold no control character and nothing a prompt cannot show as it is");
         }
 
-        return EnvReleasePrompt.CommandLine(command).Length > EnvReleasePrompt.MaximumCommandLength
-            ? new("command", string.Create(CultureInfo.InvariantCulture, $"must be at most {EnvReleasePrompt.MaximumCommandLength} characters as one line"))
+        return EnvRequestRules.CommandLine(command).Length > EnvRequestRules.MaximumCommandLength
+            ? new("command", string.Create(CultureInfo.InvariantCulture, $"must be at most {EnvRequestRules.MaximumCommandLength} characters as one line"))
             : null;
     }
 
     private static CredentialRequestProblem? CheckDirectory(string directory)
     {
-        if (directory.Length is 0 or > EnvReleasePrompt.MaximumDirectoryLength || !Shown(directory))
+        if (directory.Length is 0 or > EnvRequestRules.MaximumDirectoryLength || !Shown(directory))
         {
-            return new("directory", string.Create(CultureInfo.InvariantCulture, $"must be 1 to {EnvReleasePrompt.MaximumDirectoryLength} characters a prompt can show as they are"));
+            return new("directory", string.Create(CultureInfo.InvariantCulture, $"must be 1 to {EnvRequestRules.MaximumDirectoryLength} characters a prompt can show as they are"));
         }
 
         if (!Path.IsPathFullyQualified(directory)

@@ -2,7 +2,7 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -104,7 +104,7 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
     /// <summary>Checks the arguments' shape and what this bridge may see, then asks the owner, which checks both again.</summary>
     private async ValueTask<Verdict> DecideAsync(SaveRequest asked, string vault, CancellationToken cancellationToken)
     {
-        if (Core.Approval.SaveRequestRules.Check(asked) is { } problem)
+        if (SaveRequestRules.Check(asked) is { } problem)
         {
             return new Verdict(AuditDecision.Denied, AuditMethod.InvalidRequest, "the request did not satisfy the tool's schema", ToolText.Invalid(problem.Argument, problem.Rule));
         }

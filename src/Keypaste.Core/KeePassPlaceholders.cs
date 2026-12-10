@@ -21,7 +21,7 @@ namespace Keypaste.Core;
 /// <para>
 /// <c>{TITLE}</c>, <c>{USERNAME}</c>, <c>{PASSWORD}</c>, <c>{URL}</c>, <c>{NOTES}</c> and <c>{S:…}</c> fill in
 /// from the item's own fields, each filled in its turn; filled text is not scanned again, as in KeePassXC. A
-/// <c>{S:…}</c> reads a standard field, a custom one <see cref="Approval.CredentialFields.IsCustom"/> accepts or an
+/// <c>{S:…}</c> reads a standard field, a custom one <see cref="CredentialFields.IsCustom"/> accepts or an
 /// unprotected one <see cref="KnownPlainFields"/> names, such as a database's Host, and an empty field fills in as empty. Any other placeholder, a field that cannot be read, a loop, nesting
 /// deeper than <see cref="MaximumDepth"/> and a result longer than <see cref="MaximumLength"/> refuse the value
 /// whole, naming the placeholder and never a value.

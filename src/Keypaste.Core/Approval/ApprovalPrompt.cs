@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>
@@ -116,6 +117,14 @@ public sealed record ApprovalPrompt
 
     /// <summary>The UUID of the one item asked about, as hex, or null when the prompt is a picker or the UUID could not be read.</summary>
     public string? Item { get; init; }
+
+    /// <summary>The UUIDs of the items the prompt asks about: the one item, or each candidate on a picker.</summary>
+    public IEnumerable<string> AskedItems => Item is { } item ? [item] : Candidates.Select(candidate => candidate.Item);
+
+    /// <summary>Whether a pick, by its place, names one of the <see cref="Candidates"/>.</summary>
+    /// <param name="index">The place picked.</param>
+    /// <returns>True when a candidate sits at that place.</returns>
+    public bool HasCandidate(int index) => index >= 0 && index < Candidates.Count;
 
     /// <summary>Builds the prompt for one request, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null when it did not give one.</param>

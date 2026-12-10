@@ -8,6 +8,7 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Shell;
 using Keypaste.Infrastructure;
 
@@ -151,7 +152,7 @@ internal static class RunCommand
         var launch = session ? context.Environment.Get(LaunchPasses.EnvironmentVariable) : null;
 
         // Refused rather than sent without it, which would ask the person a second time.
-        if (launch is not null && !LaunchPasses.IsWellFormed(launch))
+        if (launch is not null && !EnvRequestRules.IsWellFormedPass(launch))
         {
             return Fail(context, $"{LaunchPasses.EnvironmentVariable} does not hold a run started in the keypaste app, so nothing was started");
         }
@@ -332,7 +333,7 @@ internal static class RunCommand
         // A variable on two items with different values is the person's to pick, here; the set is then read again.
         if (resolved.LacksOnlyPicks && again is not null)
         {
-            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvReleasePrompt.CommandLine(command), context) is { } pickRefused)
+            if (TerminalValuePrompt.AskPicks(vault, canSave, resolved.Clashes, EnvRequestRules.CommandLine(command), context) is { } pickRefused)
             {
                 context.Stderr.WriteLine($"keypaste run: {Shown(pickRefused)}, so nothing was started");
                 return null;
@@ -353,7 +354,7 @@ internal static class RunCommand
             return resolved;
         }
 
-        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvReleasePrompt.CommandLine(command), context);
+        var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvRequestRules.CommandLine(command), context);
 
         if (answered.Refusal is { } refusal)
         {
@@ -1145,7 +1146,7 @@ internal static class RunCommand
     /// </summary>
     private static string Moved(EnvResolved resolved, ReferenceLine row) =>
         row.Reference is EnvReference env
-        && resolved.Sources.FirstOrDefault(source => string.Equals(source.Key, row.Name, StringComparison.Ordinal)) is { } source
+        && resolved.SourceOf(row.Name) is { } source
         && !string.Equals(source.Field, env.Key, StringComparison.Ordinal)
             ? $" {OneLine(EnvReleasePrompt.Moved(env.Key, source.Field))}"
             : string.Empty;

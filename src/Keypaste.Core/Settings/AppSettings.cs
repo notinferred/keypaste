@@ -209,6 +209,18 @@ public sealed record AppSettings
     /// <summary>How the person left the desktop app's window, or null until it has been kept or when the file's bounds make no window.</summary>
     public WindowLayout? Window { get; init; }
 
+    /// <summary>Whether the person left the sidebar hidden; false until a window layout is kept.</summary>
+    public bool SidebarHidden => Window?.SidebarHidden ?? false;
+
+    /// <summary>How large the interface is drawn, in percent; actual size until a window layout is kept.</summary>
+    public int ZoomPercent => Window?.ZoomPercent ?? WindowLayout.ActualSizePercent;
+
+    /// <summary>The column each sorted table runs by, as the window layout keeps it, or null.</summary>
+    public string? TableSorts => Window?.TableSorts;
+
+    /// <summary>Each resized table's column shares, as the window layout keeps it, or null.</summary>
+    public string? TableWidths => Window?.TableWidths;
+
     /// <summary>How many days the vault's owner keeps the agent log for, or <see cref="AuditRetention.Forever"/>; a year until chosen.</summary>
     /// <value>Never below <see cref="AuditRetention.MinimumDays"/>; a shorter period is lengthened on the way in.</value>
     /// <remarks>In its own section, <c>[[log]]</c>, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>

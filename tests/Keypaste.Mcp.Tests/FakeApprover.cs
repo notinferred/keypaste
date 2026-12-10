@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp.Tests;
 

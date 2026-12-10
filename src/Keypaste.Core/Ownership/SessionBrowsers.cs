@@ -7,6 +7,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Ownership;
@@ -803,7 +804,7 @@ public sealed class SessionBrowsers : IBrowserRequests
             Site = lookup.Page.Host,
             Names = names,
             LockedVaults = locked,
-            Warning = Warning(lookup),
+            Warning = lookup.Warning,
         };
 
         if (names.Count == 0)
@@ -1112,7 +1113,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!written.Made || kept is null)
         {
-            return new BrowserGenerateReply(BrowserOutcome.Refused, written.Unrecorded ? LoggedWrite.Unrecorded : $"the generator history was not saved: {written.Saved.Reason}");
+            return new BrowserGenerateReply(BrowserOutcome.Refused, written.Unrecorded ? LoggedWrite.Unrecorded : $"the generator history was not saved: {written.SaveReason}");
         }
 
         _pairings.Generated(pairing.Id, origin, kept, _vault.Key, _clock.GetUtcNow());
@@ -1601,8 +1602,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         if (!written.Made)
         {
             return new BrowserSaveReply(
-                written.Saved.Outcome == Agents.AgentSaveOutcome.Locked ? BrowserOutcome.Locked : BrowserOutcome.Refused,
-                $"the vault was not saved, so nothing was written: {written.Saved.Reason}");
+                written.SaveLocked ? BrowserOutcome.Locked : BrowserOutcome.Refused,
+                $"the vault was not saved, so nothing was written: {written.SaveReason}");
         }
 
         var uuid = name.Uuid?.ToLowerInvariant() ?? string.Empty;
@@ -1713,13 +1714,6 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     private AuditRecord ItemLine(BrowserIdentity browser, string pairing, BrowserAct act, EntryName? item, string origin, AuditDecision decision, AuditMethod method, string reason) =>
         RequestRecords.BrowserItem(browser, pairing, act, item, origin, decision, method, reason, _lifetime.Id, _vault.Key);
-
-    /// <summary>What the page's list warns of before a pick, such as its connection not being secure, or empty.</summary>
-    private static string Warning(LoginLookup lookup) =>
-        lookup.OtherSiteForm is { } form ? $"This form sends what you fill to {form.Host}, another site."
-        : lookup.Page.Scheme == Uri.UriSchemeHttp ? "This page's connection is not secure."
-        : lookup.Page.IsSingleLabel ? $"Anyone on this network can answer to {lookup.Page.Host}."
-        : string.Empty;
 
     /// <summary>This unlock's browsers first, then every other unlock's serving in this process.</summary>
     private List<SessionBrowsers> Serving() =>

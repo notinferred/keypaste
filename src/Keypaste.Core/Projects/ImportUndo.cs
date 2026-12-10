@@ -80,11 +80,17 @@ public sealed class ImportUndo : IDisposable
     /// <summary>What undoing does to <c>.gitignore</c>.</summary>
     public ImportUndoAction GitIgnore { get; private init; } = ImportUndoAction.NothingToUndo;
 
+    /// <summary>The keys of the added variables undoing can remove, in the order they were added.</summary>
+    public IReadOnlyList<string> RemovableKeys => [.. Removable.Select(variable => variable.Key)];
+
+    /// <summary>The keys of the added variables changed or moved since, which undoing leaves as they are.</summary>
+    public IReadOnlyList<string> ChangedKeys => [.. ChangedVariables.Select(variable => variable.Key)];
+
     /// <summary>The added variables still on their item with the value the conversion wrote: the only ones undoing can remove.</summary>
-    public IReadOnlyList<ImportedVariable> Removable { get; private init; } = [];
+    private List<ImportedVariable> Removable { get; init; } = [];
 
     /// <summary>The added variables changed or moved since, which undoing leaves as they are.</summary>
-    public IReadOnlyList<ImportedVariable> ChangedVariables { get; private init; } = [];
+    private IReadOnlyList<ImportedVariable> ChangedVariables { get; init; } = [];
 
     /// <summary>The <c>.env</c> put back.</summary>
     public string DotEnvPath => Record.DotEnvPath;

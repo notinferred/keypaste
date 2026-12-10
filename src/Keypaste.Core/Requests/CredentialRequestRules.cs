@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Keypaste.Core.Approval;
+namespace Keypaste.Core.Requests;
 
 /// <summary>What a credential request's arguments must satisfy before anything is decided.</summary>
 /// <remarks>

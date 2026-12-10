@@ -1665,7 +1665,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
             Origins = [.. vault.FieldOrigins(Name).Where(origin => origin.Kind == FieldOrigin.Supplied)
-                .Select(origin => $"{EntryNameSanitizer.Sanitize(origin.Field, Keypaste.Core.Approval.CredentialFields.MaximumFieldLength).Text}: {origin.Shown}")];
+                .Select(origin => $"{EntryNameSanitizer.Sanitize(origin.Field, CredentialFields.MaximumFieldLength).Text}: {origin.Shown}")];
             ReadTotp(vault);
             ReadServer(vault);
             LayoutChanged();
