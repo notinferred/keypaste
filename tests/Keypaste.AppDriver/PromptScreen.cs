@@ -65,10 +65,13 @@ internal sealed class PromptScreen : IDisposable
     internal static void Unexpected(Exception exception, string site) =>
         Console.Error.WriteLine($"unexpected at {site}: {exception}");
 
+    /// <summary>The prompt on screen that each unlock's channel shows on and the hold's authority brings forward, as launch shares one.</summary>
+    internal SharedPromptScreen Shared { get; } = new(TimeProvider.System);
+
     /// <summary>The channel launch composes for each unlock, watched by this screen.</summary>
     internal IApprovalChannel Open()
     {
-        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window, Unexpected);
+        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window, Unexpected, screen: Shared);
         channel.Shown += OnShown;
         return channel;
     }
