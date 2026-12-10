@@ -325,6 +325,43 @@ public sealed class VaultSaveTests : IDisposable
         Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Held");
     }
 
+    /// <summary>
+    /// On the system's clock the wait between attempts is a real pause: a file held through one
+    /// attempt is saved by the next, which starts no sooner than the retry delay after the refusal.
+    /// </summary>
+    /// <remarks>
+    /// The real clock rather than a fake one, because the system's clock takes its own path, a thread
+    /// sleep, that no fake clock reaches.
+    /// </remarks>
+    [Fact]
+    public void A_file_held_through_an_attempt_on_the_system_clock_is_saved_after_a_real_pause()
+    {
+        var (vault, home) = NewVaultInItsOwnDirectory("held-system-clock");
+        using var _ = vault;
+        Assert.Same(TimeProvider.System, vault.Clock);
+        vault.AddEntry(new VaultEntry { Title = "Held", Password = "p" });
+        var sinceRefusal = new Stopwatch();
+        var paused = TimeSpan.Zero;
+
+        vault.SaveWaiting(null, duringAttempt: attempt =>
+        {
+            if (attempt == 1)
+            {
+                sinceRefusal.Start();
+                throw new IOException("a scanner holds the vault file");
+            }
+
+            paused = sinceRefusal.Elapsed;
+        });
+
+        // Less a millisecond, since a sleep woken on a coarse timer tick can end a fraction early.
+        Assert.True(
+            paused >= TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds - 1),
+            $"the retry came {paused.TotalMilliseconds}ms after the refusal; the system clock's wait is {KeePassInterop.SaveRetryDelayMilliseconds}ms");
+        using var reopened = ClaimedVault.Open(Path.Combine(home, "vault.kdbx"), MasterPassword);
+        Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Held");
+    }
+
     /// <summary>A save that works still works, and the file is readable afterwards.</summary>
     /// <summary>
     /// A write that fails partway through a save is reported, and the vault stays as it was.
