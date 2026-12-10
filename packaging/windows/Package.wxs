@@ -1,4 +1,4 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- The Apps list's name and publisher stay the same in every version, with the version in its own column, so winget matches the installed app to its package. -->
   <Package
     Name="keypaste"
@@ -130,7 +130,14 @@
                   Execute="deferred"
                   Impersonate="yes"
                   Return="ignore" />
-    <!-- keypaste's entries in AI tools sit in each tool's own configuration, which only keypaste uninstall knows, so the installed command removes them, with browser fill and Open at login, before its files go. While the app runs the command refuses and changes nothing, since the app would set browsers up again; a refusal or failure, as with the actions below, never stops the uninstall. -->
+    <!-- An uninstall, an upgrade and a repair first ask a running keypaste to quit as Windows asks at sign-out, which it answers by locking its vaults and quitting in order, so Windows Installer finds no file in use. It is never killed, which could cut a save short: one still running after 15 seconds, such as one asking about a received share, is left to Windows Installer's own handling of files in use. A first install closes nothing, since another copy, such as Scoop's, is not this package's. -->
+    <util:CloseApplication Id="CloseKeypaste"
+                           Target="keypaste-app.exe"
+                           EndSessionMessage="yes"
+                           RebootPrompt="no"
+                           Timeout="15000"
+                           Condition="(Installed OR WIX_UPGRADE_DETECTED) AND NOT UPGRADINGPRODUCTCODE" />
+    <!-- keypaste's entries in AI tools sit in each tool's own configuration, which only keypaste uninstall knows, so the installed command removes them, with browser fill and Open at login, before its files go. CloseKeypaste has closed the app by then; were it still running, the command would refuse and change nothing, since the app would set browsers up again. A refusal or failure, as with the actions below, never stops the uninstall. -->
     <CustomAction Id="RemoveRegistrations"
                   Directory="INSTALLFOLDER"
                   ExeCommand="&quot;[INSTALLFOLDER]keypaste.exe&quot; uninstall --yes"
@@ -144,6 +151,8 @@
                   Execute="immediate"
                   Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <!-- WiX schedules it before InstallFiles, after InstallValidate has already found keypaste's files in use. -->
+      <Custom Action="override Wix4CloseApplications_X64" Before="InstallValidate" />
       <Custom Action="OpenAfterFirstInstall" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel = 5" />
       <Custom Action="RemoveRegistrations" Before="RemoveOpenAtLogin" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RemoveOpenAtLogin" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND OPENATLOGIN ~= KEYPASTEOPENATLOGIN" />

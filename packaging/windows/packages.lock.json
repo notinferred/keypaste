@@ -7,6 +7,12 @@
         "requested": "[5.0.2, )",
         "resolved": "5.0.2",
         "contentHash": "gK5+QFxAQk82otdNb1LIppAnDDTN0gHUa92VO+9fmbVTCSr3ogCFf7LC0EirV1IY/XQylaXfU224nyGURGSJgQ=="
+      },
+      "WixToolset.Util.wixext": {
+        "type": "Direct",
+        "requested": "[5.0.2, )",
+        "resolved": "5.0.2",
+        "contentHash": "sr3GNWr9bTcuALh58lvzLQrwWTuwcQTHkHXhPwFHNrg3GlUrY9arm3fRLWGo3RN739NhUrFEB8dguVsO/gVb9Q=="
       }
     }
   }

@@ -22,11 +22,11 @@ Homebrew's removal only quits keypaste, so do step 1 first.
 
 ## On Windows, from the installer
 
-Open **Settings › Apps**, find keypaste, and choose **Uninstall**. From keypaste 1.0.2 on, this removes everything keypaste added, keypaste in each AI tool included.
+Open **Settings › Apps**, find keypaste, and choose **Uninstall**. From keypaste 1.0.2 on, this removes everything keypaste added, keypaste in each AI tool included. If keypaste is open, the uninstall first asks it to lock your vaults and quit.
 
 ## On Windows, with Scoop
 
-Quit keypaste, then run `scoop uninstall keypaste-app`, or `scoop uninstall keypaste` for the command alone. `keypaste-app` includes the `keypaste` command, so install one or the other, not both. Scoop runs keypaste's own removal first. Removing `keypaste-app` also removes its `keypaste:` links and keypaste from Open with for `.kdbx` files.
+Run `scoop uninstall keypaste-app`, which first asks an open keypaste to lock your vaults and quit, or quit keypaste and run `scoop uninstall keypaste` for the command alone. `keypaste-app` includes the `keypaste` command, so install one or the other, not both. Scoop runs keypaste's own removal first. Removing `keypaste-app` also removes its `keypaste:` links and keypaste from Open with for `.kdbx` files.
 
 ## On Ubuntu or Debian
 

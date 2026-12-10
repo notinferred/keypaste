@@ -85,6 +85,39 @@ $classes.CreateSubKey('.kdbx\OpenWithProgids').SetValue('keypaste.Vault', '')
 POWERSHELL
 )"
 readonly SCOOP_APP_REGISTRATIONS
+# Scoop stops an uninstall while a program in the app's folder runs, and its pre_uninstall runs before that check, so the
+# app's asks a keypaste running from this app's folder, the parent of $dir, to quit as the MSI does (Package.wxs'
+# CloseKeypaste): the end-session message to its windows, which it answers by locking its vaults and quitting in order,
+# until one window refuses, which is keypaste quitting. It is never killed; one still running after 15 seconds is left
+# to Scoop's own check, which names it. scoop update makes that check before any script, so there it still asks first.
+SCOOP_APP_CLOSE="$(cat <<'POWERSHELL'
+$ours = (Split-Path $dir) + ''
+$running = @(Get-Process keypaste-app -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($ours, [StringComparison]::OrdinalIgnoreCase) })
+if ($running) {
+  Add-Type -Namespace Keypaste -Name EndSession -MemberDefinition @'
+public delegate bool WindowVisitor(IntPtr window, IntPtr state);
+[DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit, IntPtr state);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+[DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+public static void AskToQuit(int process) {
+  bool refused = false;
+  EnumWindows(delegate (IntPtr window, IntPtr state) {
+    uint owner;
+    GetWindowThreadProcessId(window, out owner);
+    if (owner != process) { return true; }
+    IntPtr answer;
+    // WM_QUERYENDSESSION with ENDSESSION_CLOSEAPP, as Restart Manager sends; SMTO_ABORTIFHUNG.
+    refused = SendMessageTimeout(window, 0x0011, IntPtr.Zero, new IntPtr(1), 0x0002, 15000, out answer) != IntPtr.Zero && answer == IntPtr.Zero;
+    return !refused;
+  }, IntPtr.Zero);
+}
+'@
+  foreach ($process in $running) { [Keypaste.EndSession]::AskToQuit($process.Id) }
+  foreach ($process in $running) { [void]$process.WaitForExit(15000) }
+}
+POWERSHELL
+)"
+readonly SCOOP_APP_CLOSE
 # They go on uninstall alone, after SCOOP_UNINSTALLER, which stops Scoop if keypaste uninstall fails. A class goes only
 # while it opens a program in this app's folder, the parent of uninstall's versioned $dir, so the MSI's or another's stays.
 SCOOP_APP_UNREGISTRATIONS="$(cat <<'POWERSHELL'
@@ -262,7 +295,7 @@ RUBY
 
   jq -n --arg version "$VERSION" --arg origin "$ORIGIN" --arg hash "$msi" --arg description "$DESCRIPTION" --arg homepage "$HOMEPAGE" \
     --arg license "$LICENSE_ID" --arg uninstaller "$SCOOP_UNINSTALLER" --arg registrations "$SCOOP_APP_REGISTRATIONS" \
-    --arg unregistrations "$SCOOP_APP_UNREGISTRATIONS" '{
+    --arg unregistrations "$SCOOP_APP_UNREGISTRATIONS" --arg close "$SCOOP_APP_CLOSE" '{
       version: $version,
       description: ($description + ". The desktop app, with the keypaste command."),
       homepage: $homepage,
@@ -275,6 +308,7 @@ RUBY
       bin: "keypaste.exe",
       shortcuts: [["keypaste-app.exe", "keypaste"]],
       post_install: ($registrations | split("\n")),
+      pre_uninstall: ($close | split("\n")),
       uninstaller: {script: ([$uninstaller] + ($unregistrations | split("\n")))},
       checkver: {url: "https://dl.keypaste.com/latest.json", jsonpath: "$.version"},
       autoupdate: {architecture: {"64bit": {
@@ -501,6 +535,11 @@ CURL
   jq -e --arg script "$SCOOP_UNINSTALLER" --arg registrations "$SCOOP_APP_REGISTRATIONS" --arg unregistrations "$SCOOP_APP_UNREGISTRATIONS" \
     '.post_install == ($registrations | split("\n")) and .uninstaller == {script: ([$script] + ($unregistrations | split("\n")))}' "$app" >/dev/null \
     || { echo "FAIL: keypaste-app.json does not register links and Open with on install, and remove them after keypaste uninstall" >&2; failed=1; }
+  jq -e --arg close "$SCOOP_APP_CLOSE" '.pre_uninstall == ($close | split("\n"))' "$app" >/dev/null \
+    || { echo "FAIL: keypaste-app.json does not ask the running app to quit before Scoop's check for running programs" >&2; failed=1; }
+  # The MSI asks the same way, so both ways of installing close keypaste alike.
+  grep -qF 'EndSessionMessage="yes"' "$(dirname "$self")/../packaging/windows/Package.wxs" \
+    || { echo "FAIL: the MSI no longer asks keypaste to quit with the end-session message, as keypaste-app.json does" >&2; failed=1; }
   for value in 'URL:keypaste link' 'KeePass vault'; do
     if ! grep -qF -- "Value=\"$value\"" "$(dirname "$self")/../packaging/windows/Package.wxs" \
       || ! jq -e --arg value "'$value'" 'any(.post_install[]; contains($value))' "$app" >/dev/null; then
@@ -509,7 +548,7 @@ CURL
   done
   if command -v pwsh >/dev/null 2>&1; then
     # Parsed, never run: Scoop joins each array's lines and runs them as one script.
-    for entry in post_install uninstaller.script; do
+    for entry in post_install pre_uninstall uninstaller.script; do
       jq -r ".$entry | if type == \"array\" then join(\"\\n\") else . end" "$app" > "$WORK/script.ps1"
       # shellcheck disable=SC2016 # PowerShell's own variables.
       KEYPASTE_SCRIPT="$WORK/script.ps1" pwsh -NoProfile -NonInteractive -Command '$errors = $null

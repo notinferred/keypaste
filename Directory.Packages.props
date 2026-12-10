@@ -95,10 +95,12 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.1.5" />
   </ItemGroup>
 
-  <!-- Build-time only, in packaging/windows: harvests the staged payload into the MSI and ships
-       nothing of its own. Held at WiX v5 with the SDK. -->
+  <!-- Build-time only, in packaging/windows: Heat harvests the staged payload into the MSI and ships
+       nothing of its own; Util's CloseApplication asks a running keypaste to quit before the files change.
+       Held at WiX v5 with the SDK. -->
   <ItemGroup Label="Windows installer">
     <PackageVersion Include="WixToolset.Heat" Version="5.0.2" />
+    <PackageVersion Include="WixToolset.Util.wixext" Version="5.0.2" />
   </ItemGroup>
 
 </Project>
