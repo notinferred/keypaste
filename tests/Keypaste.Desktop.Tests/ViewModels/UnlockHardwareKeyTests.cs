@@ -275,13 +275,6 @@ public sealed class UnlockHardwareKeyTests : IDisposable
         }
     }
 
-    private static async Task Until(Func<bool> condition)
-    {
-        for (var tries = 0; tries < 500 && !condition(); tries++)
-        {
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(condition());
-    }
+    private static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(condition, TimeSpan.FromSeconds(10), "the condition never held");
 }

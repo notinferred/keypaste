@@ -213,16 +213,8 @@ public sealed class AgentsFirstLevelTests
                 && control.TemplatedParent is null
                 && control.IsEffectivelyVisible);
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        deadline.CancelAfter(_wait);
-
-        while (!condition())
-        {
-            await Task.Delay(20, deadline.Token);
-        }
-    }
+    private static Task UntilAsync(Func<bool> condition) =>
+        Eventually.HoldsAsync(condition, _wait, "the condition never held");
 
     private static string Kind(Control control) => $"{control.GetType().Name}/{control.Name}";
 

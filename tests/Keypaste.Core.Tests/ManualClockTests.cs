@@ -36,6 +36,6 @@ public sealed class ManualClockTests
 
         var both = Task.WhenAll(moving, changing);
 
-        Assert.Same(both, await Task.WhenAny(both, Task.Delay(TimeSpan.FromSeconds(30), token)));
+        await both.WaitAsync(TimeSpan.FromSeconds(30), token);
     }
 }

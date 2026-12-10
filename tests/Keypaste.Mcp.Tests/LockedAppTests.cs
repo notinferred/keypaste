@@ -337,7 +337,7 @@ public sealed class LockedAppTests
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var app = new FakeAppStarter(() => null);
         harness.ClosedApp = new ClosedApp(app, home, TimeProvider.System);
-        UninstalledMark.Leave(home, TimeProvider.System.GetUtcNow());
+        UninstalledMark.Leave(home, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero));
         var client = await harness.StartAsync();
 
         var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);

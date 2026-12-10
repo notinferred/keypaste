@@ -15,17 +15,17 @@ internal sealed class RealOwner : IAsyncDisposable
     private readonly ApprovalGate _gate;
     private readonly ServedOwner _served;
 
-    private RealOwner(Vault vault, IApprovalChannel person, AuditLog log, IAgentRules rules, string? pipeName)
+    private RealOwner(Vault vault, IApprovalChannel person, AuditLog log, IAgentRules rules, string? pipeName, TimeProvider? clock)
     {
         _gate = new ApprovalGate(person, TimeProvider.System, ApprovalLimits.Default);
-        _served = ServedOwner.Serve(TestSession.Over(vault, ServedOwner.VaultHandler(() => vault, _gate, rules), log), pipeName);
+        _served = ServedOwner.Serve(TestSession.Over(vault, ServedOwner.VaultHandler(() => vault, _gate, rules, clock), log), pipeName);
     }
 
     internal string PipeName => _served.PipeName;
 
-    /// <summary>Serves <paramref name="vault"/> under <paramref name="rules"/>, or under <see cref="TestSession.Settings"/> when none are given.</summary>
-    internal static RealOwner Start(Vault vault, IApprovalChannel person, AuditLog log, IAgentRules? rules = null, string? pipeName = null) =>
-        new(vault, person, log, rules ?? TestSession.Settings(), pipeName);
+    /// <summary>Serves <paramref name="vault"/> under <paramref name="rules"/>, or under <see cref="TestSession.Settings"/> when none are given, reading TOTP codes on <paramref name="clock"/>.</summary>
+    internal static RealOwner Start(Vault vault, IApprovalChannel person, AuditLog log, IAgentRules? rules = null, string? pipeName = null, TimeProvider? clock = null) =>
+        new(vault, person, log, rules ?? TestSession.Settings(), pipeName, clock);
 
     public async ValueTask DisposeAsync()
     {

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Tmds.DBus.Protocol;
 using Xunit;
@@ -146,16 +147,8 @@ public sealed class LinuxNotificationsTests
         Assert.Equal(overlay, await SystemScrollBars.AutoHideAsync(bus.Address).WaitAsync(_wait, Token));
     }
 
-    private static async Task Until(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the bus never reached that state");
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task Until(Func<bool> condition) =>
+        Eventually.HoldsAsync(condition, _wait, "the bus never reached that state");
 
     private sealed class PrivateBus : IDisposable
     {

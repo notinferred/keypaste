@@ -138,7 +138,7 @@ public sealed class UnlockKeyfileTests : IDisposable
     public async Task A_remembered_keyfile_that_has_gone_is_said_before_any_unlock()
     {
         var path = MakeVault(_master, _keyfile);
-        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(path, DateTimeOffset.UtcNow, _keyfile)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(path, AppClock.Start, _keyfile)]);
         File.Delete(_keyfile);
 
         using var model = NewModel();
@@ -234,7 +234,7 @@ public sealed class UnlockKeyfileTests : IDisposable
     public async Task Starting_a_create_drops_the_keyfile_of_the_selected_vault_and_cancelling_brings_it_back()
     {
         var path = MakeVault(_master, _keyfile);
-        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(path, DateTimeOffset.UtcNow, _keyfile)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(path, AppClock.Start, _keyfile)]);
 
         using var model = NewModel();
         Assert.Equal(_keyfile, model.KeyfilePath);

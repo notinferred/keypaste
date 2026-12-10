@@ -378,12 +378,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Null(await pending.WaitAsync(_wait, Token));
         await client.DisposeAsync();
 
-        var deadline = DateTime.UtcNow + _wait;
-        while (!_fixture.Channel.Withdrawn)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the prompt was never withdrawn");
-            await Task.Delay(20, Token);
-        }
+        await Eventually.HoldsAsync(() => _fixture.Channel.Withdrawn, _wait, "the prompt was never withdrawn");
     }
 
     /// <summary>

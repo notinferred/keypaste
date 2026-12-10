@@ -89,13 +89,14 @@ public sealed class ItemPaneJourneyTests
             WindowInput.Hover(main, Named<CopyableValue>(main, "CopyUrl"));
             Press(main, Named<CopyableValue>(main, "CopyUrl").CopyButton!);
             var copied = SHA256.HashData(Encoding.UTF8.GetBytes("https://github.com/login"));
-            var deadline = DateTime.UtcNow + _wait;
-            while ((await new AvaloniaClipboard(main).TryReadHashAsync())?.SequenceEqual(copied) != true)
-            {
-                Assert.True(DateTime.UtcNow < deadline, "Copy never put the web address on the clipboard");
-                WindowInput.Drain();
-                await Task.Delay(20, Token);
-            }
+            await Eventually.HoldsAsync(
+                async () =>
+                {
+                    WindowInput.Drain();
+                    return (await new AvaloniaClipboard(main).TryReadHashAsync())?.SequenceEqual(copied) == true;
+                },
+                _wait,
+                "Copy never put the web address on the clipboard");
 
             // The item's menu holds commands that copy its reference and KeePass ID, and neither as text.
             Assert.DoesNotContain(Names(main), name => name.StartsWith("kp://", StringComparison.Ordinal));
@@ -251,17 +252,8 @@ public sealed class ItemPaneJourneyTests
         subscribe.Invoke(lifetime, null);
     }
 
-    private static async Task Until(Func<bool> condition, Func<string>? state = null)
-    {
-        var deadline = DateTime.UtcNow + _wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"the app never reached that state{(state is null ? string.Empty : ": " + state())}");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task Until(Func<bool> condition, Func<string>? state = null) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, () => $"the app never reached that state{(state is null ? string.Empty : ": " + state())}");
 
     private sealed class RecordingLauncher : IWebLauncher
     {

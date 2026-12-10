@@ -126,7 +126,7 @@ public sealed class ItemKindsTests : IDisposable
             Assert.Contains(AccessIndex.Find(index!, new AccessQuery(Kind: written.Expected), limit: _table.Length), found => found.Entry.Listing.Name.Title == written.Title);
             Assert.Equal((written.Title, expectedCategory), (written.Title, FieldCategories.Of("Number", source.Tags(name), source.Kind(name), source.IsProtected(name, "Number"))));
             Assert.Equal((written.Title, SmartGroups.KindName(written.Expected)), (written.Title, smartItem.Kind));
-            Assert.True(SmartGroups.Matches(SmartGroups.New("kind", [new SmartCondition(SmartRule.KindIs, SmartGroups.KindName(written.Expected))]), smartItem, DateTimeOffset.UtcNow, TimeZoneInfo.Utc), written.Title);
+            Assert.True(SmartGroups.Matches(SmartGroups.New("kind", [new SmartCondition(SmartRule.KindIs, SmartGroups.KindName(written.Expected))]), smartItem, AppClock.Start, TimeZoneInfo.Utc), written.Title);
         }
     }
 

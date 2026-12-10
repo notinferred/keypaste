@@ -183,7 +183,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         using var model = Screen(VaultLockReason.Manual);
         model.AskQuickUnlockAtOnce();
 
-        Assert.True(SpinWait.SpinUntil(() => _session.IsUnlocked, TimeSpan.FromSeconds(10)), "asking at once opened nothing");
+        Eventually.Holds(() => _session.IsUnlocked, TimeSpan.FromSeconds(10), "asking at once opened nothing");
         Assert.Equal(2, _hello.Asked);
     }
 

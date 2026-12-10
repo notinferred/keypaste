@@ -154,15 +154,7 @@ public sealed class AgentActivityViewModelTests
         helper.IsOpen = true;
 
         await bridge.DisposeAsync();
-        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(Token))
-        {
-            deadline.CancelAfter(_connect);
-
-            while (app.Authority.Clients.Any(client => client.Label == "helper"))
-            {
-                await Task.Delay(20, deadline.Token);
-            }
-        }
+        await Eventually.HoldsAsync(() => !app.Authority.Clients.Any(client => client.Label == "helper"), _connect, "the hung-up bridge stayed connected");
 
         app.Clock.Advance(TimeSpan.FromSeconds(1));
 

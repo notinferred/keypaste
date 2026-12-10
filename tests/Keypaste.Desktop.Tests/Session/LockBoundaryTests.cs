@@ -114,8 +114,7 @@ public sealed class LockBoundaryTests
         await prompt.Waiting.WaitAsync(_connect, Token);
 
         var locking = Task.Run(() => session.Lock(VaultLockReason.Manual), Token);
-        Assert.Same(locking, await Task.WhenAny(locking, Task.Delay(_connect, Token)));
-        await locking;
+        await locking.WaitAsync(_connect, Token);
         host.Dispose();
         await using var afterLock = await ApproverClient.TryConnectAsync(endpoint, _absent, Token);
 
@@ -219,16 +218,8 @@ public sealed class LockBoundaryTests
         return client;
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + _connect;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the condition never held");
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task WaitUntilAsync(Func<bool> condition) =>
+        Eventually.HoldsAsync(condition, _connect, "the condition never held");
 
     /// <summary>A person who answers as told, or who has not answered yet.</summary>
     private sealed class ScriptedPrompt : IApprovalChannel

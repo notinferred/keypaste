@@ -103,6 +103,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
     private Vault? _vault;
     private OwnerLog? _log;
     private readonly ScriptedHuman _human = new();
+    private readonly ManualClock _clock = new();
     private RealOwner? _owner;
     private RealOwner? _automaticOwner;
 
@@ -162,7 +163,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         _automaticSettings.Rules = AllowsEverything;
 
         _log = new OwnerLog(Path.Combine(_directory, "home"));
-        _owner = RealOwner.Start(_vault, _human, _log.Log, _settings, PipeName);
+        _owner = RealOwner.Start(_vault, _human, _log.Log, _settings, PipeName, _clock);
 
         // A second approver over the same vault, where the agent is Automatic for billing. Two
         // listeners rather than one whose settings change per test, so neither test's answers depend
@@ -298,16 +299,12 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var before = spec.Code(TimeProvider.System).Value;
             var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
-            var after = spec.Code(TimeProvider.System).Value;
 
             Assert.False(result.IsError);
             var released = Assert.IsType<System.Text.Json.JsonElement>(result.StructuredContent);
             var code = released.GetProperty("value").GetString()!;
-            Assert.True(
-                string.Equals(code, before, StringComparison.Ordinal) || string.Equals(code, after, StringComparison.Ordinal),
-                "the code released was current neither before the call nor after it");
+            Assert.Equal(spec.Code(_clock).Value, code);
             Assert.Equal(CredentialFields.Totp, released.GetProperty("field").GetString());
             Assert.InRange(released.GetProperty("expires_in_seconds").GetInt32(), 1, 30);
             Assert.Equal(1, _human.Asked);

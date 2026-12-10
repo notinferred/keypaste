@@ -149,10 +149,10 @@ public sealed class VaultRestoreTests : IDisposable
         File.Copy(path, theirs);
 
         Assert.Throws<VaultRestoreException>(
-            () => VaultBackups.Inspect(path, new VaultBackup(theirs, DateTimeOffset.UtcNow), _master));
+            () => VaultBackups.Inspect(path, new VaultBackup(theirs, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero)), _master));
 
         Assert.Throws<VaultRestoreException>(
-            () => VaultBackups.Inspect(path, new VaultBackup(path, DateTimeOffset.UtcNow), _master));
+            () => VaultBackups.Inspect(path, new VaultBackup(path, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero)), _master));
     }
 
     [Fact]

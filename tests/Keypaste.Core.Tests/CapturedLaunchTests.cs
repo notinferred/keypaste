@@ -147,12 +147,7 @@ public sealed class CapturedLaunchTests : IDisposable
 
         var running = CapturedLaunch.RunAsync(Reporter(null, "--pid-file", pidFile, "--sleep", "60"), CaptureLimits.Default, _generous, giveUp.Token);
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!File.Exists(pidFile) || new FileInfo(pidFile).Length == 0)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the child never started");
-            await Task.Delay(50, Token);
-        }
+        await Eventually.HoldsAsync(() => File.Exists(pidFile) && new FileInfo(pidFile).Length > 0, TimeSpan.FromSeconds(30), "the child never started");
 
         await giveUp.CancelAsync();
 

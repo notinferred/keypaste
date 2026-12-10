@@ -80,7 +80,7 @@ public sealed class TerminalClashPickTests : IDisposable
     {
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
-            vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new Core.Approval.TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(DateTime.Now)));
+            vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new Core.Approval.TypedMark("claude-code", "Claude Code", new DateOnly(2026, 7, 26)));
             vault.Save();
         }
 

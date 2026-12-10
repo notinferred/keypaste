@@ -263,14 +263,7 @@ public sealed class ImportDialogKeyboardTests
 
     private static void Drain(Task task)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-
-        while (!task.IsCompleted && DateTime.UtcNow < deadline)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(5);
-        }
-
+        Eventually.Holds(() => { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); return task.IsCompleted; }, TimeSpan.FromSeconds(30), "the task never finished");
         task.GetAwaiter().GetResult();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }

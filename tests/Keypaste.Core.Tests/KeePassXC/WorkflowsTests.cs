@@ -182,11 +182,12 @@ public sealed class WorkflowsTests
             Assert.Equal(Keypaste.Core.Browser.BrowserNarrowing.Hidden, byTitle["grouped"].Narrowing);
 
             Assert.True(Keypaste.Core.Browser.LoginLookup.TryRead("https://kp156a.example/login", null, httpAuthentication: false, out var lookup, out _));
-            var (candidates, refused) = Keypaste.Core.Browser.LoginCandidates.Of(lookup, items!, DateTimeOffset.UtcNow);
+            var now = new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero);
+            var (candidates, refused) = Keypaste.Core.Browser.LoginCandidates.Of(lookup, items!, now);
             Assert.Equal("dx", Assert.Single(candidates).Name.Title);
             Assert.Equal(["grouped", "strongbox"], refused.Select(match => match.Item.Name.Title).Order(StringComparer.Ordinal));
 
-            var weak = Keypaste.Core.Recommendations.PasswordHealthCheck.Scan(vault, DateTimeOffset.UtcNow).Select(finding => finding.Entry.Title).ToList();
+            var weak = Keypaste.Core.Recommendations.PasswordHealthCheck.Scan(vault, now).Select(finding => finding.Entry.Title).ToList();
             Assert.Contains("dx", weak);
             Assert.DoesNotContain("unrated", weak);
 

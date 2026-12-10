@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -92,8 +93,9 @@ public sealed partial class SessionLifecycleTests
         using var workspace = Seeded();
         using var access = RunningProcess.Start(Built.Keypaste, workspace.Environment, "access", "--password", "--vault", workspace.Vault);
         var holder = $"a keypaste command (process {access.Id})";
-        Assert.True(
-            SpinWait.SpinUntil(() => Keypaste.Core.Ownership.VaultClaim.HolderOf(workspace.Home, workspace.Vault)?.ProcessId == access.Id, RunningProcess.Wait),
+        Eventually.Holds(
+            () => Keypaste.Core.Ownership.VaultClaim.HolderOf(workspace.Home, workspace.Vault)?.ProcessId == access.Id,
+            RunningProcess.Wait,
             "keypaste access never took the vault's claim");
 
         using var app = Hold(workspace);

@@ -50,7 +50,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         var recent = KeypasteHome.RecentPath(_harness.Directory);
         Assert.True(RecentVaults.Save(
             recent,
-            RecentVaults.Remember(RecentVaults.Load(recent), _harness.VaultPath, DateTimeOffset.UtcNow, null, 2)));
+            RecentVaults.Remember(RecentVaults.Load(recent), _harness.VaultPath, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), null, 2)));
     }
 
     public void Dispose() => _harness.Dispose();

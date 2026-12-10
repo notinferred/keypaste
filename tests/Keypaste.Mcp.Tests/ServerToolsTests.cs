@@ -105,14 +105,20 @@ public sealed class ServerToolsTests
             Credential(),
             cancellationToken: Token).AsTask();
 
-        var winner = await Task.WhenAny(second, Task.Delay(TimeSpan.FromSeconds(10), Token));
+        try
+        {
+            await second.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException("the second call did not complete while the first was still inside its tool: dispatch is serial", e);
+        }
+        finally
+        {
+            harness.Source.Held!.Set();
+        }
 
-        harness.Source.Held!.Set();
         await parked;
-
-        Assert.True(
-            winner == second,
-            "the second call did not complete while the first was still inside its tool: dispatch is serial");
     }
 
     [Fact]

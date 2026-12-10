@@ -977,12 +977,7 @@ internal static class ScreenDrawing
 
                 device.NeverTouched = true;
                 var unlocking = unlock.UnlockAsync();
-                var deadline = DateTime.UtcNow.AddSeconds(10);
-                while (!unlock.IsWaitingForTouch && DateTime.UtcNow < deadline)
-                {
-                    WindowInput.Drain();
-                    Thread.Sleep(1);
-                }
+                Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
 
                 Save(window, output, "71-yubikey-touch");
                 unlock.CancelTouchCommand.Press();
@@ -1013,12 +1008,7 @@ internal static class ScreenDrawing
             var vaultOpen = session.Unlocked!;
             vaultOpen.AddEntry(new VaultEntry { Title = "stripe", Password = "demo-sk", GroupPath = "Work" });
             var saving = Task.Run(vaultOpen.Save);
-            var until = DateTime.UtcNow.AddSeconds(10);
-            while (!shell.IsWaitingForTouch && DateTime.UtcNow < until)
-            {
-                WindowInput.Drain();
-                Thread.Sleep(1);
-            }
+            Eventually.Holds(() => { WindowInput.Drain(); return shell.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the save never waited for a touch");
 
             Save(shellWindow, output, "72-yubikey-save-touch");
             shell.CancelTouchCommand.Press();
@@ -1245,15 +1235,8 @@ internal static class ScreenDrawing
         window.Close();
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-        while (!condition())
-        {
-            await Task.Delay(20, deadline.Token);
-        }
-    }
+    private static Task WaitUntilAsync(Func<bool> condition) =>
+        Eventually.HoldsAsync(condition, TimeSpan.FromSeconds(10), "the condition never held");
 
     private static async Task<Core.Ipc.ApproverClient> AgentAsync(AuthorityStatus.Serving serving, string vault, Core.Ipc.AttachClient identity)
     {
@@ -1859,30 +1842,13 @@ internal static class ScreenDrawing
     }
 
     /// <summary>Runs the dispatcher until <paramref name="done"/> holds, for work started without a task to wait on.</summary>
-    private static void Until(Func<bool> done)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-
-        while (!done() && DateTime.UtcNow < deadline)
-        {
-            WindowInput.Drain();
-            Thread.Sleep(1);
-        }
-
-        Assert.True(done());
-    }
+    private static void Until(Func<bool> done) =>
+        Eventually.Holds(() => { WindowInput.Drain(); return done(); }, TimeSpan.FromSeconds(30), "the work never finished");
 
     /// <summary>Runs the dispatcher until <paramref name="task"/> is done, for work that hops off the UI thread.</summary>
     private static void Wait(Task task)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-
-        while (!task.IsCompleted && DateTime.UtcNow < deadline)
-        {
-            WindowInput.Drain();
-            Thread.Sleep(1);
-        }
-
+        Eventually.Holds(() => { WindowInput.Drain(); return task.IsCompleted; }, TimeSpan.FromSeconds(30), "the task never finished");
         task.GetAwaiter().GetResult();
     }
 
@@ -2268,12 +2234,7 @@ internal static class ScreenDrawing
         window.Show();
 
         // Settings whole, tall enough that nothing is below the fold, once the unlock's recommendations are in.
-        var until = DateTime.UtcNow.AddSeconds(10);
-        while (!shell.Recommendations.Checking.IsCompleted && DateTime.UtcNow < until)
-        {
-            WindowInput.Drain();
-            Thread.Sleep(1);
-        }
+        Eventually.Holds(() => { WindowInput.Drain(); return shell.Recommendations.Checking.IsCompleted; }, TimeSpan.FromSeconds(10), "the unlock's recommendations never came in");
 
         window.Height = 2200;
         shell.Current = Destinations.Of(DestinationKind.Settings);
@@ -2857,12 +2818,7 @@ internal static class ScreenDrawing
     /// <summary>Settings › Advanced's share links unchecked, checking, checked and with a revoke asked for, then Share… from an item, filled in, creating and refused by the server.</summary>
     private static void DrawSharing(Window window, string output, ShellViewModel shell, SharingViewModel sharing, FakeShareServer shares, string name, string home)
     {
-        var opened = DateTime.UtcNow;
-        while (sharing.IsEmpty && DateTime.UtcNow - opened < TimeSpan.FromSeconds(5))
-        {
-            WindowInput.Drain();
-            Thread.Sleep(1);
-        }
+        Eventually.Holds(() => { WindowInput.Drain(); return !sharing.IsEmpty; }, TimeSpan.FromSeconds(5), "the share links never came in");
 
         Save(window, output, name + "-unchecked");
 

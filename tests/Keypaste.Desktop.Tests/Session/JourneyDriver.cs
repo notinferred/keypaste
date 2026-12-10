@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Tests.Rendering;
 using Xunit;
 
@@ -95,15 +96,6 @@ internal static class JourneyDriver
         }
     }
 
-    internal static async Task Until(Func<bool> condition, Func<string>? state = null)
-    {
-        var deadline = DateTime.UtcNow + Wait;
-
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"the app never reached that state{(state is null ? string.Empty : ": " + state())}");
-            WindowInput.Drain();
-            await Task.Delay(20, Token);
-        }
-    }
+    internal static Task Until(Func<bool> condition, Func<string>? state = null) =>
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, Wait, () => $"the app never reached that state{(state is null ? string.Empty : ": " + state())}");
 }

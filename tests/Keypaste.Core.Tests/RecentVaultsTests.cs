@@ -11,6 +11,8 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class RecentVaultsTests : IDisposable
 {
+    private static readonly DateTimeOffset _openedAt = new(2026, 7, 26, 14, 3, 11, TimeSpan.Zero);
+
     private readonly string _directory =
         Path.Combine(Path.GetTempPath(), "keypaste-recent-tests", Guid.NewGuid().ToString("n"));
 
@@ -53,7 +55,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var vault = Path.Combine(_directory, "personal.kdbx");
 
-        RecentVaults.Save(RecentFile, RecentVaults.Remember([], vault, DateTimeOffset.UtcNow, hardwareKeySlot: 2));
+        RecentVaults.Save(RecentFile, RecentVaults.Remember([], vault, _openedAt, hardwareKeySlot: 2));
 
         Assert.Equal(2, Assert.Single(RecentVaults.Load(RecentFile)).HardwareKeySlot);
         Assert.Contains("hardware_key_slot = 2", File.ReadAllText(RecentFile), StringComparison.Ordinal);
@@ -77,7 +79,7 @@ public sealed class RecentVaultsTests : IDisposable
     public void The_file_it_writes_contains_no_backslash()
     {
         var vault = Path.Combine(_directory, "personal.kdbx");
-        RecentVaults.Save(RecentFile, [new RecentVault(vault, DateTimeOffset.UtcNow)]);
+        RecentVaults.Save(RecentFile, [new RecentVault(vault, _openedAt)]);
 
         var text = File.ReadAllText(RecentFile);
 
@@ -90,7 +92,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var first = Path.Combine(_directory, "one.kdbx");
         var second = Path.Combine(_directory, "two.kdbx");
-        var now = DateTimeOffset.UtcNow;
+        var now = _openedAt;
 
         var list = RecentVaults.Remember([], first, now);
         list = RecentVaults.Remember(list, second, now.AddMinutes(1));
@@ -105,7 +107,7 @@ public sealed class RecentVaultsTests : IDisposable
     public void The_cap_drops_the_oldest()
     {
         IReadOnlyList<RecentVault> list = [];
-        var now = DateTimeOffset.UtcNow;
+        var now = _openedAt;
 
         for (var i = 0; i < RecentVaults.Capacity + 5; i++)
         {
@@ -122,7 +124,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var first = Path.Combine(_directory, "one.kdbx");
         var second = Path.Combine(_directory, "two.kdbx");
-        var now = DateTimeOffset.UtcNow;
+        var now = _openedAt;
 
         var list = RecentVaults.Remember(RecentVaults.Remember([], first, now), second, now);
         list = RecentVaults.Forget(list, first);
@@ -159,7 +161,7 @@ public sealed class RecentVaultsTests : IDisposable
         Assert.Empty(vaults);
 
         var vault = Path.Combine(_directory, "personal.kdbx");
-        RecentVaults.Save(RecentFile, RecentVaults.Remember([], vault, DateTimeOffset.UtcNow));
+        RecentVaults.Save(RecentFile, RecentVaults.Remember([], vault, _openedAt));
 
         Assert.True(RecentVaults.TryLoad(RecentFile, out var read, out var none));
         Assert.Empty(none);
@@ -209,14 +211,14 @@ public sealed class RecentVaultsTests : IDisposable
         var vault = Path.Combine(_directory, "keyed.kdbx");
         var keyfile = Path.Combine(_directory, "keys", "vault.key");
 
-        var remembered = RecentVaults.Remember([], vault, DateTimeOffset.UtcNow, keyfile);
+        var remembered = RecentVaults.Remember([], vault, _openedAt, keyfile);
         Assert.True(RecentVaults.Save(RecentFile, remembered));
         Assert.DoesNotContain('\\', File.ReadAllText(RecentFile));
 
         var only = Assert.Single(RecentVaults.Load(RecentFile));
         Assert.Equal(Path.GetFullPath(keyfile), only.KeyfilePath);
 
-        var without = RecentVaults.Remember(RecentVaults.Load(RecentFile), vault, DateTimeOffset.UtcNow);
+        var without = RecentVaults.Remember(RecentVaults.Load(RecentFile), vault, _openedAt);
         Assert.True(RecentVaults.Save(RecentFile, without));
 
         Assert.Null(Assert.Single(RecentVaults.Load(RecentFile)).KeyfilePath);
@@ -270,7 +272,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var vault = Path.Combine(_directory, "keyed.kdbx");
 
-        Assert.True(RecentVaults.Save(RecentFile, [new RecentVault(vault, DateTimeOffset.UtcNow, Path.Combine(_directory, "key \"1\".key"))]));
+        Assert.True(RecentVaults.Save(RecentFile, [new RecentVault(vault, _openedAt, Path.Combine(_directory, "key \"1\".key"))]));
 
         var only = Assert.Single(RecentVaults.Load(RecentFile));
         Assert.Equal(Path.GetFullPath(vault), only.Path);
@@ -285,7 +287,7 @@ public sealed class RecentVaultsTests : IDisposable
         var vaults = Enumerable
             .Range(0, RecentVaults.Capacity)
             .Select(i => new RecentVault(
-                Path.Combine(_directory, $"{name}{i:00}.kdbx"), DateTimeOffset.UtcNow, Path.Combine(_directory, $"{name}{i:00}.key"), 1))
+                Path.Combine(_directory, $"{name}{i:00}.kdbx"), _openedAt, Path.Combine(_directory, $"{name}{i:00}.key"), 1))
             .ToList();
 
         Assert.True(RecentVaults.Save(RecentFile, vaults));
@@ -298,7 +300,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var nested = Path.Combine(_directory, "nested", "recent.toml");
 
-        Assert.True(RecentVaults.Save(nested, [new RecentVault(Path.Combine(_directory, "v.kdbx"), DateTimeOffset.UtcNow)]));
+        Assert.True(RecentVaults.Save(nested, [new RecentVault(Path.Combine(_directory, "v.kdbx"), _openedAt)]));
         Assert.True(File.Exists(nested));
     }
 
@@ -307,7 +309,7 @@ public sealed class RecentVaultsTests : IDisposable
     {
         var vaults = Enumerable
             .Range(0, RecentVaults.Capacity + 3)
-            .Select(i => new RecentVault(Path.Combine(_directory, $"v{i}.kdbx"), DateTimeOffset.UtcNow))
+            .Select(i => new RecentVault(Path.Combine(_directory, $"v{i}.kdbx"), _openedAt))
             .ToList();
 
         RecentVaults.Save(RecentFile, vaults);

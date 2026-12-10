@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -264,15 +265,7 @@ public sealed class CrashReportTests
     private static List<string> Waiting(string home) =>
         Directory.Exists(Path.Combine(home, "crash-reports")) ? [.. Directory.GetFiles(Path.Combine(home, "crash-reports"), "*.json").Order(StringComparer.Ordinal)] : [];
 
-    private static void Until(Func<bool> condition, string failure)
-    {
-        var deadline = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(deadline.Elapsed < RunningProcess.Wait, failure);
-            Thread.Sleep(200);
-        }
-    }
+    private static void Until(Func<bool> condition, string failure) => Eventually.Holds(condition, RunningProcess.Wait, failure);
 
     /// <summary>A vault named for a sentinel, with an item named for one and holding another, and the homes each start uses.</summary>
     private sealed class Setup : IDisposable

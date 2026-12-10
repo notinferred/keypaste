@@ -214,7 +214,7 @@ public sealed class VaultOrganizeTests : IDisposable
         }
 
         // KeePassXC lets two items share a title, which Relocate throws for: a question asked with every pointer move must not.
-        ForeignEdit.Apply(path, MasterPassword, "KEPT", DateTime.UtcNow, entry => entry.Strings.Set(KeePassLib.PwDefs.TitleField, new KeePassLib.Security.ProtectedString(false, "TOKEN")));
+        ForeignEdit.Apply(path, MasterPassword, "KEPT", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry => entry.Strings.Set(KeePassLib.PwDefs.TitleField, new KeePassLib.Security.ProtectedString(false, "TOKEN")));
 
         using var twins = ClaimedVault.Open(path, MasterPassword);
         Assert.Equal(OrganizeOutcome.DestinationAmbiguous, twins.RelocationRefusal(_token, new EntryName("keys", "API_TOKEN")));

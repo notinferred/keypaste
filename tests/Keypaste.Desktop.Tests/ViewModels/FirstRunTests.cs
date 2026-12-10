@@ -75,7 +75,7 @@ public sealed class FirstRunTests : IDisposable
     public void A_recent_vault_is_selected_and_KeePassXC_is_not_read()
     {
         var remembered = MakeVault("remembered.kdbx");
-        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(remembered, DateTimeOffset.UtcNow)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(_home.Path), [new RecentVault(remembered, AppClock.Start)]);
         File.WriteAllText(Ini, $"[General]\nLastDatabases={Qt(MakeVault("other.kdbx"))}\n");
 
         using var model = NewModel(Ini);
@@ -92,10 +92,10 @@ public sealed class FirstRunTests : IDisposable
         var second = MakeVault("second.kdbx");
         var added = MakeVault("added.kdbx");
         var recent = KeypasteHome.RecentPath(_home.Path);
-        RecentVaults.Save(recent, [new RecentVault(first, DateTimeOffset.UtcNow), new RecentVault(second, DateTimeOffset.UtcNow)]);
+        RecentVaults.Save(recent, [new RecentVault(first, AppClock.Start), new RecentVault(second, AppClock.Start)]);
 
         using var model = NewModel(Ini);
-        RecentVaults.Save(recent, RecentVaults.Remember(RecentVaults.Load(recent), added, DateTimeOffset.UtcNow));
+        RecentVaults.Save(recent, RecentVaults.Remember(RecentVaults.Load(recent), added, AppClock.Start));
 
         model.Forget(second);
 
@@ -132,7 +132,7 @@ public sealed class FirstRunTests : IDisposable
         var slotted = MakeVault("slotted.kdbx");
         RecentVaults.Save(
             KeypasteHome.RecentPath(_home.Path),
-            [new RecentVault(slotted, DateTimeOffset.UtcNow, HardwareKeySlot: 1), new RecentVault(plain, DateTimeOffset.UtcNow)]);
+            [new RecentVault(slotted, AppClock.Start, HardwareKeySlot: 1), new RecentVault(plain, AppClock.Start)]);
 
         using var model = new UnlockViewModel(keyed, _home.Path, new FakeVaultFilePicker(), () => { });
 

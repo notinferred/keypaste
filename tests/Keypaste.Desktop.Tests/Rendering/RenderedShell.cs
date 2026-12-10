@@ -72,7 +72,7 @@ internal sealed class RenderedShell : IDisposable
         }
 
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
-        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, DateTimeOffset.UtcNow)]);
+        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
         Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
         var second = secondVault is null ? null : OpenSecond(secondVault);
@@ -301,14 +301,13 @@ internal sealed class RenderedShell : IDisposable
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>
     internal void UntilLocked() =>
-        Assert.True(
-            SpinWait.SpinUntil(
-                () =>
-                {
-                    Drain();
-                    return IsLocked;
-                },
-                TimeSpan.FromSeconds(10)),
+        Eventually.Holds(
+            () =>
+            {
+                Drain();
+                return IsLocked;
+            },
+            TimeSpan.FromSeconds(10),
             "the lock did not put the unlock screen up");
 
     /// <summary>The control of that name; where a row's template repeats it, the one that shows.</summary>

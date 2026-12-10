@@ -356,7 +356,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     private EnvResolved Resolve(string text)
     {
         _ = EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document);
-        return EnvReferenceResolution.Resolve(_vault, document, TimeProvider.System);
+        return EnvReferenceResolution.Resolve(_vault, document, new ManualClock());
     }
 
     private void Plant(string field, string value)

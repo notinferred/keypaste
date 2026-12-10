@@ -50,7 +50,7 @@ public sealed class WindowsHelloTests : IDisposable
             created.Save();
         }
 
-        RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new RecentVault(path, DateTimeOffset.UtcNow)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new RecentVault(path, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero))]);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: _directory, quickUnlock: signer);
         var landed = 0;
 

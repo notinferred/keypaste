@@ -64,6 +64,6 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
         var recent = KeypasteHome.RecentPath(_harness.Environment[KeypasteHome.EnvironmentVariable]);
         Assert.True(RecentVaults.Save(
             recent,
-            RecentVaults.Remember(RecentVaults.Load(recent), vaultPath, DateTimeOffset.UtcNow, null, hardwareKeySlot)));
+            RecentVaults.Remember(RecentVaults.Load(recent), vaultPath, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), null, hardwareKeySlot)));
     }
 }

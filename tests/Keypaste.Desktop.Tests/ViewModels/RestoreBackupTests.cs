@@ -57,7 +57,7 @@ public sealed class RestoreBackupTests : IDisposable
             vault.Save();
         }
 
-        RecentVaults.Save(KeypasteHome.RecentPath(_home), [new RecentVault(_vaultPath, DateTimeOffset.UtcNow)]);
+        RecentVaults.Save(KeypasteHome.RecentPath(_home), [new RecentVault(_vaultPath, AppClock.Start)]);
     }
 
     public void Dispose()

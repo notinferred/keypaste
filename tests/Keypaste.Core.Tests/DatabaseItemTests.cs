@@ -101,7 +101,7 @@ public sealed class DatabaseItemTests : IDisposable
     {
         const string filled = "postgresql://app_rw:" + _password + "@db.acme.internal:5432/billing?sslmode=verify-full";
 
-        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, filled), EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System).Variables);
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, filled), EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Variables);
         Assert.Equal(filled, _vault.FillPlaceholders(_billing, _template)!.Value);
     }
 
@@ -137,7 +137,7 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void Only_the_secret_pieces_filled_in_are_scrubbed()
     {
-        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock());
 
         Assert.Equal(["app_rw", _password], resolved.Fills.Select(fill => fill.Value).Order(StringComparer.OrdinalIgnoreCase));
     }
@@ -149,7 +149,7 @@ public sealed class DatabaseItemTests : IDisposable
         Assert.True(_vault.SetFields(_billing, [new FieldWrite(DatabaseEngines.DatabaseField, "db-{PASSWORD}", Protect: false)]));
         _vault.Save();
 
-        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock());
 
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Contains("db-" + _password, resolved.Fills.Select(fill => fill.Value));
@@ -159,7 +159,7 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void Its_plain_fields_are_no_variables_of_their_own()
     {
-        var keys = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System).Variables.Select(variable => variable.Key);
+        var keys = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Variables.Select(variable => variable.Key);
 
         Assert.Equal([DatabaseEngines.UrlField], keys);
     }
