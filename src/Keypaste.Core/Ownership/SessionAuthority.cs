@@ -1466,7 +1466,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         // A value the person typed with Use once for this agent's request is taken by its first run of that stage, whatever the run's
         // answer, so it goes into one command at most; one the run does not name stays out and is gone.
         var typed = document is null && request.Project is { } typedProject && AgentNames.IsNamed(request.ClientLabel) && _values is { } values
-            ? values.OneUse.TakeFor(request.ClientLabel!, typedProject, request.Profile, admitted.Id)
+            ? values.TakeOneUse(request.ClientLabel!, typedProject, request.Profile, admitted.Id)
                 .Where(value => request.Keys is not { } named || named.Contains(value.Key, StringComparer.Ordinal))
                 .ToList()
             : [];
