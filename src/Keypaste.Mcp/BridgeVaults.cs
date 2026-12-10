@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Mcp.Tools;
 
 namespace Keypaste.Mcp;
@@ -83,29 +84,23 @@ internal sealed class BridgeVaults : IAsyncDisposable
     internal string? SoleKey => Several ? null : Routes[0].Key;
 
     /// <summary>A route to each vault <paramref name="options"/> names, or the one with no vault when it names none.</summary>
-    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded)
+    /// <param name="options">The bridge's options.</param>
+    /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
+    /// <param name="closedApp">Starts the app installed with the bridge when keypaste is closed, or null to start nothing.</param>
+    /// <param name="identity">Who the client says it is, read on each attach for the owners' display alone (THREATS.md T-3), or null to say nothing.</param>
+    internal static BridgeVaults Connect(ServerOptions options, CancellationToken inputEnded, ClosedApp? closedApp = null, Func<AttachClient?>? identity = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
 #pragma warning disable CA2000 // Each connection goes into its route, and DisposeAsync disposes every route's.
         VaultRoute Route(BridgeVault? vault)
         {
-            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded };
+            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, ClosedApp = closedApp, Identity = identity, Exposure = options.Exposure.Globs };
             return new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault));
         }
 #pragma warning restore CA2000
 
         return new BridgeVaults(options.Vaults.Count == 0 ? [Route(null)] : [.. options.Vaults.Select(Route)], inputEnded);
-    }
-
-    /// <summary>Has every attach say who the client is and what this bridge exposes, for the owners' display alone (THREATS.md T-3).</summary>
-    internal void Describe(Func<AttachClient?> identity, IReadOnlyList<string> exposure)
-    {
-        foreach (var route in Routes)
-        {
-            route.Connection.Identity = identity;
-            route.Connection.Exposure = exposure;
-        }
     }
 
     /// <summary>The routes a search or listing naming <paramref name="vault"/> reaches: that vault's, or every one when it names none.</summary>
@@ -128,33 +123,64 @@ internal sealed class BridgeVaults : IAsyncDisposable
         return null;
     }
 
-    /// <summary>Asks each of <paramref name="routes"/> at once, so a vault that is slow or locked holds up no other's answer.</summary>
+    /// <summary>Asks each of <paramref name="routes"/> at once, so a vault that is slow or locked holds up no other's answer that came.</summary>
     /// <param name="routes">The vaults to ask.</param>
     /// <param name="ask">The listing or search, asked of one vault's names.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="waits">Whether vaults locked in the app wait on their unlock screens where no vault can answer: one vault, or every one reached locked; a lookup to route a request waits for none.</param>
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
     internal static async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
-        Func<IEntryNameSource, ValueTask<EntryNameListing>> ask)
+        Func<IEntryNameSource, ValueTask<EntryNameListing>> ask,
+        CancellationToken cancellationToken,
+        bool waits = true)
     {
         ArgumentNullException.ThrowIfNull(routes);
         ArgumentNullException.ThrowIfNull(ask);
 
-        return await Task.WhenAll(routes.Select(async route =>
+        IEntryNameSource Waiting(VaultRoute route) => route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
+
+        // One vault waits on its locked app's unlock screen as any request does.
+        if (waits && routes.Count == 1)
         {
-            try
-            {
-                return new VaultAnswer(route, await ask(route.Names).ConfigureAwait(false));
-            }
-            catch (OperationCanceledException)
-            {
-                return new VaultAnswer(route, new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true));
-            }
-            catch (Exception)
-            {
-                // Anything a source throws is still a call that was attempted, and is recorded as one.
-                return new VaultAnswer(route, new EntryNameListing(VaultAvailability.Failed, [], ToolText.ApproverFailed, true));
-            }
-        })).ConfigureAwait(false);
+            return [await OneAsync(routes[0], Waiting(routes[0]), ask).ConfigureAwait(false)];
+        }
+
+        var answers = await Task.WhenAll(routes.Select(route => OneAsync(route, route.Names, ask))).ConfigureAwait(false);
+        var locked = answers.Where(answer => answer.Listing.LockedInApp).ToList();
+
+        if (locked.Count == 0)
+        {
+            return answers;
+        }
+
+        // A vault that answered is not held up by one locked in the app, which only learns that the agent asked.
+        if (!waits || answers.Any(answer => answer.Listing.Availability == VaultAvailability.Available))
+        {
+            await Task.WhenAll(locked.Select(answer => answer.Route.Names is ApproverEntryNameSource source ? source.TellLockedAppAsync(cancellationToken) : Task.CompletedTask)).ConfigureAwait(false);
+            return answers;
+        }
+
+        // No vault could answer, so those locked in the app wait on their unlock screens.
+        var again = await Task.WhenAll(locked.Select(answer => OneAsync(answer.Route, Waiting(answer.Route), ask))).ConfigureAwait(false);
+        return [.. answers.Select(answer => again.FirstOrDefault(waited => waited.Route == answer.Route) ?? answer)];
+    }
+
+    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<IEntryNameSource, ValueTask<EntryNameListing>> ask)
+    {
+        try
+        {
+            return new VaultAnswer(route, await ask(names).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            return new VaultAnswer(route, new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true));
+        }
+        catch (Exception)
+        {
+            // Anything a source throws is still a call that was attempted, and is recorded as one.
+            return new VaultAnswer(route, new EntryNameListing(VaultAvailability.Failed, [], ToolText.ApproverFailed, true));
+        }
     }
 
     /// <summary>Notes the items and projects a search or listing showed in a vault, so a request naming one of them finds its vault.</summary>
@@ -247,7 +273,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
     private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
     {
-        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken)).ConfigureAwait(false);
+        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
 
         foreach (var (route, listing) in listings.Where(each => each.Listing.Availability == VaultAvailability.Available))
         {

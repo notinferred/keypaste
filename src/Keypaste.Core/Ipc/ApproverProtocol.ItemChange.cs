@@ -1,15 +1,15 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
 
 namespace Keypaste.Core.Ipc;
 
 // An agent's request that the person allow a change to an item, and whether it was made: no frame of either carries a value.
 public static partial class ApproverProtocol
 {
-    internal const string ItemChangeKind = "item_change";
-
     /// <summary>Encodes an agent's request to change an item.</summary>
     /// <param name="request">The item, the change and why, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -40,7 +40,7 @@ public static partial class ApproverProtocol
     /// <returns><see langword="true"/> when the frame was a well-formed item change request.</returns>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ItemChangeRequest? request)
     {
-        request = TryAttached(frame, ItemChangeKind, out var vault, out var session, out var root)
+        request = TryAttached(frame, ApproverWire.ItemChangeKind, out var vault, out var session, out var root)
             && TryString(root, "entry", out var entry)
             && TryString(root, "change", out var change)
             && TryString(root, "expires", out var expires)
@@ -81,7 +81,7 @@ public static partial class ApproverProtocol
         {
             var root = document.RootElement;
 
-            if (!IsKind(root, ItemChangeKind)
+            if (!IsKind(root, ApproverWire.ItemChangeKind)
                 || !TryString(root, "decision", out var decision)
                 || !TryInteger(root, "method", out var method)
                 || !TryString(root, "reason", out var reason))

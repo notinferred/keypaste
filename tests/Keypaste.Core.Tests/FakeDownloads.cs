@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Install;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Tests;

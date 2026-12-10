@@ -9,7 +9,7 @@
       ProjectReference as a global property, so restore resolves this project against it too.
       Without the list here, a locked-mode restore fails on the referenced project rather than
       the published one - which reads as a mystery. Keep in step with Keypaste.Cli, Keypaste.Mcp
-      and Keypaste.App.
+      and Keypaste.Desktop.
     -->
     <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
   </PropertyGroup>
@@ -112,14 +112,14 @@
          off in KeePassXC, and SetRecyclesDeletedEntries is the only way to build one without a
          KeePassXC installation. That one seam; a tests/ project. A fixture needs it to be a seam
          rather than public API. -->
-    <InternalsVisibleTo Include="Keypaste.App.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Desktop.Tests" />
     <!-- The CLI's tests ask what it says when its XML keyfile loader falls back to hashing the file,
          which only a NativeAOT build does and no test runs as. VaultKeyfile.SimulateXmlFallback is
          that one seam. -->
     <InternalsVisibleTo Include="Keypaste.Cli.Tests" />
     <!-- Their vaults take a token KeyDerivationPolicy like every other test project's. -->
     <InternalsVisibleTo Include="Keypaste.Mcp.Tests" />
-    <InternalsVisibleTo Include="Keypaste.App.Windows.Tests" />
+    <InternalsVisibleTo Include="Keypaste.Desktop.Windows.Tests" />
     <InternalsVisibleTo Include="Keypaste.Processes.Tests" />
   </ItemGroup>
 

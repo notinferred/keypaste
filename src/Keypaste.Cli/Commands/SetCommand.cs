@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -69,7 +70,7 @@ internal static class SetCommand
         if (!GenerateOption.TryRead(line, out var recipe, out var recipeError))
         {
             context.Stderr.WriteLine($"keypaste set: {recipeError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var fields = line.GetValue(_fields) ?? [];
@@ -85,7 +86,7 @@ internal static class SetCommand
             || !TryCheckFields(fields, out partError))
         {
             context.Stderr.WriteLine($"keypaste set: {partError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var typed = EntryName.Parse(line.GetValue(_item)!);
@@ -95,19 +96,19 @@ internal static class SetCommand
         if (name.Title.Length == 0)
         {
             context.Stderr.WriteLine("keypaste set: the item name cannot be empty");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
             context.Stderr.WriteLine($"keypaste set: {EditLines.Shown(entryPath)} is keypaste's own group; it cannot be written here");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste set: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (attach is not null)
@@ -185,7 +186,7 @@ internal static class SetCommand
 
             if (isNew && !Creatable(context))
             {
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             if (!isNew && TerminalEdits.Check(vault, named, EditLines.Scene(context)).Refusal is { } refused)
@@ -195,7 +196,7 @@ internal static class SetCommand
 
             if ((isNew && !askPassword ? ReadNewItem(context) : Read(context)) is not { } full)
             {
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             var result = TerminalEdits.Apply(vault, TerminalEdits.Generate(full), EditLines.Scene(context), shown: null);
@@ -339,13 +340,13 @@ internal static class SetCommand
         if (!VaultNameRules.IsValidAttachmentName(attachment, out var nameError))
         {
             context.Stderr.WriteLine($"keypaste set: {nameError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!File.Exists(file))
         {
             context.Stderr.WriteLine($"keypaste set: no file at '{file}'");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         // Refused before the master password is asked for, and before anything is sent to the app.
@@ -407,7 +408,7 @@ internal static class SetCommand
     /// <returns>The bytes, which the caller zeroes, or null and the exit code in <paramref name="exit"/>.</returns>
     private static byte[]? ReadFile(CliContext context, string file, out int exit)
     {
-        exit = CliApp.ExitSuccess;
+        exit = ExitCode.Success;
         var buffer = new byte[EntryAttachment.MaximumSize + 1];
 
         try
@@ -433,7 +434,7 @@ internal static class SetCommand
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             context.Stderr.WriteLine($"keypaste set: could not read '{file}': {ex.Message}");
-            exit = CliApp.ExitNotFound;
+            exit = ExitCode.NotFound;
             return null;
         }
         finally
@@ -445,7 +446,7 @@ internal static class SetCommand
     private static int TooLarge(CliContext context, string file)
     {
         context.Stderr.WriteLine($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 
     private static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;

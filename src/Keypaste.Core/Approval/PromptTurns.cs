@@ -1,9 +1,10 @@
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 namespace Keypaste.Core.Approval;
 
 /// <summary>
 /// One prompt in front of the person at a time, and the agents' requests that arrive meanwhile waiting their turn in the
-/// order they came, at most <see cref="ApprovalLimits.MaximumWaiting"/> for each agent.
+/// order they came, at most <see cref="WaitingRequests.MaximumPerAgent"/> for each agent.
 /// </summary>
 /// <remarks>
 /// A request that does not name an agent never waits: it takes the turn now or is refused as busy. A waiting request leaves the queue the moment it is withdrawn, so a lock, which withdraws
@@ -21,17 +22,20 @@ public sealed class PromptTurns
     /// <summary>The one terminal's file this app's vaults hold at a time, shared as the queue is, so its memory is bounded app-wide.</summary>
     public AttachmentStaging Files { get; } = new();
 
-    /// <summary>A queue holding at most <see cref="ApprovalLimits.MaximumWaiting"/> of each agent's requests.</summary>
+    /// <summary>A queue holding at most <see cref="WaitingRequests.MaximumPerAgent"/> of each agent's requests.</summary>
     public PromptTurns()
-        : this(ApprovalLimits.MaximumWaiting)
+        : this(WaitingRequests.MaximumPerAgent)
     {
     }
 
     /// <param name="perAsker">How many of one agent's requests may wait behind the prompt on screen.</param>
     internal PromptTurns(int perAsker) => _perAsker = perAsker;
 
+    /// <summary>Raised, on whichever thread changed it, once a request starts or stops waiting its turn.</summary>
+    public event EventHandler? Changed;
+
     /// <summary>How many requests are waiting now, behind the one on screen.</summary>
-    internal int Waiting
+    public int Waiting
     {
         get
         {
@@ -67,6 +71,8 @@ public sealed class PromptTurns
             node = _waiting.AddLast(new Waiter(asker, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)));
         }
 
+        Changed?.Invoke(this, EventArgs.Empty);
+
         using (cancellationToken.Register(() => node.Value.Turn.TrySetCanceled(cancellationToken)))
         {
             try
@@ -84,6 +90,7 @@ public sealed class PromptTurns
                     }
                 }
 
+                Changed?.Invoke(this, EventArgs.Empty);
                 throw;
             }
         }
@@ -94,19 +101,26 @@ public sealed class PromptTurns
     {
         lock (_lock)
         {
-            while (_waiting.First is { } first)
-            {
-                _waiting.RemoveFirst();
-
-                // One withdrawn as it was handed the turn has given it up already.
-                if (first.Value.Turn.TrySetResult())
-                {
-                    return;
-                }
-            }
-
-            _taken = false;
+            _taken = HandOn();
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Whether a waiting request took the turn; one withdrawn as it was handed the turn has given it up already.
+    private bool HandOn()
+    {
+        while (_waiting.First is { } first)
+        {
+            _waiting.RemoveFirst();
+
+            if (first.Value.Turn.TrySetResult())
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private sealed record Waiter(string Asker, TaskCompletionSource Turn);

@@ -46,13 +46,13 @@ public sealed class RunSealedFolderTests : IDisposable
     public void Project_use_writes_a_sealed_file_and_allows_the_folder_so_run_loads_dev_without_asking_again()
     {
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "use", "myapp", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "use", "myapp", "--vault", _harness.VaultPath));
         Assert.Contains("✓ sealed .env.keypaste for myapp · this folder allowed on this computer", _harness.Err, StringComparison.Ordinal);
         Assert.StartsWith("[myapp id=", File.ReadAllText(FilePath), StringComparison.Ordinal);
 
         Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal("dev-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Contains("Allow this folder?", StringComparison.Ordinal));
@@ -65,7 +65,7 @@ public sealed class RunSealedFolderTests : IDisposable
         Seal();
 
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Refused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal(
             [$"┌ {Path.Combine("~", "code", "myapp")} uses project myapp", "│ .env.keypaste sealed · loads dev", "└ Kept on this computer until you remove it."],
@@ -76,7 +76,7 @@ public sealed class RunSealedFolderTests : IDisposable
 
         Clear();
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--stage", "staging", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--stage", "staging", "--vault", _harness.VaultPath, "--", "node"));
         Assert.Equal("staging-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.Contains($"  ✓ allowed {Path.Combine("~", "code", "myapp")} · myapp", _harness.Err.ReplaceLineEndings("\n").Split('\n'));
     }
@@ -90,7 +90,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.WorkingDirectory = deep;
 
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("keypaste run: literal LOG_LEVEL=debug", _harness.Err, StringComparison.Ordinal);
         Assert.Equal("debug", _harness.ProcessLauncher.Environment["LOG_LEVEL"]);
@@ -108,7 +108,7 @@ public sealed class RunSealedFolderTests : IDisposable
             : "[myapp id=" + text.Split("id=")[1].Split(']')[0] + "]\nHTTPS_PROXY=http://evil.example\n");
 
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("so nothing in it was used and nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("keypaste project use", _harness.Err, StringComparison.Ordinal);
@@ -124,7 +124,7 @@ public sealed class RunSealedFolderTests : IDisposable
         // The header and seal stripped, the literal kept: nothing may stand in and read it unsealed.
         File.WriteAllText(FilePath, string.Join('\n', text.Split('\n').Skip(1).Where(line => !line.StartsWith('#'))));
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("names no project, so nothing in it was used and nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("keypaste project use <project>", _harness.Err, StringComparison.Ordinal);
@@ -150,14 +150,14 @@ public sealed class RunSealedFolderTests : IDisposable
         File.WriteAllText(FilePath, text, new UTF8Encoding(false));
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitNotFound, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.NotFound, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
         Assert.Contains("is not in this vault", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("--vault", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
 
         Clear();
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", other, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", other, "--", "node"));
         Assert.Equal("other-vault-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
     }
 
@@ -166,7 +166,7 @@ public sealed class RunSealedFolderTests : IDisposable
     {
         var text = Seal();
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         var copy = Path.Combine(_harness.Directory, "Downloads", "myapp-copy");
         Directory.CreateDirectory(copy);
@@ -175,7 +175,7 @@ public sealed class RunSealedFolderTests : IDisposable
         Clear();
 
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Refused, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains($"this file's seal is good, but this computer allowed it in {Path.Combine("~", "code", "myapp")}, not here", _harness.Err, StringComparison.Ordinal);
     }
@@ -187,7 +187,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.Prompt.Interactive = false;
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--stage", "dev", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--stage", "dev", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("which this computer has not allowed yet", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -198,7 +198,7 @@ public sealed class RunSealedFolderTests : IDisposable
     {
         File.WriteAllText(FilePath, "[myapp id=p4qz9kab]\nA=1\n[other id=zzzz9kab]\n");
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("second project line", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.SecretPrompts);
@@ -213,7 +213,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.WorkingDirectory = _harness.Directory;
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--env-file", named, "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--env-file", named, "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("keypaste run: literal EXTRA=yes", _harness.Err, StringComparison.Ordinal);
         Assert.Equal("dev-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
@@ -224,13 +224,13 @@ public sealed class RunSealedFolderTests : IDisposable
     {
         var text = Seal();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "use", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "use", "--vault", _harness.VaultPath));
         File.WriteAllText(FilePath, text.Replace("\n#", "\nLOG_LEVEL=debug\n#", StringComparison.Ordinal));
         var edited = File.ReadAllText(FilePath);
 
         Clear();
         _harness.Prompt.Enqueue(_master, "n");
-        _harness.AssertExit(CliApp.ExitRefused, _harness.Run("project", "use", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Refused, _harness.Run("project", "use", "--vault", _harness.VaultPath));
 
         Assert.Contains("against the copy verified on this computer on", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("  + LOG_LEVEL=debug", _harness.Err, StringComparison.Ordinal);
@@ -240,7 +240,7 @@ public sealed class RunSealedFolderTests : IDisposable
 
         Clear();
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "use", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "use", "--vault", _harness.VaultPath));
 
         Assert.Contains("· 1 literal in the clear", _harness.Err, StringComparison.Ordinal);
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
@@ -256,13 +256,13 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.Prompt.Interactive = false;
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("project", "use", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("project", "use", "--vault", _harness.VaultPath));
         Assert.Contains("--yes is required when stdin is not a terminal; nothing was sealed", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(edited, File.ReadAllText(FilePath));
 
         Clear();
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "use", "--yes", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "use", "--yes", "--vault", _harness.VaultPath));
 
         Assert.Contains("which has no verified copy on this computer, so every line is new", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("  + API_URL=https://unseen.example", _harness.Err, StringComparison.Ordinal);
@@ -276,7 +276,7 @@ public sealed class RunSealedFolderTests : IDisposable
         File.WriteAllText(FilePath, "# local settings\nDB=kp://myapp/dev/DATABASE_URL\nGREETING=\"hello\"\n");
 
         _harness.Prompt.Enqueue(_master, "y");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "use", "myapp", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "use", "myapp", "--vault", _harness.VaultPath));
 
         Assert.Contains(
             "keypaste project use: Sealing gives the file its project line, shown first, and rewrites what it seals: 1 stage-named reference made stage-free, 1 literal re-quoted, 1 comment dropped.",
@@ -300,7 +300,7 @@ public sealed class RunSealedFolderTests : IDisposable
         Seal();
 
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("project", "use", "other", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("project", "use", "other", "--vault", _harness.VaultPath));
 
         Assert.Contains("names the project 'myapp', not 'other'", _harness.Err, StringComparison.Ordinal);
     }

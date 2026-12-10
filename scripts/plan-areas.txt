@@ -149,8 +149,8 @@ tests/Keypaste.FakeBrowser/*                      backend,desktop
 tests/Keypaste.EnvReporter/*                      backend,desktop
 # The compat and aot gates and the extension's scripts build AppDriver.
 tests/Keypaste.AppDriver/*                        backend,desktop,extension
-tests/Keypaste.App.Tests/*                        desktop
-tests/Keypaste.App.Windows.Tests/*                desktop
+tests/Keypaste.Desktop.Tests/*                    desktop
+tests/Keypaste.Desktop.Windows.Tests/*            desktop
 tests/Keypaste.Processes.Tests/*                  desktop
 tests/Keypaste.FakeMcpClient/*                    desktop
 tests/Keypaste.ClipboardObserver/*                desktop
@@ -161,6 +161,7 @@ release-targets.json                              backend,packaging,setup
 packaging/claude-desktop/*                        backend,scripts
 packaging/macos/keypaste-launch.command           backend,packaging
 packaging/windows/signing/*                       packaging,setup
+packaging/linux/keypaste.asc                      scripts
 packaging/*                                       packaging
 
 # The backend's gates: integration, compat and the AOT binary's checks.
@@ -191,6 +192,7 @@ scripts/lib/desktop-checks.sh                     desktop,scripts
 scripts/lib/desktop-drive.sh                      desktop,scripts
 scripts/lib/macos-install.sh                      desktop,scripts
 scripts/lib/terminal.sh                           desktop,packaging,scripts
+scripts/lib/registrations.sh                      desktop,packaging,scripts
 
 # The extension's checks.
 extension                                         extension
@@ -208,8 +210,16 @@ scripts/mcpb-cli/*                                tools,scripts
 scripts/package-desktop.sh                        packaging
 scripts/build-linux-appimage.sh                   packaging
 scripts/verify-linux-appimage.sh                  packaging,scripts
+scripts/build-linux-packages.sh                   packaging,scripts
+scripts/verify-linux-packages.sh                  packaging
+scripts/exercise-linux-packages.sh                packaging
+scripts/sign-linux-repo.sh                        scripts
+scripts/publish-linux-repo.sh                     scripts
+scripts/rehearse-linux-back-to.sh                 scripts
+scripts/lib/linux-repo.sh                         packaging,scripts
 scripts/build-macos-app.sh                        packaging
 scripts/build-macos-dmg.sh                        packaging
+scripts/macos-dmg-window.py                       packaging
 scripts/sign-macos.sh                             packaging
 scripts/macos-signing.sh                          packaging
 scripts/verify-macos-signature.sh                 packaging
@@ -236,10 +246,13 @@ scripts/drive-desktop-*                           packaging,scripts
 scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
 scripts/publish-update-feed.sh                    scripts
+scripts/publish-package-managers.sh               scripts
+scripts/exercise-package-managers.sh              scripts
 scripts/release-completion.sh                     scripts
 scripts/lib/advertised-release.jq                 scripts
 scripts/lib/all-withdrawn.jq                      scripts
 scripts/fixtures/release-matrix/*                 scripts
+scripts/fixtures/winget-schemas/*                 scripts
 scripts/require-*.sh                              scripts
 scripts/slowest-tests.sh                          scripts
 scripts/update-public-suffix.sh                   scripts

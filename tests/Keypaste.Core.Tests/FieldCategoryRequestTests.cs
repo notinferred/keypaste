@@ -1,8 +1,10 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -83,7 +85,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         }
 
         // Another KeePass app's card: its icon draws the kind, and no tag or kept kind names it.
-        ForeignEdit.Apply(VaultPath, EnvStoreTests.MasterPassword, "Drawn", DateTime.UtcNow, entry => entry.IconId = KeePassLib.PwIcon.Money);
+        ForeignEdit.Apply(VaultPath, EnvStoreTests.MasterPassword, "Drawn", _clock.GetUtcNow().UtcDateTime, entry => entry.IconId = KeePassLib.PwIcon.Money);
 
         _vault = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         _log = new OwnerLog(_directory);
@@ -373,7 +375,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal((AuditDecision.Denied, "the attachment is larger than 5 MiB, the most keypaste releases"), (over.Decision, over.Reason));
         Assert.Equal(AuditDecision.Granted, most.Decision);
         Assert.Equal(EntryAttachment.MaximumSize, Convert.FromBase64String(most.Value!).Length);
-        Assert.True(ApproverProtocol.Encode(most).Length < ApproverProtocol.MaximumAttachmentReplyFrameBytes);
+        Assert.True(ApproverProtocol.Encode(most).Length < ApproverWire.MaximumAttachmentReplyFrameBytes);
     }
 
     [Fact]

@@ -3,10 +3,13 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -90,7 +93,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             _vault.AddEntry(new VaultEntry { GroupPath = wide.GroupPath, Title = wide.Title });
             Assert.True(_vault.SetFields(wide, [new FieldWrite(wide.Title, $"w{i}")]));
             Assert.True(_vault.AddTag(wide, "env:wide"));
-            items.Add(ApprovalPrompt.Shown(wide));
+            items.Add(EntryName.Shown(wide));
         }
 
         _vault.Save();
@@ -378,12 +381,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Null(await pending.WaitAsync(_wait, Token));
         await client.DisposeAsync();
 
-        var deadline = DateTime.UtcNow + _wait;
-        while (!_fixture.Channel.Withdrawn)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "the prompt was never withdrawn");
-            await Task.Delay(20, Token);
-        }
+        await Eventually.HoldsAsync(() => _fixture.Channel.Withdrawn, _wait, "the prompt was never withdrawn");
     }
 
     /// <summary>
@@ -481,7 +479,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
 
         var empty = await client.ReleaseEnvAsync(Request("session-one", command: []), Token);
         var tooLong = await client.ReleaseEnvAsync(
-            Request("session-one", command: ["echo", new string('a', EnvReleasePrompt.MaximumCommandLength)]), Token);
+            Request("session-one", command: ["echo", new string('a', EnvRequestRules.MaximumCommandLength)]), Token);
 
         Assert.Equal(EnvOutcome.Invalid, empty?.Set.Outcome);
         Assert.Equal(EnvOutcome.Invalid, tooLong?.Set.Outcome);
@@ -490,7 +488,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         var lines = AuditLines();
         Assert.Equal(["invalid-request", "invalid-request"], lines.Select(line => line.GetProperty("method").GetString()));
         Assert.Equal(
-            ["the request names no command", $"the command is longer than the {EnvReleasePrompt.MaximumCommandLength} characters a prompt shows whole"],
+            ["the request names no command", $"the command is longer than the {EnvRequestRules.MaximumCommandLength} characters a prompt shows whole"],
             lines.Select(line => line.GetProperty("reason").GetString()));
         Assert.All(lines, line => Assert.Equal("session-one", line.GetProperty("session").GetString()));
     }
@@ -1064,7 +1062,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
-        var longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvReleasePrompt.MaximumCommandLength];
+        var longest = string.Concat(Enumerable.Repeat("say \"it's\" 'a \"b\"' ", 300))[..EnvRequestRules.MaximumCommandLength];
         var claim = Claim() with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", longest] };
         var pass = owner.Authority.IssueLaunch(claim, "session-one");
         Assert.NotNull(pass);
@@ -1077,7 +1075,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal([new EnvVariable("DATABASE_URL", _token2), new EnvVariable("TOKEN", _token1)], released.Set.Variables);
         Assert.NotNull(unpassed);
         Assert.Equal(EnvOutcome.Invalid, unpassed.Set.Outcome);
-        Assert.Equal($"the command is longer than the {EnvReleasePrompt.MaximumCommandLength} characters a prompt shows whole", unpassed.Reason);
+        Assert.Equal($"the command is longer than the {EnvRequestRules.MaximumCommandLength} characters a prompt shows whole", unpassed.Reason);
         Assert.Empty(unpassed.Set.Variables);
         Assert.Equal(0, _fixture.Channel.Asked);
 
@@ -1092,7 +1090,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
     {
         await using var owner = StartOwner();
         var claim = Claim();
-        var tooLong = claim with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", new string('a', EnvReleasePrompt.MaximumCommandLength + 1)] };
+        var tooLong = claim with { Command = ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", new string('a', EnvRequestRules.MaximumCommandLength + 1)] };
         var notTerminals = claim with { Command = ["deploy", "--to", "staging area"] };
 
         Assert.Throws<ArgumentException>(() => owner.Authority.IssueLaunch(tooLong, "session-one"));

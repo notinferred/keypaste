@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 using Xunit;
@@ -419,6 +420,22 @@ public sealed class UpdaterTests : IDisposable
     }
 
     [Fact]
+    public async Task An_install_this_account_may_not_replace_is_refused_before_any_request()
+    {
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        _platform.BeforeDownload = UpdateRefusal.NeedsAdministrator;
+
+        using var updater = Updater(downloads, "1.0.0");
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.Equal(UpdateRefusal.NeedsAdministrator, install.Refusal);
+        Assert.Empty(downloads.Requests);
+        Assert.Empty(_platform.Prepared);
+        AssertInstalledUntouched();
+        Assert.False(Directory.Exists(Staging));
+    }
+
+    [Fact]
     public async Task A_platform_refusal_leaves_no_file()
     {
         using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
@@ -471,11 +488,15 @@ public sealed class UpdaterTests : IDisposable
     {
         internal UpdateRefusal? Answer { get; set; }
 
+        internal UpdateRefusal? BeforeDownload { get; set; }
+
         internal List<(string Package, byte[] Bytes)> Prepared { get; } = [];
 
         internal int Removed { get; private set; }
 
         public void RemovePrepared(UpdateTarget target) => Removed++;
+
+        public UpdateRefusal? RefusalBeforeDownload(UpdateTarget target) => BeforeDownload;
 
         public UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging)
         {

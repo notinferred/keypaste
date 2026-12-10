@@ -19,7 +19,7 @@ internal static class InitCommand
         if (positional is not null && flag is not null)
         {
             context.Stderr.WriteLine("keypaste init: give the vault path once, not both positionally and with --vault");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         string path;
@@ -30,7 +30,7 @@ internal static class InitCommand
         else if (!VaultLocator.TryResolve(line, context.Environment, out path, out _))
         {
             context.Stderr.WriteLine("keypaste init: give the path of the vault to create: keypaste init <path>");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // Asked before the prompt, not only inside VaultCreation, so nobody is made to type a master
@@ -38,7 +38,7 @@ internal static class InitCommand
         if (VaultCreation.Inspect(path) == VaultDestination.Occupied)
         {
             context.Stderr.WriteLine($"keypaste init: '{path}' already exists");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         return VaultSession.Held(path, context, claim =>
@@ -46,7 +46,7 @@ internal static class InitCommand
             using var master = VaultSession.ReadNewMasterPassword(context);
             if (master is null)
             {
-                return CliApp.ExitAuthFailed;
+                return ExitCode.AuthFailed;
             }
 
             var outcome = VaultCreation.TryCreate(
@@ -74,24 +74,24 @@ internal static class InitCommand
 
                     case VaultCreationOutcome.PathAlreadyExists:
                         context.Stderr.WriteLine($"keypaste init: '{path}' already exists");
-                        return CliApp.ExitUsageError;
+                        return ExitCode.UsageError;
 
                     case VaultCreationOutcome.EmptyPassword:
                         context.Stderr.WriteLine("keypaste: the master password cannot be empty");
-                        return CliApp.ExitAuthFailed;
+                        return ExitCode.AuthFailed;
 
                     case VaultCreationOutcome.PasswordsDoNotMatch:
                         context.Stderr.WriteLine("keypaste: the passwords do not match");
-                        return CliApp.ExitAuthFailed;
+                        return ExitCode.AuthFailed;
 
                     default:
                         context.Stderr.WriteLine($"keypaste init: {failure}");
-                        return CliApp.ExitInternalError;
+                        return ExitCode.InternalError;
                 }
             }
 
             context.Stderr.WriteLine($"Created {path}");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 }

@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What kind of value an agent asks for, which decides how its request is answered.</summary>
@@ -53,9 +54,6 @@ public enum CategoryRule
 /// <summary>Which category a field an agent names falls in.</summary>
 public static class FieldCategories
 {
-    /// <summary>The prefix of KeePassXC's passkey fields.</summary>
-    public const string PasskeyPrefix = "KPEX_PASSKEY_";
-
     /// <summary>The tag that makes an item without a kept kind a card, as 1Password's import and keypaste's Bitwarden import write it; matched in any case.</summary>
     public const string CardTag = "Credit Card";
 
@@ -91,28 +89,18 @@ public static class FieldCategories
 
         return field switch
         {
-            _ when IsPasskey(field) => FieldCategory.Passkey,
+            _ when CredentialFields.IsPasskey(field) => FieldCategory.Passkey,
             "password" => FieldCategory.Password,
             "username" => FieldCategory.Username,
             "url" => FieldCategory.Url,
             "notes" => FieldCategory.Notes,
-            Approval.CredentialFields.Totp => FieldCategory.Totp,
-            Approval.CredentialFields.Attachment => FieldCategory.Attachment,
+            CredentialFields.Totp => FieldCategory.Totp,
+            CredentialFields.Attachment => FieldCategory.Attachment,
             _ when tags.Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member) => FieldCategory.ProjectVariable,
             _ when isProtected && kind == ItemKind.Card => FieldCategory.Card,
             _ when isProtected && kind == ItemKind.Identity => FieldCategory.Identity,
             _ => FieldCategory.CustomField,
         };
-    }
-
-    /// <summary>Whether a field is one of a passkey's.</summary>
-    /// <param name="field">The field's name.</param>
-    /// <returns>Whether it starts with <see cref="PasskeyPrefix"/>, in any case.</returns>
-    public static bool IsPasskey(string field)
-    {
-        ArgumentNullException.ThrowIfNull(field);
-
-        return field.StartsWith(PasskeyPrefix, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The category as Settings and a refusal name it.</summary>

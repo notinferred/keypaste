@@ -29,6 +29,7 @@ A login fills on its own website when it has a username, a password and a websit
 
 - **The list says keypaste is locked.** Click **Unlock…** in the list. keypaste comes forward; unlock your vault and it steps back so you can choose your login.
 - **"Can't reach keypaste."** Open keypaste, and check that your browser shows **On** in **Settings › Browser**. If it says another program answers its extension, that program took keypaste's place; turn on the switch to put keypaste back.
+- **On Ubuntu, Firefox or Chromium never reaches keypaste.** Ubuntu installs them as Snaps, which keypaste doesn't support. Use a browser your package manager installs instead, as [Browser fill](../browser-fill.md#snap-browsers) says.
 - **Your login isn't listed.** Check the item's website. A login is listed on the same site or one of its subdomains, and only over the same kind of address, so a login saved for `https://` isn't listed on an `http://` page.
 
 ## Related

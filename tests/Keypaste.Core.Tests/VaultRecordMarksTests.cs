@@ -20,6 +20,7 @@ public sealed class VaultRecordMarksTests : IDisposable
     private const string _tokenNotes = """{"name":"ci"}""";
 
     private static readonly EntryName _github = new("Work", "github");
+    private static readonly DateTimeOffset _checkedAt = new(2026, 7, 26, 14, 3, 11, TimeSpan.Zero);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-record-marks-").FullName;
 
@@ -127,7 +128,7 @@ public sealed class VaultRecordMarksTests : IDisposable
         Assert.Equal(SavedRead.Current, vault.ReadSavedBrowserItems(out var items));
         Assert.Equal(["github"], items!.Select(item => item.Name.Title));
 
-        var report = PasswordHealthCheck.Check(vault, DateTimeOffset.UtcNow);
+        var report = PasswordHealthCheck.Check(vault, _checkedAt);
         Assert.Equal(["github"], report.Items.Select(item => item.Entry.Title));
         Assert.DoesNotContain(report.Findings, finding => finding.Entry.GroupPath.StartsWith(ReservedGroups.Root, StringComparison.Ordinal));
 
@@ -153,7 +154,7 @@ public sealed class VaultRecordMarksTests : IDisposable
             Assert.Equal(new ItemExclusions(LeftOutOfChecks: true, HiddenFromBrowsers: true), vault.ReadExclusions(_github));
             Assert.Equal(2, vault.ReadHistory(_github)!.Count);
 
-            var report = PasswordHealthCheck.Check(vault, DateTimeOffset.UtcNow);
+            var report = PasswordHealthCheck.Check(vault, _checkedAt);
             Assert.Empty(report.Findings);
             Assert.True(Assert.Single(report.Items).LeftOut);
 
@@ -170,7 +171,7 @@ public sealed class VaultRecordMarksTests : IDisposable
         using (var vault = ClaimedVault.Open(VaultPath, _master))
         {
             Assert.Equal(new ItemExclusions(false, false), vault.ReadExclusions(_github));
-            Assert.Equal(PasswordProblem.Weak, Assert.Single(PasswordHealthCheck.Scan(vault, DateTimeOffset.UtcNow)).Problem);
+            Assert.Equal(PasswordProblem.Weak, Assert.Single(PasswordHealthCheck.Scan(vault, _checkedAt)).Problem);
         }
     }
 

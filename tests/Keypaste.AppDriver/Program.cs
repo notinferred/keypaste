@@ -1,19 +1,19 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
-using Keypaste.App;
-using Keypaste.App.Clipboard;
-using Keypaste.App.Globalization;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.AppDriver;
 
@@ -107,7 +107,7 @@ internal static class Program
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
         "       launch [--background | --updates]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
-        "             per line of standard input: notice open, which presses a locked notice's Unlock… once armed;\n" +
+        "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
         "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
         "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
         "             --updates gives the app Core's own updater, as an installed copy has)\n" +
@@ -967,7 +967,9 @@ internal sealed class Driver(string home)
             {
                 action();
                 Console.Out.WriteLine("locked");
-            })));
+            })),
+            PromptScreen.Unexpected,
+            screen: screen?.Shared);
 #pragma warning restore CA2000
         using var agents = new AgentsScreen(this, authority);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));

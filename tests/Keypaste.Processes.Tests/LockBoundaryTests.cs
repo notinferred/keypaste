@@ -8,7 +8,7 @@ namespace Keypaste.Processes.Tests;
 /// A lock is one transition across real processes: a request a real keypaste mcp has waiting at the owner is answered as a vault-locked
 /// denial of the session it reached, whether the app locks or quits.
 /// </summary>
-/// <remarks>Idle and an expired sleep take the same transition over a real pipe with a manual clock, in App.Tests' <c>LockBoundaryTests</c>.</remarks>
+/// <remarks>Idle and an expired sleep take the same transition over a real pipe with a manual clock, in Desktop.Tests' <c>LockBoundaryTests</c>.</remarks>
 [Trait("Level", "Process")]
 public sealed class LockBoundaryTests
 {

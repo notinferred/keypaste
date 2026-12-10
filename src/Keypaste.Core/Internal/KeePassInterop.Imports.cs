@@ -27,7 +27,7 @@ internal sealed partial class KeePassInterop
             // The maximum is the exact length, padding included, so the whole buffer is the encoding and no copy is left unzeroed.
             Base64.EncodeToUtf8(original, encoded, out _, out _);
 
-            PwEntry kept = new(true, true);
+            PwEntry kept = NewEntry();
             SetField(kept, PwDefs.TitleField, title);
             SetField(kept, PwDefs.UserNameField, string.Empty);
             kept.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, encoded));

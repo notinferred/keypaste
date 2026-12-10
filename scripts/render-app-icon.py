@@ -2,7 +2,7 @@
 """Renders the app icon from the brand's tiles, each on its platform's grid.
 
 Reads assets/brand/keypaste-app-icon.svg and keypaste-favicon.svg, which
-scripts/outline-brand-marks.py writes, and writes src/Keypaste.App/Assets/keypaste.ico (PNG payloads
+scripts/outline-brand-marks.py writes, and writes src/Keypaste.Desktop/Assets/keypaste.ico (PNG payloads
 at 16-256 px), keypaste-256.png (the tile alone, for the tray and Claude Desktop),
 packaging/linux/com.keypaste.app.svg and .png, and packaging/macos/keypaste.icns (PNG payloads at
 128-1024 px). Sizes up to 16 px use the favicon cut, whose larger k keeps its serifs apart that
@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
-ASSETS = ROOT / "src" / "Keypaste.App" / "Assets"
+ASSETS = ROOT / "src" / "Keypaste.Desktop" / "Assets"
 LINUX_SVG = ROOT / "packaging" / "linux" / "com.keypaste.app.svg"
 LINUX_PNG = LINUX_SVG.with_suffix(".png")
 MACOS_ICNS = ROOT / "packaging" / "macos" / "keypaste.icns"

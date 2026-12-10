@@ -75,10 +75,10 @@ public sealed class ProjectsTests
 
         Assert.Equal(
             [new EnvVariable("DATABASE_URL", "db-c1b"), new EnvVariable("STRIPE_SECRET_KEY", "stripe-c1b")],
-            EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables);
+            EnvResolution.Resolve(vault, "billing", new ManualClock()).Variables);
         foreach (var environment in new[] { "staging", "prod" })
         {
-            Assert.Equal([new EnvVariable("SHARED_KEY", "shared-c1b")], EnvResolution.Resolve(vault, "billing", environment, TimeProvider.System).Variables);
+            Assert.Equal([new EnvVariable("SHARED_KEY", "shared-c1b")], EnvResolution.Resolve(vault, "billing", environment, new ManualClock()).Variables);
         }
 
         Assert.Equal("old-c1b", vault.Find(new EntryName("env/billing", "OLD_KEY"))!.Password);
@@ -92,7 +92,7 @@ public sealed class ProjectsTests
         Assert.Equal("postgres://u:database-login-c1b@db-c1b", shown);
 
         using var vault = file.Open();
-        Assert.Contains(new EnvVariable("DATABASE_URL", shown), EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables);
+        Assert.Contains(new EnvVariable("DATABASE_URL", shown), EnvResolution.Resolve(vault, "billing", new ManualClock()).Variables);
     }
 
     /// <summary>A Database item's DATABASE_URL, placeholders naming its own Host, Port and Database fields, is released as KeePassXC fills it in.</summary>
@@ -115,7 +115,7 @@ public sealed class ProjectsTests
         Assert.Equal("postgresql://app_rw:postgres-login-c1b@db-c1b.internal:5432/shop?sslmode=require", shown);
 
         using var vault = file.Open();
-        Assert.Equal([new EnvVariable("DATABASE_URL", shown)], EnvResolution.Resolve(vault, "shop", TimeProvider.System).Variables);
+        Assert.Equal([new EnvVariable("DATABASE_URL", shown)], EnvResolution.Resolve(vault, "shop", new ManualClock()).Variables);
         Assert.Equal(ItemKind.Database, vault.Find(new EntryName("services", "Postgres"))!.Kind);
     }
 
@@ -134,7 +134,7 @@ public sealed class ProjectsTests
 
         using (var vault = file.Open())
         {
-            var released = EnvResolution.Resolve(vault, "billing", TimeProvider.System).Variables.ToDictionary(v => v.Key, v => v.Value);
+            var released = EnvResolution.Resolve(vault, "billing", new ManualClock()).Variables.ToDictionary(v => v.Key, v => v.Value);
             Assert.Equal(expected, new[] { "ESCAPED_WHOLE", "ESCAPED_FIELD", "ESCAPED_PART" }.Select(key => released[key]));
         }
 
@@ -198,7 +198,7 @@ public sealed class ProjectsTests
 
         Assert.Equal(["lower-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/.env", "api_url", "Tags"));
         using var reopened = file.Open();
-        var released = EnvResolution.Resolve(reopened, "billing", TimeProvider.System).Variables;
+        var released = EnvResolution.Resolve(reopened, "billing", new ManualClock()).Variables;
         Assert.Contains(new EnvVariable("api_url", "lower-c1b"), released);
         Assert.DoesNotContain(released, variable => string.Equals(variable.Key, "Region", StringComparison.OrdinalIgnoreCase));
     }

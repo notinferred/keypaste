@@ -1,16 +1,16 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
 // An agent's linked set, and its reply: every field's value in one frame, or none of them.
 public static partial class ApproverProtocol
 {
-    internal const string SetKind = "set";
-
     /// <summary>Encodes an agent's linked set.</summary>
     /// <param name="request">What the agent asked for, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

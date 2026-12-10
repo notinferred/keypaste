@@ -52,7 +52,7 @@ internal static class GenerateCommand
         if (!GenerateOption.Listed.TryShape(line, out var recipe, out var error))
         {
             context.Stderr.WriteLine($"keypaste generate: {error}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         using var buffer = new SecretBuffer();
@@ -72,6 +72,6 @@ internal static class GenerateCommand
             source,
             recipe.Bits));
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 }

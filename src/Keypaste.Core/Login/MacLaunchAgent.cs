@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security;
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Login;
 
-/// <summary>Opens at login on macOS through a LaunchAgent in the person's own Library.</summary>
-/// <remarks>SMAppService would need a signed bundle and Objective-C interop; a LaunchAgent works for an unsigned app and is a plain file.</remarks>
+/// <summary>The LaunchAgent in the person's own Library through which keypaste opened at login on macOS before <see cref="MacLoginItem"/>.</summary>
+/// <remarks>It names the program by path, so it started nothing once the bundle moved; <see cref="MacLoginItem"/> moves it over once and removes it.</remarks>
 public sealed class MacLaunchAgent : ILoginItem
 {
     /// <summary>The agent's label, which is also the app bundle's identifier.</summary>
@@ -31,7 +31,7 @@ public sealed class MacLaunchAgent : ILoginItem
 
         _approval = approval;
         _home = home;
-        RunsFromTemporaryLocation = McpServerLocator.IsTransient(program, McpClientPlatform.MacOS);
+        RunsFromTemporaryLocation = MacAppLocation.IsTransient(program);
         FilePath = Path.Combine(home, "Library", "LaunchAgents", Label + ".plist");
         Document = string.Join(
             '\n',
@@ -89,25 +89,34 @@ public sealed class MacLaunchAgent : ILoginItem
     /// <inheritdoc/>
     public bool Disable() => LoginItems.DeleteFile(FilePath);
 
+    /// <summary>Gets the program keypaste's own agent names, or null where no agent keypaste wrote is there.</summary>
+    internal string? WrittenProgram => LoginItems.ReadFile(FilePath) is { } written && IsKeypastes(written) ? NamedProgram(written) : null;
+
+    /// <summary>Gets whether launchd's own switch holds the agent off, as System Settings' Login Items turns it off.</summary>
+    internal bool TurnedOff => _approval.IsDisabled(Label);
+
     // Exactly the agent keypaste writes for the program it names, so a property list the person wrote is never taken for keypaste's.
-    private bool IsKeypastes(string written)
+    private bool IsKeypastes(string written) =>
+        NamedProgram(written) is { Length: > 0 } named
+        && string.Equals(written, new MacLaunchAgent(_home, named, _approval).Document, StringComparison.Ordinal);
+
+    // The first program argument, unescaped, or null where the agent holds none in keypaste's layout.
+    private static string? NamedProgram(string written)
     {
         var start = written.IndexOf(_programOpen, StringComparison.Ordinal);
         var end = start < 0 ? -1 : written.IndexOf(_programClose, start + _programOpen.Length, StringComparison.Ordinal);
 
         if (end < 0)
         {
-            return false;
+            return null;
         }
 
-        var named = written[(start + _programOpen.Length)..end]
+        return written[(start + _programOpen.Length)..end]
             .Replace("&lt;", "<", StringComparison.Ordinal)
             .Replace("&gt;", ">", StringComparison.Ordinal)
             .Replace("&quot;", "\"", StringComparison.Ordinal)
             .Replace("&apos;", "'", StringComparison.Ordinal)
             .Replace("&amp;", "&", StringComparison.Ordinal);
-
-        return named.Length > 0 && string.Equals(written, new MacLaunchAgent(_home, named, _approval).Document, StringComparison.Ordinal);
     }
 }
 

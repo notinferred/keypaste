@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Install;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -56,37 +56,56 @@ public sealed class InstallRouteTests
     }
 
     [Theory]
+    [InlineData(InstalledBy.Homebrew, null, "brew uninstall keypaste", LastRemovalStep.RunRemoveCommand)]
+    [InlineData(InstalledBy.App, UpdateKind.MacBundle, "brew uninstall --cask keypaste", LastRemovalStep.RunRemoveCommand)]
+    [InlineData(InstalledBy.App, UpdateKind.WindowsInstaller, null, LastRemovalStep.WindowsSettingsApps)]
+    [InlineData(InstalledBy.App, UpdateKind.MacBundle, null, LastRemovalStep.MacTrash)]
+    [InlineData(InstalledBy.App, UpdateKind.LinuxAppImage, null, LastRemovalStep.DeleteAppImage)]
+    [InlineData(InstalledBy.Archive, null, null, LastRemovalStep.DeleteArchiveFiles)]
+    [InlineData(InstalledBy.DiskImage, null, null, LastRemovalStep.DeleteApp)]
+    [InlineData(InstalledBy.Unknown, null, null, LastRemovalStep.DeleteApp)]
+    public void Each_route_names_what_removes_keypaste_itself_last(InstalledBy by, UpdateKind? kind, string? command, LastRemovalStep last) =>
+        Assert.Equal(last, new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/installed") : null, null) { RemoveCommand = command }.LastRemovalStep);
+
+    [Theory]
+    [InlineData("/opt/homebrew/Caskroom/keypaste")]
+    [InlineData("/usr/local/Caskroom/keypaste")]
+    public void Homebrews_cask_names_its_removal_once_its_record_is_there_for_the_app_and_its_command(string record)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the paths are Unix paths");
+
+        Assert.Equal("brew uninstall --cask keypaste", Route(KeypasteProgram.App, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste-app"), record).RemoveCommand);
+        Assert.Equal("brew uninstall --cask keypaste", Route(KeypasteProgram.Cli, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste"), record).RemoveCommand);
+        Assert.Null(Route(KeypasteProgram.App, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste-app")).RemoveCommand);
+    }
+
+    [Theory]
     [InlineData("/opt/homebrew/Cellar/keypaste/1.0.2/bin/keypaste", "/opt/homebrew/Cellar/keypaste/1.0.2/INSTALL_RECEIPT.json")]
     [InlineData("/usr/local/Cellar/keypaste/1.0.2/bin/keypaste", "/usr/local/Cellar/keypaste/1.0.2/INSTALL_RECEIPT.json")]
     public void Homebrews_formula_names_its_upgrade_once_its_receipt_is_there(string program, string receipt)
     {
-        Assert.Equal(new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade keypaste"), Route(KeypasteProgram.Cli, Mac(program), receipt));
+        Assert.Equal(new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade keypaste") { RemoveCommand = "brew uninstall keypaste" }, Route(KeypasteProgram.Cli, Mac(program), receipt));
         Assert.Equal(InstalledBy.Archive, Route(KeypasteProgram.Cli, Mac(program)).By);
     }
 
     [Fact]
     public void Homebrews_formula_on_linux_names_its_upgrade() =>
         Assert.Equal(
-            new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade keypaste"),
+            new InstallRoute(InstalledBy.Homebrew, null, "brew upgrade keypaste") { RemoveCommand = "brew uninstall keypaste" },
             Route(KeypasteProgram.Cli, Linux("/home/linuxbrew/.linuxbrew/Cellar/keypaste/1.0.2/bin/keypaste"), "/home/linuxbrew/.linuxbrew/Cellar/keypaste/1.0.2/INSTALL_RECEIPT.json"));
 
     [Theory]
-    [InlineData(@"C:\Users\maya\scoop\apps\keypaste\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste")]
-    [InlineData(@"C:\Users\maya\Scoop\Apps\keypaste\1.0.2\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste")]
-    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste-app.exe", KeypasteProgram.App, "scoop update keypaste-app")]
-    public void Scoop_names_its_update_whatever_the_case_once_its_install_record_is_there(string program, KeypasteProgram which, string command)
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste")]
+    [InlineData(@"C:\Users\maya\Scoop\Apps\keypaste\1.0.2\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste-app.exe", KeypasteProgram.App, "scoop update keypaste-app", "scoop uninstall keypaste-app")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste-app", "scoop uninstall keypaste-app")]
+    public void Scoop_names_its_update_and_removal_whatever_the_case_once_its_install_record_is_there(string program, KeypasteProgram which, string command, string removal)
     {
         var record = program[..(program.LastIndexOf('\\') + 1)] + "install.json";
 
-        Assert.Equal(new InstallRoute(InstalledBy.Scoop, null, command), Route(which, Windows(program), record));
+        Assert.Equal(new InstallRoute(InstalledBy.Scoop, null, command) { RemoveCommand = removal }, Route(which, Windows(program), record));
         Assert.NotEqual(InstalledBy.Scoop, Route(which, Windows(program)).By);
     }
-
-    [Fact]
-    public void Wingets_portable_command_names_its_upgrade() =>
-        Assert.Equal(
-            new InstallRoute(InstalledBy.Winget, null, "winget upgrade --id notinferred.keypaste"),
-            Route(KeypasteProgram.Cli, Windows(@"C:\Users\maya\AppData\Local\Microsoft\WinGet\Packages\notinferred.keypaste_Microsoft.Winget.Source_8wekyb3d8bbwe\keypaste.exe")));
 
     [Fact]
     public void The_msi_updates_itself_however_it_was_started()
@@ -108,7 +127,7 @@ public sealed class InstallRouteTests
     [Fact]
     public void Apt_is_told_by_keypastes_own_package_list() =>
         Assert.Equal(
-            new InstallRoute(InstalledBy.Apt, null, "sudo apt update && sudo apt install --only-upgrade keypaste"),
+            new InstallRoute(InstalledBy.Apt, null, "sudo apt update && sudo apt install --only-upgrade keypaste") { RemoveCommand = "sudo apt purge keypaste" },
             Route(KeypasteProgram.App, Linux("/usr/lib/keypaste/keypaste-app"), "/var/lib/dpkg/info/keypaste.list"));
 
     [Fact]
@@ -116,7 +135,7 @@ public sealed class InstallRouteTests
     {
         var program = Linux("/usr/lib/keypaste/keypaste-app");
 
-        Assert.Equal(new InstallRoute(InstalledBy.Dnf, null, "sudo dnf upgrade keypaste"), RouteWith(KeypasteProgram.App, program, owner: "keypaste"));
+        Assert.Equal(new InstallRoute(InstalledBy.Dnf, null, "sudo dnf upgrade keypaste") { RemoveCommand = "sudo dnf remove keypaste" }, RouteWith(KeypasteProgram.App, program, owner: "keypaste"));
         Assert.Equal(InstalledBy.Archive, RouteWith(KeypasteProgram.App, program, owner: "keypaste-lookalike").By);
     }
 
@@ -159,20 +178,6 @@ public sealed class InstallRouteTests
 
         Assert.Equal(keg, followed);
         Assert.Equal(InstalledBy.Homebrew, InstallRoute.Find(KeypasteProgram.Cli, Mac(followed!), Real()).By);
-    }
-
-    [Fact]
-    public void Wingets_links_folder_is_followed_to_its_package()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "a link needs no privilege only on Unix");
-        using var root = new LinkRoot();
-        var package = root.File("Microsoft/WinGet/Packages/notinferred.keypaste_Microsoft.Winget.Source_8wekyb3d8bbwe/keypaste.exe");
-        var link = root.Link("Microsoft/WinGet/Links/keypaste.exe", package);
-
-        var followed = InstallRoute.Followed(link);
-
-        Assert.Equal(package, followed);
-        Assert.Equal(InstalledBy.Winget, InstallRoute.Find(KeypasteProgram.Cli, Windows(followed!), Real()).By);
     }
 
     [Fact]

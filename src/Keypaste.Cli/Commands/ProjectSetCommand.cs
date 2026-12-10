@@ -1,8 +1,8 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -39,13 +39,13 @@ internal static class ProjectSetCommand
         if (!GenerateOption.TryRead(line, out var recipe, out var recipeError))
         {
             context.Stderr.WriteLine($"keypaste project set: {recipeError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
             context.Stderr.WriteLine($"keypaste project set: {stageError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // The project is the first operand only when both are given.
@@ -56,7 +56,7 @@ internal static class ProjectSetCommand
         if (assignment is null)
         {
             context.Stderr.WriteLine("keypaste project set: expected KEY[=value]");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // Split on the first '=' only, so a value containing one survives intact.
@@ -67,26 +67,26 @@ internal static class ProjectSetCommand
         if (key.Length == 0)
         {
             context.Stderr.WriteLine("keypaste project set: the variable name cannot be empty");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (recipe is not null && inlineValue is not null)
         {
             context.Stderr.WriteLine(
                 "keypaste project set: give a value or --generate, not both");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste project set: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             context.Stderr.WriteLine($"keypaste project set: {projectError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var profile = named;
@@ -136,7 +136,7 @@ internal static class ProjectSetCommand
             if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
             {
                 context.Stderr.WriteLine($"keypaste project set: {unverified}");
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             edit = edit with { Project = project };
@@ -149,7 +149,7 @@ internal static class ProjectSetCommand
 
             if (Read(context) is not { } full)
             {
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             var result = TerminalEdits.Apply(vault, TerminalEdits.Generate(full), EditLines.Scene(context), shown: null);
@@ -171,7 +171,7 @@ internal static class ProjectSetCommand
     internal static int Done(EditDone done, string project, string profile, SecretRecipe? recipe, string folder, CliContext context)
     {
         var written = done.Keys[0];
-        var where = ApprovalPrompt.Shown(written.Entry);
+        var where = EntryName.Shown(written.Entry);
         var generated = recipe is { } used
             ? $" ({used.Describe("value")} generated)"
             : string.Empty;
@@ -184,7 +184,7 @@ internal static class ProjectSetCommand
             _ => $"Updated {written.Key} on {where} (previous value kept in item history){generated}",
         } + folder);
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string ProjectTagFor(string project, string environment) =>

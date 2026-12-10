@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -78,24 +79,19 @@ public sealed class ConcurrentRequestsTests
     /// </remarks>
     private static async Task<CallToolResult> PromptlyAsync(Task<CallToolResult> call, string queued)
     {
-        var winner = await Task.WhenAny(call, Task.Delay(_promptly, Token));
-
-        Assert.True(winner == call, $"{queued}.");
-
-        return await call;
+        try
+        {
+            return await call.WaitAsync(_promptly, Token);
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException($"{queued}.", e);
+        }
     }
 
     /// <summary>Waits until the owner has received this many requests, each parked there.</summary>
-    private static async Task ReachedAsync(FakeApprover approver, int count)
-    {
-        var deadline = DateTime.UtcNow + _promptly;
-
-        while (approver.Received.Count < count)
-        {
-            Assert.True(DateTime.UtcNow < deadline, $"only {approver.Received.Count} of {count} requests reached the owner.");
-            await Task.Delay(20, Token);
-        }
-    }
+    private static Task ReachedAsync(FakeApprover approver, int count) =>
+        Eventually.HoldsAsync(() => approver.Received.Count >= count, _promptly, () => $"only {approver.Received.Count} of {count} requests reached the owner.");
 
     private static Task<CallToolResult> Call(ModelContextProtocol.Client.McpClient client, string entry) =>
         client.CallToolAsync(ToolText.CredentialToolName, Credential(entry), cancellationToken: Token).AsTask();
@@ -150,6 +146,7 @@ public sealed class ConcurrentRequestsTests
     /// Once every lane carries a request, the next is refused as busy at once and recorded, never queued in the bridge; and
     /// the lanes come back once those are answered, so a busy bridge is not a wedged one.
     /// </summary>
+    // #80: on Windows the lanes' connects found one instance waiting, and three timed out as no approver running.
     [Fact]
     public async Task WithEveryLaneBusy_TheNextIsRefusedAtOnce_AndTheLanesComeBack()
     {

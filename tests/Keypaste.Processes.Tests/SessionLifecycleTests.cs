@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -92,8 +93,9 @@ public sealed partial class SessionLifecycleTests
         using var workspace = Seeded();
         using var access = RunningProcess.Start(Built.Keypaste, workspace.Environment, "access", "--password", "--vault", workspace.Vault);
         var holder = $"a keypaste command (process {access.Id})";
-        Assert.True(
-            SpinWait.SpinUntil(() => Keypaste.Core.Ownership.VaultClaim.HolderOf(workspace.Home, workspace.Vault)?.ProcessId == access.Id, RunningProcess.Wait),
+        Eventually.Holds(
+            () => Keypaste.Core.Ownership.VaultClaim.HolderOf(workspace.Home, workspace.Vault)?.ProcessId == access.Id,
+            RunningProcess.Wait,
             "keypaste access never took the vault's claim");
 
         using var app = Hold(workspace);
@@ -133,10 +135,9 @@ public sealed partial class SessionLifecycleTests
     }
 
     [Fact]
-    public void Agents_asking_the_locked_app_are_told_it_is_locked_on_their_vault_and_one_notice_names_it_with_no_window()
+    public void An_agents_listing_waits_on_the_locked_apps_unlock_screen_which_comes_forward_once_asleep_and_goes_on_after_the_unlock_T7()
     {
         const string before = "the keypaste app does not have this vault open";
-        const string locked = "keypaste app is open on this computer";
         using var workspace = Seeded();
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other.kdbx");
@@ -150,25 +151,34 @@ public sealed partial class SessionLifecycleTests
             Assert.Equal(0, use.WaitForExit());
         }
 
-        using var app = Launch(workspace);
+        var environment = workspace.Environment;
+        environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--background");
+        app.WaitForOutput("^running as process");
         app.WaitForOutput("^window hidden");
         AssertRefusedSaying(workspace, other, before);
-        AssertRefusedSaying(workspace, chosen, locked);
-        app.WaitForOutput(@"^locked-notice shown head=chosen is locked");
-        AssertRefusedSaying(workspace, workspace.Vault, locked);
-        AssertRefusedSaying(workspace, chosen, locked);
-        Assert.DoesNotContain(app.Output, line => line == "window shown");
+        Assert.DoesNotContain(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
 
-        app.Send("notice open");
-        app.WaitForOutput("^locked-notice closed");
-        app.WaitForOutput("^window shown");
-        Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
-        AssertRefusedSaying(workspace, chosen, locked);
-        AssertRefusedSaying(workspace, workspace.Vault, before);
+        using (var bridge = McpBridge.Start(workspace, vault: chosen))
+        {
+            var listing = bridge.Send("list_entry_names");
+            app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
+            app.WaitForOutput("^window shown");
+            Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
+
+            app.Send("press unlock");
+            app.WaitForOutput("^unlock asleep password-focused=False");
+            app.Send($"unlock {chosen}");
+            app.WaitForOutput("^screen shell");
+
+            Assert.False(McpBridge.IsError(bridge.Reply(listing)), "the listing did not go on after the unlock");
+            Assert.Equal(0, bridge.Close());
+        }
+
         app.CloseInput();
         app.WaitForOutput("^shut down");
 
-        Assert.Single(app.Output, line => line.StartsWith("locked-notice shown", StringComparison.Ordinal));
+        Assert.Single(app.Output, line => line.StartsWith("waiting row", StringComparison.Ordinal));
         AssertRefusedSaying(workspace, chosen, before);
     }
 

@@ -1,8 +1,8 @@
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.Tests.Clipboard;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -30,7 +30,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
     public async Task A_dotenv_imported_in_the_app_is_what_keypaste_run_injects()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
-        Assert.Equal(CliApp.ExitSuccess, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
 
         var file = Path.Combine(_directory, ".env");
@@ -47,10 +47,10 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         Assert.Null(screen.Error);
         Assert.True(File.Exists(file));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("project", "show", "billing"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "env/billing/.env", "DATABASE_URL", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal(_first, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Equal(_second, fixture.Cli.ProcessLauncher.Environment["DATABASE_URL"]);
     }

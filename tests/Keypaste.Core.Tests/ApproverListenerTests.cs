@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -249,7 +250,8 @@ public sealed class ApproverListenerTests
     public async Task AHugeListing_ReadSlowly_IsDeliveredAndTheConnectionSurvives()
     {
         var handler = new RecordingHandler { Names = Crowd(1000) };
-        await using var host = Host.Start(handler);
+        var clock = new ManualClock();
+        await using var host = Host.Start(handler, clock: clock);
         await using var pipe = new NamedPipeClientStream(
             ".", host.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(Token);
@@ -258,7 +260,7 @@ public sealed class ApproverListenerTests
         await framer.WriteAsync(ApproverProtocol.Encode(new NamesRequest(["env/**"])), Token);
         await handler.Listed.Task.WaitAsync(_connectTimeout, Token);
         // The slow read itself: longer than the one-second bound a stopping listener puts on a delivery.
-        await Task.Delay(TimeSpan.FromSeconds(1.5), Token);
+        clock.Advance(TimeSpan.FromSeconds(1.5));
 
         var listing = await framer.ReadAsync(Token);
         Assert.NotNull(listing);
@@ -278,7 +280,8 @@ public sealed class ApproverListenerTests
     public async Task AReplyNobodyReads_EndsOneSecondAfterTheListenerStops()
     {
         var handler = new RecordingHandler { Names = Crowd(1000) };
-        var host = Host.Start(handler);
+        var clock = new ManualClock();
+        var host = Host.Start(handler, clock: clock);
         await using var pipe = new NamedPipeClientStream(
             ".", host.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(Token);
@@ -287,7 +290,18 @@ public sealed class ApproverListenerTests
         await framer.WriteAsync(ApproverProtocol.Encode(new NamesRequest(["env/**"])), Token);
         await handler.Listed.Task.WaitAsync(_connectTimeout, Token);
 
-        await host.DisposeAsync().AsTask().WaitAsync(_connectTimeout, Token);
+        // A pipe that holds the whole frame has nothing left to deliver once stopped, so no second is set.
+        var stopping = host.DisposeAsync().AsTask();
+        await Eventually.HoldsAsync(() => stopping.IsCompleted || clock.PendingTimers > 0, _connectTimeout, "the stopping listener neither finished nor bounded the delivery");
+
+        if (!stopping.IsCompleted)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1) - TimeSpan.FromTicks(1));
+            Assert.False(stopping.IsCompleted, "the delivery ended before its second was up");
+            clock.Advance(TimeSpan.FromTicks(1));
+        }
+
+        await stopping.WaitAsync(_connectTimeout, Token);
         Assert.Single(handler.Disconnections);
     }
 
@@ -765,14 +779,14 @@ public sealed class ApproverListenerTests
 
         internal string PipeName { get; }
 
-        internal static Host Start(IApproverHandler handler, int maxConnections = ApproverListener.MaxConnections)
+        internal static Host Start(IApproverHandler handler, int maxConnections = ApproverListener.MaxConnections, TimeProvider? clock = null)
         {
             var name = UniqueName();
 
             // No readiness probe: the listener binds in its constructor, so by the time this
             // returns the pipe exists. A probe would also have cost a connection and a
             // disconnection, which the counts in these tests would then have had to explain away.
-            return new Host(name, new ApproverListener(name, handler, maxConnections));
+            return new Host(name, new ApproverListener(name, handler, maxConnections) { Clock = clock ?? TimeProvider.System });
         }
 
         public async ValueTask DisposeAsync()

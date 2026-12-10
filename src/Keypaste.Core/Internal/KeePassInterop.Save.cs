@@ -442,7 +442,7 @@ internal sealed partial class KeePassInterop
 
         try
         {
-            var wait = waitBetweenAttempts ?? SleepAfter;
+            var wait = waitBetweenAttempts ?? (attempt => SleepAfter(attempt, Clock));
             var attempt = 0;
             Retries.OnThisThread(attempts, outcome => outcome is { Exception: null, Result: false }, retry => clock.Wait(() => wait(retry)))
                 .Execute(() => TryAttempt(bytes, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, ref beforeReplacing, cancellationToken));
@@ -463,8 +463,22 @@ internal sealed partial class KeePassInterop
     private VaultException CouldNotSave(Exception ex) =>
         new($"Could not save '{_database.IOConnectionInfo.Path}': {ex.Message}", ex);
 
-    /// <summary>Sleeps after a refused save attempt, <see cref="SaveRetryDelayMilliseconds"/> times its number.</summary>
-    internal static void SleepAfter(int attempt) => Thread.Sleep(SaveRetryDelayMilliseconds * attempt);
+    /// <summary>Sleeps after a refused save attempt, <see cref="SaveRetryDelayMilliseconds"/> times its number, on <paramref name="clock"/>.</summary>
+    internal static void SleepAfter(int attempt, TimeProvider clock)
+    {
+        var delay = TimeSpan.FromMilliseconds(SaveRetryDelayMilliseconds * attempt);
+
+        // The system's clock sleeps the thread, as before, so no busy thread pool can hold up the timer that wakes it.
+        if (ReferenceEquals(clock, TimeProvider.System))
+        {
+            Thread.Sleep(delay);
+            return;
+        }
+
+        using var woken = new ManualResetEventSlim();
+        using var timer = clock.CreateTimer(_ => woken.Set(), null, delay, Timeout.InfiniteTimeSpan);
+        woken.Wait();
+    }
 
     /// <summary>One attempt, gated if it can transact; false if it was refused and may be retried.</summary>
     /// <remarks>

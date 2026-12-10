@@ -2,8 +2,8 @@ using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -356,7 +356,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     private EnvResolved Resolve(string text)
     {
         _ = EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document);
-        return EnvReferenceResolution.Resolve(_vault, document, TimeProvider.System);
+        return EnvReferenceResolution.Resolve(_vault, document, new ManualClock());
     }
 
     private void Plant(string field, string value)

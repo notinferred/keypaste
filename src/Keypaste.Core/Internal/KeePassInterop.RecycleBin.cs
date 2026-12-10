@@ -83,7 +83,7 @@ internal sealed partial class KeePassInterop
 
         found.Group.Entries.Remove(found.Entry);
         found.Entry.PreviousParentGroup = PwUuid.Zero;
-        destination.AddEntry(found.Entry, true, true);
+        MoveInto(destination, found.Entry);
         restored = target;
 
         return place is null ? RestoreOutcome.RestoredToRoot : RestoreOutcome.Restored;
@@ -100,8 +100,7 @@ internal sealed partial class KeePassInterop
             return false;
         }
 
-        found.Group.Entries.Remove(found.Entry);
-        _database.DeletedObjects.Add(new PwDeletedObject(found.Entry.Uuid, DateTime.UtcNow));
+        Forget(found.Group, found.Entry);
         return true;
     }
 
@@ -124,8 +123,23 @@ internal sealed partial class KeePassInterop
 
         // Tombstones every entry and every subgroup it removes, which is what this bin's
         // contents have earned: they are being deleted, not moved.
-        bin.DeleteAllObjects(_database);
+        ForgetAllIn(bin, Now);
         return removed;
+    }
+
+    /// <summary>Forgets everything under <paramref name="group"/> at one time, in the order KeePassLib's <c>DeleteAllObjects</c> does.</summary>
+    private void ForgetAllIn(PwGroup group, DateTime at)
+    {
+        foreach (PwEntry entry in group.Entries.ToList())
+        {
+            Forget(group, entry, at);
+        }
+
+        foreach (PwGroup child in group.Groups.ToList())
+        {
+            ForgetAllIn(child, at);
+            Forget(group, child, at);
+        }
     }
 
     /// <summary>The vault's recycle bin, or null when it has none.</summary>
@@ -163,15 +177,13 @@ internal sealed partial class KeePassInterop
             return existing;
         }
 
-        var bin = new PwGroup(true, true, RecycleBinName, PwIcon.TrashBin)
-        {
-            EnableAutoType = false,
-            EnableSearching = false,
-        };
+        var bin = NewGroup(RecycleBinName, PwIcon.TrashBin);
+        bin.EnableAutoType = false;
+        bin.EnableSearching = false;
 
         _database.RootGroup.AddGroup(bin, true);
         _database.RecycleBinUuid = bin.Uuid;
-        _database.RecycleBinChanged = DateTime.UtcNow;
+        _database.RecycleBinChanged = Now;
         return bin;
     }
 
@@ -234,7 +246,7 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>The group under <paramref name="parent"/> named as each recycled group in turn, making each one the vault no longer has.</summary>
-    private static PwGroup Recreate(PwGroup parent, List<PwGroup> recycled, PwGroup bin)
+    private PwGroup Recreate(PwGroup parent, List<PwGroup> recycled, PwGroup bin)
     {
         PwGroup current = parent;
 
@@ -245,7 +257,8 @@ internal sealed partial class KeePassInterop
 
             if (next is null)
             {
-                next = new PwGroup(true, true, gone.Name, gone.IconId) { CustomIconUuid = gone.CustomIconUuid };
+                next = NewGroup(gone.Name, gone.IconId);
+                next.CustomIconUuid = gone.CustomIconUuid;
                 current.AddGroup(next, true);
             }
 
@@ -305,6 +318,6 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         _database.RecycleBinEnabled = recycles;
-        _database.RecycleBinChanged = DateTime.UtcNow;
+        _database.RecycleBinChanged = Now;
     }
 }

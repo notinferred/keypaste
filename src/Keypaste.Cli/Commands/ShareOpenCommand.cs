@@ -3,12 +3,11 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -60,34 +59,34 @@ internal static class ShareOpenCommand
 
         if (!ShareAddress.TryRead(line.GetValue(_link)!, out var address))
         {
-            return Refuse(context, ShareAddress.LinkRule, CliApp.ExitUsageError);
+            return Refuse(context, ShareAddress.LinkRule, ExitCode.UsageError);
         }
 
         // Another host is asked only by name: a link alone could make keypaste reach anywhere and show what it serves.
         if (address.IsElsewhere && !string.Equals(line.GetValue(_from), address.Endpoint.Authority, StringComparison.OrdinalIgnoreCase))
         {
-            return Refuse(context, $"this link was made on {address.Endpoint.Authority}, not keypaste.com; pass --from {address.Endpoint.Authority} if you trust it", CliApp.ExitUsageError);
+            return Refuse(context, $"this link was made on {address.Endpoint.Authority}, not keypaste.com; pass --from {address.Endpoint.Authority} if you trust it", ExitCode.UsageError);
         }
 
         if (!reveal && !add)
         {
-            return Refuse(context, "opening spends one of the link's views; pass --reveal to print it, --add to put it in your vault, or both", CliApp.ExitUsageError);
+            return Refuse(context, "opening spends one of the link's views; pass --reveal to print it, --add to put it in your vault, or both", ExitCode.UsageError);
         }
 
         if (line.GetValue(CliOptions.Json) && !reveal)
         {
-            return Refuse(context, "--json prints the values, so it takes --reveal", CliApp.ExitUsageError);
+            return Refuse(context, "--json prints the values, so it takes --reveal", ExitCode.UsageError);
         }
 
         if (title is not null && !add)
         {
-            return Refuse(context, "--title names the item --add makes", CliApp.ExitUsageError);
+            return Refuse(context, "--title names the item --add makes", ExitCode.UsageError);
         }
 
         // Spending a view is not something to have answered by whatever the next line of stdin happens to be.
         if (!line.GetValue(CliOptions.Yes) && !context.Prompt.IsInteractive)
         {
-            return Refuse(context, "opening spends one of the link's views; pass --yes when stdin is not a terminal", CliApp.ExitUsageError);
+            return Refuse(context, "opening spends one of the link's views; pass --yes when stdin is not a terminal", ExitCode.UsageError);
         }
 
         if (context.ShareTransport is { } given)
@@ -112,7 +111,7 @@ internal static class ShareOpenCommand
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Refuse(context, locateError, CliApp.ExitUsageError);
+            return Refuse(context, locateError, ExitCode.UsageError);
         }
 
         return VaultSession.OpenHeld(
@@ -135,7 +134,7 @@ internal static class ShareOpenCommand
                     Show(line, context, address, opened, null);
                 }
 
-                return Refuse(context, $"the link opened, but the item could not be added ({ex.Message}){(reveal ? string.Empty : "; open it again with --reveal while it has views left")}", CliApp.ExitInternalError);
+                return Refuse(context, $"the link opened, but the item could not be added ({ex.Message}){(reveal ? string.Empty : "; open it again with --reveal while it has views left")}", ExitCode.InternalError);
             }
 
             return Show(line, context, address, opened, received, reveal);
@@ -153,7 +152,7 @@ internal static class ShareOpenCommand
     {
         if (!SessionPipe.TryResolve(line, path, context, out var pipe, out var pipeError))
         {
-            return Refuse(context, pipeError, CliApp.ExitUsageError);
+            return Refuse(context, pipeError, ExitCode.UsageError);
         }
 
         return AddThroughHolderAsync(line, context, opener, address, assumeYes, reveal, title, path, pipe, holder, refusal).GetAwaiter().GetResult();
@@ -174,13 +173,13 @@ internal static class ShareOpenCommand
             if (attachment is not { Client: { } client, Session: { } session })
             {
                 context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
 
             // Asked before the link is opened, so an app that can't take the item leaves no view spent for nothing.
-            if (!attachment.Takes(ApproverProtocol.ActionWord(EditAction.AddShared)))
+            if (!attachment.Takes(ApproverWire.ActionWord(EditAction.AddShared)))
             {
-                return Refuse(context, OwnerEdit.OlderAppForShares, CliApp.ExitUsageError);
+                return Refuse(context, OwnerEdit.OlderAppForShares, ExitCode.UsageError);
             }
 
             context.Stderr.WriteLine($"keypaste share open: {holder.Describe()} has this vault open; it will ask you to allow adding the item, and no master password is needed.");
@@ -224,7 +223,7 @@ internal static class ShareOpenCommand
         var peek = opener.PeekAsync(address, CancellationToken.None).GetAwaiter().GetResult();
         if (peek.End is ShareOpenEnd.Gone or ShareOpenEnd.Failed)
         {
-            return Refuse(context, peek.Message, peek.End == ShareOpenEnd.Gone ? CliApp.ExitNotFound : CliApp.ExitInternalError);
+            return Refuse(context, peek.Message, peek.End == ShareOpenEnd.Gone ? ExitCode.NotFound : ExitCode.InternalError);
         }
 
         context.Stderr.WriteLine($"  {OpensLeft(peek.ViewsLeft ?? 1)}; opening it uses one");
@@ -238,14 +237,14 @@ internal static class ShareOpenCommand
         if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine("Open it? [y/N] ")))
         {
             context.Stderr.WriteLine("Cancelled. No view was used.");
-            return CliApp.ExitRefused;
+            return ExitCode.Refused;
         }
 
         // A link keypaste 1.0.0 made still has its check in the free check, so its passphrase is asked for and checked first.
         using var early = peek.End == ShareOpenEnd.NeedsPassphrase ? context.Prompt.ReadSecret("Passphrase: ") : null;
         if (peek.End == ShareOpenEnd.NeedsPassphrase && early is not { Length: > 0 })
         {
-            return Refuse(context, "this link needs the passphrase its sender gave you; no view was used", CliApp.ExitAuthFailed);
+            return Refuse(context, "this link needs the passphrase its sender gave you; no view was used", ExitCode.AuthFailed);
         }
 
         var typed = early is null ? [] : early.Value.ToArray();
@@ -265,7 +264,7 @@ internal static class ShareOpenCommand
             var spent = opened.ViewsLeft is 0 ? "opening it used its last view, so the link won't open again" : "opening it used one of its views";
             if (tries >= _passphraseTries || (tries > 0 && !context.Prompt.IsInteractive))
             {
-                return Refuse(context, $"that passphrase does not open this link; {spent}", CliApp.ExitAuthFailed);
+                return Refuse(context, $"that passphrase does not open this link; {spent}", ExitCode.AuthFailed);
             }
 
             if (opened.End == ShareOpenEnd.WrongPassphrase)
@@ -276,7 +275,7 @@ internal static class ShareOpenCommand
             using var passphrase = context.Prompt.ReadSecret("Passphrase: ");
             if (passphrase is not { Length: > 0 })
             {
-                return Refuse(context, $"this link needs the passphrase its sender gave you; {spent}", CliApp.ExitAuthFailed);
+                return Refuse(context, $"this link needs the passphrase its sender gave you; {spent}", ExitCode.AuthFailed);
             }
 
             opened = ShareOpener.Unseal(held, passphrase.Value);
@@ -285,10 +284,10 @@ internal static class ShareOpenCommand
         return opened.End switch
         {
             ShareOpenEnd.Opened => then(opened),
-            ShareOpenEnd.Gone => Refuse(context, opened.Message, CliApp.ExitNotFound),
-            ShareOpenEnd.SignInExpired => Refuse(context, opened.Message, CliApp.ExitUsageError),
-            ShareOpenEnd.WrongPassphrase or ShareOpenEnd.NeedsPassphrase => Refuse(context, opened.Message, CliApp.ExitAuthFailed),
-            _ => Refuse(context, opened.Message, CliApp.ExitInternalError),
+            ShareOpenEnd.Gone => Refuse(context, opened.Message, ExitCode.NotFound),
+            ShareOpenEnd.SignInExpired => Refuse(context, opened.Message, ExitCode.UsageError),
+            ShareOpenEnd.WrongPassphrase or ShareOpenEnd.NeedsPassphrase => Refuse(context, opened.Message, ExitCode.AuthFailed),
+            _ => Refuse(context, opened.Message, ExitCode.InternalError),
         };
     }
 
@@ -319,7 +318,7 @@ internal static class ShareOpenCommand
 
         if (!reveal)
         {
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (line.GetValue(CliOptions.Json))
@@ -332,7 +331,7 @@ internal static class ShareOpenCommand
                 json.WriteString("value", field.Value);
                 json.WriteBoolean("protected", field.Protected);
             });
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var width = payload.Fields.Select(field => Clean(field.Name).Length).DefaultIfEmpty(0).Max();
@@ -353,7 +352,7 @@ internal static class ShareOpenCommand
             }
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string Clean(string text) => EntryNameSanitizer.SanitizeProse(text).Text;

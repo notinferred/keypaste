@@ -1,5 +1,7 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp;
 
@@ -30,6 +32,18 @@ internal enum ApproverOutcome
 
     /// <summary>No vault was configured, so there was nothing to name when attaching.</summary>
     NoVault = 5,
+
+    /// <summary>
+    /// The app was open with the vault locked, and the request waited on its unlock screen until nobody unlocked it in time: it was
+    /// never sent, the app recorded its refusal, and the agent is told to ask again once the vault is unlocked.
+    /// </summary>
+    StayedLocked = 6,
+
+    /// <summary>The app was open with the vault locked and would hold no more requests: nothing was recorded, and the agent is told to ask again once it is unlocked.</summary>
+    LockedFull = 7,
+
+    /// <summary>keypaste was closed, and the app the bridge started for the request failed to start or to open at the vault's unlock in time: nothing was sent, and the agent is refused as with no app.</summary>
+    NotStarted = 8,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -96,15 +110,15 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <para>
     /// <b>Half a second is a measurement, not a guess.</b> A whole round trip
     /// against a running approver — process start, connect, prompt, release — measured 248 ms, and
-    /// almost none of that is the connect, because <c>ApproverListener</c> always has a pending
-    /// instance up, so the operating system completes the connect with no application involvement.
+    /// almost none of that is the connect, because <c>ApproverListener</c> always has an instance up
+    /// for each lane, so the operating system completes the connect with no application involvement.
     /// With nothing listening, the whole ceiling is added to every refusal.
     /// </para>
     /// </remarks>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
     /// <summary>How many exchanges this bridge carries at once: the one on screen and the most its agent may have waiting behind it.</summary>
-    internal const int Lanes = ApprovalLimits.MaximumWaiting + 1;
+    internal const int Lanes = WaitingRequests.MaximumPerAgent + 1;
 
     private readonly object _lanesLock = new();
     private readonly List<Lane> _lanes = [];
@@ -112,14 +126,20 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
     /// <summary>Who this bridge's client says it is, sent on every attach so the owner can count it; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): read when attaching, because the handshake that names the client comes after this connection is built.</remarks>
-    internal Func<AttachClient?>? Identity { get; set; }
+    internal Func<AttachClient?>? Identity { private get; init; }
+
+    /// <summary>Who this bridge's client says it is now, or null when it says nothing.</summary>
+    internal AttachClient? Client => Identity?.Invoke();
 
     /// <summary>The globs this bridge answers with, sent on every attach so the owner can say what its agents can see; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): every request still carries its own exposure, which is what is enforced.</remarks>
-    internal IReadOnlyList<string>? Exposure { get; set; }
+    internal IReadOnlyList<string>? Exposure { private get; init; }
 
     /// <summary>Cancelled once the client has closed the bridge's standard input, which withdraws every exchange still in flight.</summary>
-    internal CancellationToken InputEnded { get; init; }
+    internal CancellationToken InputEnded { private get; init; }
+
+    /// <summary>Whether the client has closed the bridge's standard input, so a call made now is never sent and is recorded as cancelled.</summary>
+    internal bool HasInputEnded => InputEnded.IsCancellationRequested;
 
     /// <summary>
     /// The longest an exchange one prompt answers may take: the longest window a person can be given
@@ -132,6 +152,15 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// own, as each waits its turn, and the same margin.
     /// </summary>
     internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
+
+    /// <summary>The clock <see cref="AnswerBound"/> and <see cref="ReleaseBound"/> are kept on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>Where the desktop app listens while it is open and locked on the vault, so a request finding no owner waits for its unlock; null waits for none.</summary>
+    internal string? LockedAppName { get; set; }
+
+    /// <summary>Starts the app installed with this bridge when keypaste is closed, so a request waits on its unlock; null starts nothing.</summary>
+    internal ClosedApp? ClosedApp { get; set; }
 
     /// <summary>Asks the owner to release the secrets an agent's run would inject.</summary>
     /// <param name="request">The run. Its vault and session are filled in here.</param>
@@ -147,7 +176,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.ReleaseRunAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "run " + string.Join(' ', request.Command));
 
     /// <summary>Asks the owner to decide one credential request.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -161,7 +191,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a value");
 
     /// <summary>Asks the owner to decide an agent's linked set.</summary>
     /// <param name="request">What the agent asked for. Its vault and session are filled in here.</param>
@@ -173,7 +204,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestSetAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a set of values");
 
     /// <summary>Asks the owner to put an agent's request to save a value to the person.</summary>
     /// <param name="request">Where the value goes and why. Its vault and session are filled in here.</param>
@@ -185,7 +217,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.SaveAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "save a value");
 
     /// <summary>Asks the owner for a value by what it is for, which the person may type when the vault holds none.</summary>
     /// <param name="request">What it asks for and why. Its vault and session are filled in here.</param>
@@ -197,7 +230,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.RequestValueAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "a value");
 
     /// <summary>Asks the owner to put an agent's request to change an item to the person.</summary>
     /// <param name="request">The item, the change and why. Its vault and session are filled in here.</param>
@@ -209,37 +243,45 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             (client, session, token) => client.ChangeItemAsync(request with { Vault = vaultPath, Session = session }, token),
             ReleaseBound,
             cancellationToken,
-            retry: false);
+            retry: false,
+            asked: "change an item");
 
     /// <summary>Asks the owner which entry names may be shown.</summary>
     /// <param name="request">The exposure to apply. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
     /// <returns>The reply, and what became of the exchange.</returns>
+    /// <param name="waits">Whether the listing waits on a locked app's unlock screen, as it does where no other vault can answer.</param>
     internal ValueTask<Exchange<NamesReply>> ListAsync(
         NamesRequest request,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool waits = false) =>
         ExchangeAsync(
             (client, session, token) => client.ListAsync(request with { Vault = vaultPath, Session = session }, token),
             AnswerBound,
-            cancellationToken);
+            cancellationToken,
+            asked: waits ? "item names" : null);
 
     /// <summary>Asks the owner to search the items it may show.</summary>
     /// <param name="request">What to search for and the exposure to apply. Its vault and session are filled in here.</param>
     /// <param name="cancellationToken">Cancelled when the client gives up on the call, which withdraws a request already sent; the owner's reply to it, saying whether it was recorded, is still returned.</param>
     /// <returns>The reply, and what became of the exchange.</returns>
+    /// <param name="waits">Whether the search waits on a locked app's unlock screen, as it does where no other vault can answer.</param>
     internal ValueTask<Exchange<FindReply>> FindAsync(
         FindRequest request,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        bool waits = false) =>
         ExchangeAsync(
             (client, session, token) => client.FindAsync(request with { Vault = vaultPath, Session = session }, token),
             AnswerBound,
-            cancellationToken);
+            cancellationToken,
+            asked: waits ? "a search" : null);
 
     private async ValueTask<Exchange<T>> ExchangeAsync<T>(
         Func<ApproverClient, string, CancellationToken, ValueTask<T?>> exchange,
         TimeSpan bound,
         CancellationToken cancellationToken,
-        bool retry = true)
+        bool retry = true,
+        string? asked = null)
         where T : class
     {
         if (pipeName is null || vaultPath.Length == 0)
@@ -259,11 +301,35 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         {
             // The client giving up, its closing standard input and the bound each withdraw the request
             // the same way, and the owner's reply to the withdrawal is still read.
-            using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded);
-            withdrawing.CancelAfter(bound);
+            using var bounded = new CancellationTokenSource(bound, Clock);
+            using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded, bounded.Token);
             var withdrawn = withdrawing.Token;
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+
+            // Nothing was sent yet, so a request that finds the app locked waits on its unlock screen and then asks as if it had just come.
+            if (outcome == ApproverOutcome.Unreachable && asked is not null && LockedAppName is { } locked)
+            {
+                // A start of the app adds its own wait before the unlock screen's.
+                if (ClosedApp is not null)
+                {
+                    bounded.CancelAfter(bound + ClosedApp.AppearsWithin);
+                }
+
+                switch (await HoldAsync(locked, asked, withdrawn).ConfigureAwait(false))
+                {
+                    case UnlockHoldOutcome.StayedLocked:
+                        return new(null, ApproverOutcome.StayedLocked);
+                    case UnlockHoldOutcome.Refused:
+                        return new(null, ApproverOutcome.LockedFull);
+                    case UnlockHoldOutcome.StartFailed:
+                        return new(null, ApproverOutcome.NotStarted);
+                    case UnlockHoldOutcome.Unlocked:
+                        bounded.CancelAfter(bound);
+                        (client, attached, outcome) = await AttachedAfterUnlockAsync(lane, withdrawn).ConfigureAwait(false);
+                        break;
+                }
+            }
 
             if (client is null || attached is not { Attached: true, Session: { } session })
             {
@@ -312,6 +378,43 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
     }
 
+    /// <summary>Waits on the locked app's unlock screen, named as the client names itself; a withdrawal ends the wait as no app.</summary>
+    private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
+    {
+        var said = Client;
+        var requester = said?.Label ?? said?.Name ?? "an agent";
+
+        try
+        {
+            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
+
+            // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
+            if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)
+            {
+                await Console.Error.WriteLineAsync($"keypaste mcp: {refusal}").ConfigureAwait(false);
+            }
+
+            return outcome;
+        }
+        catch (OperationCanceledException)
+        {
+            return UnlockHoldOutcome.NoApp;
+        }
+    }
+
+    /// <summary>Attaches to the owner an unlock just started, which may take a moment to listen.</summary>
+    private async ValueTask<(ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome)> AttachedAfterUnlockAsync(Lane lane, CancellationToken cancellationToken)
+    {
+        (ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome) attached = (null, null, ApproverOutcome.Unreachable);
+
+        for (var attempt = 0; attempt < 4 && attached.Outcome == ApproverOutcome.Unreachable && !cancellationToken.IsCancellationRequested; attempt++)
+        {
+            attached = await AttachedAsync(lane, cancellationToken).ConfigureAwait(false);
+        }
+
+        return attached;
+    }
+
     /// <summary>A lane free now, opened when every one open is busy and fewer than <see cref="Lanes"/> are; null otherwise.</summary>
     private Lane? Take()
     {
@@ -353,7 +456,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Identity?.Invoke(), Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
+            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {

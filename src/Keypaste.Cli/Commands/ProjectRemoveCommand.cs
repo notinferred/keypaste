@@ -1,7 +1,8 @@
 using System.CommandLine;
 using Keypaste.Cli.Output;
-using Keypaste.Core.Approval;
+using Keypaste.Core;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -23,7 +24,7 @@ internal static class ProjectRemoveCommand
         if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
             context.Stderr.WriteLine($"keypaste project rm: {stageError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // The project is the first operand only when both are given.
@@ -34,7 +35,7 @@ internal static class ProjectRemoveCommand
         if (key is null)
         {
             context.Stderr.WriteLine("keypaste project rm: expected KEY");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
         var assumeYes = line.GetValue(CliOptions.Yes);
         var json = line.GetValue(CliOptions.Json);
@@ -44,19 +45,19 @@ internal static class ProjectRemoveCommand
         if (!assumeYes && !context.Prompt.IsInteractive)
         {
             context.Stderr.WriteLine("keypaste project rm: --yes is required when stdin is not a terminal");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste project rm: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
             context.Stderr.WriteLine($"keypaste project rm: {projectError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var profile = named;
@@ -73,7 +74,7 @@ internal static class ProjectRemoveCommand
             if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
             {
                 context.Stderr.WriteLine($"keypaste project rm: {unverified}");
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             edit = edit with { Project = project };
@@ -90,7 +91,7 @@ internal static class ProjectRemoveCommand
                 if (!EditLines.Confirmed(answer))
                 {
                     context.Stderr.WriteLine("Cancelled.");
-                    return CliApp.ExitRefused;
+                    return ExitCode.Refused;
                 }
             }
 
@@ -108,7 +109,7 @@ internal static class ProjectRemoveCommand
     /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
     internal static int Done(EditDone done, string folder, CliContext context)
     {
-        context.Stderr.WriteLine($"Removed {done.Names[0]} from {ApprovalPrompt.Shown(done.Entry!)} (its value stays in the item's history){folder}");
-        return CliApp.ExitSuccess;
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history){folder}");
+        return ExitCode.Success;
     }
 }

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Ownership;
 
@@ -41,6 +42,19 @@ public sealed class VaultClaim : IDisposable
 
     /// <summary>The vault this claim holds.</summary>
     public VaultIdentity Vault { get; }
+
+    /// <summary>Whether a path names the vault this claim holds.</summary>
+    /// <param name="vaultPath">The path another process named.</param>
+    /// <returns><see langword="true"/> when both canonicalise to one file.</returns>
+    public bool Names(string vaultPath) => Vault.Names(vaultPath);
+
+    /// <summary>The save count this home remembers of the claimed vault.</summary>
+    /// <returns>Its remembered count, which may be none.</returns>
+    internal SeenSaveCount ReadSeenSaveCount() => SeenSaveCount.Read(Home, Vault);
+
+    /// <summary>Remembers the save count of a copy of the claimed vault this home just saved or restored.</summary>
+    /// <param name="count">Its count, or null for a copy carrying none, which changes nothing.</param>
+    internal void RememberSaveCount(long? count) => SeenSaveCount.Remember(Home, Vault, count);
 
     /// <summary>This process, as another one is told about it.</summary>
     public VaultOwner Owner { get; }

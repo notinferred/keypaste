@@ -77,13 +77,13 @@ internal static class ListCommand
         if (query is not null && string.IsNullOrWhiteSpace(query))
         {
             context.Stderr.WriteLine("keypaste ls: the text cannot be empty; ls with no text lists every item");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste ls: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var flat = line.GetValue(_flat);
@@ -104,7 +104,7 @@ internal static class ListCommand
             if (json)
             {
                 WriteJson(groups, entries, context);
-                return CliApp.ExitSuccess;
+                return ExitCode.Success;
             }
 
             List<string> paths = [];
@@ -147,7 +147,7 @@ internal static class ListCommand
                     : $"{_alteredMark}  the displayed name is not what the vault holds.");
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 
@@ -183,13 +183,13 @@ internal static class ListCommand
                 writer.WriteEndArray();
             });
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (matches.Count == 0)
         {
             context.Stderr.WriteLine("no item matches");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var style = context.ConsoleStyle;
@@ -218,7 +218,7 @@ internal static class ListCommand
             context.Stderr.WriteLine("note: a displayed name is not what the vault holds. Use --json to see it.");
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;

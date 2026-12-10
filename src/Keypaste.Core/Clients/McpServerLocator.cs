@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
 
@@ -57,18 +57,12 @@ public sealed record McpBridgeTarget(McpServerCommand Server, McpBridgeLink? Lin
 /// </remarks>
 public static class McpServerLocator
 {
-    /// <summary>The CLI binary's file name, without the platform's extension.</summary>
-    public const string FileName = "keypaste";
-
     /// <summary>What selects the bridge: <c>keypaste mcp</c>.</summary>
     public const string BridgeArgument = "mcp";
 
-    private const string _volumes = "/Volumes/";
+    private const string _homebrewKeg = "/Cellar/keypaste/";
 
     private const string _moveFirst = "move keypaste to Applications, then connect";
-
-    /// <summary>The CLI binary's file name on this platform.</summary>
-    public static string ExecutableName => OperatingSystem.IsWindows() ? FileName + ".exe" : FileName;
 
     /// <summary>Finds <c>keypaste</c> beside <paramref name="besideDirectory"/>, then on PATH.</summary>
     /// <param name="besideDirectory">The running program's directory.</param>
@@ -77,7 +71,7 @@ public static class McpServerLocator
     public static McpServerCommand? Find(string? besideDirectory, string? pathVariable)
     {
         if (besideDirectory is { Length: > 0 }
-            && Path.Combine(besideDirectory, ExecutableName) is var beside
+            && Path.Combine(besideDirectory, CliProgram.ExecutableName) is var beside
             && File.Exists(beside))
         {
             return new McpServerCommand(Path.GetFullPath(beside), [BridgeArgument]);
@@ -85,7 +79,7 @@ public static class McpServerLocator
 
         foreach (var directory in (pathVariable ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            var candidate = Path.Combine(directory.Trim(), ExecutableName);
+            var candidate = Path.Combine(directory.Trim(), CliProgram.ExecutableName);
             if (File.Exists(candidate))
             {
                 return new McpServerCommand(Path.GetFullPath(candidate), [BridgeArgument]);
@@ -254,11 +248,11 @@ public static class McpServerLocator
             return TryThrough(appImage, out target, out error);
         }
 
-        if (processPath is null || !string.Equals(Path.GetFileName(processPath), ExecutableName, StringComparison.OrdinalIgnoreCase))
+        if (processPath is null || !string.Equals(Path.GetFileName(processPath), CliProgram.ExecutableName, StringComparison.OrdinalIgnoreCase))
         {
             target = null;
-            error = $"setup registers the {FileName} that runs it, and this is {processPath ?? "an unknown program"}; "
-                + $"run {FileName} itself rather than through dotnet";
+            error = $"setup registers the {CliProgram.FileName} that runs it, and this is {processPath ?? "an unknown program"}; "
+                + $"run {CliProgram.FileName} itself rather than through dotnet";
             return false;
         }
 
@@ -283,7 +277,7 @@ public static class McpServerLocator
         if (Find(appDirectory, pathVariable) is not { } found)
         {
             target = null;
-            error = $"{FileName} was not found {Places(appDirectory)}, so there is nothing an AI tool could start";
+            error = $"{CliProgram.FileName} was not found {Places(appDirectory)}, so there is nothing an AI tool could start";
             return false;
         }
 
@@ -294,7 +288,7 @@ public static class McpServerLocator
     /// <param name="canonical">The copy's path with every link resolved.</param>
     /// <param name="platform">The platform it runs on; only macOS has either.</param>
     internal static bool IsTransient(string canonical, McpClientPlatform platform) =>
-        platform == McpClientPlatform.MacOS && (canonical.StartsWith(_volumes, StringComparison.Ordinal) || MacCliLink.IsTranslocated(canonical));
+        platform == McpClientPlatform.MacOS && MacAppLocation.IsTransient(canonical);
 
     // A macOS path reached through a link, the terminal link /usr/local/bin/keypaste among them, is registered as the bundle it names.
     private static bool TryStable(string path, McpClientPlatform platform, [NotNullWhen(true)] out McpBridgeTarget? target, out string error)
@@ -308,9 +302,23 @@ public static class McpServerLocator
             return false;
         }
 
-        target = new McpBridgeTarget(new McpServerCommand(stable, [BridgeArgument]), Link: null, Note: null);
+        target = new McpBridgeTarget(new McpServerCommand(Upgradable(stable, File.Exists), [BridgeArgument]), Link: null, Note: null);
         error = string.Empty;
         return true;
+    }
+
+    // Homebrew deletes a keg's versioned folder at upgrade and keeps <prefix>/opt/keypaste naming the current one.
+    internal static string Upgradable(string path, Func<string, bool> exists)
+    {
+        var keg = path.IndexOf(_homebrewKeg, StringComparison.Ordinal);
+        var afterVersion = keg < 0 ? -1 : path.IndexOf('/', keg + _homebrewKeg.Length);
+        if (afterVersion < 0)
+        {
+            return path;
+        }
+
+        var opt = string.Concat(path.AsSpan(0, keg), "/opt/keypaste", path.AsSpan(afterVersion));
+        return exists(opt) ? opt : path;
     }
 
     // Registered as the link in every state, so a client never names the image file an upgrade replaces.

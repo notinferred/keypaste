@@ -2,7 +2,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
 
@@ -172,9 +172,9 @@ public sealed partial class SessionEditor
 
         if (!written.Made || result?.Done is not { } done)
         {
-            _narrate?.Invoke($"did not change {prompt.Item}: {written.Saved.Reason}");
+            _narrate?.Invoke($"did not change {prompt.Item}: {written.SaveReason}");
             var after = written.Recorded ? "a person allowed it, and it was recorded and then not saved, so it was not made" : "a person allowed it, and the vault was not saved";
-            return Refused(MethodOf(written.Saved), $"{after}: {written.Saved.Reason}");
+            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
         }
 
         _narrate?.Invoke($"changed {prompt.Item} for keypaste {edit.Verb}");
@@ -264,13 +264,6 @@ public sealed partial class SessionEditor
 
     internal static string Said(EditRefusal refusal) =>
         refusal.Then.Count == 0 ? refusal.Reason : $"{refusal.Reason}. {string.Join(" ", refusal.Then)}";
-
-    internal static AuditMethod MethodOf(AgentSave saved) => saved.Outcome switch
-    {
-        AgentSaveOutcome.Locked => AuditMethod.VaultLocked,
-        AgentSaveOutcome.ChangedOnDisk => AuditMethod.VaultChanged,
-        _ => AuditMethod.Failed,
-    };
 
     private static EditReply Refused(AuditMethod method, string reason, EditRefusalKind? refusal = null) =>
         new(AuditDecision.Denied, method, reason) { Refusal = refusal };

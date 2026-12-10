@@ -5,8 +5,9 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Keypaste.Cli.Commands;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
@@ -40,7 +41,7 @@ public sealed class StatusTests : IDisposable
     [Fact]
     public void With_nothing_set_up_it_prints_the_version_three_rows_and_says_to_choose_a_vault()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal(
             Lines(
@@ -59,7 +60,7 @@ public sealed class StatusTests : IDisposable
         Healthy();
         Register(McpConfigLocation.Cursor, This, "mcp");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         var vault = Pieces("vault");
         Assert.Equal(2, vault.Count);
@@ -79,7 +80,7 @@ public sealed class StatusTests : IDisposable
         _harness.Environment[VaultLocation.EnvironmentVariable] = missing;
         Register(McpConfigLocation.Cursor, This, "mcp");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         var vault = Pieces("vault");
         Assert.Equal(3, vault.Count);
@@ -99,7 +100,7 @@ public sealed class StatusTests : IDisposable
         done.CancelAfter(TimeSpan.FromSeconds(30));
         var owner = AnswerOnceAsync(pipe, AttachReply.To("status-session") with { OwnerVersion = "0.0.1" }, done.Token);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
         await owner;
 
         Assert.Equal("› run `keypaste doctor` to see what to fix", Step());
@@ -112,7 +113,7 @@ public sealed class StatusTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
         File.WriteAllText(settings, "[[settings]]\nnot a pair\n");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("none chosen; app.toml could not be read", Said("vault"));
         Assert.Equal("› run `keypaste doctor` to see what to fix", Step());
@@ -127,14 +128,14 @@ public sealed class StatusTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(vscode)!);
         File.WriteAllText(vscode, "{ this is not json");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("Cursor not connected · VS Code unknown", Said("AI tools"));
         Assert.Equal("› run `keypaste setup` to connect your AI tools", Step());
 
         Register(McpConfigLocation.ClaudeCode, This, "mcp");
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("Claude Code connected · Cursor not connected · VS Code unknown", Said("AI tools"));
     }
@@ -151,7 +152,7 @@ public sealed class StatusTests : IDisposable
 
         using (claim)
         {
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+            _harness.AssertExit(ExitCode.Success, _harness.Run());
         }
 
         Assert.Equal(openIn, Said("open in"));
@@ -167,7 +168,7 @@ public sealed class StatusTests : IDisposable
         await using var owner = SessionOwner.Start(_harness);
         owner.Lifetime.End();
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("a keypaste process, locked", Said("open in"));
         Assert.Equal("› unlock your vault in the keypaste app", Step());
@@ -177,10 +178,10 @@ public sealed class StatusTests : IDisposable
     public async Task Something_doctor_would_fix_says_to_run_doctor()
     {
         Healthy();
-        Register(McpConfigLocation.Cursor, McpServerLocator.FileName, "mcp");
+        Register(McpConfigLocation.Cursor, CliProgram.FileName, "mcp");
         await using var owner = SessionOwner.Start(_harness);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("Cursor connected", Said("AI tools"));
         Assert.Equal("a keypaste process, unlocked", Said("open in"));
@@ -196,7 +197,7 @@ public sealed class StatusTests : IDisposable
     {
         Healthy();
         await using var owner = SessionOwner.Start(_harness);
-        var old = Plant(Path.Combine(_harness.Directory, "old"), McpServerLocator.FileName);
+        var old = Plant(Path.Combine(_harness.Directory, "old"), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(old);
         _harness.ProcessRunner.Says[old] = "0.0.1\n";
         Register(McpConfigLocation.Cursor, old, "mcp");
@@ -206,7 +207,7 @@ public sealed class StatusTests : IDisposable
         _harness.Prompt.Interactive = true;
         var before = Snapshot(_harness.Directory);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal(before, Snapshot(_harness.Directory));
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -226,7 +227,7 @@ public sealed class StatusTests : IDisposable
         var hostile = Path.Combine(Path.GetPathRoot(_harness.Directory)!, "\u001b]0;owned\u0007\u202Ev\n› forged.kdbx");
         _harness.Environment[VaultLocation.EnvironmentVariable] = hostile;
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.DoesNotContain("\u001b", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("\u0007", _harness.Out, StringComparison.Ordinal);
@@ -242,7 +243,7 @@ public sealed class StatusTests : IDisposable
         var path = Path.Combine(_harness.Directory, new string('v', 120) + ".kdbx");
         _harness.Environment[VaultLocation.EnvironmentVariable] = path;
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.All(_harness.Out.Split(Environment.NewLine), line => Assert.True(line.Length <= 80, $"{line.Length} columns: {line}"));
         var shown = Pieces("vault")[0];
@@ -256,7 +257,7 @@ public sealed class StatusTests : IDisposable
         var path = Path.Combine(_harness.Directory, new string('v', 200), new string('v', 200), new string('v', 200), "\U0001F511" + new string('w', 28) + ".kdbx");
         _harness.Environment[VaultLocation.EnvironmentVariable] = path;
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run());
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         var shown = Pieces("vault")[0];
         Assert.True(shown.Length <= 68, $"{shown.Length} columns: {shown}");
@@ -285,7 +286,7 @@ public sealed class StatusTests : IDisposable
     /// <summary>This keypaste, and a chosen vault that is a KeePass database.</summary>
     private void Healthy()
     {
-        _harness.ProcessPath = Plant(Path.Combine(_harness.Directory, "bin"), McpServerLocator.FileName);
+        _harness.ProcessPath = Plant(Path.Combine(_harness.Directory, "bin"), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(This);
         PlantVault(_harness.VaultPath);
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(Home, _harness.VaultPath, onlyIfNone: false));

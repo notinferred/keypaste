@@ -9,6 +9,7 @@ Using the keypaste app, one task per page. These pages are also published at [ke
 - [Unlock your vault](unlock-your-vault.md): open it with your master password, then with Touch ID or Windows Hello.
 - [Connect an AI tool](connect-an-ai-tool.md): let Claude Code, Codex or Cursor ask for a key, and answer each request.
 - [Keep keypaste up to date](keep-keypaste-up-to-date.md): let keypaste check for new versions, and install one when you choose.
+- [Uninstall keypaste](uninstall-keypaste.md): take keypaste off your computer, with everything it added, and keep your vaults.
 
 ## Projects
 

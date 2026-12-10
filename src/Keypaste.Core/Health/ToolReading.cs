@@ -1,4 +1,5 @@
 using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -143,7 +144,7 @@ public sealed record ToolReading(McpClient Tool, McpEntryReading Reading, string
             return ("starts keypaste inside an AppImage, which an upgrade replaces", $"{setup}, which registers ~/.local/bin/keypaste");
         }
 
-        if (!Named(name, McpServerLocator.FileName, comparison))
+        if (!Named(name, CliProgram.FileName, comparison))
         {
             return (Named(name, _retired, comparison) ? $"starts {_retired}, which keypaste no longer ships" : $"starts {name}, which is not keypaste", setup);
         }

@@ -1,9 +1,9 @@
-using Keypaste.App.Clipboard;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -51,9 +51,9 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             Assert.Null(entries.Error);
         }
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "servers/database-old", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "servers/database-old", "--reveal"));
         Assert.Equal("pg-second", fixture.Cli.Out.Trim(), StringComparer.Ordinal);
-        Assert.NotEqual(CliApp.ExitSuccess, fixture.Run("get", "servers/database", "--reveal"));
+        Assert.NotEqual(ExitCode.Success, fixture.Run("get", "servers/database", "--reveal"));
 
         using var reopened = ClaimedVault.Open(fixture.VaultPath, VaultFixture.Master);
         Assert.Equal(
@@ -82,15 +82,15 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             WriteOutcome.Saved,
             fixture.Session.Write(vault => vault.MoveGroup("servers", "archive", out _), outcome => outcome == GroupOutcome.Moved).Outcome);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "archive/servers/database", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "archive/servers/database", "--reveal"));
         Assert.Equal("pg-secret", fixture.Cli.Out.Trim(), StringComparer.Ordinal);
-        Assert.NotEqual(CliApp.ExitSuccess, fixture.Run("get", "servers/database", "--reveal"));
+        Assert.NotEqual(ExitCode.Success, fixture.Run("get", "servers/database", "--reveal"));
 
         Assert.Equal(
             WriteOutcome.Saved,
             fixture.Session.Write(vault => vault.DeleteGroup("archive/servers"), outcome => outcome == GroupOutcome.Recycled).Outcome);
 
-        Assert.NotEqual(CliApp.ExitSuccess, fixture.Run("get", "archive/servers/database", "--reveal"));
+        Assert.NotEqual(ExitCode.Success, fixture.Run("get", "archive/servers/database", "--reveal"));
 
         var recycled = Assert.Single(fixture.Unlocked.ReadRecycled());
         Assert.Equal("archive/servers", recycled.OriginalGroupPath, StringComparer.Ordinal);
@@ -98,7 +98,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             WriteOutcome.Saved,
             fixture.Session.Write(vault => vault.RestoreRecycled(recycled.Id), outcome => outcome == RestoreOutcome.Restored).Outcome);
 
-        Assert.Equal(CliApp.ExitSuccess, fixture.Run("get", "archive/servers/database", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "archive/servers/database", "--reveal"));
         Assert.Equal("pg-secret", fixture.Cli.Out.Trim(), StringComparer.Ordinal);
     }
 

@@ -90,7 +90,7 @@ public sealed record SmartItem(EntryName Name, string Kind, IReadOnlyList<string
     public bool HasAttachment { get; init; }
 
     /// <summary>Whether it may have a one-time code, judged by which of its fields hold anything, as a listing names them.</summary>
-    public bool HasOneTimeCode => Fields.Contains(Approval.CredentialFields.Totp, StringComparer.Ordinal);
+    public bool HasOneTimeCode => Fields.Contains(CredentialFields.Totp, StringComparer.Ordinal);
 }
 
 /// <summary>

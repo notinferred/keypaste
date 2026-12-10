@@ -1,10 +1,12 @@
+using System.Security.Cryptography;
+using System.Text;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Ownership;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>A pipe whose socket this system cannot hold is named with the reason, and a vault's own fits.</summary>
+/// <summary>A pipe whose socket this system cannot hold is named with the reason, a vault's own fits, and its name never changes.</summary>
 [Trait("Level", "Unit")]
 public sealed class ApproverEndpointTests
 {
@@ -27,5 +29,20 @@ public sealed class ApproverEndpointTests
         var pipe = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home, Path.Combine(home, "vault.kdbx")))!;
 
         Assert.Null(ApproverEndpoint.SocketPathProblem(pipe));
+    }
+
+    [Fact]
+    public void A_vaults_pipe_name_is_its_prefix_and_the_digest_of_user_home_and_vault()
+    {
+        // Spelled out here rather than through VaultIdentity, so a change to how the name is made fails: an app and a requester of different versions must meet on one pipe.
+        var home = PathIdentity.Canonical(Path.Combine(Path.GetTempPath(), "keypaste-pipe-name", "home"));
+        var vault = PathIdentity.Canonical(Path.Combine(Path.GetTempPath(), "keypaste-pipe-name", "Vault.kdbx"));
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string Folded(string path) => OperatingSystem.IsLinux() ? path : InvariantUpper.Of(path);
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(profile + "\n" + Folded(home) + "\n" + Folded(vault)));
+
+        var pipe = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home, vault));
+
+        Assert.Equal("keypaste-vault-" + Convert.ToHexStringLower(digest.AsSpan(0, 8)), pipe);
     }
 }

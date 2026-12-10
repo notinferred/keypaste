@@ -1,10 +1,10 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -177,14 +177,14 @@ public sealed class ApproverProtocolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShareReceivedReply(true)), out ShareReceivedReply? taken));
         Assert.True(taken.Taken);
 
-        var asking = new Editing.CreateShare("Work/github", "password", 3600, 1, Editing.ShareSeal.None, null, null) { Receipt = true };
+        var asking = new CreateShare("Work/github", "password", 3600, 1, ShareSeal.None, null, null) { Receipt = true };
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new EditRequest(asking) { Vault = "/v.kdbx", Session = "s" }), out EditRequest? sent));
-        Assert.True(Assert.IsType<Editing.CreateShare>(sent.Edit).Receipt);
+        Assert.True(Assert.IsType<CreateShare>(sent.Edit).Receipt);
 
         var older = asking with { Receipt = false };
         var olderFrame = ApproverProtocol.Encode(new EditRequest(older) { Vault = "/v.kdbx", Session = "s" });
         Assert.True(ApproverProtocol.TryDecode(olderFrame, out EditRequest? old));
-        Assert.False(Assert.IsType<Editing.CreateShare>(old.Edit).Receipt);
+        Assert.False(Assert.IsType<CreateShare>(old.Edit).Receipt);
         Assert.DoesNotContain("receipt", Encoding.UTF8.GetString(olderFrame), StringComparison.Ordinal);
     }
 
@@ -380,14 +380,14 @@ public sealed class ApproverProtocolTests
     {
         var smallest = new NamesReply(
             true,
-            [.. Enumerable.Repeat(Listed(new EntryName(string.Empty, string.Empty)), VaultEntryNameLister.MaximumNames)],
+            [.. Enumerable.Repeat(Listed(new EntryName(string.Empty, string.Empty)), AccessIndex.MaximumNames)],
             string.Empty,
             true);
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(smallest), out NamesReply? decoded));
 
         Assert.False(decoded.Complete);
-        Assert.True(decoded.Names.Count < VaultEntryNameLister.MaximumNames);
+        Assert.True(decoded.Names.Count < AccessIndex.MaximumNames);
     }
 
     /// <summary>
@@ -624,7 +624,7 @@ public sealed class ApproverProtocolTests
     {
         using var parsed = JsonDocument.Parse(ApproverProtocol.Encode(Request()));
 
-        Assert.Equal(ApproverProtocol.Version, parsed.RootElement.GetProperty("v").GetInt32());
+        Assert.Equal(ApproverWire.Version, parsed.RootElement.GetProperty("v").GetInt32());
     }
 
     /// <summary>A note nobody could send is answered with a refusal, not with an unsendable frame.</summary>
@@ -782,11 +782,11 @@ public sealed class ApproverProtocolTests
         static EnvReply Set(string value) => new(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty);
 
         var envelope = ApproverProtocol.Encode(Set(string.Empty)).Length;
-        var exact = new string('a', ApproverProtocol.MaximumEnvReplyPayloadBytes - envelope);
+        var exact = new string('a', ApproverWire.MaximumEnvReplyPayloadBytes - envelope);
 
         var fits = ApproverProtocol.Encode(Set(exact));
 
-        Assert.Equal(ApproverProtocol.MaximumEnvReplyPayloadBytes, fits.Length);
+        Assert.Equal(ApproverWire.MaximumEnvReplyPayloadBytes, fits.Length);
         Assert.True(ApproverProtocol.Fits(Set(exact)));
         Assert.True(ApproverProtocol.TryDecode(fits, out EnvReply? delivered));
         Assert.Equal(exact, Assert.Single(delivered.Set.Variables).Value, StringComparer.Ordinal);
@@ -926,7 +926,7 @@ public sealed class ApproverProtocolTests
     [Fact]
     public void AnAttachWithTooManyGlobs_IsRefused()
     {
-        var globs = Enumerable.Range(0, ApproverProtocol.MaximumExposureGlobs + 1).Select(i => $"g{i}/*").ToList();
+        var globs = Enumerable.Range(0, ApproverWire.MaximumExposureGlobs + 1).Select(i => $"g{i}/*").ToList();
 
         Assert.False(ApproverProtocol.TryDecode(
             ApproverProtocol.Encode(new AttachRequest("/v.kdbx") { Exposure = globs }), out AttachRequest? _));
@@ -1221,7 +1221,7 @@ public sealed class ApproverProtocolTests
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindRequest([], null, null, null, overlong)), out FindRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindRequest([], null, null, null, null) { Project = overlong }), out FindRequest? _));
         Assert.False(ApproverProtocol.TryDecode(
-            ApproverProtocol.Encode(new FindRequest([.. Enumerable.Repeat("env/**", ApproverProtocol.MaximumExposureGlobs + 1)], "stripe", null, null, null)),
+            ApproverProtocol.Encode(new FindRequest([.. Enumerable.Repeat("env/**", ApproverWire.MaximumExposureGlobs + 1)], "stripe", null, null, null)),
             out FindRequest? _));
     }
 

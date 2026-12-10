@@ -33,6 +33,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["MacBundleUpdate.cs"] = "an update's keypaste.app beside the installed one",
         ["LinuxAppImageUpdate.cs"] = "an update's AppImage beside the installed one",
         ["MoveToApplications.cs"] = "a moved keypaste.app staged in Applications",
+        ["XdgMenuEntry.cs"] = "a bare AppImage's applications menu entry and icons",
     };
 
     [Fact]

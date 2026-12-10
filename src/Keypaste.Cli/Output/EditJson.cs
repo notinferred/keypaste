@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli.Output;
 
@@ -18,7 +18,7 @@ internal static class EditJson
     /// <returns><paramref name="exit"/>.</returns>
     internal static int Write(CliContext context, bool json, EditDone done, int exit, string? project = null, string? stage = null)
     {
-        if (!json || exit != CliApp.ExitSuccess)
+        if (!json || exit != ExitCode.Success)
         {
             return exit;
         }
@@ -77,7 +77,7 @@ internal static class EditJson
     /// <returns><paramref name="exit"/>.</returns>
     internal static int Write(CliContext context, bool json, int exit, Action<Utf8JsonWriter> write)
     {
-        if (json && exit == CliApp.ExitSuccess)
+        if (json && exit == ExitCode.Success)
         {
             CliJson.WriteObject(context.Stdout, write);
         }

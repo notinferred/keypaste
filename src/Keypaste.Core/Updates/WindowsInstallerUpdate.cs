@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 

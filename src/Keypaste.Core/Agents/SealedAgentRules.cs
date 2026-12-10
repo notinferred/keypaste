@@ -41,7 +41,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
     public const string IgnoredText = "agent rules were changed outside keypaste and are ignored until you set them again";
 
     /// <summary>The title of the vault's record that holds the key.</summary>
-    internal const string KeyTitle = "agent-rules";
+    internal const string KeyTitle = ReservedGroups.AgentRulesKey;
 
     /// <summary>The record's field that holds the key, as base64.</summary>
     internal const string KeyField = "key";

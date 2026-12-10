@@ -1,0 +1,474 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Keypaste.Core;
+using Keypaste.Core.Import;
+using Keypaste.Desktop.Session;
+
+namespace Keypaste.Desktop.ViewModels;
+
+/// <summary>
+/// The export import dialog: another password manager's export, read, previewed against the open vault with where each
+/// item lands and everything that does not, copied in all or nothing, and then what was imported and that the file is
+/// to be deleted.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The file goes through the same <see cref="ExportImport"/> and <see cref="ExportSource"/> as <c>keypaste import</c>, so
+/// both front ends read, place and copy an export the same way. It is read once, off the UI thread, and its items are
+/// held only by the <see cref="ExportSource"/>, which goes, its attachments zeroed, on cancel, once imported and on lock.
+/// Nothing here writes, moves or deletes the file.
+/// </para>
+/// <para>
+/// Nothing here names a value: rows carry the export's item names and where they land, and what does not land is named
+/// by its part and why.
+/// </para>
+/// </remarks>
+internal sealed partial class ExportImportViewModel : ObservableObject, IDisposable
+{
+    private readonly AppVaultSession _session;
+    private readonly string _path;
+    private readonly IReadOnlyList<IExportReader> _readers;
+    private readonly Action<string> _announce;
+    private readonly Func<Task>? _chooseAnother;
+    private readonly Action<Action>? _post;
+
+    private Task? _reading;
+    private ExportSource? _source;
+    private string _into = string.Empty;
+
+    /// <summary>Waits for <see cref="ReadAsync"/> to read the file.</summary>
+    /// <param name="session">The session whose vault the export is copied into.</param>
+    /// <param name="path">The export.</param>
+    /// <param name="announce">Says what was imported, once the dialog closes on it.</param>
+    /// <param name="readers">The formats read; null for every one keypaste reads.</param>
+    /// <param name="chooseAnother">Asks for another file when this one cannot be read; null where nothing can ask.</param>
+    /// <param name="post">Runs an action on the UI thread, where a lock, which may run on another, closes the dialog; null closes it where the lock runs.</param>
+    internal ExportImportViewModel(
+        AppVaultSession session,
+        string path,
+        Action<string> announce,
+        IReadOnlyList<IExportReader>? readers = null,
+        Func<Task>? chooseAnother = null,
+        Action<Action>? post = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(announce);
+
+        _session = session;
+        _path = System.IO.Path.GetFullPath(path);
+        _readers = readers ?? ExportImport.Readers;
+        _announce = announce;
+        _chooseAnother = chooseAnother;
+        _post = post;
+
+        CancelCommand = new RelayCommand(Dispose, () => !IsImporting);
+        ChooseAnotherCommand = new AsyncRelayCommand(() => _chooseAnother!(), () => CanChooseAnother);
+
+        _session.Locked += OnLocked;
+    }
+
+    /// <summary>Raised once, when the dialog is done: cancelled, closed after an import or dropped by a lock.</summary>
+    internal event EventHandler? Closed;
+
+    internal string FileName => Show(System.IO.Path.GetFileName(_path));
+
+    /// <summary>Where the export is on disk, so the person can find it to delete it.</summary>
+    internal string FilePath => DisplayTextSanitizer.Sanitize(_path).Text;
+
+    internal bool IsReading => State == ExportDialogState.Reading;
+
+    /// <summary>Whether the file was refused: the card says why, and only another file or Cancel is offered.</summary>
+    internal bool IsUnreadable => State == ExportDialogState.Unreadable;
+
+    /// <summary>Whether the preview shows: the file is read and nothing is imported yet.</summary>
+    internal bool IsPreviewing => State == ExportDialogState.Previewing;
+
+    /// <summary>Whether the import is done and the dialog says what it did.</summary>
+    internal bool IsImported => State == ExportDialogState.Imported;
+
+    internal bool CanChooseAnother => IsUnreadable && _chooseAnother is not null;
+
+    /// <summary>Asks for another file in place of one that cannot be read.</summary>
+    internal AsyncRelayCommand ChooseAnotherCommand { get; }
+
+    /// <summary>The format, as its reader names it, such as <c>Bitwarden JSON</c>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardDetail))]
+    internal partial string Format { get; private set; } = string.Empty;
+
+    /// <summary>How many items the export holds.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardDetail))]
+    internal partial int ItemCount { get; private set; }
+
+    /// <summary>The file card's second line.</summary>
+    internal string CardDetail => State switch
+    {
+        ExportDialogState.Reading => "Reading…",
+        ExportDialogState.Previewing or ExportDialogState.Imported => $"{Format} · {Items(ItemCount)}",
+        _ => string.Empty,
+    };
+
+    /// <summary>The group everything lands under; changing it lays every row out again.</summary>
+    internal string Into
+    {
+        get => _into;
+        set
+        {
+            if (SetProperty(ref _into, value ?? string.Empty) && IsPreviewing)
+            {
+                Lay(_into);
+            }
+        }
+    }
+
+    /// <summary>One row per item of the export: where it lands, or that it is skipped, and why.</summary>
+    internal ObservableCollection<ExportPreviewRow> Rows { get; } = [];
+
+    /// <summary>Everything that does not land, each with why: skipped items, parts of items and records that are no item.</summary>
+    internal ObservableCollection<ExportLossRow> NotImported { get; } = [];
+
+    /// <summary>How many items have a name the vault already has.</summary>
+    internal int HeldCount => Plan?.Rows.Count(row => row.Collision == ExportCollision.VaultItem) ?? 0;
+
+    /// <summary>Whether the choice between keeping both and skipping shows.</summary>
+    internal bool HasHeld => IsPreviewing && HeldCount > 0;
+
+    /// <summary>The preview's first line: how many items it would import, and how many of them the vault already has a name for.</summary>
+    internal string Summary => HeldCount switch
+    {
+        0 => $"{Items(Plan?.Rows.Count ?? 0)} to import",
+        1 => $"{Items(Plan?.Rows.Count ?? 0)} to import, 1 duplicate",
+        var held => string.Create(CultureInfo.InvariantCulture, $"{Items(Plan?.Rows.Count ?? 0)} to import, {held} duplicates"),
+    };
+
+    /// <summary>Whether an item whose name the vault already has lands beside it, the default.</summary>
+    internal bool KeepHeld
+    {
+        get => !SkipHeld;
+        set => SkipHeld = !value;
+    }
+
+    /// <summary>
+    /// Whether an item whose name the vault already has is skipped, as <c>keypaste import --skip-existing</c> skips it. An
+    /// item the export holds twice is kept beside the other either way, since neither copy is in the vault yet.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeepHeld))]
+    internal partial bool SkipHeld { get; set; }
+
+    partial void OnSkipHeldChanged(bool value)
+    {
+        if (IsPreviewing)
+        {
+            Lay(_into);
+        }
+    }
+
+    internal string NotImportedLabel => string.Create(CultureInfo.InvariantCulture, $"Not imported ({NotImported.Count})");
+
+    internal bool HasNotImported => (IsPreviewing || IsImported) && NotImported.Count > 0;
+
+    /// <summary>What stops the import, or why it failed, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(HasTrailingMessage))]
+    internal partial string Message { get; private set; } = string.Empty;
+
+    internal bool HasMessage => Message.Length > 0;
+
+    /// <summary>Whether the message shows below the dialog's body rather than on the card, which says why a file is refused.</summary>
+    internal bool HasTrailingMessage => HasMessage && !IsUnreadable;
+
+    /// <summary><c>Import 142 items</c>, counting the items that land.</summary>
+    internal string ConfirmText => $"Import {Items(Plan?.Landing ?? 0)}";
+
+    /// <summary>False while the plan is refused, nothing lands or the vault is locked.</summary>
+    internal bool CanConfirm => IsPreviewing && Plan is { Refusal: null, Landing: > 0 } && _session.IsUnlocked;
+
+    /// <summary>Closes the dialog: before an import, nothing is copied; after it, the dialog says what it did as it goes.</summary>
+    internal RelayCommand CancelCommand { get; }
+
+    /// <summary>True while Confirm's write is queued or running; the write reads the export, so Cancel waits for it and a close lets the export go only once it ends.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    internal partial bool IsImporting { get; private set; }
+
+    /// <summary>How many items the import copied.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImportedText))]
+    internal partial int Imported { get; private set; }
+
+    internal string ImportedText => $"Imported {Items(Imported)} into {Show(_into)}";
+
+    /// <summary>The export while it is held. A test seam for when its attachments go.</summary>
+    internal ExportSource? Source => _source;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReading), nameof(IsUnreadable), nameof(IsPreviewing), nameof(IsImported), nameof(CanChooseAnother))]
+    [NotifyPropertyChangedFor(nameof(CardDetail), nameof(HasTrailingMessage), nameof(HasHeld), nameof(HasNotImported), nameof(CanConfirm))]
+    [NotifyCanExecuteChangedFor(nameof(ChooseAnotherCommand), nameof(ConfirmCommand))]
+    private partial ExportDialogState State { get; set; } = ExportDialogState.Reading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeldCount), nameof(NotImportedLabel), nameof(HasNotImported), nameof(ConfirmText), nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(HasHeld), nameof(Summary))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    private partial ExportPlan? Plan { get; set; }
+
+    /// <summary>The formats as one list a sentence can end on: <c>A, B or C</c>.</summary>
+    internal static string Either(IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+
+        return names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} or {names[^1]}";
+    }
+
+    /// <summary>Reads the file off the UI thread and lays out its preview, once however often it is asked.</summary>
+    internal Task ReadAsync() => _reading ??= ReadOnceAsync();
+
+    /// <summary>Drops the export and whatever was shown of it; after an import, says what it copied.</summary>
+    public void Dispose()
+    {
+        if (State == ExportDialogState.Closed)
+        {
+            return;
+        }
+
+        var imported = IsImported;
+        State = ExportDialogState.Closed;
+        _session.Locked -= OnLocked;
+
+        if (!IsImporting)
+        {
+            _source?.Dispose();
+            _source = null;
+        }
+
+        Plan = null;
+        Rows.Clear();
+        NotImported.Clear();
+
+        if (imported && _session.IsUnlocked)
+        {
+            _announce($"Imported {Items(Imported)} from {FileName}");
+        }
+
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task ReadOnceAsync()
+    {
+        ExportSource? opened;
+
+        try
+        {
+            opened = await Task.Run(() => ExportImport.Open(_path, _readers)).ConfigureAwait(true);
+        }
+        catch (VaultException ex)
+        {
+            Refuse(Why(ex.Message));
+            return;
+        }
+
+        if (!IsReading || !_session.IsUnlocked)
+        {
+            opened?.Dispose();
+            return;
+        }
+
+        if (opened is null)
+        {
+            Refuse($"This file is not an export keypaste reads: {Either([.. _readers.Select(reader => reader.Format)])}. Choose another file.");
+            return;
+        }
+
+        _source = opened;
+        Format = Show(opened.Format);
+        ItemCount = opened.Items.Count;
+        State = ExportDialogState.Previewing;
+        Lay(null);
+    }
+
+    private void Refuse(string why)
+    {
+        if (IsReading)
+        {
+            Message = why;
+            State = ExportDialogState.Unreadable;
+        }
+    }
+
+    /// <summary>Plans where every item lands under <paramref name="into"/>, or the file's name, and shows it.</summary>
+    private void Lay(string? into)
+    {
+        using var read = _session.Read();
+
+        if (_source is not { } source || read.Vault is not { } vault)
+        {
+            return;
+        }
+
+        var plan = source.Plan(vault, into);
+
+        if (SkipHeld)
+        {
+            plan = source.Plan(
+                vault,
+                plan.Into,
+                plan.Rows.Where(row => row.Collision == ExportCollision.VaultItem).ToDictionary(row => row.Index, _ => CollisionDecision.Skip));
+        }
+
+        _into = plan.Into;
+        OnPropertyChanged(nameof(Into));
+
+        Rows.Clear();
+        NotImported.Clear();
+
+        foreach (var row in plan.Rows)
+        {
+            var note = row.Note is { } said ? Prose(said) : string.Empty;
+            Rows.Add(new ExportPreviewRow(Show(row.Item), row.Lands is { } name ? Shown(name) : "skipped", row.Lands is null, note));
+
+            if (row.Lands is null)
+            {
+                NotImported.Add(new ExportLossRow(Show(row.Item), $"skipped: {note}"));
+            }
+        }
+
+        foreach (var loss in plan.Losses)
+        {
+            NotImported.Add(new ExportLossRow(loss.Index < 0 ? string.Empty : Show(loss.Item), $"{Prose(loss.Part)}: {Prose(loss.Reason)}"));
+        }
+
+        Message = plan.Refusal is { } refusal ? $"Nothing can be imported: {Prose(refusal)}. Choose another file." : string.Empty;
+        Plan = plan;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanConfirm))]
+    private async Task ConfirmAsync()
+    {
+        if (!CanConfirm || _source is not { } source || Plan is not { } plan)
+        {
+            return;
+        }
+
+        IsImporting = true;
+
+        try
+        {
+            var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+
+            if (State == ExportDialogState.Closed)
+            {
+                // Closed by a lock or another import while the write ran: what it did is still said.
+                if (write.Outcome == WriteOutcome.Saved)
+                {
+                    _announce($"Imported {Items(write.Value!.Entries)} from {FileName}");
+                }
+
+                return;
+            }
+
+            switch (write.Outcome)
+            {
+                case WriteOutcome.Locked:
+                    return;
+                case WriteOutcome.Saved:
+                    _source = null;
+                    source.Dispose();
+                    Imported = write.Value!.Entries;
+                    Message = string.Empty;
+                    State = ExportDialogState.Imported;
+                    return;
+                case WriteOutcome.ChangedOnDisk:
+                    Message = $"{write.Problem("import again")} Nothing was imported.";
+                    return;
+                default:
+                    // Commit took back whatever it added, so the vault holds what it held before; a vault changed
+                    // since the preview is laid out again, for the person to look at before importing.
+                    var reason = Prose(write.Reason ?? string.Empty);
+                    Lay(_into);
+                    Message = reason.StartsWith("Nothing was imported", StringComparison.Ordinal) ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+                    return;
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+
+            if (State == ExportDialogState.Closed)
+            {
+                _source?.Dispose();
+                _source = null;
+            }
+        }
+    }
+
+    /// <summary>The import's refusal of this file, without the file name the card already shows.</summary>
+    private string Why(string error)
+    {
+        var named = System.IO.Path.GetFileName(_path) + " ";
+        var why = error.StartsWith(named, StringComparison.Ordinal) ? "This file " + error[named.Length..] : error;
+        why = Prose(why);
+        return why.EndsWith('.') ? why : why + ".";
+    }
+
+    private void OnLocked(object? sender, VaultLockReason reason)
+    {
+        if (_post is { } post)
+        {
+            post(Dispose);
+        }
+        else
+        {
+            Dispose();
+        }
+    }
+
+    private static string Show(string name) => EntryNameSanitizer.SanitizePath(name).Text;
+
+    private static string Shown(EntryName name) => Show(name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}");
+
+    private static string Prose(string text) => DisplayTextSanitizer.Sanitize(text).Text;
+
+    private static string Items(int count) =>
+        count == 1 ? "1 item" : string.Create(CultureInfo.InvariantCulture, $"{count} items");
+}
+
+/// <summary>Where the export dialog is.</summary>
+internal enum ExportDialogState
+{
+    /// <summary>The file is being read.</summary>
+    Reading = 0,
+
+    /// <summary>The file was refused, and the dialog says why.</summary>
+    Unreadable = 1,
+
+    /// <summary>The preview shows, and nothing is imported yet.</summary>
+    Previewing = 2,
+
+    /// <summary>The items are in the vault and saved, and the dialog says what it did.</summary>
+    Imported = 3,
+
+    /// <summary>The dialog is closed and holds nothing of the export.</summary>
+    Closed = 4,
+}
+
+/// <summary>One item of the export in the preview, by name only.</summary>
+/// <param name="Item">The item as the export names it, its folders and title joined with <c>/</c>.</param>
+/// <param name="Lands">Where it lands in the vault, or <c>skipped</c>.</param>
+/// <param name="Skipped">Whether it is skipped.</param>
+/// <param name="Note">Why it lands under another name or not at all, or empty.</param>
+internal sealed record ExportPreviewRow(string Item, string Lands, bool Skipped, string Note)
+{
+    internal bool HasNote => Note.Length > 0;
+}
+
+/// <summary>Something of the export that does not land, named with why.</summary>
+/// <param name="Item">The item it belongs to, or empty for a record that is no item.</param>
+/// <param name="What">The part and why, such as <c>field PIN: …</c>.</param>
+internal sealed record ExportLossRow(string Item, string What)
+{
+    internal bool HasItem => Item.Length > 0;
+}

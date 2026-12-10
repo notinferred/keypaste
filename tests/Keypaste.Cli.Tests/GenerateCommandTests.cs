@@ -21,7 +21,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--words", "6"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--words", "6"));
 
         var lines = harness.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
@@ -79,7 +79,7 @@ public sealed class GenerateCommandTests
         using var harness = new CliHarness();
         harness.Prompt.Interactive = false;
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--words", "6"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--words", "6"));
         Assert.False(File.Exists(harness.VaultPath));
     }
 
@@ -89,7 +89,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate"));
 
         var lines = harness.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var password = Assert.Single(lines).TrimEnd('\r');
@@ -106,7 +106,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--length", "40", "--no-symbols", "--no-lookalikes"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--length", "40", "--no-symbols", "--no-lookalikes"));
 
         var password = harness.Out.Trim();
         Assert.Equal(40, password.Length);
@@ -122,7 +122,7 @@ public sealed class GenerateCommandTests
         using var harness = new CliHarness();
 
         Assert.Equal(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             harness.Run("generate", "--length", "16", "--no-upper", "--symbols", "!$", "--exclude", "abc", "--min-digits", "3", "--min-symbols", "2"));
 
         var password = harness.Out.Trim();
@@ -139,14 +139,14 @@ public sealed class GenerateCommandTests
     public void Rules_and_a_site_shape_the_password()
     {
         using var rules = new CliHarness();
-        Assert.Equal(CliApp.ExitSuccess, rules.Run("generate", "--rules", "minlength: 12; maxlength: 14; required: digit; allowed: lower;"));
+        Assert.Equal(ExitCode.Success, rules.Run("generate", "--rules", "minlength: 12; maxlength: 14; required: digit; allowed: lower;"));
         var password = rules.Out.Trim();
         Assert.Equal(14, password.Length);
         Assert.All(password, c => Assert.True(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c), $"'{c}' is outside the rules"));
         Assert.Contains(password, char.IsAsciiDigit);
 
         using var site = new CliHarness();
-        Assert.Equal(CliApp.ExitSuccess, site.Run("generate", "--site", "https://appleid.apple.com", "--length", "30"));
+        Assert.Equal(ExitCode.Success, site.Run("generate", "--site", "https://appleid.apple.com", "--length", "30"));
         Assert.Equal(30, site.Out.Trim().Length);
     }
 
@@ -155,7 +155,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--words", "6", "--capitalize", "--number"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--words", "6", "--capitalize", "--number"));
 
         var words = harness.Out.Trim().Split(PasswordGenerator.DefaultSeparator);
         Assert.Equal(6, words.Length);
@@ -197,7 +197,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run(["generate", .. args]));
+        Assert.Equal(ExitCode.UsageError, harness.Run(["generate", .. args]));
         Assert.Empty(harness.Out);
         Assert.Equal($"keypaste generate: {refusal}" + Environment.NewLine, harness.Err);
     }
@@ -207,7 +207,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--words", "7", "--separator", "_"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--words", "7", "--separator", "_"));
 
         var value = harness.Out.Trim();
 
@@ -220,7 +220,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("generate", "6"));
+        Assert.Equal(ExitCode.UsageError, harness.Run("generate", "6"));
         Assert.Empty(harness.Out);
     }
 
@@ -229,7 +229,7 @@ public sealed class GenerateCommandTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("generate", "--help"));
+        Assert.Equal(ExitCode.Success, harness.Run("generate", "--help"));
         Assert.StartsWith("print a password, or a passphrase with --words; it is not stored", harness.Out, StringComparison.Ordinal);
         Assert.Contains("32", harness.Out, StringComparison.Ordinal);
 

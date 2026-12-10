@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -203,12 +202,7 @@ public sealed class LocalUseTests
         /// <summary>The first line of every connection made so far, once each has been read.</summary>
         internal IReadOnlyList<string> Settled()
         {
-            var deadline = Stopwatch.StartNew();
-            while (_seen.Count < Volatile.Read(ref _accepted))
-            {
-                Assert.True(deadline.Elapsed < RunningProcess.Wait, "a connection to the proxy was never read");
-                Thread.Sleep(50);
-            }
+            Eventually.Holds(() => _seen.Count >= Volatile.Read(ref _accepted), RunningProcess.Wait, "a connection to the proxy was never read");
 
             return [.. _seen];
         }

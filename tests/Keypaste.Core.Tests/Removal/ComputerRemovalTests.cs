@@ -186,6 +186,75 @@ public sealed class ComputerRemovalTests : IDisposable
     }
 
     [Fact]
+    public void A_bare_AppImages_menu_entry_is_listed_and_removed_with_its_icons()
+    {
+        var mount = Path.Combine(_root, "mount", "usr", "share", "icons", "hicolor");
+        Directory.CreateDirectory(Path.Combine(mount, "scalable", "apps"));
+        Directory.CreateDirectory(Path.Combine(mount, "256x256", "apps"));
+        File.WriteAllText(Path.Combine(mount, "scalable", "apps", "com.keypaste.app.svg"), "<svg/>");
+        File.WriteAllText(Path.Combine(mount, "256x256", "apps", "com.keypaste.app.png"), "png");
+        Assert.True(new XdgMenuEntry(Path.Combine(_root, "data"), "/home/sam/keypaste.AppImage", Path.Combine(_root, "mount")).KeepCurrent());
+        var menu = new XdgMenuEntry(Path.Combine(_root, "data"));
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { MenuEntry = menu };
+
+        var plan = removal.Plan();
+
+        Assert.Equal([(RemovalKind.MenuEntry, "the applications menu")], plan.Steps.Select(step => (step.Kind, step.Name)));
+        Assert.All(removal.Remove(plan), result => Assert.True(result.Removed, result.Reason));
+        Assert.False(File.Exists(menu.EntryPath));
+        Assert.DoesNotContain(menu.IconPaths, File.Exists);
+        Assert.True(removal.Plan().IsEmpty);
+    }
+
+    [Fact]
+    public void A_menu_entry_the_person_wrote_is_listed_as_left_alone_and_never_removed()
+    {
+        var menu = new XdgMenuEntry(Path.Combine(_root, "data"));
+        Directory.CreateDirectory(Path.GetDirectoryName(menu.EntryPath)!);
+        File.WriteAllText(menu.EntryPath, "[Desktop Entry]\nName=mine\n");
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { MenuEntry = menu };
+
+        var plan = removal.Plan();
+
+        Assert.True(plan.IsEmpty);
+        Assert.Equal([new RemovalNote("the applications menu", $"{menu.EntryPath} is not an entry keypaste wrote")], plan.LeftAlone);
+        Assert.Equal("[Desktop Entry]\nName=mine\n", File.ReadAllText(menu.EntryPath));
+    }
+
+    [Fact]
+    public void Touch_ID_keys_are_listed_and_deleted_and_none_lists_nothing()
+    {
+        var keys = new RecordingTouchIdKeys { Held = true };
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { TouchIdKeys = keys };
+
+        var plan = removal.Plan();
+
+        Assert.Equal([(RemovalKind.TouchIdKeys, "Touch ID keys")], plan.Steps.Select(step => (step.Kind, step.Name)));
+        Assert.Equal(0, keys.Deletes);
+        Assert.All(removal.Remove(plan), result => Assert.True(result.Removed, result.Reason));
+        Assert.Equal(1, keys.Deletes);
+
+        var after = removal.Plan();
+        Assert.True(after.IsEmpty);
+        Assert.Empty(after.Unchecked);
+    }
+
+    [Fact]
+    public void A_keychain_keypaste_could_not_read_is_left_without_leaving_the_removal_unfinished_and_one_that_refuses_a_delete_says_why()
+    {
+        var unread = new ComputerRemoval(Machine, new NothingRuns()) { TouchIdKeys = new RecordingTouchIdKeys { Unreadable = "the keychain refused, status -25291" } }.Plan();
+
+        Assert.True(unread.IsEmpty);
+        Assert.Empty(unread.Unchecked);
+        Assert.Equal([new RemovalNote("Touch ID keys", "not checked (the keychain refused, status -25291); a key left there opens nothing")], unread.LeftAlone);
+
+        var keys = new RecordingTouchIdKeys { Held = true, DeleteFails = "the keychain refused, status -25308" };
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { TouchIdKeys = keys };
+
+        Assert.Equal("the keychain refused, status -25308", Assert.Single(removal.Remove(removal.Plan())).Reason);
+    }
+
+    [Fact]
     public void A_terminal_link_with_a_backup_says_it_puts_the_backup_back()
     {
         var link = new RecordingLink(CliLinkState.ThisCopy) { BackupExists = true, Answer = new CliLinkResult(CliLinkOutcome.Removed) { Restored = true } };
@@ -224,6 +293,67 @@ public sealed class ComputerRemovalTests : IDisposable
         Assert.All(removal.Remove(plan), result => Assert.True(result.Removed, result.Reason));
         Assert.False(registry.Keys.ContainsKey(places.RegistryKey(HostBrowser.Edge)));
         Assert.True(registry.Keys.ContainsKey(places.RegistryKey(HostBrowser.Chromium)));
+    }
+
+    [Fact]
+    public void Keypastes_Windows_Hello_key_is_listed_last_and_deleted()
+    {
+        var key = new RecordingHelloKey(WindowsHelloKeyPresence.Present);
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { Login = new RecordingLogin(LoginEntry.Keypaste), WindowsHelloKey = key };
+
+        var plan = removal.Plan();
+
+        Assert.Equal(
+            [(RemovalKind.OpenAtLogin, "Open at login"), (RemovalKind.WindowsHelloKey, "Windows Hello key")],
+            plan.Steps.Select(step => (step.Kind, step.Name)));
+        Assert.Equal(0, key.Deletes);
+
+        Assert.All(removal.Remove(plan), result => Assert.True(result.Removed, result.Reason));
+        Assert.Equal(1, key.Deletes);
+        Assert.True(removal.Plan().IsEmpty);
+    }
+
+    [Fact]
+    public void With_no_Windows_Hello_key_nothing_is_listed_or_deleted()
+    {
+        var key = new RecordingHelloKey(WindowsHelloKeyPresence.Absent);
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { WindowsHelloKey = key };
+
+        var plan = removal.Plan();
+
+        Assert.True(plan.IsEmpty);
+        Assert.Empty(plan.Unchecked);
+        Assert.Empty(removal.Remove(plan));
+        Assert.Equal(0, key.Deletes);
+    }
+
+    [Fact]
+    public void A_Windows_Hello_key_Windows_did_not_answer_for_is_left_without_leaving_the_removal_unfinished_and_never_deleted()
+    {
+        var key = new RecordingHelloKey(WindowsHelloKeyPresence.Unknown) { Reason = "Windows Hello did not answer: busy" };
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { WindowsHelloKey = key };
+
+        var plan = removal.Plan();
+
+        Assert.True(plan.IsEmpty);
+        Assert.Empty(plan.Unchecked);
+        Assert.Equal([new RemovalNote("Windows Hello key", "not checked (Windows Hello did not answer: busy); a key left there opens nothing")], plan.LeftAlone);
+        Assert.Equal(0, key.Deletes);
+    }
+
+    [Fact]
+    public void A_Windows_Hello_key_that_could_not_be_deleted_says_why_and_the_rest_are_still_removed()
+    {
+        var key = new RecordingHelloKey(WindowsHelloKeyPresence.Present) { DeleteFails = "Windows Hello still holds it" };
+        var login = new RecordingLogin(LoginEntry.Keypaste);
+        var removal = new ComputerRemoval(Machine, new NothingRuns()) { Login = login, WindowsHelloKey = key };
+
+        var results = removal.Remove(removal.Plan());
+
+        Assert.Equal(
+            [(RemovalKind.OpenAtLogin, (string?)null), (RemovalKind.WindowsHelloKey, "Windows Hello still holds it")],
+            results.Select(result => (result.Step.Kind, result.Reason)));
+        Assert.Equal((1, 1), (login.Disables, key.Deletes));
     }
 
     private ComputerRemoval Removal(ICliLink? link, ILoginItem? login, XdgLinkHandler? links = null) =>
@@ -317,6 +447,57 @@ public sealed class ComputerRemovalTests : IDisposable
             Disables++;
             Entry = Fails ? Entry : LoginEntry.None;
             return !Fails;
+        }
+    }
+
+    /// <summary>A Windows Hello key that answers as the test decided and counts its deletes, so no test reaches Windows Hello.</summary>
+    private sealed class RecordingHelloKey(WindowsHelloKeyPresence presence) : IWindowsHelloKey
+    {
+        private WindowsHelloKeyPresence _presence = presence;
+
+        internal string? Reason { get; init; }
+
+        internal string? DeleteFails { get; init; }
+
+        internal int Deletes { get; private set; }
+
+        public WindowsHelloKeyReading Read() => new(_presence, _presence == WindowsHelloKeyPresence.Unknown ? Reason : null);
+
+        public string? Delete()
+        {
+            Deletes++;
+
+            if (DeleteFails is null)
+            {
+                _presence = WindowsHelloKeyPresence.Absent;
+            }
+
+            return DeleteFails;
+        }
+    }
+
+    /// <summary>Touch ID keys that answer as the test decided and count their deletes, so no test reaches the keychain.</summary>
+    private sealed class RecordingTouchIdKeys : ITouchIdKeys
+    {
+        internal bool Held { get; set; }
+
+        internal string? Unreadable { get; init; }
+
+        internal string? DeleteFails { get; init; }
+
+        internal int Deletes { get; private set; }
+
+        public bool Any(out string? reason)
+        {
+            reason = Unreadable;
+            return Unreadable is null && Held;
+        }
+
+        public string? DeleteAll()
+        {
+            Deletes++;
+            Held = DeleteFails is not null;
+            return DeleteFails;
         }
     }
 

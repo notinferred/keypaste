@@ -1,6 +1,7 @@
 using System.Text;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -261,6 +262,36 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void A_check_round_trips_the_extension_s_version_and_its_answer_an_ask_to_check_for_an_update_and_older_frames_name_neither()
+    {
+        var check = new BrowserCheckRequest("laptop", _key) { ExtensionVersion = "1.0.3", Vault = "/v.kdbx", Session = "s" };
+        var reply = new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = "laptop", CheckForUpdate = true };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(check), out BrowserCheckRequest? decodedCheck));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserReply? decodedReply));
+        Assert.Equal(check, decodedCheck);
+        Assert.Equal(reply, decodedReply);
+
+        // An answer that asks nothing is the frame it always was.
+        Assert.DoesNotContain("check_for_update", Encoding.UTF8.GetString(ApproverProtocol.Encode(reply with { CheckForUpdate = false })), StringComparison.Ordinal);
+
+        var olderCheck = """{"kind":"browser-check","vault":"/v.kdbx","session":"s","pairing":"laptop","identification_key":"k"}""";
+        Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(olderCheck), out BrowserCheckRequest? unversioned));
+        Assert.Null(unversioned.ExtensionVersion);
+
+        // A relay that knows versions says the extension sent none with an empty one, apart from a relay that forwards none.
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(check with { ExtensionVersion = string.Empty }), out BrowserCheckRequest? tooOld));
+        Assert.Equal(string.Empty, tooOld.ExtensionVersion);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(olderCheck.Replace("}", ""","extension_version":"1.0.3-beta"}""", StringComparison.Ordinal)), out BrowserCheckRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(olderCheck.Replace("}", ""","extension_version":103}""", StringComparison.Ordinal)), out BrowserCheckRequest? _));
+
+        var olderReply = """{"kind":"browser","outcome":0,"reason":"","pairing":"laptop"}""";
+        Assert.True(ApproverProtocol.TryDecode(ApproverFrame.Versioned(olderReply), out BrowserReply? plain));
+        Assert.False(plain.CheckForUpdate);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(olderReply.Replace("}", ""","check_for_update":"true"}""", StringComparison.Ordinal)), out BrowserReply? _));
+    }
+
+    [Fact]
     public void A_description_leaves_keys_usernames_and_passwords_out()
     {
         var described = string.Join(
@@ -302,7 +333,7 @@ public sealed class ApproverBrowserProtocolTests
         var refusedWithPassword = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(generated)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var refusedWithCode = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(filled)).Replace("\"outcome\":0", "\"outcome\":2", StringComparison.Ordinal));
         var unknownWrite = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(ApproverProtocol.Encode(save)).Replace("\"write\":2", "\"write\":9", StringComparison.Ordinal));
-        var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverProtocol.LongestPageRule + 1) });
+        var longRules = ApproverProtocol.Encode(generate with { PasswordRules = new string('a', ApproverWire.LongestPageRule + 1) });
         var shortLength = ApproverProtocol.Encode(generate with { MaxLength = 0 });
 
         Assert.False(ApproverProtocol.TryDecode(refusedWithPassword, out BrowserGenerateReply? _));

@@ -1,4 +1,4 @@
-using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Editing;
 
@@ -490,7 +490,7 @@ public static partial class TerminalEdits
             };
         }
 
-        var on = ApprovalPrompt.Shown(written.Entry);
+        var on = EntryName.Shown(written.Entry);
         var described = set.Value.Describe("value");
         List<string> changes =
         [
@@ -537,11 +537,11 @@ public static partial class TerminalEdits
 
         if (holding.Count > 1)
         {
-            var entries = string.Join(", ", holding.Select(source => ApprovalPrompt.Shown(source.Entry)).Order(StringComparer.Ordinal));
+            var entries = string.Join(", ", holding.Select(source => EntryName.Shown(source.Entry)).Order(StringComparer.Ordinal));
             return Refused(EditRefusalKind.Conflict, $"{remove.Key} is on more than one item ({entries}); name the one to remove from with --entry");
         }
 
-        var on = ApprovalPrompt.Shown(holding[0].Entry);
+        var on = EntryName.Shown(holding[0].Entry);
 
         return Ready(new EditPreview(
             EditAction.EnvRemove,
@@ -585,21 +585,21 @@ public static partial class TerminalEdits
         [
             Invariant($"Imports {Count(plan.Created.Count + plan.Updated.Count, "variable")} into {Shown(where)}: {plan.Created.Count} new, {plan.Updated.Count} updated, {plan.Unchanged} unchanged."),
             .. plan.ToWrite.SelectMany(writes => Planting(
-                [.. writes.Select(key => new Written($"On {ApprovalPrompt.Shown(writes.Key)}, {Name(key.Key)}", plan.Value(key.Key), key.Field) { Item = "that item" })],
-                () => Held(vault, writes.Key, plan.Keys.Where(key => key.Entry == writes.Key).Select(key => key.Field)))),
+                [.. writes.Select(key => new Written($"On {EntryName.Shown(writes.Key)}, {Name(key.Key)}", plan.Value(key.Key), key.Field) { Item = "that item" })],
+                () => Held(vault, writes.Key, plan.FieldsOn(writes.Key)))),
         ];
 
-        foreach (var written in plan.Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => (key.Entry, key.Change)))
+        foreach (var written in plan.ToWriteByChange)
         {
             var keys = Joined(written.Select(key => Name(key.Key)).ToList());
             changes.Add(written.Key.Change == EnvWriteChange.New
-                ? $"New on {ApprovalPrompt.Shown(written.Key.Entry)}: {keys}."
-                : $"Updated on {ApprovalPrompt.Shown(written.Key.Entry)}: {keys}; the previous values stay in the item's history.");
+                ? $"New on {EntryName.Shown(written.Key.Entry)}: {keys}."
+                : $"Updated on {EntryName.Shown(written.Key.Entry)}: {keys}; the previous values stay in the item's history.");
         }
 
         if (plan.CreatesHome)
         {
-            changes.Add($"Creates {ApprovalPrompt.Shown(plan.Home)} and tags it into {Shown(where)}.");
+            changes.Add($"Creates {EntryName.Shown(plan.Home)} and tags it into {Shown(where)}.");
         }
 
         return Ready(new EditPreview(EditAction.EnvPull, Shown(where), changes) { Plan = plan });

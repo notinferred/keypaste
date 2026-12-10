@@ -3,7 +3,7 @@ using System.Globalization;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Recent;
 using Keypaste.Infrastructure;
@@ -74,21 +74,21 @@ internal static class ImportCommand
             context.Stderr.WriteLine(line.GetValue(InPlace)
                 ? "keypaste import: --into copies into a vault, and --in-place keeps editing the file itself; choose one"
                 : $"keypaste import: --into needs a vault to copy into: pass --vault or set {VaultLocator.EnvironmentVariable}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         // A dry run's plan is a table for a person; --json reports what an import wrote.
         if (line.GetValue(CliOptions.Json) && line.GetValue(DryRun))
         {
             context.Stderr.WriteLine("keypaste import: --json reports what an import wrote, and --dry-run writes nothing; choose one");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var source = Path.GetFullPath(line.GetValue(_file)!);
         if (!File.Exists(source))
         {
             context.Stderr.WriteLine($"keypaste import: no file at '{source}'");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (!KdbxImport.TryProbe(source, out var probe, out var probeError))
@@ -99,18 +99,18 @@ internal static class ImportCommand
             }
 
             context.Stderr.WriteLine($"keypaste import: {probeError}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         if (line.GetValue(SkipExisting))
         {
             context.Stderr.WriteLine("keypaste import: --skip-existing is for another password manager's export; a KeePass file's items are all copied");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!TrySourceKeyfile(line, probe, context, out var keyfile))
         {
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (!inPlace)
@@ -118,13 +118,13 @@ internal static class ImportCommand
             if (!File.Exists(target))
             {
                 context.Stderr.WriteLine($"keypaste import: no vault at '{target}'");
-                return CliApp.ExitNotFound;
+                return ExitCode.NotFound;
             }
 
             if (PathIdentity.SameFile(source, target))
             {
                 context.Stderr.WriteLine("keypaste import: that is the vault you are importing into");
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
         }
 
@@ -180,7 +180,7 @@ internal static class ImportCommand
 
         var blocked = Report(plan, problems, context);
         output.WriteLine("  nothing was written (--dry-run)");
-        return blocked ? CliApp.ExitUsageError : CliApp.ExitSuccess;
+        return blocked ? ExitCode.UsageError : ExitCode.Success;
     }
 
     private static int Apply(ImportSource source, Vault vault, string? into, string path, bool json, CliContext context)
@@ -190,7 +190,7 @@ internal static class ImportCommand
         if (Report(plan, source.Check(vault, plan), context))
         {
             context.Stderr.WriteLine("keypaste import: nothing was written");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var result = source.ApplyTo(vault, plan);
@@ -221,10 +221,10 @@ internal static class ImportCommand
             var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
             context.Stderr.WriteLine(
                 $"  {done} {string.Join(Dot(context), Count(opened.EntryCount, "item", "items"), Count(opened.ProjectCount, "project", "projects"), "editing in place")}");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
 
-        if (exit != CliApp.ExitSuccess)
+        if (exit != ExitCode.Success)
         {
             return exit;
         }
@@ -232,7 +232,7 @@ internal static class ImportCommand
         if (dryRun)
         {
             context.Stderr.WriteLine("  nothing was written (--dry-run)");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var recent = KeypasteHome.RecentPath(context.Environment.Get(KeypasteHome.EnvironmentVariable));
@@ -241,7 +241,7 @@ internal static class ImportCommand
         var pass = keyfile is null ? $"--vault {probe.Path}" : $"--vault {probe.Path} --keyfile {keyfile}";
         context.Stderr.WriteLine(
             $"  the desktop app lists it under recent vaults; from the CLI pass {pass} or set {VaultLocator.EnvironmentVariable}");
-        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        return EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "import");
             writer.WriteString("source", probe.Path);
@@ -253,7 +253,7 @@ internal static class ImportCommand
 
     /// <summary>The <c>--json</c> object of an import that copied items into a vault.</summary>
     internal static int Imported(CliContext context, bool json, string source, string into, int items, int projects) =>
-        EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "import");
             writer.WriteString("source", source);
@@ -271,7 +271,7 @@ internal static class ImportCommand
         if (password is null)
         {
             context.Stderr.WriteLine($"keypaste import: no password given for {probe.FileName}");
-            return CliApp.ExitAuthFailed;
+            return ExitCode.AuthFailed;
         }
 
         ImportSource? opened = null;
@@ -286,17 +286,17 @@ internal static class ImportCommand
             context.Stderr.WriteLine(keyfile is null
                 ? $"keypaste import: wrong password for {probe.FileName}"
                 : $"keypaste import: wrong password or key file for {probe.FileName}");
-            return CliApp.ExitAuthFailed;
+            return ExitCode.AuthFailed;
         }
         catch (UnreadableKeyfileException ex) when (opened is null)
         {
             context.Stderr.WriteLine($"keypaste import: {ex.Message}");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
         catch (VaultException ex) when (opened is null)
         {
             context.Stderr.WriteLine($"keypaste import: {ex.Message}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
         finally
         {

@@ -96,7 +96,7 @@ internal sealed partial class KeePassInterop
 
         if (kept is null)
         {
-            kept = new PwEntry(true, true);
+            kept = NewEntry();
             SetField(kept, PwDefs.TitleField, title);
             SetField(kept, PwDefs.UserNameField, string.Empty);
             SetField(kept, PwDefs.PasswordField, string.Empty);

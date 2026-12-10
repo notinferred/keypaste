@@ -6,7 +6,7 @@
   <PropertyGroup>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Core'">NoNetwork;OneUpperCase</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">OneUpperCase</KeypasteBans>
-    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.App'">NoKeePassLib;NoNetwork;NoFileWrites</KeypasteBans>
+    <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Desktop'">NoKeePassLib;NoNetwork;NoFileWrites</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Cli'">NoKeePassLib;NoNetwork;NoCrashReports;NoFileWrites</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Mcp'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites</KeypasteBans>
     <KeypasteBans Condition="'$(MSBuildProjectName)' == 'Keypaste.Browser'">NoKeePassLib;NoNetwork;NoCrashReports;NoVault;NoFileWrites</KeypasteBans>
@@ -23,7 +23,7 @@
     <!-- The SDK's culture rules stay silent under invariant globalization. These two are libraries, so this reaches the analyzers and no program's runtime configuration. -->
     <InvariantGlobalization Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure'">false</InvariantGlobalization>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.App'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Keypaste.Core' Or '$(MSBuildProjectName)' == 'Keypaste.Infrastructure' Or '$(MSBuildProjectName)' == 'Keypaste.Desktop'">
     <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
     <Using Include="System.FormattableString" Static="true" />
   </ItemGroup>

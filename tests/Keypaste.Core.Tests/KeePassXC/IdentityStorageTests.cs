@@ -35,6 +35,9 @@ public sealed class IdentityStorageTests
     private static readonly EntryName _api = new("env/demo", "API");
     private static readonly EntryName _other = new("env/demo", "OTHER");
 
+    // What keypaste stamps the vaults' items from here; it never moves, so sharing it between tests changes nothing.
+    private static readonly ManualClock _clock = new();
+
     [Fact]
     public void KeePassXCs_saves_keep_the_database_root_and_item_custom_data_keypaste_reads_back()
     {
@@ -52,7 +55,7 @@ public sealed class IdentityStorageTests
         Assert.Equal(record, HiddenData.ReadRoot(file.Path_, _projectOne));
         Assert.Equal("v-api", HiddenData.ReadEntry(file.Path_, _api, _ids));
 
-        using (var vault = file.Open())
+        using (var vault = file.Open(_clock))
         {
             Assert.Equal("kpxc-api", vault.Find(_api)!.Username);
         }
@@ -203,7 +206,7 @@ public sealed class IdentityStorageTests
 
         Merge(target, source);
 
-        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password);
+        using var merged = ClaimedVault.Open(target, KeePassXcCli.Password, _clock);
         var records = merged.ReadRecords(_recordsGroup, "project").ToDictionary(record => record.Title, record => record.Value);
         Assert.Equal(new Dictionary<string, string?> { ["one"] = "mine-one", ["shared"] = "theirs", ["two"] = "theirs-two" }, records);
     }
@@ -228,7 +231,7 @@ public sealed class IdentityStorageTests
         Assert.True(keePassXcs is null or "v2", $"KeePassXC's revision holds '{keePassXcs}', neither the item's v2 nor nothing");
 
         Assert.Equal("v2", HiddenData.ReadEntry(file.Path_, _api, _ids));
-        using var reopened = file.Open();
+        using var reopened = file.Open(_clock);
         Assert.Equal(3, reopened.ReadHistory(_api)!.Count);
     }
 
@@ -238,7 +241,7 @@ public sealed class IdentityStorageTests
     {
         using var file = Seeded();
         string uuid;
-        using (var vault = file.Open())
+        using (var vault = file.Open(_clock))
         {
             uuid = vault.EntryUuid(_api)!;
         }
@@ -256,7 +259,7 @@ public sealed class IdentityStorageTests
         var (exit, _, error) = KeePassXcCli.Try($"{KeePassXcCli.Password}\n{KeePassXcCli.Password}", ["import", "-q", "-p", xml, renamed]);
         Assert.True(exit == 0, $"keepassxc-cli import exited {exit}: {error}");
 
-        using (var reopened = ClaimedVault.Open(renamed, KeePassXcCli.Password))
+        using (var reopened = ClaimedVault.Open(renamed, KeePassXcCli.Password, _clock))
         {
             Assert.Equal(uuid, reopened.EntryUuid(_api));
             Assert.Null(reopened.ReadField(_api, "STRIPE_KEY"));
@@ -275,7 +278,7 @@ public sealed class IdentityStorageTests
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();
-        using var vault = file.Create();
+        using var vault = file.Create(_clock);
         vault.AddEntry(new VaultEntry { GroupPath = _other.GroupPath, Title = _other.Title, Password = "other-value" });
         vault.CreateEntry(
             new VaultEntry { GroupPath = _api.GroupPath, Title = _api.Title, Password = "api-value" },
@@ -297,7 +300,7 @@ public sealed class IdentityStorageTests
         mine(file.Path_);
         them(theirs);
 
-        var later = DateTime.UtcNow.AddHours(1);
+        var later = _clock.GetUtcNow().UtcDateTime.AddHours(1);
         ForeignEdit.InFile(theirs, KeePassXcCli.Password, database =>
         {
             foreach (var entry in database.RootGroup.GetEntries(true))
@@ -312,7 +315,7 @@ public sealed class IdentityStorageTests
 
     private static void Change(string path, Action<Vault> change)
     {
-        using var vault = ClaimedVault.Open(path, KeePassXcCli.Password);
+        using var vault = ClaimedVault.Open(path, KeePassXcCli.Password, _clock);
         change(vault);
         vault.Save();
     }
@@ -400,7 +403,7 @@ public sealed class IdentityStorageTests
     /// <summary>A project record as part a imagined it: the project's ID, name, a stage and one variable naming its item and field.</summary>
     private static string Record(KeePassXcVault file, string id, string field)
     {
-        using var vault = file.Open();
+        using var vault = file.Open(_clock);
         return $$"""{"id":"{{id}}","name":"demo","stages":["s-dev"],"variables":[{"id":"v-1","item":"{{vault.EntryUuid(_api)}}","field":"{{field}}"}]}""";
     }
 

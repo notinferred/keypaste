@@ -6,8 +6,9 @@
 #   payload   The locked restore, the self-contained app with the libargon2 it carries and the NativeAOT bridge, and
 #             the checks before anything signs it: its native assets, its start with no ICU on linux-x64, its selftest,
 #             the bridge's doctor and the version it reports.
-#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, or the app
-#             bundle, its terminal link and the DMG, that the target declares. The workflow builds and signs the MSI.
+#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, .deb, .rpm and
+#             unsigned repository metadata, or the app bundle, its terminal link and the DMG, that the target declares.
+#             The workflow builds and signs the MSI.
 #
 # With no phase it runs both, unsigned, as on a development machine; a runner must name the phase. <rid> must be this
 # machine's.
@@ -88,7 +89,7 @@ publish_payload() {
   # Only these packages name where crash reports go; a source build sends none.
   args=(-c Release -r "$rid" -f "$framework" --self-contained --no-restore -o "$payload" -p:KeypasteCrashEndpoint=https://api.keypaste.com)
   if [ -n "$suffix" ]; then args+=("-p:VersionSuffix=$suffix"); fi
-  dotnet publish src/Keypaste.App/Keypaste.App.csproj "${args[@]}"
+  dotnet publish src/Keypaste.Desktop/Keypaste.Desktop.csproj "${args[@]}"
 
   # A client connected from the app starts this copy, so the package carries it. No empty array: macOS bash 3.2 refuses
   # one under set -u.
@@ -177,6 +178,17 @@ package_payload() {
     bash scripts/verify-linux-appimage.sh "$image" "$VERSION" "$REPORTED" "$stage"
     bash scripts/verify-no-icu.sh "$image"
     write_sha256 "$out" "$(basename "$image")"
+  fi
+
+  if declares deb; then
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+      bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c rpm cpio
+    fi
+    linux_packages=()
+    while IFS= read -r package; do linux_packages+=("$package"); done < <(bash scripts/build-linux-packages.sh "$stage" "$VERSION" "$out")
+    [ "${#linux_packages[@]}" -eq 3 ] || die "build-linux-packages.sh named ${#linux_packages[@]} files, not the .deb, the .rpm and the repository"
+    bash scripts/verify-linux-packages.sh "${linux_packages[@]}" "$VERSION" "$REPORTED" "$stage"
+    for package in "${linux_packages[@]}"; do write_sha256 "$out" "$(basename "$package")"; done
   fi
 
   if declares dmg; then

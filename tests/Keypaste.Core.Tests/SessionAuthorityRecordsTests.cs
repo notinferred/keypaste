@@ -3,8 +3,10 @@ using System.Text.Json;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -670,18 +672,9 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
 
     private static async Task<JsonElement> Until(Func<JsonElement?> read)
     {
-        for (var attempt = 0; attempt < 200; attempt++)
-        {
-            if (read() is { } found)
-            {
-                return found;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), Token);
-        }
-
-        Assert.Fail("the owner recorded nothing");
-        return default;
+        JsonElement? found = null;
+        await Eventually.HoldsAsync(() => (found = read()) is not null, _wait, "the owner recorded nothing");
+        return found!.Value;
     }
 
     private static async Task<ApproverClient> ConnectAsync(ServedOwner owner)

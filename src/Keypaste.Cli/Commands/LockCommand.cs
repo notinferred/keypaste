@@ -33,13 +33,13 @@ internal static class LockCommand
         if (!VaultLocator.TryResolve(line, context.Environment, out var vault, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste lock: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!SessionPipe.TryResolve(line, vault, context, out var pipe, out var pipeError))
         {
             context.Stderr.WriteLine($"keypaste lock: {pipeError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         return LockAsync(vault, pipe, context).GetAwaiter().GetResult();
@@ -55,11 +55,11 @@ internal static class LockCommand
             if (attachment.Refusal is { } refusal)
             {
                 context.Stderr.WriteLine($"keypaste lock: {Shown(refusal)}");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
 
             context.Stderr.WriteLine($"  nothing to lock: the keypaste app does not have {vault} unlocked");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var reply = await client.LockAsync(new LockRequest { Vault = vault, Session = session }, bound.Token);
@@ -69,13 +69,13 @@ internal static class LockCommand
             context.Stderr.WriteLine(reply is null
                 ? "keypaste lock: the keypaste app did not answer; it may be older than this keypaste"
                 : $"keypaste lock: {Shown(reply.Reason)}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         var style = context.ConsoleStyle;
         var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
         context.Stderr.WriteLine($"  {done} locked {vault} {style.Glyph(context.Stderr, Mark.Dot)} agents paused");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>Another process's words, made safe for this terminal.</summary>

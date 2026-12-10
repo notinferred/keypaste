@@ -1,9 +1,9 @@
 using System.Text;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 using Xunit;
@@ -52,12 +52,12 @@ public sealed class McpServerLocatorTests : IDisposable
     {
         var beside = Directory.CreateDirectory(Path.Combine(_directory, "beside")).FullName;
         var onPath = Directory.CreateDirectory(Path.Combine(_directory, "path")).FullName;
-        File.WriteAllText(Path.Combine(onPath, McpServerLocator.ExecutableName), "");
+        File.WriteAllText(Path.Combine(onPath, CliProgram.ExecutableName), "");
 
-        Assert.Equal(Path.Combine(onPath, McpServerLocator.ExecutableName), McpServerLocator.Find(beside, onPath)!.Path);
+        Assert.Equal(Path.Combine(onPath, CliProgram.ExecutableName), McpServerLocator.Find(beside, onPath)!.Path);
 
-        File.WriteAllText(Path.Combine(beside, McpServerLocator.ExecutableName), "");
-        Assert.Equal(Path.Combine(beside, McpServerLocator.ExecutableName), McpServerLocator.Find(beside, onPath)!.Path);
+        File.WriteAllText(Path.Combine(beside, CliProgram.ExecutableName), "");
+        Assert.Equal(Path.Combine(beside, CliProgram.ExecutableName), McpServerLocator.Find(beside, onPath)!.Path);
         Assert.Equal(["mcp"], McpServerLocator.Find(beside, onPath)!.Arguments);
         Assert.Null(McpServerLocator.Find(Path.Combine(_directory, "nowhere"), null));
     }
@@ -71,10 +71,10 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.Null(target);
         Assert.Equal($"keypaste was not found in {beside} and on PATH, so there is nothing an AI tool could start", error);
 
-        File.WriteAllText(Path.Combine(beside, McpServerLocator.ExecutableName), "");
+        File.WriteAllText(Path.Combine(beside, CliProgram.ExecutableName), "");
 
         Assert.True(McpServerLocator.TryForDesktop(beside, appImage: null, pathVariable: null, McpClientPlatform.Linux, out target, out error), error);
-        Assert.Equal(Path.Combine(beside, McpServerLocator.ExecutableName), target.Server.Path);
+        Assert.Equal(Path.Combine(beside, CliProgram.ExecutableName), target.Server.Path);
         Assert.Null(target.Link);
         Assert.Null(target.Note);
     }
@@ -82,7 +82,7 @@ public sealed class McpServerLocatorTests : IDisposable
     [Fact]
     public void Setup_registers_the_keypaste_running_it_and_nothing_else()
     {
-        var self = Path.Combine(_directory, McpServerLocator.ExecutableName);
+        var self = Path.Combine(_directory, CliProgram.ExecutableName);
 
         Assert.True(McpServerLocator.TryForSetup(self, appImage: null, McpClientPlatform.Linux, out var target, out var error), error);
         Assert.Equal(self, target.Server.Path);
@@ -236,6 +236,32 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.Equal(PathIdentity.Canonical(bundled), target.Server.Path);
     }
 
+    [Fact]
+    public void A_homebrew_keypaste_is_registered_through_opt_which_outlives_an_upgrade()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Homebrew installs on macOS and Linux");
+
+        var keg = Directory.CreateDirectory(Path.Combine(_directory, "Cellar", "keypaste", "1.0.2")).FullName;
+        var cellar = Path.Combine(Directory.CreateDirectory(Path.Combine(keg, "libexec")).FullName, "keypaste");
+        File.WriteAllText(cellar, "");
+        Directory.CreateSymbolicLink(Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, "opt")).FullName, "keypaste"), keg);
+
+        Assert.True(McpServerLocator.TryForSetup(cellar, appImage: null, out var target, out var error), error);
+        Assert.Equal(Path.Combine(PathIdentity.Canonical(_directory), "opt", "keypaste", "libexec", "keypaste"), target.Server.Path);
+    }
+
+    [Fact]
+    public void A_homebrew_keypaste_without_opt_is_registered_where_it_is()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Homebrew installs on macOS and Linux");
+
+        var cellar = Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, "Cellar", "keypaste", "1.0.2", "libexec")).FullName, "keypaste");
+        File.WriteAllText(cellar, "");
+
+        Assert.True(McpServerLocator.TryForSetup(cellar, appImage: null, out var target, out var error), error);
+        Assert.Equal(PathIdentity.Canonical(cellar), target.Server.Path);
+    }
+
     [Theory]
     [InlineData("/private/var/folders/x/T/AppTranslocation/0A1B/d/keypaste.app/Contents/MacOS/keypaste")]
     [InlineData("/Volumes/keypaste/keypaste.app/Contents/MacOS/keypaste")]
@@ -255,7 +281,7 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "these are macOS paths");
 
         var macOS = Directory.CreateDirectory(Path.Combine(_directory, "AppTranslocation", "0A1B", "d", "keypaste.app", "Contents", "MacOS")).FullName;
-        File.WriteAllText(Path.Combine(macOS, McpServerLocator.ExecutableName), "");
+        File.WriteAllText(Path.Combine(macOS, CliProgram.ExecutableName), "");
 
         Assert.False(McpServerLocator.TryForDesktop(macOS, appImage: null, pathVariable: null, McpClientPlatform.MacOS, out _, out var error));
         Assert.Equal("move keypaste to Applications, then connect", error);
@@ -376,7 +402,7 @@ public sealed class McpServerLocatorTests : IDisposable
     [Fact]
     public void A_registration_of_all_vaults_starts_the_bridge_with_all_vaults_and_no_vault()
     {
-        var server = new McpServerCommand(Path.Combine(_directory, McpServerLocator.ExecutableName), [McpServerLocator.BridgeArgument]);
+        var server = new McpServerCommand(Path.Combine(_directory, CliProgram.ExecutableName), [McpServerLocator.BridgeArgument]);
 
         Assert.True(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault, "cursor", [], out var registration, out var error), error);
 
@@ -391,7 +417,7 @@ public sealed class McpServerLocatorTests : IDisposable
     [Fact]
     public void All_vaults_beside_a_vault_or_a_pipe_is_refused_before_anything_is_written()
     {
-        var server = new McpServerCommand(Path.Combine(_directory, McpServerLocator.ExecutableName), [McpServerLocator.BridgeArgument]);
+        var server = new McpServerCommand(Path.Combine(_directory, CliProgram.ExecutableName), [McpServerLocator.BridgeArgument]);
 
         Assert.False(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault with { VaultPaths = [Path.Combine(_directory, "a.kdbx")] }, "cursor", [], out _, out var named));
         Assert.False(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault with { ApproverName = "keypaste-test-pipe" }, "cursor", [], out _, out var piped));

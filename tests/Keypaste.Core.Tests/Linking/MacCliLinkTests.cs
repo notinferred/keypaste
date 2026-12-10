@@ -1,4 +1,5 @@
 using System.Text;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 using Xunit;
@@ -68,7 +69,7 @@ public sealed class MacCliLinkTests : IDisposable
         var runner = new Runner(Succeeds);
         var link = For(target, runner);
 
-        Assert.False(MacCliLink.IsTranslocated("/Applications/keypaste.app/Contents/MacOS/keypaste"));
+        Assert.False(MacAppLocation.IsTranslocated("/Applications/keypaste.app/Contents/MacOS/keypaste"));
         Assert.True(link.Read().Translocated);
         Assert.Equal(Refused(CliLinkRefusal.Translocated), link.Link());
 
@@ -213,11 +214,33 @@ public sealed class MacCliLinkTests : IDisposable
         File.CreateSymbolicLink(LinkPath, target);
         File.CreateSymbolicLink(LocalBin, LinkPath);
         Directory.CreateDirectory(Homebrew);
-        Assert.Equal(new CliLinkStatus(CliLinkState.ThisCopy, LinkPath, null, BackupPath, BackupExists: false, DirectoryOnPath: true, Translocated: false), link.Read());
+        Assert.Equal(
+            new CliLinkStatus(CliLinkState.ThisCopy, LinkPath, null, BackupPath, BackupExists: false, DirectoryOnPath: true, Translocated: false) { ThisCopyAt = LocalBin },
+            link.Read());
 
         Directory.Delete(Homebrew);
         File.CreateSymbolicLink(Homebrew, Path.Combine(_root, "nowhere"));
         Assert.Null(link.Read().EarlierCopy);
+    }
+
+    [Fact]
+    public void A_terminal_that_already_runs_this_copy_from_Homebrews_link_needs_no_link_of_keypastes()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), _posix);
+
+        var target = Bundle("keypaste.app");
+        var link = For(target, new Runner(Succeeds));
+        Directory.CreateDirectory(Path.GetDirectoryName(Homebrew)!);
+        Assert.True(link.Read().NeedsLink);
+
+        // Homebrew's cask links the app's own keypaste into its bin.
+        File.CreateSymbolicLink(Homebrew, target);
+        var status = link.Read();
+
+        Assert.Equal(CliLinkState.Absent, status.State);
+        Assert.Equal(Homebrew, status.ThisCopyAt);
+        Assert.Null(status.EarlierCopy);
+        Assert.False(status.NeedsLink);
     }
 
     [Fact]

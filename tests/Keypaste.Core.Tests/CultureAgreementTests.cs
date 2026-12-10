@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Infrastructure;
 using Xunit;

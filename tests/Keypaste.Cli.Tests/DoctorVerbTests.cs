@@ -4,8 +4,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -47,7 +48,7 @@ public sealed class DoctorVerbTests : IDisposable
     [Fact]
     public void Help_says_it_only_reads_and_that_7_means_something_needs_fixing()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("doctor", "--help"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("doctor", "--help"));
 
         Assert.StartsWith("check the vault, the AI tools and the app, and say what to fix", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("exits 0 when nothing needs fixing and 7 when something does.", _harness.Out, StringComparison.Ordinal);
@@ -60,7 +61,7 @@ public sealed class DoctorVerbTests : IDisposable
     [InlineData("--approver", "pinned")]
     public void An_operand_or_an_option_doctor_does_not_take_is_a_usage_error(params string[] extra)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(["doctor", .. extra]));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run(["doctor", .. extra]));
 
         Assert.Empty(_harness.Out);
         Assert.StartsWith("keypaste doctor: ", _harness.Err, StringComparison.Ordinal);
@@ -70,7 +71,7 @@ public sealed class DoctorVerbTests : IDisposable
     [Fact]
     public void Each_fix_is_a_row_with_what_to_do_beneath_it_and_any_fix_exits_7()
     {
-        _harness.AssertExit(CliApp.ExitNeedsFixing, _harness.Run("doctor"));
+        _harness.AssertExit(ExitCode.NeedsFixing, _harness.Run("doctor"));
 
         Assert.Equal(
             Lines(
@@ -100,7 +101,7 @@ public sealed class DoctorVerbTests : IDisposable
         Healthy();
         Register(McpConfigLocation.Cursor, This, "mcp");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("doctor"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("doctor"));
 
         Assert.Equal(
             Lines(
@@ -131,7 +132,7 @@ public sealed class DoctorVerbTests : IDisposable
         Healthy();
         File.WriteAllText(KeypasteHome.AccountPath(Home), "{");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("doctor"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("doctor"));
 
         Assert.Contains(
             Lines(
@@ -151,7 +152,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Single(_harness.Out.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
         using (var json = JsonDocument.Parse(_harness.Out))
         {
@@ -176,7 +177,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(new Finding("owner", "owner", "ok", "a keypaste process has the vault unlocked and answers", Where: null, Fix: null), Owner(found));
         Assert.Equal(
             new Finding("versions", "versions", "ok", $"{CoreInfo.Version} here and in the keypaste process with the vault open", Where: null, Fix: null),
@@ -193,7 +194,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(
             new Finding("owner", "owner", "note", "a keypaste process has the vault open, locked; agents are refused", Where: null, "unlock it in the keypaste app"),
             Owner(found));
@@ -212,7 +213,7 @@ public sealed class DoctorVerbTests : IDisposable
         var (exit, found) = Doctor();
         await owner;
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         var says = givesVersion
             ? $"the keypaste process with the vault open is 0.0.1, this is {CoreInfo.Version}"
             : "the keypaste process with the vault open is older than this keypaste";
@@ -229,7 +230,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor("--vault", other);
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
             new Finding(
                 "owner",
@@ -252,7 +253,7 @@ public sealed class DoctorVerbTests : IDisposable
         var (exit, found) = Doctor();
         await owner;
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
             new Finding("owner", "owner", "fix", "the keypaste process with the vault open did not answer; it may be older than this keypaste", Where: null, _restart),
             Owner(found));
@@ -266,7 +267,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         var owner = Owner(found);
         Assert.Equal("fix", owner.Status);
         Assert.StartsWith("KEYPASTE_APPROVER is not a pipe name keypaste accepts: ", owner.Says, StringComparison.Ordinal);
@@ -279,12 +280,12 @@ public sealed class DoctorVerbTests : IDisposable
         Healthy();
         var pipe = LockedAppEndpoint.NameFor(VaultIdentity.Of(Home, _harness.VaultPath));
         var asked = 0;
-        using var locked = LockedAppEndpoint.Listen(pipe, () => Interlocked.Increment(ref asked), _ => { });
+        using var locked = LockedAppEndpoint.Listen(pipe, VaultIdentity.Of(Home, _harness.VaultPath), new WaitingToUnlock(TimeProvider.System), _ => Interlocked.Increment(ref asked), _ => { });
         _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
             new Finding(
                 "owner",
@@ -305,7 +306,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor("--vault", other);
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(
             [
                 new Finding("vault", "vault", "ok", "the vault named with --vault is a KeePass database", other, Fix: null),
@@ -322,7 +323,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor("--vault", missing);
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
             new Finding(
                 "vault",
@@ -344,7 +345,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal(
             new Finding("vault", "vault", "fix", "the vault named by KEYPASTE_VAULT is not a KeePass database", notes, "run `keypaste use <path>` with your vault"),
             Assert.Single(found, finding => finding.Area == "vault"));
@@ -359,7 +360,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         var vault = Assert.Single(found, finding => finding.Area == "vault");
         Assert.StartsWith("no vault is chosen: app.toml could not be read (line 1: ", vault.Says, StringComparison.Ordinal);
         Assert.Equal((settings, $"fix or delete {settings}, then run `keypaste use <path>`"), (vault.Where, vault.Fix));
@@ -377,7 +378,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, exit);
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
         Assert.Equal([$"{old} --version"], _harness.ProcessRunner.Calls);
         Assert.Equal(
             new Finding("tool", "cursor", "fix", "could not be started: cannot execute binary file", old, "run `keypaste setup --tool cursor`"),
@@ -394,7 +395,7 @@ public sealed class DoctorVerbTests : IDisposable
 
         var (exit, found) = Doctor();
 
-        _harness.AssertExit(CliApp.ExitSuccess, exit);
+        _harness.AssertExit(ExitCode.Success, exit);
         var cursor = Tool(found);
         Assert.Equal(("cursor", "note", path), (cursor.Subject, cursor.Status, cursor.Where));
         Assert.StartsWith("keypaste cannot tell whether it is connected: ", cursor.Says, StringComparison.Ordinal);
@@ -409,7 +410,7 @@ public sealed class DoctorVerbTests : IDisposable
         _harness.ProcessRunner.Refuses[old] = "\u001b]0;owned\u0007\u202Erefused";
         Register(McpConfigLocation.Cursor, old, "mcp");
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, _harness.Run("doctor"));
+        _harness.AssertExit(ExitCode.NeedsFixing, _harness.Run("doctor"));
 
         Assert.DoesNotContain("\u001b", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("\u0007", _harness.Out, StringComparison.Ordinal);
@@ -454,7 +455,7 @@ public sealed class DoctorVerbTests : IDisposable
         _harness.Prompt.Interactive = true;
         var before = Snapshot(_harness.Directory);
 
-        _harness.AssertExit(CliApp.ExitNeedsFixing, _harness.Run("doctor"));
+        _harness.AssertExit(ExitCode.NeedsFixing, _harness.Run("doctor"));
 
         Assert.Equal(before, Snapshot(_harness.Directory));
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -470,7 +471,7 @@ public sealed class DoctorVerbTests : IDisposable
     /// <summary>This keypaste first on PATH, and a chosen vault that is a KeePass database.</summary>
     private void Healthy()
     {
-        _harness.ProcessPath = Plant(Bin, McpServerLocator.FileName);
+        _harness.ProcessPath = Plant(Bin, CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(This);
         _harness.Environment["PATH"] = Bin;
         PlantVault(_harness.VaultPath);
@@ -481,7 +482,7 @@ public sealed class DoctorVerbTests : IDisposable
     /// <summary>Another keypaste, in a folder of its own, whose <c>--version</c> prints <paramref name="version"/>.</summary>
     private string Another(string folder, string version)
     {
-        var program = Plant(Path.Combine(_harness.Directory, folder), McpServerLocator.FileName);
+        var program = Plant(Path.Combine(_harness.Directory, folder), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(program);
         _harness.ProcessRunner.Says[program] = version + "\n";
         return program;

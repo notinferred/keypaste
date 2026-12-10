@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -87,7 +88,7 @@ public sealed class MessageFramerTests
     [Theory]
     [InlineData(5000)]
     [InlineData(MessageFramer.MaximumFrameBytes)]
-    [InlineData(ApproverProtocol.MaximumEnvReplyFrameBytes)]
+    [InlineData(ApproverWire.MaximumEnvReplyFrameBytes)]
     public async Task AFrameUpToItsBound_IsRead_AndOneByteMoreEndsTheRead(int bound)
     {
         using var fits = Framed(bound - 1);
@@ -116,14 +117,14 @@ public sealed class MessageFramerTests
         using var writer = new MessageFramer(sink, ownsStream: false);
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], Token));
-        await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], ApproverProtocol.MaximumEnvReplyFrameBytes, Token);
+        await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], ApproverWire.MaximumEnvReplyFrameBytes, Token);
 
         Assert.Equal(MessageFramer.MaximumFrameBytes + 1, sink.Length);
     }
 
     [Theory]
     [InlineData(5000)]
-    [InlineData(ApproverProtocol.MaximumEnvReplyFrameBytes)]
+    [InlineData(ApproverWire.MaximumEnvReplyFrameBytes)]
     public async Task AWriteOverItsBound_IsRefusedUnwritten(int bound)
     {
         using var sink = new MemoryStream();
@@ -143,7 +144,7 @@ public sealed class MessageFramerTests
         using var stream = new MemoryStream();
         using (var writer = new MessageFramer(stream, ownsStream: false))
         {
-            await writer.WriteAsync(new byte[100_000], ApproverProtocol.MaximumEnvReplyFrameBytes, Token);
+            await writer.WriteAsync(new byte[100_000], ApproverWire.MaximumEnvReplyFrameBytes, Token);
             await writer.WriteAsync("b"u8.ToArray(), Token);
             await writer.WriteAsync("cc"u8.ToArray(), Token);
         }
@@ -151,7 +152,7 @@ public sealed class MessageFramerTests
         stream.Position = 0;
         using var reader = new MessageFramer(stream, ownsStream: false);
 
-        Assert.Equal(100_000, (await reader.ReadAsync(ApproverProtocol.MaximumEnvReplyFrameBytes, Token))?.Length);
+        Assert.Equal(100_000, (await reader.ReadAsync(ApproverWire.MaximumEnvReplyFrameBytes, Token))?.Length);
         Assert.Equal("b"u8.ToArray(), await reader.ReadAsync(Token));
         Assert.Equal("cc"u8.ToArray(), await reader.ReadAsync(Token));
         Assert.Null(await reader.ReadAsync(Token));
@@ -163,7 +164,7 @@ public sealed class MessageFramerTests
     /// </summary>
     [Theory]
     [InlineData(100)]
-    [InlineData(ApproverProtocol.MaximumEnvReplyPayloadBytes)]
+    [InlineData(ApproverWire.MaximumEnvReplyPayloadBytes)]
     public async Task AWrittenFrame_LeavesNoCopyInTheBufferItWasWrittenFrom(int payloadBytes)
     {
         var payload = new byte[payloadBytes];
@@ -171,7 +172,7 @@ public sealed class MessageFramerTests
         using var sink = new Capturing();
         using var framer = new MessageFramer(sink, ownsStream: false);
 
-        await framer.WriteAsync(payload, ApproverProtocol.MaximumEnvReplyFrameBytes, Token);
+        await framer.WriteAsync(payload, ApproverWire.MaximumEnvReplyFrameBytes, Token);
 
         Assert.Equal(payloadBytes + 1, sink.Length);
         Assert.Equal(payloadBytes + 1, sink.Written.Count);
@@ -236,11 +237,11 @@ public sealed class MessageFramerTests
 
         EnvReply[] sets =
         [
-            Set(new string('n', ApproverProtocol.MaximumEnvReplyFrameBytes)),
-            Set(new string('+', (ApproverProtocol.MaximumEnvReplyFrameBytes / 6) + 1)),
+            Set(new string('n', ApproverWire.MaximumEnvReplyFrameBytes)),
+            Set(new string('+', (ApproverWire.MaximumEnvReplyFrameBytes / 6) + 1)),
             Set(new string('n', 1024 * 1024)),
             Set("sk_live_short"),
-            new(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", new string('e', ApproverProtocol.MaximumEnvReplyFrameBytes))]), string.Empty),
+            new(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", new string('e', ApproverWire.MaximumEnvReplyFrameBytes))]), string.Empty),
         ];
 
         using var sink = new MemoryStream();
@@ -258,7 +259,7 @@ public sealed class MessageFramerTests
 
         foreach (var reply in sets)
         {
-            await framer.WriteAsync(ApproverProtocol.Encode(reply), ApproverProtocol.MaximumEnvReplyFrameBytes, Token);
+            await framer.WriteAsync(ApproverProtocol.Encode(reply), ApproverWire.MaximumEnvReplyFrameBytes, Token);
         }
     }
 

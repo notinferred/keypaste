@@ -84,8 +84,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
     /// <returns>The matrix; empty when the project does not exist.</returns>
     internal static EnvMatrix Build(EnvSnapshot snapshot, string project, DateTimeOffset now)
     {
-        List<EnvProfileInfo> profiles = ProjectCatalog.Read(snapshot).Projects
-            .FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal))?.Environments
+        List<EnvProfileInfo> profiles = ProjectCatalog.Read(snapshot).Find(project)?.Environments
             .Select(environment => new EnvProfileInfo(environment.Name, environment.IsProtected))
             .ToList() ?? [];
 

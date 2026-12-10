@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -149,7 +149,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
         }
 
         // After the exchange as well as before: a person can say yes between the client giving up and the reply arriving.
-        if (cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditMethod.Cancelled, "the agent withdrew the request") { Recorded = reply is not null };
         }
@@ -166,12 +166,13 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
                 ApproverOutcome.Refused when refusal?.Refusal is { } method => new Verdict(method, refusal.Reason),
                 ApproverOutcome.NoVault => new Verdict(AuditMethod.NoSession, "this server was started without a vault to ask about", Refusal: ToolText.NoVault),
                 ApproverOutcome.Failed => new Verdict(AuditMethod.Failed, "the approver could not be asked"),
+
+                // The app's line for the wait is this call's one record (law 3).
+                ApproverOutcome.StayedLocked => new Verdict(AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { Recorded = true },
                 _ => new Verdict(
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    Refusal: outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
-                        ? ToolText.AppLocked
-                        : null),
+                    Refusal: ToolText.Unanswered(outcome)),
             };
         }
 

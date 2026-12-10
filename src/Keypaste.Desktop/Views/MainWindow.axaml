@@ -1,0 +1,57 @@
+<Window xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Keypaste.Desktop.Views"
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        x:Class="Keypaste.Desktop.Views.MainWindow"
+        Title="keypaste"
+        Icon="avares://keypaste-app/Assets/keypaste.ico"
+        Width="{x:Static views:WindowChrome.DefaultWidth}" Height="{x:Static views:WindowChrome.DefaultHeight}"
+        MinWidth="{x:Static views:WindowChrome.MinimumWidth}" MinHeight="{x:Static views:WindowChrome.MinimumHeight}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="{x:Static views:WindowChrome.TitleBarHeight}"
+        Background="{DynamicResource KpBgApp}"
+        WindowStartupLocation="CenterScreen">
+
+  <!-- One window for the app's whole life. Unlock and the shell are two content states of it, not
+       two windows: re-creating a window on lock loses its position and monitor, steals focus on
+       macOS, and would mean two of every key binding and idle observer.
+
+       The client area extends into the title area. The shell draws its own titlebar there; any
+       other content gets DragStrip, so the window can still be moved from its top edge. -->
+
+  <Panel>
+    <TextBlock Classes="live" />
+    <ContentControl Name="Root" />
+    <!-- The unlock screen as it leaves, fading over the window that takes its place; it takes no pointer, keyboard or focus meanwhile. -->
+    <ContentControl Name="Leaving" IsHitTestVisible="False" IsEnabled="False" Focusable="False" />
+    <Border Name="DragStrip"
+            Height="{x:Static views:WindowChrome.TitleBarHeight}"
+            VerticalAlignment="Top"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="TitleBar" />
+
+    <!-- The update notice at the unlock screen's foot, where the shell draws it among its own notices (F.130). -->
+    <views:UpdateNoticeView Name="UpdateNoticeHost"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Margin="{x:Static views:WindowChrome.NoticeMargin}"
+                            MaxWidth="560" />
+
+    <!-- Windows and Linux have no menu bar, so the menus open from here, over the titlebar's empty first column
+         and the drag strip alike; macOS draws its traffic lights where this would sit. -->
+    <Panel Height="{x:Static views:WindowChrome.TitleBarHeight}" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Button Name="MenuButton"
+              Classes="icon ghost sm"
+              IsVisible="False"
+              VerticalAlignment="Center"
+              Margin="8,0,0,0"
+              ToolTip.Tip="{x:Static res:Strings.ShowTheMenu}"
+              AutomationProperties.Name="{x:Static res:Strings.Menu}"
+              WindowDecorationProperties.ElementRole="User">
+        <ctl:KpIcon Icon="menu" Size="16" />
+      </Button>
+    </Panel>
+  </Panel>
+
+</Window>

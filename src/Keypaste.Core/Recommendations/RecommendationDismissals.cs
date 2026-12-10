@@ -1,10 +1,11 @@
 using System.Text.Json;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Recommendations;
 
 /// <summary>One recommendation as a dismissal matches it: which vault, which entry and which key, never a value.</summary>
-/// <param name="Vault">The vault's non-secret identity (<see cref="Ownership.VaultIdentity.Key"/>).</param>
+/// <param name="Vault">The vault's non-secret identity (<see cref="VaultIdentity.Key"/>).</param>
 /// <param name="Entry">The entry's KDBX identifier as hex, which survives a rename.</param>
 /// <param name="Kind">The kind of recommendation: <see cref="RecommendationDismissals.NoteKey"/>, <see cref="RecommendationDismissals.LostProjectTag"/>, <see cref="RecommendationDismissals.Password"/> or <see cref="RecommendationDismissals.Reminder"/>.</param>
 /// <param name="Key">The field a key in notes names, a lost tag with when it was lost (<see cref="LostProjectTag.Key"/>), a password's problem (<see cref="PasswordFinding.Key"/>), or a reminder's reason and time (<see cref="ItemReminder.Key"/>).</param>
@@ -73,7 +74,7 @@ public sealed class RecommendationDismissals
     }
 
     /// <summary>Reads the dismissals.</summary>
-    /// <param name="path">The file, from <see cref="Audit.KeypasteHome.RecommendationsPath"/>.</param>
+    /// <param name="path">The file, from <see cref="KeypasteHome.RecommendationsPath"/>.</param>
     /// <param name="dismissals">Every well-formed dismissal, or none when this returns false.</param>
     /// <returns>False when the file exists and could not be read, which <see cref="Save"/> must then not replace.</returns>
     public static bool TryLoad(string path, out RecommendationDismissals dismissals)

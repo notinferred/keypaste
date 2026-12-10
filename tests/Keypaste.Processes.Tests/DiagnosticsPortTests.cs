@@ -1,3 +1,4 @@
+using Keypaste.Core.Tests;
 using Xunit;
 using static System.FormattableString;
 
@@ -48,13 +49,6 @@ public sealed class DiagnosticsPortTests
         return int.Parse(Assert.Single(query.Output, line => line.Length > 0), System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    private static void WaitFor(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow + RunningProcess.Wait;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, Invariant($"waited {RunningProcess.Wait} for {what}"));
-            Thread.Sleep(100);
-        }
-    }
+    private static void WaitFor(Func<bool> condition, string what) =>
+        Eventually.Holds(condition, RunningProcess.Wait, Invariant($"waited {RunningProcess.Wait} for {what}"));
 }

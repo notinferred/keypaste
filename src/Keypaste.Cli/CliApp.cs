@@ -14,57 +14,11 @@ namespace Keypaste.Cli;
 /// </summary>
 /// <remarks>
 /// Output contract, fixed here so every later command inherits it: data goes to stdout,
-/// everything else — prompts, progress, errors — to stderr. Exit codes distinguish the
+/// everything else — prompts, progress, errors — to stderr. Exit codes, in <see cref="ExitCode"/>, distinguish the
 /// failures a script would actually branch on.
 /// </remarks>
 internal static class CliApp
 {
-    internal const int ExitSuccess = 0;
-    internal const int ExitUsageError = 1;
-    internal const int ExitInternalError = 2;
-
-    /// <summary>The vault or entry named does not exist.</summary>
-    internal const int ExitNotFound = 3;
-
-    /// <summary>The master password was wrong, or none was supplied.</summary>
-    internal const int ExitAuthFailed = 4;
-
-    /// <summary>
-    /// The audit log is not the file keypaste wrote.
-    /// </summary>
-    /// <remarks>
-    /// Its own code because none of the others fits and because a script has to be able to branch on
-    /// it: a tampered log is not a usage error, not a missing file, and not an internal failure, and
-    /// conflating it with any of them would make "did anything touch my audit trail" unanswerable
-    /// from a shell.
-    /// </remarks>
-    internal const int ExitTamperDetected = 5;
-
-    /// <summary>
-    /// <c>setup</c> found AI clients and every one refused, or could not be started or reached.
-    /// </summary>
-    /// <remarks>Its own code so a script can tell it from finding none, which is <see cref="ExitNotFound"/>.</remarks>
-    internal const int ExitClientsRefused = 6;
-
-    /// <summary><c>doctor</c> found something that needs fixing; a note alone does not count.</summary>
-    internal const int ExitNeedsFixing = 7;
-
-    /// <summary>A person said no, in the app's prompt or at a terminal's question, or a rule they set refused it, so nothing was done.</summary>
-    /// <remarks>Its own code so a script can tell a refusal from a usage error and from a failure, and need not retry one.</remarks>
-    internal const int ExitRefused = 8;
-
-    /// <summary>
-    /// The command <c>run</c> was given exists but could not be executed. The shell convention,
-    /// used because scripts already branch on it.
-    /// </summary>
-    internal const int ExitCommandNotExecutable = 126;
-
-    /// <summary>Ctrl+C stopped the command. The shell convention, 128 and SIGINT's 2, used because scripts already branch on it.</summary>
-    internal const int ExitInterrupted = 130;
-
-    /// <summary>There is no such command. The shell convention, used because scripts already branch on it.</summary>
-    internal const int ExitCommandNotFound = 127;
-
     internal static int Run(string[] args, TextWriter stdout, TextWriter stderr)
     {
         ArgumentNullException.ThrowIfNull(stdout);
@@ -85,25 +39,25 @@ internal static class CliApp
 
             case []:
                 WriteUsage(context.Stderr, context.ConsoleStyle);
-                return ExitUsageError;
+                return ExitCode.UsageError;
 
             case ["version" or "--version", ..]:
                 context.Stdout.WriteLine(CoreInfo.Version);
-                return ExitSuccess;
+                return ExitCode.Success;
 
             case ["help" or "--help" or "-h", ..]:
                 WriteUsage(context.Stdout, context.ConsoleStyle);
-                return ExitSuccess;
+                return ExitCode.Success;
 
             // `keypaste project help` asks for a group's help, as `keypaste help` asks for the top level's.
             case [var group, "help"] when _root.Subcommands.Any(verb => verb.Name == group && verb.Subcommands.Count > 0):
                 WriteHelp(context.Stdout, Parse([group]), context.ConsoleStyle);
-                return ExitSuccess;
+                return ExitCode.Success;
 
             // The removed spellings are refused before anything parses, their help included.
             case [..] when ReservedNames.Of(args) is { } reserved:
                 context.Stderr.WriteLine(reserved.Said);
-                return ExitUsageError;
+                return ExitCode.UsageError;
         }
 
         var line = Parse(args);
@@ -112,7 +66,7 @@ internal static class CliApp
         {
             context.Stderr.WriteLine($"keypaste: unknown command '{args[0]}'");
             WriteUsage(context.Stderr, context.ConsoleStyle);
-            return ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (Syntax.Problem(line, args) is { } problem)
@@ -120,19 +74,19 @@ internal static class CliApp
             var path = Syntax.Path(line);
             context.Stderr.WriteLine($"{path}: {problem}{OperandHint(line, problem)}");
             context.Stderr.WriteLine($"see {path} --help");
-            return ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (line.GetValue(Syntax.Help))
         {
             WriteHelp(context.Stdout, line, context.ConsoleStyle);
-            return ExitSuccess;
+            return ExitCode.Success;
         }
 
         if (line.CommandResult.Command is not CliVerb verb)
         {
             WriteHelp(context.Stderr, line, context.ConsoleStyle);
-            return ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         NoteRenamedFlags(line, context);

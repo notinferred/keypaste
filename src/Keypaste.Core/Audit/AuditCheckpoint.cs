@@ -1,5 +1,5 @@
 using System.Globalization;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Audit;
 
@@ -34,7 +34,7 @@ internal static class AuditCheckpoint
 {
     internal const string Method = "checkpoint";
 
-    internal const string KeyTitle = "audit-checkpoints";
+    internal const string KeyTitle = ReservedGroups.AuditCheckpointsKey;
 
     internal const string KeyField = "key";
 

@@ -78,9 +78,9 @@ Each request is written, before keypaste answers, to a hash-chained log that `ke
 
 ### Your master password stays in keypaste
 
-Your master password is typed only into keypaste or a command you ran, and no request can open a password prompt.
+You type your master password only into keypaste or a command you ran. No request can open a password prompt. A request to a locked vault waits on its unlock screen, and the field sleeps until you press Unlock.
 
-**Limits →** A program running as you can bring the unlock screen forward: [T-7](../THREATS.md#t-7--where-the-master-password-is-typed), [T-10](../THREATS.md#t-10--the-approver-channel).
+**Limits →** A program running as you can bring the unlock screen forward and put its own words on it: [T-7](../THREATS.md#t-7--where-the-master-password-is-typed), [T-10](../THREATS.md#t-10--the-approver-channel), [T-81](../THREATS.md#t-81--a-same-user-program-brings-keypaste-forward-and-writes-rows-on-its-unlock-screen).
 
 ### Locks and clears on its own
 

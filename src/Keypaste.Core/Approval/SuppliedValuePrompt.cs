@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>One place an agent's value may be saved, as the prompt's picker lists it.</summary>

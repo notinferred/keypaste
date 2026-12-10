@@ -1,4 +1,5 @@
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Settings;
 

@@ -128,12 +128,11 @@ public static class EnvImport
             refusals.TryAdd(key, reason);
         }
 
-        var planned = write.Keys.ToDictionary(key => key.Key, StringComparer.Ordinal);
         List<EnvPasteRow> rows = [];
 
         foreach (var variable in document.Variables)
         {
-            if (refusals.TryGetValue(variable.Key, out var reason) || !planned.TryGetValue(variable.Key, out var key))
+            if (refusals.TryGetValue(variable.Key, out var reason) || write.For(variable.Key) is not { } key)
             {
                 rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty));
                 continue;

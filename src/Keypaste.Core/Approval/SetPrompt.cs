@@ -1,7 +1,7 @@
 namespace Keypaste.Core.Approval;
 
 /// <summary>One field of a linked set as the person is shown it.</summary>
-/// <param name="Entry">The item, sanitized as <see cref="ApprovalPrompt.Shown"/> writes it.</param>
+/// <param name="Entry">The item, sanitized as <see cref="EntryName.Shown"/> writes it.</param>
 /// <param name="Field">The field, scrubbed for display.</param>
 /// <param name="EntryWasAltered">Whether <paramref name="Entry"/> differs from the name the vault holds.</param>
 public sealed record SetPromptField(string Entry, string Field, bool EntryWasAltered)
@@ -40,6 +40,12 @@ public sealed record SetPrompt
 
     /// <summary>Each field asked for, the anchor's first.</summary>
     public required IReadOnlyList<SetPromptField> Fields { get; init; }
+
+    /// <summary>The item of each field, in <see cref="Fields"/> order.</summary>
+    public IEnumerable<string> NamedEntries => Fields.Select(asked => asked.Entry);
+
+    /// <summary>Each item and field on one line, as Details names them: <c>item · field, item · field</c>.</summary>
+    public string ItemsAndFields => string.Join(", ", Fields.Select(asked => $"{asked.Entry} · {asked.Field}"));
 
     /// <summary>The agent's stated reason, sanitized and capped at <see cref="ApprovalPrompt.MaximumReasonLength"/>. Untrusted text.</summary>
     public required string Reason { get; init; }
@@ -86,7 +92,7 @@ public sealed record SetPrompt
 
     private static SetPromptField Shown(EntryName entry, string field)
     {
-        var shown = ApprovalPrompt.Display(entry);
+        var shown = EntryName.Display(entry);
         return new SetPromptField(shown.Text, EntryNameSanitizer.Sanitize(field).Text, shown.WasAltered) { ItemTitle = EntryNameSanitizer.Sanitize(entry.Title).Text };
     }
 }

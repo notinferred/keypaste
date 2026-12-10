@@ -1,0 +1,540 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Controls;
+
+/// <summary>
+/// The item, custom-field, API-key and env value fields, asked the same questions the master-password fields are asked, and
+/// asked what the paste gesture actually does.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Why not lean on <see cref="MaskedInputAutomationTests"/>.</b> These are the same control, and
+/// that is exactly why they need their own evidence: a field inherits the class and its template,
+/// not the surface it ends up with. Most of these live inside <c>DataTemplate</c>s, beside
+/// labels, notes and buttons that the unlock screen does not have, and the sweep runs over the
+/// whole screen.
+/// </para>
+/// <para>
+/// <b>The gesture is driven through the window rather than through
+/// <see cref="ISecretSink.Paste"/>.</b> Calling the view model directly would prove nothing about
+/// the binding, the modifier or <see cref="MaskedInput.AllowsPaste"/> — and it is those three that
+/// decide whether the unlock field can be pasted into.
+/// </para>
+/// </remarks>
+[Trait("Level", "UI")]
+public sealed class SecretFieldAutomationTests
+{
+    private const string _master = "correct horse battery staple";
+
+    // Same length, no character in common: two secrets whose automation surfaces must be equal.
+    private const string _alpha = "aaaaaaaaaaaaaaaa";
+    private const string _beta = "bbbbbbbbbbbbbbbb";
+
+    private const string _fixture = "SENTINEL-ENTRY-SECRET-9c41ba";
+
+    [Fact]
+    public Task The_new_entry_password_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EntriesScreen();
+            screen.BeginAdd();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewEntryPassword).Length);
+        });
+
+    [Fact]
+    public Task The_new_api_key_value_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EntriesScreen();
+            screen.BeginAddKey();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewItemKeyValue).Length);
+        });
+
+    [Fact]
+    public Task The_replacement_password_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EntriesScreen();
+            screen.BeginEdit();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.ReplacementPassword).Length);
+        });
+
+    [Fact]
+    public Task The_new_field_value_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EntriesScreen();
+            screen.BeginAddField();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewFieldValue).Length);
+        });
+
+    [Fact]
+    public Task The_edited_field_value_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EntriesScreen();
+            screen.BeginEditField();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.EditedFieldValue).Length);
+        });
+
+    [Fact]
+    public Task The_new_variables_value_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EnvScreen();
+            screen.BeginAdd();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewVariableValue).Length);
+        });
+
+    [Fact]
+    public Task The_replacement_variable_value_surface_depends_on_the_length_and_not_the_characters() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new EnvScreen();
+            screen.BeginReplace();
+
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.ReplacementEnvValue).Length);
+        });
+
+    /// <summary>
+    /// The anti-vacuity guard for the differentials: the mask reaches the tree, so each of
+    /// them is comparing something rather than two empty lists.
+    /// </summary>
+    [Fact]
+    public Task The_mask_reaches_the_automation_tree_for_every_new_field() => HeadlessSession.On(() =>
+    {
+        using var entries = new EntriesScreen();
+        entries.BeginAdd();
+        Type(entries.Window, entries.NewEntryPassword, _fixture);
+        AssertShowsTheMask(entries.NewEntryPassword);
+
+        entries.BeginEdit();
+        Type(entries.Window, entries.ReplacementPassword, _fixture);
+        AssertShowsTheMask(entries.ReplacementPassword);
+
+        using var added = new EntriesScreen();
+        added.BeginAddField();
+        Type(added.Window, added.NewFieldValue, _fixture);
+        AssertShowsTheMask(added.NewFieldValue);
+
+        using var fields = new EntriesScreen();
+        fields.BeginEditField();
+        Type(fields.Window, fields.EditedFieldValue, _fixture);
+        AssertShowsTheMask(fields.EditedFieldValue);
+
+        using var env = new EnvScreen();
+        env.BeginAdd();
+        Type(env.Window, env.NewVariableValue, _fixture);
+        AssertShowsTheMask(env.NewVariableValue);
+
+        env.BeginReplace();
+        Type(env.Window, env.ReplacementEnvValue, _fixture);
+        AssertShowsTheMask(env.ReplacementEnvValue);
+    });
+
+    /// <summary>
+    /// Nothing anywhere on either screen carries what was typed, not only the field itself. A
+    /// note, a label or a button that grew a binding to the value would be caught here.
+    /// </summary>
+    [Fact]
+    public Task Nothing_on_either_screen_exposes_what_was_typed() => HeadlessSession.On(() =>
+    {
+        using var entries = new EntriesScreen();
+        entries.BeginAdd();
+        Type(entries.Window, entries.NewEntryPassword, _fixture);
+        AutomationSurface.AssertNothingExposes(entries.Window, _fixture);
+
+        // An API key's value, the other secret New item takes.
+        using var key = new EntriesScreen();
+        key.BeginAddKey();
+        Type(key.Window, key.NewItemKeyValue, _fixture);
+        AutomationSurface.AssertNothingExposes(key.Window, _fixture);
+
+        entries.BeginEdit();
+        Type(entries.Window, entries.ReplacementPassword, _fixture);
+        AutomationSurface.AssertNothingExposes(entries.Window, _fixture);
+
+        using var added = new EntriesScreen();
+        added.BeginAddField();
+        Type(added.Window, added.NewFieldValue, _fixture);
+        AutomationSurface.AssertNothingExposes(added.Window, _fixture);
+
+        using var fields = new EntriesScreen();
+        fields.BeginEditField();
+        Type(fields.Window, fields.EditedFieldValue, _fixture);
+        AutomationSurface.AssertNothingExposes(fields.Window, _fixture);
+
+        using var env = new EnvScreen();
+        env.BeginAdd();
+        Type(env.Window, env.NewVariableValue, _fixture);
+        AutomationSurface.AssertNothingExposes(env.Window, _fixture);
+
+        env.BeginReplace();
+        Type(env.Window, env.ReplacementEnvValue, _fixture);
+        AutomationSurface.AssertNothingExposes(env.Window, _fixture);
+    });
+
+    /// <summary>
+    /// The gesture itself: the platform's paste keystroke fills the buffer behind the field, and
+    /// nothing of what arrived is on the screen afterwards.
+    /// </summary>
+    [Fact]
+    public Task The_paste_gesture_fills_the_field_it_was_pressed_in() => HeadlessSession.On(async () =>
+    {
+        using var screen = new EntriesScreen();
+        screen.Clipboard.Plant(_fixture);
+        screen.BeginAdd();
+
+        await Paste(screen.Window, screen.NewEntryPassword);
+
+        Assert.Equal(1, screen.Clipboard.ReadCount);
+        Assert.Equal(_fixture.Length, screen.Model.NewItem!.Password.MaskedLength);
+        AutomationSurface.AssertNothingExposes(screen.Window, _fixture);
+    });
+
+    [Fact]
+    public Task The_paste_gesture_fills_the_replacement_value_field() => HeadlessSession.On(async () =>
+    {
+        using var screen = new EnvScreen();
+        screen.Clipboard.Plant(_fixture);
+        screen.BeginReplace();
+
+        await Paste(screen.Window, screen.ReplacementEnvValue);
+
+        Assert.Equal(1, screen.Clipboard.ReadCount);
+        Assert.Equal(_fixture.Length, screen.Project.ReplacementValue.MaskedLength);
+    });
+
+    /// <summary>
+    /// The master-password field answers the gesture through its own form rather than a sink: one
+    /// trailing line break goes, and nothing of what arrived is on the screen.
+    /// </summary>
+    /// <remarks>
+    /// The field is typed into afterwards and the length required to rise again, so the paste left
+    /// the field taking keystrokes after it.
+    /// </remarks>
+    [Fact]
+    public Task The_unlock_field_takes_the_paste_gesture() => HeadlessSession.On(async () =>
+    {
+        using var screen = new UnlockScreen();
+        screen.Clipboard.Plant(_master + "\n");
+
+        await Paste(screen.Window, screen.Password);
+
+        Assert.True(screen.Password.AllowsPaste);
+        Assert.Null(screen.Password.Sink);
+        Assert.Equal(1, screen.Clipboard.ReadCount);
+        Assert.Equal(_master.Length, screen.Model.MaskedLength);
+        AutomationSurface.AssertNothingExposes(screen.Window, _master);
+
+        screen.Window.KeyTextInput(_alpha);
+        Assert.Equal(_master.Length + _alpha.Length, screen.Model.MaskedLength);
+    });
+
+    /// <summary>What no keyboard can type is refused whole, and the screen says so.</summary>
+    [Fact]
+    public Task The_unlock_field_refuses_a_paste_no_keyboard_could_type() => HeadlessSession.On(async () =>
+    {
+        using var screen = new UnlockScreen();
+        screen.Clipboard.Plant("correct\thorse");
+
+        await Paste(screen.Window, screen.Password);
+
+        Assert.Equal(0, screen.Model.MaskedLength);
+        Assert.Equal(SecretField.NoteFor(PasteOutcome.Refused), screen.Model.Message);
+    });
+
+    /// <summary>
+    /// The differential itself: one secret, cleared, then another, with the two surfaces required
+    /// to match.
+    /// </summary>
+    /// <returns>What was typed the second time, so a caller can assert the field was not empty.</returns>
+    private static string Differential(Window window, MaskedInput field)
+    {
+        AutomationSurface.AssertNamedByPurpose(field);
+        Type(window, field, _alpha);
+        var first = AutomationSurface.Of(field);
+        AutomationSurface.AssertNamedByPurpose(field);
+
+        // Through the sink: Escape would also cancel the form the field stands in.
+        field.Sink!.Clear();
+        Assert.Equal(0, field.MaskedLength);
+
+        window.KeyTextInput(_beta);
+        var second = AutomationSurface.Of(field);
+        AutomationSurface.AssertNamedByPurpose(field);
+
+        Assert.Equal(first, second);
+        return _beta;
+    }
+
+    private static void AssertShowsTheMask(MaskedInput field)
+    {
+        var surface = AutomationSurface.Of(field).Select(entry => entry.Text).ToList();
+
+        Assert.Contains(new string('•', _fixture.Length), surface, StringComparer.Ordinal);
+    }
+
+    private static void Type(Window window, MaskedInput field, string text)
+    {
+        field.Focus();
+        window.KeyTextInput(text);
+    }
+
+    private static async Task Paste(Window window, MaskedInput field)
+    {
+        field.Focus();
+        window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Control);
+        window.KeyReleaseQwerty(PhysicalKey.V, RawInputModifiers.Control);
+        Dispatcher.UIThread.RunJobs();
+
+        await field.PasteCompleted;
+    }
+
+    /// <summary>A vault with an entry and a project, and a session holding it open.</summary>
+    private abstract class Screen : IDisposable
+    {
+        private readonly string _directory;
+
+        protected Screen()
+        {
+            _directory = Directory.CreateTempSubdirectory("keypaste-secret-field-").FullName;
+            var path = Path.Combine(_directory, "vault.kdbx");
+
+            using (var vault = ClaimedVault.Create(path, _master))
+            {
+                vault.AddEntry(new VaultEntry { Title = "github", Username = "me", Password = "gh" });
+                vault.SetFields(new EntryName(string.Empty, "github"), [new FieldWrite("API_TOKEN", "tok")]);
+                ProjectVariables.Set(vault, "billing", "STRIPE_KEY", "sk");
+                vault.Save();
+            }
+
+            Session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+
+            using (var master = TempVault.Secret(_master))
+            {
+                Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(path, master.Value));
+            }
+
+            Clipboard = new FakeClipboard();
+            Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
+        }
+
+        internal AppVaultSession Session { get; }
+
+        internal ClipboardCountdown Countdown { get; }
+
+        internal FakeClipboard Clipboard { get; }
+
+        internal Window Window { get; private set; } = null!;
+
+        public virtual void Dispose()
+        {
+            Countdown.Dispose();
+            Session.Dispose();
+
+            try
+            {
+                Directory.Delete(_directory, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        /// <summary>Shows a view over this session's vault and lets the dispatcher settle.</summary>
+        protected void Show(Control content)
+        {
+            Window = new Window { Content = content };
+            Window.Show();
+            Drain();
+        }
+
+        /// <summary>
+        /// Runs the posted work a template materialization leaves behind, so a field that has just
+        /// become visible is in the tree by the time it is looked for.
+        /// </summary>
+        protected static void Drain() => Dispatcher.UIThread.RunJobs();
+
+        // A row's template repeats a name in every row, so where it does, the one that shows.
+        protected MaskedInput Field(string name)
+        {
+            var named = Window.GetVisualDescendants().OfType<MaskedInput>().Where(input => input.Name == name).ToList();
+            return named.Count == 1 ? named[0] : named.Single(input => input.IsEffectivelyVisible);
+        }
+    }
+
+    private sealed class EntriesScreen : Screen
+    {
+        internal EntriesScreen()
+        {
+            Model = new EntriesViewModel(Session, Countdown);
+            // New item is a sheet the shell draws over the window, so the screen draws it over Items as the shell does; Edit is in the pane.
+            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model } } });
+        }
+
+        internal EntriesViewModel Model { get; }
+
+        internal MaskedInput NewEntryPassword => Field("NewEntryPassword");
+
+        internal MaskedInput NewItemKeyValue => Field("NewItemKeyValue");
+
+        internal MaskedInput ReplacementPassword => Field("ReplacementPassword");
+
+        /// <summary>The value box of the field Add field… adds to the edit.</summary>
+        internal MaskedInput NewFieldValue =>
+            Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "EditedFieldValue" && input.DataContext is EditedFieldRow { IsNew: true });
+
+        internal MaskedInput EditedFieldValue => Field("EditedFieldValue");
+
+        /// <summary>Selects an entry and chooses Add field…, which opens its edit with a new field that, unnamed, starts hidden.</summary>
+        internal void BeginAddField()
+        {
+            Model.Selected = Model.Rows.Single(row => row.Title == "github");
+            Drain();
+            Model.Detail!.BeginAddFieldCommand.Press();
+            Drain();
+            Assert.Equal(Keypaste.Core.FieldType.Hidden, Model.Detail.EditedFields.Single(row => row.IsNew).Type);
+        }
+
+        /// <summary>Selects an entry and opens its edit, whose one custom field takes a new value.</summary>
+        internal void BeginEditField()
+        {
+            Model.Selected = Model.Rows.Single(row => row.Title == "github");
+            Drain();
+            Model.Detail!.EditCommand.Press();
+            Drain();
+        }
+
+        /// <summary>Opens the add form with generation off, which is what shows the field.</summary>
+        internal void BeginAdd()
+        {
+            var form = NewItemForm.Open(Model);
+            form.GeneratePassword = false;
+            Drain();
+        }
+
+        /// <summary>Opens New item on the API key template, which shows the key's value field.</summary>
+        internal void BeginAddKey()
+        {
+            NewItemForm.Open(Model, template: ItemTemplate.ApiKey);
+            Drain();
+        }
+
+        /// <summary>Selects an entry and opens its edit form.</summary>
+        internal void BeginEdit()
+        {
+            Model.Selected = Model.Rows.Single(row => row.Title == "github");
+            Drain();
+            Model.Detail!.EditCommand.Press();
+            Drain();
+        }
+
+        public override void Dispose()
+        {
+            Model.Dispose();
+            base.Dispose();
+        }
+    }
+
+    private sealed class EnvScreen : Screen
+    {
+        internal EnvScreen()
+        {
+            Model = new EnvSetsViewModel(Session, Countdown);
+            Show(new EnvSetsView { DataContext = Model });
+            Model.OpenCommand.Press("billing");
+            Drain();
+        }
+
+        internal EnvSetsViewModel Model { get; }
+
+        internal EnvProjectViewModel Project => Model.OpenProject!;
+
+        internal MaskedInput NewVariableValue => Field("NewVariableValue");
+
+        internal MaskedInput ReplacementEnvValue => Field("ReplacementEnvValue");
+
+        internal void BeginAdd()
+        {
+            Project.Paste.Forget();
+            Drain();
+        }
+
+        internal void BeginReplace()
+        {
+            Project.BeginReplace(Project.Variables.Single(row => row.Key == "STRIPE_KEY"));
+            Drain();
+        }
+
+        public override void Dispose()
+        {
+            Model.Dispose();
+            base.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// The unlock screen, with a vault remembered so its password field is live.
+    /// </summary>
+    /// <remarks>
+    /// Built on a locked session rather than on <see cref="Screen"/>: the field only accepts a
+    /// keystroke when there is a vault to unlock, and a screen whose session was already open would
+    /// make the refusal below true for the wrong reason.
+    /// </remarks>
+    private sealed class UnlockScreen : IDisposable
+    {
+        private readonly TempVault _fixture = new();
+        private readonly AppVaultSession _session;
+
+        internal UnlockScreen()
+        {
+            _fixture.RememberSelf();
+            _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+            Model = new UnlockViewModel(_session, _fixture.Home, new FakeVaultFilePicker(), () => { }, paste: Clipboard.TryPasteIntoAsync);
+
+            Window = new Window { Content = new UnlockView { DataContext = Model } };
+            Window.Show();
+
+            // Focus is posted at Background priority, so let the dispatcher drain before typing.
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        internal FakeClipboard Clipboard { get; } = new();
+
+        internal Window Window { get; }
+
+        internal UnlockViewModel Model { get; }
+
+        internal MaskedInput Password =>
+            Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "Password");
+
+        public void Dispose()
+        {
+            Model.Dispose();
+            _session.Dispose();
+            _fixture.Dispose();
+        }
+    }
+}

@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -143,11 +143,14 @@ internal sealed class RequestItemChangeTool(ServerOptions options, BridgeVaults 
                 ApproverOutcome.Refused when refusal?.Refusal is { } method => new Verdict(AuditDecision.Denied, method, refusal.Reason),
                 ApproverOutcome.NoVault => new Verdict(AuditDecision.Denied, AuditMethod.NoSession, "this server was started without a vault to ask about", ToolText.NoVault),
                 ApproverOutcome.Failed => new Verdict(AuditDecision.Denied, AuditMethod.Failed, "the approver could not be asked"),
+
+                // The app's line for the wait is this call's one record (law 3).
+                ApproverOutcome.StayedLocked => new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { Recorded = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false) ? ToolText.AppLocked : null),
+                    ToolText.Unanswered(outcome)),
             };
         }
 

@@ -28,14 +28,12 @@ public sealed class ImportUndoTests : IDisposable
     private readonly string _vaults = Directory.CreateTempSubdirectory("keypaste-undo-").FullName;
     private const string _home = "0123456789abcdef0123456789abcdef";
 
-    // Real time, since an unlock judges expiry by the system's clock.
-    private ManualClock _clock = new(DateTimeOffset.UtcNow);
+    private ManualClock _clock = new();
     private readonly Vault _vault;
 
     public ImportUndoTests()
     {
-        _vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword);
-        _vault.Clock = _clock;
+        _vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword, _clock);
         _folder.Init();
     }
 
@@ -84,8 +82,8 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Equal(
             (ImportUndoAction.Undoes, ImportUndoAction.Undoes, ImportUndoAction.Undoes),
             (undo.DotEnv, undo.ReferenceFile, undo.GitIgnore));
-        Assert.Equal(["DATABASE_URL", "GREETING"], undo.Removable.Select(variable => variable.Key));
-        Assert.Empty(undo.ChangedVariables);
+        Assert.Equal(["DATABASE_URL", "GREETING"], undo.RemovableKeys);
+        Assert.Empty(undo.ChangedKeys);
 
         var result = undo.Apply(Writer, removeVariables: true);
 
@@ -137,8 +135,8 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Equal(
             (ImportUndoAction.ChangedSince, ImportUndoAction.ChangedSince, ImportUndoAction.ChangedSince),
             (undo.DotEnv, undo.ReferenceFile, undo.GitIgnore));
-        Assert.Equal(["DATABASE_URL"], undo.ChangedVariables.Select(variable => variable.Key));
-        Assert.Equal(["API_KEY", "GREETING"], undo.Removable.Select(variable => variable.Key));
+        Assert.Equal(["DATABASE_URL"], undo.ChangedKeys);
+        Assert.Equal(["API_KEY", "GREETING"], undo.RemovableKeys);
 
         var result = undo.Apply(Writer, removeVariables: true);
 
@@ -186,8 +184,8 @@ public sealed class ImportUndoTests : IDisposable
 
         using var undo = Prepare();
 
-        Assert.Contains(undo.ChangedVariables, variable => variable.Key == "API_KEY");
-        Assert.DoesNotContain(undo.Removable, variable => variable.Key == "API_KEY");
+        Assert.Contains("API_KEY", undo.ChangedKeys);
+        Assert.DoesNotContain("API_KEY", undo.RemovableKeys);
     }
 
     [Fact]
@@ -216,7 +214,7 @@ public sealed class ImportUndoTests : IDisposable
 
         // The restored .env is the one file that holds values again, as it did before the import.
         AssertNoValueInFolder(except: ".env");
-        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword, _clock);
         Assert.Empty(reopened.ReadImports());
     }
 
@@ -280,7 +278,7 @@ public sealed class ImportUndoTests : IDisposable
         _vault.Save();
 
         Assert.Empty(_vault.ReadImports());
-        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword, _clock);
         Assert.Empty(reopened.ReadImports());
     }
 
@@ -289,23 +287,24 @@ public sealed class ImportUndoTests : IDisposable
     [InlineData(24)]
     public void An_expired_or_future_dated_record_is_gone_at_unlock_and_from_the_file_at_the_next_save(int hoursFromNow)
     {
-        // The conversion's own save judges by the same shifted clock, so the record reaches the file.
-        _clock = new ManualClock(DateTimeOffset.UtcNow + TimeSpan.FromHours(hoursFromNow));
+        // The conversion and its own save judge by the same shifted clock, so the record reaches the file.
+        var unlocking = _clock;
+        _clock = new ManualClock(unlocking.GetUtcNow() + TimeSpan.FromHours(hoursFromNow));
         _vault.Clock = _clock;
         Write(DotEnv, _original);
         Convert();
         Assert.Single(_vault.ReadImports());
         _vault.Dispose();
 
-        using (var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword))
+        using (var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword, unlocking))
         {
             Assert.Empty(reopened.ReadImports());
-            Assert.Null(ImportRecords.Latest(reopened, "acme", DateTimeOffset.UtcNow, _home));
+            Assert.Null(ImportRecords.Latest(reopened, "acme", unlocking.GetUtcNow(), _home));
             Assert.Equal(SavedRead.Current, reopened.ReadSaved(out _));
             reopened.Save();
         }
 
-        using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
+        using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword, unlocking);
         Assert.Empty(again.ReadImports());
     }
 

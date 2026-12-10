@@ -125,7 +125,7 @@ public sealed record AuditEntry
     /// a day of those lookups folded into one line.
     /// </summary>
     public bool IsBrowserLookup => IsBrowserSummary
-        || (ByBrowser && string.Equals(Field, RequestRecords.BrowserListField, StringComparison.Ordinal));
+        || (ByBrowser && string.Equals(Field, AuditArgs.BrowserListField, StringComparison.Ordinal));
 
     /// <summary>Whether this is a summary line that folds the browser's lookups alone.</summary>
     private bool IsBrowserSummary => string.Equals(Tool, AuditTools.Summary, StringComparison.Ordinal)

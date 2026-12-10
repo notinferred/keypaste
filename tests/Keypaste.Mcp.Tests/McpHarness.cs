@@ -1,6 +1,8 @@
 using System.Text;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
@@ -39,9 +41,12 @@ internal sealed class McpHarness : IAsyncDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-bridge-tests-").FullName;
     private readonly List<IDisposable> _owned = [];
 
-    private readonly ApproverConnection _approver;
+    private readonly string _approverPipe;
+    private ApproverConnection? _approver;
+    private Func<AttachClient?>? _identity;
     private readonly CancellationTokenSource _inputEnded = new();
-    private readonly List<(string Name, FakeApprover Owner, ApproverConnection Connection)> _others = [];
+    private readonly List<(string Name, FakeApprover Owner)> _others = [];
+    private readonly List<ApproverConnection> _otherConnections = [];
     private BridgeVaults? _vaults;
     private TeeStream? _transcript;
 
@@ -68,6 +73,9 @@ internal sealed class McpHarness : IAsyncDisposable
 
     /// <summary>The clock and time zone the bridge reads an agent's end time on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
+    internal ClosedApp? ClosedApp { get; set; }
 
     /// <summary>Where this bridge records the calls no owner recorded.</summary>
     internal string AuditPath => KeypasteHome.AuditPath(_directory);
@@ -100,7 +108,7 @@ internal sealed class McpHarness : IAsyncDisposable
     internal McpHarness()
     {
         Approver = new FakeApprover();
-        _approver = new ApproverConnection(Approver.PipeName, VaultPath) { InputEnded = _inputEnded.Token };
+        _approverPipe = Approver.PipeName;
     }
 
     /// <summary>
@@ -118,7 +126,7 @@ internal sealed class McpHarness : IAsyncDisposable
     {
         _vaultPath = vaultPath;
         Approver = new FakeApprover();
-        _approver = new ApproverConnection(approverPipeName, VaultPath) { InputEnded = _inputEnded.Token };
+        _approverPipe = approverPipeName;
         _approverPipeName = approverPipeName;
     }
 
@@ -127,12 +135,11 @@ internal sealed class McpHarness : IAsyncDisposable
     {
         _vaultPath = Path.Combine(_directory, names[0] + ".kdbx");
         Approver = new FakeApprover();
-        _approver = new ApproverConnection(Approver.PipeName, VaultPath) { InputEnded = _inputEnded.Token };
+        _approverPipe = Approver.PipeName;
 
         foreach (var name in names.Skip(1))
         {
-            var owner = new FakeApprover();
-            _others.Add((name, owner, new ApproverConnection(owner.PipeName, Path.Combine(_directory, name + ".kdbx")) { InputEnded = _inputEnded.Token }));
+            _others.Add((name, new FakeApprover()));
         }
     }
 
@@ -194,13 +201,21 @@ internal sealed class McpHarness : IAsyncDisposable
         _owned.Add(channels);
 
         var first = options.Vaults.Count > 0 ? options.Vaults[0] : null;
+        if (_approver is not null)
+        {
+            throw new InvalidOperationException("the harness serves once");
+        }
+
+        _approver = Connection(_approverPipe, VaultPath, first?.LockedAppName, ClosedApp, options);
         List<VaultRoute> routes = [new VaultRoute(first, _approver, new ApproverEntryNameSource(_approver, options, first))];
 
-        foreach (var (name, owner, connection) in _others)
+        foreach (var (name, owner) in _others)
         {
             var path = Path.Combine(_directory, name + ".kdbx");
             var identity = VaultIdentity.Of(KeypasteHome.Resolve(InItsOwnHome ? _directory : null), path);
             var vault = new BridgeVault(name, path, identity.Key, owner.PipeName, LockedAppEndpoint.NameFor(identity));
+            var connection = Connection(owner.PipeName, path, vault.LockedAppName, null, options);
+            _otherConnections.Add(connection);
             routes.Add(new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault)));
         }
 
@@ -235,7 +250,7 @@ internal sealed class McpHarness : IAsyncDisposable
         _transport = new StreamServerTransport(channels.ServerReads, _transcript, "keypaste");
         _server = McpServer.Create(_transport, serverOptions, loggerFactory: null, serviceProvider: null);
         var server = _server;
-        _vaults.Describe(() => McpAudit.AttachIdentity(server.ClientInfo, options), options.Exposure.Globs);
+        _identity = () => McpAudit.AttachIdentity(server.ClientInfo, options);
         _serving = _server.RunAsync();
 
         return channels;
@@ -245,8 +260,19 @@ internal sealed class McpHarness : IAsyncDisposable
     internal void AttachAs(McpServer server)
     {
         var options = _options ?? throw new InvalidOperationException("the harness is not serving");
-        _vaults!.Describe(() => McpAudit.AttachIdentity(server.ClientInfo, options), options.Exposure.Globs);
+        _identity = () => McpAudit.AttachIdentity(server.ClientInfo, options);
     }
+
+    // As BridgeVaults.Connect builds each connection, with the client named once the harness's server has its handshake.
+    private ApproverConnection Connection(string pipeName, string vaultPath, string? lockedAppName, ClosedApp? closedApp, ServerOptions options) =>
+        new(pipeName, vaultPath)
+        {
+            InputEnded = _inputEnded.Token,
+            LockedAppName = lockedAppName,
+            ClosedApp = closedApp,
+            Identity = () => _identity?.Invoke(),
+            Exposure = options.Exposure.Globs,
+        };
 
     /// <summary>Ends the bridge's input as a client closing its standard input does, as <c>BridgeEntry</c> tells the connection.</summary>
     internal Task EndInputAsync() => _inputEnded.CancelAsync();
@@ -312,11 +338,18 @@ internal sealed class McpHarness : IAsyncDisposable
             await _transport.DisposeAsync();
         }
 
-        await _approver.DisposeAsync();
+        if (_approver is not null)
+        {
+            await _approver.DisposeAsync();
+        }
 
-        foreach (var (_, owner, connection) in _others)
+        foreach (var connection in _otherConnections)
         {
             await connection.DisposeAsync();
+        }
+
+        foreach (var (_, owner) in _others)
+        {
             await owner.DisposeAsync();
         }
 

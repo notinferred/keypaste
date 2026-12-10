@@ -1,0 +1,392 @@
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Session;
+
+/// <summary>
+/// The desktop's one write path: an edit, its save, and each way that fails as an outcome a screen answers.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class WriteThroughSessionTests
+{
+    [Fact]
+    public void An_edit_that_changes_the_vault_is_saved()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+
+        var write = session.Write(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.Saved, write.Outcome);
+        Assert.True(write.Value);
+        Assert.False(write.Unwritten);
+        Assert.Null(write.Problem("add this again"));
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
+    /// <summary>A save derives the vault's key for a second or more at a strong setting, so the window's writes leave its thread free and say they are saving (D.6).</summary>
+    [Fact]
+    public async Task A_write_from_the_window_runs_off_its_thread_and_is_saving_until_it_returns()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var caller = Environment.CurrentManagedThreadId;
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var changes = 0;
+        session.WritingChanged += (_, _) => changes++;
+        int? editedOn = null;
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editedOn = Environment.CurrentManagedThreadId;
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        Assert.False(write.IsCompleted, "the write returned before its edit finished");
+        Assert.True(session.IsWriting);
+        release.Set();
+        var written = await write;
+
+        Assert.Equal(WriteOutcome.Saved, written.Outcome);
+        Assert.NotEqual(caller, editedOn);
+        Assert.False(session.IsWriting);
+        Assert.Equal(2, changes);
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
+    /// <summary>Writes the window starts run one at a time in the order they were started, so a later change never lands first (D.6).</summary>
+    [Fact]
+    public async Task Writes_from_the_window_run_in_the_order_they_were_started()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        using var release = new ManualResetEventSlim();
+        System.Collections.Concurrent.ConcurrentQueue<string> ran = new();
+
+        var first = session.WriteAsync(
+            vault =>
+            {
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                ran.Enqueue("first");
+                return Add(vault, "FIRST");
+            },
+            added => added);
+        var second = session.WriteAsync(vault => { ran.Enqueue("second"); return Add(vault, "SECOND"); }, added => added);
+        var third = session.WriteAsync(vault => { ran.Enqueue("third"); return Add(vault, "THIRD"); }, added => added);
+        release.Set();
+        await Task.WhenAll(first, second, third);
+
+        Assert.Equal(["first", "second", "third"], ran);
+        Assert.All(new[] { first, second, third }, write => Assert.Equal(WriteOutcome.Saved, write.Result.Outcome));
+    }
+
+    /// <summary>A lock during a write from the window ends it as locked and writes nothing, and the window is told so (D.6).</summary>
+    [Fact]
+    public async Task A_lock_during_a_write_from_the_window_writes_nothing_and_says_it_is_locked()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var before = File.ReadAllBytes(fixture.Path_);
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        session.Lock(VaultLockReason.Manual);
+        release.Set();
+        var written = await write;
+
+        Assert.Equal(WriteOutcome.Locked, written.Outcome);
+        Assert.Equal("The vault is locked. Unlock it, then try again.", written.Problem("try again"));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+        Assert.False(session.IsWriting);
+    }
+
+    /// <summary>Quitting and the locks nobody asked for wait for a write the window was saving, within the bound quitting gives the uses' save, so the change reaches the file (D.6).</summary>
+    [Theory]
+    [InlineData(nameof(VaultLockReason.Shutdown))]
+    [InlineData(nameof(VaultLockReason.Idle))]
+    [InlineData(nameof(VaultLockReason.Minimized))]
+    public async Task Quitting_or_an_auto_lock_waits_for_a_write_from_the_window_to_reach_the_file(string why)
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        using var editing = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        var write = session.WriteAsync(
+            vault =>
+            {
+                editing.Set();
+                release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+                return Add(vault, "MINE");
+            },
+            added => added);
+        Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        var reason = Enum.Parse<VaultLockReason>(why);
+        var quitting = Task.Run(() => session.Lock(reason), TestContext.Current.CancellationToken);
+        release.Set();
+        await quitting;
+
+        Assert.Equal(WriteOutcome.Saved, (await write).Outcome);
+        Assert.Contains("MINE", TitlesOnDisk(fixture));
+    }
+
+    [Fact]
+    public void An_edit_that_changes_nothing_writes_nothing()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var before = File.ReadAllBytes(fixture.Path_);
+
+        var write = session.Write(vault => vault.Find("absent") is not null, found => found);
+
+        Assert.Equal(WriteOutcome.NothingToSave, write.Outcome);
+        Assert.False(write.Value);
+        Assert.Null(write.Problem("try again"));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+    }
+
+    [Fact]
+    public void A_locked_session_runs_no_edit()
+    {
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        var ran = false;
+
+        var write = session.Write(
+            _ =>
+            {
+                ran = true;
+                return true;
+            },
+            _ => true);
+
+        Assert.Equal(WriteOutcome.Locked, write.Outcome);
+        Assert.False(ran);
+        Assert.Equal("The vault is locked. Unlock it, then try again.", write.Problem("try again"));
+    }
+
+    /// <summary>The case every screen caught for itself: the file keeps the other save, and the edit stays open and unwritten.</summary>
+    [Fact]
+    public void Another_programs_save_is_one_outcome_and_overwrites_nothing()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        SaveElsewhere(fixture, "ELSEWHERE");
+
+        var write = session.Write(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.ChangedOnDisk, write.Outcome);
+        Assert.True(write.Value);
+        Assert.True(write.Unwritten);
+        Assert.Equal(
+            "Something else changed this vault since you opened it. Reload to see it, then delete this again.",
+            write.Problem("delete this again"));
+
+        var onDisk = TitlesOnDisk(fixture);
+        Assert.Contains("ELSEWHERE", onDisk);
+        Assert.DoesNotContain("MINE", onDisk);
+
+        var state = session.Unlocked!.SaveState();
+        Assert.Equal(VaultSaveStatus.ChangedOnDisk, state.Status);
+        Assert.True(state.Unwritten);
+        Assert.NotNull(session.Unlocked.Find("MINE"));
+    }
+
+    [Fact]
+    public void After_a_reload_the_same_edit_is_saved_beside_the_other_programs()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        SaveElsewhere(fixture, "ELSEWHERE");
+        Assert.Equal(WriteOutcome.ChangedOnDisk, session.Write(vault => Add(vault, "MINE"), added => added).Outcome);
+
+        Assert.Equal(ReloadOutcome.Reloaded, session.Reload().Outcome);
+        var write = session.Write(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.Saved, write.Outcome);
+        var onDisk = TitlesOnDisk(fixture);
+        Assert.Contains("ELSEWHERE", onDisk);
+        Assert.Contains("MINE", onDisk);
+    }
+
+    /// <summary>As the settings screen's export meets it: the edit itself finds the change, so nothing of it is in the vault.</summary>
+    [Fact]
+    public void A_change_on_disk_the_edit_finds_leaves_nothing_unwritten()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        SaveElsewhere(fixture, "ELSEWHERE");
+        var destination = Path.Combine(fixture.Home, "copy.kdbx");
+
+        var write = session.Write(
+            vault =>
+            {
+                vault.ExportTo(destination);
+                return true;
+            },
+            _ => false);
+
+        Assert.Equal(WriteOutcome.ChangedOnDisk, write.Outcome);
+        Assert.False(write.Unwritten);
+        Assert.False(File.Exists(destination));
+    }
+
+    [Fact]
+    public void An_edit_the_core_refuses_fails_with_its_reason_and_nothing_unwritten()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var before = File.ReadAllBytes(fixture.Path_);
+
+        var write = session.Write(
+            vault =>
+            {
+                vault.ExportTo(vault.Path);
+                return true;
+            },
+            _ => false);
+
+        Assert.Equal(WriteOutcome.Failed, write.Outcome);
+        Assert.False(write.Value);
+        Assert.False(write.Unwritten);
+        Assert.StartsWith("That is the vault itself.", write.Reason, StringComparison.Ordinal);
+        Assert.Equal(write.Reason, write.Problem("try again"));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+    }
+
+    [Fact]
+    public void A_save_the_core_refuses_fails_with_its_reason_and_the_edit_unwritten()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+
+        // The first save after an unlock keeps a copy first; a file where the backup directory must go fails it.
+        File.WriteAllText(VaultBackups.DirectoryFor(fixture.Path_), "not a directory");
+        var before = File.ReadAllBytes(fixture.Path_);
+
+        var write = session.Write(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.Failed, write.Outcome);
+        Assert.True(write.Value);
+        Assert.True(write.Unwritten);
+        Assert.False(string.IsNullOrEmpty(write.Reason));
+        Assert.Equal(write.Reason, write.Problem("try again"));
+        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+        Assert.NotNull(session.Unlocked!.Find("MINE"));
+    }
+
+    [Fact]
+    public void A_vault_that_locks_during_the_edit_is_reported_locked()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+
+        var write = session.Write(
+            vault =>
+            {
+                session.Lock(VaultLockReason.Idle);
+                return Add(vault, "MINE");
+            },
+            added => added);
+
+        Assert.Equal(WriteOutcome.Locked, write.Outcome);
+        Assert.Equal("The vault is locked. Unlock it, then try again.", write.Problem("add this again"));
+        Assert.DoesNotContain("MINE", TitlesOnDisk(fixture));
+    }
+
+    /// <summary>
+    /// What an agent's settings change or a terminal's edit saves goes through the unlock it was asked under:
+    /// once that unlock has ended, the next one's vault is never written, and the edit is not even run.
+    /// </summary>
+    [Fact]
+    public void An_edit_for_an_unlock_that_ended_is_refused_as_locked_and_the_next_unlock_keeps_its_vault()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var asked = session.Lifetime!;
+        session.Lock(VaultLockReason.Manual);
+        Unlock(session, fixture);
+        var ran = false;
+
+        var write = session.WriteFor(
+            asked,
+            vault =>
+            {
+                ran = true;
+                return Add(vault, "MINE");
+            },
+            added => added);
+
+        Assert.Equal(WriteOutcome.Locked, write.Outcome);
+        Assert.False(ran);
+        Assert.DoesNotContain("MINE", TitlesOnDisk(fixture));
+        Assert.Null(session.Unlocked!.Find("MINE"));
+        Assert.Equal(WriteOutcome.Saved, session.WriteFor(session.Lifetime!, vault => Add(vault, "MINE"), added => added).Outcome);
+    }
+
+    [Fact]
+    public void Something_else_disposed_while_the_vault_stays_open_is_not_taken_for_a_lock()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+
+        Assert.Throws<ObjectDisposedException>(
+            () => session.Write<bool>(_ => throw new ObjectDisposedException("draft"), _ => true));
+        Assert.True(session.IsUnlocked);
+    }
+
+    private static bool Add(Vault vault, string title)
+    {
+        vault.AddEntry(new VaultEntry { Title = title, Password = "x" });
+        return true;
+    }
+
+    private static void Unlock(AppVaultSession session, TempVault fixture)
+    {
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+    }
+
+    private static void SaveElsewhere(TempVault fixture, string title)
+    {
+        using var other = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        other.AddEntry(new VaultEntry { Title = title, Password = "y" });
+        other.Save();
+    }
+
+    private static List<string> TitlesOnDisk(TempVault fixture)
+    {
+        using var reopened = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        return [.. reopened.ReadEntries().Select(entry => entry.Title)];
+    }
+}

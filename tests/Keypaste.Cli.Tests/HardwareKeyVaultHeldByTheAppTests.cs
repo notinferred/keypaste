@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
@@ -50,7 +50,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         var recent = KeypasteHome.RecentPath(_harness.Directory);
         Assert.True(RecentVaults.Save(
             recent,
-            RecentVaults.Remember(RecentVaults.Load(recent), _harness.VaultPath, DateTimeOffset.UtcNow, null, 2)));
+            RecentVaults.Remember(RecentVaults.Load(recent), _harness.VaultPath, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), null, 2)));
     }
 
     public void Dispose() => _harness.Dispose();
@@ -67,7 +67,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
             using (Hold())
             {
                 _harness.Prompt.Enqueue("gh-after");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal(1, owner.Channel.EditsAsked);
@@ -93,7 +93,7 @@ public sealed class HardwareKeyVaultHeldByTheAppTests : IDisposable
         using (Hold())
         {
             _harness.AssertExit(
-                CliApp.ExitSuccess,
+                ExitCode.Success,
                 _harness.Run("run", "--session", "--vault", _harness.VaultPath, "dev", "--", "deploy", "--to", "staging"));
         }
 

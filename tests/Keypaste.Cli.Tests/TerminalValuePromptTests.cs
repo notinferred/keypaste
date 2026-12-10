@@ -1,7 +1,7 @@
 using System.Text;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -49,7 +49,7 @@ public sealed class TerminalValuePromptTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, "y", _typed, string.Empty);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Equal("dev-db", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
@@ -69,7 +69,7 @@ public sealed class TerminalValuePromptTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, "y", _typed, "s", "1");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
 
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Contains("✓ saved STRIPE_KEY", _harness.Err, StringComparison.Ordinal);
@@ -86,7 +86,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         Seal("SHARED_KEY=kp://myapp/SHARED_KEY");
         _harness.Prompt.Enqueue(_master, "y", "y");
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--stage", "staging", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--stage", "staging", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal("SENTINEL-DEV-SHARED", _harness.ProcessLauncher.Environment["SHARED_KEY"]);
         Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("SHARED_KEY is saved for dev. Use the same value for staging? [y/N] ", StringComparison.Ordinal));
@@ -112,7 +112,7 @@ public sealed class TerminalValuePromptTests : IDisposable
 
         _harness.Prompt.Enqueue(_master, "y", string.Empty, _typed, string.Empty);
 
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.DoesNotContain(_harness.Prompt.PromptsSeen, prompt => prompt.Contains("Use the same value", StringComparison.Ordinal));
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
@@ -136,7 +136,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         }
 
         _harness.Prompt.Enqueue(_master, "y", "1");
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Equal("SENTINEL-STRIPE-API", _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Contains("  1 Stripe › api key · work", _harness.Err, StringComparison.Ordinal);
@@ -158,7 +158,7 @@ public sealed class TerminalValuePromptTests : IDisposable
 
         _harness.Stderr.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master, string.Empty, _typed, string.Empty);
-        _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("  1 Stripe › api key · work", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
@@ -169,7 +169,7 @@ public sealed class TerminalValuePromptTests : IDisposable
     {
         // The folder is allowed first, in the terminal, where an empty value starts nothing; only the missing value is left to refuse.
         _harness.Prompt.Enqueue(_master, "y", string.Empty);
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
         Assert.Contains("no value was typed for STRIPE_KEY, so nothing was started", _harness.Err, StringComparison.Ordinal);
 
         _harness.Prompt.Interactive = false;
@@ -180,7 +180,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         // With no terminal keypaste doesn't assume dev, so the stage is named to reach the missing value.
         var exit = _harness.Run("run", "--vault", _harness.VaultPath, "--stage", "dev", "--", "node");
 
-        Assert.NotEqual(CliApp.ExitSuccess, exit);
+        Assert.NotEqual(ExitCode.Success, exit);
         Assert.Contains("keypaste asks for a missing value only in a terminal", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.DoesNotContain(_harness.Prompt.SecretPrompts, prompt => prompt.Contains("hidden", StringComparison.Ordinal));

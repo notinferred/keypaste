@@ -1,7 +1,7 @@
 using System.Text;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -68,7 +68,7 @@ public sealed class ApproverSetProtocolTests
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request() with { Items = [new(new string('e', 513), "password"), new("a", "b")] }), out SetRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request() with { Items = [new("a", new string('f', 129)), new("a", "b")] }), out SetRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request() with { Reason = new string('r', 2001) }), out SetRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request() with { Exposure = [.. Enumerable.Repeat("**", ApproverProtocol.MaximumExposureGlobs + 1)] }), out SetRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Request() with { Exposure = [.. Enumerable.Repeat("**", ApproverWire.MaximumExposureGlobs + 1)] }), out SetRequest? _));
     }
 
     /// <summary>Each row is a set of a and b, which decodes, with one defect.</summary>

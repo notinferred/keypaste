@@ -1,12 +1,14 @@
 using System.Diagnostics;
-using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.FakeBrowser;
 using Xunit;
 
@@ -271,22 +273,24 @@ public sealed class RelayTests
     }
 
     [Fact]
-    public async Task With_nothing_holding_the_vault_a_request_is_answered_with_error_1_and_knocks_only_when_the_extension_asks_to_unlock()
+    public async Task With_nothing_holding_the_vault_a_request_is_answered_with_error_1_and_puts_one_row_up_only_when_the_extension_asks_to_unlock()
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
-        using var heard = new SemaphoreSlim(0);
-        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, () => heard.Release(), _ => { });
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, rig.Identity, waiting, _ => { }, _ => { });
 
         var quiet = await rig.Browser.RequestAsync("get-databasehash", null, Token);
-        Assert.True(await KnocksHeardAsync(rig.LockedAppName, heard) == 0, "the relay knocked when the extension had not asked to unlock");
+        Assert.Equal(0, await RowsBeforeOursAsync(rig.LockedAppName, waiting));
 
         var asking = await rig.Browser.RequestAsync("get-databasehash", null, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
 
         Assert.Equal("1", quiet.ErrorCode);
         Assert.Equal("1", asking.ErrorCode);
         Assert.Equal("Database not opened", (string?)asking.Reply["error"]);
-        Assert.True(await heard.WaitAsync(_wait, Token), "the locked app was not told");
-        Assert.True(await KnocksHeardAsync(rig.LockedAppName, heard) == 0, "the locked app was told twice");
+        Assert.Equal(1, await RowsBeforeOursAsync(rig.LockedAppName, waiting));
+        var row = Assert.Single(waiting.Waiting);
+        Assert.Equal(("Chrome", "unlock keypaste", UnlockWaitKind.Agent), (row.Requester, row.Asked, row.Kind));
+        Assert.False(row.WakesTheUnlock, "a browser nothing proved woke the unlock (T-69)");
     }
 
     [Fact]
@@ -294,19 +298,19 @@ public sealed class RelayTests
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
         var key = Key();
-        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
         var held = new TaskCompletionSource<BrowserUnlockHeld>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, shown => held.TrySetResult(shown), _ => { });
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, shown => held.TrySetResult(shown), _ => { });
         rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
 
         var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
         var shown = await held.Task.WaitAsync(_wait, Token);
         Assert.Empty(rig.Owner.Heard);
         rig.Owner.Listen();
-        unlocks.Unlocked();
+        unlocks.Waiting.Unlocked(rig.VaultPath);
         var list = await asking.WaitAsync(_wait, Token);
 
-        Assert.Equal("Chrome asks keypaste to fill your login on github.com. Unlock to finish it; you're handed back to the page.", shown.Said);
+        Assert.Equal(("fill github.com", _pairing), (shown.Asked, shown.Pairing));
         Assert.Null(list.ErrorCode);
         Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
         Assert.Equal(new BrowserCheckRequest(_pairing, key) { Vault = rig.VaultPath, Session = "session-one" }, rig.Owner.Asked[0]);
@@ -315,13 +319,73 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task With_keypaste_closed_a_click_that_asks_to_unlock_starts_the_app_beside_the_relay_once_and_finishes_once_unlocked_S0008c()
+    {
+        var key = Key();
+        var held = new TaskCompletionSource<BrowserUnlockHeld>(TaskCreationOptions.RunContinuationsAsynchronously);
+        BrowserUnlocks? unlocks = null;
+        RelayRig? opened = null;
+        using var app = new FakeAppStarter(() =>
+        {
+            unlocks = new BrowserUnlocks(Paired(opened!, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+            return BrowserUnlockEndpoint.Listen(opened!.UnlockName, opened.Identity, unlocks, shown => held.TrySetResult(shown), _ => { });
+        });
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        opened = rig;
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        await held.Task.WaitAsync(_wait, Token);
+        Assert.Equal([rig.VaultPath], app.Vaults);
+        rig.Owner.Listen();
+        unlocks!.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task With_keypaste_closed_a_start_that_fails_is_answered_as_not_open_and_a_request_that_asks_no_unlock_starts_nothing_S0008c()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        var key = Key();
+
+        var quiet = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: false, Token);
+        Assert.Equal(0, app.Starts);
+
+        var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal(1, app.Starts);
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.NotNull(quiet.ErrorCode);
+        Assert.Empty(rig.Owner.Heard);
+    }
+
+    [Fact]
+    public async Task After_an_uninstall_a_click_that_asks_to_unlock_starts_nothing_and_is_answered_as_not_open_T81()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        UninstalledMark.Leave(rig.Home, DateTimeOffset.UnixEpoch);
+
+        var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal(0, app.Starts);
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Heard);
+    }
+
+    [Fact]
     public async Task A_held_request_whose_unlock_is_refused_is_answered_as_not_open_and_reaches_no_owner()
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
         var key = Key();
-        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => held.TrySetResult(), _ => { });
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ => held.TrySetResult(), _ => { });
 
         var asking = rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
         await held.Task.WaitAsync(_wait, Token);
@@ -354,7 +418,7 @@ public sealed class RelayTests
         await using var rig = await RelayRig.KeyedAsync(owner: false);
 
         var notRunning = await rig.Browser.RequestAsync("get-databasehash", null, Token);
-        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, new BrowserUnlocks(BrowserPairings.In(rig.Home), TimeProvider.System), _ => { }, _ => { }))
+        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, new BrowserUnlocks(BrowserPairings.In(rig.Home), new WaitingToUnlock(TimeProvider.System), TimeProvider.System), _ => { }, _ => { }))
         {
             var locked = await rig.Browser.RequestAsync("get-databasehash", null, Token);
 
@@ -369,14 +433,18 @@ public sealed class RelayTests
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
         var key = Key();
-        var unlocks = new BrowserUnlocks(Paired(rig, key), TimeProvider.System);
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => held.TrySetResult(), _ => { });
+        var answered = new CountingClock();
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ => held.TrySetResult(), _ => { }, answered);
 
         var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
         await held.Task.WaitAsync(_wait, Token);
         rig.Owner.Listen();
-        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+
+        // The app has answered two more of the relay's asks of where its request stands since the owner listened, each still waiting.
+        var since = answered.Timers;
+        Eventually.Holds(() => answered.Timers >= since + 2, _wait, "the relay stopped asking where its request stands");
         Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
         unlocks.Refused();
         var answer = await asking.WaitAsync(_wait, Token);
@@ -390,7 +458,7 @@ public sealed class RelayTests
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
 
-        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, new BrowserUnlocks(BrowserPairings.In(rig.Home), TimeProvider.System, everyVaultLocked: () => false), _ => { }, _ => { }))
+        using (BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, new BrowserUnlocks(BrowserPairings.In(rig.Home), new WaitingToUnlock(TimeProvider.System), TimeProvider.System, () => false), _ => { }, _ => { }))
         {
             var unlockedApp = await rig.Browser.RequestAsync("get-databasehash", null, Token);
 
@@ -402,9 +470,9 @@ public sealed class RelayTests
     public async Task A_request_naming_a_pairing_this_computer_does_not_list_opens_no_unlock()
     {
         await using var rig = await RelayRig.KeyedAsync(owner: false);
-        var unlocks = new BrowserUnlocks(Paired(rig, Key()), TimeProvider.System);
+        var unlocks = new BrowserUnlocks(Paired(rig, Key()), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
         var shown = 0;
-        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, unlocks, _ => Interlocked.Increment(ref shown), _ => { });
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ => Interlocked.Increment(ref shown), _ => { });
 
         var answer = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
 
@@ -458,21 +526,20 @@ public sealed class RelayTests
     }
 
     [Fact]
-    public async Task With_every_vault_locked_a_request_is_answered_as_not_open_and_knocks_the_first_vaults_app_once()
+    public async Task With_every_vault_locked_a_request_is_answered_as_not_open_and_puts_one_row_on_the_first_vaults_app()
     {
         await using var rig = await RelayRig.KeyedAsync(owner: true, "Acme");
         rig.Owner.Session = null;
         rig.Others["Acme"].Session = null;
-        using var heard = new SemaphoreSlim(0);
-        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, () => heard.Release(), _ => { });
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, rig.Identity, waiting, _ => { }, _ => { });
 
         var asking = await rig.Browser.RequestAsync("get-databasehash", null, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
 
         Assert.Equal("1", asking.ErrorCode);
         Assert.Single(rig.Owner.Heard);
         Assert.Single(rig.Others["Acme"].Heard);
-        Assert.True(await heard.WaitAsync(_wait, Token), "the locked app was not told");
-        Assert.True(await KnocksHeardAsync(rig.LockedAppName, heard) == 0, "the locked app was told twice");
+        Assert.Equal(1, await RowsBeforeOursAsync(rig.LockedAppName, waiting));
     }
 
     /// <summary>
@@ -921,6 +988,53 @@ public sealed class RelayTests
         Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Frames], paired.Message!["features"]!.AsArray().Select(feature => (string?)feature));
     }
 
+    /// <summary>
+    /// The extension sends its version before it knows what keypaste decides, so the check is answered whatever it says: an owner
+    /// that does not decide it gets nothing, and one that does gets an empty version for none or one no manifest writes, so it can
+    /// tell an extension too old to report from a relay that forwards nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "1.0.3", "1.0.3")]
+    [InlineData(false, "1.0.3", null)]
+    [InlineData(true, "1.0.3; a note", "")]
+    [InlineData(true, "", "")]
+    [InlineData(true, null, "")]
+    [InlineData(false, null, null)]
+    public async Task A_check_names_the_extension_s_version_only_to_an_owner_that_decides_it(bool decided, string? version, string? forwarded)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decided ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        var key = Key();
+        var fields = Pairing(key);
+
+        if (version is not null)
+        {
+            fields["version"] = version;
+        }
+
+        var check = await rig.Browser.RequestAsync("test-associate", fields, Token);
+
+        Assert.NotNull(check.Message);
+        Assert.Equal(
+            new BrowserCheckRequest(_pairing, key) { ExtensionVersion = forwarded, Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserCheckRequest>(rig.Owner.Asked[^1]));
+    }
+
+    [Theory]
+    [InlineData(true, true, "true")]
+    [InlineData(true, false, null)]
+    [InlineData(false, true, null)]
+    public async Task A_check_s_answer_asks_the_extension_to_check_for_an_update_only_when_the_owner_says_it_is_behind_and_decides_it(bool decided, bool behind, string? told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decided ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.CheckReply = new BrowserReply(BrowserOutcome.Done, string.Empty) { CheckForUpdate = behind };
+
+        var check = await CheckAsync(rig, Key());
+
+        Assert.Equal(told, (string?)check.Message!["checkUpdate"]);
+    }
+
     [Fact]
     public async Task A_fill_of_the_parts_a_page_shows_a_continuation_and_a_frame_reach_the_owner_and_where_it_continues_comes_back()
     {
@@ -1078,46 +1192,14 @@ public sealed class RelayTests
         return (answer, Stopwatch.GetElapsedTime(asked) - unwaited);
     }
 
-    /// <summary>How many knocks besides two of the test's own the app on <paramref name="endpoint"/> has heard, taking each from <paramref name="heard"/> so none is counted twice.</summary>
-    /// <remarks>
-    /// The app hears a knock before it hangs up on it, so the test's own are always counted. The app answers knocks in the
-    /// order its pipe instances were made, and a knock made after one of the test's has been answered waits on a later
-    /// instance than any knock before it, so every earlier knock is counted.
-    /// </remarks>
-    private static async Task<int> KnocksHeardAsync(string endpoint, SemaphoreSlim heard)
+    /// <summary>How many rows the app on <paramref name="endpoint"/> held before one of the test's own, which it holds after every request that reached it first.</summary>
+    private static async Task<int> RowsBeforeOursAsync(string endpoint, WaitingToUnlock waiting)
     {
-        await KnockAsync(endpoint);
-        await KnockAsync(endpoint);
-        var knocks = 0;
-
-        while (await heard.WaitAsync(0, Token))
-        {
-            knocks++;
-        }
-
-        // Without the two knocks the test made itself.
-        return knocks - 2;
-    }
-
-    /// <summary>Knocks on <paramref name="endpoint"/> and waits for the app to hang up.</summary>
-    private static async Task KnockAsync(string endpoint)
-    {
-        await using (var pipe = new NamedPipeClientStream(".", endpoint, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
-        {
-            await pipe.ConnectAsync(_wait, Token);
-            var discarded = new byte[1];
-
-            try
-            {
-                while (await pipe.ReadAsync(discarded, Token) > 0)
-                {
-                }
-            }
-            catch (IOException)
-            {
-                // A broken pipe is the app hanging up too.
-            }
-        }
+        var (token, refusal) = await LockedAppEndpoint.WaitAsync(endpoint, UnlockWaitKind.Agent, "the test", "a marker", Token);
+        Assert.True(token is not null, $"the test's own row was not held: {refusal}");
+        var rows = waiting.Waiting;
+        waiting.Refuse(token);
+        return rows.TakeWhile(row => row.Token != token).Count();
     }
 
     private static JsonObject Request(string action, string message, string nonce) =>
@@ -1142,5 +1224,19 @@ public sealed class RelayTests
         };
         File.WriteAllText(pairings.Path, new JsonObject { ["v"] = 1, ["home"] = new string('a', 32), ["pairings"] = new JsonArray(pairing) }.ToJsonString());
         return pairings;
+    }
+
+    /// <summary>The system's clock, counting the timers made on it: the app's endpoint bounds each connection it answers with one.</summary>
+    private sealed class CountingClock : TimeProvider
+    {
+        private int _timers;
+
+        internal int Timers => Volatile.Read(ref _timers);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Interlocked.Increment(ref _timers);
+            return System.CreateTimer(callback, state, dueTime, period);
+        }
     }
 }

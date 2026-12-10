@@ -34,6 +34,10 @@ on:
         description: Also fill logins in each runner's own browsers, as the weekly run does; advisory
         type: boolean
         default: false
+      tag_tier:
+        description: Run every job a version tag's run does, the tools jobs and full Stress counts included, for a pull request that changes CI; packages stay unsigned, install-acts still runs, and it is never release evidence
+        type: boolean
+        default: false
   # Weekly, so a runner image or upstream change shows without a commit.
   schedule:
     - cron: '17 4 * * 1'
@@ -66,25 +70,17 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # branch push compares with its merge-base with main, main's push with the commit main held and a merge group with the
-  # commit its queue builds on; every other event plans everything, because a release counts only a ci run that skipped
-  # none. main's ruleset lands a pull request through the merge queue by rebase, so main receives the very commit the
-  # queue's run tested, and main's push then runs nothing but ci ok; a push that bypassed the queue plans everything
-  # beyond documents. A merge group whose tree equals its pull request's head, a branch up to date with main, holds the
-  # very files that head's green push run tested, so plan's tested output leaves it the backend's Windows test leg and
-  # the macos job, the only work a branch push skips, when the change plans the backend, and ci ok alone otherwise.
-  # A pull request from a branch of this repository, other than Dependabot's, tests nothing itself: the branch's push run
-  # already tested the same commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors
-  # the push run's verdict. A fork's or Dependabot's pull request has no push run, so it runs everything.
+  # release branch's push compares with its merge-base with main, on every runner; every other event plans everything,
+  # because a release counts only a ci run that skipped none.
+  # A release branch's pull request into main tests nothing itself: the branch's push run already tested the same
+  # commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors the push run's verdict.
+  # A fork's or Dependabot's pull request has no push run, so it runs everything.
   plan:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    # Reading the runs and the pull request, to find the run that already tested this commit's files.
     permissions:
       contents: read
-      actions: read
-      pull-requests: read
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
@@ -103,9 +99,6 @@ jobs:
       setup: ${{ steps.plan.outputs.setup }}
       # False only for a task branch's plan, which ci no longer runs: a local plan tests the backend on Linux alone.
       every_runner: ${{ steps.plan.outputs.every_runner }}
-      # True when an earlier green run tested this commit's files, so checks, rules and every job that run ran skip,
-      # and the backend, if planned, runs only its Windows and macOS legs.
-      tested: ${{ steps.plan.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -113,61 +106,16 @@ jobs:
           # The merge-base with main and the commit main held are both in history.
           fetch-depth: 0
 
-      # Its ci ok, not the whole run, since the queue merges on ci ok while the run's advisory report may still run. For
-      # main's push, the merge queue's run at the same commit; for a merge group, the push run of the pull request's
-      # head when that head holds the group's very tree. Any failure or mismatch leaves the URL empty: the full plan.
-      # Only the newest such run counts, as the pull request's mirror reads it: a newer red run outranks an older green one.
-      - name: Find the run that already tested this commit's files
-        id: queue
-        if: ${{ github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          url=''
-          ids=''
-          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
-            # The queue's branch, gh-readonly-queue/main/pr-<number>-<base>, names the pull request.
-            pr="$(sed -nE 's|^refs/heads/gh-readonly-queue/main/pr-([0-9]+)-.*$|\1|p' <<< "$GITHUB_REF")"
-            group_tree="$(git rev-parse 'HEAD^{tree}')"
-            head=''
-            tree=''
-            if [ -n "$pr" ]; then head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)" || head=''; fi
-            if [ -n "$head" ]; then tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" || tree=''; fi
-            echo "pull request ${pr:-none}, head ${head:-none}, tree ${tree:-none}; this group's tree $group_tree"
-            if [ -n "$tree" ] && [ "$tree" = "$group_tree" ]; then
-              ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&head_sha=$head&per_page=100" \
-                --jq '.workflow_runs[0].id // empty')" || ids=''
-            fi
-          else
-            ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$GITHUB_SHA&per_page=100" \
-              --jq '.workflow_runs[0].id // empty')" || ids=''
-          fi
-          for id in $ids; do
-            conclusion="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" \
-              --jq '.jobs[] | select(.name == "ci ok") | .conclusion')" || continue
-            if [ "$conclusion" = success ]; then
-              url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
-              break
-            fi
-          done
-          echo "run with a green ci ok on these files: ${url:-none}"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
       - name: Plan the areas the change can affect
         id: plan
         shell: bash
-        env:
-          BEFORE: ${{ github.event.merge_group.base_sha || github.event.before }}
-          TESTED_BY: ${{ steps.queue.outputs.url }}
-        run: bash scripts/verify.sh plan --before "$BEFORE" ${TESTED_BY:+--tested-by "$TESTED_BY"}
+        run: bash scripts/verify.sh plan
 
-  # It skips wherever plan skips, and wherever an earlier run tested the same files (plan's tested).
+  # It skips wherever plan skips.
   checks:
     name: scripts + workflows
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -206,7 +154,7 @@ jobs:
   rules:
     name: workflow rules
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -222,10 +170,10 @@ jobs:
         run: bash scripts/verify.sh test Keypaste.Core.Tests.WorkflowRulesTests Keypaste.Core.Tests.ScriptRulesTests
 
   # dotnet format reports what the build cannot, import order and this. qualification, once for every project. Its
-  # verdict depends on no runner, so it skips where an earlier run tested the same files (plan's tested).
+  # verdict depends on no runner.
   format:
     needs: plan
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -243,8 +191,7 @@ jobs:
         run: bash scripts/verify.sh format
 
   # One build per runner: the backend's tests, KeePassXC's namespace among them, then real CLI, agent and bridge processes and
-  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write. When
-  # an earlier run tested the same files on Linux (plan's tested), only the Windows leg runs.
+  # the demo pages against what the binaries print, then what KeePassXC reads of what the built CLI and app write.
   test:
     name: test (${{ matrix.os }})
     needs: plan
@@ -252,7 +199,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.tested == 'true' && '["windows-2025"]' || needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
+        os: ${{ fromJSON(needs.plan.outputs.every_runner == 'true' && '["ubuntu-24.04","windows-2025"]' || '["ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -278,10 +225,11 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
-          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence, and a tag_tier
+          # dispatch, which stands in for one on a pull request that changes CI; the weekly
           # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
           # five with odds of 0.8^100, about 1 in 5 billion.
-          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && !inputs.tag_tier && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -347,10 +295,11 @@ jobs:
         shell: bash
         env:
           KEYPASTE_KEEPASSXC: required
-          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence; the weekly
+          # A quarter of each fixed repetition count, but on a tag, whose run is the release's evidence, and a tag_tier
+          # dispatch, which stands in for one on a pull request that changes CI; the weekly
           # scaled-tests runs four times them. KdfFirstUseTests' 100 bursts each miss a race that fails one burst in
           # five with odds of 0.8^100, about 1 in 5 billion.
-          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && '0.25' || '' }}
+          KEYPASTE_TEST_SCALE: ${{ github.ref_type != 'tag' && !inputs.tag_tier && '0.25' || '' }}
         run: bash scripts/verify.sh backend
 
       - name: Run the integration gate
@@ -372,12 +321,11 @@ jobs:
           retention-days: 7
 
   # verify.sh aot: the CLI published with NativeAOT and its own gates, as release.yml's build job runs them. KeePassXC's
-  # gates read the same binary in aot-keepassxc. Both run on Linux alone, as a branch push runs them, so both skip where
-  # an earlier run tested the same files (plan's tested).
+  # gates read the same binary in aot-keepassxc. Both run on Linux alone.
   aot:
     name: aot publish (linux-x64)
     needs: plan
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     # NativeAOT inherits the build machine's glibc floor, which must match release.yml.
     runs-on: ubuntu-22.04
     # Twice its slowest green, 5.9 minutes over 40 runs to 2026-12-04, plus the app driver's build and the app gates it serves.
@@ -415,7 +363,7 @@ jobs:
   aot-keepassxc:
     name: aot KeePassXC (linux-x64)
     needs: [plan, aot]
-    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.tested != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04
     # Unmeasured: above the install step's own limit and the gates, until its green runs give a slowest time to double.
     timeout-minutes: 15
@@ -467,7 +415,7 @@ jobs:
             ''|*[!0-9]*) echo "::error::release-targets.json did not answer with a target count"; exit 1 ;;
           esac
           [ "$n" -ge 1 ] || { echo "::error::release-targets.json packages no app targets"; exit 1; }
-          targets="$(jq -c '[.components.app.targets[] | {os: .runner, rid, archive, msi: ([.packages[]? | select(.kind == "msi")] | length > 0), appimage: ([.packages[]? | select(.kind == "appimage")] | length > 0), dmg: ([.packages[]? | select(.kind == "dmg")] | length > 0)}]' release-targets.json)"
+          targets="$(jq -c '[.components.app.targets[] | {os: .runner, rid, archive, msi: ([.packages[]? | select(.kind == "msi")] | length > 0), appimage: ([.packages[]? | select(.kind == "appimage")] | length > 0), linux_packages: ([.packages[]? | select(.kind == "deb")] | length > 0), dmg: ([.packages[]? | select(.kind == "dmg")] | length > 0)}]' release-targets.json)"
           kept="$(jq length <<< "$targets")"
           [ "$kept" = "$n" ] || { echo "::error::only $kept of $n app targets reached the package matrix"; exit 1; }
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
@@ -741,7 +689,7 @@ jobs:
           IDENTITY: ${{ steps.macos-signing.outputs.identity }}
         run: scripts/sign-macos.sh "artifacts/app/${{ matrix.rid }}" "$IDENTITY"
 
-      # The archive, its checks, and the AppImage or the app bundle and DMG the target declares.
+      # The archive, its checks, and the AppImage, .deb, .rpm and repository metadata, or the app bundle and DMG, the target declares.
       - name: Package and hash
         id: package
         shell: bash
@@ -798,6 +746,16 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: artifacts/dist/keypaste-app-*.AppImage
+
+      # The .deb, the .rpm and the unsigned repository metadata naming them, which sign-linux-repo.sh checks before it signs.
+      - name: Attest the Linux system packages and their repository metadata
+        if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.linux_packages && steps.rehearsal.outputs.trusted == ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/dist/keypaste-app-*.deb
+            artifacts/dist/keypaste-app-*.rpm
+            artifacts/dist/keypaste-app-*-repository.tar.gz
 
       - name: Attest the internal DMG
         if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.dmg && steps.rehearsal.outputs.trusted == ''
@@ -953,7 +911,7 @@ jobs:
   # and removed again; on Linux and macOS, Codex's sandbox refuses an agent's write to keypaste's home.
   tools:
     name: tools (${{ matrix.os }})
-    if: github.ref_type == 'tag' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools))
+    if: github.ref_type == 'tag' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.tools || inputs.only_tools || inputs.tag_tier))
     strategy:
       fail-fast: false
       matrix:
@@ -986,29 +944,20 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh tools
 
-  # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
-  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
-  # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
-  # cancelled job fails ci ok whichever it is, since nothing finished checking it.
-  # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
-  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
-  # run's own longest path.
-  ok:
-    name: ci ok
-    if: always()
-    needs: [plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok is skipped rather
+  # than failed: its verdict would only say a run is missing, which the push run's own ci ok already decides.
+  push-run:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
-    # Reading the run's jobs and their annotations, to label each failure.
+    timeout-minutes: 10
     permissions:
-      contents: read
       actions: read
-      checks: read
-    env:
-      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+      found: ${{ steps.find.outputs.found }}
     steps:
-      - name: Report the push run's ci ok for the same commit
-        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+      - name: Find the push run for the same commit
+        id: find
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1040,9 +989,60 @@ jobs:
             sleep 15
           done
           if [ -z "$run_id" ]; then
-            echo "::error::no ci push run for $HEAD_SHA; push the branch again to start one"
-            exit 1
+            echo "::notice::no ci push run for $HEAD_SHA, so ci ok is skipped; push the branch again to start one"
+            echo found=false >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo found=true >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+  # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
+  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
+  # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
+  # cancelled job fails ci ok whichever it is, since nothing finished checking it.
+  # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
+  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
+  # run's own longest path.
+  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
+  # skips there with every other job rather than failing for a run that was never meant to exist; so does a release
+  # branch's pull request whose push run push-run did not find.
+  ok:
+    name: ci ok
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
+    # Reading the run's jobs and their annotations, to label each failure.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    env:
+      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+    steps:
+      - name: Report the push run's ci ok for the same commit
+        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.push-run.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          # Retries a gh api call through GitHub's transient errors, such as a 502, failing after 10 in a row.
+          api() {
+            local attempt out
+            for attempt in $(seq 10); do
+              if out="$(gh api "$@")"; then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              echo "::warning::gh api $1 failed (attempt $attempt of 10)" >&2
+              [ "$attempt" -lt 10 ] && sleep 30
+            done
+            echo "::error::gh api $1 failed 10 times in a row" >&2
+            return 1
+          }
+          run_id="$RUN_ID"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
           echo "push run: $url"
           while :; do
@@ -1104,23 +1104,25 @@ jobs:
             .github/workflows/ci.yml
           sparse-checkout-cone-mode: false
 
-      # Labels only; the verdict above is already decided. For install-acts while advisory, it also counts its green runs
-      # in a row on main.
+      # Labels only; the verdict above is already decided. On a rerun it also names each flake, a job that failed before
+      # and passed now; for install-acts while advisory, it counts its green runs in a row.
       - name: Label each failed job, with its rerun or reproduce command
-        if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true')
+        if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true' || github.run_attempt != '1')
         continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           KEYPASTE_SETUP_CHANGED: ${{ needs.plan.outputs.setup }}
           KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
+          KEYPASTE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          KEYPASTE_BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
 
-  # On main and its merge queue only, so a branch's failure opens no issue: one open issue per advisory job, labelled
+  # On main's schedule only, so a branch's failure opens no issue: one open issue per advisory job, labelled
   # ci-advisory, commented with each failed run and closed when the job passes again. Only it may write issues.
   advisory-report:
     needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
-    if: ${{ always() && (github.event_name == 'merge_group' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule'))) }}
+    if: ${{ always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

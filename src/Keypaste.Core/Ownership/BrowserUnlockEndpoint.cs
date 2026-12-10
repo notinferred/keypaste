@@ -1,8 +1,6 @@
-using System.IO.Pipes;
-using System.Net.Sockets;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Ownership;
 
@@ -15,17 +13,17 @@ namespace Keypaste.Core.Ownership;
 /// A pipe restricted to the current user, as the locked app's is, named from the vault's identity beside it. Each connection
 /// carries one line of JSON and gets one back: <c>browser-unlock</c>, naming the build, the pairing and its key, the tab's URL
 /// and the action, answered with a token when <see cref="BrowserUnlocks"/> holds it, which it never does while a vault is unlocked;
-/// or <c>browser-unlock-state</c>, naming a token, answered with where it stands and whether every vault in the app is locked. A line longer than <see cref="LongestLine"/>, or none within a second, gets nothing.
+/// or <c>browser-unlock-state</c>, naming a token, answered with where it stands and whether every vault in the app is locked. A line longer than <see cref="LongestLine"/>, or none within a second on the app's clock, gets nothing.
 /// </para>
 /// <para>
-/// What a same-user process sends here can at most put keypaste's unlock in front of the person for a pairing the pairings file
-/// lists (T-69, T-50); nothing here releases or writes anything.
+/// What a same-user process sends here can at most put a row on keypaste's unlock screen, which wakes it, for a pairing the pairings
+/// file lists (T-69, T-50); nothing here releases or writes anything.
 /// </para>
 /// </remarks>
 public sealed class BrowserUnlockEndpoint : IDisposable
 {
     /// <summary>The longest line either side sends.</summary>
-    public const int LongestLine = 8 * 1024;
+    public const int LongestLine = EndpointLines.LongestLine;
 
     private static readonly TimeSpan _connectBound = TimeSpan.FromMilliseconds(200);
 
@@ -35,10 +33,10 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
     private readonly KnockListener _listener;
 
-    private BrowserUnlockEndpoint(string name, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held, Action<string> unreachable)
+    private BrowserUnlockEndpoint(string name, VaultIdentity vault, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held, Action<string> unreachable, TimeProvider clock)
     {
         Name = name;
-        _listener = new KnockListener(name, (pipe, stop) => AnswerAsync(pipe, unlocks, held, stop), unreachable);
+        _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, unlocks, held), _lineBound, clock, stop), unreachable);
     }
 
     /// <summary>The pipe this listens on.</summary>
@@ -46,29 +44,32 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
     /// <summary>The endpoint a locked app listens on for browsers' unlocks of <paramref name="vault"/>.</summary>
     /// <param name="vault">The vault, as every keypaste process names it.</param>
-    /// <returns><see cref="LockedAppEndpoint.Prefix"/>, <c>u</c> and the vault's key less its first character, as long as the locked app's name.</returns>
+    /// <returns><see cref="VaultIdentity.LockedAppPrefix"/>, <c>u</c> and the vault's key less its first character, as long as the locked app's name.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
     public static string NameFor(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return LockedAppEndpoint.Prefix + "u" + vault.Key[1..];
+        return VaultIdentity.LockedAppPrefix + "u" + vault.Key[1..];
     }
 
-    /// <summary>Listens on <paramref name="name"/> for browsers' requests to unlock.</summary>
+    /// <summary>Listens on <paramref name="name"/> for browsers' requests to unlock <paramref name="vault"/>.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
+    /// <param name="vault">The vault whose unlock a held request waits on.</param>
     /// <param name="unlocks">What holds the one request at a time.</param>
     /// <param name="held">Told of each request held, on a pool thread, to put keypaste's unlock in front of the person.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound.</param>
+    /// <param name="clock">The clock a peer's line is bounded on; null for the system's.</param>
     /// <returns>The endpoint, bound before this returns; disposing it stops listening.</returns>
-    public static BrowserUnlockEndpoint Listen(string name, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held, Action<string> unreachable)
+    public static BrowserUnlockEndpoint Listen(string name, VaultIdentity vault, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held, Action<string> unreachable, TimeProvider? clock = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(unlocks);
         ArgumentNullException.ThrowIfNull(held);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new BrowserUnlockEndpoint(name, unlocks, held, unreachable);
+        return new BrowserUnlockEndpoint(name, vault, unlocks, held, unreachable, clock ?? TimeProvider.System);
     }
 
     /// <summary>Asks the locked app on <paramref name="name"/> to unlock for one request.</summary>
@@ -127,40 +128,14 @@ public sealed class BrowserUnlockEndpoint : IDisposable
     /// <summary>Stops listening.</summary>
     public void Dispose() => _listener.Dispose();
 
-    private static async Task AnswerAsync(NamedPipeServerStream pipe, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held, CancellationToken stop)
+    private static JsonObject Answer(JsonObject line, VaultIdentity vault, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held)
     {
-        try
-        {
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            bound.CancelAfter(_lineBound);
-
-            if (await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false) is not { } line)
-            {
-                return;
-            }
-
-            var reply = Answer(line, unlocks, held);
-            await WriteLineAsync(pipe, reply, bound.Token).ConfigureAwait(false);
-
-            // Hanging up before the peer has read the reply discards it on Windows, so the peer hangs up first.
-            while (await pipe.ReadAsync(new byte[1], bound.Token).ConfigureAwait(false) > 0)
-            {
-            }
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
-        {
-            // The peer went, was too slow, or keypaste is stopping: nothing more is owed it.
-        }
-    }
-
-    private static JsonObject Answer(JsonObject line, BrowserUnlocks unlocks, Action<BrowserUnlockHeld> held)
-    {
-        string? Text(string name) => line[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        string? Text(string name) => EndpointLines.Text(line, name);
 
         switch (Text("kind"))
         {
             case "browser-unlock" when Text("browser") is { } browser && Text("pairing") is { } pairing && Text("key") is { } key && Text("url") is { } url && Text("action") is { } action:
-                if (unlocks.TryHold(new BrowserUnlockAsk(browser, pairing, key, url, action), out var refusal) is { } holding)
+                if (unlocks.TryHold(new BrowserUnlockAsk(browser, pairing, key, url, action), vault, out var refusal) is { } holding)
                 {
                     held(holding);
                     return new JsonObject { ["token"] = holding.Token };
@@ -168,83 +143,12 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
                 return new JsonObject { ["refusal"] = refusal };
             case "browser-unlock-state" when Text("token") is { } token:
-                return new JsonObject { ["state"] = unlocks.StateOf(token).ToString(), ["locked"] = unlocks.EveryVaultLocked() };
+                return new JsonObject { ["state"] = unlocks.StateOf(token).ToString(), ["locked"] = unlocks.EveryVaultLocked };
             default:
                 return new JsonObject { ["refusal"] = "keypaste did not understand the request" };
         }
     }
 
-    private static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, JsonObject request, CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-
-        try
-        {
-            // Connected off the pool, for the reason ApproverClient.TryConnectAsync gives: a pool-run connect can expire before it tries the pipe.
-            await using var pipe = await Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken).ConfigureAwait(false);
-
-            if (pipe is null)
-            {
-                return null;
-            }
-
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            bound.CancelAfter(_lineBound + _lineBound);
-            await WriteLineAsync(pipe, request, bound.Token).ConfigureAwait(false);
-            return await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or SocketException or InvalidOperationException or OperationCanceledException)
-        {
-            return null;
-        }
-    }
-
-    private static async Task WriteLineAsync(Stream pipe, JsonObject line, CancellationToken cancellationToken)
-    {
-        var bytes = Encoding.UTF8.GetBytes(line.ToJsonString() + "\n");
-
-        if (bytes.Length > LongestLine)
-        {
-            throw new IOException("the line is longer than the endpoint reads");
-        }
-
-        await pipe.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>One line of JSON, or null when it is too long, not an object or never ends; each side sends one line and nothing after it.</summary>
-    /// <remarks>Read as it arrives rather than a byte at a time: on Windows each read is a trip through the thread pool, and a few hundred of them can outlast the line's bound on a busy one.</remarks>
-    private static async Task<JsonObject?> ReadLineAsync(Stream pipe, CancellationToken cancellationToken)
-    {
-        var buffer = new byte[LongestLine];
-        var length = 0;
-
-        while (length < buffer.Length)
-        {
-            var read = await pipe.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false);
-
-            if (read == 0)
-            {
-                return null;
-            }
-
-            var end = buffer.AsSpan(length, read).IndexOf((byte)'\n');
-
-            if (end >= 0)
-            {
-                try
-                {
-                    return JsonNode.Parse(buffer.AsSpan(0, length + end)) as JsonObject;
-                }
-                catch (JsonException)
-                {
-                    return null;
-                }
-            }
-
-            length += read;
-        }
-
-        return null;
-    }
+    private static Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, JsonObject request, CancellationToken cancellationToken) =>
+        EndpointLines.ExchangeAsync(name, connectBound, _lineBound + _lineBound, request, cancellationToken);
 }

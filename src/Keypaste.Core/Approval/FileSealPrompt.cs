@@ -1,3 +1,5 @@
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>How one line of a changed <c>.env.keypaste</c> compares with the copy last verified on this computer.</summary>
@@ -207,7 +209,7 @@ public sealed record FileSealPrompt
     }
 
     private static string OneLine(string text) =>
-        DisplayTextSanitizer.Sanitize(text.Replace('\t', ' '), EnvReleasePrompt.MaximumDirectoryLength).Text;
+        DisplayTextSanitizer.Sanitize(text.Replace('\t', ' '), EnvRequestRules.MaximumDirectoryLength).Text;
 
     /// <summary>A line sanitized as <see cref="OneLine"/> does, never shortened: a file is at most <see cref="DotEnv.MaximumBytes"/>.</summary>
     private static string Whole(string text) =>

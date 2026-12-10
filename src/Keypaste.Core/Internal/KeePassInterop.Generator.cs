@@ -67,7 +67,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        PwEntry kept = new(true, true);
+        PwEntry kept = NewEntry();
         SetField(kept, PwDefs.TitleField, kept.CreationTime.ToUniversalTime().ToString(_generatedTitleFormat, CultureInfo.InvariantCulture));
         SetField(kept, PwDefs.UserNameField, string.Empty);
         kept.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, utf8));
@@ -196,9 +196,4 @@ internal sealed partial class KeePassInterop
         return null;
     }
 
-    private void Forget(PwGroup group, PwEntry entry)
-    {
-        group.Entries.Remove(entry);
-        _database.DeletedObjects.Add(new PwDeletedObject(entry.Uuid, DateTime.UtcNow));
-    }
 }

@@ -29,6 +29,7 @@ If you don't, the update installs the next time you quit keypaste yourself, once
 - **"Couldn't reach dl.keypaste.com."** Check your connection, then click **Check now**.
 - **keypaste says nothing changed** because the download didn't match or wasn't signed by keypaste. Your copy is untouched. Download keypaste from [keypaste.com/download](https://keypaste.com/download/) instead.
 - **"keypaste can't write to the folder it's installed in."** Move keypaste to a folder you can write to, such as Applications, or download the update from keypaste.com.
+- **"Updating needs an administrator."** On a Mac, your account can't change keypaste where it's installed, such as a standard account with keypaste in Applications, and nothing was downloaded. Ask an administrator to update keypaste, or download it from [keypaste.com/download](https://keypaste.com/download/) and drag it to Applications, entering an administrator's name and password when asked.
 
 ## Related
 

@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -16,7 +16,7 @@ namespace Keypaste.Core.Updates;
 /// own assessment of it is one of those checks. A newer keypaste already in Applications is opened rather than replaced,
 /// only once it passes the same checks. Only a volume <c>hdiutil</c> lists as a mounted disk image is ejected.
 /// </remarks>
-public sealed partial class MoveToApplications
+public sealed class MoveToApplications
 {
     /// <summary>
     /// Waits for process $1 to end; unless $3 is empty, swaps bundle $3 in at $2 as an update does, keeping the old one at $4
@@ -89,40 +89,12 @@ public sealed partial class MoveToApplications
         return bundle is not null && bundle.EndsWith(".app", StringComparison.Ordinal) ? bundle : null;
     }
 
-    /// <summary>The volume under <c>/Volumes</c> a path is on, which the move ejects only once it is known to be a disk image.</summary>
-    /// <param name="bundle">A path inside the running bundle, or the bundle.</param>
-    /// <returns>Such as <c>/Volumes/keypaste</c>.</returns>
-    internal static string? VolumeOf(string bundle)
-    {
-        const string Volumes = "/Volumes/";
-
-        if (!bundle.StartsWith(Volumes, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var end = bundle.IndexOf('/', Volumes.Length);
-        return end < 0 ? null : bundle[..end];
-    }
-
-    /// <summary>Whether <paramref name="volume"/> is a mounted disk image, as <c>hdiutil info</c> lists its mount points.</summary>
-    /// <param name="volume">Such as <c>/Volumes/keypaste</c>.</param>
-    /// <param name="runner">Runs <c>hdiutil</c>.</param>
-    /// <returns>False for a USB drive, another disk, a network share, or when <c>hdiutil</c> does not answer.</returns>
-    internal static bool IsMountedDiskImage(string volume, IProcessRunner runner)
-    {
-        var listed = runner.Run(MacBundleUpdate.Hdiutil, ["info", "-plist"], null, new UTF8Encoding(false), TimeSpan.FromSeconds(10));
-
-        return listed.Succeeded && MountPoint().Matches(listed.StandardOutput).Any(point =>
-            string.Equals(System.Net.WebUtility.HtmlDecode(point.Groups[1].Value), volume, StringComparison.Ordinal));
-    }
-
     /// <summary>Copies the app into Applications and checks the copy.</summary>
     /// <returns>Ready, with what finishes the move once the app quits, or refused with nothing in Applications changed.</returns>
     public UpdateInstall Prepare()
     {
         var installed = Path.Combine(_applications, "keypaste.app");
-        var volume = VolumeOf(Bundle) is { } mounted && IsMountedDiskImage(mounted, _runner) ? mounted : string.Empty;
+        var volume = MacAppLocation.VolumeOf(Bundle) is { } mounted && MacAppLocation.IsMountedDiskImage(mounted, _runner) ? mounted : string.Empty;
         var checks = new MacBundleUpdate(_runner, _launcher);
 
         // A newer keypaste already there opens instead, only once it passes the checks the copy would; one that fails is replaced.
@@ -165,9 +137,6 @@ public sealed partial class MoveToApplications
 
         return shown.Succeeded && SemanticVersion.TryParse(shown.StandardOutput.Trim(), out var version) ? version : null;
     }
-
-    [GeneratedRegex("<key>mount-point</key>\\s*<string>([^<]*)</string>")]
-    private static partial Regex MountPoint();
 
     private ProcessResult Run(string tool, params string[] arguments) =>
         _runner.Run(tool, arguments, null, new UTF8Encoding(false), _toolTime);

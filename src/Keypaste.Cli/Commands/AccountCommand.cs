@@ -3,9 +3,8 @@ using System.CommandLine;
 using System.Globalization;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -39,7 +38,7 @@ internal static class AccountCommand
     {
         if (signIn.Current is { } current)
         {
-            return Refuse(context, $"this computer is signed in as {Shown(current.Email)}; run `keypaste account logout` first", CliApp.ExitUsageError);
+            return Refuse(context, $"this computer is signed in as {Shown(current.Email)}; run `keypaste account logout` first", ExitCode.UsageError);
         }
 
         // A keypaste account is one of keypaste's online services, so its terms come before the email is asked for.
@@ -51,13 +50,13 @@ internal static class AccountCommand
         var email = line.GetValue(_email) ?? context.Prompt.ReadLine("Email: ");
         if (email is null)
         {
-            return Refuse(context, "no email address given", CliApp.ExitUsageError);
+            return Refuse(context, "no email address given", ExitCode.UsageError);
         }
 
         var (started, message) = signIn.StartAsync(email, CancellationToken.None).GetAwaiter().GetResult();
         if (started is null)
         {
-            return Refuse(context, message, AccountStore.IsEmail(email.Trim()) ? CliApp.ExitInternalError : CliApp.ExitUsageError);
+            return Refuse(context, message, AccountStore.IsEmail(email.Trim()) ? ExitCode.InternalError : ExitCode.UsageError);
         }
 
         var style = context.ConsoleStyle;
@@ -88,9 +87,9 @@ internal static class AccountCommand
         return outcome.End switch
         {
             SignInEnd.SignedIn => Done(context, $"signed in as {Shown(outcome.Account!.Email)}"),
-            SignInEnd.Expired => Refuse(context, "the link expired, or too many wrong codes were typed, before it was confirmed; run `keypaste account login` again", CliApp.ExitInternalError),
-            SignInEnd.Cancelled => Refuse(context, "stopped waiting; nothing was signed in", CliApp.ExitInterrupted),
-            _ => Refuse(context, outcome.Message, CliApp.ExitInternalError),
+            SignInEnd.Expired => Refuse(context, "the link expired, or too many wrong codes were typed, before it was confirmed; run `keypaste account login` again", ExitCode.InternalError),
+            SignInEnd.Cancelled => Refuse(context, "stopped waiting; nothing was signed in", ExitCode.Interrupted),
+            _ => Refuse(context, outcome.Message, ExitCode.InternalError),
         };
     });
 
@@ -132,7 +131,7 @@ internal static class AccountCommand
         {
             var ended = status.Message.Length > 0 ? $"{status.Message} {dot} " : string.Empty;
             context.Stderr.WriteLine($"  not signed in {dot} {ended}share links on keypaste.com need `keypaste account login`");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var since = TimeZoneInfo.ConvertTime(account.IssuedAt, context.Clock.LocalTimeZone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -143,7 +142,7 @@ internal static class AccountCommand
             context.Stderr.WriteLine(context.ConsoleStyle.Paint(context.Stderr, Tone.Muted, $"  {status.Message}, so this is what this computer last knew"));
         }
 
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     });
 
     private static int Logout(ParseResult line, CliContext context) => Signing(context, signIn =>
@@ -153,13 +152,13 @@ internal static class AccountCommand
         if (signIn.Current is null)
         {
             context.Stderr.WriteLine("  not signed in");
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         }
 
         var change = signIn.SignOutAsync(everywhere, CancellationToken.None).GetAwaiter().GetResult();
         return change.Ok
             ? Done(context, everywhere ? "signed out of every computer" : "signed out")
-            : Refuse(context, change.Message, CliApp.ExitInternalError);
+            : Refuse(context, change.Message, ExitCode.InternalError);
     });
 
     private static int Delete(ParseResult line, CliContext context) => Signing(context, signIn =>
@@ -169,25 +168,25 @@ internal static class AccountCommand
         // Deleting ends every link the account made, so a piped run says so rather than whatever stdin's next line is.
         if (!assumeYes && !context.Prompt.IsInteractive)
         {
-            return Refuse(context, "--yes is required when stdin is not a terminal", CliApp.ExitUsageError);
+            return Refuse(context, "--yes is required when stdin is not a terminal", ExitCode.UsageError);
         }
 
         if (signIn.Current is not { } account)
         {
-            return Refuse(context, "this computer is not signed in to a keypaste account", CliApp.ExitUsageError);
+            return Refuse(context, "this computer is not signed in to a keypaste account", ExitCode.UsageError);
         }
 
         if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine(
                 $"Delete the keypaste account {Shown(account.Email)}? Your share links stop opening. Your vaults aren't affected. [y/N] ")))
         {
             context.Stderr.WriteLine("Cancelled.");
-            return CliApp.ExitRefused;
+            return ExitCode.Refused;
         }
 
         var change = signIn.DeleteAsync(CancellationToken.None).GetAwaiter().GetResult();
         return change.Ok
             ? Done(context, $"deleted the keypaste account {Shown(account.Email)}")
-            : Refuse(context, change.Message, CliApp.ExitInternalError);
+            : Refuse(context, change.Message, ExitCode.InternalError);
     });
 
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
@@ -208,7 +207,7 @@ internal static class AccountCommand
     {
         var style = context.ConsoleStyle;
         context.Stderr.WriteLine($"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} {what}");
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     private static string Shown(string email) => EntryNameSanitizer.SanitizeProse(email).Text;

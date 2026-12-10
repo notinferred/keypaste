@@ -526,15 +526,16 @@ public sealed class VaultRecycleBinTests : IDisposable
     [Fact]
     public void AnItemOfADeletedGroup_IsListedWithThePathItHad_AndIsLiveNowhere()
     {
-        using var vault = Servers(out _);
-        var before = DateTime.UtcNow.AddSeconds(-1);
+        var clock = new ManualClock();
+        using var vault = Servers(out _, clock: clock);
+        clock.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
 
         Assert.Equal(
             ["servers/db/B", "servers/web/A"],
             vault.ReadRecycled().Select(row => $"{row.OriginalGroupPath}/{row.Title}").Order(StringComparer.Ordinal));
-        Assert.All(vault.ReadRecycled(), row => Assert.True(row.DeletedUtc >= before));
+        Assert.All(vault.ReadRecycled(), row => Assert.Equal(clock.GetUtcNow().UtcDateTime, row.DeletedUtc));
 
         Assert.DoesNotContain(vault.ReadGroupPaths(), group => group.StartsWith("servers", StringComparison.Ordinal));
         Assert.Empty(vault.ReadEntries());
@@ -755,11 +756,11 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     /// <summary>Two entries in two groups under <c>servers</c>, saved.</summary>
-    private Vault Servers(out string path, string? at = null)
+    private Vault Servers(out string path, string? at = null, TimeProvider? clock = null)
     {
         path = at ?? NewVaultPath();
 
-        var vault = ClaimedVault.Create(path, MasterPassword);
+        var vault = ClaimedVault.Create(path, MasterPassword, clock ?? TimeProvider.System);
         vault.AddEntry(new VaultEntry { Title = "A", Password = "a-value", GroupPath = "servers/web" });
         vault.AddEntry(new VaultEntry { Title = "B", Password = "b-value", GroupPath = "servers/db" });
         vault.Save();

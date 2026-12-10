@@ -2,11 +2,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Xunit;
 
@@ -82,8 +82,8 @@ public sealed class SetupVerbTests
 
     // On macOS the bridge is registered with every link in its path resolved, /var's among them.
     private static string ServerPath(CliHarness harness) => OperatingSystem.IsMacOS()
-        ? PathIdentity.Canonical(Path.Combine(harness.Directory, McpServerLocator.ExecutableName))
-        : Path.Combine(harness.Directory, McpServerLocator.ExecutableName);
+        ? PathIdentity.Canonical(Path.Combine(harness.Directory, CliProgram.ExecutableName))
+        : Path.Combine(harness.Directory, CliProgram.ExecutableName);
 
     private static McpClientMachine Machine(CliHarness harness) =>
         McpClientMachine.From(name => harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
@@ -119,7 +119,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
         Assert.Contains($"-- {ServerPath(harness)} mcp --vault ", call, StringComparison.Ordinal);
@@ -135,7 +135,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         harness.ProcessPath = Path.Combine(harness.Directory, "dotnet");
 
-        Assert.NotEqual(CliApp.ExitSuccess, RunSetup(harness, "--tool", "claude-code"));
+        Assert.NotEqual(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
 
         Assert.Empty(harness.ProcessRunner.Calls);
         Assert.Contains("rather than through dotnet", harness.Err, StringComparison.Ordinal);
@@ -146,7 +146,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("gemini");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "gemini-cli"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "gemini-cli"));
 
         Assert.StartsWith($"gemini mcp add --scope user keypaste {ServerPath(harness)} -- mcp --vault ", Assert.Single(Ran(harness), Adds), StringComparison.Ordinal);
         Assert.Contains("  gemini-cli       configured; Gemini CLI starts keypaste only in folders you have trusted", harness.Out, StringComparison.Ordinal);
@@ -157,7 +157,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness));
 
         Assert.Contains("  codex            not installed on this machine", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(harness.ProcessRunner.Calls, c => c.Contains("codex", StringComparison.Ordinal));
@@ -169,7 +169,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude", "codex");
         var cursor = Seed(harness, "cursor", "{}");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--dry-run", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--dry-run", "--vault", harness.VaultPath));
 
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains("  claude-code      claude mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
@@ -186,7 +186,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("n");
 
-        harness.AssertExit(CliApp.ExitRefused, harness.Run("setup", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Refused, harness.Run("setup", "--vault", harness.VaultPath));
 
         Assert.Equal(["Connect keypaste to these 2 tools? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessRunner.RealCalls);
@@ -195,7 +195,7 @@ public sealed class SetupVerbTests
         harness.Prompt.PromptsSeen.Clear();
         harness.Prompt.Enqueue("y");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--vault", harness.VaultPath));
 
         Assert.Single(harness.Prompt.PromptsSeen);
         Assert.Equal(2, Ran(harness).Count(Adds));
@@ -207,7 +207,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         var cursor = Seed(harness, "cursor", "{}");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--vault", harness.VaultPath));
 
         Assert.Empty(harness.ProcessRunner.Calls);
         Assert.Equal("{}", File.ReadAllText(cursor));
@@ -220,7 +220,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         harness.Prompt.Interactive = true;
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Single(Ran(harness), Adds);
@@ -231,7 +231,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired();
 
-        harness.AssertExit(CliApp.ExitNotFound, RunSetup(harness));
+        harness.AssertExit(ExitCode.NotFound, RunSetup(harness));
 
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains("keypaste: no AI tool keypaste connects is installed here. Nothing was changed.", harness.Err, StringComparison.Ordinal);
@@ -243,11 +243,11 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude", "codex");
         harness.ProcessRunner.Refuses[Program(harness, "claude")] = "that scope is not writable here";
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness));
 
         harness.ProcessRunner.Refuses[Program(harness, "codex")] = "no";
 
-        harness.AssertExit(CliApp.ExitClientsRefused, RunSetup(harness));
+        harness.AssertExit(ExitCode.ClientsRefused, RunSetup(harness));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitUsageError, RunSetup(harness, "--tool", "emacs"));
+        harness.AssertExit(ExitCode.UsageError, RunSetup(harness, "--tool", "emacs"));
 
         Assert.Contains("no AI tool called 'emacs'", harness.Err, StringComparison.Ordinal);
         Assert.Contains("claude-code, codex, gemini-cli, devin, vscode, cursor", harness.Err, StringComparison.Ordinal);
@@ -273,7 +273,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, flag, "claude-code"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, flag, "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
         Assert.EndsWith("--client-label claude-code --allow-run --expose **", call, StringComparison.Ordinal);
@@ -290,7 +290,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
 
         Assert.Contains("there is no vault at", harness.Err, StringComparison.Ordinal);
         Assert.Single(Ran(harness), Adds);
@@ -302,7 +302,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         harness.ProcessRunner.Refuses[Program(harness, "claude")] = "that scope is not writable here";
 
-        harness.AssertExit(CliApp.ExitClientsRefused, RunSetup(harness, "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.ClientsRefused, RunSetup(harness, "--tool", "claude-code"));
 
         Assert.Contains("  claude-code      Claude Code refused", harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste: Claude Code said: that scope is not writable here", harness.Err, StringComparison.Ordinal);
@@ -316,7 +316,7 @@ public sealed class SetupVerbTests
         var cursor = Seed(harness, "cursor", Original);
         var backup = McpConfigFile.BackupPath(cursor);
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "cursor"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "cursor"));
 
         Assert.Contains($"  cursor           edit {cursor}: set mcpServers.keypaste ", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  cursor           configured; the original is kept as {backup}; restart Cursor to load it", harness.Out, StringComparison.Ordinal);
@@ -343,7 +343,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("n");
 
-        harness.AssertExit(CliApp.ExitRefused, harness.Run("setup", "--tool", "cursor", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Refused, harness.Run("setup", "--tool", "cursor", "--vault", harness.VaultPath));
 
         Assert.Equal(["Connect keypaste to this tool? [y/N] "], harness.Prompt.PromptsSeen);
 
@@ -367,7 +367,7 @@ public sealed class SetupVerbTests
         harness.SeedVault(_master, ("env/demo/KEY", "value"));
         ChosenVault.Choose(harness.Environment[KeypasteHome.EnvironmentVariable], harness.VaultPath, onlyIfNone: false);
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
         Assert.DoesNotContain("--vault", call, StringComparison.Ordinal);
@@ -381,7 +381,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.DoesNotContain("--vault", Assert.Single(Ran(harness), Adds), StringComparison.Ordinal);
         Assert.Contains("vault          none chosen yet", harness.Out, StringComparison.Ordinal);
@@ -394,7 +394,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         harness.Environment[VaultLocator.EnvironmentVariable] = harness.VaultPath;
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.Contains($"--vault {harness.VaultPath}", Assert.Single(Ran(harness), Adds), StringComparison.Ordinal);
         Assert.EndsWith(_nextStep, harness.Out.TrimEnd(), StringComparison.Ordinal);
@@ -407,7 +407,7 @@ public sealed class SetupVerbTests
         ChosenVault.Choose(harness.Environment[KeypasteHome.EnvironmentVariable], harness.VaultPath, onlyIfNone: false);
         harness.Environment[VaultLocator.EnvironmentVariable] = harness.VaultPath;
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.DoesNotContain("--vault", Assert.Single(Ran(harness), Adds), StringComparison.Ordinal);
         Assert.EndsWith(_nextStep, harness.Out.TrimEnd(), StringComparison.Ordinal);
@@ -418,7 +418,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("claude");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
         Assert.DoesNotContain("--audit-log", call, StringComparison.Ordinal);
@@ -437,7 +437,7 @@ public sealed class SetupVerbTests
         var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(KeypasteHome.Resolve(home), harness.VaultPath));
         var audit = KeypasteHome.AuditPath(home);
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.Contains(
             $"-- {ServerPath(harness)} mcp --vault {harness.VaultPath} --audit-log {audit} --approver {owner} --client-label claude-code",
@@ -455,7 +455,7 @@ public sealed class SetupVerbTests
         harness.Environment[KeypasteHome.EnvironmentVariable] = home;
         var cursor = Seed(harness, "cursor", "{}");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--yes"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--yes"));
 
         Assert.Empty(harness.ProcessRunner.Calls);
         Assert.Equal("{}", File.ReadAllText(cursor));
@@ -471,7 +471,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude");
         harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-test-pipe";
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
         Assert.Contains($"-- {ServerPath(harness)} mcp --approver keypaste-test-pipe --client-label claude-code", call, StringComparison.Ordinal);
@@ -486,7 +486,7 @@ public sealed class SetupVerbTests
         using var harness = Wired();
         var cursor = McpClientCatalog.Find("cursor")!.Configuration!.PathOn(Machine(harness))!;
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--link", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--link", "--vault", harness.VaultPath));
 
         Assert.Contains("  vscode           open this link to have VS Code add keypaste:", harness.Out, StringComparison.Ordinal);
         Assert.Contains("  cursor           open this link to have Cursor add keypaste:", harness.Out, StringComparison.Ordinal);
@@ -496,7 +496,7 @@ public sealed class SetupVerbTests
         Assert.False(File.Exists(cursor));
 
         Seed(harness, "cursor", "{}");
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "cursor"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "cursor"));
 
         var written = JsonNode.Parse(File.ReadAllText(cursor))!["mcpServers"]!["keypaste"];
         Assert.True(JsonNode.DeepEquals(written, CursorEntry(link)), link);
@@ -507,7 +507,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired("codex");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--link", "--tool", "cursor,codex"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--link", "--tool", "cursor,codex"));
 
         Assert.Contains("keypaste: codex takes no install link; vscode and cursor do", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
@@ -520,8 +520,8 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired();
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--link", "--tool", requested));
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--tool", requested));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--link", "--tool", requested));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--tool", requested));
 
         Assert.Contains($"keypaste: no AI tool called '{requested}'.", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Out);
@@ -532,7 +532,7 @@ public sealed class SetupVerbTests
     {
         using var harness = Wired();
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--link", "--remove"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--link", "--remove"));
 
         Assert.Empty(harness.Out);
     }
@@ -545,7 +545,7 @@ public sealed class SetupVerbTests
         Seed(harness, "vscode", "{}");
         harness.Environment["VSCODE_PORTABLE"] = Path.Combine(harness.Directory, "portable");
 
-        harness.AssertExit(CliApp.ExitClientsRefused, RunSetup(harness, "--tool", "vscode"));
+        harness.AssertExit(ExitCode.ClientsRefused, RunSetup(harness, "--tool", "vscode"));
 
         Assert.Contains("  vscode           skipped", harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste: VSCODE_PORTABLE is set", harness.Err, StringComparison.Ordinal);
@@ -560,7 +560,7 @@ public sealed class SetupVerbTests
         const string Unreadable = """{ "mcpServers": [] }""";
         var cursor = Seed(harness, "cursor", Unreadable);
 
-        harness.AssertExit(CliApp.ExitClientsRefused, RunSetup(harness, "--tool", "cursor"));
+        harness.AssertExit(ExitCode.ClientsRefused, RunSetup(harness, "--tool", "cursor"));
 
         Assert.Contains("  cursor           Cursor refused", harness.Out, StringComparison.Ordinal);
         Assert.Contains("  cursor           or open this link to have Cursor add keypaste:", harness.Out, StringComparison.Ordinal);
@@ -574,7 +574,7 @@ public sealed class SetupVerbTests
         using var harness = Wired();
         Seed(harness, "cursor", "{}");
 
-        harness.AssertExit(CliApp.ExitSuccess, RunSetup(harness, "--tool", "cursor"));
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "cursor"));
 
         Assert.Empty(Printed(harness, McpInstallLink.CursorPrefix));
     }
@@ -586,7 +586,7 @@ public sealed class SetupVerbTests
         Seed(harness, "claude-code", _holdingKeypaste);
         Seed(harness, "codex", "[mcp_servers.other]\ncommand = \"other\"\n");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--remove", "--yes"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--remove", "--yes"));
 
         Assert.Equal(["claude mcp remove --scope user keypaste"], Ran(harness));
         Assert.Contains("  claude-code      removed", harness.Out, StringComparison.Ordinal);
@@ -599,7 +599,7 @@ public sealed class SetupVerbTests
         using var harness = Wired("claude", "codex");
         harness.Prompt.Interactive = true;
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--remove"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--remove"));
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessRunner.RealCalls);
@@ -614,7 +614,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("y");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--remove"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--remove"));
 
         Assert.Equal(["Remove keypaste from these 2 tools? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Equal(["claude mcp remove --scope user keypaste", "codex mcp remove keypaste"], Ran(harness));
@@ -627,7 +627,7 @@ public sealed class SetupVerbTests
         Seed(harness, "claude-code", _holdingKeypaste);
         harness.ProcessRunner.Refuses[Program(harness, "claude")] = "No MCP server found with name: keypaste";
 
-        harness.AssertExit(CliApp.ExitClientsRefused, harness.Run("setup", "--remove", "--yes"));
+        harness.AssertExit(ExitCode.ClientsRefused, harness.Run("setup", "--remove", "--yes"));
 
         Assert.Contains("keypaste: Claude Code said: No MCP server found with name: keypaste", harness.Err, StringComparison.Ordinal);
     }
@@ -639,7 +639,7 @@ public sealed class SetupVerbTests
         var link = new ScriptedLink(harness.Directory, CliLinkState.Absent);
         harness.AppImage = new McpAppImage("/opt/keypaste.AppImage", link);
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.Equal(1, link.Links);
         Assert.Contains($"  keypaste         create {link.LinkPath}, a script that starts /opt/keypaste.AppImage cli", harness.Out, StringComparison.Ordinal);
@@ -658,7 +658,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("y");
 
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("setup", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--tool", "claude-code"));
 
         Assert.Equal([$"Replace {link.LinkPath} and connect keypaste to this tool? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Contains($"  keypaste         replace {link.LinkPath}, which is another program, with a script", harness.Out, StringComparison.Ordinal);
@@ -674,7 +674,7 @@ public sealed class SetupVerbTests
         harness.Prompt.Interactive = true;
         harness.Prompt.Enqueue("y");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("setup", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--tool", "claude-code"));
 
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Empty(harness.ProcessRunner.RealCalls);
@@ -693,7 +693,7 @@ public sealed class SetupVerbTests
         var link = new ScriptedLink(harness.Directory, CliLinkState.Absent) { Answer = new CliLinkResult(CliLinkOutcome.Failed, Reason: "Permission denied") };
         harness.AppImage = new McpAppImage("/opt/keypaste.AppImage", link);
 
-        harness.AssertExit(CliApp.ExitInternalError, harness.Run("setup", "--yes", "--tool", "claude-code"));
+        harness.AssertExit(ExitCode.InternalError, harness.Run("setup", "--yes", "--tool", "claude-code"));
 
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains($"keypaste: could not create {link.LinkPath}: Permission denied. Nothing else was changed.", harness.Err, StringComparison.Ordinal);

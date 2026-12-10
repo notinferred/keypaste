@@ -357,7 +357,7 @@ public sealed class AutoTypeSequenceTests
         plan.Dispose();
 
         Assert.Empty(plan.Steps);
-        Assert.Throws<ObjectDisposedException>(() => code.Code(TimeProvider.System));
+        Assert.Throws<ObjectDisposedException>(() => code.Code(new ManualClock()));
     }
 
     // ------------------------------------------------------------ what the plan shows

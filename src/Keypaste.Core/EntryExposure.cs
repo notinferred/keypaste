@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 

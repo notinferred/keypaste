@@ -2,7 +2,7 @@
 """Renders the macOS menu bar's template image from the one-colour icon.
 
 Reads assets/brand/keypaste-glyph-mono.svg, which scripts/outline-brand-marks.py writes, and writes
-src/Keypaste.App/Assets/keypaste-menu-bar.png: the "k." in black on transparent, centred on a square
+src/Keypaste.Desktop/Assets/keypaste-menu-bar.png: the "k." in black on transparent, centred on a square
 canvas, which macOS tints for the menu bar's appearance because the tray icon is marked a template.
 The glyph's outline is straight segments only, so it needs no library beyond the standard one.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "assets" / "brand" / "keypaste-glyph-mono.svg"
-TARGET = ROOT / "src" / "Keypaste.App" / "Assets" / "keypaste-menu-bar.png"
+TARGET = ROOT / "src" / "Keypaste.Desktop" / "Assets" / "keypaste-menu-bar.png"
 
 SIZE = 64
 # The glyph's height on the canvas, leaving the margin a menu bar icon keeps above and below.
