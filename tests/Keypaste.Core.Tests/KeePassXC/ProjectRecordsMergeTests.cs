@@ -15,8 +15,9 @@ public sealed class ProjectRecordsMergeTests
     [InlineData(false)]
     public void Both_copies_records_survive_KeePassXCs_merge_and_the_newer_copy_wins_for_one_both_changed(bool intoMine)
     {
+        var clock = new ManualClock();
         using var file = new KeePassXcVault();
-        using (var vault = file.Create())
+        using (var vault = file.Create(clock))
         {
             ProjectVariables.Set(vault, "shared", "BASE_KEY", "base-value");
             ProjectRecords.Ensure(vault, "shared");
@@ -25,19 +26,19 @@ public sealed class ProjectRecordsMergeTests
 
         var theirs = Path.Combine(file.Directory_, "theirs.kdbx");
         File.Copy(file.Path_, theirs);
-        var mine = Change(file.Path_, vault =>
+        var mine = Change(file.Path_, clock, vault =>
         {
             ProjectVariables.Set(vault, "one", "ONE_KEY", "one-value");
             ProjectVariables.Set(vault, "shared", "mine", "MINE_KEY", "mine-value");
         });
-        var them = Change(theirs, vault =>
+        var them = Change(theirs, clock, vault =>
         {
             ProjectVariables.Set(vault, "two", "TWO_KEY", "two-value");
             ProjectVariables.Set(vault, "shared", "THEIR_KEY", "their-value");
         });
 
-        // Their copy's entries an hour ahead, so a merge takes their record of the shared project as the newer.
-        var later = DateTime.UtcNow.AddHours(1);
+        // Their copy's entries an hour ahead of both copies' changes, so a merge takes their record of the shared project as the newer.
+        var later = clock.GetUtcNow().UtcDateTime.AddHours(1);
         ForeignEdit.InFile(theirs, KeePassXcCli.Password, database =>
         {
             foreach (var entry in database.RootGroup.GetEntries(true))
@@ -63,9 +64,9 @@ public sealed class ProjectRecordsMergeTests
     }
 
     /// <summary>Makes the change, gives each touched project its IDs, saves, and answers each record as written.</summary>
-    private static Dictionary<string, ProjectRecord> Change(string path, Action<Vault> change)
+    private static Dictionary<string, ProjectRecord> Change(string path, TimeProvider clock, Action<Vault> change)
     {
-        using var vault = ClaimedVault.Open(path, KeePassXcCli.Password);
+        using var vault = ClaimedVault.Open(path, KeePassXcCli.Password, clock);
         change(vault);
 
         foreach (var project in new[] { "one", "two", "shared" })

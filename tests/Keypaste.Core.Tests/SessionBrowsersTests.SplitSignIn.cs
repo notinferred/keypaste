@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -534,6 +535,6 @@ public sealed partial class SessionBrowsersTests
 
         var attached = await link.AttachAsync(new AttachRequest(VaultPath) { Browser = BrowserIdentity.ChromeWebStore.Caller }, Token);
 
-        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames], attached!.BrowserFeatures);
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version], attached!.BrowserFeatures);
     }
 }

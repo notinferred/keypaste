@@ -1,0 +1,63 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             x:Class="Keypaste.Desktop.Views.AccountSignInView"
+             x:DataType="vm:AccountSignInViewModel">
+
+  <!-- Signing in to a keypaste account: the address, then the code the emailed page must show. Its host draws the buttons. -->
+  <StackPanel Spacing="12">
+    <StackPanel Spacing="6" IsVisible="{Binding IsAsking}">
+      <TextBlock Classes="label" Text="{x:Static res:Strings.Email}" />
+      <!-- Return sends the link wherever the sheet is, Settings › Account included. -->
+      <TextBox x:Name="SignInEmail"
+               AutomationProperties.Name="{x:Static res:Strings.Email}"
+               PlaceholderText="{x:Static res:Strings.EmailExample}"
+               MaxLength="254"
+               Text="{Binding Email}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding SendCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+    </StackPanel>
+
+    <StackPanel Spacing="4" IsVisible="{Binding IsWaiting}">
+      <TextBlock x:Name="SignInWaiting" Classes="size-13" TextWrapping="Wrap" Text="{Binding WaitingText}" />
+      <TextBlock x:Name="SignInExpires" Classes="caption" TextWrapping="Wrap" Text="{Binding ExpiresText}" />
+    </StackPanel>
+
+    <!-- Where the link opened on a computer without keypaste, its page shows a code to type here. -->
+    <StackPanel Spacing="6" IsVisible="{Binding IsWaiting}">
+      <TextBlock Classes="label" Text="{x:Static res:Strings.SignInCode}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <TextBox x:Name="SignInCode"
+                 Classes="mono"
+                 AutomationProperties.Name="{x:Static res:Strings.SignInCode}"
+                 MaxLength="16"
+                 Text="{Binding TypedCode}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ConfirmCodeCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button x:Name="ConfirmSignInCode"
+                Grid.Column="1"
+                Classes.busy="{Binding ConfirmCodeCommand.IsRunning}"
+                Content="{x:Static res:Strings.Confirm}"
+                Command="{Binding ConfirmCodeCommand}" />
+      </Grid>
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenedItOnAnotherComputer}" />
+    </StackPanel>
+
+    <Border Classes="group padded" Background="{DynamicResource KpDangerTint}" IsVisible="{Binding HasError}">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
+        <TextBlock Grid.Column="1"
+                   x:Name="SignInError"
+                   Classes="size-13"
+                   TextWrapping="Wrap"
+                   ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" />
+      </Grid>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -108,6 +108,9 @@ public sealed class EnvWritePlan
     /// <summary>How many keys already hold the value.</summary>
     public int Unchanged => Keys.Count(key => key.Change == EnvWriteChange.Unchanged);
 
+    /// <summary>Whether it adds one new name that no other environment holds, and changes nothing else.</summary>
+    public bool AddsOneNameAlone => Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }];
+
     /// <summary>Whether applying would write anything.</summary>
     public bool WritesAnything => Refusal is null && Keys.Any(key => key.Change != EnvWriteChange.Unchanged);
 
@@ -117,6 +120,23 @@ public sealed class EnvWritePlan
     /// <summary>The keys to write, grouped by the entry they are written on.</summary>
     internal IEnumerable<IGrouping<EntryName, EnvKeyWrite>> ToWrite =>
         Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => key.Entry);
+
+    /// <summary>The keys to write, grouped by their entry and what the write does to them, in the order each group's first key comes.</summary>
+    internal IEnumerable<IGrouping<(EntryName Entry, EnvWriteChange Change), EnvKeyWrite>> ToWriteByChange =>
+        Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => (key.Entry, key.Change));
+
+    /// <summary>Whether it plans exactly these keys, as a plan shown before did, so applying it does what was shown.</summary>
+    /// <param name="shown">The keys of the plan shown.</param>
+    /// <returns><see langword="true"/> when every key, its change, entry, field and other environments are the same, in the same order.</returns>
+    public bool Matches(IReadOnlyList<EnvKeyWrite> shown) => Keys.SequenceEqual(shown);
+
+    /// <summary>The plan for one key, or null when it has none.</summary>
+    internal EnvKeyWrite? For(string key) =>
+        Keys.FirstOrDefault(write => string.Equals(write.Key, key, StringComparison.Ordinal));
+
+    /// <summary>The field each key on an entry is held in or added as, changed or not.</summary>
+    internal IEnumerable<string> FieldsOn(EntryName entry) =>
+        Keys.Where(key => key.Entry == entry).Select(key => key.Field);
 
     internal string Value(string key) => _values[key];
 

@@ -1,14 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
+using static Keypaste.Core.Ipc.ApproverWire;
+
 namespace Keypaste.Core.Ipc;
 
 // A shell hook's request to load a project's stage, answered with an env reply, and its question whether the shell's grant still stands.
 public static partial class ApproverProtocol
 {
-    internal const string ShellLoadKind = "shell-load";
-    internal const string ShellAliveKind = "shell-alive";
-
     /// <summary>Encodes a shell hook's request to load a stage.</summary>
     /// <param name="request">The stage, the shell and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

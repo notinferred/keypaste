@@ -6,6 +6,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 using static Keypaste.Browser.ExtensionProtocol;
 
@@ -294,6 +295,16 @@ internal sealed class Relay : IAsyncDisposable
         writer.WriteEndArray();
     }
 
+    /// <summary>
+    /// The version a check names, forwarded only to an owner that decides it: as a manifest writes one, or empty when the extension
+    /// sent none or anything else, so the owner tells an extension too old to report from a relay that forwards nothing. The
+    /// extension sends it before it knows the features, so a check is never refused over it.
+    /// </summary>
+    private string? ReportedExtensionVersion(Dictionary<string, string> inner) =>
+        !Decides(BrowserFeatures.Version) ? null
+        : inner.GetValueOrDefault("version") is { } version && ExtensionVersions.TryParse(version, out _) ? version
+        : string.Empty;
+
     /// <summary>Whether the owner this relay attached to last decides a feature, so a request member that needs it may be forwarded.</summary>
     private bool Decides(string feature) => _features.Contains(feature, StringComparer.Ordinal);
 
@@ -342,13 +353,22 @@ internal sealed class Relay : IAsyncDisposable
             return Error(TestAssociate, ExtensionError.DatabaseNotOpened);
         }
 
-        var request = new BrowserCheckRequest(pairing, key) { Vault = VaultPath, Session = session };
+        var request = new BrowserCheckRequest(pairing, key) { ExtensionVersion = ReportedExtensionVersion(inner), Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.CheckAsync(request, token), stop).ConfigureAwait(false);
 
         if (reply is { Outcome: BrowserOutcome.Done })
         {
             _paired = new Pairing(pairing, key, session);
-            return Sealed(TestAssociate, replyNonce, writer => WritePaired(writer, pairing));
+            var checkForUpdate = reply.CheckForUpdate && Decides(BrowserFeatures.Version);
+            return Sealed(TestAssociate, replyNonce, writer =>
+            {
+                WritePaired(writer, pairing);
+
+                if (checkForUpdate)
+                {
+                    writer.WriteString("checkUpdate", True);
+                }
+            });
         }
 
         return Error(TestAssociate, reply is null or { Outcome: BrowserOutcome.Locked }
@@ -503,7 +523,7 @@ internal sealed class Relay : IAsyncDisposable
             Session = page.Session,
         };
 
-        if (request.PasswordRules.Length > ApproverProtocol.LongestPageRule || request.Pattern.Length > ApproverProtocol.LongestPageRule
+        if (request.PasswordRules.Length > ApproverWire.LongestPageRule || request.Pattern.Length > ApproverWire.LongestPageRule
             || ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
         {
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
@@ -779,7 +799,7 @@ internal sealed class Relay : IAsyncDisposable
     /// Proves the pairing a page's request names, which keypaste's extension sends with a request that may unlock (THREATS.md T-69).
     /// With a vault unlocked it is checked at once. With every vault locked, the app locked on one is asked to hold this one request
     /// and put its unlock in front of the person; the relay then waits, reading nothing more from the browser, until a vault is
-    /// unlocked, the app lets the request go, or <see cref="BrowserUnlocks.Expiry"/> passes, and only then checks the pairing. An
+    /// unlocked, the app lets the request go, or <see cref="WaitingToUnlock.Expiry"/> passes, and only then checks the pairing. An
     /// app that holds no unlock for the request is knocked on as before.
     /// </summary>
     /// <returns>The pairing proven in the unlock, or null when it was not; and whether a vault was open to check it.</returns>
@@ -803,8 +823,45 @@ internal sealed class Relay : IAsyncDisposable
         return reply is { Outcome: BrowserOutcome.Done } ? (new Pairing(pairing, key, session), true) : (null, reply is not null and not { Outcome: BrowserOutcome.Locked });
     }
 
-    /// <summary>Asks each vault's locked app in turn to hold the request, knocking as before on one that won't; the app and token that hold it, or null.</summary>
+    /// <summary>
+    /// Asks each vault's locked app in turn to hold the request, knocking as before on one that won't; the app and token that hold it, or
+    /// null. With keypaste closed, the person's click starts the app installed with the relay and asks it once it listens (S-0008c).
+    /// </summary>
     private async Task<(string Name, string Token)?> HoldUnlockAsync(BrowserUnlockAsk ask, CancellationToken stop)
+    {
+        var (held, answered) = await AskToHoldAsync(ask, stop).ConfigureAwait(false);
+
+        if (held is null && !answered && _options.ClosedApp is { } closed && _options.Vaults() is { Count: > 0 } vaults)
+        {
+            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", vaults[0].Path, stop).ConfigureAwait(false);
+
+            // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
+            if (reason.Length > 0)
+            {
+                await Console.Error.WriteLineAsync($"keypaste: {reason}").ConfigureAwait(false);
+            }
+
+            if (started == ClosedAppOutcome.Failed)
+            {
+                return null;
+            }
+
+            if (started == ClosedAppOutcome.Appeared)
+            {
+                (held, answered) = await AskToHoldAsync(ask, stop).ConfigureAwait(false);
+            }
+        }
+
+        if (held is null && !answered)
+        {
+            await KnockAsync(_options.Vaults(), stop).ConfigureAwait(false);
+        }
+
+        return held;
+    }
+
+    /// <summary>The app and token that hold the request, or null; and whether an app answered at all, a refusal included.</summary>
+    private async Task<((string Name, string Token)? Held, bool Answered)> AskToHoldAsync(BrowserUnlockAsk ask, CancellationToken stop)
     {
         foreach (var vault in _options.Vaults())
         {
@@ -812,25 +869,34 @@ internal sealed class Relay : IAsyncDisposable
 
             if (token is not null)
             {
-                return (vault.UnlockName, token);
+                return ((vault.UnlockName, token), true);
             }
 
             // An app that answered no is not knocked on: its refusal is the answer.
             if (refusal.Length > 0)
             {
-                return null;
+                return (null, true);
             }
         }
 
-        foreach (var vault in _options.Vaults())
+        return (null, false);
+    }
+
+    /// <summary>
+    /// Puts a row on the unlock screen of the first vault's locked app that answers, naming the browser: the person's click asked to
+    /// unlock, but nothing proved its pairing, so the row wakes nothing (THREATS.md T-7, T-69), and the relay waits on none.
+    /// </summary>
+    private async Task KnockAsync(IReadOnlyList<RelayVault> vaults, CancellationToken stop)
+    {
+        foreach (var vault in vaults)
         {
-            if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
+            var (token, refusal) = await LockedAppEndpoint.WaitAsync(vault.LockedAppName, UnlockWaitKind.Agent, _options.Identity.Browser, "unlock keypaste", stop).ConfigureAwait(false);
+
+            if (token is not null || refusal.Length > 0)
             {
                 break;
             }
         }
-
-        return null;
     }
 
     /// <summary>
@@ -840,11 +906,11 @@ internal sealed class Relay : IAsyncDisposable
     /// </summary>
     private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
     {
-        var deadline = DateTimeOffset.UtcNow + BrowserUnlocks.Expiry + _unlockPoll;
+        var deadline = _options.Clock.GetUtcNow() + WaitingToUnlock.Expiry + _unlockPoll;
 
-        while (DateTimeOffset.UtcNow < deadline)
+        while (_options.Clock.GetUtcNow() < deadline)
         {
-            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
 
             switch (await BrowserUnlockEndpoint.StateAsync(name, token, stop).ConfigureAwait(false))
             {
@@ -870,7 +936,7 @@ internal sealed class Relay : IAsyncDisposable
                 return session;
             }
 
-            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
         }
 
         return null;
@@ -923,13 +989,7 @@ internal sealed class Relay : IAsyncDisposable
 
         if (knock)
         {
-            foreach (var vault in vaults)
-            {
-                if (await LockedAppEndpoint.TellAsync(vault.LockedAppName, stop).ConfigureAwait(false))
-                {
-                    break;
-                }
-            }
+            await KnockAsync(vaults, stop).ConfigureAwait(false);
         }
 
         return null;
@@ -992,8 +1052,8 @@ internal sealed class Relay : IAsyncDisposable
             return null;
         }
 
-        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        bounded.CancelAfter(_answerBound);
+        using var bound = new CancellationTokenSource(_answerBound, _options.Clock);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
 
         var reply = await exchange(link, bounded.Token).ConfigureAwait(false);
 

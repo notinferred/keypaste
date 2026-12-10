@@ -1,7 +1,7 @@
 using System.Buffers.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

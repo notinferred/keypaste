@@ -1,3 +1,5 @@
+using Keypaste.Core.Web;
+
 namespace Keypaste.Core.Browser;
 
 /// <summary>What a new login for a page starts with, read from the address the browser gave for its tab and never from the page.</summary>
@@ -21,8 +23,6 @@ public sealed record NewLoginPage(string Website, string Title)
             return None;
         }
 
-        var defaultPort = string.Equals(origin.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) ? 443 : 80;
-        var website = origin.Port == defaultPort ? $"{origin.Scheme}://{origin.Host}" : origin.ToString();
-        return new NewLoginPage(website, origin.Site ?? origin.Host);
+        return new NewLoginPage(origin.Website, origin.SiteOrHost);
     }
 }

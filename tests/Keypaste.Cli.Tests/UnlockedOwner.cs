@@ -3,10 +3,11 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
-using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Cli.Tests;

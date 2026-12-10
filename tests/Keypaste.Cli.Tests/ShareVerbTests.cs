@@ -4,10 +4,10 @@ using System.Text.Json;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Commands;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Sharing;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -58,7 +58,7 @@ public sealed class ShareVerbTests : IDisposable
     /// <summary>A link that opens without a passphrase, for the tests about everything else.</summary>
     private string CreatePrinted(params string[] args)
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share(["env/acme-api/STRIPE_KEY", "--reveal", "--no-passphrase", .. args]));
+        _cli.AssertExit(ExitCode.Success, Share(["env/acme-api/STRIPE_KEY", "--reveal", "--no-passphrase", .. args]));
         var link = _cli.Out.Trim();
         Clear();
         return link;
@@ -104,14 +104,14 @@ public sealed class ShareVerbTests : IDisposable
         _server.NextIds.Enqueue(IdStartingWith(0x37, 0x91));
         Assert.True(ShareLink.TryParse(CreatePrinted(), out var id, out _));
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--json", "--offline"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--json", "--offline"));
         using (var json = JsonDocument.Parse(_cli.Out))
         {
             Assert.Equal(uuid, Assert.Single(json.RootElement.EnumerateArray()).GetProperty("item").GetString());
         }
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", id));
 
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(Home), out var lines, out _, out var error), error);
         Assert.Equal([("share-created", uuid), ("share-revoked", uuid)], lines.Select(line => (line.Method, line.Item)));
@@ -128,7 +128,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share("env/acme-api/STRIPE_KEY");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.NotNull(copied);
         Assert.True(ShareLink.TryParse(copied, out var id, out var key));
         Assert.StartsWith("https://share.keypaste.com/#", copied, StringComparison.Ordinal);
@@ -162,7 +162,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         _cli.Clipboard.FailingReads = 1;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
 
         Assert.True(_cli.ClearStrategy.Cleared);
         Assert.Null(_cli.Clipboard.Content);
@@ -173,7 +173,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         var exit = Share("STRIPE_KEY", "--reveal", "--views", "3", "--ttl", "1h", "--to", "sam@acme.dev");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         var lines = _cli.Out.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         var link = Assert.Single(lines);
         Assert.True(ShareLink.TryParse(link, out _, out var key));
@@ -196,7 +196,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("y", _master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+        _cli.AssertExit(ExitCode.Success, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
         Assert.Contains(TermsLine, Lines(_cli.Err));
         Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
@@ -208,7 +208,7 @@ public sealed class ShareVerbTests : IDisposable
 
         Clear();
         _cli.Prompt.PromptsSeen.Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen);
     }
@@ -220,7 +220,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitRefused, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+        _cli.AssertExit(ExitCode.Refused, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
         Assert.Contains("keypaste share: the terms of use were not agreed to, so nothing was sent", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
@@ -233,7 +233,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         ForgetTheTerms();
 
-        _cli.AssertExit(CliApp.ExitUsageError, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+        _cli.AssertExit(ExitCode.UsageError, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
 
         Assert.Contains(TermsLine, Lines(_cli.Err));
         Assert.Contains("keypaste share: agree to the terms of use first, in a terminal or in the keypaste app", _cli.Err, StringComparison.Ordinal);
@@ -263,7 +263,7 @@ public sealed class ShareVerbTests : IDisposable
         {
             Clear();
             _cli.Prompt.Enqueue("y", _master);
-            _cli.AssertExit(CliApp.ExitSuccess, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+            _cli.AssertExit(ExitCode.Success, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
             Assert.Contains("  agreed for this command; keypaste could not keep it in app.toml, so it asks again next time", Lines(_cli.Err));
             Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out _, out _));
         }
@@ -279,7 +279,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         ForgetTheTerms();
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--endpoint", "https://share.example.org"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--endpoint", "https://share.example.org"));
 
         Assert.DoesNotContain("terms of use", _cli.Err, StringComparison.Ordinal);
     }
@@ -291,14 +291,14 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share("env/acme-api/STRIPE_KEY");
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Contains("keypaste share: no clipboard tool found; pass --reveal to get the link on stdout", _cli.Err, StringComparison.Ordinal);
         Assert.Equal([HttpMethod.Post, HttpMethod.Delete], _server.Requests.Select(r => r.Method));
         Assert.Empty(_server.Shares);
         Assert.Empty(_cli.Out);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--offline", "--json"));
         Assert.Equal("[]", _cli.Out.Trim());
     }
 
@@ -310,7 +310,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--passphrase", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server));
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Passphrase: ", "Repeat passphrase: "], _cli.Prompt.SecretPrompts);
         Assert.Contains("  passphrase: send it separately", _cli.Err, StringComparison.Ordinal);
         Assert.True(ShareLink.TryParse(_cli.Out.Trim(), out var id, out var key));
@@ -322,7 +322,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Enqueue(_master, "a long enough passphrase", "another long passphrase");
         exit = CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--passphrase", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server));
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("the passphrases do not match", _cli.Err, StringComparison.Ordinal);
         Assert.Single(_server.Requests);
 
@@ -330,7 +330,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Enqueue(_master, "nineteen characters", "nineteen characters");
         exit = CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--passphrase", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server));
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("at least 20 characters; `keypaste generate --words 6` makes one", _cli.Err, StringComparison.Ordinal);
         Assert.Single(_server.Requests);
     }
@@ -340,18 +340,18 @@ public sealed class ShareVerbTests : IDisposable
     {
         var exit = Share("Chase");
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("more than one item is called 'Chase'", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("  Banking/Chase", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("  Work/Chase", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
 
         Clear();
-        Assert.Equal(CliApp.ExitNotFound, Share("Nothing"));
+        Assert.Equal(ExitCode.NotFound, Share("Nothing"));
         Assert.Contains("no item 'Nothing'", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("Banking/Chase", "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Share("Banking/Chase", "--reveal"));
         Assert.Single(_server.Requests);
     }
 
@@ -368,7 +368,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share(reference, "--reveal", "--no-passphrase");
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.True(ShareLink.TryParse(_cli.Out.Trim(), out var id, out var key));
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
@@ -382,7 +382,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         SeedCustomFields();
 
-        Assert.Equal(CliApp.ExitUsageError, Share([.. args, "--reveal"]));
+        Assert.Equal(ExitCode.UsageError, Share([.. args, "--reveal"]));
         Assert.Empty(_server.Requests);
     }
 
@@ -396,11 +396,11 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Theory]
-    [InlineData(CliApp.ExitUsageError, "kp://acme-api/dev/STRIPE_KEY", "--field", "notes")]
-    [InlineData(CliApp.ExitUsageError, "kp://acme-api")]
-    [InlineData(CliApp.ExitUsageError, "kp://acme-api/STRIPE_KEY")]
-    [InlineData(CliApp.ExitNotFound, "kp://acme-api/staging/STRIPE_KEY")]
-    [InlineData(CliApp.ExitUsageError, "kp:///.keypaste/shares/anything")]
+    [InlineData(ExitCode.UsageError, "kp://acme-api/dev/STRIPE_KEY", "--field", "notes")]
+    [InlineData(ExitCode.UsageError, "kp://acme-api")]
+    [InlineData(ExitCode.UsageError, "kp://acme-api/STRIPE_KEY")]
+    [InlineData(ExitCode.NotFound, "kp://acme-api/staging/STRIPE_KEY")]
+    [InlineData(ExitCode.UsageError, "kp:///.keypaste/shares/anything")]
     public void Share_AReferenceThatNamesNothingShareable_IsRefused(int expected, params string[] args)
     {
         Assert.Equal(expected, Share([.. args, "--reveal"]));
@@ -410,7 +410,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Share_ReservedEntry_IsRefused()
     {
-        Assert.Equal(CliApp.ExitUsageError, Share(".keypaste/shares/anything", "--reveal"));
+        Assert.Equal(ExitCode.UsageError, Share(".keypaste/shares/anything", "--reveal"));
         Assert.Contains("keypaste's own records cannot be shared", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
     }
@@ -423,7 +423,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         var exit = Share("env/acme-api/STRIPE_KEY", "--endpoint", endpoint);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("--endpoint must be an https origin", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_cli.Prompt.PromptsSeen);
         Assert.Empty(_server.Requests);
@@ -437,7 +437,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share("env/acme-api/STRIPE_KEY");
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Equal(
             "keypaste share: sharing to keypaste.com needs a free keypaste account; run `keypaste account login`" + Environment.NewLine,
             _cli.Err);
@@ -455,28 +455,28 @@ public sealed class ShareVerbTests : IDisposable
         _server.AccountRequired = true;
         _server.ConfirmAtOnce = true;
 
-        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
         var link = CreatePrinted();
         Assert.True(ShareLink.TryParse(link, out var id, out _));
         Assert.NotNull(_server.Shares[id].Account);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("logout"));
+        _cli.AssertExit(ExitCode.Success, Account("logout"));
         Clear();
-        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
-        _cli.AssertExit(CliApp.ExitSuccess, Account("delete", "--yes"));
+        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.Success, Account("delete", "--yes"));
         Assert.Empty(_server.Shares);
         Assert.Null(new AccountStore(Home).Read());
 
         Clear();
-        _cli.AssertExit(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
     }
 
     [Fact]
@@ -499,7 +499,7 @@ public sealed class ShareVerbTests : IDisposable
 
         var exit = Share("env/acme-api/STRIPE_KEY");
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("keypaste share: sharing to keypaste.com needs a free keypaste account; run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
         Assert.Null(new AccountStore(Home).Read());
@@ -525,12 +525,12 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Equal("https://share.example.org/v1/share", _server.Requests[0].Uri.ToString());
 
         _cli.Environment[ShareEndpoint.EnvironmentVariable] = "http://127.0.0.1:8787";
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.StartsWith("http://127.0.0.1:8787/#", _cli.Out, StringComparison.Ordinal);
         Assert.Contains(" · via 127.0.0.1:8787", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--endpoint", "https://share.example.org"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--endpoint", "https://share.example.org"));
         Assert.Contains(" · via share.example.org", _cli.Err, StringComparison.Ordinal);
     }
 
@@ -540,8 +540,8 @@ public sealed class ShareVerbTests : IDisposable
         Assert.True(VaultClaim.TryAcquire(Home, _cli.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
         using (claim)
         {
-            Assert.Equal(CliApp.ExitInternalError, Share("env/acme-api/STRIPE_KEY"));
-            Assert.Equal(CliApp.ExitInternalError, Share("revoke", "--expired"));
+            Assert.Equal(ExitCode.InternalError, Share("env/acme-api/STRIPE_KEY"));
+            Assert.Equal(ExitCode.InternalError, Share("revoke", "--expired"));
         }
 
         Assert.Contains("this vault is already unlocked in", _cli.Err, StringComparison.Ordinal);
@@ -558,7 +558,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.True(ShareLink.TryParse(second, out var secondId, out _));
         _server.OpenAll(secondId);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls"));
+        _cli.AssertExit(ExitCode.Success, Share("ls"));
 
         var lines = _cli.Out.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(3, lines.Length);
@@ -570,7 +570,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.DoesNotContain(firstId, _cli.Out, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--json"));
 
         using var json = JsonDocument.Parse(_cli.Out);
         var rows = json.RootElement.EnumerateArray().ToDictionary(row => row.GetProperty("id").GetString()!);
@@ -589,7 +589,7 @@ public sealed class ShareVerbTests : IDisposable
 
         Clear();
         var requests = _server.Requests.Count;
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--offline"));
         Assert.Equal(requests, _server.Requests.Count);
         Assert.Contains("unknown", _cli.Out, StringComparison.Ordinal);
     }
@@ -601,21 +601,21 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted();
         Assert.True(ShareLink.TryParse(link, out var id, out _));
 
-        Assert.Equal(CliApp.ExitUsageError, Share("revoke", id[..5]));
+        Assert.Equal(ExitCode.UsageError, Share("revoke", id[..5]));
         Assert.Contains("at least the first 6 characters", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        Assert.Equal(CliApp.ExitNotFound, Share("revoke", "zzzzzzzz"));
+        Assert.Equal(ExitCode.NotFound, Share("revoke", "zzzzzzzz"));
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id[..8]));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", id[..8]));
         Assert.Contains($"  ✓ revoked {id[..8]} · the link no longer opens", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
         Assert.Equal(HttpMethod.Delete, _server.Requests[^1].Method);
         Assert.Contains("\"method\":\"share-revoked\"", Audit(), StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--offline", "--json"));
         Assert.Equal("[]", _cli.Out.Trim());
     }
 
@@ -627,7 +627,7 @@ public sealed class ShareVerbTests : IDisposable
         _server.NextIds.Enqueue(id);
         CreatePrinted();
 
-        Assert.Equal(CliApp.ExitUsageError, Share("revoke", id[..8]));
+        Assert.Equal(ExitCode.UsageError, Share("revoke", id[..8]));
         Assert.Contains(
             $"keypaste share revoke: unknown option '{id[..8]}'; to give an argument that starts with --, put it last, after --",
             _cli.Err,
@@ -638,7 +638,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Enqueue(_master);
         var exit = CliApp.Run(["share", "revoke", "--vault", _cli.VaultPath, "--", id[..8]], _cli.NewContext(shareTransport: _server));
 
-        _cli.AssertExit(CliApp.ExitSuccess, exit);
+        _cli.AssertExit(ExitCode.Success, exit);
         Assert.Contains($"revoked {id[..8]}", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
     }
@@ -651,7 +651,7 @@ public sealed class ShareVerbTests : IDisposable
         _server.NextIds.Enqueue(id);
         CreatePrinted();
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id[..8]));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", id[..8]));
 
         Assert.Contains($"revoked {id[..8]}", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Shares);
@@ -667,18 +667,18 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Clock.Now = _server.Now.AddHours(2);
         var requests = _server.Requests.Count;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", "--expired"));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", "--expired"));
 
         Assert.Contains("  ✓ forgot 1 expired link", _cli.Err, StringComparison.Ordinal);
         Assert.Equal(requests, _server.Requests.Count);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--offline", "--json"));
         Assert.DoesNotContain(shortId, _cli.Out, StringComparison.Ordinal);
         Assert.Contains(longId, _cli.Out, StringComparison.Ordinal);
 
         Clear();
-        Assert.Equal(CliApp.ExitUsageError, Share("revoke", longId, "--expired"));
+        Assert.Equal(ExitCode.UsageError, Share("revoke", longId, "--expired"));
     }
 
     [Fact]
@@ -695,7 +695,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.True(ShareLink.TryParse(CreatePrinted("--ttl", "7d"), out var keptId, out _));
         _cli.Clock.Now = _server.Now.AddHours(2);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", "--expired"));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", "--expired"));
 
         Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(Home), out var lines, out _, out var error), error);
         var revoked = lines.Where(line => line.Method == "share-revoked").ToList();
@@ -723,13 +723,13 @@ public sealed class ShareVerbTests : IDisposable
 
         using (new FileStream(KeypasteHome.AuditPath(Home) + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.Equal(CliApp.ExitInternalError, Share("revoke", "--expired"));
+            Assert.Equal(ExitCode.InternalError, Share("revoke", "--expired"));
         }
 
         Assert.Contains("the audit log could not be written", _cli.Err, StringComparison.Ordinal);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("ls", "--offline", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("ls", "--offline", "--json"));
         Assert.DoesNotContain(id, _cli.Out, StringComparison.Ordinal);
     }
 
@@ -744,7 +744,7 @@ public sealed class ShareVerbTests : IDisposable
     [InlineData("--field", "secret")]
     public void Share_LimitsOutsideTheRules_AreUsageErrors(string option, string value)
     {
-        Assert.Equal(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", option, value));
+        Assert.Equal(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", option, value));
         Assert.Empty(_cli.Prompt.PromptsSeen);
         Assert.Empty(_server.Requests);
     }
@@ -752,7 +752,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Share_PassphraseAndNoPassphrase_Together_IsAUsageError()
     {
-        Assert.Equal(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--passphrase", "--no-passphrase"));
+        Assert.Equal(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--passphrase", "--no-passphrase"));
         Assert.Contains("give --passphrase or --no-passphrase, not both", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Requests);
     }
@@ -760,14 +760,14 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Share_TtlAndExpires_Together_IsAUsageError()
     {
-        Assert.Equal(CliApp.ExitUsageError, Share("env/acme-api/STRIPE_KEY", "--ttl", "1h", "--expires", "2h"));
+        Assert.Equal(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--ttl", "1h", "--expires", "2h"));
         Assert.Contains("not both", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Share_IsDispatchedByTheApp()
     {
-        Assert.Equal(CliApp.ExitUsageError, _cli.Run("share"));
+        Assert.Equal(ExitCode.UsageError, _cli.Run("share"));
         Assert.Contains("see keypaste share --help", _cli.Err, StringComparison.Ordinal);
     }
 
@@ -785,7 +785,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitRefused, OpenAsking(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Refused, OpenAsking(link, "--reveal"));
 
         Assert.Contains("  this link opens 3 more times; opening it uses one", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("Open it? [y/N] ", _cli.Prompt.PromptsSeen);
@@ -795,14 +795,14 @@ public sealed class ShareVerbTests : IDisposable
 
         Clear();
         _cli.Prompt.Interactive = false;
-        _cli.AssertExit(CliApp.ExitUsageError, OpenAsking(link, "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, OpenAsking(link, "--reveal"));
         Assert.Contains("pass --yes when stdin is not a terminal", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Opened);
 
         Clear();
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("y");
-        _cli.AssertExit(CliApp.ExitSuccess, OpenAsking(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, OpenAsking(link, "--reveal"));
         Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("2 views left", _cli.Err, StringComparison.Ordinal);
         Assert.Equal(1, Assert.Single(_server.Opened.Values));
@@ -811,7 +811,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Open_asks_for_the_passphrase_after_the_open_and_a_mistyped_one_again_without_a_second_view()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--views", "2"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--views", "2"));
         var link = _cli.Out.Trim();
         var line = Lines(_cli.Err).Single(line => line.StartsWith("  passphrase: ", StringComparison.Ordinal));
         var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
@@ -819,7 +819,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("y", "not the passphrase at all", passphrase);
 
-        _cli.AssertExit(CliApp.ExitSuccess, OpenAsking(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, OpenAsking(link, "--reveal"));
 
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Passphrase: ", "Passphrase: "], _cli.Prompt.SecretPrompts);
         Assert.Contains(ShareOpener.WrongPassphraseMessage, _cli.Err, StringComparison.Ordinal);
@@ -838,13 +838,13 @@ public sealed class ShareVerbTests : IDisposable
         var link = ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
 
         _cli.Prompt.Enqueue("wrong horse battery staple now");
-        _cli.AssertExit(CliApp.ExitAuthFailed, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.AuthFailed, Open(link, "--reveal"));
         Assert.Contains("that passphrase does not open this link; no view was used", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Opened);
 
         Clear();
         _cli.Prompt.Enqueue("correct horse battery staple now");
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal"));
         Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
         Assert.Equal(1, _server.Opened[id]);
     }
@@ -852,19 +852,19 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void A_piped_open_reads_the_passphrase_once_and_a_wrong_one_says_its_view_was_used()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--views", "2"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--views", "2"));
         var link = _cli.Out.Trim();
         var line = Lines(_cli.Err).Single(line => line.StartsWith("  passphrase: ", StringComparison.Ordinal));
         var passphrase = line["  passphrase: ".Length..line.IndexOf(" · ", StringComparison.Ordinal)];
         Clear();
 
         _cli.Prompt.Enqueue("not the passphrase at all", passphrase);
-        _cli.AssertExit(CliApp.ExitAuthFailed, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.AuthFailed, Open(link, "--reveal"));
         Assert.Contains("that passphrase does not open this link; opening it used one of its views", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_cli.Out);
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal", "--json"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal", "--json"));
         Assert.Contains(_stripeValue, _cli.Out, StringComparison.Ordinal);
         Assert.Equal(2, Assert.Single(_server.Opened.Values));
     }
@@ -874,7 +874,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         var link = CreatePrinted();
 
-        _cli.AssertExit(CliApp.ExitUsageError, Open(link));
+        _cli.AssertExit(ExitCode.UsageError, Open(link));
 
         Assert.Contains("spends one of the link's views", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Opened);
@@ -885,14 +885,14 @@ public sealed class ShareVerbTests : IDisposable
     {
         var link = CreatePrinted();
 
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal"));
 
         Assert.Contains($"password  {_stripeValue}", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("opened STRIPE_KEY", _cli.Err, StringComparison.Ordinal);
         Assert.Equal(1, Assert.Single(_server.Opened.Values));
 
         Clear();
-        _cli.AssertExit(CliApp.ExitNotFound, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.NotFound, Open(link, "--reveal"));
         Assert.Contains(ShareClient.GoneMessage, _cli.Err, StringComparison.Ordinal);
     }
 
@@ -902,7 +902,7 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted("--field", "item");
 
         _cli.Prompt.Enqueue(_master);
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--add", "--title", "Stripe from Sam", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--add", "--title", "Stripe from Sam", "--vault", _cli.VaultPath));
 
         Assert.DoesNotContain(_stripeValue, _cli.Out + _cli.Err, StringComparison.Ordinal);
         using var vault = ClaimedVault.Open(_cli.VaultPath, _master);
@@ -917,7 +917,7 @@ public sealed class ShareVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue(_master, "y");
 
-        _cli.AssertExit(CliApp.ExitSuccess, OpenAsking(link, "--add", "--reveal", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, OpenAsking(link, "--add", "--reveal", "--vault", _cli.VaultPath));
 
         Assert.Contains($"  opening tells its sender you received it as {TestAccount.Email}, and when", _cli.Err, StringComparison.Ordinal);
         Assert.Equal("Open it? [y/N] ", _cli.Prompt.PromptsSeen[^1]);
@@ -936,7 +936,7 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted();
         Assert.True(new AccountStore(Home).Forget());
 
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal"));
 
         Assert.DoesNotContain("opening tells its sender", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("Authorization", _server.Requests.Single(request => request.Uri.AbsolutePath.EndsWith("/open", StringComparison.Ordinal)).Headers, StringComparison.Ordinal);
@@ -948,7 +948,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         var link = CreatePrinted();
 
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal"));
 
         Assert.DoesNotContain("Open it? [y/N] ", _cli.Prompt.PromptsSeen);
         Assert.Contains($"opening tells its sender you received it as {TestAccount.Email}", _cli.Err, StringComparison.Ordinal);
@@ -961,7 +961,7 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted();
         _server.Tokens.Remove(TestAccount.Token);
 
-        _cli.AssertExit(CliApp.ExitUsageError, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Open(link, "--reveal"));
 
         Assert.Contains("keypaste share open: your keypaste sign-in has expired", _cli.Err, StringComparison.Ordinal);
         Assert.Empty(_server.Opened);
@@ -972,7 +972,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Print_still_prints_the_link_and_says_its_new_name()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--print", "--no-passphrase"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--print", "--no-passphrase"));
 
         Assert.True(ShareLink.TryParse(_cli.Out.Trim(), out _, out _));
         Assert.Contains("keypaste share: --print is now --reveal", _cli.Err, StringComparison.Ordinal);
@@ -983,7 +983,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         Assert.True(ShareLink.TryParse(CreatePrinted(), out var id, out _));
 
-        _cli.AssertExit(CliApp.ExitSuccess, Share("revoke", id, "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("revoke", id, "--json"));
 
         using var done = JsonDocument.Parse(_cli.Out);
         Assert.Equal("share revoke", done.RootElement.GetProperty("action").GetString());
@@ -994,7 +994,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Share_json_names_the_link_only_with_reveal()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--reveal", "--no-passphrase", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--reveal", "--no-passphrase", "--json"));
 
         using (var shown = JsonDocument.Parse(_cli.Out))
         {
@@ -1004,7 +1004,7 @@ public sealed class ShareVerbTests : IDisposable
         }
 
         Clear();
-        _cli.AssertExit(CliApp.ExitSuccess, Share("env/acme-api/STRIPE_KEY", "--no-passphrase", "--json"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY", "--no-passphrase", "--json"));
 
         using var copied = JsonDocument.Parse(_cli.Out);
         Assert.False(copied.RootElement.TryGetProperty("link", out _), $"a copied link must not be printed; stdout was {_cli.Out}");
@@ -1017,7 +1017,7 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted();
         _server.BeforeIdentities = true;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.Success, Open(link, "--reveal"));
 
         Assert.Contains("opened STRIPE_KEY", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("from ", _cli.Err, StringComparison.Ordinal);
@@ -1029,7 +1029,7 @@ public sealed class ShareVerbTests : IDisposable
         var link = CreatePrinted();
 
         _cli.Prompt.Enqueue("not-the-master");
-        Assert.NotEqual(CliApp.ExitSuccess, Open(link, "--add", "--vault", _cli.VaultPath));
+        Assert.NotEqual(ExitCode.Success, Open(link, "--add", "--vault", _cli.VaultPath));
 
         Assert.Empty(_server.Opened);
     }
@@ -1039,7 +1039,7 @@ public sealed class ShareVerbTests : IDisposable
     {
         const string link = "https://share.example.org/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA";
 
-        _cli.AssertExit(CliApp.ExitUsageError, Open(link, "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Open(link, "--reveal"));
 
         Assert.Contains("pass --from share.example.org", _cli.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_server.Requests, request => request.Uri.Host == "share.example.org");
@@ -1048,7 +1048,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void Open_refuses_what_is_not_a_share_link()
     {
-        _cli.AssertExit(CliApp.ExitUsageError, Open("https://example.org/", "--reveal"));
+        _cli.AssertExit(ExitCode.UsageError, Open("https://example.org/", "--reveal"));
         Assert.Contains(ShareAddress.LinkRule, _cli.Err, StringComparison.Ordinal);
     }
 }

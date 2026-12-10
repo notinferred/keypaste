@@ -1,3 +1,6 @@
+
+using Keypaste.Core.Requests;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>A value a prompt may show the person when they press Reveal, which no log, debugger or string of the prompt prints.</summary>
@@ -115,7 +118,7 @@ public sealed record ClashPrompt
             Variable = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text,
             Options = options,
             Reason = reason.Length == 0 ? string.Empty : EntryNameSanitizer.SanitizeProse(reason, ApprovalPrompt.MaximumReasonLength).Text,
-            Command = DisplayTextSanitizer.Sanitize(command, EnvReleasePrompt.MaximumCommandLength).Text,
+            Command = DisplayTextSanitizer.Sanitize(command, EnvRequestRules.MaximumCommandLength).Text,
         };
     }
 }

@@ -53,24 +53,6 @@ public interface IEntryNameLister
 /// </param>
 public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNameLister
 {
-    /// <summary>The most names one listing will walk out of a vault.</summary>
-    /// <remarks>
-    /// <para>
-    /// <b>This bounds the work, not the answer.</b> What an agent actually sees is bounded by what
-    /// one frame can carry, decided in <see cref="Ipc.ApproverProtocol"/> — the only place that
-    /// knows what a name costs once it is escaped. An unbounded walk is still a cost problem, so a
-    /// ceiling stays here; the frame bound, not this, keeps a large vault out of a context window
-    /// (THREATS.md T-1).
-    /// </para>
-    /// <para>
-    /// <b>It sits deliberately above the most names any frame could hold.</b> The smallest possible
-    /// element is forty-five bytes, so no frame carries more than about one thousand four hundred. A cap below that would drop names the encoder never sees, and the encoder would then
-    /// report as complete a listing that was not. <c>ApproverProtocolTests.NoFrameCanHoldMoreNamesThanTheListersCap</c>
-    /// keeps the two numbers apart.
-    /// </para>
-    /// </remarks>
-    public const int MaximumNames = 4096;
-
     private readonly Func<Vault?> _unlockedVault =
         unlockedVault ?? throw new ArgumentNullException(nameof(unlockedVault));
 
@@ -114,7 +96,7 @@ public sealed class VaultEntryNameLister(Func<Vault?> unlockedVault) : IEntryNam
 
                 matched.Add(entry.Within(reach));
 
-                if (matched.Count == MaximumNames)
+                if (matched.Count == AccessIndex.MaximumNames)
                 {
                     break;
                 }

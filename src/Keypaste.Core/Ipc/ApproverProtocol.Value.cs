@@ -1,15 +1,16 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
 // An agent's request for a value by what it is for, and what became of it: no frame carries a value the person typed.
 public static partial class ApproverProtocol
 {
-    internal const string ValueKind = "value";
-
     /// <summary>Encodes an agent's request for a value.</summary>
     /// <param name="request">What it asks for and why, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

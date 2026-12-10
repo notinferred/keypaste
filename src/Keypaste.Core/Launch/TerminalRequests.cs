@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Launch;
 
@@ -97,7 +98,7 @@ public sealed class TerminalRequests
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!LaunchPasses.IsWellFormed(request.Pass))
+        if (!EnvRequestRules.IsWellFormedPass(request.Pass))
         {
             throw new ArgumentException("a launch pass is 43 base64url characters", nameof(request));
         }

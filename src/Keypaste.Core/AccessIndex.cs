@@ -1,5 +1,4 @@
-using Keypaste.Core.Approval;
-using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 
 namespace Keypaste.Core;
 
@@ -56,6 +55,24 @@ public sealed record AccessProject(string Name, IReadOnlyList<string> Environmen
 /// <remarks>Links are found only among the entries searched, so an entry the exposure leaves out is never named by one.</remarks>
 public static class AccessIndex
 {
+    /// <summary>The most names one listing will walk out of a vault.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>This bounds the work, not the answer.</b> What an agent actually sees is bounded by what
+    /// one frame can carry, decided in <see cref="Ipc.ApproverProtocol"/> — the only place that
+    /// knows what a name costs once it is escaped. An unbounded walk is still a cost problem, so a
+    /// ceiling stays here; the frame bound, not this, keeps a large vault out of a context window
+    /// (THREATS.md T-1).
+    /// </para>
+    /// <para>
+    /// <b>It sits deliberately above the most names any frame could hold.</b> The smallest possible
+    /// element is forty-five bytes, so no frame carries more than about one thousand four hundred. A cap below that would drop names the encoder never sees, and the encoder would then
+    /// report as complete a listing that was not. <c>ApproverProtocolTests.NoFrameCanHoldMoreNamesThanTheListersCap</c>
+    /// keeps the two numbers apart.
+    /// </para>
+    /// </remarks>
+    public const int MaximumNames = 4096;
+
     /// <summary>The most items one search returns.</summary>
     public const int MaximumResults = 25;
 
@@ -68,7 +85,7 @@ public static class AccessIndex
     /// <summary>The most environments one project names.</summary>
     public const int MaximumEnvironments = 8;
 
-    /// <summary>The entries an exposure reaches, each as its reach shows it, at most <see cref="VaultEntryNameLister.MaximumNames"/>.</summary>
+    /// <summary>The entries an exposure reaches, each as its reach shows it, at most <see cref="MaximumNames"/>.</summary>
     /// <param name="index">Every entry, as <see cref="Vault.ReadSavedIndex"/> reads them.</param>
     /// <param name="exposure">What may be named.</param>
     /// <returns>The admitted entries, in the vault's order.</returns>
@@ -83,7 +100,7 @@ public static class AccessIndex
                 .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Listing.Name, entry.Listing.Tags)))
                 .Where(admitted => admitted.Reach != ExposureReach.None)
                 .Select(admitted => admitted.Entry.Within(admitted.Reach))
-                .Take(VaultEntryNameLister.MaximumNames),
+                .Take(MaximumNames),
         ];
     }
 

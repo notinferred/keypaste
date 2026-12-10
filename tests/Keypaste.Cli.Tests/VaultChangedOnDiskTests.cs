@@ -47,7 +47,7 @@ public sealed class VaultChangedOnDiskTests
         harness.Prompt.Enqueue(Master, "first");
         var exit = harness.Run("set", "from-the-window", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Contains("changed while keypaste was writing it", harness.Err, StringComparison.Ordinal);
         Assert.Contains("Nothing was saved", harness.Err, StringComparison.Ordinal);
 
@@ -71,7 +71,7 @@ public sealed class VaultChangedOnDiskTests
 
         harness.Prompt.Enqueue(Master, "first");
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("set", "from-the-window", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("set", "from-the-window", "--vault", harness.VaultPath));
 
         using var reopened = ClaimedVault.Open(harness.VaultPath, Master);
         Assert.NotNull(reopened.Find("from-the-window"));

@@ -1,0 +1,638 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Presentation;
+
+namespace Keypaste.Desktop.Controls;
+
+/// <summary>
+/// A cell that shows dots, and shows a value from when somebody asks until they hide it, they leave it
+/// or its window stops being in front of them.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>A harder case than <see cref="MaskedInput"/>, and the difference is worth stating.</b>
+/// MaskedInput's answer to T-22 is that it holds no password at all, so there is nothing for a peer
+/// to return. That answer is unavailable here: putting the characters on the screen is the entire
+/// feature. What is claimed instead is narrower and checkable: the value exists in this control only
+/// while it is shown, it is drawn rather than handed to a control that publishes text, and no
+/// accessibility path returns it.
+/// </para>
+/// <para>
+/// <b><see cref="TextBlock"/> was ruled out, and not for the reason <c>TextBox</c> was.</b> Avalonia
+/// 12.1.0 ships <c>TextBlockAutomationPeer</c>, whose name comes from the control's text, so a
+/// TextBlock publishes a secret over AT-SPI as the automation <em>name</em> rather than through a
+/// value pattern. That is a different property on the same bus, and T-22's original wording, which
+/// reasons entirely about <c>IValueProvider</c>, does not cover it. <c>SelectableTextBlock</c> is
+/// worse again: it adds a selection and a clipboard path nobody asked for.
+/// </para>
+/// <para>
+/// <b>The value is not a styled property.</b> A <c>StyledProperty&lt;string&gt;</c> would put it in
+/// the property store, where it is readable through <c>GetValue</c>, bindable, visible to a
+/// diagnostics overlay, and retained for the control's lifetime rather than the reveal's. It is a
+/// private field, cleared when the value is hidden, and this control draws it itself.
+/// <see cref="SourceProperty"/> carries the <em>row</em>, which knows how to read a value; it never
+/// carries the value.
+/// </para>
+/// <para>
+/// <b>The honest limit, stated rather than papered over.</b> Drawing text needs a
+/// <see cref="FormattedText"/>, which takes a <c>string</c>. So while it is shown the value exists in
+/// this process as a string the runtime will not let anyone wipe: the same limit MaskedInput already
+/// records for its keystrokes, and T-18's territory unchanged. What the design buys is that the string
+/// is not in a control that publishes it and not on the clipboard. A screenshot, a screen recording, a
+/// remote-desktop session and a shoulder all still see it, and SECURITY.md says so.
+/// </para>
+/// </remarks>
+internal sealed class RevealedValue : Control
+{
+    /// <summary>How many characters the hidden value has. All this control knows at rest.</summary>
+    internal static readonly StyledProperty<int> MaskedLengthProperty =
+        AvaloniaProperty.Register<RevealedValue, int>(nameof(MaskedLength));
+
+    /// <summary>The row to ask for a value. Never the value itself.</summary>
+    internal static readonly StyledProperty<IRevealSource?> SourceProperty =
+        AvaloniaProperty.Register<RevealedValue, IRevealSource?>(nameof(Source));
+
+    internal static readonly StyledProperty<FontFamily> FontFamilyProperty =
+        AvaloniaProperty.Register<RevealedValue, FontFamily>(nameof(FontFamily), FontFamily.Default);
+
+    /// <summary>The size to draw at: a masked value stays at 14px or larger.</summary>
+    internal static readonly StyledProperty<double> FontSizeProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize), 14d);
+
+    internal static readonly StyledProperty<IBrush?> ForegroundProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(Foreground));
+
+    /// <summary>What a shown value is drawn on, covering whatever sits under the control; none by default.</summary>
+    internal static readonly StyledProperty<IBrush?> RevealBackgroundProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(RevealBackground));
+
+    /// <summary>How much of the clipping ancestor's right side a shown value leaves clear, for a row's actions and the Hide among them.</summary>
+    internal static readonly StyledProperty<double> KeepsClearProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(KeepsClear));
+
+    /// <summary>How much of the cell's end a shown value leaves clear, for icons that lie over the end of a value at rest and stay while it shows.</summary>
+    internal static readonly StyledProperty<double> ShownEndInsetProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(ShownEndInset));
+
+    /// <summary>Whether a shown value wraps within the width it has, taller instead of cut, for a cell whose width is fixed at rest.</summary>
+    internal static readonly StyledProperty<bool> WrapsShownValueProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(WrapsShownValue));
+
+    /// <summary>Whether a shown value's face is only as wide as the value, inside the cell, rather than the whole cell and on past it.</summary>
+    internal static readonly StyledProperty<bool> HugsShownValueProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(HugsShownValue));
+
+    /// <summary>Whether the dots and a shown value keep to the cell's end instead of its start.</summary>
+    internal static readonly StyledProperty<bool> KeepsToEndProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsToEnd));
+
+    /// <summary>What a shown value's digits are drawn in, so a 0 never reads as an O; letters keep <see cref="Foreground"/>.</summary>
+    internal static readonly StyledProperty<IBrush?> DigitBrushProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(DigitBrush));
+
+    /// <summary>What a shown value's symbols are drawn in, so a | never reads as an l.</summary>
+    internal static readonly StyledProperty<IBrush?> SymbolBrushProperty =
+        AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(SymbolBrush));
+
+    /// <summary>Whether a value shown on one line asks only for its mask's room, cut at the cell's end, so a reveal changes nothing around the cell.</summary>
+    internal static readonly StyledProperty<bool> KeepsMaskRoomProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsMaskRoom));
+
+    /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
+    internal const int MaskDots = 12;
+
+    private const double _revealInset = 6;
+    private const double _revealEdge = 16;
+
+    private string? _shown;
+    private IRevealSource? _reading;
+    private Window? _window;
+
+    public RevealedValue() => FlowDirection = FlowDirection.LeftToRight;
+
+    static RevealedValue()
+    {
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
+    }
+
+    /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
+    internal static RevealedValue? Shown { get; private set; }
+
+    /// <summary><see cref="Shown"/> changed. Carries nothing, so nothing that listens can learn a value from it.</summary>
+    internal static event Action? ShownChanged;
+
+    /// <summary>Hides whatever is shown, for a vault whose contents just moved under it.</summary>
+    internal static void HideShown() => Shown?.EndReveal();
+
+    internal int MaskedLength
+    {
+        get => GetValue(MaskedLengthProperty);
+        set => SetValue(MaskedLengthProperty, value);
+    }
+
+    internal IRevealSource? Source
+    {
+        get => GetValue(SourceProperty);
+        set => SetValue(SourceProperty, value);
+    }
+
+    internal FontFamily FontFamily
+    {
+        get => GetValue(FontFamilyProperty);
+        set => SetValue(FontFamilyProperty, value);
+    }
+
+    internal double FontSize
+    {
+        get => GetValue(FontSizeProperty);
+        set => SetValue(FontSizeProperty, value);
+    }
+
+    internal IBrush? Foreground
+    {
+        get => GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
+    }
+
+    internal double KeepsClear
+    {
+        get => GetValue(KeepsClearProperty);
+        set => SetValue(KeepsClearProperty, value);
+    }
+
+    /// <summary>How wide a shown value may be drawn from the cell's left edge.</summary>
+    internal double ShownRoom => Room(Bounds.Width);
+
+    internal double ShownEndInset
+    {
+        get => GetValue(ShownEndInsetProperty);
+        set => SetValue(ShownEndInsetProperty, value);
+    }
+
+    internal bool KeepsToEnd
+    {
+        get => GetValue(KeepsToEndProperty);
+        set => SetValue(KeepsToEndProperty, value);
+    }
+
+    internal bool HugsShownValue
+    {
+        get => GetValue(HugsShownValueProperty);
+        set => SetValue(HugsShownValueProperty, value);
+    }
+
+    internal bool WrapsShownValue
+    {
+        get => GetValue(WrapsShownValueProperty);
+        set => SetValue(WrapsShownValueProperty, value);
+    }
+
+    internal bool KeepsMaskRoom
+    {
+        get => GetValue(KeepsMaskRoomProperty);
+        set => SetValue(KeepsMaskRoomProperty, value);
+    }
+
+    internal IBrush? DigitBrush
+    {
+        get => GetValue(DigitBrushProperty);
+        set => SetValue(DigitBrushProperty, value);
+    }
+
+    internal IBrush? SymbolBrush
+    {
+        get => GetValue(SymbolBrushProperty);
+        set => SetValue(SymbolBrushProperty, value);
+    }
+
+    internal IBrush? RevealBackground
+    {
+        get => GetValue(RevealBackgroundProperty);
+        set => SetValue(RevealBackgroundProperty, value);
+    }
+
+    /// <summary>Whether a value is on screen right now.</summary>
+    internal bool IsRevealed => _shown is not null;
+
+    /// <summary>
+    /// What is on screen: the value while shown, otherwise dots.
+    /// </summary>
+    /// <remarks>
+    /// The only read path this control has, and it exists so a test can assert what is drawn rather
+    /// than assert that a method was called. <c>internal</c>, so it is reachable through
+    /// <c>InternalsVisibleTo</c> and by nothing else.
+    /// </remarks>
+    internal string Rendered => _shown ?? (MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
+
+    /// <summary>Whether a shown value is cut short of its end, so its tooltip draws it whole.</summary>
+    internal bool IsCut { get; private set; }
+
+    /// <summary>Shows the value, or hides it if it is shown.</summary>
+    internal void ToggleReveal()
+    {
+        if (IsRevealed)
+        {
+            EndReveal();
+        }
+        else
+        {
+            BeginReveal();
+        }
+    }
+
+    /// <summary>Asks the row for its value and draws it in place of any other cell's, and again whenever the row says its value moved on.</summary>
+    /// <remarks>Idempotent: a second ask while already revealed does not ask twice. A row with nothing to give hands its slot straight back.</remarks>
+    internal void BeginReveal()
+    {
+        if (_shown is not null || Source is not { } source)
+        {
+            return;
+        }
+
+        Shown?.EndReveal();
+        _shown = source.Reveal();
+
+        if (_shown is null)
+        {
+            source.Conceal();
+            return;
+        }
+
+        Read(source);
+        WatchForLeaving();
+        Shown = this;
+        ShownChanged?.Invoke();
+        InvalidateVisual();
+        InvalidateMeasure();
+    }
+
+    /// <summary>Stops drawing the value and tells the row, even when nothing was shown, since a row may still hold the view model's single slot.</summary>
+    internal void EndReveal()
+    {
+        StopShowing();
+        Source?.Conceal();
+        InvalidateVisual();
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// A new row to ask hides the old row's value.
+    /// </summary>
+    /// <remarks>
+    /// Rows rebuilt or a template recycled onto another row arrive here as a new source, and without this
+    /// one row's value would stay drawn under the next row's name. The old row is the one told, since it
+    /// is the one holding the view model's reveal slot.
+    /// </remarks>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        base.OnPropertyChanged(change);
+
+        if (change.Property != SourceProperty)
+        {
+            return;
+        }
+
+        StopShowing();
+        (change.OldValue as IRevealSource)?.Conceal();
+        InvalidateVisual();
+        InvalidateMeasure();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (_shown is not null && KeepsMaskRoom && !WrapsShownValue)
+        {
+            var mask = Layout(MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
+            return new Size(mask.Width, mask.Height);
+        }
+
+        var text = Layout();
+
+        var wraps = (HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width) - ShownEndInset;
+
+        if (_shown is not null && WrapsShownValue && wraps is > 0 and < double.PositiveInfinity && text.Width > wraps)
+        {
+            text.MaxTextWidth = wraps;
+        }
+
+        return new Size(text.Width, text.Height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var arranged = base.ArrangeOverride(finalSize);
+        var cut = _shown is not null && !WrapsShownValue && Layout().WidthIncludingTrailingWhitespace > Room(finalSize.Width) - ShownEndInset + 1;
+
+        if (cut != IsCut)
+        {
+            IsCut = cut;
+            ToolTip.SetTip(this, cut ? new WholeValueTip(this) : null);
+        }
+
+        return arranged;
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        // Hit testing follows what is drawn, so the whole cell answers with its tooltip and not only the dots.
+        var bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Transparent, bounds);
+        var text = Layout();
+
+        if (_shown is null)
+        {
+            // A cell narrower than the mask draws as many whole dots as it holds, never half of one.
+            if (MaskedLength > 0 && text.Width > bounds.Width && bounds.Width > 0)
+            {
+                text = Layout(new string('•', (int)(bounds.Width / (text.Width / MaskDots))));
+            }
+
+            // Inside a mirrored cell the mask keeps to the cell's start, as its note expects; only the letters stay left to right.
+            context.DrawText(text, HasMirrorTransform != KeepsToEnd ? new Point(EndOffset(bounds.Width, text.Width), 0) : default);
+            return;
+        }
+
+        // A shown value may run on over whatever lies to its right, on its own face, as far as the
+        // clipping ancestor allows; past that it is cut with an ellipsis.
+        var room = Room(bounds.Width) - ShownEndInset;
+        var end = bounds.Width - ShownEndInset;
+
+        var wraps = HugsShownValue ? end - (2 * _revealInset) : end;
+
+        if (WrapsShownValue)
+        {
+            if (text.WidthIncludingTrailingWhitespace > wraps + 1)
+            {
+                text.MaxTextWidth = Math.Max(1, wraps);
+            }
+        }
+        else if (text.WidthIncludingTrailingWhitespace > room + 1)
+        {
+            text.MaxLineCount = 1;
+            text.MaxTextWidth = room;
+            text.Trimming = TextTrimming.CharacterEllipsis;
+        }
+
+        // A face as wide as the value stays inside the cell, so the value ends its inset short of where the dots end.
+        var drawn = text.WidthIncludingTrailingWhitespace;
+        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * _revealInset)));
+        var start = !KeepsToEnd || HasMirrorTransform ? 0
+            : HugsShownValue ? EndOffset(end - _revealInset, hugged)
+            : EndOffset(end, drawn);
+        var width = Math.Max(end, Math.Min(room, drawn + _revealInset));
+        var face = HugsShownValue
+            ? new Rect(start - _revealInset, -2, hugged + (2 * _revealInset), bounds.Height + 4)
+            : new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);
+
+        using (context.PushClip(face))
+        {
+            if (RevealBackground is { } background)
+            {
+                context.DrawRectangle(background, null, face, 4, 4);
+            }
+
+            context.DrawText(text, new Point(start, 0));
+        }
+    }
+
+    /// <summary>Where text <paramref name="drawn"/> wide starts so it ends at the cell's edge, on a whole device pixel so its glyphs stay crisp.</summary>
+    private double EndOffset(double width, double drawn)
+    {
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        return Math.Floor(Math.Max(0, width - drawn) * scaling) / scaling;
+    }
+
+    private void Read(IRevealSource source)
+    {
+        _reading = source;
+        source.Changed += OnReadingChanged;
+    }
+
+    /// <summary>Everything that ends a reveal comes through here, so none of it can leave a watcher behind.</summary>
+    private void StopShowing()
+    {
+        _shown = null;
+
+        if (IsCut)
+        {
+            IsCut = false;
+            ToolTip.SetTip(this, null);
+        }
+
+        if (_reading is { } read)
+        {
+            read.Changed -= OnReadingChanged;
+            _reading = null;
+        }
+
+        if (_window is { } window)
+        {
+            window.Deactivated -= OnWindowLeft;
+            window.PropertyChanged -= OnWindowChanged;
+            _window = null;
+        }
+
+        LayoutUpdated -= OnLayoutUpdated;
+
+        if (ReferenceEquals(Shown, this))
+        {
+            Shown = null;
+            ShownChanged?.Invoke();
+        }
+    }
+
+    private void WatchForLeaving()
+    {
+        LayoutUpdated += OnLayoutUpdated;
+
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            _window = window;
+            window.Deactivated += OnWindowLeft;
+            window.PropertyChanged += OnWindowChanged;
+        }
+    }
+
+    private void OnWindowLeft(object? sender, EventArgs e) => EndReveal();
+
+    private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (sender is Window window
+            && ((change.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized)
+                || (change.Property == IsVisibleProperty && !window.IsVisible)))
+        {
+            EndReveal();
+        }
+    }
+
+    // A panel that hides a cell, such as the item pane going into its edit form, leaves it attached.
+    private void OnLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible)
+        {
+            EndReveal();
+        }
+    }
+
+    private void OnReadingChanged(object? sender, EventArgs e)
+    {
+        if (_reading is not { } source)
+        {
+            return;
+        }
+
+        _shown = source.Reveal();
+
+        if (_shown is null)
+        {
+            EndReveal();
+            return;
+        }
+
+        InvalidateVisual();
+        InvalidateMeasure();
+    }
+
+    /// <summary>How wide a shown value may be drawn: the control's own width, or with a face, up to the clipping ancestor's edge.</summary>
+    private double Room(double own)
+    {
+        if (RevealBackground is null || HugsShownValue)
+        {
+            return Math.Max(0, own);
+        }
+
+        var clip = this.GetVisualAncestors().FirstOrDefault(ancestor => ancestor.ClipToBounds);
+
+        if (clip is null || this.TranslatePoint(default, clip) is not { } origin)
+        {
+            return Math.Max(0, own);
+        }
+
+        return Math.Max(own, clip.Bounds.Width - origin.X - _revealEdge - KeepsClear);
+    }
+
+    /// <summary>
+    /// Leaving the visual tree hides the value.
+    /// </summary>
+    /// <remarks>
+    /// The lock path: <c>ShellViewModel</c> replaces its content rather than hiding it, so a control
+    /// showing a value at the moment the vault locks is detached rather than told.
+    /// </remarks>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        EndReveal();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// A peer that contributes nothing to the automation tree.
+    /// </summary>
+    /// <remarks>
+    /// Stronger than <see cref="MaskedInput"/>'s <c>ControlAutomationPeer</c>, and correctly so.
+    /// MaskedInput needs a name and focus because somebody using a screen reader has to know where
+    /// their password is going. A value cell needs neither: the button beside it is what carries
+    /// the name, and it names the variable rather than what the variable holds.
+    /// </remarks>
+    protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
+
+    private FormattedText Layout(string? drawn = null)
+    {
+        var text = new FormattedText(
+            drawn ?? Rendered,
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(FontFamily),
+            FontSize,
+            Foreground);
+
+        if (drawn is null && _shown is { } shown)
+        {
+            Colour(text, shown, DigitBrush, SymbolBrush);
+        }
+
+        return text;
+    }
+
+    /// <summary>Draws each run of digits and of symbols in its own brush, leaving letters and spaces in the text's.</summary>
+    internal static void Colour(FormattedText text, string shown, IBrush? digits, IBrush? symbols)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(shown);
+
+        var start = 0;
+
+        while (start < shown.Length)
+        {
+            var kind = KindOf(shown[start]);
+            var end = start + 1;
+
+            while (end < shown.Length && KindOf(shown[end]) == kind)
+            {
+                end++;
+            }
+
+            if ((kind == CharacterKind.Digit ? digits : kind == CharacterKind.Symbol ? symbols : null) is { } brush)
+            {
+                text.SetForegroundBrush(brush, start, end - start);
+            }
+
+            start = end;
+        }
+    }
+
+    private static CharacterKind KindOf(char character) =>
+        char.IsDigit(character) ? CharacterKind.Digit
+        : char.IsLetter(character) || char.IsWhiteSpace(character) || char.IsSurrogate(character) || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark ? CharacterKind.Letter
+        : CharacterKind.Symbol;
+
+    private enum CharacterKind
+    {
+        Letter,
+        Digit,
+        Symbol,
+    }
+
+    /// <summary>
+    /// A cut value's tooltip, which draws the cell's own value from the cell and holds none of it.
+    /// </summary>
+    /// <remarks>A string tooltip would be a TextBlock, whose peer publishes its text (T-22); this has no peer and no text property.</remarks>
+    private sealed class WholeValueTip(RevealedValue cell) : Control
+    {
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            if (cell._shown is null)
+            {
+                return default;
+            }
+
+            var text = cell.Layout();
+            text.MaxTextWidth = Math.Min(480, double.IsInfinity(availableSize.Width) ? 480 : availableSize.Width);
+            return new Size(text.WidthIncludingTrailingWhitespace, text.Height);
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+
+            if (cell._shown is null)
+            {
+                return;
+            }
+
+            var text = cell.Layout();
+            text.MaxTextWidth = Math.Max(1, Bounds.Width);
+            context.DrawText(text, default);
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
+    }
+}

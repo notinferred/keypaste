@@ -11,7 +11,9 @@
 # MSI appends its folder to the user Path, keeps one entry through an upgrade and removes only that entry on
 # uninstall, which an entry of the user's own, added first, shows. Open at login's Run value, written after the
 # first install as the app's Settings writes it, must come through the upgrade unchanged and be gone after the
-# uninstall. The lower app starts first and, where it has a first-launch screen, is agreed to there, which writes
+# uninstall. So must keypaste in a stand-in AI tool and browser fill for Chrome and Firefox, which the lower install's
+# keypaste sets up as a person does (scripts/lib/registrations.sh): an upgrade keeps them, and only an uninstall runs
+# keypaste uninstall to remove them. The lower app starts first and, where it has a first-launch screen, is agreed to there, which writes
 # app.toml, as it is on Linux and macOS; a build that asks for the terms at first service use opens without one.
 # The upgraded app then starts once and shows its window before the data is read, so what its first
 # start writes is compared too, as on Linux and macOS. On Linux the upgrade is a download left
@@ -96,6 +98,8 @@ ENV_TITLE='.env'
 . "$ROOT/scripts/lib/terminal.sh"
 # shellcheck source=scripts/lib/macos-install.sh
 . "$ROOT/scripts/lib/macos-install.sh"
+# shellcheck source=scripts/lib/registrations.sh
+. "$ROOT/scripts/lib/registrations.sh"
 
 usage() {
   echo 'usage: bash scripts/exercise-desktop-upgrade.sh <rid> <candidates-dir> <cli-version> <cli-dir> <output-dir> | --classify <output-dir> | --selftest'
@@ -190,6 +194,8 @@ classify() {
       result=contradiction; why="the upgrade left Open at login's Run value '$(fact_of "$dir" run_value_after_upgrade)', not '$(fact_of "$dir" run_value_after_install)'"
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" file_type_after_upgrade)" != "$FILE_TYPE" ]; then
       result=contradiction; why="the upgrade left .kdbx's Open With entry as: $(fact_of "$dir" file_type_after_upgrade)"
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" keypaste_added_after_upgrade)" != present ]; then
+      result=contradiction; why="the upgrade took what keypaste added: $(fact_of "$dir" keypaste_added_after_upgrade)"
     else result=pass; why="$detail"
     fi
   fi
@@ -254,7 +260,11 @@ classify() {
       result=contradiction; why="the uninstall left Open at login's Run value: $(fact_of "$dir" run_value_after_uninstall)"
     elif [ "$platform" = windows ] && [ "$(fact_of "$dir" file_type_after_uninstall)" != absent ]; then
       result=contradiction; why="the uninstall left .kdbx's Open With entry: $(fact_of "$dir" file_type_after_uninstall)"
-    elif [ "$platform" = windows ]; then result=pass; why='the app, its user Path entry, its terminal keypaste, its Run value and its Open With entry are gone, and the vault, settings, ceilings and audit are untouched'
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" keypaste_added_after_uninstall)" != absent ]; then
+      result=contradiction; why="the uninstall did not remove what keypaste added: $(fact_of "$dir" keypaste_added_after_uninstall)"
+    elif [ "$platform" = windows ] && [ "$(fact_of "$dir" data_folder_after_uninstall)" != absent ]; then
+      result=contradiction; why="the uninstall left %LOCALAPPDATA%\\keypaste: $(fact_of "$dir" data_folder_after_uninstall)"
+    elif [ "$platform" = windows ]; then result=pass; why='the app, its user Path entry, its terminal keypaste, its Run value, its Open With entry, keypaste in an AI tool, browser fill and %LOCALAPPDATA%\keypaste are gone, and the vault, settings, ceilings, audit and ~/.keypaste are untouched'
     elif [ "$platform" = macos ]; then
       result=pass; why="Finder moved the app to the Trash and the vault, settings, ceilings and audit are untouched; the link and the LaunchAgent are left, and a new terminal now says: $(fact_of "$dir" terminal_after_uninstall)"
     else result=pass; why="the app is gone and the vault, settings, ceilings and audit are untouched; the link Settings made is left, and a new terminal now says: $(fact_of "$dir" terminal_after_uninstall)"
@@ -335,7 +345,7 @@ fixture() {
   KP="$(find "$CLI_DIR" -maxdepth 3 -type f \( -name keypaste -o -name keypaste.exe \) | head -n 1)"
   [ -n "$KP" ] || { echo "no keypaste under $CLI_DIR"; return 1; }
   chmod +x "$KP" 2>/dev/null || true
-  "$KP" --version | tr -d "$CR" | grep -qF "$CLI_VERSION" || { echo "the CLI is not $CLI_VERSION: $("$KP" --version)"; return 1; }
+  grep -qF "$CLI_VERSION" <<<"$("$KP" --version | tr -d "$CR")" || { echo "the CLI is not $CLI_VERSION: $("$KP" --version)"; return 1; }
   # A release from before `keypaste clients`, such as 0.3.0, kept each variable as its own item and agents' rules in a
   # policy.toml the person writes, and its bridge is keypaste-mcp beside it. 1.0.1 renamed clients to agents.
   if "$KP" agents --help >/dev/null 2>&1; then MAKER=current AGENTS=agents ENV_TITLE="$HOME_ENTRY"
@@ -370,7 +380,7 @@ fixture() {
     # The rule releasing the project's variable to this agent unasked, written as that release's guide has a person write it.
     printf '[[allow]]\nclient = "upgrade-check"\nentries = ["env/%s/**"]\nfields = ["password"]\nmax_ttl_seconds = 300\n' "$PROJECT" > "$HOME_DIR/policy.toml"
     chmod 600 "$HOME_DIR/policy.toml" && chmod 700 "$HOME_DIR"
-    "$KP" policy ls 2>&1 | grep -q '^1 rule' || { echo "keypaste policy ls does not read the rule: $("$KP" policy ls 2>&1)"; return 1; }
+    grep -q '^1 rule' <<<"$("$KP" policy ls 2>&1)" || { echo "keypaste policy ls does not read the rule: $("$KP" policy ls 2>&1)"; return 1; }
     fact policy_file_at_fixture "$(sha256_of "$HOME_DIR/policy.toml")"
   fi
   if [ "$MAKER" = current ]; then linked_folders "$group" || return 1; fi
@@ -568,6 +578,17 @@ file_type() {
   powershell_out "\$found = @(); if (Test-Path 'HKCU:\\Software\\Classes\\keypaste.Vault\\shell\\open\\command') { \$found += 'progid' }; if ((Get-Item 'HKCU:\\Software\\Classes\\.kdbx\\OpenWithProgids' -ErrorAction SilentlyContinue).Property -contains 'keypaste.Vault') { \$found += 'open-with' }; if (\$found) { \$found -join ' ' } else { 'absent' }"
 }
 
+# %LOCALAPPDATA%\keypaste, which holds only the browsers' manifests: absent, or what is left in it.
+data_folder() {
+  powershell_out "\$folder = Join-Path \$env:LOCALAPPDATA 'keypaste'; if (Test-Path -LiteralPath \$folder) { 'holding [' + ((Get-ChildItem -LiteralPath \$folder -Recurse -Force -Name) -join ' ') + ']' } else { 'absent' }"
+}
+
+# What keypaste added to the stand-in AI tool and the browsers after <when>: <state> when <check> holds, else what it found.
+added_by_keypaste() { # added_by_keypaste <when> <registered|unregistered> <state>
+  local found
+  if found="$( ("$2") 2>&1)"; then fact "keypaste_added_after_$1" "$3"; else fact "keypaste_added_after_$1" "${found#::error::}"; fi
+}
+
 # Open at login turned on as Settings does it: the Run value naming the installed app, with --background, the key
 # made first where the profile has none.
 open_at_login() {
@@ -697,7 +718,8 @@ install_lower() {
     probe install
     open_at_login || return 1
     fact file_type_after_install "$(file_type)"
-    echo "msiexec /i exited 0; installed $(cygpath -m "$APP") reporting $(fact_read lower_version), $(fact_read products_after_install) registered; Open at login's Run value written"
+    ( register "$(dirname "$APP")/keypaste.exe" ) || { echo "the installed keypaste could not connect an AI tool or turn browser fill on"; return 1; }
+    echo "msiexec /i exited 0; installed $(cygpath -m "$APP") reporting $(fact_read lower_version), $(fact_read products_after_install) registered; Open at login's Run value written; keypaste connected to a stand-in Cursor and browser fill on"
   elif [ "$PLATFORM" = macos ]; then
     dmg="$(candidate "$LOWER")" || return 1
     APP=/Applications/keypaste.app
@@ -737,6 +759,7 @@ upgrade() {
     app_stop
     fact run_value_after_upgrade "$(run_value)"
     fact file_type_after_upgrade "$(file_type)"
+    added_by_keypaste upgrade registered present
     probe upgrade
     echo "MajorUpgrade exited 0; $(cygpath -m "$APP") now reports $(fact_read higher_version) and showed its window"
   elif [ "$PLATFORM" = macos ]; then
@@ -830,11 +853,11 @@ interrupt() {
     said="$(mac_bounded 120 hdiutil attach "$partial" -readonly -nobrowse -noautoopen -mountpoint "$volume" 2>&1)" || code=$?
     fact interrupted_exit "$code"
     # 142 is the bound expiring, which refuses nothing; only a refusal of the image itself is the truncation's.
-    if [ "$code" != 0 ] && [ "$code" != 142 ] && ! mount | grep -qF " on $volume (" \
-      && printf '%s' "$said" | grep -qiE 'image not recognized|corrupt'; then
+    if [ "$code" != 0 ] && [ "$code" != 142 ] && ! grep -qF " on $volume (" <<<"$(mount)" \
+      && grep -qiE 'image not recognized|corrupt' <<<"$said"; then
       fact interrupted_failed yes
       fact interrupted_where "hdiutil attach refused the half-length image: $(printf '%s' "$said" | tail -n 1)"
-    elif [ "$code" != 0 ] && ! mount | grep -qF " on $volume ("; then
+    elif [ "$code" != 0 ] && ! grep -qF " on $volume (" <<<"$(mount)"; then
       fact interrupted_failed no
       fact interrupted_where "hdiutil refused the half-length image for another reason (exit $code): $(printf '%s' "$said" | tail -n 1)"
     else
@@ -890,6 +913,8 @@ uninstall() {
     fact user_path_after_uninstall "$(user_path)"
     fact run_value_after_uninstall "$(run_value)"
     fact file_type_after_uninstall "$(file_type)"
+    fact data_folder_after_uninstall "$(data_folder)"
+    added_by_keypaste uninstall unregistered absent
     echo "msiexec /x exited 0"
   elif [ "$PLATFORM" = macos ]; then
     app_stop
@@ -1044,6 +1069,9 @@ selftest() {
     set_fact "$1" file_type_after_install "$FILE_TYPE"
     set_fact "$1" file_type_after_upgrade "$FILE_TYPE"
     set_fact "$1" file_type_after_uninstall absent
+    set_fact "$1" data_folder_after_uninstall absent
+    set_fact "$1" keypaste_added_after_upgrade present
+    set_fact "$1" keypaste_added_after_uninstall absent
   }
   # The passing run on Linux, where the lower app links keypaste from Settings and a start of the higher, handed
   # to the running lower app, re-points it.
@@ -1212,6 +1240,16 @@ selftest() {
   set_fact upgrade-took-the-file-type file_type_after_upgrade absent
   passing uninstall-left-the-file-type
   set_fact uninstall-left-the-file-type file_type_after_uninstall open-with
+  passing uninstall-left-the-data-folder
+  set_fact uninstall-left-the-data-folder data_folder_after_uninstall 'holding []'
+
+  # What keypaste added to an AI tool and the browsers, on Windows.
+  passing upgrade-took-what-keypaste-added
+  set_fact upgrade-took-what-keypaste-added keypaste_added_after_upgrade 'keypaste setup left no keypaste entry in /c/Users/runneradmin/.cursor/mcp.json'
+  passing uninstall-left-what-keypaste-added
+  set_fact uninstall-left-what-keypaste-added keypaste_added_after_uninstall 'removing keypaste left: keypaste in /c/Users/runneradmin/.cursor/mcp.json;'
+  passing uninstall-took-keypastes-folder
+  set_fact uninstall-took-keypastes-folder keypaste_added_after_uninstall 'removing keypaste did not keep /c/Users/runneradmin/.keypaste/kept-through-removal'
 
   # A new terminal on Linux.
   passing_linux linux
@@ -1330,6 +1368,10 @@ selftest() {
   expect file-type-unwritten install-lower contradiction
   expect upgrade-took-the-file-type upgrade contradiction
   expect uninstall-left-the-file-type uninstall contradiction
+  expect uninstall-left-the-data-folder uninstall contradiction
+  expect upgrade-took-what-keypaste-added upgrade contradiction
+  expect uninstall-left-what-keypaste-added uninstall contradiction
+  expect uninstall-took-keypastes-folder uninstall contradiction
 
   for check in "${CHECKS[@]}"; do
     if [ "$check" = downgrade-refused ]; then expect linux "$check" not-applicable; else expect linux "$check" pass; fi

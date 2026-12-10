@@ -1,16 +1,17 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Browser;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
 // An agent's search of the items it may be shown, and what it found: names, origins, usernames, links and projects, never a value.
 public static partial class ApproverProtocol
 {
-    internal const string FindKind = "find";
-
     /// <summary>Encodes an agent's search.</summary>
     /// <param name="request">What to search for, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -221,7 +222,7 @@ public static partial class ApproverProtocol
                 || !TryStrings(row, "environments", out var environments)
                 || environments.Count > AccessIndex.MaximumEnvironments
                 || !TryInteger(row, "items", out var items)
-                || items is < 1 or > Approval.VaultEntryNameLister.MaximumNames)
+                || items is < 1 or > AccessIndex.MaximumNames)
             {
                 return false;
             }

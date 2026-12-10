@@ -10,7 +10,7 @@ after the last letter's ink. Outlines are the source of truth, so no font is ven
     assets/brand/                           keypaste-glyph-{dark,light,mono}.svg,
                                              keypaste-wordmark-{dark,light,mono}.svg,
                                              keypaste-app-icon.svg, keypaste-favicon.svg
-    src/Keypaste.App/Theme/BrandOutlines.axaml  the geometry BrandMark and BrandWordmark draw
+    src/Keypaste.Desktop/Theme/BrandOutlines.axaml  the geometry BrandMark and BrandWordmark draw
 
 and scripts/render-app-icon.py rasterizes the two tiles, and scripts/render-menu-bar-icon.py the mono glyph for
 the macOS menu bar. It reads the variable font from
@@ -222,7 +222,7 @@ def main():
     files = marks(glyph, wordmark)
     for name, text in files.items():
         (ROOT / "assets" / "brand" / name).write_text(text, encoding="utf-8", newline="\n")
-    (ROOT / "src" / "Keypaste.App" / "Theme" / "BrandOutlines.axaml").write_text(axaml(glyph, wordmark), encoding="utf-8", newline="\n")
+    (ROOT / "src" / "Keypaste.Desktop" / "Theme" / "BrandOutlines.axaml").write_text(axaml(glyph, wordmark), encoding="utf-8", newline="\n")
     print(f"wrote {len(files)} marks to assets/brand and BrandOutlines.axaml")
 
 

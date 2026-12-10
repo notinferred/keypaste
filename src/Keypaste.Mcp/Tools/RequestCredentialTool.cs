@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -227,7 +227,7 @@ internal sealed class RequestCredentialTool(
         // and without this the bridge returns a credential for a request nobody was waiting for. A reply
         // here is one the owner recorded, the withdrawn request's included; with none, the bridge
         // records the call.
-        if (cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request")
             {
@@ -264,13 +264,15 @@ internal sealed class RequestCredentialTool(
                         Refusal: ToolText.NoVault),
                 ApproverOutcome.Failed =>
                     new Verdict(AuditDecision.Denied, AuditMethod.Failed, "the approver could not be asked"),
+
+                // The app's line for the wait is this call's one record (law 3).
+                ApproverOutcome.StayedLocked =>
+                    new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, Refusal: ToolText.AppLocked) { Recorded = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
                     "the keypaste app does not have the vault unlocked",
-                    Refusal: outcome == ApproverOutcome.Unreachable && await LockedApp.TellAsync(route.Vault, cancellationToken).ConfigureAwait(false)
-                        ? ToolText.AppLocked
-                        : null),
+                    Refusal: ToolText.Unanswered(outcome)),
             }) with
             {
                 Route = route,

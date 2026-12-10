@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Keypaste.Core;
-using Keypaste.Core.Browser;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
+using Keypaste.Core.Web;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;

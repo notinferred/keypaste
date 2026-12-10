@@ -71,6 +71,34 @@ public sealed class ProjectCatalog
     /// <summary>The projects, in ordinal order of name.</summary>
     public IReadOnlyList<ProjectListing> Projects { get; }
 
+    /// <summary>Each project's name, in <see cref="Projects"/> order.</summary>
+    public IReadOnlyList<string> Names => [.. Projects.Select(project => project.Name)];
+
+    /// <summary>Each stage of every project, in <see cref="Projects"/> order and each project's own.</summary>
+    public IEnumerable<ProjectMembership> Stages =>
+        Projects.SelectMany(project => project.Environments.Select(stage => new ProjectMembership(project.Name, stage.Name)));
+
+    /// <summary>The project of this name.</summary>
+    /// <param name="project">The project's exact name.</param>
+    /// <returns>Its listing, or null when no item names it.</returns>
+    public ProjectListing? Find(string project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        return Projects.FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal));
+    }
+
+    /// <summary>One stage of a project.</summary>
+    /// <param name="project">The project's exact name.</param>
+    /// <param name="environment">The stage's exact name.</param>
+    /// <returns>The stage, or null when the project has no such stage.</returns>
+    public ProjectEnvironment? Find(string project, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return Find(project)?.Environments.FirstOrDefault(listed => string.Equals(listed.Name, environment, StringComparison.Ordinal));
+    }
+
     /// <summary>The malformed project tags, in ordinal order of entry path and tag.</summary>
     public IReadOnlyList<ProjectTagProblem> Problems { get; }
 
@@ -151,7 +179,7 @@ public sealed class ProjectCatalog
                 continue;
             }
 
-            foreach (var tag in entry.Tags.Select(ProjectTag.Read))
+            foreach (var tag in entry.ProjectTags)
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {

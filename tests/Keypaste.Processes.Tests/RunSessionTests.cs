@@ -6,7 +6,7 @@ namespace Keypaste.Processes.Tests;
 /// <c>keypaste run --session</c> takes a project's set from the app with the vault open, across real processes: the built keypaste,
 /// tests/Keypaste.AppDriver holding the vault with its prompt drawn and clicked, and a child that prints the set from its own environment.
 /// </summary>
-/// <remarks>The timeout, and what each refusal says in full, are the tests' of the session's env requests in Core.Tests and App.Tests.</remarks>
+/// <remarks>The timeout, and what each refusal says in full, are the tests' of the session's env requests in Core.Tests and Desktop.Tests.</remarks>
 [Trait("Level", "Process")]
 public sealed class RunSessionTests
 {

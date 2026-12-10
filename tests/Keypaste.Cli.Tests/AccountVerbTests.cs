@@ -1,5 +1,5 @@
-using Keypaste.Core.Account;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
@@ -41,7 +41,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         _server.ConfirmAtOnce = true;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
 
         var code = Assert.Single(_server.Requests, request => request.Uri.AbsolutePath == "/v1/account/login").Body;
         Assert.Contains("new@acme.dev", code, StringComparison.Ordinal);
@@ -65,7 +65,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("y");
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
 
         Assert.Equal("Agree to them? [y/N] ", _cli.Prompt.PromptsSeen[0]);
         Assert.StartsWith(TermsLine, _cli.Err, StringComparison.Ordinal);
@@ -80,7 +80,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitRefused, Account("login"));
+        _cli.AssertExit(ExitCode.Refused, Account("login"));
 
         Assert.Equal(["Agree to them? [y/N] "], _cli.Prompt.PromptsSeen);
         Assert.EndsWith(Lines("keypaste account: the terms of use were not agreed to, so nothing was sent"), _cli.Err, StringComparison.Ordinal);
@@ -93,7 +93,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         File.Delete(SettingsPath);
 
-        _cli.AssertExit(CliApp.ExitUsageError, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.UsageError, Account("login", "new@acme.dev"));
 
         Assert.Equal(Lines(TermsLine, "keypaste account: agree to the terms of use first, in a terminal or in the keypaste app"), _cli.Err);
         Assert.Empty(_server.Requests);
@@ -110,7 +110,7 @@ public sealed class AccountVerbTests : IDisposable
             }
         };
 
-        _cli.AssertExit(CliApp.ExitInterrupted, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.Interrupted, Account("login", "new@acme.dev"));
 
         Assert.EndsWith(Lines("keypaste account: stopped waiting; nothing was signed in"), _cli.Err, StringComparison.Ordinal);
         Assert.Null(Store.Read());
@@ -122,7 +122,7 @@ public sealed class AccountVerbTests : IDisposable
         _server.ConfirmAtOnce = true;
         _cli.Prompt.Enqueue("new@acme.dev");
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("login"));
+        _cli.AssertExit(ExitCode.Success, Account("login"));
 
         Assert.Equal(["Email: "], _cli.Prompt.PromptsSeen);
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
@@ -131,7 +131,7 @@ public sealed class AccountVerbTests : IDisposable
     [Fact]
     public void Login_RefusesAnAddressThatIsNotOne_BeforeSendingAnything()
     {
-        _cli.AssertExit(CliApp.ExitUsageError, Account("login", "sam"));
+        _cli.AssertExit(ExitCode.UsageError, Account("login", "sam"));
 
         Assert.Equal(Lines("keypaste account: give the email address to sign in with, such as sam@example.com"), _cli.Err);
         Assert.Empty(_server.Requests);
@@ -142,7 +142,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         TestAccount.SignIn(Home);
 
-        _cli.AssertExit(CliApp.ExitUsageError, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.UsageError, Account("login", "new@acme.dev"));
 
         Assert.Equal(Lines("keypaste account: this computer is signed in as sam@acme.dev; run `keypaste account logout` first"), _cli.Err);
         Assert.Empty(_server.Requests);
@@ -159,7 +159,7 @@ public sealed class AccountVerbTests : IDisposable
             }
         };
 
-        _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.InternalError, Account("login", "new@acme.dev"));
 
         Assert.EndsWith(Lines("keypaste account: the link expired, or too many wrong codes were typed, before it was confirmed; run `keypaste account login` again"), _cli.Err, StringComparison.Ordinal);
         Assert.Null(Store.Read());
@@ -170,7 +170,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         _server.Unreachable = true;
 
-        _cli.AssertExit(CliApp.ExitInternalError, Account("login", "new@acme.dev"));
+        _cli.AssertExit(ExitCode.InternalError, Account("login", "new@acme.dev"));
 
         Assert.Equal(Lines("keypaste account: api.keypaste.com could not be reached"), _cli.Err);
     }
@@ -180,7 +180,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         TestAccount.SignIn(Home);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("status"));
+        _cli.AssertExit(ExitCode.Success, Account("status"));
 
         Assert.Equal(Lines("  ✓ signed in as sam@acme.dev · since 2026-09-01"), _cli.Err);
         Assert.Contains($"Authorization: Bearer {TestAccount.Token}", Assert.Single(_server.Requests).Headers, StringComparison.Ordinal);
@@ -191,7 +191,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         TestAccount.SignIn(Home);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account());
+        _cli.AssertExit(ExitCode.Success, Account());
 
         Assert.Equal(Lines("  ✓ signed in as sam@acme.dev · since 2026-09-01"), _cli.Err);
     }
@@ -199,7 +199,7 @@ public sealed class AccountVerbTests : IDisposable
     [Fact]
     public void Status_SignedOut_SaysHowToSignIn()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Account("status"));
+        _cli.AssertExit(ExitCode.Success, Account("status"));
 
         Assert.Equal(Lines("  not signed in · share links on keypaste.com need `keypaste account login`"), _cli.Err);
         Assert.Empty(_server.Requests);
@@ -211,7 +211,7 @@ public sealed class AccountVerbTests : IDisposable
         TestAccount.SignIn(Home);
         _server.Tokens.Clear();
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("status"));
+        _cli.AssertExit(ExitCode.Success, Account("status"));
 
         Assert.Equal(Lines("  not signed in · this computer's sign-in has ended; sign in again · share links on keypaste.com need `keypaste account login`"), _cli.Err);
         Assert.Null(Store.Read());
@@ -223,7 +223,7 @@ public sealed class AccountVerbTests : IDisposable
         TestAccount.SignIn(Home);
         _server.Unreachable = true;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("status"));
+        _cli.AssertExit(ExitCode.Success, Account("status"));
 
         Assert.Equal(Lines(
             "  ✓ signed in as sam@acme.dev · since 2026-09-01",
@@ -235,7 +235,7 @@ public sealed class AccountVerbTests : IDisposable
     {
         TestAccount.SignIn(Home);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("logout"));
+        _cli.AssertExit(ExitCode.Success, Account("logout"));
 
         Assert.Equal(Lines("  ✓ signed out"), _cli.Err);
         Assert.Equal("/v1/account/token", Assert.Single(_server.Requests).Uri.AbsolutePath);
@@ -249,7 +249,7 @@ public sealed class AccountVerbTests : IDisposable
         TestAccount.SignIn(Home);
         _server.Tokens["kpa_ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA"] = TestAccount.Id;
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("logout", "--everywhere"));
+        _cli.AssertExit(ExitCode.Success, Account("logout", "--everywhere"));
 
         Assert.Equal(Lines("  ✓ signed out of every computer"), _cli.Err);
         Assert.Equal("/v1/account/tokens", Assert.Single(_server.Requests).Uri.AbsolutePath);
@@ -263,7 +263,7 @@ public sealed class AccountVerbTests : IDisposable
         TestAccount.SignIn(Home);
         _server.Unreachable = true;
 
-        _cli.AssertExit(CliApp.ExitInternalError, Account("logout"));
+        _cli.AssertExit(ExitCode.InternalError, Account("logout"));
 
         Assert.Equal(Lines("keypaste account: api.keypaste.com could not be reached, so this computer is still signed in"), _cli.Err);
         Assert.NotNull(Store.Read());
@@ -272,7 +272,7 @@ public sealed class AccountVerbTests : IDisposable
     [Fact]
     public void Logout_SignedOut_HasNothingToDo()
     {
-        _cli.AssertExit(CliApp.ExitSuccess, Account("logout"));
+        _cli.AssertExit(ExitCode.Success, Account("logout"));
 
         Assert.Equal(Lines("  not signed in"), _cli.Err);
         Assert.Empty(_server.Requests);
@@ -285,7 +285,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("y");
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("delete"));
+        _cli.AssertExit(ExitCode.Success, Account("delete"));
 
         Assert.Equal(["Delete the keypaste account sam@acme.dev? Your share links stop opening. Your vaults aren't affected. [y/N] "], _cli.Prompt.PromptsSeen);
         Assert.Equal(Lines("  ✓ deleted the keypaste account sam@acme.dev"), _cli.Err);
@@ -300,7 +300,7 @@ public sealed class AccountVerbTests : IDisposable
         _cli.Prompt.Interactive = true;
         _cli.Prompt.Enqueue("n");
 
-        _cli.AssertExit(CliApp.ExitRefused, Account("delete"));
+        _cli.AssertExit(ExitCode.Refused, Account("delete"));
 
         Assert.Empty(_server.Requests);
         Assert.NotNull(Store.Read());
@@ -311,18 +311,18 @@ public sealed class AccountVerbTests : IDisposable
     {
         TestAccount.SignIn(Home);
 
-        _cli.AssertExit(CliApp.ExitUsageError, Account("delete"));
+        _cli.AssertExit(ExitCode.UsageError, Account("delete"));
         Assert.Equal(Lines("keypaste account: --yes is required when stdin is not a terminal"), _cli.Err);
         Assert.Empty(_server.Requests);
 
-        _cli.AssertExit(CliApp.ExitSuccess, Account("delete", "--yes"));
+        _cli.AssertExit(ExitCode.Success, Account("delete", "--yes"));
         Assert.Empty(_server.Accounts);
     }
 
     [Fact]
     public void Delete_SignedOut_IsRefused()
     {
-        _cli.AssertExit(CliApp.ExitUsageError, Account("delete", "--yes"));
+        _cli.AssertExit(ExitCode.UsageError, Account("delete", "--yes"));
 
         Assert.Equal(Lines("keypaste account: this computer is not signed in to a keypaste account"), _cli.Err);
         Assert.Empty(_server.Requests);

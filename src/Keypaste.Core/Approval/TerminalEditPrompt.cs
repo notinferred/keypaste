@@ -1,4 +1,4 @@
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
 

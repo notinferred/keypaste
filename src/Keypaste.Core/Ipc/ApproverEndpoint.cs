@@ -1,5 +1,6 @@
 using System.Net.Sockets;
-using Keypaste.Core.Ownership;
+using System.Runtime.InteropServices;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Ipc;
 
@@ -82,7 +83,7 @@ public static class ApproverEndpoint
     /// <param name="error">Why not, when it is not.</param>
     /// <returns>
     /// Whether it is 1 to <see cref="MaximumLength"/> characters with no path separator or control character, and does
-    /// not start with <see cref="LockedAppEndpoint.Prefix"/> in any case, as Windows and macOS match pipe names.
+    /// not start with <see cref="VaultIdentity.LockedAppPrefix"/> in any case, as Windows and macOS match pipe names.
     /// </returns>
     /// <remarks>A locked app tells the person an agent asked on a connection alone, so no approver is looked for there.</remarks>
     public static bool IsValidName(string name, out string error)
@@ -110,15 +111,47 @@ public static class ApproverEndpoint
             }
         }
 
-        if (name.StartsWith(LockedAppEndpoint.Prefix, StringComparison.OrdinalIgnoreCase))
+        if (name.StartsWith(VaultIdentity.LockedAppPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            error = $"an approver name cannot start with {LockedAppEndpoint.Prefix}, which names a locked keypaste app's pipe";
+            error = $"an approver name cannot start with {VaultIdentity.LockedAppPrefix}, which names a locked keypaste app's pipe";
             return false;
         }
 
         error = string.Empty;
         return true;
     }
+
+    /// <summary>Whether anything may listen on <paramref name="pipeName"/>, asked without connecting, so a caller finds no listener at once.</summary>
+    /// <param name="pipeName">The pipe name.</param>
+    /// <returns>
+    /// False only when nothing can be listening: on Unix no socket file is there, and on Windows no instance of the pipe exists,
+    /// as <c>WaitNamedPipe</c> says without taking one. True otherwise, a stale socket file included, which a connect then refuses.
+    /// </returns>
+    public static bool MayListen(string pipeName)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        if (OperatingSystem.IsWindows())
+        {
+            return WaitNamedPipe(@"\\.\pipe\" + pipeName, 1) || Marshal.GetLastPInvokeError() != _fileNotFound;
+        }
+
+        try
+        {
+            return File.Exists(Path.IsPathRooted(pipeName) ? pipeName : _pipePrefix + pipeName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private const int _fileNotFound = 2;
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WaitNamedPipe(string name, uint timeout);
 
     /// <summary>Why this process could not use <paramref name="pipeName"/>'s socket, or null when it can.</summary>
     /// <param name="pipeName">The pipe name.</param>

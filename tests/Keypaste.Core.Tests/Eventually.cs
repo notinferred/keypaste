@@ -28,13 +28,26 @@ internal static class Eventually
     }
 
     /// <summary>Returns once <paramref name="condition"/> holds; fails with <paramref name="message"/> after <paramref name="timeout"/>.</summary>
-    internal static async Task HoldsAsync(Func<bool> condition, TimeSpan timeout, string message)
+    internal static Task HoldsAsync(Func<bool> condition, TimeSpan timeout, string message) => HoldsAsync(condition, timeout, () => message);
+
+    /// <summary>As <see cref="HoldsAsync(Func{bool}, TimeSpan, string)"/>, with a message written when it fails, for one that reports what happened meanwhile.</summary>
+    internal static Task HoldsAsync(Func<bool> condition, TimeSpan timeout, Func<string> message) =>
+        HoldsAsync(() => Task.FromResult(condition()), timeout, message);
+
+    /// <summary>As <see cref="HoldsAsync(Func{bool}, TimeSpan, string)"/>, for a condition that is read by awaiting, such as the clipboard.</summary>
+    internal static Task HoldsAsync(Func<Task<bool>> condition, TimeSpan timeout, string message) => HoldsAsync(condition, timeout, () => message);
+
+    private static async Task HoldsAsync(Func<Task<bool>> condition, TimeSpan timeout, Func<string> message)
     {
         var deadline = DateTime.UtcNow + timeout;
 
-        while (!condition())
+        while (!await condition())
         {
-            Assert.True(DateTime.UtcNow < deadline, message);
+            if (DateTime.UtcNow >= deadline)
+            {
+                Assert.Fail(message());
+            }
+
             await Task.Delay(_poll, TestContext.Current.CancellationToken);
         }
     }

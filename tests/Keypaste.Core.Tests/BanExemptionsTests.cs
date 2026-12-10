@@ -21,33 +21,33 @@ public sealed class BanExemptionsTests
 
     private static readonly Dictionary<string, int> _exemptions = new(StringComparer.Ordinal)
     {
-        ["src/Keypaste.App/App.axaml.cs"] = 1,
-        ["src/Keypaste.App/AppUpdates.cs"] = 1,
-        ["src/Keypaste.App/Clipboard/AvaloniaClipboard.cs"] = 3,
-        ["src/Keypaste.App/CrashReporting.cs"] = 2,
-        ["src/Keypaste.App/DiagnosticsRelaunch.cs"] = 1,
-        ["src/Keypaste.App/Session/SessionHost.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/ConnectClientViewModel.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/EntryAttachmentRow.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/EntryAttachmentsViewModel.cs"] = 9,
-        ["src/Keypaste.App/ViewModels/EntryDetailViewModel.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/RecommendationsViewModel.cs"] = 1,
-        ["src/Keypaste.App/ViewModels/ShellViewModel.cs"] = 5,
-        ["src/Keypaste.App/Views/OpenerProcess.cs"] = 1,
-        ["src/Keypaste.App/Views/PlatformWebLauncher.cs"] = 1,
+        ["src/Keypaste.Desktop/App.axaml.cs"] = 1,
+        ["src/Keypaste.Desktop/Clipboard/AvaloniaClipboard.cs"] = 3,
+        ["src/Keypaste.Desktop/CrashReporting.cs"] = 2,
+        ["src/Keypaste.Desktop/DiagnosticsRelaunch.cs"] = 1,
+        ["src/Keypaste.Desktop/Session/SessionHost.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/AppUpdates.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/ConnectClientViewModel.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/EntryAttachmentRow.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/EntryAttachmentsViewModel.cs"] = 9,
+        ["src/Keypaste.Desktop/ViewModels/EntryDetailViewModel.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/RecommendationsViewModel.cs"] = 1,
+        ["src/Keypaste.Desktop/ViewModels/ShellViewModel.cs"] = 5,
+        ["src/Keypaste.Desktop/Views/OpenerProcess.cs"] = 1,
+        ["src/Keypaste.Desktop/Views/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Cli/CliContext.cs"] = 1,
         ["src/Keypaste.Cli/Commands/AccountCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/ShareCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/ShareOpenCommand.cs"] = 1,
         ["src/Keypaste.Cli/Commands/UpdateCommand.cs"] = 1,
         ["src/Keypaste.Cli/Program.cs"] = 1,
-        ["src/Keypaste.Core/Account/AccountClient.cs"] = 1,
-        ["src/Keypaste.Core/Account/AccountSignIn.cs"] = 1,
+        ["src/Keypaste.Core/Online/AccountClient.cs"] = 1,
+        ["src/Keypaste.Core/Online/AccountSignIn.cs"] = 1,
         ["src/Keypaste.Core/CrashReports/CrashSender.cs"] = 1,
         ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareClient.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareOpening.cs"] = 1,
-        ["src/Keypaste.Core/Sharing/ShareService.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareClient.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareOpening.cs"] = 1,
+        ["src/Keypaste.Core/Online/ShareService.cs"] = 1,
         ["src/Keypaste.Core/Updates/UpdateClient.cs"] = 1,
     };
 
@@ -62,8 +62,8 @@ public sealed class BanExemptionsTests
         var noVault = File.ReadAllLines(Path.Combine(root, "src", "BannedSymbols.NoVault.txt"));
         var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
 
-        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountStore;", StringComparison.Ordinal));
-        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Account.AccountSignIn;", StringComparison.Ordinal));
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Online.AccountStore;", StringComparison.Ordinal));
+        Assert.Contains(noVault, line => line.StartsWith("T:Keypaste.Core.Online.AccountSignIn;", StringComparison.Ordinal));
         foreach (var project in new[] { "Keypaste.Mcp", "Keypaste.Browser" })
         {
             Assert.Matches($@"'{project}'"">[^<]*\bNoVault\b", props);
@@ -89,10 +89,10 @@ public sealed class BanExemptionsTests
         var sources = Sources();
         Assert.True(sources.Count > 300, $"only {sources.Count} files were read");
 
-        Assert.NotEqual(_exemptions, Exemptions([.. sources, ("src/Keypaste.App/ViewModels/Probe.cs", _disable + "\n")]));
-        Assert.NotEmpty(OtherMentions([("src/Keypaste.App/Keypaste.App.csproj", "<NoWarn>$(NoWarn);RS0030</NoWarn>")]));
+        Assert.NotEqual(_exemptions, Exemptions([.. sources, ("src/Keypaste.Desktop/ViewModels/Probe.cs", _disable + "\n")]));
+        Assert.NotEmpty(OtherMentions([("src/Keypaste.Desktop/Keypaste.Desktop.csproj", "<NoWarn>$(NoWarn);RS0030</NoWarn>")]));
         Assert.NotEmpty(OtherMentions([(".editorconfig", "dotnet_diagnostic.RS0030.severity = none")]));
-        Assert.NotEmpty(OtherMentions([("src/Keypaste.App/Probe.cs", "[SuppressMessage(\"ApiDesign\", \"RS0030\")]")]));
+        Assert.NotEmpty(OtherMentions([("src/Keypaste.Desktop/Probe.cs", "[SuppressMessage(\"ApiDesign\", \"RS0030\")]")]));
     }
 
     private static Dictionary<string, int> Exemptions(IEnumerable<(string Path, string Text)> sources) =>

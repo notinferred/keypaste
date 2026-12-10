@@ -10,4 +10,4 @@ A measurement on 2026-07-28 found desktop restore size increased from 2091 MB to
 
 ## What must stay true
 
-Tests belong here only when they need both `CliApp.Run` and a desktop view model. Other cases belong in `Keypaste.App.Tests` or `Keypaste.Cli.Tests`. Assert CLI success and nonempty output before checking its contents, so an error cannot satisfy a cross-frontend check.
+Tests belong here only when they need both `CliApp.Run` and a desktop view model. Other cases belong in `Keypaste.Desktop.Tests` or `Keypaste.Cli.Tests`. Assert CLI success and nonempty output before checking its contents, so an error cannot satisfy a cross-frontend check.

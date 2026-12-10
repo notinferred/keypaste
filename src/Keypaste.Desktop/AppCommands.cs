@@ -1,0 +1,990 @@
+using System.Windows.Input;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core.Home;
+using Keypaste.Core.Recent;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+
+namespace Keypaste.Desktop;
+
+/// <summary>What the commands act on: the running app's objects, or a test's.</summary>
+internal sealed class AppCommandHost
+{
+    internal required AppVaultSession Session { get; init; }
+
+    /// <summary>Every vault open in the app, which Lock locks together; null where only <see cref="Session"/> is.</summary>
+    internal OpenVaults? Vaults { get; init; }
+
+    internal required Func<ShellViewModel?> Shell { get; init; }
+
+    /// <summary>The unlock screen while it is the one showing.</summary>
+    internal required Func<UnlockViewModel?> Unlock { get; init; }
+
+    internal Func<Window?> Window { get; init; } = static () => null;
+
+    /// <summary>The control the Edit commands act on; the window's focus unless the window keeps it while a menu is open.</summary>
+    internal Func<IInputElement?>? Focused { get; init; }
+
+    internal string? Home { get; init; }
+
+    internal Action? About { get; init; }
+
+    internal Action? Quit { get; init; }
+
+    /// <summary>With a vault open, locks it and then opens the picker, or offers the file named, on the unlock screen.</summary>
+    internal Action<string?>? OpenAnother { get; init; }
+
+    internal Action? OpenWindow { get; init; }
+
+    /// <summary>Brings a waiting prompt forward through its own disarming path; false when none waits.</summary>
+    internal Func<bool>? ShowPrompt { get; init; }
+
+    internal Action<Uri>? OpenWeb { get; init; }
+
+    internal Action? Hide { get; init; }
+
+    internal Action? HideOthers { get; init; }
+
+    internal Action? ShowAll { get; init; }
+
+    /// <summary>Brings keypaste forward with its search ready, as the search shortcut and the tray's Search… do.</summary>
+    internal Action? Search { get; init; }
+
+    /// <summary>The app's updates, whose Update to … the app menu shows while a release is offered, installing it at once.</summary>
+    internal AppUpdates? Updates { get; init; }
+}
+
+/// <summary>
+/// The app's commands, each written once, for the macOS menu bar and Dock menu, the menu button on Windows and Linux,
+/// and the window's chords.
+/// </summary>
+/// <remarks>
+/// On macOS an enabled menu item takes its chord before any control sees it, and a disabled one lets it through, so
+/// the Edit commands act on the focused control themselves and are on only while it can act, and every command a
+/// chord also reaches asks the same question here as there.
+/// </remarks>
+internal sealed class AppCommands : IShellMenus
+{
+    internal static string ImportHeader => Strings.ImportFromAnotherAppLabel;
+    internal static string GenerateHeader => Strings.GeneratePasswordXf22f07;
+    internal const string HelpAddress = "https://keypaste.com/help/";
+    internal const string ProblemAddress = "https://github.com/notinferred/keypaste/issues";
+
+    private static readonly AppMenuSeparator _line = new();
+
+    private readonly AppCommandHost _host;
+    private readonly AppCommand _openVault;
+    private readonly AppCommand _delete;
+    private readonly AppCommand _sidebar;
+    private readonly IReadOnlyList<AppMenuEntry> _itemMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _paneMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _projectMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _fieldMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _tagMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _noteKeyMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _lostTagMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _weakPasswordMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _reminderMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _pairingMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _browserHostMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _folderMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _smartGroupMenu;
+
+    // The row a context menu was opened on, for the rows that cannot be chosen without opening them.
+    private object? _context;
+
+    internal AppCommands(AppCommandHost host, bool? mac = null)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+
+        _host = host;
+        Mac = mac ?? OperatingSystem.IsMacOS();
+        var command = Mac ? KeyModifiers.Meta : KeyModifiers.Control;
+        KeyGesture[] Chord(Key key, KeyModifiers also = KeyModifiers.None) => [new(key, command | also)];
+
+        var about = new AppCommand(Strings.AboutKeypaste, [], () => host.About is not null, () => host.About?.Invoke());
+
+        // Shown only while a release is offered; it does what the notice's and Settings' Update now do, naming the version since a menu has no notice beside it.
+        var update = new AppCommand(Strings.UpdateToValue, [], () => host.Updates?.UpdateCommand.CanExecute(null) == true, () => host.Updates?.UpdateCommand.Execute(null))
+        {
+            Says = () => host.Updates?.UpdateHeader ?? Strings.UpdateToValue,
+            Shows = () => host.Updates?.OffersUpdateNow == true,
+        };
+
+        if (host.Updates is { } updates)
+        {
+            updates.Changed += update.Reword;
+        }
+
+        var settings = new AppCommand(Strings.SettingsLabel, Chord(Key.OemComma), () => Unmodal() is not null, () => Go(DestinationKind.Settings));
+        var quit = new AppCommand(Strings.QuitKeypaste, Chord(Key.Q), () => host.Quit is not null, () => host.Quit?.Invoke());
+        AppMenu = Mac
+            ?
+            [
+                about, update, _line, settings, _line,
+                new AppCommand(Strings.HideKeypaste, Chord(Key.H), () => host.Hide is not null, () => host.Hide?.Invoke()),
+                new AppCommand(Strings.HideOthers, Chord(Key.H, KeyModifiers.Alt), () => host.HideOthers is not null, () => host.HideOthers?.Invoke()),
+                new AppCommand(Strings.ShowAll, [], () => host.ShowAll is not null, () => host.ShowAll?.Invoke()),
+                _line, quit,
+            ]
+            : [about, update, _line, settings, _line, quit];
+
+        _openVault = new AppCommand(Strings.OpenVault, Chord(Key.O), CanOpenVault, () => OpenVault(null));
+        var lockNow = new AppCommand(
+            Strings.LockLabel,
+            Chord(Key.L),
+            () => host.Vaults is { } vaults ? vaults.Unlocked.Count > 0 : host.Session.IsUnlocked,
+            () =>
+            {
+                // A received share that will not open again is asked about first, in its sheet.
+                void Lock() => _ = host.Vaults is { } vaults ? vaults.LockAllAsync(VaultLockReason.Manual) : host.Session.LockAsync(VaultLockReason.Manual);
+                if (host.Shell()?.AsksBeforeDroppingShare(ViewModels.ShareLeave.Lock, Lock) != true)
+                {
+                    Lock();
+                }
+            });
+        var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>());
+        var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
+        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand);
+        var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
+        var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
+        var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
+        var file = new AppMenuGroup(Strings.FileMenu,
+        [
+            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is not null, NewHere),
+            new AppCommand(Strings.NewItemFromTemplateLabel, Chord(Key.N, KeyModifiers.Shift), () => Unmodal() is not null, () => OnItems(items => items.ChooseTemplateCommand.Press())),
+            Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => OnItems(items => items.BeginAddOfKindCommand.Press(kind.Template))))]),
+            newProject,
+            Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
+            new AppCommand(GenerateHeader, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorCommand.Press()),
+            new AppCommand(Strings.GeneratorHistoryMenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.OpenGeneratorHistoryCommand.Press()),
+            _line,
+            _openVault,
+            new AppSubmenu(Strings.OpenRecent, RecentEntries),
+            Routed(Strings.AddVaultLabel, () => Unmodal() is { Vaults: not null } shell ? shell : null, shell => shell.OpenVaultCommand),
+            Routed(Strings.CreateAVault, OpeningScreen, unlock => unlock.StartCreateCommand),
+            Routed(Strings.RestoreABackupLabel, OpeningScreen, unlock => unlock.StartRestoreCommand),
+            Routed(Strings.Reload, () => Unmodal() is { HasVaultChanged: true } shell ? shell : null, shell => shell.ReloadCommand),
+            _line,
+            new AppCommand(Strings.CloseWindow, Chord(Key.W), () => host.Window() is { IsVisible: true }, () => host.Window()?.Close()),
+            lockNow,
+            _line,
+            importFromAnotherApp,
+            importEnv,
+            Routed(Strings.OpenShareLink, Unmodal, shell => shell.OpenShareLinkCommand),
+            new AppCommand(Strings.ExportLabel, [], () => Unmodal() is not null, Export),
+            exportReferences,
+            _line,
+            Folder(
+                Strings.ThisComputer,
+                Routed(Strings.UseThisVaultForAgentsAndTheXb47c9a, Settings, settings => settings.UseThisVaultCommand),
+                Routed(Strings.LinkTheKeypasteCommand, Settings, settings => settings.LinkCliCommand),
+                Routed(Strings.ReplaceTheOtherKeypaste, () => Settings() is { OffersCliReplace: true } settings ? settings : null, settings => settings.BeginReplaceCliCommand),
+                removePairing,
+                changeBrowserHost,
+                Routed(Strings.ForgetRecentVaults, () => Settings() is { IsConfirmingForgetAll: false } settings ? settings : null, settings => settings.AskForgetAllCommand)),
+            Folder(
+                Strings.KeypasteAccount,
+                Routed(Strings.SignOut, () => Settings()?.Account, account => account.SignOutCommand),
+                Routed(Strings.SignOutOfEveryComputerEllipsis, () => Settings()?.Account, account => account.AskSignOutEverywhereCommand),
+                Routed(Strings.DeleteAccountEllipsis, () => Settings()?.Account, account => account.AskDeleteCommand)),
+        ]);
+
+        _delete = new AppCommand(Strings.Delete, Mac ? [new(Key.Back, KeyModifiers.Meta)] : [new(Key.Delete)], CanDelete, Delete);
+        var edit = new AppMenuGroup(Strings.EditMenu,
+        [
+            new AppCommand(Strings.Undo, Chord(Key.Z), () => CanUndo(text: true), Undo) { ChordCanRun = () => CanUndo(text: false) },
+            new AppCommand(Strings.Redo, Chord(Key.Z, KeyModifiers.Shift), () => Text() is { CanRedo: true }, () => Text()?.Redo()) { ChordCanRun = static () => false },
+            _line,
+            new AppCommand(Strings.Cut, Chord(Key.X), () => Text() is { CanCut: true }, () => Text()?.Cut()) { ChordCanRun = static () => false },
+            new AppCommand(Strings.Copy, Chord(Key.C), () => CanCopy(text: true), Copy) { ChordCanRun = () => CanCopy(text: false) },
+            new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = static () => false },
+            new AppCommand(Strings.SelectAll, Chord(Key.A), () => Text() is { Text.Length: > 0 }, () => Text()?.SelectAll()) { ChordCanRun = static () => false },
+            _delete,
+            _line,
+            new AppCommand(
+                Strings.FindMenu,
+                Mac ? [new(Key.F, command), new(Key.F, command | KeyModifiers.Alt), new(Key.K, command)] : [new(Key.F, command), new(Key.K, command)],
+                () => Unmodal() is not null,
+                () => Unmodal()?.FocusSearch()),
+            Routed(Strings.ClearSearch, () => Items() is { ListEmptyOffersClearSearch: true } items ? items : null, items => items.ClearSearchCommand),
+            _line,
+            Routed(Strings.ClearTheClipboardNow, () => Unmodal()?.Clipboard is { IsCounting: true } clipboard ? clipboard : null, clipboard => clipboard.ClearNowCommand),
+        ]);
+
+        AppMenuEntry[] places =
+        [
+            .. Destinations.Places.Select(place => new AppCommand(
+                place.Title,
+                [new(DigitKey(place.Shortcut), command), new(NumPadKey(place.Shortcut), command)],
+                () => Unmodal() is not null,
+                () => Unmodal()?.GoTo(place.Shortcut))),
+        ];
+
+        // ⌃⌘S is macOS's own chord for this; Windows and Linux have none, and no chord there can hold Alt.
+        _sidebar = new AppCommand(Strings.HideSidebar, Mac ? [new(Key.S, KeyModifiers.Meta | KeyModifiers.Control)] : Chord(Key.B), () => Unmodal() is not null, () => Unmodal()?.ToggleSidebar())
+        {
+            Says = () => host.Shell() is { SidebarHidden: true } ? Strings.ShowSidebar : Strings.HideSidebar,
+        };
+
+
+        var resetTable = new AppCommand(Strings.ResetListOrder, [], () => Unmodal()?.TableInView is { IsOwnWay: false }, () => Unmodal()?.TableInView?.Reset());
+
+        // The keyboard's plus is shifted on some layouts, and a chord matches exactly its modifiers.
+        AppMenuEntry[] zoom =
+        [
+            new AppCommand(Strings.ZoomIn, [new(Key.OemPlus, command), new(Key.OemPlus, command | KeyModifiers.Shift), new(Key.Add, command)], () => WindowShows() && InterfaceZoom.CanEnlarge, InterfaceZoom.Enlarge),
+            new AppCommand(Strings.ZoomOut, [new(Key.OemMinus, command), new(Key.Subtract, command)], () => WindowShows() && InterfaceZoom.CanReduce, InterfaceZoom.Reduce),
+            new AppCommand(Strings.ActualSize, [new(Key.D0, command), new(Key.NumPad0, command)], () => WindowShows() && InterfaceZoom.CanReduce, InterfaceZoom.ActualSize),
+        ];
+
+        var screens = Folder(
+            Strings.SettingsScreens,
+            [.. Destinations.All.Where(screen => screen.Parent is DestinationKind.Settings).Select(screen => new AppCommand(screen.Title, [], () => Unmodal() is not null, () => Go(screen.Kind)))]);
+
+        var back = Routed(Strings.Back, Unmodal, shell => shell.BackCommand);
+
+        // macOS adds its own Enter Full Screen, with ⌃⌘F, to a menu called View, so only the other platforms get one.
+        AppCommand fullScreen = new(Strings.EnterFullScreen, [new(Key.F11)], () => host.Window() is { IsVisible: true }, ToggleFullScreen)
+        {
+            Says = () => host.Window()?.WindowState == WindowState.FullScreen ? Strings.ExitFullScreen : Strings.EnterFullScreen,
+        };
+        var view = new AppMenuGroup(Strings.ViewMenu, Mac
+            ? [.. places, screens, back, _line, _sidebar, resetTable, _line, .. zoom]
+            : [.. places, screens, back, _line, _sidebar, fullScreen, resetTable, _line, .. zoom]);
+
+        // Zoom, ⌘M and Bring All to Front are macOS's; Windows and Linux maximize a window, and have no chord for minimizing it.
+        var window = new AppMenuGroup(Strings.WindowMenu, Mac
+            ?
+            [
+                new AppCommand(Strings.Minimize, Chord(Key.M), () => host.Window() is { IsVisible: true }, () => SetState(WindowState.Minimized)),
+                new AppCommand(Strings.Zoom, [], () => host.Window() is { IsVisible: true }, Zoom),
+                _line,
+                new AppCommand(Strings.BringAllToFront, [], () => host.OpenWindow is not null, BringAllToFront),
+            ]
+            :
+            [
+                new AppCommand(Strings.Minimize, [], () => host.Window() is { IsVisible: true }, () => SetState(WindowState.Minimized)),
+                new AppCommand(Strings.Maximize, [], () => host.Window() is { IsVisible: true }, Zoom)
+                {
+                    Says = () => host.Window()?.WindowState == WindowState.Maximized ? Strings.RestoreWindowSize : Strings.Maximize,
+                },
+            ]);
+
+        var help = new AppMenuGroup(Strings.HelpMenu,
+        [
+            new AppCommand(Strings.TakeTheTour, [], () => Unmodal() is not null, () => Unmodal()?.ShowTour()),
+            new AppCommand(Strings.KeypasteHelp, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(HelpAddress))),
+            new AppCommand(Strings.ReportAProblem, [], () => host.OpenWeb is not null, () => host.OpenWeb?.Invoke(new Uri(ProblemAddress))),
+            _line,
+            new AppCommand(Strings.UninstallKeypasteEllipsis, [], CanAskRemoval, AskRemoval),
+        ]);
+
+        // Neither chord means anything to a text field, and neither holds Alt, which Windows reads as AltGr.
+        var copyUsername = Routed(Strings.CopyUsername, Pane, detail => detail.CopyUsernameCommand) with { Keys = Chord(Key.C, KeyModifiers.Shift), ChordCanRun = () => !SearchHandsBack() && Pane() is { } detail && detail.CopyUsernameCommand.CanExecute(null) };
+        var copyPassword = Routed(Strings.CopyPassword, Pane, detail => detail.CopyPasswordCommand);
+        var copyUrl = Routed(Strings.CopyUrl, Pane, detail => detail.CopyUrlCommand);
+        var copyReference = Routed(Strings.CopyReference, Pane, detail => detail.CopyReferenceCommand);
+        var openUrl = Routed(Strings.OpenUrl, Pane, detail => detail.OpenUrlCommand);
+        var rotate = Routed(Strings.Rotate, Pane, detail => detail.RotateCommand);
+        var generatePassword = Routed(Strings.GenerateANewPasswordLabel, Pane, detail => detail.GeneratePasswordCommand);
+        var addTotp = Routed(Strings.AddOneTimeCode, () => PaneOutOfEdit() is { CanAddTotp: true } detail ? detail : null, detail => detail.BeginSetTotpCommand);
+        var replaceTotp = Routed(Strings.ReplaceTheOneTimeCode, () => PaneOutOfEdit() is { CanAddTotp: false } detail ? detail : null, detail => detail.BeginSetTotpCommand);
+        var removeTotp = Routed(Strings.RemoveTheOneTimeCode, PaneOutOfEdit, detail => detail.BeginRemoveTotpCommand);
+        var changeKind = Folder(Strings.ChangeKind, [.. TemplateChoice.Kept.Select(kind => Routed(kind.Label, PaneOutOfEdit, detail => detail.ChangeKindCommand, _ => kind))]);
+        var history = Routed(Strings.ShowHistory, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Says = () => PaneOutOfEdit()?.History.ToggleLabel ?? Strings.ShowHistory };
+        var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
+        var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
+        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
+        var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand);
+        var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
+        var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
+        var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand);
+        var purge = Routed(Strings.DeleteForGood, Trash, trash => trash.PurgeCommand);
+        var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
+        var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand);
+        var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand);
+        var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand);
+        var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand);
+        var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand);
+        var protectField = Routed(Strings.ProtectField, Field, field => field.ToggleProtectionCommand) with { Says = () => Field()?.ProtectionHeader ?? Strings.ProtectField };
+        var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand);
+        var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand);
+        var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand);
+        var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand);
+        var addKey = Routed(Strings.AddVariable, Project, project => project.Paste.FocusCommand);
+        var addStage = Routed(Strings.AddStageLabel, Project, project => project.BeginAddProfileCommand);
+        var addItem = Routed(Strings.AddItem, EnvironmentInView, environment => environment.AddEntry);
+        var copyRunCommand = Routed(Strings.CopyRunCommand, Project, project => project.Copy.CopyRunCommandCommand);
+        var copyDotEnv = Routed(Strings.CopyAsDotEnv, Project, project => project.Copy.CopyDotEnvCommand);
+        var copyReferences = Routed(Strings.CopyReferences, Project, project => project.Copy.CopyReferencesCommand);
+        var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Paste.PasteCommand);
+        var copyVariable = Routed(Strings.CopyValueMenu, Variable, variable => variable.CopyValueCommand);
+        var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Tip = () => Variable()?.Reference };
+        var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand);
+        var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand);
+        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove);
+        var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand);
+        var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand);
+        var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand);
+        var agentSettings = new AppCommand(
+            Strings.AgentSettingsLabel,
+            [],
+            () => Agents() is { } agents && Target<AgentRow>() is { HasSettings: true } row && (!agents.IsOpened || agents.Selected != row),
+            OpenAgentSettings);
+        var connect = Routed(Strings.ConnectLabel, Agents, agents => agents.ConnectCommand, _ => AgentWithoutPane()) with { Says = () => AgentWithoutPane()?.ConnectLabel ?? Strings.ConnectLabel };
+        var repair = Routed(Strings.RepairLabel, Agents, agents => agents.RepairCommand, _ => AgentWithoutPane()) with { Says = () => AgentWithoutPane()?.RepairLabel ?? Strings.RepairLabel };
+        var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane());
+        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents() is { HasWaiting: true } agents ? agents : null, agents => agents.ShowPromptCommand, agents => agents.Waiting[0]);
+        var openActivity = Routed(Strings.Activity, Agents, agents => agents.OpenActivityCommand);
+        var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
+        var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
+        var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
+        var showWholeLog = Routed(Strings.ShowAll, () => Log() is { OffersShowAll: true } log ? log : null, log => log.ShowWholeLogCommand);
+        var removeTag = Routed(Strings.RemoveTag, () => Items() is not null ? Target<EntryTagChip>() : null, chip => chip.RemoveCommand) with { Says = () => Target<EntryTagChip>()?.RemoveLabel ?? Strings.RemoveTag };
+        var moveNoteKey = Routed(Strings.MoveToFields, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.MoveCommand);
+        var moveNoteKeyToStage = Routed(Strings.MoveToStage, () => Recommendations() is not null && Target<RecommendationRow>() is { NeedsReview: true } row ? row : null, row => row.AskMoveToStageCommand);
+        var restoreLostTag = Routed(Strings.RestoreTag, () => Recommendations() is not null && Target<LostTagRow>() is { NeedsReview: true } row ? row : null, row => row.RestoreCommand);
+        var openFindingItem = Routed(
+            Strings.OpenItem,
+            () => Recommendations() is null ? null : Target<IRecommendationRow>()?.OpenCommand,
+            open => open);
+        var openReminderPage = Routed(Strings.OpenUrl, () => Recommendations() is not null ? Target<ReminderRow>() : null, row => row.OpenPageCommand) with { Says = () => Target<ReminderRow>()?.PageLabel ?? Strings.OpenUrl };
+        var dismissFinding = Routed(Strings.Dismiss, () => Finding() is { NeedsReview: true } finding ? finding : null, finding => finding.DismissCommand);
+        var reviewFindingAgain = Routed(Strings.ReviewAgain, () => Finding() is { IsDismissed: true } finding ? finding : null, finding => finding.ReviewAgainCommand);
+        var selectAllFindings = Routed(Strings.SelectAll, () => Recommendations() is { OffersBulkMove: true } recommendations ? recommendations : null, recommendations => recommendations.SelectAllCommand);
+        var moveSelectedFindings = Routed(Strings.MoveSelected, () => Recommendations() is { HasSelectedKeys: true } recommendations ? recommendations : null, recommendations => recommendations.MoveSelectedCommand);
+        var checkLinks = Routed(Strings.CheckStatus, Links, links => links.RefreshCommand);
+        var revokeLink = Routed(Strings.RevokeLink, Links, links => links.RevokeRowCommand, _ => Target<SharingRow>()) with { Says = () => Target<SharingRow>()?.RevokeLabel ?? Strings.RevokeLink };
+        var deleteReport = Routed(Strings.DeleteReport, () => Unmodal()?.Content is DiagnosticsViewModel ? Target<CrashReportRow>() : null, report => report.AskDeleteCommand);
+
+        var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries);
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line, favorite, editFields, changeKind, duplicate, moveToFolder, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line, _delete];
+        // The open item's own context menu, from anywhere in its pane outside a row with its own: what its rows' clicks do, and the website's Open.
+        _paneMenu = [copyUsername, copyPassword, copyTotp, copyUrl, openUrl, _line, editFields, favorite, share];
+        _trashMenu = [restore, _line, purge, emptyTrash];
+        _revisionMenu = [copyRevision, restoreRevision];
+        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null))];
+        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, copyReferences, copyRunCommand, exportReferences, _line, renameProject, deleteProject];
+        _vaultMenu =
+        [
+            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)),
+            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)),
+            _line,
+            new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault),
+            _line,
+            new AppCommand(Strings.CloseVault, [], () => Unmodal() is { Vaults: not null } && Target<VaultRow>() is not null, CloseVault),
+        ];
+        _folderMenu =
+        [
+            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)),
+            _line,
+            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)),
+        ];
+        _smartGroupMenu =
+        [
+            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)),
+            _line,
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))),
+        ];
+        _agentMenu = [agentSettings, connect, repair, _line, disconnect];
+        _fieldMenu = [copyField, generateField, protectField, _line, removeField];
+        _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
+        _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
+        _memberMenu = [removeMember];
+        _linkMenu = [checkLinks, _line, revokeLink];
+        _reportMenu = [deleteReport];
+        var tagSmartGroup = new AppCommand(
+            Strings.MakeASmartGroup,
+            [],
+            () => Unmodal() is not null && Items()?.OpenItemVault is not null && Target<EntryTagChip>() is not null,
+            () => ForgetIn(shell => shell.MakeSmartGroupOfTagAsync(Items()!.OpenItemVault!, Target<EntryTagChip>()!.Tag)));
+        _tagMenu = [tagSmartGroup, _line, removeTag];
+        _noteKeyMenu = [openFindingItem, moveNoteKey, moveNoteKeyToStage, _line, dismissFinding, reviewFindingAgain];
+        _lostTagMenu = [openFindingItem, restoreLostTag, _line, dismissFinding, reviewFindingAgain];
+        _weakPasswordMenu = [openFindingItem, _line, dismissFinding, reviewFindingAgain];
+        _reminderMenu = [openReminderPage, openFindingItem, _line, dismissFinding, reviewFindingAgain];
+        _pairingMenu = [removePairing];
+        _browserHostMenu = [changeBrowserHost];
+        NewProject = newProject;
+
+        // Edit has Delete, so the item menu leaves it out. What acts on one row sits in its own submenu.
+        var item = new AppMenuGroup(Strings.ItemMenu,
+        [
+            copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
+            editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
+            addField, addAttachment, removeTag,
+            Folder(Strings.Field, copyField, generateField, protectField, _line, removeField),
+            Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
+            Folder(Strings.Revision, copyRevision, restoreRevision),
+            _line,
+            Folder(Strings.Trash, restore, purge, _line, emptyTrash),
+            Folder(Strings.ShareLinks, checkLinks, revokeLink),
+            Folder(Strings.Security, moveNoteKey, moveNoteKeyToStage, restoreLostTag, openFindingItem, openReminderPage, _line, dismissFinding, reviewFindingAgain, _line, selectAllFindings, moveSelectedFindings),
+        ]);
+
+        var projects = new AppMenuGroup(Strings.Project,
+        [
+            addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line,
+            copyDotEnv, copyReferences, copyRunCommand, _line,
+            renameProject, deleteProject, _line,
+            Folder(Strings.KeyMenu, copyVariable, copyVariableReference, replaceVariable, _line, removeVariable),
+            removeMember,
+        ]);
+
+        var copySetupPrompt = Routed(Strings.CopySetupPrompt, () => Agents() is { OffersSetupPrompt: true } agents ? agents : null, agents => agents.CopySetupPromptCommand);
+        var connectAnAITool = Routed(Strings.ConnectAnAIToolEllipsis, () => Agents(), agents => agents.StartConnectCommand);
+        var agents = new AppMenuGroup(Strings.Agents,
+        [
+            agentSettings, connect, repair, disconnect, _line,
+            connectAnAITool, copySetupPrompt, _line,
+            showPrompt, _line,
+            openActivity, checkLog, copyHash, refreshLog, showWholeLog, _line,
+            deleteReport,
+        ]);
+
+        Menus = [file, edit, item, projects, agents, view, window, help];
+        Dock =
+        [
+            new AppCommand(AppTray.SearchHeader, [], () => host.Search is not null, () => host.Search?.Invoke()),
+            lockNow,
+            new AppCommand(_openVault.Header, [], CanOpenVault, OpenVaultFromDock),
+        ];
+    }
+
+    /// <summary>The search shortcut's and Search…'s: Items with an empty search holding the keyboard, unless a dialog holds the window.</summary>
+    /// <param name="handsBack">Whether a copy from it then hides keypaste, as after the search shortcut from another app.</param>
+    internal void StartSearch(bool handsBack = false) => Unmodal()?.StartSearch(handsBack);
+
+    /// <inheritdoc/>
+    public void SidebarChanged() => _sidebar.Reword();
+
+    /// <summary>Whether these are macOS's commands and chords, with ⌘, or every other platform's, with Ctrl.</summary>
+    public bool Mac { get; }
+
+    /// <summary>The app's own menu: keypaste's in the macOS menu bar, the first submenu of the menu button elsewhere.</summary>
+    internal IReadOnlyList<AppMenuEntry> AppMenu { get; }
+
+    /// <summary>File, Edit, Item, Project, Agents, View, Window and Help.</summary>
+    internal IReadOnlyList<AppMenuGroup> Menus { get; }
+
+    /// <summary>New project…, which Environments offers.</summary>
+    internal AppCommand NewProject { get; }
+
+    /// <summary>The macOS Dock icon's menu.</summary>
+    internal IReadOnlyList<AppMenuEntry> Dock { get; }
+
+    /// <summary>Every command with a chord, in menu order.</summary>
+    internal IEnumerable<AppCommand> All =>
+        AppMenu.Concat(Menus.SelectMany(menu => menu.Entries)).OfType<AppCommand>();
+
+    /// <summary>The command a chord runs now, matched on its key and exactly its modifiers, or null for none.</summary>
+    internal AppCommand? ForChord(Key key, KeyModifiers modifiers) =>
+        All.FirstOrDefault(command => command.RunsOnChord(key, modifiers));
+
+    private IInputElement? Focus() =>
+        _host.Focused is { } focused ? focused() : _host.Window()?.FocusManager?.GetFocusedElement();
+
+    private bool WindowShows() => _host.Window() is { IsVisible: true };
+
+    private TextBox? Text() => Focus() as TextBox;
+
+    private bool InField() => Focus() is TextBox or MaskedInput;
+
+    // While the search the shortcut opened hands back, its chosen item answers ⇧⌘C and ⌘T rather than the open item.
+    private bool SearchHandsBack() => Unmodal()?.SearchBar.HandsBack == true;
+
+    // The search with nothing selected has nothing of its own to copy, so Copy there copies the chosen item's password, as outside a field.
+    private bool SearchHoldsNoSelection() => Focus() is TextBox { Name: ShellView.SearchName } search && search.SelectionStart == search.SelectionEnd;
+
+    private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
+
+    // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
+    // Starts a save on the unmodal shell that the menu does not wait for, the shell saying if it fails.
+    private void ForgetIn(Func<ShellViewModel, Task> save)
+    {
+        if (Unmodal() is { } shell)
+        {
+            shell.Forget(save(shell));
+        }
+    }
+
+    private ShellViewModel? Unmodal() =>
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, HasTour: false, CanAskRemoval: true } shell ? shell : null;
+
+    private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
+
+    // New item's form takes the pane's place, with the row it hides still selected.
+    private EntriesViewModel? ItemsInView() => Items() is { IsAdding: false } items ? items : null;
+
+    private EntryDetailViewModel? Pane() => ItemsInView()?.Detail;
+
+    // Editing an item's fields hides its custom fields, attachments and history.
+    private EntryDetailViewModel? PaneOutOfEdit() => Pane() is { IsEditing: false } detail ? detail : null;
+
+    private void Go(DestinationKind kind)
+    {
+        if (Unmodal() is { } shell)
+        {
+            shell.Current = Destinations.Of(kind);
+        }
+    }
+
+    private void OnItems(Action<EntriesViewModel> act)
+    {
+        Go(DestinationKind.Entries);
+
+        if (Items() is { } items)
+        {
+            act(items);
+        }
+    }
+
+    // ⌘N does what New's face does: a project on Environments, else an item in Items.
+    private void NewHere()
+    {
+        if (Unmodal() is { NewStartsProject: true } shell)
+        {
+            shell.NewProjectCommand.Press();
+            return;
+        }
+
+        OnItems(items => items.BeginAddCommand.Press());
+    }
+
+    private bool CanAskRemoval() => OpeningScreen() is { } unlock ? unlock.CanAskRemoval : Unmodal() is not null;
+
+    // With every vault locked it opens over the unlock screen, otherwise over the window.
+    private void AskRemoval()
+    {
+        if (OpeningScreen() is { } unlock)
+        {
+            unlock.AskRemoval();
+        }
+        else
+        {
+            Unmodal()?.AskRemoval();
+        }
+    }
+
+    private void Export()
+    {
+        Go(DestinationKind.Settings);
+        (Unmodal()?.Content as SettingsViewModel)?.ExportCommand.Press();
+    }
+
+    private bool CanImport() => Unmodal() is { } shell && shell.ImportCommand.CanExecute(null);
+
+    private bool CanOpenVault() =>
+        _host.Shell() is null
+            ? _host.Unlock() is { } unlock && unlock.BrowseCommand.CanExecute(null)
+            : Unmodal() is not null && _host.OpenAnother is not null;
+
+    private void OpenVault(string? path)
+    {
+        if (_host.Shell() is not null)
+        {
+            _host.OpenAnother?.Invoke(path);
+            return;
+        }
+
+        if (_host.Unlock() is { } unlock)
+        {
+            if (path is null)
+            {
+                unlock.BrowseCommand.Press();
+            }
+            else
+            {
+                _ = unlock.Offer(path);
+            }
+        }
+    }
+
+    private void OpenVaultFromDock()
+    {
+        _host.OpenWindow?.Invoke();
+        OpenVault(null);
+    }
+
+    private IReadOnlyList<AppMenuEntry> RecentEntries()
+    {
+        var vaults = RecentVaults.Load(KeypasteHome.RecentPath(_host.Home));
+        var clear = new AppCommand(Strings.ClearMenu, [], () => vaults.Count > 0, ClearRecent);
+
+        return
+        [
+            .. vaults.Select(vault => new AppCommand(Core.DisplayTextSanitizer.Sanitize(Path.GetFileName(vault.Path)).Text, [], CanOpenVault, () => OpenVault(vault.Path))),
+            _line,
+            clear,
+        ];
+    }
+
+    private void ClearRecent()
+    {
+        if (_host.Unlock() is { } unlock)
+        {
+            unlock.ForgetAll();
+        }
+        else
+        {
+            RecentVaults.Save(KeypasteHome.RecentPath(_host.Home), []);
+        }
+    }
+
+    private bool CanUndo(bool text) =>
+        Focus() is TextBox field ? text && field.CanUndo : !InField() && Items() is { CanUndo: true };
+
+    private void Undo()
+    {
+        if (Text() is { } field)
+        {
+            field.Undo();
+        }
+        else
+        {
+            Items()?.UndoCommand.Press();
+        }
+    }
+
+    // A TextBox copies its selection even behind a password character unless CanCopy is asked first.
+    private bool CanCopy(bool text) =>
+        SelectedText() is not null
+        || FocusedPlainValue() is { Text.Length: > 0 }
+        || (TextToCopy() is { } field ? text && field.CanCopy
+        : FocusedRevision() is { } revision ? revision.CopyPasswordCommand.CanExecute(null)
+        : (!InField() || SearchHoldsNoSelection()) && Pane() is { } detail && detail.CopyPasswordCommand.CanExecute(null));
+
+    // An earlier version's password holding the keyboard is what Copy copies, never the item's password now.
+    private EntryRevisionRow? FocusedRevision() =>
+        (Focus() as Control)?.FindAncestorOfType<CopyableValue>(includeSelf: true) is { DataContext: EntryRevisionRow revision } ? revision : null;
+
+    // A value selected in the item view, such as part of a username or the notes, copies the selection, never the password.
+    private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
+
+    // A plain value holding the keyboard with nothing selected is what Copy copies, never the password beside it.
+    private SelectableTextBlock? FocusedPlainValue() => Focus() is SelectableTextBlock value && string.IsNullOrEmpty(value.SelectedText) ? value : null;
+
+    private void Copy()
+    {
+        if (SelectedText() is { } selected)
+        {
+            selected.Copy();
+        }
+        else if (FocusedPlainValue() is { } value)
+        {
+            CopyWhole(value);
+        }
+        else if (TextToCopy() is { } field)
+        {
+            field.Copy();
+        }
+        else if (FocusedRevision() is { } revision)
+        {
+            revision.CopyPasswordCommand.Press();
+        }
+        else
+        {
+            Pane()?.CopyPasswordCommand.Press();
+        }
+    }
+
+    // The row's own copy where the value has one, so it fills in as its icon's does; otherwise the text, through the clipboard that clears itself.
+    private static void CopyWhole(SelectableTextBlock value)
+    {
+        if (value.FindAncestorOfType<CopyableValue>() is { } row)
+        {
+            row.Copy();
+        }
+        else if (CopyableValue.GetClipboard(value) is { } clipboard && value.Text is { Length: > 0 } text)
+        {
+            var label = value.FindAncestorOfType<FieldRow>()?.Label ?? Strings.Selection;
+            _ = value.DataContext is ICountsCopies item
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(text, label))
+                : clipboard.CopyAsync(text, label);
+        }
+    }
+
+    private bool CanPaste() => Focus() switch
+    {
+        TextBox field => field.CanPaste,
+        MaskedInput secret => secret.CanPaste,
+        _ => false,
+    };
+
+    private void Paste()
+    {
+        switch (Focus())
+        {
+            case TextBox field:
+                field.Paste();
+                break;
+            case MaskedInput secret:
+                secret.Paste();
+                break;
+            default:
+                break;
+        }
+    }
+
+    bool IShellMenus.HasContextMenu(object? row) => HasContextMenu(row);
+
+    /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
+    internal static bool HasContextMenu(object? row) =>
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+            or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
+            or EntryTagChip or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
+
+    /// <summary>
+    /// The context menu of a row, made the menus' target first: an item, a Trash row and a revision are chosen, while the rest, which choosing would open or cannot be chosen, are its commands' target
+    /// while they run. Null for a row with no menu.
+    /// </summary>
+    public IReadOnlyList<AppMenuEntry>? ContextMenu(object row) =>
+        Unmodal() is { } shell && ChooseRow(shell, row) is { } entries && Unmodal() is not null ? entries : null;
+
+    // Choosing a row with a draft open only asks, and a menu over that question would act on the old row.
+    private IReadOnlyList<AppMenuEntry>? ChooseRow(ShellViewModel shell, object row)
+    {
+        switch (row)
+        {
+            case EntryRow entry when Items() is { } items:
+                // A row among several chosen keeps them chosen, so Move to folder moves them all.
+                if (!items.Chosen.Contains(entry))
+                {
+                    items.Selected = entry;
+                }
+
+                return _itemMenu;
+            case EntryDetailViewModel detail when ReferenceEquals(Pane(), detail):
+                return _paneMenu;
+            case TrashRow deleted when Trash() is { } trash:
+                trash.Selected = deleted;
+                return _trashMenu;
+            case EntryRevisionRow revision when Items()?.Detail is { } detail:
+                detail.History.Selected = revision;
+                return _revisionMenu;
+            case EnvProfileColumn when Project() is not null:
+                return Bound(_stageMenu, row);
+            case EnvListRow environment when shell.Content is EnvSetsViewModel screen:
+                screen.SelectedRow = environment;
+                return Bound(_projectMenu, row);
+            case VaultRow:
+                return Bound(_vaultMenu, row);
+            case FolderRow:
+                return Bound(_folderMenu, row);
+            case SmartGroupRow:
+                return Bound(_smartGroupMenu, row);
+            case AgentRow when Agents() is not null:
+                return Bound(_agentMenu, row);
+            case EntryFieldRow when Items() is not null:
+                return Bound(_fieldMenu, row);
+            case EntryTagChip when Items() is not null:
+                return Bound(_tagMenu, row);
+            case RecommendationRow when Recommendations() is not null:
+                return Bound(_noteKeyMenu, row);
+            case LostTagRow when Recommendations() is not null:
+                return Bound(_lostTagMenu, row);
+            case PasswordRow when Recommendations() is not null:
+                return Bound(_weakPasswordMenu, row);
+            case ReminderRow when Recommendations() is not null:
+                return Bound(_reminderMenu, row);
+            case PairingItem when Settings() is not null:
+                return Bound(_pairingMenu, row);
+            case BrowserHostRow when Settings() is not null:
+                return Bound(_browserHostMenu, row);
+            case EntryAttachmentRow when Items() is not null:
+                return Bound(_attachmentMenu, row);
+            case EnvKeyRow { Variable: not null } when Project() is not null:
+            case EnvVariableRow when Project() is not null:
+                return Bound(_variableMenu, row);
+            case EnvMemberRow when Project() is not null:
+                return Bound(_memberMenu, row);
+            case SharingRow when Links() is not null:
+                return Bound(_linkMenu, row);
+            case CrashReportRow:
+                return Bound(_reportMenu, row);
+            default:
+                return null;
+        }
+    }
+
+    private List<AppMenuEntry> Bound(IReadOnlyList<AppMenuEntry> entries, object row) =>
+    [
+        .. entries.Select(entry => entry is AppCommand command
+            ? command with
+            {
+                CanRun = () => On(row, command.CanRun),
+                Run = () => On(row, () => { command.Run(); return true; }),
+                Says = command.Says is { } says ? () => On(row, says) : null,
+                Tip = command.Tip is { } tip ? () => On(row, tip) : null,
+            }
+            : entry),
+    ];
+
+    private T On<T>(object row, Func<T> act)
+    {
+        var before = _context;
+        _context = row;
+
+        try
+        {
+            return act();
+        }
+        finally
+        {
+            _context = before;
+        }
+    }
+
+    // A context menu's row, else the row holding the keyboard, as macOS sends a menu's command to the focused view.
+    private T? Target<T>()
+        where T : class =>
+        _context is not null ? _context as T : (Focus() as Visual)?.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<T>().FirstOrDefault();
+
+    private RecommendationsViewModel? Recommendations() => Unmodal()?.Content as RecommendationsViewModel;
+
+    private IRecommendationRow? Finding() => Recommendations() is not null ? Target<IRecommendationRow>() : null;
+
+    private UnlockViewModel? OpeningScreen() => _host.Shell() is null ? _host.Unlock() : null;
+
+    private AgentActivityViewModel? Agents() => Unmodal()?.Content as AgentActivityViewModel;
+
+    private EntryFieldRow? Field() => Items() is not null ? Target<EntryFieldRow>() : null;
+
+    private EntryAttachmentRow? Attachment() => Items() is not null ? Target<EntryAttachmentRow>() : null;
+
+    private AgentRow? AgentWithoutPane() => Agents() is { HasSheet: false } ? Target<AgentRow>() : null;
+
+    private SettingsViewModel? Settings() => Unmodal()?.Content as SettingsViewModel;
+
+    private LogViewModel? Log() => Unmodal()?.Content as LogViewModel;
+
+    private SharingViewModel? Links() => Unmodal()?.Content as SharingViewModel;
+
+    // The project open, unless a context menu opened on a project's row that is not this one.
+    private EnvProjectViewModel? Project() =>
+        (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject is { } open && (_context is not EnvListRow row || string.Equals(row.Name, open.Name, StringComparison.Ordinal))
+            ? open
+            : null;
+
+    private EnvEnvironmentEntries? EnvironmentInView() =>
+        Project() is { } project
+            ? Target<EnvEnvironmentEntries>() ?? project.Environments.FirstOrDefault(environment => string.Equals(environment.Name, project.SelectedProfile, StringComparison.Ordinal))
+            : null;
+
+    private EnvVariableRow? Variable() => Project() is not null ? Target<EnvVariableRow>() ?? Target<EnvKeyRow>()?.Variable : null;
+
+    private static AppSubmenu Folder(string header, params AppMenuEntry[] entries) => new(header, () => entries);
+
+    // Move to folder's choices for the chosen items, as the toolbar's menu lists them.
+    private List<AppMenuEntry> MoveToFolderEntries() =>
+    [
+        .. (ItemsInView()?.MoveChoices ?? []).Where(choice => choice.IsChoice).Select(choice => new AppCommand(
+            choice.Name,
+            [],
+            () => Unmodal() is not null && choice.Command!.CanExecute(choice.Parameter),
+            () => choice.Command!.Execute(choice.Parameter))),
+    ];
+
+    private static AppCommand Routed<T>(string header, Func<T?> target, Func<T, ICommand> command, Func<T, object?>? parameter = null)
+        where T : class =>
+        new(
+            header,
+            [],
+            () => target() is { } on && command(on).CanExecute(parameter?.Invoke(on)),
+            () =>
+            {
+                if (target() is { } on)
+                {
+                    command(on).Press(parameter?.Invoke(on));
+                }
+            });
+
+    private TrashViewModel? Trash() => Unmodal()?.Content as TrashViewModel;
+
+    // Locks the one vault, leaving the others open, as its sidebar heading's menu offers.
+    private void LockVault()
+    {
+        if (Unmodal() is { } shell && Target<VaultRow>() is { } vault)
+        {
+            _ = shell.LockAloneAsync(vault.Vault);
+        }
+    }
+
+    // Closes the vault and takes it out of the local account; its file stays where it is.
+    private void CloseVault()
+    {
+        if (Unmodal() is { } shell && Target<VaultRow>() is { } vault)
+        {
+            shell.CloseVault(vault.Vault);
+        }
+    }
+
+    private void OpenAgentSettings()
+    {
+        if (Agents() is { } agents && Target<AgentRow>() is { } agent)
+        {
+            agents.Open(agent);
+        }
+    }
+
+    // Delete acts on what has the keyboard: a field's row asks to remove that field, and while the item is edited only text is deleted, never the item.
+    private bool CanDelete() =>
+        !InField() && Pane() is not { IsEditing: true }
+        && (Field() is { } field ? field.RemoveCommand.CanExecute(null) : ItemsInView() is { } items && items.DeleteCommand.CanExecute(null));
+
+    // Asks first only where nothing could put the item back; a field always asks.
+    private void Delete()
+    {
+        if (Field() is { } field)
+        {
+            field.RemoveCommand.Press();
+        }
+        else
+        {
+            ItemsInView()?.DeleteCommand.Press();
+        }
+    }
+
+    private void SetState(WindowState state)
+    {
+        if (_host.Window() is { } window)
+        {
+            window.WindowState = state;
+        }
+    }
+
+    private void Zoom() =>
+        SetState(_host.Window()?.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+
+    private void ToggleFullScreen() =>
+        SetState(_host.Window()?.WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen);
+
+    private void BringAllToFront()
+    {
+        _host.OpenWindow?.Invoke();
+        _ = _host.ShowPrompt?.Invoke();
+    }
+
+    private static Key DigitKey(int digit) => Key.D0 + digit;
+
+    private static Key NumPadKey(int digit) => Key.NumPad0 + digit;
+}

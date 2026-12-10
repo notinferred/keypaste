@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core.Projects;
 
@@ -80,7 +79,7 @@ public sealed class ProjectDeletion
 
         if (ToTrash.Count > 0)
         {
-            lines.Add($"{Count(ToTrash.Count)} {(ToTrash.Count == 1 ? "moves" : "move")} to Trash: {string.Join(", ", ToTrash.Select(ApprovalPrompt.Shown))}.");
+            lines.Add($"{Count(ToTrash.Count)} {(ToTrash.Count == 1 ? "moves" : "move")} to Trash: {string.Join(", ", ToTrash.Select(EntryName.Shown))}.");
         }
 
         foreach (var kept in ToUntag)
@@ -196,7 +195,7 @@ public sealed class ProjectRename
         {
             refusal = "the new name is the one it has";
         }
-        else if (ProjectCatalog.Read(vault).Projects.Any(listing => string.Equals(listing.Name, renamed, StringComparison.Ordinal)))
+        else if (ProjectCatalog.Read(vault).Find(renamed) is not null)
         {
             refusal = $"'{EntryNameSanitizer.Sanitize(renamed).Text}' is already a project; choose another name";
         }
@@ -339,7 +338,7 @@ public sealed class StageRename
         var retagged = (IReadOnlyList<ProjectTagged>)[.. ProjectEdit.Members(vault, project)
             .Select(tagged => tagged with { Tags = [.. tagged.Tags.Where(tag => string.Equals(ProjectTag.Read(tag).Environment, stage, StringComparison.Ordinal))] })
             .Where(tagged => tagged.Tags.Count > 0)];
-        var stages = ProjectCatalog.Read(vault).Projects.FirstOrDefault(listing => string.Equals(listing.Name, project, StringComparison.Ordinal))?.Environments.Select(environment => environment.Name).ToList() ?? [];
+        var stages = ProjectCatalog.Read(vault).Find(project)?.Environments.Select(environment => environment.Name).ToList() ?? [];
         string? refusal = null;
 
         if (string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal))
@@ -376,7 +375,7 @@ public sealed class StageRename
 
         if (Home is { } home)
         {
-            lines.Add($"{ApprovalPrompt.Shown(home)} becomes {ApprovalPrompt.Shown(EnvStore.HomeEntry(Project, Renamed))}.");
+            lines.Add($"{EntryName.Shown(home)} becomes {EntryName.Shown(EnvStore.HomeEntry(Project, Renamed))}.");
         }
 
         if (BecomesProtected is { } protects)
@@ -427,7 +426,7 @@ public sealed class StageRename
 
         if (Home is { } home && vault.RenameEntry(home, EnvStore.HomeEntry(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
         {
-            problem = $"{ApprovalPrompt.Shown(home)} kept its title; the stage is renamed";
+            problem = $"{EntryName.Shown(home)} kept its title; the stage is renamed";
             return true;
         }
 

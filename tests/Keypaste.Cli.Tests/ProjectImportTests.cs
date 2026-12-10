@@ -49,7 +49,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
 
         Assert.Equal(
             [new EnvVariable("API_KEY", "sk_live_secret"), new EnvVariable("MESSAGE", "a\nb"), new EnvVariable("PORT", "8080")],
@@ -75,7 +75,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("3 problems", harness.Err, StringComparison.Ordinal);
         Assert.Contains("line 2", harness.Err, StringComparison.Ordinal);
         Assert.Contains("line 3", harness.Err, StringComparison.Ordinal);
@@ -108,7 +108,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Contains("1 new, 1 updated, 1 unchanged", harness.Err, StringComparison.Ordinal);
         Assert.Contains("history", harness.Err, StringComparison.Ordinal);
 
@@ -133,7 +133,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master, "n");
         var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitRefused, exit);
+        Assert.Equal(ExitCode.Refused, exit);
         Assert.Contains("Cancelled.", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -149,7 +149,7 @@ public sealed class ProjectImportTests
 
         var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("--yes is required", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
@@ -163,7 +163,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.False(File.Exists(path));
         Assert.Contains("does not overwrite", harness.Err, StringComparison.Ordinal);
         Assert.Contains("rotate", harness.Err, StringComparison.Ordinal);
@@ -183,7 +183,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.True(File.Exists(path));
         Assert.Contains("--delete-source", harness.Err, StringComparison.Ordinal);
     }
@@ -216,7 +216,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Contains("git history", harness.Err, StringComparison.Ordinal);
         Assert.Contains("every clone", harness.Err, StringComparison.Ordinal);
     }
@@ -234,7 +234,7 @@ public sealed class ProjectImportTests
             "project", "import", "billing", Path.Combine(harness.Directory, "absent.env"),
             "--yes", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
 
@@ -257,7 +257,7 @@ public sealed class ProjectImportTests
         {
             var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-            Assert.Equal(CliApp.ExitUsageError, exit);
+            Assert.Equal(ExitCode.UsageError, exit);
             Assert.Contains("is larger than 1024 KiB, which is not a .env file", harness.Err, StringComparison.Ordinal);
             Assert.Empty(harness.Prompt.PromptsSeen);
         }
@@ -277,7 +277,7 @@ public sealed class ProjectImportTests
         // process-global and unsafe while other tests run in parallel.
         var exit = harness.Run("project", "import", "billing", "--yes", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains(".env", harness.Err, StringComparison.Ordinal);
     }
 
@@ -294,7 +294,7 @@ public sealed class ProjectImportTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Contains("already matches", harness.Err, StringComparison.Ordinal);
     }
 
@@ -322,7 +322,7 @@ public sealed class ProjectImportTests
 
         var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
 
         // The bytes the second writer put there, byte for byte. A=1 was imported; B=2 never was.
         Assert.Equal("A=1\nB=2\n", File.ReadAllText(path));
@@ -349,7 +349,7 @@ public sealed class ProjectImportTests
 
         var exit = harness.Run("project", "import", "billing", path, "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Equal("A=1\nB=2\n", File.ReadAllText(path));
         Assert.Contains("changed", harness.Err, StringComparison.Ordinal);
         Assert.Contains("The file still contains the values.", harness.Err, StringComparison.Ordinal);
@@ -377,7 +377,7 @@ public sealed class ProjectImportTests
         var exit = harness.Run(
             "project", "import", "billing", path, "--yes", "--delete-source", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.DoesNotContain("Deleted ", harness.Err, StringComparison.Ordinal);
         Assert.Contains("already gone", harness.Err, StringComparison.Ordinal);
     }
@@ -397,7 +397,7 @@ public sealed class ProjectImportTests
 
         var exit = harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal("A=1\nB=2\n", File.ReadAllText(path));
         Assert.DoesNotContain("changed after keypaste read it", harness.Err, StringComparison.Ordinal);
     }
@@ -431,7 +431,7 @@ public sealed class ProjectImportTests
 
         var exit = harness.Run("project", "import", "billing", path, "--delete-source", "--vault", harness.VaultPath);
 
-        Assert.NotEqual(CliApp.ExitSuccess, exit);
+        Assert.NotEqual(ExitCode.Success, exit);
         Assert.True(File.Exists(path));
         Assert.Equal("A=1\n", File.ReadAllText(path));
     }

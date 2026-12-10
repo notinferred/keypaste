@@ -1,6 +1,6 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -14,7 +14,7 @@ public sealed class CliAppTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run());
+        Assert.Equal(ExitCode.UsageError, harness.Run());
         Assert.Empty(harness.Out);
         Assert.Equal(GroupedHelp, harness.Err);
     }
@@ -24,7 +24,7 @@ public sealed class CliAppTests
     {
         using var harness = new CliHarness { StdoutIsTerminal = true };
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run());
+        Assert.Equal(ExitCode.Success, harness.Run());
         Assert.StartsWith($"keypaste {CoreInfo.Version}{Environment.NewLine}  vault     ", harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("USAGE", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
@@ -38,7 +38,7 @@ public sealed class CliAppTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run(asked));
+        Assert.Equal(ExitCode.Success, harness.Run(asked));
         Assert.Equal(GroupedHelp, harness.Out);
         Assert.Empty(harness.Err);
     }
@@ -82,7 +82,7 @@ public sealed class CliAppTests
     {
         using var harness = new CliHarness();
 
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("agents", "--help"));
+        Assert.Equal(ExitCode.Success, harness.Run("agents", "--help"));
         Assert.StartsWith("list the rules agents follow, and change them", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
     }
@@ -157,7 +157,7 @@ public sealed class CliAppTests
         foreach (var args in lines)
         {
             harness.ResetOutput();
-            harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+            harness.AssertExit(ExitCode.UsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
 
             var line = Assert.Single(harness.Err.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
             Assert.Contains(removed, line, StringComparison.Ordinal);
@@ -194,7 +194,7 @@ public sealed class CliAppTests
         harness.SeedVault("removed-token-master", ("solo", "solo-secret"));
         var asked = harness.Prompt.PromptsSeen.Count;
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+        harness.AssertExit(ExitCode.UsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
 
         Assert.Contains(said, Assert.Single(harness.Err.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
         Assert.DoesNotContain("SECRETISH", harness.Out + harness.Err, StringComparison.Ordinal);
@@ -237,7 +237,7 @@ public sealed class CliAppTests
         harness.SeedVault("tolerated-master", ("solo", "solo-secret"));
         var asked = harness.Prompt.PromptsSeen.Count;
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+        harness.AssertExit(ExitCode.UsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
 
         Assert.Equal(refusal + Environment.NewLine + "see keypaste get --help" + Environment.NewLine, harness.Err);
         Assert.Empty(harness.Out);
@@ -257,7 +257,7 @@ public sealed class CliAppTests
         var responses = Path.Combine(harness.Directory, "reveal.rsp");
         File.WriteAllText(responses, "--reveal");
 
-        harness.AssertExit(CliApp.ExitUsageError, harness.Run("get", "solo", "@" + responses, "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.UsageError, harness.Run("get", "solo", "@" + responses, "--vault", harness.VaultPath));
         Assert.Empty(harness.Out);
         Assert.Contains("only totp may follow", harness.Err, StringComparison.Ordinal);
 
@@ -293,7 +293,7 @@ public sealed class CliAppTests
 
             using var harness = new CliHarness();
 
-            Assert.Equal(CliApp.ExitSuccess, harness.Run(verb, "--help"));
+            Assert.Equal(ExitCode.Success, harness.Run(verb, "--help"));
             Assert.DoesNotContain("unknown command", harness.Err, StringComparison.Ordinal);
             Assert.NotEmpty(harness.Out);
         }
@@ -365,7 +365,7 @@ public sealed class CliAppTests
 
         var exitCode = CliApp.Run(["nope"], stdout, stderr);
 
-        Assert.Equal(CliApp.ExitUsageError, exitCode);
+        Assert.Equal(ExitCode.UsageError, exitCode);
         Assert.Empty(stdout.ToString());
         Assert.Contains("nope", stderr.ToString(), StringComparison.Ordinal);
     }

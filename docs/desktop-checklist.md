@@ -78,3 +78,35 @@ Part of [cutting a release](RELEASE.md#cutting-a-release) that includes the desk
 **Back to the browser**
 
 45. With the browser paired and keypaste locked in the menu bar or tray, press Unlock… in keypaste's list on a sign-in page and unlock, once with the master password and once with Touch ID or Windows Hello: each time keypaste hides, the browser is in front and the key icon lists the vault's logins. Bring keypaste forward yourself and unlock: it stays in front. Press New login… on `https://www.github.com/login`: the form reads `github.com`, `https://www.github.com` and the vault's most-used username. Save puts the browser back in front, and so does Cancel on a second New login….
+
+**Installing, Terminal and Open at login on a Mac**
+
+Run on the signed, notarized DMG being released, since macOS lets only a signed app register a login item. Start with no `/usr/local/bin/keypaste`, no `/opt/homebrew/bin/keypaste`, no `~/.local/bin/keypaste`, keypaste not listed in System Settings › General › Login Items, and no `[[terminal]]` in `~/.keypaste/app.toml`.
+
+46. Open keypaste.app from the mounted disk image: no Use keypaste in Terminal offer, and Settings' Open at login refuses, saying to move keypaste to Applications. Move to Applications, then unlock in the moved copy: the offer shows at the window's foot. Lock and unlock without answering: it shows again. Press Use keypaste in Terminal: Settings › General opens, macOS asks for an administrator's password, and after it `keypaste --version` in a new Terminal window runs. Quit, reopen and unlock: no offer. On a second account with the offer showing, press Dismiss: it never shows again, and Settings still offers Link.
+47. Install through Homebrew's cask on a Mac with none of those links: no offer shows, and Settings says a terminal runs this app's keypaste from `/opt/homebrew/bin/keypaste` and offers no Link.
+48. Turn on Open at login in Settings › General. If macOS shows its Login Items notice or keypaste is listed as off in System Settings › General › Login Items, Settings keeps the switch on and says to turn keypaste on there; turn it on there, reopen Settings, and the note is gone. Log out and in: keypaste starts locked in the menu bar with no window. Turn it off: keypaste is gone from Login Items, and the next login starts nothing.
+49. With Open at login on, quit keypaste, move keypaste.app from Applications to another folder such as `~/Applications`, open it from there, log out and in: it starts. Settings shows Open at login on.
+50. With an earlier keypaste (1.0.1) installed and its Open at login on, so that `~/Library/LaunchAgents/com.keypaste.app.plist` exists: install this version over it and open it once. The plist is gone, keypaste is listed and on in Login Items, Settings shows Open at login on, and the next login starts it once, not twice. Repeat with the earlier Open at login turned off in Login Items first: after the update the plist is gone, Open at login is off, and the next login starts nothing.
+51. With two copies of keypaste.app on the Mac, one in Applications with Open at login on and one in `~/Downloads`, open the second: record which copy the next login starts, since macOS, not keypaste, picks it.
+52. Help › Uninstall keypaste… with Open at login on: it lists Open at login, removes it, and keypaste is gone from Login Items. Repeat with `keypaste uninstall` from Terminal, the app quit, through the bundle's own `keypaste` and through Homebrew's formula: record whether each sees and removes Open at login.
+
+**Starting keypaste for a request**
+
+Run on macOS from the DMG, on Windows from the MSI, and on Linux from the AppImage and from the .deb or .rpm, each the package being released. Have two vaults, A and B, with B the default vault. Quit keypaste from its menu bar or tray before each item.
+
+53. Connect an AI tool to vault A and ask it for a value: keypaste opens at A's unlock screen, its row naming the agent. The window comes forward without the keyboard: typing goes to the app in front. Press Unlock and unlock: the agent's prompt follows, and Allow once releases the value.
+54. In a terminal, `keypaste run --vault <A> <project> -- printenv`: keypaste opens at A's unlock with a row naming the command, and the terminal says it waits. The window takes no keyboard, and the terminal asks for no password. Unlock, then Allow once: the variables print. Repeat with the input piped, and with `--no-session`: keypaste stays closed and the terminal asks for the master password.
+55. With the browser paired, press Unlock… in keypaste's list on a sign-in page: keypaste opens at the vault's unlock, awake, asking Touch ID or Windows Hello where they reopen it. Unlock: keypaste hands back to the browser, and the list shows the vault's logins.
+56. On Windows, from the MSI: with keypaste closed, ask the AI tool for a value from item 53, and once keypaste is on screen close the AI tool. keypaste stays open at A's unlock, its row there until it expires. Record whether the AI tool runs its bridge in a job that lets nothing leave: if it does, the request is refused instead, and the tool's log of the bridge says the job would end keypaste.
+
+**Installing on each system, and its screens**
+
+Run on the packages being released: the DMG on macOS, the MSI on Windows and the AppImage on Linux. Start with keypaste not installed.
+
+57. On Windows, double-click the MSI: only a progress window shows, nothing is asked, and keypaste opens when it finishes. Settings › Apps lists keypaste with its version in its own column and links to keypaste.com's help and download pages. Install the same MSI again, then a later one over it: keypaste stays closed both times.
+58. On a Linux desktop, GNOME and KDE where you have them, open the AppImage once: keypaste is in the applications menu with its icon, without logging out, and Open With offers it for a `.kdbx` file. Move the AppImage and open it again: the menu's keypaste opens the moved file. Help › Uninstall keypaste…: the entry and icon are gone.
+59. On a Mac, as a standard account with keypaste in Applications installed by an administrator, check for an update with one offered: keypaste says updating needs an administrator, offers no Update now, and downloads nothing. `keypaste update` says the same.
+60. With VoiceOver on, open the DMG: VoiceOver names the window, keypaste and Applications, and the drag can be done with VoiceOver's own commands. The instruction line is part of the window's background picture, which VoiceOver can't read: record what it reads.
+61. With Narrator on, run the MSI from item 57: Narrator reads its progress window and the warning Windows may show first. Record what it reads.
+62. On Windows, from the MSI: keypaste's icon shows in the tray after the first start, and again after you sign out and back in with Open at login on. Its menu's Open, Search…, Lock and Quit each work, and closing the window leaves keypaste in the tray. Turn on Settings › General › Minimize to tray and minimize: the window leaves the taskbar and Open brings it back. With an agent's prompt waiting, minimizing leaves the window in the taskbar.

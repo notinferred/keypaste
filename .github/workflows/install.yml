@@ -15,6 +15,11 @@ name: install
 #
 # Pinned to commit SHAs for the same reason release.yml is: this workflow's verdict decides whether
 # the documented install stays on the page, so a mutated action here could vouch for a broken one.
+#
+# A dispatch with routes also installs the version through the public package managers, once update-feed.yml has
+# written the Homebrew tap and Scoop bucket and publish-linux-repo.yml the apt and dnf repository for it: the record
+# docs/RELEASE.md's Installation-verified column cites. It only records: release.yml's preinstall was the gate, and "if it
+# fails, withdraw the version and ship the fix as the next patch version" (founder, 2026-12-08).
 
 on:
   workflow_dispatch:
@@ -23,6 +28,11 @@ on:
         description: 'A version in release-targets.json published[]. Blank means the advertised one. Naming an unadvertised candidate is how a release is exercised before any page points at it.'
         required: false
         type: string
+      routes:
+        description: 'Also install it through the public Homebrew tap, Scoop bucket and apt and dnf repository, after update-feed.yml and publish-linux-repo.yml have written them for it.'
+        required: false
+        type: boolean
+        default: false
   schedule:
     # Mondays, 07:00 UTC. No relation to release timing on purpose - a check that only ever runs
     # right after a publish tests the day everything was known to be fine.
@@ -182,4 +192,82 @@ jobs:
             scripts/verify-install.sh windows --version "$KEYPASTE_EXPECT_VERSION"
           else
             scripts/verify-install.sh ${{ matrix.target }} --negative --version "$KEYPASTE_EXPECT_VERSION"
+          fi
+
+  # Each public route on a clean runner: what installs, reports the version, names its route to keypaste update and
+  # uninstalls cleanly. The job summary is the record; a failure means withdrawing the version (docs/RELEASE.md).
+  routes:
+    name: routes (${{ matrix.route }})
+    if: inputs.routes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - route: Homebrew
+            os: macos-15
+          - route: Scoop
+            os: windows-2025
+          - route: apt and dnf
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    # Unmeasured: two installs and uninstalls per route, or three container installs, until green runs give a time.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version to install
+        id: v
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          v="${REQUESTED:-$(jq -r -f scripts/lib/advertised-release.jq release-targets.json | jq -r '.version // empty' | tr -d '\r')}"
+          [ -n "$v" ] || { echo "::error::no version was named and none is advertised"; exit 1; }
+          jq -e --arg v "$v" 'any(.published[]; .version == $v and .component == "app")' release-targets.json >/dev/null \
+            || { echo "::error::$v is not published for the app in release-targets.json"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Install through the public Homebrew tap or Scoop bucket
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: bash scripts/exercise-package-managers.sh public "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install through the public apt and dnf repository
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          UBUNTU_IMAGE: ubuntu@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 # 24.04
+          DEBIAN_IMAGE: debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 # 13-slim
+          FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
+        run: |
+          set -euo pipefail
+          # The key the repository is signed with, as committed; the container refuses one dl.keypaste.com serves otherwise.
+          fingerprint="$(gpg --batch --with-colons --show-keys packaging/linux/keypaste.asc | awk -F: '$1 == "fpr" {print $10; exit}')"
+          container=(--rm -v "$PWD/scripts:/scripts:ro")
+          exercise=(bash /scripts/exercise-linux-packages.sh --public)
+          {
+            docker run "${container[@]}" "$UBUNTU_IMAGE" "${exercise[@]}" deb "$VERSION" "$fingerprint"
+            docker run "${container[@]}" "$DEBIAN_IMAGE" "${exercise[@]}" deb "$VERSION" "$fingerprint"
+            docker run "${container[@]}" "$FEDORA_IMAGE" "${exercise[@]}" rpm "$VERSION" "$fingerprint"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the result for docs/RELEASE.md
+        if: always()
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          ROUTE: ${{ matrix.route }}
+          OUTCOME: ${{ job.status }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            echo "keypaste $VERSION installed, checked and uninstalled through $ROUTE on $RUNNER_OS ($ImageOS): $RUN" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "keypaste $VERSION did not install through $ROUTE on $RUNNER_OS: withdraw it and ship the fix as the next patch version (docs/RELEASE.md). $RUN" >> "$GITHUB_STEP_SUMMARY"
           fi

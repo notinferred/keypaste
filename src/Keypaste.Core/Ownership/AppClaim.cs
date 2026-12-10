@@ -1,8 +1,9 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Security.Principal;
+using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Infrastructure;
 using Polly;
 using Polly.Retry;
@@ -114,6 +115,7 @@ public sealed class AppClaim : IDisposable
     /// <summary>Answers each start that asks this process to show its window.</summary>
     /// <param name="show">Shows the window, completing once it is shown; called on a pool thread.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound and no start can reach this process.</param>
+    /// <param name="clock">The clock a start's second to send its request and read the answer runs on; null for the system's.</param>
     /// <returns>What stops listening.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>
@@ -121,28 +123,30 @@ public sealed class AppClaim : IDisposable
     /// <paramref name="show"/> completes, so a start reaching an app too busy to show its window is
     /// not told that it was shown.
     /// </remarks>
-    public IDisposable Listen(Func<Task> show, Action<string> unreachable)
+    public IDisposable Listen(Func<Task> show, Action<string> unreachable, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(show);
 
-        return Listen(_ => show(), unreachable);
+        return Listen(_ => show(), unreachable, clock);
     }
 
     /// <summary>Answers each start that asks this process to show its window, and is told the file it names, if any.</summary>
     /// <param name="show">Shows the window, given the file the start names or null, completing once it is shown; called on a pool thread.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound and no start can reach this process.</param>
+    /// <param name="clock">The clock a start's second to send its request and read the answer runs on; null for the system's.</param>
     /// <returns>What stops listening.</returns>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <remarks>
     /// A connection that sends nothing well formed within a second, as a start from an earlier version sends nothing,
     /// is still a request to show the window, and so is a start that gave up before a busy app reached it, with the file it named.
     /// </remarks>
-    public IDisposable Listen(Func<string?, Task> show, Action<string> unreachable)
+    public IDisposable Listen(Func<string?, Task> show, Action<string> unreachable, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(show);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, stop), unreachable, left => ShowUnanswered(RequestIn(left), show));
+        var bounds = clock ?? TimeProvider.System;
+        return new KnockListener(Endpoint, (pipe, stop) => ShowThenSayAsync(pipe, show, bounds, stop), unreachable, left => ShowUnanswered(RequestIn(left), show));
     }
 
     /// <summary>
@@ -153,13 +157,14 @@ public sealed class AppClaim : IDisposable
     /// <param name="wait">How long to wait for an answer, since the app may still be starting.</param>
     /// <param name="claim">The home's claim, when the app holding it quit meanwhile.</param>
     /// <param name="path">The file to offer on the unlock screen, or null to only show the window.</param>
+    /// <param name="clock">The clock <paramref name="wait"/> runs on; null for the system's. Each attempt to connect is timed by the system.</param>
     /// <returns>Whether the running app showed its window.</returns>
     /// <remarks>
     /// An endpoint the runtime refuses, which another user's pipe or socket file is, ends the wait at
     /// once. The pipe is opened at the identification level, so whoever made it cannot act as this user.
     /// </remarks>
-    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, string? path = null) =>
-        AskToShow(home, wait, out claim, out _, path);
+    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, string? path = null, TimeProvider? clock = null) =>
+        AskToShow(home, wait, out claim, out _, path, clock);
 
     /// <summary>Asks the app holding <paramref name="home"/> to show its window, and says whether it heard the request though it did not answer in time.</summary>
     /// <param name="home">keypaste's home directory.</param>
@@ -167,18 +172,20 @@ public sealed class AppClaim : IDisposable
     /// <param name="claim">The home's claim, when the app holding it quit meanwhile.</param>
     /// <param name="heard">Whether the app took the request and was still busy when the wait ended, so it shows its window once it is free.</param>
     /// <param name="path">The file to offer on the unlock screen, or null to only show the window.</param>
+    /// <param name="clock">The clock <paramref name="wait"/> runs on; null for the system's. Each attempt to connect is timed by the system.</param>
     /// <returns>Whether the running app showed its window.</returns>
-    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, out bool heard, string? path = null)
+    public static bool AskToShow(string home, TimeSpan wait, out AppClaim? claim, out bool heard, string? path = null, TimeProvider? clock = null)
     {
         var endpoint = EndpointFor(home);
         var request = HandedFile.Request(path);
-        var asked = Stopwatch.GetTimestamp();
+        clock ??= TimeProvider.System;
+        var asked = clock.GetTimestamp();
 
         (var reply, claim) = new ResiliencePipelineBuilder()
             .AddRetry(new RetryStrategyOptions
             {
                 ShouldHandle = args => ValueTask.FromResult(
-                    args.Outcome is { Exception: null, Result: (Reply.NotYet, null) } && Stopwatch.GetElapsedTime(asked) < wait),
+                    args.Outcome is { Exception: null, Result: (Reply.NotYet, null) } && clock.GetElapsedTime(asked) < wait),
                 MaxRetryAttempts = int.MaxValue,
                 Delay = TimeSpan.Zero,
             })
@@ -190,10 +197,51 @@ public sealed class AppClaim : IDisposable
 
         (Reply, AppClaim?) AskThenTake()
         {
-            var reply = Ask(endpoint, request, wait - Stopwatch.GetElapsedTime(asked));
+            var reply = Ask(endpoint, request, wait - clock.GetElapsedTime(asked), clock);
             return reply != Reply.Shown && TryAcquire(home, out var taken) ? (reply, taken) : (reply, null);
         }
     }
+
+    /// <summary>Whether an app process holds <paramref name="home"/> now, which a request that finds keypaste closed asks before starting one.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <returns>False where nothing listens, and where only a socket file a crashed app left is there.</returns>
+    /// <remarks>
+    /// <para>
+    /// No endpoint means no app. A Windows pipe ends with its app, so there the endpoint decides, asked without taking an instance.
+    /// A socket file outlives its app, so on macOS and Linux the claim's lock decides, which the system lets go of when its holder dies.
+    /// </para>
+    /// <para>
+    /// Nothing here takes a lock or connects: a look that held the claim for an instant could make an app starting in that instant exit,
+    /// and any connection to the endpoint is a start asking for the window (<see cref="ClaimLook"/>).
+    /// </para>
+    /// </remarks>
+    public static bool IsHeld(string home)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+
+        if (!ApproverEndpoint.MayListen(EndpointFor(home)))
+        {
+            return false;
+        }
+
+        // Beside an endpoint, a look that can't tell reads as held, so a request starts no second app, as before the look.
+        return OperatingSystem.IsWindows() || ClaimLook.Look(ClaimPath(home)) != ClaimState.Free;
+    }
+
+    /// <summary>
+    /// Whether a process holds <paramref name="home"/>'s claim, listening or not: an app still starting, or <c>keypaste uninstall</c>,
+    /// which holds it to keep the app closed and never listens.
+    /// </summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <returns>On macOS and Linux, true only where the claim's lock, looked at as <see cref="IsHeld"/> looks, has a holder; false where the look can't tell, so the app is started as with no claim, and on Windows, whose claim can't be looked at without taking it.</returns>
+    public static bool IsTaken(string home)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+
+        return !OperatingSystem.IsWindows() && ClaimLook.Look(ClaimPath(home)) == ClaimState.Held;
+    }
+
+    private static string ClaimPath(string home) => Path.Combine(home, VaultClaim.DirectoryName, FileName);
 
     /// <summary>Releases the home for another process.</summary>
     public void Dispose() => _held?.Dispose();
@@ -222,15 +270,15 @@ public sealed class AppClaim : IDisposable
     internal static string? RequestIn(byte[] left) =>
         Array.IndexOf(left, (byte)'\n') is var end and >= 0 ? HandedFile.FromRequest(left.AsSpan(0, end)) : null;
 
-    private async Task ShowThenSayAsync(NamedPipeServerStream pipe, Func<string?, Task> show, CancellationToken stop)
+    private async Task ShowThenSayAsync(NamedPipeServerStream pipe, Func<string?, Task> show, TimeProvider clock, CancellationToken stop)
     {
         Interlocked.Increment(ref _requests);
-        var path = await ReadRequestAsync(pipe, stop).ConfigureAwait(false);
+        var path = await ReadRequestAsync(pipe, clock, stop).ConfigureAwait(false);
         await show(path).WaitAsync(stop).ConfigureAwait(false);
 
         // A Windows pipe write waits for its reader, so a peer that never reads is given a second, not the listener.
-        using var delivery = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        delivery.CancelAfter(_deliveryBound);
+        using var bound = new CancellationTokenSource(_deliveryBound, clock);
+        using var delivery = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
 
         try
         {
@@ -242,10 +290,10 @@ public sealed class AppClaim : IDisposable
         }
     }
 
-    private static async Task<string?> ReadRequestAsync(NamedPipeServerStream pipe, CancellationToken stop)
+    private static async Task<string?> ReadRequestAsync(NamedPipeServerStream pipe, TimeProvider clock, CancellationToken stop)
     {
-        using var read = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        read.CancelAfter(_deliveryBound);
+        using var bound = new CancellationTokenSource(_deliveryBound, clock);
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
         using var framer = new MessageFramer(pipe, ownsStream: false);
 
         try
@@ -274,7 +322,7 @@ public sealed class AppClaim : IDisposable
         }
     }
 
-    private static Reply Ask(string endpoint, byte[] request, TimeSpan budget)
+    private static Reply Ask(string endpoint, byte[] request, TimeSpan budget, TimeProvider clock)
     {
         if (budget < TimeSpan.Zero)
         {
@@ -301,7 +349,7 @@ public sealed class AppClaim : IDisposable
             return Reply.Refused;
         }
 
-        using var answered = new CancellationTokenSource(budget);
+        using var answered = new CancellationTokenSource(budget, clock);
         var shown = new byte[1];
         _ = SendAsync(pipe, request, answered.Token);
 

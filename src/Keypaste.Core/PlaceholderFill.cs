@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 
 namespace Keypaste.Core;
 

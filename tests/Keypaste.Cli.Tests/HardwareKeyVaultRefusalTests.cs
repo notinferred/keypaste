@@ -1,5 +1,5 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
@@ -31,7 +31,7 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
 
         var exit = _harness.Run("ls", "--vault", _harness.VaultPath);
 
-        _harness.AssertExit(CliApp.ExitAuthFailed, exit);
+        _harness.AssertExit(ExitCode.AuthFailed, exit);
         Assert.Contains("keypaste: wrong master password", _harness.Err, StringComparison.Ordinal);
         Assert.Contains(VaultSession.HardwareKeyRefusal, _harness.Err, StringComparison.Ordinal);
         Assert.Contains("opens only in the desktop app", _harness.Err, StringComparison.Ordinal);
@@ -47,7 +47,7 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
 
         var exit = _harness.Run("ls", "--vault", _harness.VaultPath);
 
-        _harness.AssertExit(CliApp.ExitAuthFailed, exit);
+        _harness.AssertExit(ExitCode.AuthFailed, exit);
         Assert.Contains("keypaste: wrong master password", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("YubiKey", _harness.Err, StringComparison.Ordinal);
     }
@@ -64,6 +64,6 @@ public sealed class HardwareKeyVaultRefusalTests : IDisposable
         var recent = KeypasteHome.RecentPath(_harness.Environment[KeypasteHome.EnvironmentVariable]);
         Assert.True(RecentVaults.Save(
             recent,
-            RecentVaults.Remember(RecentVaults.Load(recent), vaultPath, DateTimeOffset.UtcNow, null, hardwareKeySlot)));
+            RecentVaults.Remember(RecentVaults.Load(recent), vaultPath, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), null, hardwareKeySlot)));
     }
 }

@@ -5,10 +5,11 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Editing;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Home;
+using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -89,18 +90,18 @@ internal static class ShareCommand
         {
             if (!KpReferences.TryParse(item, out reference, out var referenceError))
             {
-                return Refuse(context, referenceError, CliApp.ExitUsageError);
+                return Refuse(context, referenceError, ExitCode.UsageError);
             }
 
             if (line.GetValue(_field) is not null)
             {
-                return Refuse(context, "a kp:// reference names its field, so it takes no --field", CliApp.ExitUsageError);
+                return Refuse(context, "a kp:// reference names its field, so it takes no --field", ExitCode.UsageError);
             }
 
             // A share outlives any run, so its reference names the stage it shares rather than borrowing one.
             if (reference is StageFreeReference)
             {
-                return Refuse(context, "a shared env value's reference names its stage: kp://<project>/<stage>/<KEY>", CliApp.ExitUsageError);
+                return Refuse(context, "a shared env value's reference names its stage: kp://<project>/<stage>/<KEY>", ExitCode.UsageError);
             }
 
             field = reference is EntryReference named ? named.Field : ((EnvReference)reference).Key;
@@ -108,19 +109,19 @@ internal static class ShareCommand
 
         if (!ShareService.IsShareable(field))
         {
-            return Refuse(context, $"--field is one of {ShareService.FieldRule}", CliApp.ExitUsageError);
+            return Refuse(context, $"--field is one of {ShareService.FieldRule}", ExitCode.UsageError);
         }
 
         if (line.GetValue(_ttl) is not null && line.GetValue(_expires) is not null)
         {
-            return Refuse(context, "give --ttl or --expires, not both", CliApp.ExitUsageError);
+            return Refuse(context, "give --ttl or --expires, not both", ExitCode.UsageError);
         }
 
         var ttlText = line.GetValue(_ttl) ?? line.GetValue(_expires);
         var ttl = _defaultTtl;
         if (ttlText is not null && !TryTtl(ttlText, out ttl))
         {
-            return Refuse(context, "--ttl takes a span such as 30m, 24h or 7d, from 5m to 7d", CliApp.ExitUsageError);
+            return Refuse(context, "--ttl takes a span such as 30m, 24h or 7d, from 5m to 7d", ExitCode.UsageError);
         }
 
         var views = 1;
@@ -128,32 +129,32 @@ internal static class ShareCommand
             && (!int.TryParse(viewsText, NumberStyles.None, CultureInfo.InvariantCulture, out views)
                 || !ShareService.IsValidViews(views)))
         {
-            return Refuse(context, $"--views takes a whole number from 1 to {ShareService.MaximumViews}", CliApp.ExitUsageError);
+            return Refuse(context, $"--views takes a whole number from 1 to {ShareService.MaximumViews}", ExitCode.UsageError);
         }
 
         var typesPassphrase = line.GetValue(_passphrase);
         var noPassphrase = line.GetValue(_noPassphrase);
         if (typesPassphrase && noPassphrase)
         {
-            return Refuse(context, "give --passphrase or --no-passphrase, not both", CliApp.ExitUsageError);
+            return Refuse(context, "give --passphrase or --no-passphrase, not both", ExitCode.UsageError);
         }
 
         var recipient = line.GetValue(_to);
         if (!ShareService.IsValidRecipient(recipient))
         {
-            return Refuse(context, $"--to takes a label of at most {ShareService.MaximumRecipientLength} characters", CliApp.ExitUsageError);
+            return Refuse(context, $"--to takes a label of at most {ShareService.MaximumRecipientLength} characters", ExitCode.UsageError);
         }
 
         if (!ShareEndpoint.TryResolve(line.GetValue(_endpoint), context.Environment.Get(ShareEndpoint.EnvironmentVariable), out var endpoint, out var endpointError))
         {
-            return Refuse(context, endpointError, CliApp.ExitUsageError);
+            return Refuse(context, endpointError, ExitCode.UsageError);
         }
 
         // Asked before the password, so a person who is not signed in is not made to unlock the vault for nothing.
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
         if (ShareEndpoint.IsDefault(endpoint) && new AccountStore(home).Read() is null)
         {
-            return Refuse(context, ShareClient.AccountRequiredMessage, CliApp.ExitUsageError);
+            return Refuse(context, ShareClient.AccountRequiredMessage, ExitCode.UsageError);
         }
 
         // A link on keypaste.com is one of keypaste's online services; one made with --endpoint is not keypaste's to ask terms for.
@@ -164,7 +165,7 @@ internal static class ShareCommand
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Refuse(context, locateError, CliApp.ExitUsageError);
+            return Refuse(context, locateError, ExitCode.UsageError);
         }
 
         var service = Service(context, handler, endpoint);
@@ -187,7 +188,7 @@ internal static class ShareCommand
             else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
             {
                 context.Stderr.WriteLine(uncopied(clipboardError));
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
             else
             {
@@ -196,7 +197,7 @@ internal static class ShareCommand
             }
 
             Announce(context, info, endpoint, print, generated);
-            return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+            return EditJson.Write(context, json, ExitCode.Success, writer =>
             {
                 WriteJson(writer, (info, "open", info.Views));
                 writer.WriteBoolean("copied", !print);
@@ -233,7 +234,7 @@ internal static class ShareCommand
             if (done is not { Handover: { } handover, Names: [var id, ..] })
             {
                 asked.Stderr.WriteLine("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Settings › Share links");
-                return CliApp.ExitInternalError;
+                return ExitCode.InternalError;
             }
 
             var info = new ShareInfo(
@@ -281,7 +282,7 @@ internal static class ShareCommand
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
             if (typesPassphrase && passphrase is null)
             {
-                return CliApp.ExitUsageError;
+                return ExitCode.UsageError;
             }
 
             var outcome = service.CreateAsync(vault, new ShareRequest(entry, field, ttl, views, passphrase, recipient), CancellationToken.None)
@@ -289,7 +290,7 @@ internal static class ShareCommand
             if (!outcome.Ok)
             {
                 // Needing an account is one answer however it was learned, here or before the vault was opened.
-                return Refuse(context, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? CliApp.ExitUsageError : CliApp.ExitInternalError);
+                return Refuse(context, outcome.Message, outcome.Failure == ShareFailure.AccountRequired ? ExitCode.UsageError : ExitCode.InternalError);
             }
 
             return Handed(outcome.Link!, outcome.Info!, typesPassphrase || passphrase is null ? default : passphrase.Value, clipboardError =>
@@ -313,7 +314,7 @@ internal static class ShareCommand
     {
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Refuse(context, locateError, CliApp.ExitUsageError);
+            return Refuse(context, locateError, ExitCode.UsageError);
         }
 
         var service = Service(context, handler, ShareEndpoint.Default);
@@ -335,7 +336,7 @@ internal static class ShareCommand
                 WriteTable(context, rows);
             }
 
-            return CliApp.ExitSuccess;
+            return ExitCode.Success;
         });
     }
 
@@ -345,17 +346,17 @@ internal static class ShareCommand
         var id = line.GetValue(_id);
         if (expired == (id is not null))
         {
-            return Refuse(context, "give one share id, or --expired", CliApp.ExitUsageError);
+            return Refuse(context, "give one share id, or --expired", ExitCode.UsageError);
         }
 
         if (!expired && id!.Length < 6)
         {
-            return Refuse(context, "give at least the first 6 characters of the id", CliApp.ExitUsageError);
+            return Refuse(context, "give at least the first 6 characters of the id", ExitCode.UsageError);
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            return Refuse(context, locateError, CliApp.ExitUsageError);
+            return Refuse(context, locateError, ExitCode.UsageError);
         }
 
         var service = Service(context, handler, ShareEndpoint.Default);
@@ -379,7 +380,7 @@ internal static class ShareCommand
                 var forgotten = service.ForgetExpired(vault);
                 if (forgotten.Failure is { } failure)
                 {
-                    return Refuse(context, failure, CliApp.ExitInternalError);
+                    return Refuse(context, failure, ExitCode.InternalError);
                 }
 
                 return Forgot(context, json, forgotten.Forgotten);
@@ -390,16 +391,16 @@ internal static class ShareCommand
             if (info is null)
             {
                 return ambiguous
-                    ? Refuse(context, $"more than one share starts with '{Clean(prefix)}'; give more of the id", CliApp.ExitUsageError)
-                    : Refuse(context, $"no share starts with '{Clean(prefix)}'", CliApp.ExitNotFound);
+                    ? Refuse(context, $"more than one share starts with '{Clean(prefix)}'; give more of the id", ExitCode.UsageError)
+                    : Refuse(context, $"no share starts with '{Clean(prefix)}'", ExitCode.NotFound);
             }
 
             var outcome = service.RevokeAsync(vault, info.Id, CancellationToken.None).GetAwaiter().GetResult();
             if (!outcome.Ok)
             {
                 return outcome.Failure == ShareFailure.None
-                    ? Refuse(context, outcome.Message, CliApp.ExitInternalError)
-                    : Refuse(context, $"{outcome.Message}; the link still opens", CliApp.ExitInternalError);
+                    ? Refuse(context, outcome.Message, ExitCode.InternalError)
+                    : Refuse(context, $"{outcome.Message}; the link still opens", ExitCode.InternalError);
             }
 
             return Revoked(context, json, info.Id);
@@ -410,7 +411,7 @@ internal static class ShareCommand
     private static int Revoked(CliContext context, bool json, string id)
     {
         context.Stderr.WriteLine($"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} revoked {ShortId(id)} {Dot(context.Stderr)} the link no longer opens");
-        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        return EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "share revoke");
             writer.WriteString("id", id);
@@ -424,7 +425,7 @@ internal static class ShareCommand
         context.Stderr.WriteLine(forgotten == 0
             ? "  nothing has expired"
             : $"  {context.ConsoleStyle.Glyph(context.Stderr, Mark.Done)} forgot {forgotten} expired link{(forgotten == 1 ? string.Empty : "s")}");
-        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        return EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "share revoke");
             writer.WriteNumber("forgotten", forgotten);

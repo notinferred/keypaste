@@ -28,7 +28,7 @@ public sealed class RunTests
 
         using (var vault = file.Open())
         {
-            var refused = EnvResolution.Resolve(vault, "gate", TimeProvider.System);
+            var refused = EnvResolution.Resolve(vault, "gate", new ManualClock());
 
             Assert.Equal(EnvOutcome.Unusable, refused.Outcome);
             var problem = Assert.Single(refused.Problems);
@@ -41,7 +41,7 @@ public sealed class RunTests
 
         using (var vault = file.Open())
         {
-            var released = EnvResolution.Resolve(vault, "gate", TimeProvider.System);
+            var released = EnvResolution.Resolve(vault, "gate", new ManualClock());
 
             Assert.Equal(EnvOutcome.Resolved, released.Outcome);
             Assert.Equal([new EnvVariable("VALID", "valid-value")], released.Variables);

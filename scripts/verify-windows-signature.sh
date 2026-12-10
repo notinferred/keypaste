@@ -17,13 +17,15 @@ find_signtool() {
 }
 
 # judge <file> <want-root> <signtool-status> <signtool-output> <signature-status> <root> <timestamper>
+upper() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]'; }
+
 judge() {
   local file="$1" want="$2" code="$3" output="$4" status="$5" root="$6" stamper="$7"
   [ "$code" -eq 0 ] || { echo "refused: $file: signtool verify /pa exited $code"; return 1; }
   case "$output" in *"not timestamped"*) stamper="" ;; esac
   [ -n "$stamper" ] || { echo "refused: $file: carries no timestamp"; return 1; }
   [ "$status" = "Valid" ] || { echo "refused: $file: signature status is $status"; return 1; }
-  [ "${root^^}" = "${want^^}" ] || { echo "refused: $file: chains to $root, not $want"; return 1; }
+  [ "$(upper "$root")" = "$(upper "$want")" ] || { echo "refused: $file: chains to $root, not $want"; return 1; }
   echo "accepted: $file: chains to $root, timestamped by $stamper"
 }
 

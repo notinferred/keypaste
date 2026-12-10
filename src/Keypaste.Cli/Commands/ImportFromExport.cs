@@ -36,7 +36,7 @@ internal static class ImportFromExport
         catch (VaultException ex) when (opened is null)
         {
             context.Stderr.WriteLine($"keypaste import: {Prose(ex.Message)}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
         finally
         {
@@ -49,19 +49,19 @@ internal static class ImportFromExport
         if (line.GetValue(ImportCommand.InPlace) || line.GetValue(ImportCommand.SourceKeyfile) is not null)
         {
             context.Stderr.WriteLine("keypaste import: --in-place and --source-keyfile are for a KeePass file; an export is copied into your vault");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (target is null)
         {
             context.Stderr.WriteLine($"keypaste import: an export is copied into a vault: pass --vault or set {VaultLocator.EnvironmentVariable}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!File.Exists(target))
         {
             context.Stderr.WriteLine($"keypaste import: no vault at '{target}'");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         context.Stderr.WriteLine($"  {Prose(string.Join(Dot(context), source.FileName, source.Format, Count(source.Items.Count, "item", "items")))}");
@@ -103,7 +103,7 @@ internal static class ImportFromExport
 
         var refused = Refused(plan, context);
         output.WriteLine("  nothing was written (--dry-run)");
-        return refused ? CliApp.ExitUsageError : CliApp.ExitSuccess;
+        return refused ? ExitCode.UsageError : ExitCode.Success;
     }
 
     private static int Apply(ExportSource source, Vault vault, string? into, bool skip, string path, bool json, CliContext context)
@@ -113,7 +113,7 @@ internal static class ImportFromExport
         if (Refused(plan, context))
         {
             context.Stderr.WriteLine("keypaste import: nothing was written");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var result = source.Commit(vault, plan, saving => saving.Save());

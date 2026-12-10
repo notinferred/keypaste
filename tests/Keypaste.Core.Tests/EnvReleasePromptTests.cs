@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -38,16 +39,16 @@ public sealed class EnvReleasePromptTests
     [InlineData("dev", "echo", "")]
     public void A_request_that_cannot_be_shown_has_a_problem(string project, string program, string directory)
     {
-        Assert.NotNull(EnvReleasePrompt.Problem(project, program.Length == 0 ? [] : [program], directory));
+        Assert.NotNull(EnvRequestRules.Problem(project, program.Length == 0 ? [] : [program], directory));
     }
 
     [Fact]
     public void A_command_one_character_over_the_limit_has_a_problem_and_one_at_it_does_not()
     {
-        var atLimit = new string('a', EnvReleasePrompt.MaximumCommandLength - 5);
+        var atLimit = new string('a', EnvRequestRules.MaximumCommandLength - 5);
 
-        Assert.Null(EnvReleasePrompt.Problem("dev", ["echo", atLimit], "/d"));
-        Assert.NotNull(EnvReleasePrompt.Problem("dev", ["echo", atLimit + "a"], "/d"));
+        Assert.Null(EnvRequestRules.Problem("dev", ["echo", atLimit], "/d"));
+        Assert.NotNull(EnvRequestRules.Problem("dev", ["echo", atLimit + "a"], "/d"));
     }
 
     /// <summary>
@@ -63,8 +64,8 @@ public sealed class EnvReleasePromptTests
         var env = EnvReleasePrompt.For(preview, ["make"], "/d");
         var shell = ShellLoadPrompt.For(preview, "/d", "zsh", null);
 
-        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], env.Entries);
-        Assert.Equal([ApprovalPrompt.Shown(item), string.Empty], shell.Entries);
+        Assert.Equal([EntryName.Shown(item), string.Empty], env.Entries);
+        Assert.Equal([EntryName.Shown(item), string.Empty], shell.Entries);
     }
 
     /// <summary>A key whose reference's ID released a variable under another name shows that variable, since its value is what leaves.</summary>

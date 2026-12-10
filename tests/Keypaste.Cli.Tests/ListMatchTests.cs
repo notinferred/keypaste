@@ -58,7 +58,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void A_title_match_is_listed_by_path_alone()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "github"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "github"));
 
         Assert.Equal(["work/GitHub  URL"], Lines());
     }
@@ -66,12 +66,12 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void A_username_or_url_match_names_the_field_and_not_its_value()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "octo"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "octo"));
         Assert.Equal(["work/GitHub  username"], Lines());
         Assert.DoesNotContain("octo-user", _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "example"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "example"));
         Assert.Equal(["Bank  URL", "work/GitHub  URL"], Lines());
     }
 
@@ -79,15 +79,15 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Search_terms_narrow_the_items_listed()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "folder:home user:root"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "folder:home user:root"));
         Assert.Equal(["home/router/admin  username"], Lines());
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "title:github site:example"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "title:github site:example"));
         Assert.Equal(["work/GitHub  URL"], Lines());
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "title:needle"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "title:needle"));
         Assert.Empty(Lines());
     }
 
@@ -95,23 +95,23 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Words_are_found_separately_and_listed_by_path()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router admin"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "router admin"));
         Assert.Equal(["home/router/admin"], Lines());
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "admin", "--flat"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "admin", "--flat"));
         Assert.Equal(["acme/acme portal", "home/router/admin"], Lines());
         Assert.DoesNotContain("needle", _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "github needle-in-password", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "github needle-in-password", "--json"));
         Assert.Equal("[]" + Environment.NewLine, _harness.Out);
     }
 
     [Fact]
     public void A_tag_match_names_the_tag()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "prod"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "prod"));
 
         Assert.Equal(["home/router/printer  tag env:office:prod"], Lines());
     }
@@ -119,7 +119,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Json_names_the_tags_that_matched()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "office", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "office", "--json"));
 
         var item = Assert.Single(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray());
         Assert.Equal("home/router/printer", item.GetProperty("path").GetString());
@@ -130,7 +130,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Recycled_items_and_keypastes_own_groups_are_not_found()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "github", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "github", "--json"));
 
         var paths = JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray()
             .Select(item => item.GetProperty("path").GetString());
@@ -140,7 +140,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Json_names_each_item_and_every_field_that_matched()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "acme", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "acme", "--json"));
 
         var item = Assert.Single(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray());
         Assert.Equal("acme/acme portal", item.GetProperty("path").GetString());
@@ -154,7 +154,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void No_match_is_success_with_an_empty_array_and_never_echoes_the_query()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "zzz-nothing-here", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "zzz-nothing-here", "--json"));
 
         Assert.Equal("[]" + Environment.NewLine, _harness.Out);
         Assert.DoesNotContain("zzz-nothing-here", _harness.Err, StringComparison.Ordinal);
@@ -165,7 +165,7 @@ public sealed class ListMatchTests : IDisposable
     [InlineData("   ")]
     public void Empty_text_is_a_usage_error_before_the_vault_opens(string query)
     {
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("ls", query, "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("ls", query, "--vault", _harness.VaultPath));
 
         Assert.Contains("keypaste ls: the text cannot be empty; ls with no text lists every item", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -174,11 +174,11 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Several_bare_words_find_what_the_same_words_quoted_find()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router admin"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "router admin"));
         var quoted = Lines();
 
         _harness.Stdout.GetStringBuilder().Clear();
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "router", "admin"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "router", "admin"));
 
         Assert.Equal(["home/router/admin"], quoted);
         Assert.Equal(quoted, Lines());
@@ -188,7 +188,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Flat_gives_paths_only()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "example", "--flat"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "example", "--flat"));
 
         Assert.Equal(["Bank", "work/GitHub"], Lines());
     }
@@ -197,7 +197,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Json_rows_carry_their_type()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "example", "--json"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "example", "--json"));
 
         Assert.All(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray(), item => Assert.Equal("entry", item.GetProperty("type").GetString()));
     }
@@ -206,7 +206,7 @@ public sealed class ListMatchTests : IDisposable
     [Fact]
     public void Without_text_the_listing_is_unchanged()
     {
-        _harness.AssertExit(CliApp.ExitSuccess, Run("ls", "--flat"));
+        _harness.AssertExit(ExitCode.Success, Run("ls", "--flat"));
 
         Assert.Equal(["Bank", "acme/", "acme/acme portal", "home/", "home/router/", "home/router/admin", "home/router/printer", "old/", "work/", "work/GitHub"], Lines());
     }

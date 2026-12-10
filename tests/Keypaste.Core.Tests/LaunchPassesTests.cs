@@ -1,6 +1,7 @@
 using System.Reflection;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -31,7 +32,7 @@ public sealed class LaunchPassesTests
         var pass = passes.Issue(_claim, _session);
 
         Assert.NotNull(pass);
-        Assert.True(LaunchPasses.IsWellFormed(pass));
+        Assert.True(EnvRequestRules.IsWellFormedPass(pass));
         Assert.True(passes.TryTake(pass, _session, out var claim));
         Assert.Same(_claim, claim);
         Assert.False(passes.TryTake(pass, _session, out claim));
@@ -116,7 +117,7 @@ public sealed class LaunchPassesTests
         passes.Withdraw(withdrawn);
 
         Assert.False(passes.TryTake(withdrawn, _session, out _));
-        Assert.False(passes.TryTake(new string('A', LaunchPasses.Length), _session, out _));
+        Assert.False(passes.TryTake(new string('A', EnvRequestRules.PassLength), _session, out _));
         Assert.True(passes.TryTake(kept, _session, out _));
     }
 
@@ -145,7 +146,7 @@ public sealed class LaunchPassesTests
     [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", false)]
     [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA ", false)]
     public void A_pass_is_43_base64url_characters(string text, bool wellFormed) =>
-        Assert.Equal(wellFormed, LaunchPasses.IsWellFormed(text));
+        Assert.Equal(wellFormed, EnvRequestRules.IsWellFormedPass(text));
 
     /// <summary>
     /// The claim is what the app resolved, names and where each comes from, and whether a press of Run or Open terminal answered it, so the

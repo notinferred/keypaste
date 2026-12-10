@@ -480,7 +480,7 @@ public sealed class AuditLogTests : IDisposable
 
         File.AppendAllText(LogPath, junk + "\n");
 
-        Assert.True(AuditLog.TryOpen(LogPath, TimeProvider.System, out var reopened, out var openError), openError);
+        Assert.True(AuditLog.TryOpen(LogPath, new ManualClock(), out var reopened, out var openError), openError);
         using (reopened)
         {
             Assert.True(reopened.TryAppend(Denial(), out var appendError), appendError);
@@ -519,7 +519,7 @@ public sealed class AuditLogTests : IDisposable
 
         File.AppendAllText(LogPath, "{\"v\":99,\"ts\":\"2027-01-01T00:00:00.000Z\"}\n");
 
-        Assert.False(AuditLog.TryOpen(LogPath, TimeProvider.System, out var reopened, out var openError));
+        Assert.False(AuditLog.TryOpen(LogPath, new ManualClock(), out var reopened, out var openError));
         using (reopened)
         {
             Assert.Null(reopened);
@@ -820,7 +820,7 @@ public sealed class AuditLogTests : IDisposable
         Directory.CreateDirectory(LogPath);
 
         // The `using` is for CA2000, which cannot see that a refused open leaves nothing to close.
-        Assert.False(AuditLog.TryOpen(LogPath, TimeProvider.System, out var log, out var error));
+        Assert.False(AuditLog.TryOpen(LogPath, new ManualClock(), out var log, out var error));
         using (log)
         {
             Assert.Null(log);
@@ -833,7 +833,7 @@ public sealed class AuditLogTests : IDisposable
     {
         var nested = Path.Combine(_directory, "deeper", "still", "audit.jsonl");
 
-        Assert.True(AuditLog.TryOpen(nested, TimeProvider.System, out var log, out var error), error);
+        Assert.True(AuditLog.TryOpen(nested, new ManualClock(), out var log, out var error), error);
         Assert.NotNull(log);
 
         using (log)

@@ -66,7 +66,7 @@ internal static class LoginCandidates
             return "KeePassXC offers it only to one of its own browser connections";
         }
 
-        if (item.DeniedHosts.FirstOrDefault(host => host == lookup.Page.Host || host == lookup.OtherSiteForm?.Host) is { } denied)
+        if (item.DeniedHosts.FirstOrDefault(lookup.IsOn) is { } denied)
         {
             return $"KeePassXC was told to deny it to {denied}";
         }

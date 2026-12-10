@@ -2,9 +2,10 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -102,7 +103,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(holder))
         {
             _harness.Prompt.Enqueue(piped);
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(args));
+            _harness.AssertExit(ExitCode.Success, _harness.Run(args));
         }
 
         Assert.DoesNotContain(CliHarness.MasterPasswordPrompt, _harness.Prompt.PromptsSeen);
@@ -123,7 +124,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Enqueue("deploy-after");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal(1, owner.Channel.EditsAsked);
@@ -163,7 +164,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Enqueue("planted");
-                Assert.NotEqual(CliApp.ExitSuccess, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
+                Assert.NotEqual(ExitCode.Success, _harness.Run("project", "set", "DEPLOY_KEY", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal(0, owner.Channel.EditsAsked);
@@ -181,7 +182,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Enqueue("gh-after");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
             }
 
             Assert.DoesNotContain("gh-after", owner.Channel.LastEdit!.Changes.Concat([owner.Channel.LastEdit.Item]), StringComparer.Ordinal);
@@ -203,7 +204,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(
+                _harness.AssertExit(ExitCode.Success, _harness.Run(
                     "set", "Work/github", "--username", "dan-routed", "--notes", "routed-notes", "--generate", "--length", "32", "--vault", _harness.VaultPath));
             }
 
@@ -238,7 +239,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Enqueue("gh-routed-password");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run(
+                _harness.AssertExit(ExitCode.Success, _harness.Run(
                     "set", "Work/github", "--url", "https://routed.example", "--password", "--vault", _harness.VaultPath));
             }
 
@@ -271,7 +272,7 @@ public sealed class RoutedEditTests : IDisposable
             {
                 _harness.Prompt.Interactive = typed;
                 _harness.Prompt.Enqueue([.. Enumerable.Repeat("new-routed-password", asked.Length)]);
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
             }
 
             // A piped run also reads stdin once more, unprompted, to find a master password an older script pipes first.
@@ -301,7 +302,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.Prompt.Enqueue("new-routed-password");
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
             }
 
             Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
@@ -324,7 +325,7 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
         }
 
         Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
@@ -352,7 +353,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.AssertExit(CliApp.ExitSuccess, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
             }
 
             // Piped stdin is still read once, unprompted, for a master password an older script pipes first.
@@ -379,7 +380,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue("older-routed-password");
-            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("set", "Work/github", "--url", "https://new.example", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/github", "--url", "https://new.example", "--vault", _harness.VaultPath));
         }
 
         Assert.Equal(0, older.EditsReceived);
@@ -409,7 +410,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.AssertExit(
-                CliApp.ExitInternalError,
+                ExitCode.InternalError,
                 verb == "set"
                     ? _harness.Run("set", "Work/github", "--attach", file, "--vault", _harness.VaultPath)
                     : _harness.Run("rm", "Work/github", "--attachment", "notes.txt", "--vault", _harness.VaultPath));
@@ -440,7 +441,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue("duplicate-routed-password");
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("keypaste set: 'github' in 'Work' names 2 items.", _harness.Err, StringComparison.Ordinal);
@@ -461,7 +462,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("set", "Work/new ", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/new ", "--username", "dan", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
@@ -487,7 +488,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             _harness.Prompt.Enqueue("refused-routed-password");
             _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run(arguments));
+            _harness.AssertExit(ExitCode.UsageError, _harness.Run(arguments));
         }
 
         Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
@@ -504,7 +505,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue(_master, "gh-after");
-            _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("stdin held more lines than this command reads", _harness.Err, StringComparison.Ordinal);
@@ -524,7 +525,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(holder))
         {
             _harness.Prompt.Enqueue(piped);
-            _harness.AssertExit(CliApp.ExitRefused, _harness.Run(args));
+            _harness.AssertExit(ExitCode.Refused, _harness.Run(args));
         }
 
         Assert.Equal(1, owner.Channel.EditsAsked);
@@ -543,7 +544,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(holder))
         {
             _harness.Prompt.Enqueue(piped);
-            _harness.AssertExit(CliApp.ExitSuccess, _harness.Run([.. args, "--json"]));
+            _harness.AssertExit(ExitCode.Success, _harness.Run([.. args, "--json"]));
         }
 
         using var done = JsonDocument.Parse(_harness.Out);
@@ -564,7 +565,7 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitNotFound, _harness.Run("rm", "Work/absent", "--field", "KEY", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.NotFound, _harness.Run("rm", "Work/absent", "--field", "KEY", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("keypaste rm: no item 'Work/absent'", _harness.Err, StringComparison.Ordinal);
@@ -580,7 +581,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.AssertExit(
-                CliApp.ExitInternalError,
+                ExitCode.InternalError,
                 _harness.Run("project", "import", "ci", DotEnv(lines), "--yes", "--keep", "--vault", _harness.VaultPath));
         }
 
@@ -607,7 +608,7 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run(args));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run(args));
         }
 
         Assert.Contains("this vault is already unlocked in", _harness.Err, StringComparison.Ordinal);
@@ -629,7 +630,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.CommandLine))
         {
             _harness.Prompt.Enqueue("gh-after");
-            _harness.AssertExit(CliApp.ExitInternalError, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("set", "Work/github", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("this vault is in use by", _harness.Err, StringComparison.Ordinal);

@@ -45,19 +45,19 @@ internal static class AccessCommand
         if (newKeyfile is not null && removeKeyfile)
         {
             context.Stderr.WriteLine("keypaste access: give --new-keyfile or --remove-keyfile, not both");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!setPassword && newKeyfile is null && !removeKeyfile)
         {
             context.Stderr.WriteLine("keypaste access: nothing to change; give --password, --new-keyfile or --remove-keyfile");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Stderr.WriteLine($"keypaste access: {locateError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var change = new VaultAccessChange(
@@ -81,20 +81,20 @@ internal static class AccessCommand
         if (VaultBackups.BelongsTo(vaultPath, keyfile))
         {
             context.Stderr.WriteLine($"keypaste access: {Words(VaultAccessOutcome.KeyfileIsThisVault, keyfile)}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         var inspection = VaultKeyfile.Inspect(keyfile);
         if (!inspection.Accepted)
         {
             context.Stderr.WriteLine($"keypaste access: {VaultSession.Refusal(inspection.Outcome, keyfile)}");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (inspection.IsFragile)
         {
             context.Stderr.WriteLine($"keypaste access: {Words(VaultAccessOutcome.KeyfileIsFragile, keyfile)}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         return null;
@@ -108,7 +108,7 @@ internal static class AccessCommand
             using var next = VaultSession.ReadNewMasterPassword(context);
             if (next is null)
             {
-                return CliApp.ExitAuthFailed;
+                return ExitCode.AuthFailed;
             }
 
             result = vault.ChangeAccess(change, next.Password.Value, next.Confirmation.Value);
@@ -121,17 +121,17 @@ internal static class AccessCommand
         if (result.Outcome == VaultAccessOutcome.KeyfileUnusable)
         {
             context.Stderr.WriteLine($"keypaste access: {VaultSession.Refusal(result.Keyfile.Outcome, change.KeyfilePath!)}");
-            return CliApp.ExitNotFound;
+            return ExitCode.NotFound;
         }
 
         if (result.Outcome != VaultAccessOutcome.Changed)
         {
             context.Stderr.WriteLine($"keypaste access: {Words(result.Outcome, change.KeyfilePath)}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         Report(vault.Path, change, result.Kept!, context);
-        return EditJson.Write(context, json, CliApp.ExitSuccess, writer =>
+        return EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "access");
             writer.WriteString("vault", vault.Path);

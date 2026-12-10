@@ -1,5 +1,4 @@
-using Keypaste.Core.Account;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

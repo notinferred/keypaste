@@ -1,4 +1,4 @@
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Mcp;
 using Keypaste.Mcp.Tests;
 

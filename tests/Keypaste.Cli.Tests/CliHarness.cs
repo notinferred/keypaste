@@ -5,13 +5,16 @@ using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Prompting;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
+using Keypaste.Core.Install;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
 using Microsoft.Win32;
@@ -89,6 +92,15 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The handler for <c>keypaste:</c> links <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal XdgLinkHandler? LinkHandler { get; set; }
 
+    /// <summary>The applications menu's entry <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
+    internal XdgMenuEntry? MenuEntry { get; set; }
+
+    /// <summary>keypaste's Windows Hello key <c>uninstall</c> deletes; none unless a test names one, so no test reaches Windows Hello.</summary>
+    internal IWindowsHelloKey? WindowsHelloKey { get; set; }
+
+    /// <summary>The Touch ID keys <c>uninstall</c> deletes; none unless a test names them, so no test reaches the keychain.</summary>
+    internal ITouchIdKeys? TouchIdKeys { get; set; }
+
     /// <summary>Whether stdout is to be taken for a terminal; by default it is redirected.</summary>
     internal bool StdoutIsTerminal { get; set; }
 
@@ -98,7 +110,7 @@ internal sealed class CliHarness : IDisposable
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database; by default the shipped ones.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; set; } = ExportImport.Readers;
 
-    /// <summary>How the copy under test was installed, which <c>update</c> names.</summary>
+    /// <summary>How the copy under test was installed, which <c>update</c> and <c>uninstall</c> name.</summary>
     internal InstallRoute Route { get; set; } = new(InstalledBy.Archive, null, null);
 
     /// <summary>The running version <c>update</c> reports; the build's own unless a test gives one.</summary>
@@ -106,6 +118,9 @@ internal sealed class CliHarness : IDisposable
 
     /// <summary>The feed <c>update</c> reads; none answers unless a test serves one, so no test reaches dl.keypaste.com.</summary>
     internal UpdateFeed? LatestRelease { get; set; }
+
+    /// <summary>The desktop app installed beside the command under test, which a terminal's request may start; none, as a command installed alone, unless a test gives one.</summary>
+    internal IAppStarter? App { get; set; }
 
     internal int Run(params string[] args) => CliApp.Run(args, NewContext());
 
@@ -126,11 +141,15 @@ internal sealed class CliHarness : IDisposable
         ConsoleStyle = ConsoleStyle,
         Clock = Clock,
         WorkingDirectory = WorkingDirectory,
-        ProcessPath = ProcessPath ?? Path.Combine(Directory, McpServerLocator.ExecutableName),
+        ProcessPath = ProcessPath ?? Path.Combine(Directory, CliProgram.ExecutableName),
         AppImage = () => AppImage,
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,
         LinkHandler = () => LinkHandler,
+        MenuEntry = () => MenuEntry,
+        WindowsHelloKey = () => WindowsHelloKey,
+        TouchIdKeys = () => TouchIdKeys,
+        ClosedApp = home => App is { } app ? new ClosedApp(app, home, TimeProvider.System) : null,
         StdoutIsTerminal = StdoutIsTerminal,
         StderrIsTerminal = StderrIsTerminal,
         ExportReaders = ExportReaders,
@@ -159,12 +178,12 @@ internal sealed class CliHarness : IDisposable
     {
         Prompt.Interactive = false;
         Prompt.Enqueue(masterPassword, masterPassword);
-        Check(Run("init", VaultPath) == CliApp.ExitSuccess, "SeedVault: init failed");
+        Check(Run("init", VaultPath) == ExitCode.Success, "SeedVault: init failed");
 
         foreach (var (path, password) in entries)
         {
             Prompt.Enqueue(masterPassword, password);
-            Check(Run("set", path, "--vault", VaultPath) == CliApp.ExitSuccess, $"SeedVault: set {path} failed");
+            Check(Run("set", path, "--vault", VaultPath) == ExitCode.Success, $"SeedVault: set {path} failed");
         }
 
         ResetOutput();

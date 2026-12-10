@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -27,11 +28,11 @@ public sealed class ProjectVerbTests
         SeedVault(harness);
 
         harness.Prompt.Enqueue(Master, "postgres://user:pw@localhost/db");
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "DATABASE_URL", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "DATABASE_URL", "--vault", harness.VaultPath));
         Assert.Contains("Set DATABASE_URL on env/billing/.env, created and tagged env:billing", harness.Err, StringComparison.Ordinal);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "ls", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "ls", "--vault", harness.VaultPath));
         Assert.Equal(["billing", "  dev", "    env/billing/.env"], Lines(harness.Out));
 
         Assert.Equal(["  dev", "    env/billing/.env", "      DATABASE_URL"], Ls(harness, "billing"));
@@ -49,7 +50,7 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "set", "billing", "TOKEN=inline-value", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
         Assert.Equal("inline-value", vault.ReadField(_home, "TOKEN"), StringComparer.Ordinal);
@@ -101,7 +102,7 @@ public sealed class ProjectVerbTests
         SeedVault(harness);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "OPTIONAL=", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "OPTIONAL=", "--vault", harness.VaultPath));
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
         Assert.Equal(string.Empty, vault.ReadField(_home, "OPTIONAL"), StringComparer.Ordinal);
@@ -149,15 +150,15 @@ public sealed class ProjectVerbTests
         }
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "WEBHOOK=whsec", "--entry", "services/Stripe", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "WEBHOOK=whsec", "--entry", "services/Stripe", "--vault", harness.VaultPath));
         Assert.Contains("Set WEBHOOK on services/Stripe", harness.Err, StringComparison.Ordinal);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "billing", "OTHER_KEY=v", "--entry", "services/Other", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "billing", "OTHER_KEY=v", "--entry", "services/Other", "--vault", harness.VaultPath));
         Assert.Contains("services/Other is not in 'billing/dev'; tag it into the stage first", harness.Err, StringComparison.Ordinal);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "set", "billing", "OTHER_KEY=v", "--entry", "services/Absent", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "set", "billing", "OTHER_KEY=v", "--entry", "services/Absent", "--vault", harness.VaultPath));
         Assert.Contains("no item 'services/Absent'", harness.Err, StringComparison.Ordinal);
 
         using var opened = ClaimedVault.Open(harness.VaultPath, Master);
@@ -181,7 +182,7 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "rm", "billing", "A", "--yes", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Contains("Removed A from env/billing/.env (its value stays in the item's history)", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -203,7 +204,7 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "rm", "billing", "A", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("--yes", harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, Master);
@@ -232,7 +233,7 @@ public sealed class ProjectVerbTests
         }
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "billing", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "billing", "--vault", harness.VaultPath));
 
         Assert.Contains("warning: OLD_KEY in billing is no longer on its item.", harness.Err, StringComparison.Ordinal);
     }
@@ -246,13 +247,13 @@ public sealed class ProjectVerbTests
         harness.Run("project", "set", "billing", "A=1", "--vault", harness.VaultPath);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "show", "nope", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "show", "nope", "--vault", harness.VaultPath));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "rm", "nope", "A", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "rm", "nope", "A", "--yes", "--vault", harness.VaultPath));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "rm", "billing", "NOPE", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "rm", "billing", "NOPE", "--yes", "--vault", harness.VaultPath));
     }
 
     [Fact]
@@ -264,7 +265,7 @@ public sealed class ProjectVerbTests
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("project", "ls", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Empty(harness.Out);
     }
 
@@ -293,7 +294,7 @@ public sealed class ProjectVerbTests
 
         var exit = harness.Run(args);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.NotEmpty(harness.Err);
         Assert.Empty(harness.Out);
     }
@@ -317,7 +318,7 @@ public sealed class ProjectVerbTests
 
         var exit = harness.Run(args);
 
-        Assert.Equal(CliApp.ExitSuccess, exit);
+        Assert.Equal(ExitCode.Success, exit);
         Assert.Contains("USAGE", harness.Out, StringComparison.Ordinal);
         Assert.Contains("  keypaste project", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
@@ -345,15 +346,15 @@ public sealed class ProjectVerbTests
         var staging = new EntryName("env/acme-api", ".env.staging");
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "acme-api", "DATABASE_URL=dev-db", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "acme-api", "DATABASE_URL=dev-db", "--vault", harness.VaultPath));
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "acme-api", "DATABASE_URL=staging-db", "--stage", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "acme-api", "DATABASE_URL=staging-db", "--stage", "staging", "--vault", harness.VaultPath));
         Assert.Contains("Set DATABASE_URL on env/acme-api/.env.staging, created and tagged env:acme-api:staging", harness.Err, StringComparison.Ordinal);
 
         var file = Path.Combine(harness.Directory, "staging.env");
         File.WriteAllText(file, "PULLED=pulled-value\n");
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", "acme-api", file, "--stage", "staging", "--yes", "--keep", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "import", "acme-api", file, "--stage", "staging", "--yes", "--keep", "--vault", harness.VaultPath));
         Assert.Contains("PULLED on env/acme-api/.env.staging", harness.Err, StringComparison.Ordinal);
         Assert.Contains("into acme-api/staging", harness.Err, StringComparison.Ordinal);
 
@@ -361,7 +362,7 @@ public sealed class ProjectVerbTests
         Assert.Equal(["  dev", "    env/acme-api/.env", "      DATABASE_URL"], Ls(harness, "acme-api", "--stage", "dev"));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "rm", "acme-api", "DATABASE_URL", "--stage", "staging", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "rm", "acme-api", "DATABASE_URL", "--stage", "staging", "--yes", "--vault", harness.VaultPath));
 
         using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
         {
@@ -373,10 +374,10 @@ public sealed class ProjectVerbTests
         }
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "rm", "acme-api", "PULLED", "--stage", "qa", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "rm", "acme-api", "PULLED", "--stage", "qa", "--yes", "--vault", harness.VaultPath));
         Assert.Contains("'acme-api' has no 'qa' stage", harness.Err, StringComparison.Ordinal);
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "acme-api", "X=y", "--stage", "Staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "acme-api", "X=y", "--stage", "Staging", "--vault", harness.VaultPath));
         Assert.Contains("is not a stage name", harness.Err, StringComparison.Ordinal);
     }
 
@@ -388,19 +389,19 @@ public sealed class ProjectVerbTests
         Author(harness, ("env/acme-api/staging", "OLD_KEY", "x"));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "ls", "--json", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "ls", "--json", "--vault", harness.VaultPath));
         const string stages = """[{"name":"dev","protected":false,"members":[{"path":"env/acme-api/.env","group":"env/acme-api","title":".env"}]},{"name":"staging","protected":false,"members":[{"path":"env/acme-api/.env.staging","group":"env/acme-api","title":".env.staging"}]},{"name":"prod","protected":true,"members":[{"path":"env/acme-api/.env.prod","group":"env/acme-api","title":".env.prod"}]}]""";
         Assert.Equal($$"""[{"project":"acme-api","stages":{{stages}},"environments":{{stages}}}]""", harness.Out.Trim());
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "acme-api", "--stage", "staging", "--json", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "acme-api", "--stage", "staging", "--json", "--vault", harness.VaultPath));
         const string staging = """[{"name":"staging","protected":false,"members":[{"path":"env/acme-api/.env.staging","group":"env/acme-api","title":".env.staging","keys":["DATABASE_URL"]}]}]""";
         Assert.Equal($$"""[{"project":"acme-api","stages":{{staging}},"environments":{{staging}}}]""", harness.Out.Trim());
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "acme-api", "--stage", "prod", "--stages", "--json", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "acme-api", "--stage", "prod", "--stages", "--json", "--vault", harness.VaultPath));
         Assert.Equal("""[{"stage":"prod","profile":"prod","protected":true}]""", harness.Out.Trim());
         Assert.DoesNotContain("staging-db", harness.Out + harness.Err, StringComparison.Ordinal);
     }
@@ -413,12 +414,12 @@ public sealed class ProjectVerbTests
         Author(harness, ("env/acme-api/qa", "LOST", "x"));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "acme-api", "--stages", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "acme-api", "--stages", "--vault", harness.VaultPath));
         Assert.Equal(["dev", "staging", "prod"], Lines(harness.Out));
         Assert.Empty(harness.Err);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "show", "acme-api", "--stage", "qa", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.NotFound, harness.Run("project", "show", "acme-api", "--stage", "qa", "--vault", harness.VaultPath));
         Assert.Equal("keypaste project show: 'acme-api' has no 'qa' stage", harness.Err.Trim());
     }
 
@@ -430,7 +431,7 @@ public sealed class ProjectVerbTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "acme-api", "dev", "prod", "--json", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "diff", "acme-api", "dev", "prod", "--json", "--vault", harness.VaultPath));
 
         using var rows = JsonDocument.Parse(harness.Out);
         Assert.Equal(
@@ -449,7 +450,7 @@ public sealed class ProjectVerbTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "acme-api", "dev", "prod", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "diff", "acme-api", "dev", "prod", "--vault", harness.VaultPath));
         Assert.Equal(
             [
                 "  - DATABASE_URL      missing in prod",
@@ -461,7 +462,7 @@ public sealed class ProjectVerbTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "acme-api", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "diff", "acme-api", "--vault", harness.VaultPath));
         Assert.Equal(
             [
                 "  dev · staging",
@@ -476,7 +477,7 @@ public sealed class ProjectVerbTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "acme-api", "staging", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "diff", "acme-api", "staging", "staging", "--vault", harness.VaultPath));
         Assert.Equal(["  ✓ staging and staging have the same keys"], Lines(harness.Out));
         Assert.DoesNotContain("-db", harness.Out + harness.Err, StringComparison.Ordinal);
     }
@@ -492,11 +493,11 @@ public sealed class ProjectVerbTests
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "diff", "staging", "prod", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "diff", "staging", "prod", "--vault", harness.VaultPath));
         Assert.Contains("  - SENTRY_DSN        missing in staging", Lines(harness.Out));
 
         harness.WorkingDirectory = harness.Directory;
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "diff", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "diff", "--vault", harness.VaultPath));
         Assert.Contains("no .env.keypaste at or above this folder names a project; name a project", harness.Err, StringComparison.Ordinal);
     }
 
@@ -510,31 +511,31 @@ public sealed class ProjectVerbTests
         using var harness = new CliHarness();
         SeedVault(harness);
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=in-staging", "--stage", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "API_KEY=in-staging", "--stage", "staging", "--vault", harness.VaultPath));
         harness.WorkingDirectory = SealProject(harness, Master, "billing");
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "API_KEY=in-dev", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "API_KEY=in-dev", "--vault", harness.VaultPath));
         Assert.Contains("created and tagged env:billing · billing/dev", harness.Err, StringComparison.Ordinal);
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "--stage", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "--stage", "staging", "--vault", harness.VaultPath));
         Assert.Equal(["  staging", "    env/billing/.env.staging", "      API_KEY"], Lines(harness.Out));
 
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, ".env.local"), "IMPORTED=1\n");
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", ".env.local", "--keep", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "import", ".env.local", "--keep", "--yes", "--vault", harness.VaultPath));
         Assert.Contains("Imported 1 variable into billing/dev.", harness.Err, StringComparison.Ordinal);
         Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY", "      IMPORTED"], Ls(harness, "billing", "--stage", "dev"));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "rm", "IMPORTED", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "rm", "IMPORTED", "--yes", "--vault", harness.VaultPath));
         Assert.Contains("(its value stays in the item's history) · billing/dev", harness.Err, StringComparison.Ordinal);
 
         harness.WorkingDirectory = harness.Directory;
         harness.Stderr.GetStringBuilder().Clear();
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "API_KEY=x", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "API_KEY=x", "--vault", harness.VaultPath));
         Assert.Contains("no .env.keypaste at or above this folder names a project; name a project", harness.Err, StringComparison.Ordinal);
     }
 
@@ -547,7 +548,7 @@ public sealed class ProjectVerbTests
         using var harness = new CliHarness();
         SeedVault(harness);
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
         harness.WorkingDirectory = SealProject(harness, Master, "billing");
         var file = Path.Combine(harness.WorkingDirectory, Core.EnvReferenceFile.FileName);
         var text = File.ReadAllText(file);
@@ -555,7 +556,7 @@ public sealed class ProjectVerbTests
 
         harness.Stderr.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
 
         Assert.Contains("cannot name the project", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.example", harness.Err, StringComparison.Ordinal);
@@ -569,12 +570,12 @@ public sealed class ProjectVerbTests
         using var harness = new CliHarness();
         SeedVault(harness);
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "API_KEY=1", "--vault", harness.VaultPath));
         harness.WorkingDirectory = SealProject(harness, Master, "billing", allow: false);
 
         harness.Stderr.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "OTHER=2", "--vault", harness.VaultPath));
 
         Assert.Contains("uses project billing, which this computer has not allowed yet; name the project", harness.Err, StringComparison.Ordinal);
         Assert.Equal(["  dev", "    env/billing/.env", "      API_KEY"], Ls(harness, "billing"));
@@ -590,24 +591,24 @@ public sealed class ProjectVerbTests
         using var harness = new CliHarness();
         SeedVault(harness);
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "SEED=1", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "SEED=1", "--vault", harness.VaultPath));
         harness.WorkingDirectory = SealProject(harness, Master, "billing");
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, "shop"), "FROM_SHOP_FILE=1\n");
         File.WriteAllText(Path.Combine(harness.WorkingDirectory, ".env"), "FROM_DOT_ENV=1\n");
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", "shop", "--keep", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "import", "shop", "--keep", "--yes", "--vault", harness.VaultPath));
         Assert.Equal(["  dev", "    env/shop/.env", "      FROM_DOT_ENV"], Ls(harness, "shop"));
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "import", "./shop", "--keep", "--yes", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "import", "./shop", "--keep", "--yes", "--vault", harness.VaultPath));
         Assert.Equal(["  dev", "    env/billing/.env", "      FROM_SHOP_FILE", "      SEED"], Ls(harness, "billing"));
 
         // Each is read as a file, so the missing file is named before the vault is opened.
         foreach (var file in new[] { ".env.local", "config/app.env", "config\\app.env" })
         {
             harness.Stderr.GetStringBuilder().Clear();
-            Assert.Equal(CliApp.ExitNotFound, harness.Run("project", "import", file, "--yes", "--vault", harness.VaultPath));
+            Assert.Equal(ExitCode.NotFound, harness.Run("project", "import", file, "--yes", "--vault", harness.VaultPath));
             Assert.Contains($"no file at '{Path.GetFullPath(file, harness.WorkingDirectory)}'", harness.Err, StringComparison.Ordinal);
         }
     }
@@ -631,7 +632,7 @@ public sealed class ProjectVerbTests
         SeedVault(harness);
         var asked = harness.Prompt.PromptsSeen.Count;
 
-        Assert.Equal(CliApp.ExitUsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
+        Assert.Equal(ExitCode.UsageError, harness.Run([.. args, "--vault", harness.VaultPath]));
         Assert.Equal(said, harness.Err.Trim());
         Assert.Empty(harness.Out);
         Assert.Equal(asked, harness.Prompt.PromptsSeen.Count);
@@ -645,7 +646,7 @@ public sealed class ProjectVerbTests
         SeedVault(harness);
 
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "set", "billing", "KEY=v", "-p", "staging", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "set", "billing", "KEY=v", "-p", "staging", "--vault", harness.VaultPath));
         Assert.Equal("keypaste project set: -p is now -s", Lines(harness.Err)[0]);
 
         harness.Stderr.GetStringBuilder().Clear();
@@ -655,12 +656,12 @@ public sealed class ProjectVerbTests
         harness.Stderr.GetStringBuilder().Clear();
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
-        Assert.Equal(CliApp.ExitSuccess, harness.Run("project", "show", "billing", "--profiles", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "show", "billing", "--profiles", "--vault", harness.VaultPath));
         Assert.Equal(["staging"], Lines(harness.Out));
         Assert.Equal(["keypaste project show: --profiles is now --stages"], Lines(harness.Err));
 
         harness.Stderr.GetStringBuilder().Clear();
-        Assert.Equal(CliApp.ExitUsageError, harness.Run("project", "show", "billing", "-p", "dev", "--stage", "dev", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "show", "billing", "-p", "dev", "--stage", "dev", "--vault", harness.VaultPath));
         Assert.Contains("pass --stage alone", harness.Err, StringComparison.Ordinal);
     }
 
@@ -671,7 +672,7 @@ public sealed class ProjectVerbTests
         var home = Path.Combine(harness.Directory, "home");
         var directory = Path.Combine(harness.Directory, "work", project);
         Directory.CreateDirectory(directory);
-        harness.Environment[Core.Audit.KeypasteHome.EnvironmentVariable] = home;
+        harness.Environment[KeypasteHome.EnvironmentVariable] = home;
 
         using var vault = ClaimedVault.Open(harness.VaultPath, master);
         var made = Core.Projects.FolderSeal.New(vault, project);
@@ -683,13 +684,13 @@ public sealed class ProjectVerbTests
         {
             Assert.Equal(Core.Projects.SealedEnvFileRead.Read, Core.Projects.SealedEnvFile.TryRead(System.Text.Encoding.UTF8.GetBytes(made.Text), out var file, out _));
             Assert.Equal(Core.Projects.EnvSealCheck.Verified, file!.TryVerify(vault, out var verified, out _));
-            var allows = Core.Projects.FolderAllowances.For(home, Core.Ownership.VaultIdentity.Of(home, Path.GetFullPath(harness.VaultPath)), () => vault, edit =>
+            var allows = Core.Projects.FolderAllowances.For(home, VaultIdentity.Of(home, Path.GetFullPath(harness.VaultPath)), () => vault, edit =>
             {
                 edit(vault);
                 vault.Save();
                 return Core.Agents.AgentSave.Saved;
             });
-            Assert.True(allows.TryAllow(directory, verified!.ProjectId, verified.ShownText, DateTimeOffset.UtcNow, out var problem), problem);
+            Assert.True(allows.TryAllow(directory, verified!.ProjectId, verified.ShownText, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero), out var problem), problem);
         }
 
         return directory;
@@ -718,7 +719,7 @@ public sealed class ProjectVerbTests
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
         var verb = args.Length > 0 && !args[0].StartsWith('-') ? "show" : "ls";
-        Assert.Equal(CliApp.ExitSuccess, harness.Run([.. new[] { "project", verb }, .. args, "--vault", harness.VaultPath]));
+        Assert.Equal(ExitCode.Success, harness.Run([.. new[] { "project", verb }, .. args, "--vault", harness.VaultPath]));
         return Lines(harness.Out);
     }
 

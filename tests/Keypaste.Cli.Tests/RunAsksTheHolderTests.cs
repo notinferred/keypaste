@@ -1,7 +1,8 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -47,12 +48,183 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
     private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
 
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
+    }
+
     /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
     private VaultClaim Hold(OwnerKind holder)
     {
         var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
         Assert.True(VaultClaim.TryAcquire(home, _harness.VaultPath, holder, out var claim, out var refusal), refusal);
         return claim;
+    }
+
+    [Fact]
+    public async Task A_plain_run_with_the_vault_locked_in_the_app_waits_on_its_unlock_screen_and_then_asks_the_app_never_for_a_password_T7()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedApp(waiting, held => added.TrySetResult(held));
+        UnlockedOwner? owner = null;
+        VaultClaim? claim = null;
+
+        // The person unlocks once the row is up: the app takes the claim and listens, and the list says the vault opened.
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                claim = Hold(OwnerKind.DesktopApp);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run());
+            await unlocking;
+
+            Assert.Equal((UnlockWaitKind.Terminal, "run deploy --to staging"), ((await added.Task).Kind, (await added.Task).Asked));
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+            Assert.Empty(_harness.Prompt.SecretPrompts);
+            Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+        }
+        finally
+        {
+            claim?.Dispose();
+
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void A_plain_run_with_the_vault_left_locked_in_the_app_is_refused_and_never_asks_for_a_password_T7()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(ExitCode.InternalError, Run());
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+        Assert.Contains("run this again, so nothing was started", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_keypaste_closed_a_run_in_a_terminal_starts_the_app_beside_it_once_waits_on_its_unlock_and_never_asks_for_a_password_S0008c()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = new FakeAppStarter(() => LockedApp(waiting, held => added.TrySetResult(held)));
+        _harness.App = app;
+        UnlockedOwner? owner = null;
+        VaultClaim? claim = null;
+
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                claim = Hold(OwnerKind.DesktopApp);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run());
+            await unlocking;
+
+            Assert.Equal([_harness.VaultPath], app.Vaults);
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+            Assert.Empty(_harness.Prompt.SecretPrompts);
+        }
+        finally
+        {
+            claim?.Dispose();
+
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void With_keypaste_closed_a_start_that_fails_refuses_the_run_with_the_reason_and_asks_for_no_password_S0008c()
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        _harness.App = app;
+
+        _harness.AssertExit(ExitCode.InternalError, Run());
+
+        Assert.Equal(1, app.Starts);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Contains("keypaste could not be started: no such file", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("--no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void After_an_uninstall_a_run_starts_nothing_says_why_and_opens_the_vault_here_as_with_keypaste_closed_T81()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        _harness.App = app;
+        UninstalledMark.Leave(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), DateTimeOffset.UnixEpoch);
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, Run());
+
+        Assert.Equal(0, app.Starts);
+        Assert.Contains($"keypaste: {UninstalledMark.Reason}", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+    }
+
+    [Theory]
+    [InlineData(false, "--no-session")]
+    [InlineData(true, null)]
+    public void With_keypaste_closed_piped_input_or_no_session_start_nothing_and_open_the_vault_here_as_before_S0008c(bool piped, string? flag)
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        _harness.App = app;
+        _harness.Prompt.Interactive = !piped;
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, flag is null ? Run() : Run(flag));
+
+        Assert.Equal(0, app.Starts);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+    }
+
+    [Fact]
+    public void No_session_with_the_vault_locked_in_the_app_still_opens_it_here_and_puts_up_no_row()
+    {
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedApp(waiting, _ => { });
+        _harness.Prompt.Enqueue(_master);
+
+        _harness.AssertExit(0, Run("--no-session"));
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+        Assert.Empty(waiting.Waiting);
     }
 
     [Theory]
@@ -103,7 +275,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(CliApp.ExitRefused, Run());
+            _harness.AssertExit(ExitCode.Refused, Run());
         }
 
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -175,7 +347,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
     [Fact]
     public void Session_and_no_session_together_are_a_usage_error()
     {
-        _harness.AssertExit(CliApp.ExitUsageError, Run("--session", "--no-session"));
+        _harness.AssertExit(ExitCode.UsageError, Run("--session", "--no-session"));
 
         Assert.Contains("pass one of them", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);

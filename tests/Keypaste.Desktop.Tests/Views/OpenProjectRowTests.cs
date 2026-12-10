@@ -1,0 +1,51 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views;
+
+/// <summary>The drawn list of environments chooses the one Environments opened, and the sidebar keeps its Environments row.</summary>
+[Trait("Level", "UI")]
+public sealed class OpenProjectRowTests
+{
+    [Fact]
+    public Task The_list_draws_the_environment_Environments_opened_as_chosen() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+
+        using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            ProjectVariables.Set(vault, "acme-api", "DATABASE_URL", "db-1");
+            ProjectVariables.Set(vault, "acme-web", "VERCEL_TOKEN", "vt-2");
+            vault.Save();
+        }
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        using var shell = new ShellViewModel(session, fixture.Home, null, clock: new ManualClock(AppClock.Start));
+        var window = new MainWindow { Width = 1280, Height = 800 };
+        window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+        window.Show();
+
+        shell.Current = Destinations.Of(DestinationKind.EnvSets);
+        WindowInput.Drain();
+
+        var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
+        Assert.Equal("acme-api", Assert.IsType<EnvListRow>(list.SelectedItem).Name);
+        Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
+        var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");
+        Assert.Equal(shell.Place(ItemPlace.Environments), nav.SelectedItem);
+        window.Close();
+    });
+}

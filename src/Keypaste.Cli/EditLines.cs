@@ -1,7 +1,7 @@
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 
@@ -23,12 +23,12 @@ internal static class EditLines
 
     internal static int ExitOf(EditRefusalKind kind) => kind switch
     {
-        EditRefusalKind.NotFound => CliApp.ExitNotFound,
-        EditRefusalKind.Conflict => CliApp.ExitInternalError,
-        _ => CliApp.ExitUsageError,
+        EditRefusalKind.NotFound => ExitCode.NotFound,
+        EditRefusalKind.Conflict => ExitCode.InternalError,
+        _ => ExitCode.UsageError,
     };
 
-    /// <summary>Whether a refusal's audit method is a person's no or a rule's, which exits <see cref="CliApp.ExitRefused"/>.</summary>
+    /// <summary>Whether a refusal's audit method is a person's no or a rule's, which exits <see cref="ExitCode.Refused"/>.</summary>
     /// <remarks>A cooldown repeats a Deny given a moment ago; silence, a busy prompt and a failure are not refusals, and keep their own codes.</remarks>
     internal static bool IsRefusal(AuditMethod method) =>
         method is AuditMethod.Prompt or AuditMethod.Cooldown or AuditMethod.Blocked or AuditMethod.NameDenied;
@@ -62,7 +62,7 @@ internal static class EditLines
         var dot = $" {style.Glyph(context.Stderr, Mark.Dot)} ";
 
         context.Stderr.WriteLine(string.Join(dot, new[] { $"  {mark} {what}" }.Concat(details.OfType<string>())));
-        return CliApp.ExitSuccess;
+        return ExitCode.Success;
     }
 
     /// <summary>An item's path as a terminal may print it.</summary>

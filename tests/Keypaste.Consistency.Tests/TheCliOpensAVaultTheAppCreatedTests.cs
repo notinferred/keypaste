@@ -1,8 +1,9 @@
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
 using Keypaste.Cli;
 using Keypaste.Cli.Tests;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -42,13 +43,13 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
     [Fact]
     public async Task The_cli_uses_the_vault_the_app_chose_without_a_flag()
     {
-        await CreateThroughTheApp(_cli.Environment[Core.Audit.KeypasteHome.EnvironmentVariable]);
+        await CreateThroughTheApp(_cli.Environment[KeypasteHome.EnvironmentVariable]);
 
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master);
 
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("ls"));
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("use"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("ls"));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("use"));
         Assert.Equal(_cli.VaultPath, _cli.Out.Trim());
     }
 
@@ -64,7 +65,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue("not the master password");
 
-        Assert.Equal(CliApp.ExitAuthFailed, _cli.Run("ls", "--vault", _cli.VaultPath));
+        Assert.Equal(ExitCode.AuthFailed, _cli.Run("ls", "--vault", _cli.VaultPath));
     }
 
     [Fact]
@@ -74,12 +75,12 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master, "s3cret");
-        _cli.AssertExit(CliApp.ExitSuccess, _cli.Run("set", "work/github", "--vault", _cli.VaultPath));
+        _cli.AssertExit(ExitCode.Success, _cli.Run("set", "work/github", "--vault", _cli.VaultPath));
 
         _cli.Stdout.GetStringBuilder().Clear();
         _cli.Prompt.Enqueue(_master);
         _cli.AssertExit(
-            CliApp.ExitSuccess,
+            ExitCode.Success,
             _cli.Run("get", "work/github", "--reveal", "--vault", _cli.VaultPath));
 
         Assert.Contains("s3cret", _cli.Out, StringComparison.Ordinal);
@@ -117,7 +118,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
 
     /// <summary>The picker, answering whatever the test chose.</summary>
     /// <remarks>
-    /// Written here rather than reused from <c>Keypaste.App.Tests</c>: this project deliberately
+    /// Written here rather than reused from <c>Keypaste.Desktop.Tests</c>: this project deliberately
     /// references the two front ends and nothing else, and a reference to another test assembly
     /// would be the second thing it depends on.
     /// </remarks>

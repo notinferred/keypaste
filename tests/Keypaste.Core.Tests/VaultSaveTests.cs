@@ -116,40 +116,24 @@ public sealed class VaultSaveTests : IDisposable
     /// The point of the retry: a failure that goes away on its own must not reach the user.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The repair runs on a dedicated thread rather than on the thread pool. The first version of
-    /// this test used <see cref="Task.Run(Action)"/> and failed on the Windows runner: with four
-    /// cores already saturated by other test collections, the pool did not schedule the repair
-    /// until after the retry window had closed. A test whose result depends on how busy the
-    /// machine is tells you about the machine.
-    /// </para>
-    /// <para>
-    /// The delay is a small fraction of the retry window, so the margin is wide in the direction
-    /// that could flake, while the failing direction stays exact: at one attempt there is no
-    /// window at all and this cannot pass.
-    /// </para>
+    /// The failure cures itself during the first wait between attempts, on the vault's clock, so the save waits once and no more; at one
+    /// attempt there is no wait at all and this cannot pass.
     /// </remarks>
     [Fact]
     public void ATransientFailure_IsAbsorbed()
     {
         var (vault, home) = NewVaultInItsOwnDirectory("transient");
         using var _ = vault;
+        var clock = new SteppingClock { OnWait = _ => Directory.CreateDirectory(home) };
+        vault.Clock = clock;
 
         Directory.Delete(home, recursive: true);
 
-        var repair = new Thread(() =>
-        {
-            Thread.Sleep(40);
-            Directory.CreateDirectory(home);
-        })
-        { IsBackground = true };
-
-        repair.Start();
         var failure = Record.Exception(vault.Save);
-        repair.Join();
 
         Assert.True(failure is null, $"a failure that cured itself still reached the caller: {failure?.Message}");
         Assert.True(File.Exists(Path.Combine(home, "vault.kdbx")));
+        Assert.Equal([TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds)], clock.Waits);
     }
 
     /// <summary>A retry writes the bytes the save already produced, deriving no second key.</summary>
@@ -180,27 +164,30 @@ public sealed class VaultSaveTests : IDisposable
     }
 
     /// <summary>
-    /// The retry is real, and not a loop that gives up on the first pass. Asserted on elapsed
-    /// time, which only ever runs long, so this is exact in both directions: the backoff cannot
-    /// take less than the sum of its sleeps, and a single attempt cannot take as long as one.
+    /// The retry is real, and not a loop that gives up on the first pass: a doomed save waits on the vault's clock between every two of
+    /// its attempts, each wait one step longer than the last.
     /// </summary>
     [Fact]
     public void ADoomedSave_ActuallyRetriesBeforeGivingUp()
     {
         var (vault, home) = NewVaultInItsOwnDirectory("retries");
         using var _ = vault;
+        var clock = new SteppingClock();
+        vault.Clock = clock;
 
         Directory.Delete(home, recursive: true);
 
-        var started = Environment.TickCount64;
         Assert.Throws<VaultException>(vault.Save);
-        var elapsed = Environment.TickCount64 - started;
+
+        Assert.Equal(
+            Enumerable.Range(1, KeePassInterop.SaveAttempts - 1).Select(attempt => TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds * attempt)),
+            clock.Waits);
 
         // A fixed floor, not derived from SaveAttempts and SaveRetryDelayMilliseconds, which would
-        // follow them down to zero; 50 ms is under the 75 ms two retries take at a 25 ms step, and far above one attempt's ~0 ms.
+        // follow them down to zero; 50 ms is under the 75 ms two retries take at a 25 ms step.
         Assert.True(
-            elapsed >= 50,
-            $"a doomed save returned in {elapsed}ms; it cannot have retried");
+            clock.Waits.Sum(wait => wait.TotalMilliseconds) >= 50,
+            $"a doomed save waited {clock.Waits.Sum(wait => wait.TotalMilliseconds)}ms in all; it cannot have retried");
     }
 
     /// <summary>
@@ -313,25 +300,64 @@ public sealed class VaultSaveTests : IDisposable
     /// still saved, and the production wait between attempts is long enough for the scanner to let go.
     /// </summary>
     [Fact]
-    public void A_file_held_through_two_attempts_is_saved_after_a_real_pause()
+    public void A_file_held_through_two_attempts_is_saved_after_a_pause()
     {
         var (vault, home) = NewVaultInItsOwnDirectory("held");
         using var _ = vault;
         vault.AddEntry(new VaultEntry { Title = "Held", Password = "p" });
-        var started = new List<long>();
+        var clock = new SteppingClock();
+        vault.Clock = clock;
+        var attempts = 0;
 
         vault.SaveWaiting(null, duringAttempt: attempt =>
         {
-            started.Add(Stopwatch.GetTimestamp());
+            attempts = attempt;
             if (attempt <= 2)
             {
                 throw new IOException("a scanner holds the vault file");
             }
         });
 
-        Assert.Equal(3, started.Count);
-        var pause = Stopwatch.GetElapsedTime(started[0], started[1]).TotalMilliseconds;
-        Assert.True(pause >= 25, $"the retry came {pause:F0}ms after the refusal; an immediate retry hits the same lock");
+        Assert.Equal(3, attempts);
+        Assert.Equal([TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds), TimeSpan.FromMilliseconds(2 * KeePassInterop.SaveRetryDelayMilliseconds)], clock.Waits);
+        Assert.True(clock.Waits[0] >= TimeSpan.FromMilliseconds(25), $"the retry came {clock.Waits[0].TotalMilliseconds}ms after the refusal; an immediate retry hits the same lock");
+        using var reopened = ClaimedVault.Open(Path.Combine(home, "vault.kdbx"), MasterPassword);
+        Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Held");
+    }
+
+    /// <summary>
+    /// On the system's clock the wait between attempts is a real pause: a file held through one
+    /// attempt is saved by the next, which starts no sooner than the retry delay after the refusal.
+    /// </summary>
+    /// <remarks>
+    /// The real clock rather than a fake one, because the system's clock takes its own path, a thread
+    /// sleep, that no fake clock reaches.
+    /// </remarks>
+    [Fact]
+    public void A_file_held_through_an_attempt_on_the_system_clock_is_saved_after_a_real_pause()
+    {
+        var (vault, home) = NewVaultInItsOwnDirectory("held-system-clock");
+        using var _ = vault;
+        Assert.Same(TimeProvider.System, vault.Clock);
+        vault.AddEntry(new VaultEntry { Title = "Held", Password = "p" });
+        var sinceRefusal = new Stopwatch();
+        var paused = TimeSpan.Zero;
+
+        vault.SaveWaiting(null, duringAttempt: attempt =>
+        {
+            if (attempt == 1)
+            {
+                sinceRefusal.Start();
+                throw new IOException("a scanner holds the vault file");
+            }
+
+            paused = sinceRefusal.Elapsed;
+        });
+
+        // Less a millisecond, since a sleep woken on a coarse timer tick can end a fraction early.
+        Assert.True(
+            paused >= TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds - 1),
+            $"the retry came {paused.TotalMilliseconds}ms after the refusal; the system clock's wait is {KeePassInterop.SaveRetryDelayMilliseconds}ms");
         using var reopened = ClaimedVault.Open(Path.Combine(home, "vault.kdbx"), MasterPassword);
         Assert.Contains(reopened.ReadEntries(), entry => entry.Title == "Held");
     }

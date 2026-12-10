@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
 
 namespace Keypaste.Core.Ownership;
 
@@ -72,5 +73,19 @@ internal static class LoggedWrite
 
         /// <summary>Whether it is recorded and saved.</summary>
         public bool Made => Recorded && Saved.Holds;
+
+        /// <summary>Whether the save found no vault open.</summary>
+        public bool SaveLocked => Saved.Outcome == AgentSaveOutcome.Locked;
+
+        /// <summary>keypaste's own words for why the save did not hold, otherwise empty.</summary>
+        public string SaveReason => Saved.Reason;
+
+        /// <summary>The audit method that says why the save did not hold.</summary>
+        public AuditMethod SaveMethod => Saved.Outcome switch
+        {
+            AgentSaveOutcome.Locked => AuditMethod.VaultLocked,
+            AgentSaveOutcome.ChangedOnDisk => AuditMethod.VaultChanged,
+            _ => AuditMethod.Failed,
+        };
     }
 }

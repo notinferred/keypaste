@@ -16,9 +16,11 @@ internal sealed class KeePassXcVault : IDisposable
 
     internal string Directory_ => _directory;
 
-    internal Vault Create() => ClaimedVault.Create(Path_, KeePassXcCli.Password);
+    /// <summary>Creates the vault, stamping from <paramref name="clock"/>, or from the system's clock when null.</summary>
+    internal Vault Create(TimeProvider? clock = null) => ClaimedVault.Create(Path_, KeePassXcCli.Password, clock ?? TimeProvider.System);
 
-    internal Vault Open() => ClaimedVault.Open(Path_, KeePassXcCli.Password);
+    /// <summary>Opens the vault, stamping from <paramref name="clock"/>, or from the system's clock when null.</summary>
+    internal Vault Open(TimeProvider? clock = null) => ClaimedVault.Open(Path_, KeePassXcCli.Password, clock ?? TimeProvider.System);
 
     /// <summary>The file is still KDBX 4 and KeePassXC opens it with Argon2 and AES-256, which a silent downgrade to KDBX 3.1 would lose.</summary>
     internal void AssertKdbx4()

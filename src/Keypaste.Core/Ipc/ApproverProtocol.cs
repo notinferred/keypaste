@@ -2,11 +2,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
+
+using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
@@ -38,27 +39,6 @@ namespace Keypaste.Core.Ipc;
 /// </remarks>
 public static partial class ApproverProtocol
 {
-    /// <summary>The wire version, so a later change to the shape is unambiguous.</summary>
-    /// <remarks>
-    /// Version 2 makes every request name its vault and session. An optional field does not
-    /// bump this, because a bump fails every mixed-version pair at the framing layer; that failure
-    /// is the point here, since a bridge that names no vault must not be answered by one.
-    /// </remarks>
-    public const int Version = 2;
-
-    internal const string NamesKind = "names";
-    internal const string CredentialKind = "credential";
-    internal const string AttachKind = "attach";
-    internal const string EnvKind = "env";
-    internal const string LockKind = "lock";
-    internal const string RulesKind = "rules-change";
-    internal const string EnvProfileKind = "env-profile";
-    internal const string TokenEnvKind = "token-env";
-    internal const string RunKind = "run";
-    internal const string WithdrawKind = "withdraw";
-    internal const string EditKind = "edit";
-    internal const string ItemExistsKind = "item-exists";
-
     /// <summary>Stands in for a reply whose own envelope will not fit a frame.</summary>
     /// <remarks>
     /// Only reachable through a <see cref="NamesReply.Reason"/> longer than a frame, which nothing
@@ -284,13 +264,6 @@ public static partial class ApproverProtocol
         return Measured(WriteCredential(reply)) <= PayloadBound(reply);
     }
 
-    /// <summary>The largest frame carrying an attachment to the bridge that asked for it, the one credential reply over <see cref="MessageFramer.MaximumFrameBytes"/>.</summary>
-    /// <remarks>
-    /// Only that bridge reads one, and every frame the owner reads stays at <see cref="MessageFramer.MaximumFrameBytes"/>. It carries
-    /// <see cref="EntryAttachment.MaximumSize"/> bytes as base64, which adds a third, with room for the rest of the reply.
-    /// </remarks>
-    public const int MaximumAttachmentReplyFrameBytes = 8 * 1024 * 1024;
-
     /// <summary>The bound a credential reply is written under: an attachment's, or one frame.</summary>
     private static int PayloadBound(CredentialReply reply) =>
         reply.ForAttachment ? MaximumAttachmentReplyFrameBytes - 1 : MessageFramer.MaximumPayloadBytes;
@@ -367,33 +340,6 @@ public static partial class ApproverProtocol
     private static byte[] WriteCredential(CredentialReply reply) =>
         JsonSerializer.SerializeToUtf8Bytes(new CredentialReplyFrame(reply), Wire.CredentialReplyFrame);
 
-    /// <summary>The largest frame carrying a set to <c>keypaste run --session</c>, the one reply over <see cref="MessageFramer.MaximumFrameBytes"/>.</summary>
-    /// <remarks>
-    /// <para>
-    /// Only the runner reads one, and every frame the owner reads stays at
-    /// <see cref="MessageFramer.MaximumFrameBytes"/>, so what this costs the owner is the set it chose to
-    /// release, never a peer's bytes.
-    /// </para>
-    /// <para>
-    /// The smallest round bound that carries any set macOS can start a program with: <c>execve</c>
-    /// takes at most 1 MiB of arguments and environment together, and the encoder writes no byte of a
-    /// value in more than six (<c>\uXXXX</c>).
-    /// </para>
-    /// </remarks>
-    public const int MaximumEnvReplyFrameBytes = 8 * 1024 * 1024;
-
-    /// <summary>The largest payload an env reply's frame carries, once the delimiter is paid for.</summary>
-    public const int MaximumEnvReplyPayloadBytes = MaximumEnvReplyFrameBytes - 1;
-
-    /// <summary>The most keys or file lines one env request names.</summary>
-    public const int MaximumEnvListLength = 1024;
-
-    /// <summary>The longest file line one env request carries.</summary>
-    public const int MaximumFileLineLength = 512;
-
-    /// <summary>The largest folder's <c>.env.keypaste</c> a run or the hook sends the owner, so its request fits one ordinary frame.</summary>
-    public const int MaximumSealedFileBytes = 32 * 1024;
-
     /// <summary>A request's folder and file: both or neither, the folder bounded as a prompt shows it, the file decoded within <see cref="MaximumSealedFileBytes"/>.</summary>
     private static bool TrySealedFile(JsonElement root, out string? folder, out byte[]? file)
     {
@@ -412,7 +358,7 @@ public static partial class ApproverProtocol
 
         var bytes = new byte[MaximumSealedFileBytes];
 
-        if (folder!.Length is 0 or > Approval.EnvReleasePrompt.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
+        if (folder!.Length is 0 or > EnvRequestRules.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
         {
             return false;
         }
@@ -505,7 +451,7 @@ public static partial class ApproverProtocol
                 BrowserCodeKind => ApproverMessageKind.BrowserCode,
                 SaveKind => ApproverMessageKind.Save,
                 ValueKind => ApproverMessageKind.Value,
-                ItemChangeKind => ApproverMessageKind.ItemChange,
+                ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 SetKind => ApproverMessageKind.Set,
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
@@ -946,7 +892,7 @@ public static partial class ApproverProtocol
     private static bool TryOptionalPass(JsonElement root, out string? pass)
     {
         pass = null;
-        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && LaunchPasses.IsWellFormed(pass));
+        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && EnvRequestRules.IsWellFormedPass(pass));
     }
 
     /// <summary>Decodes the answer to an env request.</summary>
@@ -1171,18 +1117,6 @@ public static partial class ApproverProtocol
             return true;
         }
     }
-
-    /// <summary>The word a rules change is sent as.</summary>
-    internal static string ChangeWord(RulesChangeKind change) => change switch
-    {
-        RulesChangeKind.RunOn => "run-on",
-        RulesChangeKind.RunOff => "run-off",
-        RulesChangeKind.Set => "set",
-        RulesChangeKind.Forget => "forget",
-        RulesChangeKind.EveryRunOn => "every-run-on",
-        RulesChangeKind.EveryRunOff => "every-run-off",
-        _ => "remove",
-    };
 
     /// <summary>The most a rules change's target may hold: a category and a rule, or an answer's key.</summary>
     private const int _maximumTargetLength = 64;
@@ -1440,43 +1374,6 @@ public static partial class ApproverProtocol
             return true;
         }
     }
-
-    /// <summary>Every terminal edit's wire word, which an owner that takes them all lists when a terminal attaches.</summary>
-    internal static IReadOnlyList<string> EditWords { get; } = [.. Enum.GetValues<EditAction>().Select(ActionWord)];
-
-    /// <summary>An edit's wire word, such as <c>share-add</c>, which an owner lists among the edits it takes.</summary>
-    /// <param name="action">The edit.</param>
-    /// <returns>Its word.</returns>
-    public static string ActionWord(EditAction action) => action switch
-    {
-        EditAction.Add => "add",
-        EditAction.Set => "set",
-        EditAction.SetFields => "set-fields",
-        EditAction.Remove => "rm",
-        EditAction.Rotate => "rotate",
-        EditAction.RemoveField => "field-rm",
-        EditAction.EnvSet => "env-set",
-        EditAction.EnvRemove => "env-rm",
-        EditAction.EnvPull => "env-pull",
-        EditAction.EnvTag => "env-tag",
-        EditAction.EnvUntag => "env-untag",
-        EditAction.SetDetails => "set-details",
-        EditAction.Attach => "attach",
-        EditAction.RemoveAttachment => "attachment-rm",
-        EditAction.AddShared => "share-add",
-        EditAction.RevokeShare => "share-revoke",
-        EditAction.ForgetExpiredShares => "share-expired",
-        EditAction.CreateShare => "share-create",
-        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
-    };
-
-    /// <summary>The word a refused edit's kind goes on the wire as.</summary>
-    internal static string RefusalWord(EditRefusalKind kind) => kind switch
-    {
-        EditRefusalKind.NotFound => "not-found",
-        EditRefusalKind.Conflict => "conflict",
-        _ => "invalid",
-    };
 
     private static bool TryAction(string word, out EditAction action)
     {
@@ -1829,9 +1726,6 @@ public static partial class ApproverProtocol
         return true;
     }
 
-    /// <summary>The most globs a run request carries.</summary>
-    public const int MaximumExposureGlobs = 64;
-
     /// <summary>Encodes an agent's run request.</summary>
     /// <param name="request">What to ask for.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
@@ -1864,12 +1758,12 @@ public static partial class ApproverProtocol
                 || !TryString(root, "vault", out var vault)
                 || !TryString(root, "session", out var session)
                 || !TryString(root, "program", out var program)
-                || program.Length > EnvReleasePrompt.MaximumDirectoryLength
+                || program.Length > EnvRequestRules.MaximumDirectoryLength
                 || !TryStrings(root, "command", out var command)
                 || command.Count is 0 or > RunRequestRules.MaximumArguments
                 || command.Any(item => item.Length > RunRequestRules.MaximumArgumentLength)
                 || !TryString(root, "directory", out var directory)
-                || directory.Length > EnvReleasePrompt.MaximumDirectoryLength
+                || directory.Length > EnvRequestRules.MaximumDirectoryLength
                 || !TryString(root, "profile", out var profile)
                 || !TryOptionalStrings(root, "keys", out var keys)
                 || keys?.Count > RunRequestRules.MaximumVariables
@@ -2138,7 +2032,7 @@ public static partial class ApproverProtocol
         root.TryGetProperty("v", out var version)
         && version.ValueKind == JsonValueKind.Number
         && version.TryGetInt32(out var number)
-        && number == Version
+        && number == ApproverWire.Version
         && TryString(root, "kind", out var actual)
         && string.Equals(actual, kind, StringComparison.Ordinal);
 

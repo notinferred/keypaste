@@ -1,7 +1,6 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp.Tools;
 
@@ -440,16 +439,38 @@ internal static class ToolText
         log as denied.
         """;
 
-    /// <summary>Why a call was refused when the app is open and locked on the vault.</summary>
+    /// <summary>What the app's line records of a call that waited on a locked vault's unlock screen and was refused.</summary>
+    internal const string WaitedReason = "nobody unlocked the vault in keypaste in time";
+
+    /// <summary>Why a call was refused when the app is open and locked on the vault and nobody unlocked it while the call waited.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
-        but this vault is locked in it, and keypaste releases nothing until it is unlocked, whatever
-        this agent's settings say.
+        but this vault is locked in it. This call waited on keypaste's unlock screen and nobody
+        unlocked the vault in time, so keypaste released nothing, whatever this agent's settings say.
 
-        Ask the person you are working with to unlock this vault in the keypaste app, and then try
-        again. Until then, every request will be refused. This call was recorded in the audit log as
-        denied.
+        Ask the person you are working with to unlock this vault in the keypaste app, and ask again
+        once it is unlocked. This call was recorded in the audit log as denied.
         """;
+
+    /// <summary>Why a call was refused when keypaste was closed and the app this bridge started did not open at this vault's unlock in time.</summary>
+    internal const string AppNotStarted = """
+        keypaste: DENIED. Nobody can approve this right now: keypaste was not running, so this bridge
+        started the keypaste app, but it did not open at this vault's unlock in time, so keypaste
+        released nothing, whatever this agent's settings say.
+
+        Ask the person you are working with to open keypaste and unlock this vault, and then try
+        again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>What a call no owner answered is told, beyond the app not having the vault open: null for that.</summary>
+    /// <param name="outcome">What became of the exchange.</param>
+    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, or null for <see cref="NoApprover"/>.</returns>
+    internal static string? Unanswered(ApproverOutcome outcome) => outcome switch
+    {
+        ApproverOutcome.LockedFull => AppLocked,
+        ApproverOutcome.NotStarted => AppNotStarted,
+        _ => null,
+    };
 
     /// <summary>Why a listing was refused when the app does not have the vault open.</summary>
     internal const string NoApproverForListing = """

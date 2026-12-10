@@ -13,5 +13,5 @@ T:System.Net.Sockets.NetworkStream;only the share, account, crash and update cli
 T:System.Net.Dns;only the share, account, crash and update clients reach the network
 T:System.Net.WebRequest;only the share, account, crash and update clients reach the network
 T:System.Net.WebClient;only the share, account, crash and update clients reach the network
-T:Keypaste.Core.Sharing.ShareClient;only the share service and the shell that makes it reach the share server
-T:Keypaste.Core.Account.AccountClient;only the sign-in and the front ends that make it reach the account service
+T:Keypaste.Core.Online.ShareClient;only the share service and the shell that makes it reach the share server
+T:Keypaste.Core.Online.AccountClient;only the sign-in and the front ends that make it reach the account service

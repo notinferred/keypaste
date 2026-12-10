@@ -27,6 +27,9 @@ public interface ILoginItem
     /// <summary>Gets where the entry is, as the person would look for it.</summary>
     string Place => string.Empty;
 
+    /// <summary>Gets whether the entry is there but waits for the person's yes in the system's own settings before it starts anything.</summary>
+    bool AwaitsApproval => false;
+
     /// <summary>Gets whether this copy runs from a place that is gone once it quits or its disk image is ejected, so no entry is written for it.</summary>
     bool RunsFromTemporaryLocation => false;
 
@@ -37,6 +40,10 @@ public interface ILoginItem
     /// <summary>Removes the entry.</summary>
     /// <returns><see langword="false"/> when it could not be removed.</returns>
     bool Disable();
+
+    /// <summary>Re-points or moves over an entry keypaste wrote for a program that no longer exists, such as an app since moved; each start asks.</summary>
+    /// <returns>Whether the entry changed.</returns>
+    bool KeepCurrent() => false;
 }
 
 /// <summary>Chooses the login mechanism for this platform and the program it starts.</summary>
@@ -69,7 +76,7 @@ public static class LoginItems
 
         if (OperatingSystem.IsMacOS())
         {
-            return new MacLaunchAgent(home, program, LaunchdApproval.ForThisUser());
+            return new MacLoginItem(new MainAppService(), new MacLaunchAgent(home, program, LaunchdApproval.ForThisUser()), program);
         }
 
         if (OperatingSystem.IsLinux())

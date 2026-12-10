@@ -1,3 +1,4 @@
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -101,7 +102,7 @@ public sealed class DatabaseItemTests : IDisposable
     {
         const string filled = "postgresql://app_rw:" + _password + "@db.acme.internal:5432/billing?sslmode=verify-full";
 
-        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, filled), EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System).Variables);
+        Assert.Contains(new EnvVariable(DatabaseEngines.UrlField, filled), EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Variables);
         Assert.Equal(filled, _vault.FillPlaceholders(_billing, _template)!.Value);
     }
 
@@ -119,13 +120,13 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void A_terminal_edit_planting_the_url_is_judged_by_the_same_rule_that_fills_it()
     {
-        var scene = new Editing.EditScene(DateTimeOffset.UnixEpoch);
-        var planted = Editing.TerminalEdits.Check(_vault, new Editing.SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}:{S:Port}")]), scene).Preview!;
+        var scene = new EditScene(DateTimeOffset.UnixEpoch);
+        var planted = Editing.TerminalEdits.Check(_vault, new SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}:{S:Port}")]), scene).Preview!;
 
         Assert.Contains("The new value of OTHER_URL fills in {S:Host} and {S:Port} from this item when it leaves.", planted.Changes);
 
         Assert.True(_vault.SetFields(_billing, [new FieldWrite(IndexedEntry.HostField, "db.acme.internal", Protect: true)]));
-        var refused = Editing.TerminalEdits.Check(_vault, new Editing.SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}")]), scene).Preview!;
+        var refused = Editing.TerminalEdits.Check(_vault, new SetFields(_billing, [new FieldWrite("OTHER_URL", "x://{S:Host}")]), scene).Preview!;
 
         Assert.Contains("The new value of OTHER_URL holds {S:Host}, which names a field keypaste never releases, so it is refused wherever it would leave.", refused.Changes);
     }
@@ -137,7 +138,7 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void Only_the_secret_pieces_filled_in_are_scrubbed()
     {
-        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock());
 
         Assert.Equal(["app_rw", _password], resolved.Fills.Select(fill => fill.Value).Order(StringComparer.OrdinalIgnoreCase));
     }
@@ -149,7 +150,7 @@ public sealed class DatabaseItemTests : IDisposable
         Assert.True(_vault.SetFields(_billing, [new FieldWrite(DatabaseEngines.DatabaseField, "db-{PASSWORD}", Protect: false)]));
         _vault.Save();
 
-        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System);
+        var resolved = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock());
 
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Contains("db-" + _password, resolved.Fills.Select(fill => fill.Value));
@@ -159,7 +160,7 @@ public sealed class DatabaseItemTests : IDisposable
     [Fact]
     public void Its_plain_fields_are_no_variables_of_their_own()
     {
-        var keys = EnvResolution.Resolve(_vault, "billing", "prod", TimeProvider.System).Variables.Select(variable => variable.Key);
+        var keys = EnvResolution.Resolve(_vault, "billing", "prod", new ManualClock()).Variables.Select(variable => variable.Key);
 
         Assert.Equal([DatabaseEngines.UrlField], keys);
     }

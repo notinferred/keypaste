@@ -226,22 +226,22 @@ public sealed class EntryActivity
         foreach (var waiting in live.Waiting)
         {
             activity._waiting.Add(Key(waiting.Prompt.Entry));
-            activity._waitingItems.UnionWith(waiting.Prompt.Item is { } item ? [item] : waiting.Prompt.Candidates.Select(candidate => candidate.Item));
+            activity._waitingItems.UnionWith(waiting.Prompt.AskedItems);
         }
 
         foreach (var run in live.WaitingRuns)
         {
-            activity._waiting.UnionWith(run.Prompt.Variables.Select(variable => Key(variable.Entry)));
+            activity._waiting.UnionWith(run.Prompt.NamedEntries.Select(Key));
         }
 
         foreach (var env in live.WaitingEnvs)
         {
-            activity._waiting.UnionWith(env.Prompt.Entries.Where(entry => entry.Length > 0).Select(Key));
+            activity._waiting.UnionWith(env.Prompt.NamedEntries.Select(Key));
         }
 
         foreach (var set in live.WaitingSets)
         {
-            activity._waiting.UnionWith(set.Prompt.Fields.Select(field => Key(field.Entry)));
+            activity._waiting.UnionWith(set.Prompt.NamedEntries.Select(Key));
         }
 
         foreach (var save in live.WaitingSaves.Where(save => !save.Prompt.ForProject))
@@ -264,7 +264,7 @@ public sealed class EntryActivity
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        return Key(ApprovalPrompt.Shown(entry));
+        return Key(EntryName.Shown(entry));
     }
 
     /// <summary>An entry's state and last use, by an agent or by the person's browser.</summary>

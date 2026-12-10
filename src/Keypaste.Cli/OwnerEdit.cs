@@ -2,9 +2,9 @@ using System.CommandLine;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli;
@@ -71,7 +71,7 @@ internal static class OwnerEdit
         if (!SessionPipe.TryResolve(line, vaultPath, context, out var pipe, out var pipeError))
         {
             context.Stderr.WriteLine($"keypaste {route.Verb}: {pipeError}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         return AskAsync(vaultPath, pipe, context, holder, route, refusal).GetAwaiter().GetResult();
@@ -119,14 +119,14 @@ internal static class OwnerEdit
         if (attachment is not { Client: { } client, Session: { } session })
         {
             context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         // An older app takes the edit's empty project as the name and refuses it in words that never say why.
         if (route.Folder is not null && !TakesFolderFile(attachment.OwnerVersion, CoreInfo.Version))
         {
             context.Stderr.WriteLine($"keypaste {verb}: {OlderApp}");
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         context.Stderr.WriteLine($"keypaste {verb}: {who} has this vault open; it will ask you to allow this change, and no master password is needed.");
@@ -151,7 +151,7 @@ internal static class OwnerEdit
 
         if (edit is null)
         {
-            return CliApp.ExitUsageError;
+            return ExitCode.UsageError;
         }
 
         if (await CarriesMoreInputAsync(context))
@@ -164,10 +164,10 @@ internal static class OwnerEdit
         // The holder takes the project from the file once it verifies the seal and the folder's Yes, never from the project line read here.
         if (route.Folder is { } folder)
         {
-            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
             {
-                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
-                return CliApp.ExitUsageError;
+                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
+                return ExitCode.UsageError;
             }
 
             request = new EditRequest(edit.ForProject(string.Empty)) { Vault = vaultPath, Session = session, Folder = folder.Found.Folder, SealedFile = folder.Bytes };
@@ -198,7 +198,7 @@ internal static class OwnerEdit
 
         if (reply is null)
         {
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         // Said at once, before anything is done with the link, so the app ends only a link no terminal holds.
@@ -206,7 +206,7 @@ internal static class OwnerEdit
             && !await ReceivedAsync(client, request, link))
         {
             context.Stderr.WriteLine($"keypaste {verb}: {who} did not take this terminal's receipt for the link, so it may have ended it; check keypaste share ls, and make another if it no longer opens");
-            return CliApp.ExitInternalError;
+            return ExitCode.InternalError;
         }
 
         if (reply.Done is { } done && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Unchanged))
@@ -230,7 +230,7 @@ internal static class OwnerEdit
         }
 
         context.Stderr.WriteLine($"keypaste {verb}: not saved: {reason}");
-        return EditLines.IsRefusal(reply.Method) ? CliApp.ExitRefused : CliApp.ExitInternalError;
+        return EditLines.IsRefusal(reply.Method) ? ExitCode.Refused : ExitCode.InternalError;
     }
 
     /// <summary>
@@ -248,7 +248,7 @@ internal static class OwnerEdit
         if (attachment is not { Client: { } client, Session: { } session })
         {
             context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
-            return (null, CliApp.ExitInternalError);
+            return (null, ExitCode.InternalError);
         }
 
         var lookup = await client.ItemExistsAsync(new ItemExistsRequest(item) { Vault = vaultPath, Session = session }, asking.Token);
@@ -256,7 +256,7 @@ internal static class OwnerEdit
         if (lookup is null && asking.IsCancellationRequested)
         {
             context.Stderr.WriteLine($"keypaste {verb}: {holder.Describe()} did not answer in time; nothing was sent");
-            return (null, CliApp.ExitInternalError);
+            return (null, ExitCode.InternalError);
         }
 
         if (lookup is null)
@@ -264,16 +264,16 @@ internal static class OwnerEdit
             var instead = holder.Kind == OwnerKind.DesktopApp ? "make the change in the app" : "stop it and run this again";
             context.Stderr.WriteLine(
                 $"keypaste {verb}: {holder.Describe()} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or {instead}; nothing was sent.");
-            return (null, CliApp.ExitUsageError);
+            return (null, ExitCode.UsageError);
         }
 
         if (lookup.Exists is null)
         {
             context.Stderr.WriteLine($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(lookup.Reason, 1024).Text}");
-            return (null, lookup.Refusal is { } kind ? EditLines.ExitOf(kind) : CliApp.ExitInternalError);
+            return (null, lookup.Refusal is { } kind ? EditLines.ExitOf(kind) : ExitCode.InternalError);
         }
 
-        return (lookup.Exists, CliApp.ExitSuccess);
+        return (lookup.Exists, ExitCode.Success);
     }
 
     /// <summary>Sends one edit and waits for the person's answer, saying why when none came.</summary>
@@ -334,7 +334,7 @@ internal static class OwnerEdit
     {
         context.Stderr.WriteLine(
             $"keypaste {verb}: stdin held more lines than this command reads, such as a master password first; nothing was sent. Pipe only the value.");
-        return CliApp.ExitUsageError;
+        return ExitCode.UsageError;
     }
 
     /// <summary>

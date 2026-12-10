@@ -10,7 +10,7 @@ namespace Keypaste.Processes.Tests;
 /// tests/Keypaste.AppDriver draws on a headless display and clicks, and a terminal's keypaste set or rm is asked about there.
 /// </summary>
 /// <remarks>
-/// Deny, closing, a lock, the timeout, arming, focus and the prompt's words are App.Tests' <c>DesktopApprovalTests</c> and
+/// Deny, closing, a lock, the timeout, arming, focus and the prompt's words are Desktop.Tests' <c>DesktopApprovalTests</c> and
 /// <c>TerminalEditWindowTests</c>; here is what only a separate client, bridge or terminal process can do to a prompt.
 /// </remarks>
 [Trait("Level", "Process")]

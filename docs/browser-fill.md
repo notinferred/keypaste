@@ -13,7 +13,11 @@ To find the extension it lists the folders in each browser's profiles folder and
 - Chrome, Chromium, Edge and Brave: `Extensions/kabnajpeogcbndlfgibmhiichfkgpdla` or `Extensions/fnecgepocmpbfaplbgmoolfkaphlbfpc` in each profile named `Default` or `Profile <n>`.
 - Firefox and LibreWolf: `prefs.js` and `extensions`, to tell a profile, and `extensions/browser@keypaste.com.xpi`.
 
-An extension loaded unpacked, or a browser whose profiles are outside its usual folder, such as a Snap or Flatpak one, isn't found; turn it on yourself.
+An extension loaded unpacked, or a browser whose profiles are outside its usual folder, isn't found; turn it on yourself.
+
+<a id="snap-browsers"></a>
+
+On Linux, keypaste supports browser fill only in a browser your system's package manager installs, such as Firefox from Mozilla's apt repository or Google Chrome's `.deb`. A Snap or Flatpak browser isn't supported, and Ubuntu installs Firefox and Chromium as Snaps.
 
 Settings › Browser in the app lists each browser as On, Off or what is in the way, or `keypaste browser` in a terminal:
 
@@ -30,6 +34,17 @@ keypaste browser on --found
 In the extension, choose Pair this browser…. keypaste asks "Pair Chrome with keypaste?" with a code: pair only if the extension shows the same code. One pairing per browser serves every vault unlocked on this computer.
 
 A refusal holds the next pairing request back for a minute, up to an hour. Settings lists paired browsers, each with Unpair….
+
+### Keeping the extension up to date
+
+Your browser updates keypaste's extension from its store, once each store has approved the new version: Chrome and Edge look every few hours, Firefox once a day. Unreleased: once the extension has connected since keypaste started, Settings › Browser names its version beside the pairing, such as "Chrome · extension 1.0.3"; one from before 1.0.3, which doesn't say its version, shows "old extension", and pointing at its row says why. A browser host left from an earlier keypaste, which passes on no version, shows none.
+
+When the extension is older than keypaste expects, pointing at its row says which version keypaste expects, and the row has Update…. Meanwhile the extension asks Chrome or Edge to check its store each time it connects, at most once an hour, and restarts to apply an update once it holds nothing a restart would lose: no request waiting on keypaste or on your answer, no login waiting for its bar, no Undo still open, no draft login and no sign-in waiting for its next part; it looks again each minute. Update… says how to update now:
+
+- Chrome, Edge and Brave: open `chrome://extensions`, `edge://extensions` or `brave://extensions`, turn on Developer mode and press Update.
+- Firefox, which has no way for the extension to ask: open `about:addons`, press the gear button and choose Check for Updates.
+
+The version is the extension's own word, and keypaste asks no store which version is current. It expects a new version only once Chrome, Edge and Firefox all list it.
 
 ## 3. Fill a login
 

@@ -28,11 +28,16 @@ public sealed class VaultMergeTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-merge-").FullName;
 
+    /// <summary>When the open copy and each save keypaste makes in these tests stamp their changes, on a clock that never moves.</summary>
+    private static readonly DateTime _now = new(2026, 7, 26, 12, 0, 0, DateTimeKind.Utc);
+
     /// <summary>When every object the tests start from was last changed, two hours before the open copy's edits.</summary>
-    private readonly DateTime _seeded = Whole(DateTime.UtcNow.AddHours(-2));
+    private static readonly DateTime _seeded = _now.AddHours(-2);
 
     /// <summary>When the other program saves a change the tests want later than the open copy's.</summary>
-    private readonly DateTime _later = Whole(DateTime.UtcNow.AddHours(1));
+    private static readonly DateTime _later = _now.AddHours(1);
+
+    private readonly ManualClock _clock = new(new DateTimeOffset(_now));
 
     /// <summary>The vault the open copy reads and keeps its base of.</summary>
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
@@ -55,8 +60,8 @@ public sealed class VaultMergeTests : IDisposable
         InFile(FilePath, database => Use(Entry(database, "stripe"), early, 7));
         var (openPath, filePath) = fileIntoOpen ? (FilePath, VaultPath) : (VaultPath, FilePath);
 
-        using (var open = ClaimedVault.Open(openPath, _password))
-        using (var file = ClaimedVault.Open(filePath, _password))
+        using (var open = ClaimedVault.Open(openPath, _password, _clock))
+        using (var file = ClaimedVault.Open(filePath, _password, _clock))
         {
             Assert.Equal(VaultMergeOutcome.Merged, open.MergeInto(file, out var report));
             Assert.False(report!.TookFromOpenCopy);
@@ -81,7 +86,7 @@ public sealed class VaultMergeTests : IDisposable
     public void UsesTheOpenCopyCounted_ArePendingInTheMergedCopy_OverTheFilesEdit()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.True(open.CountUse(_stripe, new DateTimeOffset(_later)));
         InFile(FilePath, database => Edit(database, "stripe", _seeded.AddMinutes(5), entry => SetPassword(entry, "theirs")));
 
@@ -100,15 +105,15 @@ public sealed class VaultMergeTests : IDisposable
     public void AMergeRefused_LeavesNoUsePending()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.True(open.CountUse(_stripe, new DateTimeOffset(_later)));
         var other = Path.Combine(_directory, "other.kdbx");
-        using (var created = ClaimedVault.Create(other, _password))
+        using (var created = ClaimedVault.Create(other, _password, _clock))
         {
             created.Save();
         }
 
-        using var file = ClaimedVault.Open(other, _password);
+        using var file = ClaimedVault.Open(other, _password, _clock);
         Assert.Equal(VaultMergeOutcome.AnotherVault, open.MergeInto(file, out _));
         Assert.False(file.UsesPending);
     }
@@ -123,7 +128,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnEntryRenamedAndMovedInTheFile_IsMatchedByItsUuid()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         var uuid = open.EntryUuid(_stripe);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
@@ -156,7 +161,7 @@ public sealed class VaultMergeTests : IDisposable
             },
             "stripe",
             "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(ItemEditOutcome.Edited, open.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text)], Order = ["Region", "KEY"] }).Outcome);
         InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
 
@@ -171,7 +176,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnEntryOnlyTheFileChanged_IsTheFilesVersion_EvenWhenStampedEarlier()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(-1), entry => SetPassword(entry, "theirs")));
 
         using var merged = MergeKeeping(open, out var report);
@@ -185,7 +190,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnEntryOnlyThisCopyChanged_IsThisCopysVersion()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
 
@@ -207,7 +212,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnEntryBothChanged_KeepsTheNewerCurrent_AndTheOtherInItsHistory(bool fileNewer)
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "stripe", fileNewer ? _later : _seeded.AddHours(1), entry => SetPassword(entry, "theirs")));
 
@@ -230,7 +235,7 @@ public sealed class VaultMergeTests : IDisposable
     public void Remembered_generator_settings_on_one_side_and_a_password_on_the_other_are_both_kept()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         var settings = SecretRecipe.For(PassphraseRecipe.Default with { Capitalize = true });
         Assert.True(open.RememberGeneratorSettings(_stripe, settings));
         InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry => SetPassword(entry, "theirs")));
@@ -247,9 +252,10 @@ public sealed class VaultMergeTests : IDisposable
     public void AnEntryBothChangedInOneSecond_KeepsBoth_EachInASecondOfItsOwn()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
-        var second = Whole(open.ReadTimes(_stripe)!.Modified.UtcDateTime);
+        var second = _now;
+        Assert.Equal(second, open.ReadTimes(_stripe)!.Modified.UtcDateTime);
         InFile(FilePath, database => Edit(database, "stripe", second, entry => SetPassword(entry, "theirs")));
 
         var report = Merge(open);
@@ -269,7 +275,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AFileFromAnOlderFork_KeepsAChangeThisCopySaved()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         open.AddEntry(new VaultEntry { Title = "github", GroupPath = _work, Password = "added" });
         open.Save();
@@ -290,7 +296,7 @@ public sealed class VaultMergeTests : IDisposable
     public void NothingUnsaved_AndAFileThatDescends_MergesToExactlyTheFile()
     {
         Seed(database => Revise(database, "stripe", 10), "stripe", "github", "aws");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs"));
@@ -299,7 +305,7 @@ public sealed class VaultMergeTests : IDisposable
         });
 
         using var merged = MergeKeeping(open, out var report);
-        using var file = ClaimedVault.Open(FilePath, _password);
+        using var file = ClaimedVault.Open(FilePath, _password, _clock);
 
         Assert.False(report.TookFromOpenCopy);
         Assert.Empty(report.Conflicts);
@@ -319,7 +325,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AFileEditedFromADeviceWhoseClockWasBehind_ListsItsHistoryByPosition()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             Edit(database, "stripe", _later, entry => SetPassword(entry, "ahead"));
@@ -342,7 +348,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnItemBothChanged_KeepsHistoryInPositionOrder_ThoughAClockWasBehind()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -361,7 +367,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AMergeTrimmingHistory_DropsTheEarliestWrittenVersion_NotTheEarliestStamped()
     {
         Seed(database => database.HistoryMaxItems = 2, "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -378,7 +384,7 @@ public sealed class VaultMergeTests : IDisposable
     public void HistoryVersionsSharingASecond_AreAllKept()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -405,7 +411,7 @@ public sealed class VaultMergeTests : IDisposable
     public void TheDisplacedVersion_IsKeptPastTheHistoryLimit_ThroughASaveAndAReopen()
     {
         Seed(database => database.HistoryMaxItems = 0, "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
 
@@ -417,7 +423,7 @@ public sealed class VaultMergeTests : IDisposable
 
         Read(FilePath, database => Assert.Equal(["mine"], HistoryPasswords(Entry(database, "stripe"))));
 
-        using (var reopened = ClaimedVault.Open(FilePath, _password))
+        using (var reopened = ClaimedVault.Open(FilePath, _password, _clock))
         {
             Assert.Equal("mine", Assert.Single(reopened.ReadHistory(_stripe)!).Fields.Password);
             Update(reopened, "stripe", "next");
@@ -447,7 +453,7 @@ public sealed class VaultMergeTests : IDisposable
             entry.History.GetAt(1).CustomData.Set(secondMark, "1");
         });
 
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Assert.Equal(2, open.ReadHistory(_stripe)!.Count);
             Assert.True(open.AddTag(new EntryName(_work, "github"), "elsewhere"));
@@ -458,7 +464,7 @@ public sealed class VaultMergeTests : IDisposable
             [firstMark, secondMark],
             Entry(database, "stripe").History.Select(version => version.CustomData.Single(item => item.Key != ItemKinds.CustomDataKey).Key)));
 
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Update(open, "stripe", "next");
             open.Save();
@@ -475,7 +481,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AVersionUnder1_0_0sMark_IsTheSameVersionUnmarked_AndAMergeKeepsItOnce()
     {
         Seed(database => Revise(database, "stripe", 1), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -500,7 +506,7 @@ public sealed class VaultMergeTests : IDisposable
     public void EntriesTheMergeDidNotTouch_KeepTheirHistory()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -529,7 +535,7 @@ public sealed class VaultMergeTests : IDisposable
             "theirs-moves",
             "both-theirs-later",
             "both-mine-later");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Move(open, "mine-moves", "home");
         Move(open, "both-theirs-later", "home");
         Move(open, "both-mine-later", "home");
@@ -561,7 +567,7 @@ public sealed class VaultMergeTests : IDisposable
             AddGroup(database, "alpha");
             AddGroup(database, "beta");
         });
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(GroupOutcome.Moved, open.MoveGroup("alpha", "beta", out _));
         InFile(FilePath, database =>
         {
@@ -584,7 +590,7 @@ public sealed class VaultMergeTests : IDisposable
     public void APurgeInTheFile_RemovesAnEntryThisCopyDidNotChange()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "github", "mine");
         var purged = PwUuid.Zero;
         InFile(FilePath, database => purged = Purge(database, "stripe", _later));
@@ -604,7 +610,7 @@ public sealed class VaultMergeTests : IDisposable
     public void APurgeInTheFile_OfAnEntryChangedHere_KeepsItInTheBin_StampedAfterTheDeletion()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Purge(database, "stripe", _later));
 
@@ -632,7 +638,7 @@ public sealed class VaultMergeTests : IDisposable
     public void APurgeHere_OfAnEntryTheFileChanged_KeepsTheFilesVersion()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Purge(open, "stripe");
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
 
@@ -654,7 +660,7 @@ public sealed class VaultMergeTests : IDisposable
     {
         Seed("stripe", "github");
         InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Purge(open, "stripe");
         Purge(open, "github");
         open.Save();
@@ -679,7 +685,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AnItemOnlyTheFileChanged_WithoutKeepingAVersion_IsTheFilesWhole()
     {
         Seed(database => Recycle(database, AddEntry(Group(database, _work), "binned", _seeded)), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             var entry = Entry(database, "stripe");
@@ -706,7 +712,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AStampKeePassXcRewrote_IsNotAChangeToTheItem()
     {
         Seed(database => Entry(database, "stripe").CustomData.Set(_keePassXcStamp, "first save"), "stripe", "other");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             Entry(database, "stripe").CustomData.Set(_keePassXcStamp, "next save");
@@ -729,7 +735,7 @@ public sealed class VaultMergeTests : IDisposable
     public void ChangesToDifferentFields_AreBothKept()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => entry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, "https://theirs.test"))));
 
@@ -753,7 +759,7 @@ public sealed class VaultMergeTests : IDisposable
     public void ABothChangedField_IsTheNewers_WhileAFieldOnlyTheOlderChangedJoinsIt()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.True(open.UpdateEntry(new VaultEntry { Title = "stripe", GroupPath = _work, Username = "older-user", Password = "mine" }));
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "theirs"))));
 
@@ -773,7 +779,7 @@ public sealed class VaultMergeTests : IDisposable
     public void WithNoVersionBothKeep_TheNewerWinsAndTheOlderIsInHistory()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -798,7 +804,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AVersionKeePassXcKeptWithoutCustomData_IsStillTheBase()
     {
         Seed(database => Entry(database, "stripe").CustomData.Set("KeePassXC-Browser Settings", "{}"), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             Edit(database, "stripe", _later, entry => entry.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, "theirs")));
@@ -822,7 +828,7 @@ public sealed class VaultMergeTests : IDisposable
                 Entry(database, "stripe").CustomData.Set(_keePassXcStamp, "first save");
             },
             "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             var entry = Entry(database, "stripe");
@@ -847,7 +853,7 @@ public sealed class VaultMergeTests : IDisposable
         Seed("stripe");
         var fork = Path.Combine(_directory, "fork.kdbx");
         File.Copy(VaultPath, fork);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         open.Save();
         InFile(fork, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
@@ -869,7 +875,7 @@ public sealed class VaultMergeTests : IDisposable
     public void ARecycledEntry_KeepsTheOtherCopysEdit()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(DeletionOutcome.Recycled, open.RemoveEntry(_stripe, out _));
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => SetPassword(entry, "theirs")));
 
@@ -890,7 +896,7 @@ public sealed class VaultMergeTests : IDisposable
     public void ARestore_SurvivesAPurgeThatDidNotSeeIt()
     {
         Seed(database => Recycle(database, Entry(database, "stripe")), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(RestoreOutcome.Restored, open.RestoreRecycled(Assert.Single(open.ReadRecycled()).Id));
         InFile(FilePath, database => Purge(database, "stripe", _later));
 
@@ -909,7 +915,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AGroupDeletedInTheFile_StaysWhileTheMergePutsAnEntryInIt()
     {
         Seed(database => AddEntry(AddGroup(database, "old"), "legacy", _seeded));
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.AddEntry(new VaultEntry { Title = "fresh", GroupPath = "old", Password = "added" });
         var legacy = PwUuid.Zero;
         InFile(FilePath, database =>
@@ -934,7 +940,7 @@ public sealed class VaultMergeTests : IDisposable
     public void TwoRecycleBins_BecomeTheFilesBin_AndNothingInEitherIsListed()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(DeletionOutcome.Recycled, open.RemoveEntry(_stripe, out _));
         var theirBin = PwUuid.Zero;
         InFile(FilePath, database =>
@@ -968,7 +974,7 @@ public sealed class VaultMergeTests : IDisposable
         var statement = RandomNumberGenerator.GetBytes(3000);
         var key = RandomNumberGenerator.GetBytes(300);
         Seed("stripe", "github");
-        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             using MemoryStream content = new(statement);
             Assert.True(vault.AddAttachment(_stripe, "statement.pdf", content, out _));
@@ -977,7 +983,7 @@ public sealed class VaultMergeTests : IDisposable
         }
 
         File.Copy(VaultPath, FilePath, overwrite: true);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         using (MemoryStream content = new(key))
         {
@@ -1002,7 +1008,7 @@ public sealed class VaultMergeTests : IDisposable
     public void EntryCustomData_TravelsWithItsVersion()
     {
         Seed(database => Entry(database, "stripe").CustomData.Set("KPXC_note", "base"), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "stripe", _later, entry => entry.CustomData.Set("KPXC_note", "theirs")));
 
@@ -1021,7 +1027,7 @@ public sealed class VaultMergeTests : IDisposable
     public void TheFilesMetaAndHeader_AreKept()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database =>
         {
@@ -1050,7 +1056,7 @@ public sealed class VaultMergeTests : IDisposable
     {
         Seed("stripe", "github");
 
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Update(open, "stripe", "mine");
             InFile(FilePath, database => Edit(database, "github", _later, entry => SetPassword(entry, "theirs")));
@@ -1060,7 +1066,7 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal("KeePass database 4.0", KeePassInterop.Probe(FilePath, out _)!.Version);
 
         // An item kept in the bin carries where it came from, which only KDBX 4.1 writes.
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Update(open, "github", "mine");
             InFile(FilePath, database => Purge(database, "github", _later.AddMinutes(1)));
@@ -1084,7 +1090,7 @@ public sealed class VaultMergeTests : IDisposable
                 autoType.Add(new AutoTypeAssociation("*Firefox*", "{PASSWORD}{ENTER}"));
             },
             "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         InFile(FilePath, database => Edit(database, "stripe", fileNewer ? _later : _seeded.AddHours(1), entry =>
         {
@@ -1123,7 +1129,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AGroupChangedInBoth_IsTheNewerWhole_AndTheNameItLostIsNamed(bool fileNewer)
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal(GroupOutcome.Renamed, open.RenameGroup(_work, "billing", out _));
         InFile(FilePath, database =>
         {
@@ -1176,7 +1182,7 @@ public sealed class VaultMergeTests : IDisposable
         const string pairing = "Chrome on desk";
         var record = new EntryName(group, pairing);
         Seed("stripe");
-        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             vault.SetRecyclesDeletedEntries(recycles);
             vault.AddEntry(new VaultEntry { GroupPath = group, Title = pairing, Password = new string('a', 64) });
@@ -1184,7 +1190,7 @@ public sealed class VaultMergeTests : IDisposable
         }
 
         File.Copy(VaultPath, FilePath, overwrite: true);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (removedHere)
         {
@@ -1203,7 +1209,7 @@ public sealed class VaultMergeTests : IDisposable
 
         var report = Merge(open);
 
-        using var merged = ClaimedVault.Open(FilePath, _password);
+        using var merged = ClaimedVault.Open(FilePath, _password, _clock);
         Assert.Null(merged.Find(record));
         Assert.Empty(merged.ReadRecycled());
         Assert.Empty(report.Kept);
@@ -1237,7 +1243,7 @@ public sealed class VaultMergeTests : IDisposable
         });
         File.Copy(VaultPath, FilePath, overwrite: true);
 
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         var name = new EntryName(place == "lookalike" ? ReservedGroups.Tokens : place, id);
         if (open.RemoveEntry(name, out var recycled) == DeletionOutcome.Recycled)
         {
@@ -1266,7 +1272,7 @@ public sealed class VaultMergeTests : IDisposable
         const string revokedNotes = """{"v":1,"scopes":["read:a/dev/*"],"expires":"2026-12-01T00:00:00Z","revoked":"2026-11-15T00:00:00Z"}""";
         var record = new EntryName(ReservedGroups.Tokens, id);
         SeedTokenRecord(id);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (revokedHere)
         {
@@ -1284,7 +1290,7 @@ public sealed class VaultMergeTests : IDisposable
 
         var report = Merge(open);
 
-        using var merged = ClaimedVault.Open(FilePath, _password);
+        using var merged = ClaimedVault.Open(FilePath, _password, _clock);
         var token = merged.Find(record)!;
         Assert.Equal((string.Empty, revokedNotes), (token.Password, token.Notes));
         Assert.Equal(revokedHere ? "stripe-0" : "mine", merged.Find(_stripe)!.Password);
@@ -1296,15 +1302,15 @@ public sealed class VaultMergeTests : IDisposable
     {
         Seed("stripe");
         var other = Path.Combine(_directory, "other.kdbx");
-        using (var vault = ClaimedVault.Create(other, _password))
+        using (var vault = ClaimedVault.Create(other, _password, _clock))
         {
             vault.AddEntry(new VaultEntry { Title = "stripe", GroupPath = _work, Password = "other" });
             vault.Save();
         }
 
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
-        using var file = ClaimedVault.Open(other, _password);
+        using var file = ClaimedVault.Open(other, _password, _clock);
 
         Assert.Equal(VaultMergeOutcome.AnotherVault, open.MergeInto(file, out var report));
 
@@ -1317,14 +1323,14 @@ public sealed class VaultMergeTests : IDisposable
     public void AFileHoldingTwoObjectsUnderOneUuid_IsNotMerged()
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(FilePath, database =>
         {
             var twin = Entry(database, "stripe").CloneDeep();
             twin.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "twin"));
             Group(database, _work).AddEntry(twin, true);
         });
-        using var file = ClaimedVault.Open(FilePath, _password);
+        using var file = ClaimedVault.Open(FilePath, _password, _clock);
 
         Assert.Equal(VaultMergeOutcome.DuplicateUuids, open.MergeInto(file, out var report));
 
@@ -1337,7 +1343,7 @@ public sealed class VaultMergeTests : IDisposable
     public void TheOpenCopy_IsLeftAsItWas()
     {
         Seed("stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, "stripe", "mine");
         Purge(open, "github");
         var entries = open.ReadEntries(includeReserved: true);
@@ -1383,7 +1389,7 @@ public sealed class VaultMergeTests : IDisposable
             "scrap");
         var oracle = Path.Combine(_directory, "oracle.kdbx");
 
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Update(open, "mine-only", "mine");
             Update(open, "both-mine-later", "mine");
@@ -1435,10 +1441,11 @@ public sealed class VaultMergeTests : IDisposable
             "moved-both");
         var theirs = Path.Combine(_directory, "theirs.kdbx");
 
-        using (var open = ClaimedVault.Open(VaultPath, _password))
+        using (var open = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Update(open, "tie", "mine");
-            var tie = Whole(open.ReadTimes(new EntryName(_work, "tie"))!.Modified.UtcDateTime);
+            var tie = _now;
+            Assert.Equal(tie, open.ReadTimes(new EntryName(_work, "tie"))!.Modified.UtcDateTime);
             Update(open, "both", "mine");
             Update(open, "kept-here", "mine");
             Purge(open, "kept-there");
@@ -1492,7 +1499,7 @@ public sealed class VaultMergeTests : IDisposable
     {
         Seed(database => SetKind(Entry(database, "stripe"), mine), "stripe");
         InFile(FilePath, database => SetKind(Entry(database, "stripe"), theirs));
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         using var merged = MergeKeeping(open, out var report);
 
@@ -1516,7 +1523,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AKindThisCopysSaveKept_IsNoConflictWithTheFileWithoutIt()
     {
         Seed(database => SetKind(Entry(database, "stripe"), null), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.Save();
 
         using var merged = MergeKeeping(open, out var report);
@@ -1540,7 +1547,7 @@ public sealed class VaultMergeTests : IDisposable
             MoveTo(entry, database.RootGroup.FindGroup(database.RecycleBinUuid, true)!, _later);
             entry.LastModificationTime = _later;
         });
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         using var merged = MergeKeeping(open, out var report);
 
@@ -1563,7 +1570,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AKindOneCopyChanged_JoinsTheOtherCopysLaterEdit(bool thisCopyChangedTheKind)
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (thisCopyChangedTheKind)
         {
@@ -1599,7 +1606,7 @@ public sealed class VaultMergeTests : IDisposable
     public void MarksOneCopyChanged_JoinTheOtherCopysLaterEdit(bool thisCopyChangedThem)
     {
         Seed("stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (thisCopyChangedThem)
         {
@@ -1665,7 +1672,7 @@ public sealed class VaultMergeTests : IDisposable
             InFile(VaultPath, change);
         }
 
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (thisCopyMarked)
         {
@@ -1703,7 +1710,7 @@ public sealed class VaultMergeTests : IDisposable
             entry.CreationTime = entry.LastModificationTime = _seeded;
             keys.AddEntry(entry, true);
         }, "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.Save();
 
         using var merged = MergeKeeping(open, out var report);
@@ -1736,7 +1743,7 @@ public sealed class VaultMergeTests : IDisposable
             entry.CustomData.Remove("BrowserHideEntry");
         }));
         InFile(FilePath, database => Edit(database, "stripe", _seeded.AddHours(1), entry => SetPassword(entry, "theirs")));
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         using var merged = MergeKeeping(open, out _);
 
@@ -1751,7 +1758,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AChangedKind_WinsOverAKindTheOtherCopyOnlyKept(bool thisCopyChangedTheKind)
     {
         Seed(database => SetKind(Entry(database, "stripe"), null), "stripe");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
 
         if (thisCopyChangedTheKind)
         {
@@ -1779,7 +1786,7 @@ public sealed class VaultMergeTests : IDisposable
     public void AKindTheFilesSaveKept_DoesNotBringBackAnEntryThisCopyDeleted()
     {
         Seed(database => SetKind(Entry(database, "stripe"), null), "stripe", "github");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Purge(open, "stripe");
         InFile(FilePath, database => SetKind(Entry(database, "stripe"), "login"));
 
@@ -1795,7 +1802,7 @@ public sealed class VaultMergeTests : IDisposable
         Seed("stripe");
         var mine = SmartGroups.ForTag("mine");
         var theirs = SmartGroups.ForTag("theirs");
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.WriteSmartGroups([mine]);
         WriteSmartGroupsInFile(theirs);
 
@@ -1813,7 +1820,7 @@ public sealed class VaultMergeTests : IDisposable
     {
         var shared = SmartGroups.ForTag("work");
         SeedWithSmartGroups(shared);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         open.WriteSmartGroups([]);
         WriteSmartGroupsInFile(fileEdits ? [shared with { Name = "Work, renamed" }] : [shared, SmartGroups.ForTag("other")]);
 
@@ -1823,27 +1830,31 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Both copies changed one smart group: the later change wins, and the report names the version that lost.</summary>
-    [Fact]
-    public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASmartGroupBothCopiesChanged_IsTheLatersAndTheReportNamesTheOther(bool mineIsLater)
     {
         var shared = SmartGroups.ForTag("work");
         SeedWithSmartGroups(shared);
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        var earlier = new ManualClock();
+        var later = new ManualClock(earlier.GetUtcNow().AddMinutes(1));
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        open.Clock = mineIsLater ? later : earlier;
         open.WriteSmartGroups([shared with { Name = "Mine" }]);
-        Thread.Sleep(20);
-        WriteSmartGroupsInFile(shared with { Name = "Theirs" });
+        WriteSmartGroupsInFile(mineIsLater ? earlier : later, shared with { Name = "Theirs" });
 
         using var merged = MergeKeeping(open, out var report);
 
-        Assert.Equal(["Theirs"], merged.ReadSmartGroups().Select(group => group.Name));
-        Assert.Equal(["Mine"], report.ReplacedSmartGroups);
+        Assert.Equal([mineIsLater ? "Mine" : "Theirs"], merged.ReadSmartGroups().Select(group => group.Name));
+        Assert.Equal([mineIsLater ? "Theirs" : "Mine"], report.ReplacedSmartGroups);
     }
 
     private void SeedWithSmartGroups(params SmartGroup[] groups)
     {
         Seed("stripe");
 
-        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             vault.WriteSmartGroups(groups);
             vault.Save();
@@ -1853,9 +1864,12 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Another device's keypaste saves these smart groups into the file.</summary>
-    private void WriteSmartGroupsInFile(params SmartGroup[] groups)
+    private void WriteSmartGroupsInFile(params SmartGroup[] groups) => WriteSmartGroupsInFile(_clock, groups);
+
+    private void WriteSmartGroupsInFile(TimeProvider clock, params SmartGroup[] groups)
     {
-        using var file = ClaimedVault.Open(FilePath, _password);
+        using var file = ClaimedVault.Open(FilePath, _password, _clock);
+        file.Clock = clock;
         file.WriteSmartGroups(groups);
         file.Save();
     }
@@ -1864,7 +1878,7 @@ public sealed class VaultMergeTests : IDisposable
 
     private void Seed(Action<PwDatabase> shape, params string[] titles)
     {
-        using (var vault = ClaimedVault.Create(VaultPath, _password))
+        using (var vault = ClaimedVault.Create(VaultPath, _password, _clock))
         {
             foreach (var title in titles)
             {
@@ -1896,7 +1910,7 @@ public sealed class VaultMergeTests : IDisposable
     private void SeedTokenRecord(string id)
     {
         Seed("stripe");
-        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             vault.AddEntry(new VaultEntry
             {
@@ -1915,7 +1929,7 @@ public sealed class VaultMergeTests : IDisposable
     /// <summary>Merges the open copy into a fresh open of the file the other program saved, which the caller disposes; nothing is saved.</summary>
     private Vault MergeKeeping(Vault open, out VaultMergeReport report)
     {
-        var file = ClaimedVault.Open(FilePath, _password);
+        var file = ClaimedVault.Open(FilePath, _password, _clock);
 
         try
         {
@@ -1991,7 +2005,7 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Gives an entry <paramref name="count"/> later versions, a second apart after the seeded one.</summary>
-    private void Revise(PwDatabase database, string title, int count)
+    private static void Revise(PwDatabase database, string title, int count)
     {
         var entry = Entry(database, title);
 
@@ -2013,7 +2027,7 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>Moves an entry into the vault's recycle bin as KeePass recycles one, making the bin when there is none.</summary>
-    private void Recycle(PwDatabase database, PwEntry entry)
+    private static void Recycle(PwDatabase database, PwEntry entry)
     {
         var bin = database.RecycleBinUuid.IsZero ? null : database.RootGroup.FindGroup(database.RecycleBinUuid, true);
 
@@ -2029,7 +2043,7 @@ public sealed class VaultMergeTests : IDisposable
         entry.PreviousParentGroup = from.Uuid;
     }
 
-    private PwGroup AddGroup(PwDatabase database, string name)
+    private static PwGroup AddGroup(PwDatabase database, string name)
     {
         PwGroup group = new(true, true, name, PwIcon.Folder) { CreationTime = _seeded, LastModificationTime = _seeded, LocationChanged = _seeded };
         database.RootGroup.AddGroup(group, true);

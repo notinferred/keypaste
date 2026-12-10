@@ -237,7 +237,7 @@ internal sealed partial class KeePassInterop
 
         foreach (ImportedEntry imported in entries)
         {
-            PwEntry entry = new(true, true);
+            PwEntry entry = NewEntry();
             SetStandardFields(entry, imported.Name.Title, imported.Username, imported.Password, imported.Url, imported.Notes);
 
             KeepKind(entry, imported.Kind);
@@ -516,7 +516,7 @@ internal sealed partial class KeePassInterop
 
             if (next is null)
             {
-                next = new PwGroup(true, true, segment, PwIcon.Folder);
+                next = NewGroup(segment, PwIcon.Folder);
                 current.AddGroup(next, true);
             }
 

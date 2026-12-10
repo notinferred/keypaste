@@ -1,7 +1,7 @@
-using Keypaste.App.Session;
 using Keypaste.Cli.Tests;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Consistency.Tests;
 

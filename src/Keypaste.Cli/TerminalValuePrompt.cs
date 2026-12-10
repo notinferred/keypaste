@@ -2,9 +2,12 @@ using Keypaste.Cli.Commands;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Cli;
 
@@ -237,7 +240,7 @@ internal static class TerminalValuePrompt
             }
 
             vault.Save();
-            EditLines.Done(context, $"picked {Named(clash.Key)}", ApprovalPrompt.Shown(clash.Holders[number - 1].Source.Entry), $"{Named(clash.Project)} {Named(clash.Stage)}");
+            EditLines.Done(context, $"picked {Named(clash.Key)}", EntryName.Shown(clash.Holders[number - 1].Source.Entry), $"{Named(clash.Project)} {Named(clash.Stage)}");
         }
 
         return null;

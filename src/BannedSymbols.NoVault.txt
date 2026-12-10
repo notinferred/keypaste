@@ -7,5 +7,5 @@ T:Keypaste.Core.Approval.VaultCredentialSource;the bridge and the relay hold no 
 T:Keypaste.Core.Approval.VaultEntryNameLister;the bridge and the relay hold no vault
 T:Keypaste.Core.SecretInput;the bridge and the relay take no master password
 T:Keypaste.Core.Totp.TotpSpec;only the vault's owner reads a TOTP seed
-T:Keypaste.Core.Account.AccountStore;the bridge and the relay never read the keypaste account's token, so an agent cannot make links as the person
-T:Keypaste.Core.Account.AccountSignIn;the bridge and the relay never sign in to a keypaste account or read its token
+T:Keypaste.Core.Online.AccountStore;the bridge and the relay never read the keypaste account's token, so an agent cannot make links as the person
+T:Keypaste.Core.Online.AccountSignIn;the bridge and the relay never sign in to a keypaste account or read its token

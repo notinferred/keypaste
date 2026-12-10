@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -51,6 +53,13 @@ public sealed class RunSessionTests : IDisposable
         _harness.Run(["run", "--session", "--vault", _harness.VaultPath, .. project, "--", .. _launched]);
 
     private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
+
+    /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
+    private LockedAppEndpoint LockedApp(WaitingToUnlock waiting, Action<UnlockWait> added)
+    {
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
+        return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
+    }
 
     /// <summary>Confirms <c>dev</c>'s run of the deploy command in Terminal in this directory, as the app's card does, and hands the pass to the next run.</summary>
     private string Confirmed(UnlockedOwner owner)
@@ -110,9 +119,9 @@ public sealed class RunSessionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ApprovalAnswer.Denied, "said no", CliApp.ExitRefused)]
-    [InlineData(ApprovalAnswer.TimedOut, "in time", CliApp.ExitInternalError)]
-    [InlineData(ApprovalAnswer.Failed, "could not be shown", CliApp.ExitInternalError)]
+    [InlineData(ApprovalAnswer.Denied, "said no", ExitCode.Refused)]
+    [InlineData(ApprovalAnswer.TimedOut, "in time", ExitCode.InternalError)]
+    [InlineData(ApprovalAnswer.Failed, "could not be shown", ExitCode.InternalError)]
     public async Task A_refused_run_starts_nothing_and_says_why(ApprovalAnswer answer, string why, int exit)
     {
         await using var owner = Owner(answer);
@@ -129,7 +138,7 @@ public sealed class RunSessionTests : IDisposable
     [Fact]
     public void With_the_vault_not_open_in_the_app_the_run_says_so_and_asks_no_password()
     {
-        _harness.AssertExit(CliApp.ExitInternalError, Run("dev"));
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
 
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -140,12 +149,65 @@ public sealed class RunSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task With_the_vault_locked_in_the_app_the_run_waits_on_its_unlock_screen_and_starts_once_it_is_unlocked()
+    {
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        var added = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedApp(waiting, held => added.TrySetResult(held));
+        UnlockedOwner? owner = null;
+
+        // The person unlocks once the row is up: the owner starts listening, and then the list says the vault opened.
+        var unlocking = Task.Run(
+            async () =>
+            {
+                await added.Task;
+                owner = Owner(ApprovalAnswer.ApprovedOnce);
+                waiting.Unlocked(_harness.VaultPath);
+            },
+            TestContext.Current.CancellationToken);
+
+        try
+        {
+            _harness.AssertExit(0, Run("dev"));
+            await unlocking;
+
+            var row = await added.Task;
+            Assert.Equal((UnlockWaitKind.Terminal, "terminal", "run deploy --to staging"), (row.Kind, row.Requester, row.Asked));
+            Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+            Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+            Assert.Empty(_harness.Prompt.PromptsSeen);
+        }
+        finally
+        {
+            if (owner is not null)
+            {
+                await owner.DisposeAsync();
+            }
+        }
+    }
+
+    [Fact]
+    public void With_the_vault_left_locked_in_the_app_the_run_is_refused_telling_it_to_run_again_and_asks_no_password_T7()
+    {
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Contains($"the keypaste app has {_harness.VaultPath} locked and nobody unlocked", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("run this again, so nothing was started", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_unknown_project_exits_3_and_an_unusable_set_names_its_entries_unasked()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitNotFound, Run("missing"));
-        _harness.AssertExit(CliApp.ExitInternalError, Run("broken"));
+        _harness.AssertExit(ExitCode.NotFound, Run("missing"));
+        _harness.AssertExit(ExitCode.InternalError, Run("broken"));
 
         Assert.Contains("no project 'missing'", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("BROKEN_KEY expired", _harness.Err, StringComparison.Ordinal);
@@ -173,10 +235,10 @@ public sealed class RunSessionTests : IDisposable
     public void A_keyfile_with_session_and_an_approver_without_it_are_usage_errors()
     {
         _harness.AssertExit(
-            CliApp.ExitUsageError,
+            ExitCode.UsageError,
             _harness.Run("run", "--session", "--keyfile", "k.key", "--vault", _harness.VaultPath, "dev", "--", "x"));
         _harness.AssertExit(
-            CliApp.ExitUsageError,
+            ExitCode.UsageError,
             _harness.Run("run", "--approver", _pipe, "--vault", _harness.VaultPath, "dev", "--", "x"));
 
         Assert.Empty(_harness.Prompt.PromptsSeen);
@@ -199,7 +261,7 @@ public sealed class RunSessionTests : IDisposable
 
         await using var liar = Liar.Start(this, EnvResolved.Released("dev", [new EnvVariable("TOKEN", _value)]));
 
-        _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
+        _harness.AssertExit(ExitCode.InternalError, RunProfile("staging", "dev"));
 
         Assert.Equal("staging", liar.Asked?.Profile);
         Assert.Contains("released the 'dev' stage when 'staging' was asked for", _harness.Err, StringComparison.Ordinal);
@@ -214,21 +276,21 @@ public sealed class RunSessionTests : IDisposable
 
         await using (var declined = Owner(ApprovalAnswer.Denied))
         {
-            _harness.AssertExit(CliApp.ExitRefused, RunProfile("staging", "dev"));
+            _harness.AssertExit(ExitCode.Refused, RunProfile("staging", "dev"));
             Assert.Contains("said no", _harness.Err, StringComparison.Ordinal);
         }
 
         await using (var locked = Owner(ApprovalAnswer.ApprovedOnce))
         {
             locked.Lifetime.End();
-            _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
+            _harness.AssertExit(ExitCode.InternalError, RunProfile("staging", "dev"));
             Assert.Contains("locked", _harness.Err, StringComparison.Ordinal);
         }
 
         // An app older than 1.0.1 sends no refusal's method, so its Deny keeps the failure's code.
         await using (var liar = Liar.Start(this, EnvResolved.Refused("dev", EnvOutcome.Declined, profile: "dev"), "the person asked said no"))
         {
-            _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
+            _harness.AssertExit(ExitCode.InternalError, RunProfile("staging", "dev"));
         }
 
         Assert.DoesNotContain("was asked for", _harness.Err, StringComparison.Ordinal);
@@ -268,7 +330,7 @@ public sealed class RunSessionTests : IDisposable
 
         await using (var declined = Owner(ApprovalAnswer.Denied))
         {
-            _harness.AssertExit(CliApp.ExitRefused, _harness.Run(run));
+            _harness.AssertExit(ExitCode.Refused, _harness.Run(run));
 
             Assert.Equal("prod", Assert.IsType<EnvReleasePrompt>(declined.Channel.Last).Profile);
             Assert.Empty(_harness.ProcessLauncher.Started);
@@ -288,7 +350,7 @@ public sealed class RunSessionTests : IDisposable
     {
         await using var silent = Liar.Start(this, reply: null);
 
-        _harness.AssertExit(CliApp.ExitInternalError, RunProfile("staging", "dev"));
+        _harness.AssertExit(ExitCode.InternalError, RunProfile("staging", "dev"));
 
         Assert.Contains("did not answer, so nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
@@ -301,7 +363,7 @@ public sealed class RunSessionTests : IDisposable
         var file = WriteFile($"API_TOKEN=kp://dev/dev/TOKEN\nNODE_OPTIONS=\"{new string(' ', 1100)}--require ./x.js\"\n");
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
         Assert.Contains("line 2: the value of NODE_OPTIONS is too long", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
@@ -315,7 +377,7 @@ public sealed class RunSessionTests : IDisposable
         var file = WriteFile($"API_TOKEN=kp://dev/dev/TOKEN\n{literals}");
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
         Assert.Contains("is too long for the prompt to show whole; run without --session", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("did not answer", _harness.Err, StringComparison.Ordinal);
@@ -329,7 +391,7 @@ public sealed class RunSessionTests : IDisposable
         var file = WriteFile("API_TOKEN=kp://dev/dev/TOKEN\nGH=kp:///work/github\n");
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
         Assert.Contains("item references and several stages need the vault opened directly; run without --session", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
@@ -394,7 +456,7 @@ public sealed class RunSessionTests : IDisposable
         var file = WriteFile("A=kp://dev/staging/TOKEN?id=abcdefgh\nB=kp://dev/staging/TOKEN\n");
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
 
-        _harness.AssertExit(CliApp.ExitUsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--session", "--env-file", file, "--vault", _harness.VaultPath, "--", "deploy"));
 
         Assert.Contains("names one variable with different IDs; run without --session", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
@@ -469,7 +531,7 @@ public sealed class RunSessionTests : IDisposable
         _harness.AssertExit(0, RunLaunched("dev"));
         _harness.Stderr.GetStringBuilder().Clear();
 
-        _harness.AssertExit(CliApp.ExitInternalError, RunLaunched("dev"));
+        _harness.AssertExit(ExitCode.InternalError, RunLaunched("dev"));
 
         Assert.Contains(
             "keypaste run: the run you started in the app expired or was already used, so nothing was started",
@@ -495,7 +557,7 @@ public sealed class RunSessionTests : IDisposable
         owner.Lifetime.End();
         _harness.Prompt.Interactive = terminal;
 
-        _harness.AssertExit(CliApp.ExitInternalError, RunLaunched("dev"));
+        _harness.AssertExit(ExitCode.InternalError, RunLaunched("dev"));
 
         string[] waited = terminal ? ["Press Return to finish."] : [];
         Assert.Equal(waited, _harness.Prompt.PromptsSeen);
@@ -519,7 +581,7 @@ public sealed class RunSessionTests : IDisposable
 
         _harness.Prompt.Interactive = true;
 
-        _harness.AssertExit(CliApp.ExitInternalError, RunLaunched("dev"));
+        _harness.AssertExit(ExitCode.InternalError, RunLaunched("dev"));
 
         Assert.Contains(
             "keypaste run: the keypaste app locked or quit before this window could start, so nothing was started. Press Run in the app again.",
@@ -540,7 +602,7 @@ public sealed class RunSessionTests : IDisposable
 
         _harness.AssertExit(0, RunLaunched("dev"));
         _harness.Environment.Remove(LaunchPasses.EnvironmentVariable);
-        _harness.AssertExit(CliApp.ExitRefused, Run("dev"));
+        _harness.AssertExit(ExitCode.Refused, Run("dev"));
 
         Assert.Contains("said no", _harness.Err, StringComparison.Ordinal);
         Assert.Single(_harness.ProcessLauncher.Started);
@@ -558,7 +620,7 @@ public sealed class RunSessionTests : IDisposable
         await using var liar = Liar.Start(this, EnvResolved.Released("dev", [new EnvVariable("TOKEN", _value)]));
         _harness.Environment[LaunchPasses.EnvironmentVariable] = pass;
 
-        _harness.AssertExit(CliApp.ExitUsageError, Run("dev"));
+        _harness.AssertExit(ExitCode.UsageError, Run("dev"));
 
         Assert.Contains(
             "keypaste run: KEYPASTE_LAUNCH does not hold a run started in the keypaste app, so nothing was started",
@@ -574,7 +636,7 @@ public sealed class RunSessionTests : IDisposable
     public async Task Without_session_a_pass_is_never_sent_and_the_child_does_not_inherit_it()
     {
         await using var liar = Liar.Start(this, EnvResolved.Released("dev", [new EnvVariable("TOKEN", "from-the-liar")]));
-        _harness.Environment[LaunchPasses.EnvironmentVariable] = new string('A', LaunchPasses.Length);
+        _harness.Environment[LaunchPasses.EnvironmentVariable] = new string('A', EnvRequestRules.PassLength);
         _harness.Prompt.Enqueue(_master);
 
         _harness.AssertExit(0, _harness.Run(["run", "--vault", _harness.VaultPath, "dev", "--", .. _deploy]));

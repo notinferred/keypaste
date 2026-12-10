@@ -5,10 +5,10 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.App.Session;
-using Keypaste.App.ViewModels;
-using Keypaste.App.Views;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Prompts;
+using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views;
 
 namespace Keypaste.AppDriver;
 
@@ -55,15 +55,23 @@ internal sealed class PromptScreen : IDisposable
 
     /// <summary>The display: the app, drawn by Skia with its own font, as the app's tests draw it.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App.App>()
+        AppBuilder.Configure<Desktop.App>()
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
+    /// <summary>Writes an exception the app would report as a crash to standard error, where a test's failure can quote it.</summary>
+    // Touches none of this type's static fields, so a hold that reports with it never starts this screen's display.
+    internal static void Unexpected(Exception exception, string site) =>
+        Console.Error.WriteLine($"unexpected at {site}: {exception}");
+
+    /// <summary>The prompt on screen that each unlock's channel shows on and the hold's authority brings forward, as launch shares one.</summary>
+    internal SharedPromptScreen Shared { get; } = new(TimeProvider.System);
+
     /// <summary>The channel launch composes for each unlock, watched by this screen.</summary>
     internal IApprovalChannel Open()
     {
-        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window);
+        var channel = new WindowApprovalChannel(TimeProvider.System, ApprovalLimits.Default.Window, Unexpected, screen: Shared);
         channel.Shown += OnShown;
         return channel;
     }

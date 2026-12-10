@@ -1,5 +1,3 @@
-using Keypaste.Core.Approval;
-
 namespace Keypaste.Core;
 
 /// <summary>What exporting a profile as a reference file did.</summary>
@@ -112,7 +110,7 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
             return null;
         }
 
-        var entries = string.Join(", ", repeated.Select(source => ApprovalPrompt.Shown(source.Entry)));
+        var entries = string.Join(", ", repeated.Select(source => EntryName.Shown(source.Entry)));
         return $"{EntryNameSanitizer.Sanitize(repeated.Key).Text} is on more than one item ({entries})";
     }
 

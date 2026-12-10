@@ -1,0 +1,303 @@
+using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
+
+namespace Keypaste.Desktop.ViewModels;
+
+/// <summary>
+/// One field somebody enters a secret into, and the buffer behind it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Each form a secret is typed into holds one of these, and they differ only in which form owns
+/// them. A hand-rolled buffer per form would be one more chance to forget a clearing path, which is
+/// the failure that matters here, so the rules live once and each form holds an instance.
+/// </para>
+/// <para>
+/// <b>The value leaves through <see cref="Compose"/>, which is a method on purpose.</b>
+/// <c>SecretHygieneTests</c> reflects over every property of every view model and reads what it
+/// finds; a property returning the characters would hand them to that sweep, and one returning a
+/// <see cref="ReadOnlySpan{T}"/> would throw from it and take the sweep down with it. A method is
+/// invisible to both, and the only callers are the three <c>ConfirmAdd</c>/<c>SaveEdit</c> paths
+/// that write to the vault, and New item reading a connection string once as it is pasted.
+/// </para>
+/// <para>
+/// <b>It deliberately does not override <c>ToString</c>.</b> It is about to be the value of a
+/// styled property on <see cref="Controls.MaskedInput"/>, and the automation sweep in
+/// <c>MaskedInputAutomationTests</c> stringifies every registered styled property it finds.
+/// </para>
+/// <para>
+/// <b>Every mutator returns silently after disposal</b>, as <c>UnlockViewModel</c>'s do: a
+/// keystroke can be in flight in the visual tree when the shell disposes its content on lock, and
+/// <see cref="SecretBuffer"/> would throw from the key handler. The honest limit on all of this is
+/// <see cref="SecretBuffer"/>'s own: a pasted or typed value existed as an immutable string on the
+/// way in and cannot be wiped (THREATS.md T-18).
+/// </para>
+/// </remarks>
+internal sealed partial class SecretField(ClipboardCountdown clipboard) : ObservableObject, ISecretSink, IDisposable
+{
+    private readonly SecretBuffer _buffer = new();
+
+    private bool _disposed;
+
+    /// <summary>How many characters have been entered, which is all a screen may know.</summary>
+    internal int MaskedLength => _disposed ? 0 : _buffer.Length;
+
+    /// <summary>Whether anything has been entered.</summary>
+    internal bool HasValue => MaskedLength > 0;
+
+    /// <summary>Whether the backing array is all zeroes. A test seam, as on <see cref="SecretBuffer"/>.</summary>
+    internal bool IsZeroed => _buffer.IsZeroed;
+
+    /// <summary>
+    /// What to tell the person about the last paste, or empty when there is nothing to say.
+    /// </summary>
+    /// <remarks>
+    /// A refused paste has to say so while the form is still open. The alternative — accepting it
+    /// and quietly dropping whatever could not be typed — stores a secret that differs from the one
+    /// on the clipboard, and nothing on screen would ever show the difference.
+    /// </remarks>
+    [ObservableProperty]
+    internal partial string Note { get; private set; } = string.Empty;
+
+    /// <summary>Whether the value was generated, so the next key typed or pasted replaces it whole rather than adding to it.</summary>
+    [ObservableProperty]
+    internal partial bool IsGenerated { get; private set; }
+
+    /// <summary>A key typed or pasted replaced a generated value.</summary>
+    internal event EventHandler? GeneratedValueReplaced;
+
+    /// <summary>A paste added what was on the clipboard, which a field that reads its value, such as a connection string, reads then.</summary>
+    internal event EventHandler? Pasted;
+
+    /// <summary>Fills the field with a value drawn from <paramref name="recipe"/>, straight into its buffer.</summary>
+    internal void Generate(SecretRecipe recipe)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        PasswordGenerator.Append(recipe, _buffer);
+        Note = string.Empty;
+        IsGenerated = true;
+        Changed();
+    }
+
+    /// <summary>Takes <paramref name="source"/>'s value, character by character, as a generated one that is moved to the form that keeps it.</summary>
+    internal void TakeFrom(SecretField source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (_disposed || source._disposed || ReferenceEquals(source, this))
+        {
+            return;
+        }
+
+        _buffer.Clear();
+
+        foreach (var character in source._buffer.Value)
+        {
+            _buffer.Append(character);
+        }
+
+        Note = string.Empty;
+        IsGenerated = source.IsGenerated;
+        Changed();
+    }
+
+    /// <summary>Takes a value the generator history kept, as a generated one, so the next key typed replaces it whole.</summary>
+    internal void TakeGenerated(SecretBuffer value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        _buffer.Append(value.Value);
+        Note = string.Empty;
+        IsGenerated = true;
+        Changed();
+    }
+
+    /// <summary>Keeps the value in the vault's generator history, straight from the buffer.</summary>
+    /// <returns>The kept value's id.</returns>
+    internal string KeepGenerated(Vault vault, string? itemUuid, string? field = null)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        return vault.KeepGenerated(_buffer, itemUuid, field);
+    }
+
+    /// <summary>KeePass's estimate of the value's bits, or null when it is empty.</summary>
+    internal uint? EstimateBits() => _disposed ? null : PasswordStrength.EstimateBits(_buffer.Value);
+
+    /// <inheritdoc/>
+    public void Type(char value)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ReplaceGenerated();
+        _buffer.Append(value);
+        Changed();
+    }
+
+    /// <inheritdoc/>
+    public void Backspace()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (!ReplaceGenerated())
+        {
+            _buffer.Backspace();
+        }
+
+        Changed();
+    }
+
+    /// <inheritdoc/>
+    public IRevealSource? RevealEntered() => new SecretFieldReveal(this);
+
+    /// <inheritdoc/>
+    public void Clear()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        Note = string.Empty;
+        IsGenerated = false;
+        Changed();
+    }
+
+    /// <summary>Empties a generated value the generator's choices no longer make, keeping it generated so those choices stay shown and fill it again.</summary>
+    internal void Withdraw()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        Note = string.Empty;
+        IsGenerated = true;
+        Changed();
+    }
+
+    /// <inheritdoc/>
+    public async Task Paste()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ReplaceGenerated();
+        var outcome = await clipboard.TryPasteIntoAsync(_buffer).ConfigureAwait(true);
+
+        if (_disposed)
+        {
+            // The vault locked while the windowing system was answering. Whatever landed in the
+            // buffer has already been zeroed by Dispose; saying anything about it now would put a
+            // message on a screen that no longer exists.
+            return;
+        }
+
+        Note = NoteFor(outcome);
+        Changed();
+
+        if (outcome == PasteOutcome.Pasted)
+        {
+            Pasted?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Replaces the value with part of another secret the person entered, such as a pasted connection string's password.</summary>
+    internal void Replace(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        ReplaceGenerated();
+        _buffer.Clear();
+
+        foreach (var character in value)
+        {
+            _buffer.Append(character);
+        }
+
+        Note = string.Empty;
+        Changed();
+    }
+
+    /// <summary>What to tell the person about a paste, or empty when it added what was on the clipboard.</summary>
+    /// <remarks>Shared with the master-password fields, which paste through their own forms.</remarks>
+    internal static string NoteFor(PasteOutcome outcome) => outcome switch
+    {
+        PasteOutcome.Pasted => string.Empty,
+        PasteOutcome.Empty => "There was nothing to paste.",
+        PasteOutcome.Refused =>
+            "That could not be pasted: it contains something no keyboard can type. Nothing was added. Type it instead.",
+        _ => "The clipboard could not be read. Copy it again, then paste.",
+    };
+
+    /// <summary>The entered characters, as the one string the vault write needs.</summary>
+    /// <remarks>
+    /// The string is unavoidable — <see cref="VaultEntry.Password"/> is one — and this is the only
+    /// place it is made. <see cref="SecretBuffer"/>'s remarks state what that costs.
+    /// </remarks>
+    internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Dispose();
+        _disposed = true;
+        Note = string.Empty;
+
+        OnPropertyChanged(nameof(MaskedLength));
+        OnPropertyChanged(nameof(HasValue));
+        OnPropertyChanged(nameof(Note));
+    }
+
+    // A generated value is replaced whole by what the person enters, never added to.
+    private bool ReplaceGenerated()
+    {
+        if (!IsGenerated)
+        {
+            return false;
+        }
+
+        _buffer.Clear();
+        IsGenerated = false;
+        GeneratedValueReplaced?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private void Changed()
+    {
+        OnPropertyChanged(nameof(MaskedLength));
+        OnPropertyChanged(nameof(HasValue));
+    }
+}

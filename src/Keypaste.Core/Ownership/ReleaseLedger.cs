@@ -1,7 +1,7 @@
 namespace Keypaste.Core.Ownership;
 
 /// <summary>One release an owner committed: which entry, to whom, how and when. Never a value.</summary>
-/// <param name="Entry">The entry, as <see cref="Approval.ApprovalPrompt.Shown"/> writes it.</param>
+/// <param name="Entry">The entry, as <see cref="EntryName.Shown"/> writes it.</param>
 /// <param name="Client">Who received it, as a screen names them.</param>
 /// <param name="How">How it left: an audit method's word, or <c>run</c>, <c>run --session</c> or <c>token</c>.</param>
 /// <param name="At">When it was committed.</param>

@@ -1,5 +1,5 @@
 using Keypaste.Core.Audit;
-using Keypaste.Core.Sharing;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Tests;
 
@@ -50,8 +50,9 @@ internal sealed class ShareFixture : IDisposable
 
     internal Vault Open() => ClaimedVault.Open(VaultPath, Master);
 
+    /// <summary>The service, whose exchanges' timeout runs on <see cref="Clock"/>, so a slow machine never turns a test's answer into a timeout.</summary>
     internal ShareService Service(Uri? endpoint = null) =>
-        new(new ShareClient(Server, endpoint ?? ShareEndpoint.Default), Clock, Home, OpenAudit);
+        new(new ShareClient(Server, endpoint ?? ShareEndpoint.Default) { Clock = Clock }, Clock, Home, OpenAudit);
 
     internal static ShareRequest Request(EntryName? entry = null, string field = "password", int views = 1, string? passphrase = null, string? to = null)
     {

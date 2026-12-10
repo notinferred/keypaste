@@ -98,7 +98,7 @@ selftest() {
   if ( fetch "$url" "$pin" "$work/changed" ) 2>/dev/null; then die "selftest: a changed byte was accepted"; fi
   [ ! -e "$work/changed" ] && [ ! -e "$work/changed.partial" ] || die "selftest: a refused download was left on disk"
 
-  if ( fetch "$url" "${pin^^}" "$work/malformed" ) 2>/dev/null; then die "selftest: a malformed pin was accepted"; fi
+  if ( fetch "$url" "$(printf '%s' "$pin" | tr '[:lower:]' '[:upper:]')" "$work/malformed" ) 2>/dev/null; then die "selftest: a malformed pin was accepted"; fi
 
   # A destination whose path holds backslashes, which is every Windows destination. Reading the
   # digest from the named file made coreutils escape it, and the pinned bytes were refused.

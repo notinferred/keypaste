@@ -252,6 +252,7 @@ public static class VaultCreation
 #pragma warning disable CA2000
             var vault = Vault.CreateWith(claim, path, password, policy, keyfilePath, hardwareKey);
 #pragma warning restore CA2000
+            Projects.ProjectUpkeep.Attach(vault);
 
             try
             {

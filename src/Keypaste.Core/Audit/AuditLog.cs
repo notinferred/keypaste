@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
-using Keypaste.Core.Internal;
 using Polly;
 
 namespace Keypaste.Core.Audit;

@@ -22,7 +22,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue(_master, _next, _next);
         var exit = harness.Run("access", "--password", "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(
             [CliHarness.MasterPasswordPrompt, "New master password: ", "Confirm master password: "],
             harness.Prompt.PromptsSeen);
@@ -39,7 +39,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue(_master);
         var exit = harness.Run("access", "--new-keyfile", keyfile, "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal([CliHarness.MasterPasswordPrompt], harness.Prompt.PromptsSeen);
         AssertOpens(harness.VaultPath, _master, keyfile);
     }
@@ -52,13 +52,13 @@ public sealed class AccessCommandTests
         var next = Keyfile(harness, "next.key", seed: 2);
 
         harness.Prompt.Enqueue(_master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("access", "--new-keyfile", current, "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("access", "--new-keyfile", current, "--vault", harness.VaultPath));
 
         harness.Environment[VaultLocation.KeyfileEnvironmentVariable] = current;
         harness.Prompt.Enqueue(_master);
         var exit = harness.Run("access", "--new-keyfile", next, "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         AssertOpens(harness.VaultPath, _master, next);
         Assert.Throws<InvalidMasterPasswordException>(() => ClaimedVault.Open(harness.VaultPath, _master, current));
     }
@@ -73,7 +73,7 @@ public sealed class AccessCommandTests
         var exit = harness.Run("access", "--password", "--vault", harness.VaultPath);
 
         // The variable names the keyfile that opens the vault now, which this vault does not have.
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         AssertOpens(harness.VaultPath, _master, null);
     }
 
@@ -85,7 +85,7 @@ public sealed class AccessCommandTests
 
         var exit = harness.Run("access", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Equal(bytes, File.ReadAllBytes(harness.VaultPath));
     }
@@ -98,7 +98,7 @@ public sealed class AccessCommandTests
         var exit = harness.Run(
             "access", "--new-keyfile", Keyfile(harness, "k.key"), "--remove-keyfile", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
 
@@ -110,7 +110,7 @@ public sealed class AccessCommandTests
 
         var exit = harness.Run("access", "--new-keyfile", harness.VaultPath, "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("this vault or one of its backups", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);
         Assert.Equal(bytes, File.ReadAllBytes(harness.VaultPath));
@@ -125,7 +125,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue("not it", _next, _next);
         var exit = harness.Run("access", "--password", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitAuthFailed, exit);
+        Assert.Equal(ExitCode.AuthFailed, exit);
         Assert.Contains("hardware key", harness.Err, StringComparison.Ordinal);
         Assert.Equal([CliHarness.MasterPasswordPrompt], harness.Prompt.PromptsSeen);
         Assert.Equal(bytes, File.ReadAllBytes(harness.VaultPath));
@@ -140,7 +140,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue(_master, _next, _next + "!");
         var exit = harness.Run("access", "--password", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitUsageError, exit);
+        Assert.Equal(ExitCode.UsageError, exit);
         Assert.Contains("do not match", harness.Err, StringComparison.Ordinal);
         Assert.Equal(bytes, File.ReadAllBytes(harness.VaultPath));
     }
@@ -162,7 +162,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue(_master, _next, _next);
         var exit = harness.Run("access", "--password", "--vault", harness.VaultPath);
 
-        Assert.Equal(CliApp.ExitInternalError, exit);
+        Assert.Equal(ExitCode.InternalError, exit);
         Assert.Contains("Nothing was saved", harness.Err, StringComparison.Ordinal);
         AssertOpens(harness.VaultPath, _master, null);
     }
@@ -176,7 +176,7 @@ public sealed class AccessCommandTests
         harness.Prompt.Enqueue(_master, _next, _next);
         var exit = harness.Run("access", "--password", "--new-keyfile", keyfile, "--vault", harness.VaultPath);
 
-        harness.AssertExit(CliApp.ExitSuccess, exit);
+        harness.AssertExit(ExitCode.Success, exit);
         Assert.Empty(harness.Out);
 
         var kept = VaultBackups.List(harness.VaultPath)[0];
@@ -208,7 +208,7 @@ public sealed class AccessCommandTests
         File.Copy(harness.VaultPath, Path.Combine(beside, "linked.20200101T000000Z.kdbx"));
 
         harness.Prompt.Enqueue(_master, _next, _next);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("access", "--password", "--vault", link));
+        harness.AssertExit(ExitCode.Success, harness.Run("access", "--password", "--vault", link));
 
         Assert.Contains(
             $"({VaultBackups.List(link).Count} in '{VaultBackups.DirectoryFor(link)}' and '{beside}')", harness.Err, StringComparison.Ordinal);
@@ -220,7 +220,7 @@ public sealed class AccessCommandTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(_master, _next, _next);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("access", "--password", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("access", "--password", "--vault", harness.VaultPath));
 
         Assert.DoesNotContain("Losing that file", harness.Err, StringComparison.Ordinal);
     }
@@ -231,7 +231,7 @@ public sealed class AccessCommandTests
         using var harness = Seeded();
 
         harness.Prompt.Enqueue(_master, _next, _next);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("access", "--password", "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("access", "--password", "--vault", harness.VaultPath));
 
         Assert.Equal(3, harness.Prompt.IssuedSecrets.Count);
         Assert.All(harness.Prompt.IssuedSecrets, buffer => Assert.True(buffer.IsZeroed));
@@ -243,14 +243,14 @@ public sealed class AccessCommandTests
         using var harness = Seeded();
         var keyfile = XmlKeyfile(harness);
         harness.Prompt.Enqueue(_master);
-        harness.AssertExit(CliApp.ExitSuccess, harness.Run("access", "--new-keyfile", keyfile, "--vault", harness.VaultPath));
+        harness.AssertExit(ExitCode.Success, harness.Run("access", "--new-keyfile", keyfile, "--vault", harness.VaultPath));
         harness.Prompt.PromptsSeen.Clear();
         harness.Stderr.GetStringBuilder().Clear();
 
         using var fallback = VaultKeyfile.SimulateXmlFallback();
         var exit = harness.Run("ls", "--vault", harness.VaultPath, "--keyfile", keyfile);
 
-        Assert.Equal(CliApp.ExitNotFound, exit);
+        Assert.Equal(ExitCode.NotFound, exit);
         Assert.Contains("The password is not the problem", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("wrong master password", harness.Err, StringComparison.Ordinal);
         Assert.Empty(harness.Prompt.PromptsSeen);

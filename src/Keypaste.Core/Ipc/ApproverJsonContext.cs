@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Editing;
+using Keypaste.Core.Online;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ipc;
 
@@ -69,8 +70,8 @@ internal sealed partial class ApproverJsonContext : JsonSerializerContext
 
 internal sealed class NamesRequestFrame(NamesRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.NamesKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.NamesKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public IReadOnlyList<string> Exposure => request.Exposure;
@@ -79,8 +80,8 @@ internal sealed class NamesRequestFrame(NamesRequest request)
 
 internal sealed class NamesReplyFrame(NamesReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.NamesKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.NamesKind;
     public bool Unlocked => reply.VaultUnlocked;
     public string Reason => reply.Reason;
     public bool Complete => reply.Complete;
@@ -102,8 +103,8 @@ internal sealed class NameRow(ListedEntry entry)
 
 internal sealed class FindRequestFrame(FindRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.FindKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.FindKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public IReadOnlyList<string> Exposure => request.Exposure;
@@ -117,8 +118,8 @@ internal sealed class FindRequestFrame(FindRequest request)
 
 internal sealed class FindReplyFrame(FindReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.FindKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.FindKind;
     public bool Unlocked => reply.VaultUnlocked;
     public string Reason => reply.Reason;
     public bool Complete => reply.Complete;
@@ -163,8 +164,8 @@ internal sealed class LinkRow(AccessLink link)
 
 internal sealed class AttachRequestFrame(AttachRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.AttachKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.AttachKind;
     public string Vault => request.Vault;
     public string? ClientName => request.Client?.Name;
     public string? ClientVersion => request.Client?.Version;
@@ -176,8 +177,8 @@ internal sealed class AttachRequestFrame(AttachRequest request)
 
 internal sealed class AttachReplyFrame(AttachReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.AttachKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.AttachKind;
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
     public string Reason => reply.Reason;
@@ -189,8 +190,8 @@ internal sealed class AttachReplyFrame(AttachReply reply)
 
 internal sealed class CredentialRequestFrame(CredentialRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.CredentialKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.CredentialKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Entry => request.Entry;
@@ -205,8 +206,8 @@ internal sealed class CredentialRequestFrame(CredentialRequest request)
 
 internal sealed class CredentialReplyFrame(CredentialReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.CredentialKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.CredentialKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
@@ -219,8 +220,8 @@ internal sealed class CredentialReplyFrame(CredentialReply reply)
 
 internal sealed class SetRequestFrame(SetRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.SetKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.SetKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public IEnumerable<SetItemRow> Items => request.Items.Select(item => new SetItemRow(item));
@@ -239,8 +240,8 @@ internal sealed class SetItemRow(SetItem item)
 
 internal sealed class SetReplyFrame(SetReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.SetKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.SetKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
@@ -259,8 +260,8 @@ internal sealed class SetFieldRow(SetField released)
 
 internal sealed class EnvRequestFrame(EnvRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.EnvProfileKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.EnvProfileKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Project => request.Project;
@@ -279,8 +280,8 @@ internal sealed class EnvRequestFrame(EnvRequest request)
 
 internal sealed class EnvReplyFrame(EnvReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.EnvKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.EnvKind;
     public string Project => reply.Set.Project;
     public string Profile => reply.Set.Profile;
     public int Outcome => (int)reply.Set.Outcome;
@@ -323,7 +324,7 @@ internal sealed class VariableRow(EnvVariable variable)
 
 internal sealed class AttachedFrame(string kind, string vault, string session)
 {
-    public int V { get; } = ApproverProtocol.Version;
+    public int V { get; } = ApproverWire.Version;
     public string Kind => kind;
     public string Vault => vault;
     public string Session => session;
@@ -331,7 +332,7 @@ internal sealed class AttachedFrame(string kind, string vault, string session)
 
 internal sealed class ShellRequestFrame(string kind, ShellLoadRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
+    public int V { get; } = ApproverWire.Version;
     public string Kind => kind;
     public string Vault => request.Vault;
     public string Session => request.Session;
@@ -348,33 +349,33 @@ internal sealed class ShellRequestFrame(string kind, ShellLoadRequest request)
 
 internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ShellAliveKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ShellAliveKind;
     public bool Alive => reply.Alive;
     public string Reason => reply.Reason;
 }
 
 internal sealed class WithdrawFrame
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.WithdrawKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.WithdrawKind;
 }
 
 internal sealed class RulesChangeRequestFrame(RulesChangeRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.RulesKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.RulesKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Agent => request.Agent;
-    public string Change => ApproverProtocol.ChangeWord(request.Change);
+    public string Change => ApproverWire.ChangeWord(request.Change);
     public string Target => request.Target;
 }
 
 internal sealed class RulesChangeReplyFrame(RulesChangeReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.RulesKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.RulesKind;
     public bool Changed => reply.Changed;
     public string Reason => reply.Reason;
     public bool Recorded => reply.Recorded;
@@ -383,16 +384,16 @@ internal sealed class RulesChangeReplyFrame(RulesChangeReply reply)
 
 internal sealed class LockReplyFrame(LockReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.LockKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.LockKind;
     public bool Locked => reply.Locked;
     public string Reason => reply.Reason;
 }
 
 internal sealed class RunRequestFrame(RunRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.RunKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.RunKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Program => request.Program;
@@ -417,8 +418,8 @@ internal sealed class ReferenceRow(RunReference reference)
 
 internal sealed class RunReplyFrame(RunReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.RunKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.RunKind;
     public string Project => reply.Set.Project;
     public string Profile => reply.Set.Profile;
     public int Outcome => (int)reply.Set.Outcome;
@@ -436,13 +437,13 @@ internal sealed class EditRequestFrame(EditRequest request)
 {
     private readonly TerminalEdit _edit = request.Edit;
 
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.EditKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.EditKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string? Folder => request.Folder;
     public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
-    public string Action => ApproverProtocol.ActionWord(_edit.Action);
+    public string Action => ApproverWire.ActionWord(_edit.Action);
     public string? Group => NameOf(_edit)?.GroupPath;
     public string? Title => NameOf(_edit)?.Title;
 
@@ -582,20 +583,20 @@ internal sealed class FieldFrame(string name, string value)
 
 internal sealed class EditReplyFrame(EditReply reply, bool withKeys)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.EditKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.EditKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
     public bool Recorded => reply.Recorded;
-    public string? Refusal => reply.Refusal is { } kind ? ApproverProtocol.RefusalWord(kind) : null;
+    public string? Refusal => reply.Refusal is { } kind ? ApproverWire.RefusalWord(kind) : null;
     public EditDoneFrame? Done => reply.Done is { } done ? new EditDoneFrame(done, withKeys) : null;
 }
 
 internal sealed class ItemExistsRequestFrame(ItemExistsRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ItemExistsKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ItemExistsKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Group => request.Name.GroupPath;
@@ -604,18 +605,18 @@ internal sealed class ItemExistsRequestFrame(ItemExistsRequest request)
 
 internal sealed class ItemExistsReplyFrame(ItemExistsReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ItemExistsKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ItemExistsKind;
     public bool? Exists => reply.Exists;
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
     public bool Recorded => reply.Recorded;
-    public string? Refusal => reply.Refusal is { } kind ? ApproverProtocol.RefusalWord(kind) : null;
+    public string? Refusal => reply.Refusal is { } kind ? ApproverWire.RefusalWord(kind) : null;
 }
 
 internal sealed class EditDoneFrame(EditDone done, bool withKeys)
 {
-    public string Action => ApproverProtocol.ActionWord(done.Action);
+    public string Action => ApproverWire.ActionWord(done.Action);
     public int Outcome => (int)done.Outcome;
     public string Item => done.Item;
     public IReadOnlyList<string> Names => done.Names;
@@ -656,8 +657,8 @@ internal sealed class KeysFrame(EntryName entry, IReadOnlyList<EnvKeyWrite> keys
 
 internal sealed class BrowserPairRequestFrame(BrowserPairRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserPairKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserPairKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string IdentificationKey => request.IdentificationKey;
@@ -665,18 +666,19 @@ internal sealed class BrowserPairRequestFrame(BrowserPairRequest request)
 
 internal sealed class BrowserCheckRequestFrame(BrowserCheckRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserCheckKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserCheckKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
     public string IdentificationKey => request.IdentificationKey;
+    public string? ExtensionVersion => request.ExtensionVersion;
 }
 
 internal sealed class BrowserListRequestFrame(BrowserListRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserListKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserListKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
@@ -691,8 +693,8 @@ internal sealed class BrowserListRequestFrame(BrowserListRequest request)
 
 internal sealed class BrowserReleaseRequestFrame(BrowserReleaseRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserReleaseKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserReleaseKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
@@ -707,8 +709,8 @@ internal sealed class BrowserReleaseRequestFrame(BrowserReleaseRequest request)
 
 internal sealed class BrowserShowRequestFrame(BrowserShowRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserShowKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserShowKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public int What => (int)request.What;
@@ -718,17 +720,20 @@ internal sealed class BrowserShowRequestFrame(BrowserShowRequest request)
 
 internal sealed class BrowserReplyFrame(BrowserReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserReplyKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserReplyKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public string? Pairing => reply.Pairing;
+
+    // Written only when true, so every other answer is the frame it always was.
+    public bool? CheckForUpdate => reply.CheckForUpdate ? true : null;
 }
 
 internal sealed class BrowserListReplyFrame(BrowserListReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserListKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserListKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public string Site => reply.Site;
@@ -747,8 +752,8 @@ internal sealed class BrowserLoginNameRow(BrowserLoginName name)
 
 internal sealed class BrowserFillReplyFrame(BrowserFillReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserReleaseKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserReleaseKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public IEnumerable<BrowserLoginRow> Logins => reply.Logins.Select(login => new BrowserLoginRow(login));
@@ -766,8 +771,8 @@ internal sealed class BrowserLoginRow(BrowserLogin login)
 
 internal sealed class BrowserGenerateRequestFrame(BrowserGenerateRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserGenerateKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserGenerateKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
@@ -781,8 +786,8 @@ internal sealed class BrowserGenerateRequestFrame(BrowserGenerateRequest request
 
 internal sealed class BrowserGenerateReplyFrame(BrowserGenerateReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserGenerateKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserGenerateKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public string Password => reply.Password;
@@ -791,8 +796,8 @@ internal sealed class BrowserGenerateReplyFrame(BrowserGenerateReply reply)
 
 internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserSaveKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserSaveKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
@@ -809,8 +814,8 @@ internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)
 
 internal sealed class BrowserSaveReplyFrame(BrowserSaveReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserSaveKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserSaveKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public int Written => (int)reply.Written;
@@ -819,8 +824,8 @@ internal sealed class BrowserSaveReplyFrame(BrowserSaveReply reply)
 
 internal sealed class BrowserCodeRequestFrame(BrowserCodeRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserCodeKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserCodeKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Pairing => request.Pairing;
@@ -834,8 +839,8 @@ internal sealed class BrowserCodeRequestFrame(BrowserCodeRequest request)
 
 internal sealed class BrowserCodeReplyFrame(BrowserCodeReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.BrowserCodeKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserCodeKind;
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public string Code => reply.Code;
@@ -845,8 +850,8 @@ internal sealed class BrowserCodeReplyFrame(BrowserCodeReply reply)
 
 internal sealed class SaveRequestFrame(SaveRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.SaveKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.SaveKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Item => request.Item;
@@ -864,8 +869,8 @@ internal sealed class SaveRequestFrame(SaveRequest request)
 
 internal sealed class SaveReplyFrame(SaveReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.SaveKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.SaveKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
@@ -877,8 +882,8 @@ internal sealed class SaveReplyFrame(SaveReply reply)
 
 internal sealed class ValueRequestFrame(ValueRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ValueKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ValueKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Project => request.Project;
@@ -897,8 +902,8 @@ internal sealed class ValueRequestFrame(ValueRequest request)
 
 internal sealed class ValueReplyFrame(ValueReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ValueKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ValueKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public int Outcome => (int)reply.Outcome;
@@ -912,8 +917,8 @@ internal sealed class ValueReplyFrame(ValueReply reply)
 
 internal sealed class ItemChangeRequestFrame(ItemChangeRequest request)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ItemChangeKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ItemChangeKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
     public string Entry => request.Entry;
@@ -928,8 +933,8 @@ internal sealed class ItemChangeRequestFrame(ItemChangeRequest request)
 
 internal sealed class ItemChangeReplyFrame(ItemChangeReply reply)
 {
-    public int V { get; } = ApproverProtocol.Version;
-    public string Kind { get; } = ApproverProtocol.ItemChangeKind;
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.ItemChangeKind;
     public string Decision => reply.Decision == AuditDecision.Granted ? "granted" : "denied";
     public int Method => (int)reply.Method;
     public string Reason => reply.Reason;
@@ -947,7 +952,7 @@ internal sealed class SharedFrame(AddSharedItem add)
     public IEnumerable<SharedFieldFrame> Fields => add.Payload.Fields.Select(each => new SharedFieldFrame(each));
 }
 
-internal sealed class SharedFieldFrame(Sharing.ShareField shared)
+internal sealed class SharedFieldFrame(ShareField shared)
 {
     public string Name => shared.Name;
     public string Value => shared.Value;

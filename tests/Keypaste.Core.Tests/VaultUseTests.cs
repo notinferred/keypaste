@@ -17,8 +17,11 @@ public sealed class VaultUseTests : IDisposable
 
     private static readonly EntryName _stripe = new("work", "stripe");
 
+    // What the vault stamps from; it never moves, so each edit takes the second after the version it keeps.
+    private readonly ManualClock _clock = new();
+
     // After the seeded item's creation, as a copy is.
-    private readonly DateTimeOffset _copiedAt = new DateTimeOffset(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero).AddHours(1);
+    private DateTimeOffset CopiedAt => _clock.GetUtcNow().AddHours(1);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-use-").FullName;
 
@@ -36,10 +39,10 @@ public sealed class VaultUseTests : IDisposable
         var edits = 0;
         vault.Edited += (_, _) => edits++;
 
-        Assert.True(vault.CountUse(_stripe, _copiedAt));
-        Assert.True(vault.CountUse(_stripe, _copiedAt.AddMinutes(1)));
+        Assert.True(vault.CountUse(_stripe, CopiedAt));
+        Assert.True(vault.CountUse(_stripe, CopiedAt.AddMinutes(1)));
 
-        Assert.Equal(new PersonUse(_copiedAt.AddMinutes(1), 2), vault.ReadUses()[vault.EntryUuid(_stripe)!]);
+        Assert.Equal(new PersonUse(CopiedAt.AddMinutes(1), 2), vault.ReadUses()[vault.EntryUuid(_stripe)!]);
         Assert.Equal(modified, vault.ReadModifiedTimes()[vault.EntryUuid(_stripe)!]);
         Assert.Equal(versions, vault.ReadHistory(_stripe)!.Count);
         Assert.Equal(0, edits);
@@ -51,7 +54,7 @@ public sealed class VaultUseTests : IDisposable
 
         Assert.True(vault.SaveUses(TestContext.Current.CancellationToken));
         Assert.False(vault.UsesPending);
-        Read(entry => Assert.Equal((_copiedAt.AddMinutes(1).UtcDateTime, 2UL, 0u), (entry.LastAccessTime, entry.UsageCount, entry.History.UCount)));
+        Read(entry => Assert.Equal((CopiedAt.AddMinutes(1).UtcDateTime, 2UL, 0u), (entry.LastAccessTime, entry.UsageCount, entry.History.UCount)));
     }
 
     [Fact]
@@ -65,7 +68,7 @@ public sealed class VaultUseTests : IDisposable
         Assert.Equal(bytes, File.ReadAllBytes(VaultPath));
 
         Assert.True(vault.UpdateEntry(new VaultEntry { Title = "stripe", GroupPath = "work", Password = "edited" }));
-        Assert.True(vault.CountUse(_stripe, _copiedAt));
+        Assert.True(vault.CountUse(_stripe, CopiedAt));
         Assert.False(vault.SaveUses(TestContext.Current.CancellationToken));
         Assert.Equal(bytes, File.ReadAllBytes(VaultPath));
     }
@@ -79,15 +82,15 @@ public sealed class VaultUseTests : IDisposable
         Assert.Empty(vault.ReadUses());
 
         // A clock behind the last change still stamps the copy after it, and the next edit, after that copy, ends the use.
-        Assert.True(vault.CountUse(_stripe, _copiedAt.AddYears(-1)));
+        Assert.True(vault.CountUse(_stripe, CopiedAt.AddYears(-1)));
         Assert.Single(vault.ReadUses());
         Assert.True(vault.UpdateEntry(new VaultEntry { Title = "stripe", GroupPath = "work", Password = "edited again" }));
         Assert.Empty(vault.ReadUses());
 
-        Assert.True(vault.CountUse(_stripe, _copiedAt.AddYears(-1)));
+        Assert.True(vault.CountUse(_stripe, CopiedAt.AddYears(-1)));
         var use = vault.ReadUses()[vault.EntryUuid(_stripe)!];
-        Assert.Equal(2UL, use.Count);
-        Assert.True(use.LastUsed > vault.ReadModifiedTimes()[vault.EntryUuid(_stripe)!]);
+        Assert.Equal(new PersonUse(_clock.GetUtcNow().AddSeconds(3), 2), use);
+        Assert.Equal(_clock.GetUtcNow().AddSeconds(2), vault.ReadModifiedTimes()[vault.EntryUuid(_stripe)!]);
 
         // An edit's save writes the uses with it.
         vault.Save();
@@ -114,7 +117,7 @@ public sealed class VaultUseTests : IDisposable
             entry.UsageCount = count;
         });
 
-        using var vault = ClaimedVault.Open(VaultPath, _password);
+        using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Empty(vault.ReadUses());
     }
 
@@ -129,9 +132,9 @@ public sealed class VaultUseTests : IDisposable
         Kdbx31.SaveAs(VaultPath, _password);
         var old = File.ReadAllBytes(VaultPath);
 
-        using (var vault = ClaimedVault.Open(VaultPath, _password))
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
-            Assert.True(vault.CountUse(_stripe, _copiedAt));
+            Assert.True(vault.CountUse(_stripe, CopiedAt));
             Assert.False(vault.SaveUses(TestContext.Current.CancellationToken));
             Assert.Equal(old, File.ReadAllBytes(VaultPath));
             Assert.Equal(3, KdbxHeader.Read(VaultPath).FormatMajorVersion);
@@ -140,7 +143,7 @@ public sealed class VaultUseTests : IDisposable
         File.Delete(VaultPath);
         using var moved = Seeded();
         File.Move(VaultPath, VaultPath + ".moved");
-        Assert.True(moved.CountUse(_stripe, _copiedAt));
+        Assert.True(moved.CountUse(_stripe, CopiedAt));
 
         Assert.False(moved.SaveUses(TestContext.Current.CancellationToken));
         Assert.False(File.Exists(VaultPath));
@@ -150,7 +153,7 @@ public sealed class VaultUseTests : IDisposable
     public void UsesPendingWhenAnotherProgramSaved_AreNotSavedOverIt()
     {
         using var vault = Seeded();
-        Assert.True(vault.CountUse(_stripe, _copiedAt));
+        Assert.True(vault.CountUse(_stripe, CopiedAt));
         InFile(entry => entry.Strings.Set(PwDefs.NotesField, new KeePassLib.Security.ProtectedString(false, "theirs")));
 
         Assert.Throws<VaultChangedOnDiskException>(() => vault.SaveUses(TestContext.Current.CancellationToken));
@@ -159,7 +162,7 @@ public sealed class VaultUseTests : IDisposable
 
     private Vault Seeded()
     {
-        var vault = ClaimedVault.Create(VaultPath, _password);
+        var vault = ClaimedVault.Create(VaultPath, _password, _clock);
         vault.AddEntry(new VaultEntry { Title = "stripe", GroupPath = "work", Username = "user", Password = "sk-1" });
         vault.Save();
         return vault;
