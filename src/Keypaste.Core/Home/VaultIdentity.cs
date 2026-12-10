@@ -11,6 +11,9 @@ public sealed class VaultIdentity
     /// <summary>The number of hex characters in <see cref="Key"/>.</summary>
     public const int KeyLength = 16;
 
+    /// <summary>What every locked app endpoint's name starts with, which an approver's pipe name may not.</summary>
+    public const string LockedAppPrefix = "keypaste-locked-";
+
     private VaultIdentity(string path, string key)
     {
         Path = path;

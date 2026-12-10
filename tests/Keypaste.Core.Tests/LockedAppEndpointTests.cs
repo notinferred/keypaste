@@ -37,7 +37,7 @@ public sealed class LockedAppEndpointTests : IDisposable
     {
         var other = VaultIdentity.Of(_home, Path.Combine(_home, "other.kdbx"));
 
-        Assert.Equal(LockedAppEndpoint.Prefix + _vault.Key, _name);
+        Assert.Equal(VaultIdentity.LockedAppPrefix + _vault.Key, _name);
         Assert.NotEqual(LockedAppEndpoint.NameFor(other), _name);
         Assert.NotEqual(ApproverEndpoint.Resolve(null, null, _vault), _name);
         Assert.NotEqual(AppClaim.EndpointFor(_home), _name);
