@@ -9,6 +9,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Security
 
 - **Hardware keys:** The desktop app's YubiKey support is built with System.Formats.Cbor 10.0.16, which fixes CVE-2026-128145.
+- **Browser extension:** In the next store version, a click on keypaste's key icon fills the rest of a sign-in without the list only once the icon has been on screen a moment, uncovered; any other click opens the list. Enter in the list picks a login only while nothing of the page covers it.
 
 ### New
 
