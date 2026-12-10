@@ -369,6 +369,17 @@ public sealed class ClosedAppTests : IDisposable
         Assert.False(ClaimLook.Holds(["5: FLOCK  ADVISORY  WRITE 1234 08:03:1234 0 EOF"], 8, 2, 1234));
     }
 
+    [Fact]
+    public void A_lock_list_read_while_another_lock_was_let_go_of_is_read_again_until_two_reads_agree()
+    {
+        const string held = "1: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF\n";
+        var reads = new Queue<string>(["", held, held]);
+        var changes = 0;
+
+        Assert.Equal(held, ClaimLook.SettledLockList(reads.Dequeue));
+        Assert.Null(ClaimLook.SettledLockList(() => $"{changes++}"));
+    }
+
     private ClosedApp Closed(FakeAppStarter app, TimeProvider clock) => new(app, _home, clock);
 
     private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _appClock);
