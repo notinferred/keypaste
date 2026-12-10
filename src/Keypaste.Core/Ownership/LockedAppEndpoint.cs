@@ -124,7 +124,7 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="token">The token it is held under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
-    /// <returns>Its state, or null when no app answered, as when the vault was unlocked and the app stopped listening.</returns>
+    /// <returns>Its state, or null when no app answered, as when the vault was unlocked and the app stopped listening, or the check was cut short.</returns>
     public static async Task<UnlockWaitState?> StateAsync(string name, string token, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(token);
@@ -139,7 +139,8 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <summary>Stops listening.</summary>
     public void Dispose() => _listener.Dispose();
 
-    private static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added)
+    /// <summary>The reply to one requester's line.</summary>
+    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added)
     {
         string? Text(string name) => EndpointLines.Text(line, name);
 

@@ -89,5 +89,6 @@ public sealed class UnlockHoldTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(_wait, Token));
     }
 
-    private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _appClock);
+    // On the real clock, so advancing the waiting list's cannot cut a status check short at the endpoint's line bound.
+    private LockedAppEndpoint Listen() => LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, TimeProvider.System);
 }
