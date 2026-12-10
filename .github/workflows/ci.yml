@@ -800,6 +800,8 @@ jobs:
         include: ${{ fromJSON(needs.targets.outputs.targets) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 13
+    # The release environment admits only v* tags and main, so Azure trusts its one subject instead of one per tag.
+    environment: release
     permissions:
       contents: read
       id-token: write

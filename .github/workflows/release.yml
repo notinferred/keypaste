@@ -188,6 +188,8 @@ jobs:
     # NativeAOT inherits the runner's glibc floor recorded in release-targets.json.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # The release environment admits only v* tags and main, so Azure trusts its one subject instead of one per tag.
+    environment: release
     # id-token is exchanged only by the Azure login, which runs only under an authenticode policy.
     permissions:
       contents: read

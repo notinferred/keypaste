@@ -3,7 +3,7 @@
 # policy says.
 #
 # keypaste's identity signs only in a GitHub Actions run on main or a release tag, since Azure's federated
-# credentials admit keypaste-signing from nowhere else. Under authenticode, a run on any other ref, such as a
+# credential admits keypaste-signing only through the release environment, which admits only those refs. Under authenticode, a run on any other ref, such as a
 # branch or a pull request, leaves the files unsigned and says so, as macOS signs ad hoc without its identity.
 # KEYPASTE_SIGNS=false says the job holds no permission to sign in, so the identity does not sign there on any ref.
 #
