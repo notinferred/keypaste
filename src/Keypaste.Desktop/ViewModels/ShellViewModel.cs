@@ -271,6 +271,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The auto-clearing clipboard, and the toast that counts it down.</summary>
     internal ClipboardCountdown Clipboard { get; }
 
+    /// <summary>Clears what keypaste left on the clipboard and stops counting, as the app quits.</summary>
+    internal Task CloseClipboardAsync() => Clipboard.CloseAsync();
+
     /// <summary>The value of <c>KEYPASTE_HOME</c>, or null.</summary>
     internal string? Home { get; }
 
@@ -1251,7 +1254,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal ILoginItem? LoginItem { get; init; }
 
     /// <summary>The <c>keypaste</c> a terminal runs, which Settings links to this app's own; none where the platform needs no link.</summary>
-    internal ICliLink? CliLink { get; init; }
+    internal ICliLink? CliLink { private get; init; }
+
+    /// <summary>Where the terminal's <c>keypaste</c> stands now, or null where the platform needs no link.</summary>
+    internal CliLinkStatus? CliLinkStatus => CliLink?.Read();
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }

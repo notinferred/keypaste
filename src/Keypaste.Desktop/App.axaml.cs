@@ -1233,7 +1233,7 @@ internal sealed partial class App : Application, IDisposable
 
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await shell.Clipboard.CloseAsync().ConfigureAwait(true);
+            await shell.CloseClipboardAsync().ConfigureAwait(true);
             await QuitAsync().ConfigureAwait(true);
             _desktop?.Shutdown();
         });
@@ -1337,7 +1337,7 @@ internal sealed partial class App : Application, IDisposable
         StopAnswering();
 
         var session = _session;
-        var clipboard = _shell?.Clipboard;
+        var shell = _shell;
         var desktop = _desktop ?? ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
         Dispatcher.UIThread.Post(async () =>
@@ -1349,9 +1349,9 @@ internal sealed partial class App : Application, IDisposable
                     await session.LockAsync(VaultLockReason.Shutdown).ConfigureAwait(true);
                 }
 
-                if (clipboard is not null)
+                if (shell is not null)
                 {
-                    await clipboard.CloseAsync().ConfigureAwait(true);
+                    await shell.CloseClipboardAsync().ConfigureAwait(true);
                 }
 
                 await QuitAsync().ConfigureAwait(true);
@@ -1593,7 +1593,7 @@ internal sealed partial class App : Application, IDisposable
     private void OfferTerminalLink(ShellViewModel shell)
     {
         if (_preferences is not { Current.TerminalLinkAnswered: false } preferences
-            || !OffersTerminalLink(_updates?.Route, shell.CliLink?.Read()))
+            || !OffersTerminalLink(_updates?.Route, shell.CliLinkStatus))
         {
             return;
         }
