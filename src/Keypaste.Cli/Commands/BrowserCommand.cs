@@ -3,9 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;

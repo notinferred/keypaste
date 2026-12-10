@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Totp;
 using Keypaste.Mcp.Tools;
@@ -718,7 +719,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         using var lifetime = new Keypaste.Core.Ownership.SessionLifetime(TestSession.Id);
         await using var owner = ServedOwner.Serve(
             new Keypaste.Core.Ownership.SessionAuthority(
-                Keypaste.Core.Ownership.VaultIdentity.Of(Path.GetDirectoryName(_vault!.Path)!, _vault.Path),
+                VaultIdentity.Of(Path.GetDirectoryName(_vault!.Path)!, _vault.Path),
                 () => lifetime,
                 ServedOwner.VaultHandler(() => _vault, gate, _settings),
                 audit: () => _log!.Log,

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
-using Keypaste.Core.Audit;
 using Keypaste.Core.CrashReports;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;

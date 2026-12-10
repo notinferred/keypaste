@@ -10,8 +10,8 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -1723,7 +1723,7 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     private WaitingList WaitingListFor(OpenVaults vaults)
     {
-        var auditPath = Core.Audit.KeypasteHome.AuditPath(vaults.InView.Session.Home);
+        var auditPath = KeypasteHome.AuditPath(vaults.InView.Session.Home);
         var waiting = new WaitingToUnlock(
             TimeProvider.System,
             () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null);

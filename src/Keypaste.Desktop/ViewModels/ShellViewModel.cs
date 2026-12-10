@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Editing;
+using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;
@@ -175,7 +176,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (authority is not null && _session.Identity is { } identity)
         {
             EntryActivity = new EntryActivitySource(
-                authority, Core.Audit.KeypasteHome.AuditPath(home), identity.Key, _clock, post);
+                authority, KeypasteHome.AuditPath(home), identity.Key, _clock, post);
         }
 
         Recommendations = new RecommendationsViewModel(session, home, OpenEntry, post, Preferences, web, name => ChangePassword(name, session));
@@ -916,7 +917,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             List<string> held = [.. open.Select(session => Vaults?.PathOf(session) ?? session.VaultPath).OfType<string>()];
             named = Task.Run<string?>(() => LogViewModel.SealerName(
                 home,
-                held.Concat(Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(home)).Select(recent => recent.Path)),
+                held.Concat(Core.Recent.RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(recent => recent.Path)),
                 sealedBy));
             _sealerNames[sealedBy] = named;
         }
@@ -1339,13 +1340,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 #pragma warning disable RS0030 // The shell makes the share service's client.
         var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
 #pragma warning restore RS0030
-        var auditPath = Core.Audit.KeypasteHome.AuditPath(Home);
+        var auditPath = KeypasteHome.AuditPath(Home);
         var service = new ShareService(
 #pragma warning disable RS0030 // The shell makes the share service's client.
             new ShareClient(transport, endpoint ?? ShareEndpoint.Default),
 #pragma warning restore RS0030
             _clock,
-            Core.Audit.KeypasteHome.Resolve(Home),
+            KeypasteHome.Resolve(Home),
             () => Core.Audit.AuditLog.TryOpen(auditPath, _clock, out var log, out _) ? log : null);
 
         return new SharingViewModel(
@@ -1366,7 +1367,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 #pragma warning disable RS0030 // The shell makes the account service's client.
         var client = new AccountClient(ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport()));
 #pragma warning restore RS0030
-        return new AccountSignIn(client, new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)), _clock);
+        return new AccountSignIn(client, new AccountStore(KeypasteHome.Resolve(Home)), _clock);
     }
 
     /// <summary>Generate password…, as the generator's popover at the toolbar's Generate ▾, over whatever screen is showing.</summary>
@@ -1517,7 +1518,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseReceived();
 #pragma warning disable RS0030 // The shell makes the share service's client.
         var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
-        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(Core.Audit.KeypasteHome.Resolve(Home)));
+        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(KeypasteHome.Resolve(Home)));
 #pragma warning restore RS0030
         var received = new ReceiveShareViewModel(
             address,

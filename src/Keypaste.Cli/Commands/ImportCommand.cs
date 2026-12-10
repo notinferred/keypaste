@@ -3,7 +3,7 @@ using System.Globalization;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Recent;
 using Keypaste.Infrastructure;

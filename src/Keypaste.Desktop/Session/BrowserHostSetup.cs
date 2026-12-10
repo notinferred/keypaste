@@ -1,6 +1,6 @@
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 
 namespace Keypaste.Desktop.Session;

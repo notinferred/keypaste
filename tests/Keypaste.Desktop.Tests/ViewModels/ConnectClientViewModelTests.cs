@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Tests;
@@ -446,7 +447,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         var pins = new McpServerPins(
             [_fixture.Path_],
-            Core.Audit.KeypasteHome.AuditPath(_fixture.Home),
+            KeypasteHome.AuditPath(_fixture.Home),
             Core.Ipc.ApproverEndpoint.Resolve(null, null, session.Identity));
         Assert.Equal(Plan("claude-code", Registration(_server, pins, "claude-code")), model.Preview);
         Assert.Contains($"--audit-log {pins.AuditLogPath} --approver", model.Preview, StringComparison.Ordinal);

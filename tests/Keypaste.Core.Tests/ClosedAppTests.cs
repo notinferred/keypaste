@@ -1,3 +1,4 @@
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Removal;
 using Xunit;

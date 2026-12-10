@@ -1,6 +1,5 @@
-using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ownership;
+namespace Keypaste.Core.Home;
 
 /// <summary>One vault as every keypaste process names it, so they agree on who holds it.</summary>
 /// <remarks>

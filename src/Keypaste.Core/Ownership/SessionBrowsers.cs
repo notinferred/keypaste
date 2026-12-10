@@ -4,6 +4,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Ownership;

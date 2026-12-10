@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Desktop.Session;
 

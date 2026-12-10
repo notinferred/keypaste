@@ -1,5 +1,6 @@
 using Keypaste.Cli;
 using Keypaste.Cli.Tests;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
@@ -42,7 +43,7 @@ public sealed class TheCliOpensAVaultTheAppCreatedTests : IDisposable
     [Fact]
     public async Task The_cli_uses_the_vault_the_app_chose_without_a_flag()
     {
-        await CreateThroughTheApp(_cli.Environment[Core.Audit.KeypasteHome.EnvironmentVariable]);
+        await CreateThroughTheApp(_cli.Environment[KeypasteHome.EnvironmentVariable]);
 
         _cli.Prompt.Interactive = false;
         _cli.Prompt.Enqueue(_master);

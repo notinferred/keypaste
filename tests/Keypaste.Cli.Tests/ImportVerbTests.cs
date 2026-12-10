@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;

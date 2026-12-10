@@ -194,6 +194,7 @@ Paths are in `src/Keypaste.Core/`.
 | The pipe protocol and caller identity | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`, `InstalledApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): Every agent's and each agent's own | `Agents/` |
+| Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipe is named (`VaultIdentity.cs`) | `Home/` |
 | Audit log and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | `recent.toml`, `app.toml`, the local account | `Recent/`, `Settings/` |
 | Opening at login, and Linux's `keypaste:` link handler | `Login/` |

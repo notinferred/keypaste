@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;

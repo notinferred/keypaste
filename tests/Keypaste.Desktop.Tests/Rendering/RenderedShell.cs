@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -72,7 +73,7 @@ internal sealed class RenderedShell : IDisposable
         }
 
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
-        Core.Recent.RecentVaults.Save(Core.Audit.KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
+        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
         Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
         var second = secondVault is null ? null : OpenSecond(secondVault);

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;

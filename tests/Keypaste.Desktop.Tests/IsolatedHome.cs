@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

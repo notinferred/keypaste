@@ -2,7 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;

@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core;
 
@@ -11,7 +12,7 @@ namespace Keypaste.Core;
 /// <param name="ApprovalRequired">
 /// Whether an agent's request for the entry's project variables is asked or blocked rather than allowed, by this
 /// computer's rules or because one of the entry's own tags names a protected environment, which is asked every time.
-/// Null when the vault's rules file in <see cref="Audit.KeypasteHome.AgentsDirectory"/> could not be read, which refuses every agent request until it reads again.
+/// Null when the vault's rules file in <see cref="KeypasteHome.AgentsDirectory"/> could not be read, which refuses every agent request until it reads again.
 /// </param>
 /// <remarks>The rule is one for every project and live approval goes by the entry's tags, so every environment of one entry says the same.</remarks>
 public sealed record EntryEnvironment(string Project, string Environment, bool? ApprovalRequired)
@@ -25,7 +26,7 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
     /// <summary>The environments an entry's own project tags put it in, in the order of its tags.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
-    /// <param name="rules">This computer's rules, from <see cref="Audit.KeypasteHome.AgentsPath"/>.</param>
+    /// <param name="rules">This computer's rules, from <see cref="KeypasteHome.AgentsPath"/>.</param>
     /// <param name="clock">What expiry is judged against.</param>
     /// <returns>Each environment once, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>

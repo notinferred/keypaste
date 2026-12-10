@@ -1,3 +1,4 @@
+using Keypaste.Core.Home;
 using Keypaste.Core.Login;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -36,7 +37,7 @@ public sealed class StartupSettingsScreenTests
         var chosen = preferences.StaysInTray;
         Assert.Equal(1, changes);
         Assert.Equal(chosen, new DesktopPreferences(fixture.Home).StaysInTray);
-        Assert.Equal(chosen, AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(fixture.Home)).StayInTray);
+        Assert.Equal(chosen, AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).StayInTray);
     }
 
     [Fact]
@@ -72,7 +73,7 @@ public sealed class StartupSettingsScreenTests
 
         var restarted = new DesktopPreferences(fixture.Home);
         Assert.True(restarted.Current.MinimizeToTray);
-        Assert.True(AppSettings.Load(Core.Audit.KeypasteHome.SettingsPath(fixture.Home)).MinimizeToTray);
+        Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).MinimizeToTray);
     }
 
     [Fact]

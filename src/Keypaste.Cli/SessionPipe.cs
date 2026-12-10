@@ -1,7 +1,7 @@
 using System.CommandLine;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Ownership;
 
 namespace Keypaste.Cli;
 

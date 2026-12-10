@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -97,7 +98,7 @@ public sealed class LockScreenTests : IDisposable
         Assert.False(model.HasMissing);
         Assert.False(model.HasMessage);
         Assert.Equal([_vault.Path_], model.Recent.Select(row => row.Path));
-        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
+        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
         Assert.Equal([_vault.Path_], Core.Settings.LocalAccount.Vaults(_vault.Home));
         Assert.Equal(_vault.Path_, Core.Settings.ChosenVault.Read(_vault.Home));
     }
@@ -206,7 +207,7 @@ public sealed class LockScreenTests : IDisposable
     private void RememberWithGone(string gone)
     {
         Core.Recent.RecentVaults.Save(
-            Core.Audit.KeypasteHome.RecentPath(_vault.Home),
+            KeypasteHome.RecentPath(_vault.Home),
             [new(_vault.Path_, AppClock.Start), new(gone, AppClock.Start.AddHours(-1))]);
         Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, _vault.Path_));
         Assert.True(Core.Settings.LocalAccount.Hold(_vault.Home, gone));
@@ -348,7 +349,7 @@ public sealed class LockScreenTests : IDisposable
 
         Assert.Equal([Path.GetFullPath(other), _vault.Path_], model.Recent.Select(row => row.Path));
         Assert.Equal(Path.GetFullPath(other), model.SelectedRecent?.Path);
-        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(Core.Audit.KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
+        Assert.Equal([_vault.Path_], Core.Recent.RecentVaults.Load(KeypasteHome.RecentPath(_vault.Home)).Select(vault => vault.Path));
 
         model.SelectedRecent = model.Recent.Single(row => row.Path == _vault.Path_);
         Assert.Equal([_vault.Path_], model.Recent.Select(row => row.Path));

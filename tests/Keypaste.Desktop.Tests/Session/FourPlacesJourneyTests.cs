@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Account;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Xunit;
 

@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Globalization;
@@ -234,7 +235,7 @@ public sealed class FinishThePolishTests
     {
         using var fixture = new TempVault();
         Directory.CreateDirectory(fixture.Home);
-        File.WriteAllText(Core.Audit.KeypasteHome.SettingsPath(fixture.Home), line);
+        File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), line);
         var preferences = new DesktopPreferences(fixture.Home);
         Assert.Equal(kept, preferences.Current.Theme);
 
@@ -253,7 +254,7 @@ public sealed class FinishThePolishTests
             app.SystemReportsLightOrDark = false;
             Assert.Equal(kept == AppTheme.Light ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark, app.ActualThemeVariant);
 
-            Assert.Equal(line, File.ReadAllText(Core.Audit.KeypasteHome.SettingsPath(fixture.Home)));
+            Assert.Equal(line, File.ReadAllText(KeypasteHome.SettingsPath(fixture.Home)));
         }
         finally
         {
@@ -282,8 +283,8 @@ public sealed class FinishThePolishTests
         using var shell = new RenderedShell("keypaste-tight-log-");
         using var home = new TempAuditHome();
         home.Append("env/dev/STRIPE_KEY");
-        Directory.CreateDirectory(Path.GetDirectoryName(Core.Audit.KeypasteHome.AuditPath(shell.Home))!);
-        File.Copy(home.LogPath, Core.Audit.KeypasteHome.AuditPath(shell.Home), overwrite: true);
+        Directory.CreateDirectory(Path.GetDirectoryName(KeypasteHome.AuditPath(shell.Home))!);
+        File.Copy(home.LogPath, KeypasteHome.AuditPath(shell.Home), overwrite: true);
         shell.Window.Width = width * percent / 100d;
         var log = shell.Show<LogViewModel>(DestinationKind.Log);
         log.RefreshCommand.Press();

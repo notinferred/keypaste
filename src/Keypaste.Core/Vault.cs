@@ -1,6 +1,7 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ownership;

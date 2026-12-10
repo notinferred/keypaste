@@ -3,7 +3,7 @@ using System.Buffers.Text;
 using Keypaste.Core.Account;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Sharing;
 

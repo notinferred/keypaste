@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.ViewModels;
@@ -388,7 +389,7 @@ internal sealed class WaitingList : IDisposable
             return;
         }
 
-        var settings = Core.Audit.KeypasteHome.SettingsPath(Home);
+        var settings = KeypasteHome.SettingsPath(Home);
 
         try
         {

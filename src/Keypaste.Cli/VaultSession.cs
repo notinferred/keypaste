@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 
@@ -71,7 +72,7 @@ internal static class VaultSession
                 : Vault.Open(claim, path, master.Value, keyfile);
 
             // A line this command writes about the vault it unlocked is signed, as the app's owner signs it.
-            using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, Core.Ownership.VaultIdentity.Of(home, path));
+            using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, path));
             WarnIfOlder(vault, context);
             var exit = body(vault);
             Announce(vault, context);

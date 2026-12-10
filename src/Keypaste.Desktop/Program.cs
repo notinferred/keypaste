@@ -1,7 +1,7 @@
 using Avalonia;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Ownership;

@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
-using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;

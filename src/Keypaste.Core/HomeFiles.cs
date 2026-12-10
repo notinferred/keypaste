@@ -1,9 +1,10 @@
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core;
 
 /// <summary>
-/// Every write keypaste makes under its home (<see cref="Audit.KeypasteHome"/>): files replaced whole in one rename, the locks and owner
+/// Every write keypaste makes under its home (<see cref="KeypasteHome"/>): files replaced whole in one rename, the locks and owner
 /// files that order its processes, the audit log's appends, and the moves and deletions among them, so what the home holds in the
 /// clear is decided in the classes that call these and no other file can add to it.
 /// </summary>

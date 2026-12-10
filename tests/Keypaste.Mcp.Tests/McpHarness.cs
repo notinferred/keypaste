@@ -1,6 +1,7 @@
 using System.Text;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;

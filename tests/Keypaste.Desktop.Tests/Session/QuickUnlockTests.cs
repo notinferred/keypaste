@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
