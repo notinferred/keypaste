@@ -249,7 +249,7 @@ Paths are in `src/Keypaste.Core/`.
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |
 | Gate helpers | `scripts/lib/common.sh`, `scripts/lib/kpxc.sh` |
-| Test vectors shared with keypaste.com | `tests/vectors/` |
+| Test vectors shared with keypaste.com, and the approver bridge's exact frame bytes (`approver-frames.json`) | `tests/vectors/` |
 
 Unshipped helpers the tests and gates drive:
 
