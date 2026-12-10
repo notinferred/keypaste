@@ -662,10 +662,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
 
             foreach (var row in Rows)
             {
-                var own = problems.Where(problem => problem.Index == row.Row.Index).ToList();
-                var blocks = own.Any(problem => problem.Blocks);
-                var text = string.Join("; ", own.Select(problem => DisplayTextSanitizer.Sanitize(problem.Message).Text));
-                row.Show(blocks ? $"{text}. Type another destination or untick {row.SourceGroup}." : text, blocks);
+                row.Show(problems);
             }
 
             _blocked = problems.Any(problem => problem.Blocks);
@@ -751,9 +748,13 @@ internal sealed partial class ImportRowViewModel : ObservableObject
 
     internal bool HasProblem => Problem.Length > 0;
 
-    internal void Show(string problem, bool blocks)
+    /// <summary>Shows what <paramref name="problems"/> say about this row, and how to clear one that blocks.</summary>
+    internal void Show(IReadOnlyList<ImportProblem> problems)
     {
-        Problem = problem;
+        var own = problems.Where(problem => problem.Index == _row.Index).ToList();
+        var text = string.Join("; ", own.Select(problem => DisplayTextSanitizer.Sanitize(problem.Message).Text));
+        var blocks = own.Any(problem => problem.Blocks);
+        Problem = blocks ? $"{text}. Type another destination or untick {SourceGroup}." : text;
         Blocks = blocks;
     }
 
