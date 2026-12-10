@@ -1826,7 +1826,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (ReferenceEquals(watch.Watched, ShownSession))
+        if (watch.Watches(ShownSession))
         {
             ReadVaultStatus();
         }
