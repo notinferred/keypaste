@@ -7,6 +7,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Ownership;

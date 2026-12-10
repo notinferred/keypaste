@@ -20,6 +20,7 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Terms;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Clipboard;
@@ -1622,11 +1623,11 @@ internal sealed partial class App : Application, IDisposable
     /// What a page's list asked keypaste to show: the window forward, then a vault's unlock form or New login in the shell, or the
     /// vault on the unlock screen when every vault is locked. A locked vault the browser asked to unlock hands keypaste back to it once open.
     /// </summary>
-    private void ShowAsked(Core.Ipc.BrowserShow what, string vault, Core.Browser.NewLoginPage page)
+    private void ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page)
     {
         OpenWindow();
 
-        if (what == Core.Ipc.BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
+        if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
         {
             _unlockForBrowser = _vaults.PathOf(asked.Session);
         }
@@ -1635,7 +1636,7 @@ internal sealed partial class App : Application, IDisposable
         {
             shell.ShowAsked(what, vault, page);
         }
-        else if (what == Core.Ipc.BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
+        else if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
         {
             // Unlock… is the person's press in their paired browser.
             _unlock?.TakeHanded(path);

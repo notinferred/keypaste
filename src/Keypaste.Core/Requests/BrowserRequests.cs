@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Core.Requests;
 
 /// <summary>What became of a browser's request at the vault's owner.</summary>
 public enum BrowserOutcome
@@ -39,7 +39,7 @@ public sealed record BrowserCheckRequest(string Pairing, string IdentificationKe
 {
     /// <summary>
     /// The extension's own version as it reported it, such as <c>1.0.3</c>, which Settings shows; empty when the extension sent none,
-    /// as one before <see cref="Keypaste.Core.Browser.ExtensionVersions.FirstReporting"/> does; null through a relay that forwards no
+    /// as an extension older than <c>ExtensionVersions.FirstReporting</c> does; null through a relay that forwards no
     /// version, as one older than this owner or one whose owner does not decide <see cref="BrowserFeatures.Version"/>, so nothing is known.
     /// </summary>
     public string? ExtensionVersion { get; init; }

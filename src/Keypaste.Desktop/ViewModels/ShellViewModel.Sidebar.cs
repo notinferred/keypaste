@@ -1,7 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ipc;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
