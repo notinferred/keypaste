@@ -22,7 +22,7 @@
 # microsoft/winget-pkgs adds, and refuses a prerelease. Nothing here submits them: that pull request is opened by hand
 # (docs/RELEASE.md).
 #
-#   microsoft/winget-pkgs           manifests/n/notinferred/keypaste/<version>/, notinferred.keypaste's three manifests
+#   microsoft/winget-pkgs           manifests/k/keypaste/keypaste/<version>/, keypaste.keypaste's three manifests
 #
 # Usage:
 #   publish-package-managers.sh render <version> <dir>   writes both repositories' entries under <dir>
@@ -51,7 +51,7 @@ readonly BUCKET='scoop-keypaste'
 readonly DESCRIPTION='Password vault that gives AI agents a secret only when you allow it'
 readonly HOMEPAGE='https://keypaste.com/'
 readonly LICENSE_ID='AGPL-3.0-only'
-readonly WINGET_ID='notinferred.keypaste'
+readonly WINGET_ID='keypaste.keypaste'
 readonly WINGET_MANIFEST_VERSION='1.28.0'
 # The MSI's Apps-list entry, the same in every version (packaging/windows/Package.wxs), which winget matches the
 # installed app to its package by; the ProductCode changes with each build, so the UpgradeCode stands for it.
@@ -529,7 +529,7 @@ CURL
     echo "brew style and brew audit: skipped, since Homebrew is not installed"
   fi
   expect accepted "winget's manifests from https" https://dl.example.test winget 9.9.9 "$WORK/winget"
-  winget="$WORK/winget/winget-pkgs/manifests/n/notinferred/keypaste/9.9.9"
+  winget="$WORK/winget/winget-pkgs/manifests/k/keypaste/keypaste/9.9.9"
   has "$winget/$WINGET_ID.yaml" 'DefaultLocale: "en-US"'
   has "$winget/$WINGET_ID.locale.en-US.yaml" 'winget-manifest.defaultLocale.1.28.0.schema.json'
   has "$winget/$WINGET_ID.installer.yaml" 'InstallerUrl: "https://dl.example.test/v9.9.9/keypaste-app-9.9.9-win-x64.msi"'
