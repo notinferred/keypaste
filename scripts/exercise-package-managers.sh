@@ -138,7 +138,8 @@ exercise_scoop() {
     git -C "$work/entries/scoop-keypaste" init --quiet --initial-branch main
     git -C "$work/entries/scoop-keypaste" add -A
     git -C "$work/entries/scoop-keypaste" -c user.name=keypaste -c user.email=contact@keypaste.com commit --quiet -m "keypaste $version"
-    run_scoop bucket add "$bucket" "$(cygpath -w "$work/entries/scoop-keypaste")"
+    # Scoop takes a bucket only as a URL, so the local one is a file URL, as render_local's origin is.
+    run_scoop bucket add "$bucket" "file:///$(cygpath -m "$work/entries/scoop-keypaste")"
   else
     bucket=keypaste
     run_scoop bucket add "$bucket" "https://github.com/$OWNER/scoop-keypaste"
