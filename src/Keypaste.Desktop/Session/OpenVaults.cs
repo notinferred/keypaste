@@ -2,6 +2,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Preferences;
 
@@ -46,11 +47,15 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <param name="newSession">Composes a locked session for each vault after it, as launch composed the first.</param>
     /// <param name="serve">Composes the authority serving a session, sharing <see cref="Turns"/> and <see cref="KeysBesides"/>.</param>
     /// <param name="preferences">The preferences whose idle timeout every vault follows as it changes, or null.</param>
+    /// <param name="turns">The one prompt queue every open vault's gate takes its turn from, which the prompt on screen counts behind it, or null for one of its own.</param>
+    /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.Show"/> says, or null where nothing has a window.</param>
     internal OpenVaults(
         AppVaultSession inView,
         Func<AppVaultSession> newSession,
         Func<OpenVaults, AppVaultSession, AppAuthority> serve,
-        DesktopPreferences? preferences = null)
+        DesktopPreferences? preferences = null,
+        PromptTurns? turns = null,
+        Action<BrowserShow, string, NewLoginPage>? showForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);
@@ -59,7 +64,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         _newSession = newSession;
         _serve = serve;
         _preferences = preferences;
-        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames);
+        Turns = turns ?? new PromptTurns();
+        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames, showForBrowser);
         InView = Place(inView);
 
         if (_preferences is not null)
@@ -69,7 +75,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>The one prompt queue every open vault's gate takes its turn from.</summary>
-    internal PromptTurns Turns { get; } = new();
+    internal PromptTurns Turns { get; }
 
     /// <summary>This computer's browser pairings, one per browser for every vault unlocked here, which vouch for them together.</summary>
     internal OwnerPairings Pairings { get; }

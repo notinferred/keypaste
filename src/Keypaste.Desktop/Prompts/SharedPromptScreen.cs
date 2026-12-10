@@ -11,7 +11,8 @@ namespace Keypaste.Desktop.Prompts;
 /// asked about is the one in front of the person, whichever vault asked.
 /// </summary>
 /// <param name="clock">The clock the arming delay runs on.</param>
-internal sealed class SharedPromptScreen(TimeProvider clock) : IPromptScreen
+/// <param name="turns">The one queue every open vault's requests wait their turn in, or null to count none behind the prompt on screen.</param>
+internal sealed class SharedPromptScreen(TimeProvider clock, PromptTurns? turns = null) : IPromptScreen
 {
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
@@ -22,7 +23,7 @@ internal sealed class SharedPromptScreen(TimeProvider clock) : IPromptScreen
     internal int Queued;
 
     /// <summary>The one queue every open vault's requests wait their turn in, which the prompt on screen counts behind it; null counts none.</summary>
-    internal PromptTurns? Turns { get; set; }
+    internal PromptTurns? Turns { get; } = turns;
 
     // Where the last prompt was when it came down with others waiting, so the next opens there; read and written on the UI thread only.
     internal Avalonia.PixelPoint? Left { get; set; }

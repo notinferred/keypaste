@@ -32,6 +32,7 @@ internal sealed class WaitingList : IDisposable
     private static readonly TimeSpan _choicePoll = TimeSpan.FromSeconds(3);
 
     private readonly OpenVaults _vaults;
+    private readonly WaitingToUnlock _waiting;
     private readonly TimeProvider _clock;
     private readonly Action<string> _unreachable;
     private readonly Func<string, string, FileSystemWatcher> _watch;
@@ -64,30 +65,27 @@ internal sealed class WaitingList : IDisposable
         ArgumentNullException.ThrowIfNull(unreachable);
 
         _vaults = vaults;
-        Waiting = waiting;
+        _waiting = waiting;
         _clock = clock;
         _unreachable = unreachable;
         _watch = watch ?? ((directory, file) => new FileSystemWatcher(directory, file));
         _vaults.Opened += OnOpened;
         _vaults.Locked += OnLocked;
         _vaults.PlacesChanged += OnPlacesChanged;
-        Waiting.Changed += OnWaitingChanged;
+        _waiting.Changed += OnWaitingChanged;
     }
-
-    /// <summary>The list each request waits in.</summary>
-    internal WaitingToUnlock Waiting { get; }
 
     /// <summary>A paired browser's requests to a locked keypaste (THREATS.md T-69), or null when the app answers none.</summary>
     internal BrowserUnlocks? BrowserUnlocks { private get; init; }
 
     /// <summary>Whether any request waits for a vault to unlock.</summary>
-    internal bool HasWaiting => Waiting.Waiting.Count > 0;
+    internal bool HasWaiting => _waiting.Waiting.Count > 0;
 
     /// <summary>Whether a request other than a browser's waits for <paramref name="vault"/>, so the unlock it wakes is not the browser's alone.</summary>
     /// <param name="vault">The vault's path.</param>
     /// <returns><see langword="true"/> when another request waits for it.</returns>
     internal bool WaitsBesidesTheUnlock(string vault) =>
-        Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
+        _waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
 
     /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
     internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
@@ -171,7 +169,7 @@ internal sealed class WaitingList : IDisposable
         _vaults.Opened -= OnOpened;
         _vaults.Locked -= OnLocked;
         _vaults.PlacesChanged -= OnPlacesChanged;
-        Waiting.Changed -= OnWaitingChanged;
+        _waiting.Changed -= OnWaitingChanged;
 
         if (_screen is not null)
         {
@@ -196,7 +194,7 @@ internal sealed class WaitingList : IDisposable
         }
 
         _unlockListening.Clear();
-        Waiting.Lock();
+        _waiting.Lock();
     }
 
     // The vault that opened lets its requests go on, and a browser's for any vault.
@@ -204,7 +202,7 @@ internal sealed class WaitingList : IDisposable
     {
         if (sender is AppVaultSession opened && _vaults.PathOf(opened) is { } path)
         {
-            Waiting.Unlocked(path);
+            _waiting.Unlocked(path);
         }
 
         UiThread.Post(Listen);
@@ -274,7 +272,7 @@ internal sealed class WaitingList : IDisposable
         {
             // Owned by _listening from here, and disposed once no longer wanted or at quit. CA2000 cannot see a lifetime that leaves the method.
 #pragma warning disable CA2000
-            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), Waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
+            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
 #pragma warning restore CA2000
         }
 
@@ -372,7 +370,7 @@ internal sealed class WaitingList : IDisposable
             return;
         }
 
-        var waiting = Waiting.Waiting;
+        var waiting = _waiting.Waiting;
         var now = _clock.GetUtcNow();
         _screen?.ShowWaiting(waiting, now);
         _forms.RemoveAll(form => form.IsDisposed);

@@ -170,7 +170,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var prompts = new SharedPromptScreen(TimeProvider.System);
+        var turns = new PromptTurns();
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -196,9 +197,12 @@ internal sealed partial class App : Application, IDisposable
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
                 () => vaults.UnlockedBesides(session)),
-            preferences);
+            preferences,
+            turns,
+
+            // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
+            (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page)));
 #pragma warning restore CA2000
-        prompts.Turns = _vaults.Turns;
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
 
@@ -206,8 +210,6 @@ internal sealed partial class App : Application, IDisposable
         _waitingList = Claim is null ? null : WaitingListFor(_vaults);
         _vaults.Locked += OnLocked;
 
-        // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
-        _vaults.Pairings.Show = (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page));
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
