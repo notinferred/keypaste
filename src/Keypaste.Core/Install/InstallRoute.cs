@@ -130,8 +130,9 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
     internal static IReadOnlyList<PackageSign> PackageSigns { get; } =
     [
         new(InstalledBy.Homebrew, [HostSystem.MacOS, HostSystem.Linux], "/Cellar/keypaste/", ["../INSTALL_RECEIPT.json"], null, "brew upgrade keypaste", "brew uninstall keypaste"),
-        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste-app/", ["./install.json"], null, "scoop update keypaste-app", "scoop uninstall keypaste-app"),
-        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste/", ["./install.json"], null, "scoop update keypaste", "scoop uninstall keypaste"),
+        // Scoop 0.6.0 names its record scoop-install.json; earlier versions name it install.json.
+        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste-app/", ["./scoop-install.json", "./install.json"], null, "scoop update keypaste-app", "scoop uninstall keypaste-app"),
+        new(InstalledBy.Scoop, [HostSystem.Windows], "/scoop/apps/keypaste/", ["./scoop-install.json", "./install.json"], null, "scoop update keypaste", "scoop uninstall keypaste"),
         new(InstalledBy.Apt, [HostSystem.Linux], "/usr/lib/keypaste/", ["/var/lib/dpkg/info/keypaste.list"], null, "sudo apt update && sudo apt install --only-upgrade keypaste", "sudo apt purge keypaste"),
         new(InstalledBy.Dnf, [HostSystem.Linux], "/usr/lib/keypaste/", [], RpmOwner, "sudo dnf upgrade keypaste", "sudo dnf remove keypaste"),
     ];

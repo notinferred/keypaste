@@ -95,13 +95,15 @@ public sealed class InstallRouteTests
             Route(KeypasteProgram.Cli, Linux("/home/linuxbrew/.linuxbrew/Cellar/keypaste/1.0.2/bin/keypaste"), "/home/linuxbrew/.linuxbrew/Cellar/keypaste/1.0.2/INSTALL_RECEIPT.json"));
 
     [Theory]
-    [InlineData(@"C:\Users\maya\scoop\apps\keypaste\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste")]
-    [InlineData(@"C:\Users\maya\Scoop\Apps\keypaste\1.0.2\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste")]
-    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste-app.exe", KeypasteProgram.App, "scoop update keypaste-app", "scoop uninstall keypaste-app")]
-    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste-app", "scoop uninstall keypaste-app")]
-    public void Scoop_names_its_update_and_removal_whatever_the_case_once_its_install_record_is_there(string program, KeypasteProgram which, string command, string removal)
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste", "scoop-install.json")]
+    [InlineData(@"C:\Users\maya\Scoop\Apps\keypaste\1.0.2\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste", "scoop-install.json")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste-app.exe", KeypasteProgram.App, "scoop update keypaste-app", "scoop uninstall keypaste-app", "scoop-install.json")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste-app", "scoop uninstall keypaste-app", "scoop-install.json")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste\current\keypaste.exe", KeypasteProgram.Cli, "scoop update keypaste", "scoop uninstall keypaste", "install.json")]
+    [InlineData(@"C:\Users\maya\scoop\apps\keypaste-app\current\keypaste-app.exe", KeypasteProgram.App, "scoop update keypaste-app", "scoop uninstall keypaste-app", "install.json")]
+    public void Scoop_names_its_update_and_removal_whatever_the_case_once_its_install_record_is_there(string program, KeypasteProgram which, string command, string removal, string recordName)
     {
-        var record = program[..(program.LastIndexOf('\\') + 1)] + "install.json";
+        var record = program[..(program.LastIndexOf('\\') + 1)] + recordName;
 
         Assert.Equal(new InstallRoute(InstalledBy.Scoop, null, command) { RemoveCommand = removal }, Route(which, Windows(program), record));
         Assert.NotEqual(InstalledBy.Scoop, Route(which, Windows(program)).By);
