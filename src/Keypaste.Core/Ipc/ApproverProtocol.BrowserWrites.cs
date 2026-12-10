@@ -1,18 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
+using static Keypaste.Core.Ipc.ApproverWire;
+
 namespace Keypaste.Core.Ipc;
 
 // A browser's requests that generate a password, write a login or release a one-time code, and their replies.
 public static partial class ApproverProtocol
 {
-    internal const string BrowserGenerateKind = "browser-generate";
-    internal const string BrowserSaveKind = "browser-save";
-    internal const string BrowserCodeKind = "browser-code";
-
-    /// <summary>The longest a page's password rules or pattern may be, which keypaste reads rather than carries.</summary>
-    public const int LongestPageRule = 1024;
-
     /// <summary>Encodes a browser's request for a new password.</summary>
     /// <param name="request">The pairing, its key, the page and its field's rules, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>

@@ -680,7 +680,7 @@ public sealed class RoutedShareTests : IDisposable
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, "Work/github"),
             Recorded = true,
         };
-        var owner = AnswerAsync(AttachReply.To("current-session") with { Edits = ApproverProtocol.EditWords }, readsEdit: true, done.Token, made);
+        var owner = AnswerAsync(AttachReply.To("current-session") with { Edits = ApproverWire.EditWords }, readsEdit: true, done.Token, made);
 
         var exit = Held("Work/github", "--no-passphrase");
         await owner;

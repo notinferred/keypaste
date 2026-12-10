@@ -374,7 +374,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal((AuditDecision.Denied, "the attachment is larger than 5 MiB, the most keypaste releases"), (over.Decision, over.Reason));
         Assert.Equal(AuditDecision.Granted, most.Decision);
         Assert.Equal(EntryAttachment.MaximumSize, Convert.FromBase64String(most.Value!).Length);
-        Assert.True(ApproverProtocol.Encode(most).Length < ApproverProtocol.MaximumAttachmentReplyFrameBytes);
+        Assert.True(ApproverProtocol.Encode(most).Length < ApproverWire.MaximumAttachmentReplyFrameBytes);
     }
 
     [Fact]

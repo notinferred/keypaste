@@ -164,9 +164,9 @@ internal static class OwnerEdit
         // The holder takes the project from the file once it verifies the seal and the folder's Yes, never from the project line read here.
         if (route.Folder is { } folder)
         {
-            if (folder.Bytes.Length > ApproverProtocol.MaximumSealedFileBytes)
+            if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
             {
-                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
+                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
                 return ExitCode.UsageError;
             }
 

@@ -223,7 +223,7 @@ public sealed class ApproverClient : IAsyncDisposable
             ApproverProtocol.Encode(request),
             cancellationToken,
             withdrawable: true,
-            replyFrameBytes: request.Attachment is null ? MessageFramer.MaximumFrameBytes : ApproverProtocol.MaximumAttachmentReplyFrameBytes).ConfigureAwait(false);
+            replyFrameBytes: request.Attachment is null ? MessageFramer.MaximumFrameBytes : ApproverWire.MaximumAttachmentReplyFrameBytes).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<CredentialReply>(frame, ApproverProtocol.TryDecode);
     }
@@ -238,7 +238,7 @@ public sealed class ApproverClient : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(request);
 
         var frame = await ExchangeAsync(
-            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverProtocol.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
+            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverWire.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode);
     }
@@ -253,7 +253,7 @@ public sealed class ApproverClient : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(request);
 
         var frame = await ExchangeAsync(
-            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverProtocol.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
+            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverWire.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode);
     }

@@ -444,8 +444,8 @@ internal static class HookCommand
                     unusable = $"{found.Path} names no project (give it one with `keypaste project use <project>` in {found.Folder})";
                     return null;
 
-                case SealedEnvFileRead.Read when bytes.Length > ApproverProtocol.MaximumSealedFileBytes:
-                    unusable = $"{found.Path} is larger than the {ApproverProtocol.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
+                case SealedEnvFileRead.Read when bytes.Length > ApproverWire.MaximumSealedFileBytes:
+                    unusable = $"{found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes";
                     return null;
 
                 case SealedEnvFileRead.Read:

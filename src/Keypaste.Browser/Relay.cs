@@ -522,7 +522,7 @@ internal sealed class Relay : IAsyncDisposable
             Session = page.Session,
         };
 
-        if (request.PasswordRules.Length > ApproverProtocol.LongestPageRule || request.Pattern.Length > ApproverProtocol.LongestPageRule
+        if (request.PasswordRules.Length > ApproverWire.LongestPageRule || request.Pattern.Length > ApproverWire.LongestPageRule
             || ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
         {
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);

@@ -178,7 +178,7 @@ internal static class ShareOpenCommand
             }
 
             // Asked before the link is opened, so an app that can't take the item leaves no view spent for nothing.
-            if (!attachment.Takes(ApproverProtocol.ActionWord(EditAction.AddShared)))
+            if (!attachment.Takes(ApproverWire.ActionWord(EditAction.AddShared)))
             {
                 return Refuse(context, OwnerEdit.OlderAppForShares, ExitCode.UsageError);
             }

@@ -11,7 +11,7 @@ internal static class ApproverFrame
     /// <param name="json">An object that names no version; it may be left unclosed for the caller to finish.</param>
     /// <param name="version">The version the frame claims.</param>
     /// <remarks>A row written with a literal version would be refused for that version once the protocol moves on, not for the defect it names.</remarks>
-    public static byte[] Versioned(string json, int version = ApproverProtocol.Version)
+    public static byte[] Versioned(string json, int version = ApproverWire.Version)
     {
         if (!json.StartsWith('{'))
         {

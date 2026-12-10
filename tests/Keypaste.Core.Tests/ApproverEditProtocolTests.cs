@@ -152,7 +152,7 @@ public sealed class ApproverEditProtocolTests
                 (6, "env-set"), (7, "env-rm"), (8, "env-pull"), (9, "env-tag"), (10, "env-untag"), (11, "set-details"),
                 (12, "attach"), (13, "attachment-rm"), (14, "share-add"), (15, "share-revoke"), (16, "share-expired"), (17, "share-create"),
             ],
-            Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverProtocol.ActionWord(action))));
+            Enum.GetValues<EditAction>().Select(action => ((int)action, ApproverWire.ActionWord(action))));
     }
 
     /// <summary>What a 1.0.0 <c>keypaste add</c> and <c>rotate</c> send still decodes to the edit it asked for.</summary>
@@ -308,8 +308,8 @@ public sealed class ApproverEditProtocolTests
     [Fact]
     public void A_file_part_round_trips_within_one_frame_and_a_malformed_one_is_refused()
     {
-        var data = Enumerable.Range(0, ApproverProtocol.MaximumAttachmentPartBytes).Select(i => (byte)i).ToArray();
-        var part = new AttachmentPartRequest(EntryAttachment.MaximumSize, ApproverProtocol.MaximumAttachmentPartBytes, data) { Vault = "/" + new string('v', 4096), Session = "session-one" };
+        var data = Enumerable.Range(0, ApproverWire.MaximumAttachmentPartBytes).Select(i => (byte)i).ToArray();
+        var part = new AttachmentPartRequest(EntryAttachment.MaximumSize, ApproverWire.MaximumAttachmentPartBytes, data) { Vault = "/" + new string('v', 4096), Session = "session-one" };
         var frame = ApproverProtocol.Encode(part);
 
         Assert.Equal(ApproverMessageKind.AttachmentPart, ApproverProtocol.KindOf(frame));
@@ -320,7 +320,7 @@ public sealed class ApproverEditProtocolTests
         Assert.DoesNotContain(Convert.ToBase64String(data[..64]), decoded.ToString(), StringComparison.Ordinal);
 
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Data = [] }), out AttachmentPartRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Data = new byte[ApproverProtocol.MaximumAttachmentPartBytes + 1] }), out AttachmentPartRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Data = new byte[ApproverWire.MaximumAttachmentPartBytes + 1] }), out AttachmentPartRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Total = 10, Offset = 5, Data = new byte[6] }), out AttachmentPartRequest? _));
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(part with { Offset = -1 }), out AttachmentPartRequest? _));
 
