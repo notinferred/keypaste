@@ -1,121 +1,10 @@
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Ipc;
 
-namespace Keypaste.Core.Audit;
-
-/// <summary>The tool name each kind of agent request is recorded under.</summary>
-public static class AuditTools
-{
-    /// <summary>A listing of entry names.</summary>
-    public const string List = "list_entry_names";
-
-    /// <summary>A request for one field of one entry.</summary>
-    public const string Credential = "request_credential";
-
-    /// <summary>A command run with released values in its environment: an agent's, or <c>keypaste run --session</c>'s.</summary>
-    public const string Run = "run";
-
-    /// <summary>A scoped token's bundle made by 1.0.0's <c>keypaste token bundle</c>, naming the sets it holds; read in old lines, written no more.</summary>
-    public const string TokenBundle = "token bundle";
-
-    /// <summary>A change to an agent's settings, from whichever surface asked for it.</summary>
-    public const string AccessChange = "access_change";
-
-    /// <summary>A terminal's edit to the vault's items, which the vault's holder asked about and saved.</summary>
-    public const string Edit = "terminal_edit";
-
-    /// <summary>A person's change of an item's kind in the app that moved fields between categories of agents' rules.</summary>
-    public const string KindChange = "kind_change";
-
-    /// <summary>A terminal's question whether an item it named exists, which the vault's holder answered without asking anybody.</summary>
-    public const string ItemExists = "item_exists";
-
-    /// <summary>Another program's save merged with the vault's holder's copy and saved by that holder.</summary>
-    public const string Merge = "vault_merge";
-
-    /// <summary>A browser's pairing granted, denied, refused or removed, and a pairing check refused.</summary>
-    public const string Browser = "browser";
-
-    /// <summary>An agent's request that the person save a value it never receives.</summary>
-    public const string Save = "request_save";
-
-    /// <summary>A request for a value by what it is for, from an agent, a run or the shell hook, which the person may type; never the value.</summary>
-    public const string Value = "request_value";
-
-    /// <summary>The person's pick of the item that answers for a variable two items in a stage hold with different values; never a value.</summary>
-    public const string Pick = "pick_variable_item";
-
-    /// <summary>An agent's request that the person allow a change to an item, such as moving it to Trash.</summary>
-    public const string ItemChange = "request_item_change";
-
-    /// <summary>An agent's search of the items it may be shown.</summary>
-    public const string Find = "find_access";
-
-    /// <summary>An agent's linked set: one line per field released, or one for the set refused.</summary>
-    public const string Set = "request_linked_set";
-
-    /// <summary>One agent's or one browser pairing's lookups of one UTC day, folded by the vault's owner.</summary>
-    public const string Summary = "log_summary";
-
-    /// <summary>Whole days the vault's owner removed from the log.</summary>
-    public const string Removed = "log_removed";
-
-    /// <summary>The first line of a log the vault's owner compacted, sealing what it kept.</summary>
-    public const string Compaction = "log_compaction";
-
-    /// <summary>An agent's or a terminal's request to a locked vault that waited for its unlock and was refused.</summary>
-    public const string WaitForUnlock = "wait_for_unlock";
-}
-
-/// <summary>What a browser's line is about, written as its field.</summary>
-public enum BrowserAct
-{
-    /// <summary>A request to pair.</summary>
-    Pair = 0,
-
-    /// <summary>A check of a pairing the extension holds.</summary>
-    Check = 1,
-
-    /// <summary>The person's removal of a pairing.</summary>
-    Remove = 2,
-
-    /// <summary>A login filled in a page, or a matched item refused one.</summary>
-    Fill = 3,
-
-    // 4 was the person's removal of a login's "filled on this site before"; its lines still read as "unallow".
-
-    /// <summary>A page's list of its logins by name, which releases nothing that fills.</summary>
-    List = 5,
-
-    /// <summary>A password generated at the person's click in a page, kept in the generator history.</summary>
-    Generate = 6,
-
-    /// <summary>A new login saved from a page, or a draft made one.</summary>
-    Save = 7,
-
-    /// <summary>A login's password updated from a page, the old one kept in its history.</summary>
-    Update = 8,
-
-    /// <summary>A draft login kept when a generated password was filled on a sign-up page.</summary>
-    Draft = 9,
-
-    /// <summary>A draft login removed when the person cancelled it.</summary>
-    Discard = 10,
-
-    /// <summary>The last save or update from a page taken back.</summary>
-    Undo = 11,
-
-    /// <summary>A picked login's one-time code filled in a page.</summary>
-    Code = 12,
-
-    /// <summary>A paired browser's request to a locked keypaste whose unlock was refused, closed, left to expire or ended by a lock.</summary>
-    Unlock = 13,
-
-    /// <summary>The person's trust of a sign-in frame of another site, or its removal.</summary>
-    Trust = 14,
-}
+namespace Keypaste.Core.AuditRecords;
 
 /// <summary>The audit line of each kind of agent request, built here for every process that writes one.</summary>
 /// <remarks>
@@ -126,9 +15,6 @@ public enum BrowserAct
 /// </remarks>
 public static class RequestRecords
 {
-    /// <summary>The field a browser's line names for a page's list of its logins by name.</summary>
-    internal const string BrowserListField = "list";
-
     /// <summary>The client a <c>keypaste run --session</c> request is recorded under.</summary>
     public const string SessionRunner = "keypaste run --session";
 
@@ -907,7 +793,7 @@ public static class RequestRecords
                     BrowserAct.Check => "check",
                     BrowserAct.Remove => "remove",
                     BrowserAct.Fill => "fill",
-                    BrowserAct.List => BrowserListField,
+                    BrowserAct.List => AuditArgs.BrowserListField,
                     BrowserAct.Generate => "generate",
                     BrowserAct.Save => "save",
                     BrowserAct.Update => "update",
@@ -990,24 +876,28 @@ public static class RequestRecords
     }
 
     /// <summary>The line for an agent's or a terminal's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
-    /// <param name="request">The request, its words already sanitized.</param>
+    /// <param name="fromTerminal">Whether a terminal asked, rather than an agent.</param>
+    /// <param name="requester">Who asked, already sanitized.</param>
+    /// <param name="asked">What it asked for, already sanitized.</param>
+    /// <param name="vault">The vault's key the line is recorded under.</param>
     /// <param name="method">How it ended: <see cref="AuditMethod.TimedOut"/>, <see cref="AuditMethod.Cancelled"/> or <see cref="AuditMethod.VaultLocked"/>.</param>
     /// <param name="why">keypaste's own words. Trusted text.</param>
     /// <returns>The record to append, naming no item and no value.</returns>
-    public static AuditRecord Waited(Ownership.UnlockWait request, AuditMethod method, string why)
+    public static AuditRecord Waited(bool fromTerminal, string requester, string asked, string vault, AuditMethod method, string why)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(asked);
         ArgumentNullException.ThrowIfNull(why);
 
         return new AuditRecord
         {
             Tool = AuditTools.WaitForUnlock,
-            Client = AuditClient.Of(request.Kind == Ownership.UnlockWaitKind.Terminal ? "terminal" : null, null, request.Requester),
+            Client = AuditClient.Of(fromTerminal ? "terminal" : null, null, requester),
             Args = new AuditArgs { Field = "unlock" },
             Decision = AuditDecision.Denied,
             Method = method,
-            Reason = EntryNameSanitizer.SanitizeProse($"did not go on with {request.Asked}: {why}", AuditArgs.ReasonExcerptLength).Text,
-            Vault = request.VaultKey,
+            Reason = EntryNameSanitizer.SanitizeProse($"did not go on with {asked}: {why}", AuditArgs.ReasonExcerptLength).Text,
+            Vault = vault,
         };
     }
 

@@ -339,6 +339,9 @@ public sealed record AuditArgs
     /// <summary>The longest <c>entry</c> argument kept.</summary>
     public const int EntryLength = 128;
 
+    /// <summary>The field a browser's line names for a page's list of its logins by name.</summary>
+    internal const string BrowserListField = "list";
+
     /// <summary>A call that takes no arguments, such as <c>list_entry_names</c>.</summary>
     public static AuditArgs None { get; } = new();
 

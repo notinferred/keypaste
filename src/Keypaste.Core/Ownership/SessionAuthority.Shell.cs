@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Ownership;
