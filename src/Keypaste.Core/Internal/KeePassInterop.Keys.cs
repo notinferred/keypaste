@@ -158,7 +158,7 @@ internal sealed partial class KeePassInterop
 
         var change = new KeyChange(current, _database.MasterKeyChanged, verify);
         _database.MasterKey = next;
-        _database.MasterKeyChanged = DateTime.UtcNow;
+        _database.MasterKeyChanged = Now;
         return change;
     }
 

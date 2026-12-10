@@ -62,10 +62,10 @@ internal sealed partial class KeePassInterop : IDisposable
     /// <summary>Whether the file this instance was read from was older than KDBX 4, which its saves replace with KDBX 4.</summary>
     internal bool ReadOldFormat { get; }
 
-    /// <summary>Creates a new KDBX4 vault protected by the given UTF-8 master password, deriving its key at <paramref name="policy"/>'s standard.</summary>
+    /// <summary>Creates a new KDBX4 vault protected by the given UTF-8 master password, deriving its key at <paramref name="policy"/>'s standard, created now on <paramref name="clock"/>.</summary>
     /// <remarks>The caller owns <paramref name="utf8Password"/> and is responsible for zeroing it.</remarks>
     internal static KeePassInterop Create(
-        string path, byte[] utf8Password, KeyDerivationPolicy policy, string? keyfilePath = null, HardwareKey? hardwareKey = null)
+        string path, byte[] utf8Password, KeyDerivationPolicy policy, TimeProvider clock, string? keyfilePath = null, HardwareKey? hardwareKey = null)
     {
         PwDatabase database = new();
         try
@@ -80,7 +80,9 @@ internal sealed partial class KeePassInterop : IDisposable
             throw;
         }
 
-        return new KeePassInterop(database);
+        var created = new KeePassInterop(database) { Clock = clock };
+        created.DateCreation();
+        return created;
     }
 
     /// <summary>Opens an existing vault.</summary>

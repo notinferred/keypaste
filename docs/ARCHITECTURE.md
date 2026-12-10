@@ -157,6 +157,7 @@ Paths are in `src/Keypaste.Core/`.
 | Concern | Files |
 |---|---|
 | Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
+| A feature's upkeep of its own records at each open and save, which the feature attaches after the open (`Vault.AddOnOpen`, `AddBeforeEachWrite`, `VaultUpkeep.cs`; projects' in `Projects/ProjectUpkeep.cs`, which the app, the command line, `VaultCreation` and `VaultBackups` attach), so the vault calls no feature above it | `Vault.cs`, `VaultUpkeep.cs` |
 | A field's type, how it shows and what a new one starts as, and the item's field order, kept in the entry's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
@@ -167,6 +168,7 @@ Paths are in `src/Keypaste.Core/`.
 | Backups, restore, export, every vault file write | `VaultBackups.cs`, `Internal/VaultFiles.cs` |
 | Merging another program's save; sync conflicted copies | `VaultMerge.cs`, `Internal/KeePassInterop.Merge.cs`, `Ownership/VaultFileWatch.cs`, `ConflictedCopies.cs` |
 | The KDBX boundary; what it writes and reads is listed in [kdbx.md](kdbx.md) | `Internal/KeePassInterop.cs` and `KeePassInterop.<Concern>.cs` |
+| Every time the vault stamps, from the clock it is opened or created with (`Vault.Clock`, the system's outside tests): its objects' times and deletion records, its backups' names and the waits between save attempts | `Internal/KeePassInterop.Times.cs`, `Vault.cs` |
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
 | Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: any shell name on a project's own items, capitals on any other), where a new key goes (`EnvStore.HomeFor`), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |

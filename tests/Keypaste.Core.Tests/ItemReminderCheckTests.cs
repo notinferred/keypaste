@@ -84,7 +84,8 @@ public sealed class ItemReminderCheckTests : IDisposable
     [Fact]
     public void Off_lists_no_expiry_and_still_lists_an_item_marked_as_needing_an_update()
     {
-        Seed(created =>
+        var marking = _now.AddHours(-1);
+        Seed(new ManualClock(marking), created =>
         {
             Add(created, _github, "https://github.com", ItemKind.ApiKey);
             created.SetExpiryUnchecked(_github, _now.AddDays(1));
@@ -96,8 +97,8 @@ public sealed class ItemReminderCheckTests : IDisposable
         var marked = Assert.Single(ItemReminderCheck.Scan(vault, _now, 0));
 
         Assert.Equal((_stripe, ReminderReason.NeedsUpdate), (marked.Entry, marked.Reason));
-        Assert.NotNull(marked.When);
-        Assert.InRange(marked.When.Value, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(1));
+        // Marked by the second edit after the item's creation, its kind and then the tag, each a second after the one before.
+        Assert.Equal(marking.AddSeconds(2), marked.When);
         Assert.StartsWith("needs-update@", marked.Key, StringComparison.Ordinal);
         Assert.Equal(new NewCredentialPage(new Uri("https://dashboard.stripe.com/apikeys"), NewCredentialPageKind.Provider), marked.Page);
     }
@@ -182,9 +183,11 @@ public sealed class ItemReminderCheckTests : IDisposable
     public void A_url_keypaste_does_not_open_gives_no_page(string? url) =>
         Assert.Null(NewCredentialPages.For(url, ItemKind.Login));
 
-    private void Seed(Action<Vault> fill)
+    private void Seed(Action<Vault> fill) => Seed(TimeProvider.System, fill);
+
+    private void Seed(TimeProvider clock, Action<Vault> fill)
     {
-        using var vault = ClaimedVault.Create(VaultPath, _master);
+        using var vault = ClaimedVault.Create(VaultPath, _master, clock);
         fill(vault);
         vault.Save();
     }

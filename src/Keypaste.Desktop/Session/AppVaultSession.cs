@@ -5,6 +5,7 @@ using Keypaste.Core.AuditRecords;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Desktop.Session;
 
@@ -1263,6 +1264,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </remarks>
     private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey)
     {
+        ProjectUpkeep.Attach(opened);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;

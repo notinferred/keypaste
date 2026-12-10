@@ -16,6 +16,9 @@ public sealed class SaveCountTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-save-count-").FullName;
 
+    // What names the backups the saves take, an hour after the one Plant puts beside them.
+    private readonly ManualClock _clock = new();
+
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
 
     private string Home => Path.Combine(_directory, "home");
@@ -145,7 +148,7 @@ public sealed class SaveCountTests : IDisposable
         var summary = VaultBackups.Inspect(VaultPath, backup, _master);
         using (var claim = Claim())
         {
-            VaultBackups.Restore(claim, summary);
+            VaultBackups.Restore(claim, summary, beforeReplacing: null, waitBetweenAttempts: null, _clock);
         }
 
         Assert.Equal(older, File.ReadAllBytes(VaultPath));
@@ -171,7 +174,7 @@ public sealed class SaveCountTests : IDisposable
     private void Create()
     {
         using var claim = Claim();
-        using var vault = Vault.Create(claim, VaultPath, _master, CheapKeyDerivation.Policy);
+        using var vault = Vault.Create(claim, VaultPath, _master, CheapKeyDerivation.Policy, _clock);
         vault.AddEntry(new VaultEntry { Title = "token", Password = "first", GroupPath = "work" });
         vault.Save();
         Assert.Equal(1, vault.SaveCount);
@@ -194,7 +197,7 @@ public sealed class SaveCountTests : IDisposable
     private T Under<T>(Func<Vault, T> act)
     {
         using var claim = Claim();
-        using var vault = Vault.Open(claim, VaultPath, _master);
+        using var vault = Vault.Open(claim, VaultPath, _master, _clock);
         return act(vault);
     }
 
@@ -206,8 +209,9 @@ public sealed class SaveCountTests : IDisposable
     private VaultBackup Plant(byte[] bytes)
     {
         var directory = Directory.CreateDirectory(VaultBackups.DirectoryFor(VaultPath)).FullName;
-        var stamp = DateTimeOffset.UtcNow.AddHours(-1).ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        var plantedAt = _clock.GetUtcNow().AddHours(-1);
+        var stamp = plantedAt.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         File.WriteAllBytes(Path.Combine(directory, $"vault.{stamp}.kdbx"), bytes);
-        return VaultBackups.List(VaultPath).Single(backup => backup.TakenAt < DateTimeOffset.UtcNow.AddMinutes(-30));
+        return VaultBackups.List(VaultPath).Single(backup => backup.TakenAt == plantedAt);
     }
 }
