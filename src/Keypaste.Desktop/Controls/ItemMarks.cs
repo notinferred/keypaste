@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using System.Net;
-using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Controls;

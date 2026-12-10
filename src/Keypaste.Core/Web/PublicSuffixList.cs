@@ -1,4 +1,4 @@
-namespace Keypaste.Core.Browser;
+namespace Keypaste.Core.Web;
 
 /// <summary>A domain name's registrable domain, by Mozilla's Public Suffix List.</summary>
 /// <remarks>

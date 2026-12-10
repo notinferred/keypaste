@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Ipc;

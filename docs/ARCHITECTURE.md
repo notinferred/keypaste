@@ -179,6 +179,7 @@ Paths are in `src/Keypaste.Core/`.
 | One-time codes | `Totp/` |
 | Share links: making them, and opening one received (`ShareOpening.cs`) | `Sharing/` |
 | The keypaste account links on keypaste.com need: `account.json`, its client, signing in and the sign-ins waiting on their link (`PendingSignIns.cs`) | `Account/` |
+| A web address's origin and site, from Mozilla's Public Suffix List (`PublicSuffixList.cs`), and why one is refused, for browser fill, an agent's search, recommendations and site password rules | `Web/` |
 | Browser fill: manifests, pairings, login matching | `Browser/` |
 | Setting browsers up: each browser's manifest (`BrowserHosts.cs`), the extension found in its profiles (`ExtensionPresence.cs`) and `browser-hosts.toml` (`BrowserHostChoices.cs`), which the app checks at start and every 30 seconds (`Desktop/Session/BrowserHostWatch.cs`) and `keypaste browser on --found` once | `Browser/` |
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |

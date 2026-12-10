@@ -1,4 +1,5 @@
 using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 using Xunit;
 
 namespace Keypaste.Core.Tests.Browser;

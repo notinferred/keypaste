@@ -2,8 +2,8 @@ using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Web;
 using Keypaste.Infrastructure;
 using Xunit;
 

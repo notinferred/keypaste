@@ -1,4 +1,4 @@
-using Keypaste.Core.Browser;
+using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Approval;
 
