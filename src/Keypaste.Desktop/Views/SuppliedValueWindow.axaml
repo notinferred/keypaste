@@ -43,7 +43,8 @@
           <TextBlock Name="ValueLabelText" Classes="label size-13" Text="{Binding ValueLabel}" />
           <Border Classes="claim-chip" Padding="10,6" CornerRadius="6">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <ctl:RevealedValue x:Name="RevealedText" Source="{Binding Revealed}" MaskedLength="{Binding Revealed.MaskedLength}"
+              <ctl:RevealedValue x:Name="RevealedText" DataContext="{Binding Revealed}" x:DataType="vm:PromptValueReveal"
+                                 Source="{Binding}" MaskedLength="{Binding MaskedLength}"
                                  FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center"
                                  AutomationProperties.Name="The value the agent sent" />
               <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
