@@ -180,7 +180,9 @@ NO_SIGNED_JOB="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS,$SKIPPED_BY_DESI
 CHECKS_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"scripts + workflows","conclusion":"success"/"scripts + workflows","conclusion":"skipped"/')")"
 A_BLOCKING_JOB_FAILED="$(jobs_of_the_tag_run "$WHOLE"',{"name":"backend, integration and compat (macos-15)","conclusion":"failure"}')"
 WEEKLY_ONLY_JOBS_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED")"
+PUSH_RUN_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"push-run","conclusion":"skipped"}')"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
+PUSH_RUN_FAILED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"push-run","conclusion":"failure"}')"
 AN_UNKNOWN_JOB_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"nightly-depth (${{ matrix.os }})","conclusion":"skipped"}')"
 A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
@@ -241,6 +243,10 @@ JOBS="$A_BLOCKING_JOB_FAILED"
 run_case "a-blocking-job-failed" ok "$GREEN" "$SUBJECT" 1 "backend, integration and compat (macos-15) ended failure" "$SHA" "$REF"
 JOBS="$WEEKLY_ONLY_JOBS_SKIPPED"
 run_case "weekly-only-jobs-skipped" ok "$GREEN" "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$PUSH_RUN_SKIPPED"
+run_case "push-run-skipped" ok "$GREEN" "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$PUSH_RUN_FAILED"
+run_case "push-run-failed" ok "$GREEN" "$SUBJECT" 1 "push-run ended failure" "$SHA" "$REF"
 JOBS="$AN_UNKNOWN_JOB_SKIPPED"
 run_case "an-unknown-job-skipped" ok "$GREEN" "$SUBJECT" 1 "nightly-depth (\${{ matrix.os }}) ended skipped" "$SHA" "$REF"
 JOBS="$A_BLOCKING_JOB_SKIPPED"
@@ -302,8 +308,8 @@ echo "  the widened copy accepts a green dispatch with no tag run, so taking onl
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 9 ] \
-  || die "$accepted cases were accepted, expected exactly 9 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
+[ "$accepted" -eq 10 ] \
+  || die "$accepted cases were accepted, expected exactly 10 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose push-run was skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - each required workflow's own push run
