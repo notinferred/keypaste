@@ -364,10 +364,10 @@ public sealed class AccountClient(HttpMessageHandler handler)
     }
 
     private Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-        ShareClient.SendAsync(_handler, request, Timeout, ct);
+        ShareClient.SendAsync(_handler, request, Timeout, TimeProvider.System, ct);
 
     private Task<ShareClient.Answer> ExchangeAsync(HttpRequestMessage request, CancellationToken ct) =>
-        ShareClient.ExchangeAsync(_handler, request, Timeout, ct);
+        ShareClient.ExchangeAsync(_handler, request, Timeout, TimeProvider.System, ct);
 
     private static ShareFailure Map(HttpStatusCode status) => status switch
     {

@@ -154,14 +154,20 @@ public sealed class ShareClientTests : IDisposable
     [Fact]
     public async Task ABodyThatNeverEnds_IsNetwork_WithinTheTimeout()
     {
-        _server.Answer = _ => new HttpResponseMessage(HttpStatusCode.Created) { Content = new StreamContent(new StallingStream()) };
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var failure = await new ShareClient(_server, ShareEndpoint.Default) { Timeout = TimeSpan.FromMilliseconds(200) }
-            .RevokeAsync(_id, "token", CancellationToken.None)
-            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        using var body = new StallingStream();
+        _server.Answer = _ => new HttpResponseMessage(HttpStatusCode.Created) { Content = new StreamContent(body) };
+        var clock = new ManualClock();
+        var client = new ShareClient(_server, ShareEndpoint.Default) { Clock = clock };
+
+        var revoking = client.RevokeAsync(_id, "token", CancellationToken.None);
+        await body.Reading.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        clock.Advance(client.Timeout - TimeSpan.FromTicks(1));
+        Assert.False(revoking.IsCompleted, "the exchange ended before its timeout");
+
+        clock.Advance(TimeSpan.FromTicks(1));
+        var failure = await revoking.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.Equal(ShareFailure.Network, failure);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"took {stopwatch.Elapsed}");
     }
 
     [Fact]
@@ -223,6 +229,9 @@ public sealed class ShareClientTests : IDisposable
     /// <summary>A response body whose first byte never arrives.</summary>
     private sealed class StallingStream : Stream
     {
+        /// <summary>Set once the body is first read, so a test knows the exchange is waiting on it.</summary>
+        internal TaskCompletionSource Reading { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public override bool CanRead => true;
 
         public override bool CanSeek => false;
@@ -235,6 +244,7 @@ public sealed class ShareClientTests : IDisposable
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {
+            Reading.TrySetResult();
             await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             return 0;
         }
