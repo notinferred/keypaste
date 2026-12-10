@@ -223,6 +223,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>The new value of a masked row; empty keeps the one the field has.</summary>
     internal SecretField Value { get; }
 
+    /// <summary>Whether <paramref name="field"/> is this row's value, as the generator's target is named.</summary>
+    internal bool Holds(SecretField? field) => ReferenceEquals(Value, field);
+
     /// <summary>What its eye shows: what was typed, or while nothing is, the value the field keeps.</summary>
     internal SecretFieldReveal Revealed { get; }
 
