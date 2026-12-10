@@ -41,9 +41,7 @@ public sealed class DesktopShellApprovalTests
     /// <summary>A load of <c>ci</c>'s dev stage from zsh 300 in <paramref name="app"/>, on a connection of its own as each hook makes.</summary>
     private static async Task<EnvReply?> LoadAsync(PromptedApp app, string inApp = _terminal)
     {
-        var answering = app.Authority.Answering;
-        Assert.NotNull(answering);
-        answering.Peer = () => InShell(inApp);
+        app.ShellPeer = () => InShell(inApp);
         await using var client = await app.ConnectAsync();
 
         return await client.LoadShellAsync(

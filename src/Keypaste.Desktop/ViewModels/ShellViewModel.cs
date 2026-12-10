@@ -931,7 +931,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         List<AppVaultSession> open = Vaults is { } vaults ? [.. vaults.All.Select(vault => vault.Session)] : [_session];
 
-        return open.Select(AuthorityOf).Any(authority => authority?.Answering?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
+        return open.Select(AuthorityOf).Any(authority => authority?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
     }
 
     /// <summary>Builds the current destination's content.</summary>
@@ -968,8 +968,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ProjectElsewhere = project => HasProjectElsewhere(itemsVault, project),
                 RunCommandCopied = OfferCliLink,
                 Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
-                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.Answering?.EndShellGrants(project, stage),
-                AskSeal = prompt => AuthorityOf(itemsVault)?.Answering is { } answering ? answering.AskSealAgainAsync(prompt, CancellationToken.None).AsTask() : Task.FromResult(false),
+                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
+                AskSeal = prompt => AuthorityOf(itemsVault) is { } authority ? authority.AskSealAgainAsync(prompt, CancellationToken.None) : Task.FromResult(false),
             },
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),

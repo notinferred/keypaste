@@ -38,7 +38,8 @@ internal sealed class PromptedApp : IAsyncDisposable
                 channel.Shown += (_, window) => Windows.Add(window);
                 return around is null ? channel : around(channel);
             },
-            turns: Turns);
+            turns: Turns,
+            started: authority => authority.Peer = () => ShellPeer());
 #pragma warning restore CA2000
     }
 
@@ -50,6 +51,9 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal PromptTurns Turns { get; } = new();
 
     internal AppAuthority Authority { get; }
+
+    /// <summary>The process a connection comes from, as each unlock's authority reads the shell above it; the pipe's own caller unless a test gives another.</summary>
+    internal Func<Core.Ipc.PeerLineage?> ShellPeer { get; set; } = () => Core.Ipc.PipeCaller.Lineage;
 
     internal string Vault { get; }
 

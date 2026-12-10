@@ -63,6 +63,7 @@ internal sealed class SessionHost : IDisposable
     private readonly PromptTurns? _turns;
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
+    private readonly Action<SessionAuthority>? _started;
     private readonly Lock _gate = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
@@ -78,6 +79,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, which write to the same log, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
+    /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -88,7 +90,8 @@ internal sealed class SessionHost : IDisposable
         PromptTurns? turns = null,
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
-        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null)
+        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
+        Action<SessionAuthority>? started = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
@@ -101,6 +104,7 @@ internal sealed class SessionHost : IDisposable
         _turns = turns;
         _otherKeys = otherKeys;
         _otherVaults = otherVaults;
+        _started = started;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
         _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
@@ -240,15 +244,25 @@ internal sealed class SessionHost : IDisposable
         }
     }
 
-    /// <summary>What answers each request under the live unlock, or null while locked.</summary>
-    internal SessionAuthority? Answering
+    /// <summary>Ends the denial an Activity line names, as Let it ask again does; false while locked or when it named none.</summary>
+    /// <returns>Whether a denial ended.</returns>
+    internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
+        Current()?.LetAskAgain(session, requester, requesterLabel, where, variable) == true;
+
+    /// <summary>Ends every shell's Allow in this terminal for a stage that was renamed; none while locked.</summary>
+    /// <returns>How many ended.</returns>
+    internal int EndShellGrants(string project, string stage) => Current()?.EndShellGrants(project, stage) ?? 0;
+
+    /// <summary>Asks the person to seal a changed folder file again; false while locked.</summary>
+    /// <returns>Whether the person sealed it.</returns>
+    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
+        Current() is { } hosted ? hosted.AskSealAgainAsync(prompt, cancellationToken).AsTask() : Task.FromResult(false);
+
+    private Hosted? Current()
     {
-        get
+        lock (_gate)
         {
-            lock (_gate)
-            {
-                return _hosted?.Authority;
-            }
+            return _hosted;
         }
     }
 
@@ -513,7 +527,7 @@ internal sealed class SessionHost : IDisposable
                 return;
             }
 
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults);
+            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started);
             _hosted = hosted;
 
             // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -656,7 +670,13 @@ internal sealed class SessionHost : IDisposable
         /// <summary>The session the authority answers the run Terminal starts under while the launch endpoint still accepts, or null.</summary>
         internal string? Launching => _launching is { IsCompleted: false } ? _server.Authority.Serving : null;
 
-        internal SessionAuthority Authority => _server.Authority;
+        internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
+            _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
+
+        internal int EndShellGrants(string project, string stage) => _server.Authority.EndShellGrants(project, stage);
+
+        internal ValueTask<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
+            _server.Authority.AskSealAgainAsync(prompt, cancellationToken);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 
@@ -715,7 +735,8 @@ internal sealed class SessionHost : IDisposable
             Action<Exception>? unexpected,
             PromptTurns? turns,
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
-            Func<IReadOnlyList<UnlockedVault>>? otherVaults)
+            Func<IReadOnlyList<UnlockedVault>>? otherVaults,
+            Action<SessionAuthority>? started)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
@@ -764,6 +785,7 @@ internal sealed class SessionHost : IDisposable
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,
                 });
+                started?.Invoke(server.Authority);
 
                 string? launchFailure = null;
 
