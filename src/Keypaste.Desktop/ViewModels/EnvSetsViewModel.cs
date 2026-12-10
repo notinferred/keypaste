@@ -364,7 +364,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     {
         var catalog = ProjectCatalog.Read(vault);
         _stages = catalog.Projects.ToDictionary(listing => listing.Name, listing => listing.Environments.Count, StringComparer.Ordinal);
-        Projects = [.. catalog.Projects.Select(listing => listing.Name)];
+        Projects = catalog.Names;
         ListRows();
         PendingFix = null;
         MalformedTags = [.. catalog.Problems.Select(Row)];

@@ -679,8 +679,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        List<ProjectMembership> stages = [.. ProjectCatalog.Read(vault).Projects
-            .SelectMany(project => project.Environments.Select(stage => new ProjectMembership(project.Name, stage.Name)))];
+        List<ProjectMembership> stages = [.. ProjectCatalog.Read(vault).Stages];
 
         if (stages.Count == 0)
         {
