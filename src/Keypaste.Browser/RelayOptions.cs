@@ -31,6 +31,9 @@ internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList
     /// <summary>Starts the app installed with the relay when the person's click finds keypaste closed; null starts nothing, as a command installed alone.</summary>
     internal ClosedApp? ClosedApp { get; init; }
 
+    /// <summary>The clock the relay's own waits run on: its polls for an unlock, their deadline and its bound on an owner's answer; each pipe's connect is timed by the system.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// Finds, at each attach, the vaults the app has unlocked now, then the vault from
     /// <c>KEYPASTE_VAULT</c> or chosen in <c>app.toml</c>, then the local account's others, and their pipes; a browser passes
