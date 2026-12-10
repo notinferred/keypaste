@@ -1,5 +1,5 @@
+using Keypaste.Core.Install;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Updates;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;

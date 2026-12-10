@@ -1,6 +1,6 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Removal;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

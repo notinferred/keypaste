@@ -1,4 +1,4 @@
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Linking;
@@ -135,7 +135,7 @@ public sealed class LinuxCliLink : ICliLink
     /// <summary>Where the link is for one home.</summary>
     /// <param name="home">The person's home directory.</param>
     /// <returns><c>~/.local/bin/keypaste</c>.</returns>
-    internal static string LinkPathFor(string home) => Path.Combine(home, ".local", "bin", McpServerLocator.FileName);
+    internal static string LinkPathFor(string home) => Path.Combine(home, ".local", "bin", CliProgram.FileName);
 
     private static CliLinkResult Refused(CliLinkRefusal refusal) => new(CliLinkOutcome.Refused, refusal);
 

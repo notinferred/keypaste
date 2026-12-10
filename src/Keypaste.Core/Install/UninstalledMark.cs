@@ -1,7 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Home;
 
-namespace Keypaste.Core.Removal;
+namespace Keypaste.Core.Install;
 
 /// <summary>
 /// The mark a finished <c>keypaste uninstall</c> or Help › Uninstall keypaste… leaves in keypaste's home, which removal keeps, so no

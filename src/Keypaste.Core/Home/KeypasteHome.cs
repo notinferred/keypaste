@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Home;
 
 /// <summary>Where keypaste keeps the state that belongs to a machine rather than to a vault.</summary>
@@ -28,7 +29,7 @@ public static class KeypasteHome
     /// <summary>Release 1.0.0's folder links, which the app moves into each folder's sealed <c>.env.keypaste</c> at each vault's unlock.</summary>
     public const string ProjectsFileName = "projects.json";
 
-    /// <summary>The mark a finished uninstall leaves, so no request starts keypaste until the person opens it (<see cref="Removal.UninstalledMark"/>).</summary>
+    /// <summary>The mark a finished uninstall leaves, so no request starts keypaste until the person opens it (<c>Install.UninstalledMark</c>).</summary>
     public const string UninstalledFileName = "uninstalled";
 
     /// <summary>Resolves keypaste's home directory. The directory is not created.</summary>

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Microsoft.Win32;
 using Xunit;
 
@@ -26,7 +27,7 @@ public sealed partial class BrowserVerbTests : IDisposable
         _harness.Environment["LOCALAPPDATA"] = Path.Combine(_harness.Directory, "local");
         _places = HostPlaces.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform, _harness.HostRegistryRoot);
 
-        _harness.ProcessPath = Path.Combine(_harness.Directory, "bin", McpServerLocator.ExecutableName);
+        _harness.ProcessPath = Path.Combine(_harness.Directory, "bin", CliProgram.ExecutableName);
         Directory.CreateDirectory(Path.GetDirectoryName(_harness.ProcessPath)!);
         File.WriteAllText(_harness.ProcessPath, string.Empty);
         Assert.True(HostProgram.TryForTheCli(_harness.ProcessPath, appImage: null, out var program, out var error), error);

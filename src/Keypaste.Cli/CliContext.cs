@@ -7,6 +7,7 @@ using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Import;
+using Keypaste.Core.Install;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -114,7 +115,7 @@ internal sealed class CliContext
 #pragma warning restore RS0030
 
     /// <summary>How this copy was installed, which <c>update</c> names; a test gives its own.</summary>
-    internal Func<InstallRoute> InstallRoute { get; init; } = () => Core.Updates.InstallRoute.ForThisProcess(KeypasteProgram.Cli);
+    internal Func<InstallRoute> InstallRoute { get; init; } = () => Core.Install.InstallRoute.ForThisProcess(KeypasteProgram.Cli);
 
     /// <summary>The running version <c>update</c> reports and compares; a test gives one it cannot read.</summary>
     internal string RunningVersion { get; init; } = CoreInfo.Version;

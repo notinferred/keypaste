@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -470,7 +471,7 @@ public sealed class DoctorVerbTests : IDisposable
     /// <summary>This keypaste first on PATH, and a chosen vault that is a KeePass database.</summary>
     private void Healthy()
     {
-        _harness.ProcessPath = Plant(Bin, McpServerLocator.FileName);
+        _harness.ProcessPath = Plant(Bin, CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(This);
         _harness.Environment["PATH"] = Bin;
         PlantVault(_harness.VaultPath);
@@ -481,7 +482,7 @@ public sealed class DoctorVerbTests : IDisposable
     /// <summary>Another keypaste, in a folder of its own, whose <c>--version</c> prints <paramref name="version"/>.</summary>
     private string Another(string folder, string version)
     {
-        var program = Plant(Path.Combine(_harness.Directory, folder), McpServerLocator.FileName);
+        var program = Plant(Path.Combine(_harness.Directory, folder), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(program);
         _harness.ProcessRunner.Says[program] = version + "\n";
         return program;

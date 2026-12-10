@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Settings;
@@ -81,8 +82,8 @@ public sealed class SetupVerbTests
 
     // On macOS the bridge is registered with every link in its path resolved, /var's among them.
     private static string ServerPath(CliHarness harness) => OperatingSystem.IsMacOS()
-        ? PathIdentity.Canonical(Path.Combine(harness.Directory, McpServerLocator.ExecutableName))
-        : Path.Combine(harness.Directory, McpServerLocator.ExecutableName);
+        ? PathIdentity.Canonical(Path.Combine(harness.Directory, CliProgram.ExecutableName))
+        : Path.Combine(harness.Directory, CliProgram.ExecutableName);
 
     private static McpClientMachine Machine(CliHarness harness) =>
         McpClientMachine.From(name => harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);

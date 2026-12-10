@@ -12,6 +12,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
@@ -442,9 +443,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>Whether the arguments start the app for a request that found keypaste closed (S-0008c).</summary>
     /// <param name="args">The process's arguments.</param>
-    /// <returns>True when <see cref="Core.Ownership.InstalledApp.StartFlag"/> is among them.</returns>
+    /// <returns>True when <see cref="InstalledApp.StartFlag"/> is among them.</returns>
     internal static bool StartsForRequest(IEnumerable<string> args) =>
-        args.Any(arg => string.Equals(arg, Core.Ownership.InstalledApp.StartFlag, StringComparison.Ordinal));
+        args.Any(arg => string.Equals(arg, InstalledApp.StartFlag, StringComparison.Ordinal));
 
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>

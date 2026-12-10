@@ -7,6 +7,7 @@ using Keypaste.Cli.Commands;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
@@ -177,7 +178,7 @@ public sealed class StatusTests : IDisposable
     public async Task Something_doctor_would_fix_says_to_run_doctor()
     {
         Healthy();
-        Register(McpConfigLocation.Cursor, McpServerLocator.FileName, "mcp");
+        Register(McpConfigLocation.Cursor, CliProgram.FileName, "mcp");
         await using var owner = SessionOwner.Start(_harness);
 
         _harness.AssertExit(ExitCode.Success, _harness.Run());
@@ -196,7 +197,7 @@ public sealed class StatusTests : IDisposable
     {
         Healthy();
         await using var owner = SessionOwner.Start(_harness);
-        var old = Plant(Path.Combine(_harness.Directory, "old"), McpServerLocator.FileName);
+        var old = Plant(Path.Combine(_harness.Directory, "old"), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(old);
         _harness.ProcessRunner.Says[old] = "0.0.1\n";
         Register(McpConfigLocation.Cursor, old, "mcp");
@@ -285,7 +286,7 @@ public sealed class StatusTests : IDisposable
     /// <summary>This keypaste, and a chosen vault that is a KeePass database.</summary>
     private void Healthy()
     {
-        _harness.ProcessPath = Plant(Path.Combine(_harness.Directory, "bin"), McpServerLocator.FileName);
+        _harness.ProcessPath = Plant(Path.Combine(_harness.Directory, "bin"), CliProgram.FileName);
         _harness.ProcessRunner.Installed.Add(This);
         PlantVault(_harness.VaultPath);
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(Home, _harness.VaultPath, onlyIfNone: false));

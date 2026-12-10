@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 using Xunit;

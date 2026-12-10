@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace Keypaste.Core.Launch;
+namespace Keypaste.Core.Processes;
 
 /// <summary>
 /// Keeps an agent's command and everything it starts from outliving the run, so no descendant keeps

@@ -1,4 +1,4 @@
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Install;
 
 namespace Keypaste.Core.Tests;
 

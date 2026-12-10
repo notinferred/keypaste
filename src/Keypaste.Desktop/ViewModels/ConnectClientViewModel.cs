@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -328,7 +329,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (found.Target is not { } target)
         {
-            Message = Sentence(found.Error ?? $"{McpServerLocator.FileName} was not found");
+            Message = Sentence(found.Error ?? $"{CliProgram.FileName} was not found");
             return;
         }
 
@@ -677,7 +678,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     // keypaste is written in lower case even where it begins a sentence.
     private static string Sentence(string text)
     {
-        var opened = text.StartsWith(McpServerLocator.FileName, StringComparison.Ordinal) ? text : char.ToUpperInvariant(text[0]) + text[1..];
+        var opened = text.StartsWith(CliProgram.FileName, StringComparison.Ordinal) ? text : char.ToUpperInvariant(text[0]) + text[1..];
         return opened.EndsWith('.') ? opened : opened + ".";
     }
 

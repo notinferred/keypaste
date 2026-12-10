@@ -1,8 +1,8 @@
 using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Removal;
-using Keypaste.Core.Updates;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 

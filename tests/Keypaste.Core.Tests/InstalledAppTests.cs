@@ -1,5 +1,4 @@
-using Keypaste.Core.Ownership;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Install;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

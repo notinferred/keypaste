@@ -1,10 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Keypaste.Core.Home;
-using Keypaste.Core.Launch;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Processes;
 
-namespace Keypaste.Core.Ownership;
+namespace Keypaste.Core.Install;
 
 /// <summary>Starts keypaste's desktop app for a request that found it closed.</summary>
 public interface IAppStarter

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -16,7 +17,6 @@ namespace Keypaste.Core.Updates;
 /// </remarks>
 internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher launcher) : IPlatformUpdate
 {
-    internal const string Hdiutil = "/usr/bin/hdiutil";
     internal const string Ditto = "/usr/bin/ditto";
     internal const string Codesign = "/usr/bin/codesign";
     internal const string Spctl = "/usr/sbin/spctl";
@@ -74,7 +74,7 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
         // The updater's empty folder under keypaste's home is the image's mount point.
         var mount = staging;
 
-        if (!Run(Hdiutil, "attach", package, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount).Succeeded)
+        if (!Run(MacAppLocation.Hdiutil, "attach", package, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount).Succeeded)
         {
             return UpdateInstall.Refused(UpdateRefusal.SignatureInvalid);
         }
@@ -98,7 +98,7 @@ internal sealed class MacBundleUpdate(IProcessRunner runner, IUpdateLauncher lau
         }
         finally
         {
-            Run(Hdiutil, "detach", mount, "-force");
+            Run(MacAppLocation.Hdiutil, "detach", mount, "-force");
         }
 
         if (Check(staged, bundle, version) is { } refusal)

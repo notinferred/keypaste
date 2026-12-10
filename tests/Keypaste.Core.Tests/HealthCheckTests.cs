@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Health;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
@@ -31,7 +32,7 @@ public sealed class HealthCheckTests : IDisposable
 
     private string KeypasteHomeDirectory => Path.Combine(_root, "keypaste-home");
 
-    private string This => Path.Combine(_root, "this", McpServerLocator.ExecutableName);
+    private string This => Path.Combine(_root, "this", CliProgram.ExecutableName);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
@@ -155,7 +156,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public void Help_follows_mcp_at_once_and_a_registration_that_refuses_its_arguments_is_a_fix()
     {
-        var command = PlantAt(Path.Combine(_root, "bin", McpServerLocator.ExecutableName));
+        var command = PlantAt(Path.Combine(_root, "bin", CliProgram.ExecutableName));
         var scope = Scope(McpClientMachine.CurrentPlatform);
         Register(scope.Machine, command, "mcp", "--client-label", "cursor", "--frobnicate");
         var runner = new Runner();
@@ -189,7 +190,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public void With_no_runner_nothing_is_started_and_no_version_is_known()
     {
-        var command = PlantAt(Path.Combine(_root, "bin", McpServerLocator.ExecutableName));
+        var command = PlantAt(Path.Combine(_root, "bin", CliProgram.ExecutableName));
         var scope = Scope(McpClientMachine.CurrentPlatform);
         Register(scope.Machine, command, "mcp");
 
@@ -202,7 +203,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public void A_registration_pinned_to_a_vault_that_is_not_there_is_a_fix()
     {
-        var command = PlantAt(Path.Combine(_root, "bin", McpServerLocator.ExecutableName));
+        var command = PlantAt(Path.Combine(_root, "bin", CliProgram.ExecutableName));
         var vault = Path.Combine(_root, "moved.kdbx");
         var scope = Scope(McpClientMachine.CurrentPlatform);
         Register(scope.Machine, command, "mcp", "--vault", vault, "--client-label", "cursor");
@@ -215,7 +216,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public void A_registration_pinned_to_several_vaults_is_a_fix_when_any_one_is_not_there()
     {
-        var command = PlantAt(Path.Combine(_root, "bin", McpServerLocator.ExecutableName));
+        var command = PlantAt(Path.Combine(_root, "bin", CliProgram.ExecutableName));
         var there = Path.Combine(_root, "Personal.kdbx");
         File.WriteAllText(there, string.Empty);
         var moved = Path.Combine(_root, "Acme.kdbx");
@@ -439,8 +440,8 @@ public sealed class HealthCheckTests : IDisposable
         var relative = Path.GetRelativePath(Environment.CurrentDirectory, skipped);
         Assert.SkipWhen(Path.IsPathFullyQualified(relative), "the temporary folder is on another drive than the one the tests run in");
 
-        PlantAt(Path.Combine(skipped, McpServerLocator.ExecutableName));
-        var other = PlantAt(Path.Combine(_root, "bin", McpServerLocator.ExecutableName));
+        PlantAt(Path.Combine(skipped, CliProgram.ExecutableName));
+        var other = PlantAt(Path.Combine(_root, "bin", CliProgram.ExecutableName));
         var runner = new Runner();
 
         var path = PathReading.Read(Scope(McpClientMachine.CurrentPlatform, relative + Path.PathSeparator + Path.GetDirectoryName(other)), runner);

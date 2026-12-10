@@ -1,6 +1,6 @@
 using System.Globalization;
+using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Removal;
 
 namespace Keypaste.Core.Ownership;
 

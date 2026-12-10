@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 

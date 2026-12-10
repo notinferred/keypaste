@@ -1,5 +1,5 @@
 using System.Globalization;
-using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
 
 namespace Keypaste.Core.Linking;
@@ -62,7 +62,6 @@ public sealed class MacCliLink : ICliLink
 
     private const string _osascript = "/usr/bin/osascript";
     private const string _bundled = ".app/Contents/MacOS/keypaste";
-    private const string _translocated = "/AppTranslocation/";
     private const string _homebrew = "/opt/homebrew/bin/keypaste";
     private const string _errorMarker = "execution error: ";
 
@@ -114,16 +113,6 @@ public sealed class MacCliLink : ICliLink
 
     /// <inheritdoc/>
     public string BackupPath { get; }
-
-    /// <summary>Whether <paramref name="path"/> is in the read-only copy Gatekeeper runs a downloaded app from, which is gone once it quits.</summary>
-    /// <param name="path">A path inside the app.</param>
-    /// <returns><see langword="true"/> for a translocated path.</returns>
-    public static bool IsTranslocated(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-
-        return path.Contains(_translocated, StringComparison.Ordinal);
-    }
 
     /// <inheritdoc/>
     public CliLinkStatus Read()
@@ -235,7 +224,7 @@ public sealed class MacCliLink : ICliLink
     ];
 
     // A link into a mounted disk image or a translocated copy dangles once it is ejected or quits.
-    private bool RunsFromTemporaryLocation => McpServerLocator.IsTransient(_target, McpClientPlatform.MacOS);
+    private bool RunsFromTemporaryLocation => MacAppLocation.IsTransient(_target);
 
     private static CliLinkResult Refused(CliLinkRefusal refusal) => new(CliLinkOutcome.Refused, refusal);
 

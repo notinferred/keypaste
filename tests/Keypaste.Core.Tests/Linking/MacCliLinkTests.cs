@@ -1,4 +1,5 @@
 using System.Text;
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Processes;
 using Xunit;
@@ -68,7 +69,7 @@ public sealed class MacCliLinkTests : IDisposable
         var runner = new Runner(Succeeds);
         var link = For(target, runner);
 
-        Assert.False(MacCliLink.IsTranslocated("/Applications/keypaste.app/Contents/MacOS/keypaste"));
+        Assert.False(MacAppLocation.IsTranslocated("/Applications/keypaste.app/Contents/MacOS/keypaste"));
         Assert.True(link.Read().Translocated);
         Assert.Equal(Refused(CliLinkRefusal.Translocated), link.Link());
 

@@ -1,3 +1,4 @@
+using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Resources;

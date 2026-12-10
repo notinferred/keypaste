@@ -1,6 +1,5 @@
-using Keypaste.Core.Ownership;
+using Keypaste.Core.Install;
 using Keypaste.Core.Processes;
-using Keypaste.Core.Updates;
 
 namespace Keypaste.Core.Removal;
 

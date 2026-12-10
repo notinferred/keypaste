@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 using Xunit;

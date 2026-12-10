@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
-using Keypaste.Core.Linking;
 using Keypaste.Infrastructure;
 
-namespace Keypaste.Core.Updates;
+namespace Keypaste.Core.Install;
 
 /// <summary>How this copy of the app was installed, which decides the package an update downloads and how it is put in place.</summary>
 public enum UpdateKind
@@ -67,7 +66,7 @@ public sealed record UpdateTarget(UpdateKind Kind, string InstalledPath)
                     && string.Equals(Path.GetFileName(contents), "Contents", StringComparison.Ordinal)
                     && bundle.EndsWith(".app", StringComparison.Ordinal)
                     && !bundle.StartsWith("/Volumes/", StringComparison.Ordinal)
-                    && !MacCliLink.IsTranslocated(bundle)
+                    && !MacAppLocation.IsTranslocated(bundle)
                         ? new UpdateTarget(UpdateKind.MacBundle, bundle)
                         : null;
 

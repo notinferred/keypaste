@@ -1,7 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
-using Keypaste.Core.Updates;
+using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 

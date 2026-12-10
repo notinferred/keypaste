@@ -15,7 +15,7 @@
 #   notinferred/homebrew-keypaste   Casks/keypaste.rb (the app) and Formula/keypaste.rb (the command alone)
 #   notinferred/scoop-keypaste      bucket/keypaste-app.json (the app) and bucket/keypaste.json (the command alone)
 #
-# The names are the ones src/Keypaste.Core/Updates/InstallRoute.cs recognizes, so a copy these install names its own
+# The names are the ones src/Keypaste.Core/Install/InstallRoute.cs recognizes, so a copy these install names its own
 # update command.
 #
 # winget renders winget's manifests for the signed MSI, from the same release manifest, into the folder a pull request to

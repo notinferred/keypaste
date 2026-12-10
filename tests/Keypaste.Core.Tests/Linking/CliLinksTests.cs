@@ -1,5 +1,5 @@
+using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
-using Keypaste.Core.Updates;
 using Xunit;
 
 namespace Keypaste.Core.Tests.Linking;
