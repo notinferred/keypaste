@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
@@ -626,8 +627,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal void Wake() => IsAsleep = false;
 
     /// <summary>Says that a <c>keypaste:</c> link waits for the unlock, which acts on it once a vault opens.</summary>
-    internal void SayLinkWaits(Core.Ownership.HandedLinkKind kind) =>
-        Message = kind == Core.Ownership.HandedLinkKind.Share ? Resources.Strings.UnlockToOpenTheShareLink : Resources.Strings.UnlockToFinishSigningIn;
+    internal void SayLinkWaits(HandedLinkKind kind) =>
+        Message = kind == HandedLinkKind.Share ? Resources.Strings.UnlockToOpenTheShareLink : Resources.Strings.UnlockToFinishSigningIn;
 
     /// <summary>How many characters have been typed. The control renders this many dots.</summary>
     internal int MaskedLength => _master.Length;

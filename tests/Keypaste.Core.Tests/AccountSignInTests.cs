@@ -436,12 +436,12 @@ public sealed class AccountSignInTests : IDisposable
     [InlineData("https://api.keypaste.com/v1/account/confirm?l=AAAA&c=x", false)]
     public void Only_a_sign_in_link_of_exactly_its_shape_is_read(string text, bool reads)
     {
-        Assert.Equal(reads, Keypaste.Core.Ownership.HandedLink.TryParse(text, out var link));
+        Assert.Equal(reads, HandedLink.TryParse(text, out var link));
         if (reads)
         {
-            Assert.Equal(Keypaste.Core.Ownership.HandedLinkKind.SignIn, link!.Kind);
+            Assert.Equal(HandedLinkKind.SignIn, link!.Kind);
             Assert.Equal("AAAAAAAAAAAAAAAAAAAAAA", link.Id);
-            Assert.True(Keypaste.Core.Ownership.HandedLink.TryParse(link.Text(), out var again));
+            Assert.True(HandedLink.TryParse(link.Text(), out var again));
             Assert.Equal(link, again);
         }
     }

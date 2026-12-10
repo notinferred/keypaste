@@ -16,6 +16,7 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Removal;
@@ -299,7 +300,7 @@ internal sealed partial class App : Application, IDisposable
             {
                 OpenWindow();
 
-                if (path is not null && Core.Ownership.HandedLink.TryParse(path, out var link))
+                if (path is not null && HandedLink.TryParse(path, out var link))
                 {
                     TakeLink(link);
                 }
@@ -696,7 +697,7 @@ internal sealed partial class App : Application, IDisposable
             OpenWindow();
             TakeHanded(path);
         }
-        else if (e is ProtocolActivatedEventArgs { Uri: { } uri } && Core.Ownership.HandedLink.TryParse(uri.OriginalString, out var link))
+        else if (e is ProtocolActivatedEventArgs { Uri: { } uri } && HandedLink.TryParse(uri.OriginalString, out var link))
         {
             TakeLink(link);
         }

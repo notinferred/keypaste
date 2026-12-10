@@ -1,7 +1,6 @@
 #pragma warning disable RS0030 // Opening a share drives the share client.
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Keypaste.Core.Ownership;
 
 namespace Keypaste.Core.Online;
 
