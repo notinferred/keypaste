@@ -3,9 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -20,6 +17,10 @@ internal sealed class FormKeys : AvaloniaObject
 
     public static readonly AttachedProperty<Func<string?>?> DraftProperty =
         AvaloniaProperty.RegisterAttached<FormKeys, Control, Func<string?>?>("Draft");
+
+    /// <summary>Raised from a form whose Cancel finds a draft, for whatever holds it to ask whether to discard it; unhandled, the form cancels at once.</summary>
+    public static readonly RoutedEvent<DiscardAskedEventArgs> DiscardAskedEvent =
+        RoutedEvent.Register<FormKeys, DiscardAskedEventArgs>("DiscardAsked", RoutingStrategies.Bubble);
 
     static FormKeys()
     {
@@ -90,12 +91,27 @@ internal sealed class FormKeys : AvaloniaObject
 
     private static void Cancel(Control form, ICommand cancel)
     {
-        if (GetDraft(form)?.Invoke() is { } draft && form.FindAncestorOfType<ShellView>()?.DataContext is ShellViewModel shell)
+        if (GetDraft(form)?.Invoke() is { } draft)
         {
-            shell.AskDiscard(draft, () => cancel.Execute(null));
-            return;
+            var asked = new DiscardAskedEventArgs(draft, () => cancel.Execute(null));
+            form.RaiseEvent(asked);
+
+            if (asked.Handled)
+            {
+                return;
+            }
         }
 
         cancel.Execute(null);
     }
+}
+
+/// <summary>A form's draft, and the Cancel that discards it, for whoever asks the person first.</summary>
+internal sealed class DiscardAskedEventArgs(string draft, Action discard) : RoutedEventArgs(FormKeys.DiscardAskedEvent)
+{
+    /// <summary>What the form holds, as the question names it.</summary>
+    internal string Draft { get; } = draft;
+
+    /// <summary>The form's Cancel, to run once the person chose to discard.</summary>
+    internal Action Discard { get; } = discard;
 }

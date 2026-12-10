@@ -67,6 +67,7 @@ internal sealed partial class ShellView : UserControl
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
+        AddHandler(FormKeys.DiscardAskedEvent, OnDiscardAsked);
         AddHandler(PointerReleasedEvent, OnControlClick, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShiftF10, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShiftF10, RoutingStrategies.Tunnel);
@@ -335,6 +336,16 @@ internal sealed partial class ShellView : UserControl
         // Attached, not set as the row's ContextFlyout, which would open itself at the next request.
         FlyoutBase.SetAttachedFlyout(anchor, menu);
         menu.ShowAt(anchor, showAtPointer: e.TryGetPosition(anchor, out _));
+    }
+
+    /// <summary>Escape on a form holding a draft asks first whether to discard it, as the shell asks for every draft.</summary>
+    private void OnDiscardAsked(object? sender, DiscardAskedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell)
+        {
+            shell.AskDiscard(e.Draft, e.Discard);
+            e.Handled = true;
+        }
     }
 
     /// <summary>macOS opens a context menu on a Control-click as on a right-click.</summary>
