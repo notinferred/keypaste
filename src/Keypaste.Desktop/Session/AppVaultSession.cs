@@ -1080,9 +1080,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_gate)
         {
-            var held = _claim is { } own && own.Vault.Names(path) ? own
-                : _restoring is { } restored && restored.Vault.Names(path) ? restored
-                : abandoned is { } kept && kept.Vault.Names(path) ? kept
+            var held = _claim is { } own && own.Names(path) ? own
+                : _restoring is { } restored && restored.Names(path) ? restored
+                : abandoned is { } kept && kept.Names(path) ? kept
                 : null;
 
             if (abandoned is not null && !ReferenceEquals(held, abandoned))
