@@ -68,7 +68,8 @@ internal sealed partial class KeePassInterop
 
         if (kept is null)
         {
-            kept = new PwEntry(false, true) { Uuid = Holds(id) ? new PwUuid(true) : id };
+            kept = NewEntry();
+            kept.Uuid = Holds(id) ? new PwUuid(true) : id;
             SetField(kept, PwDefs.TitleField, name.Title);
             SetField(kept, PwDefs.UserNameField, string.Empty);
             SetField(kept, PwDefs.PasswordField, string.Empty);
@@ -85,14 +86,14 @@ internal sealed partial class KeePassInterop
                 PwEntry copy = kept.CloneDeep();
                 copy.SetUuid(Holds(otherId) ? new PwUuid(true) : otherId, true);
                 Untombstone(copy.Uuid);
-                kept.ParentGroup.AddEntry(copy, true, true);
+                MoveInto(kept.ParentGroup, copy);
             }
 
             if (!placed)
             {
                 kept.ParentGroup.Entries.Remove(kept);
                 kept.PreviousParentGroup = PwUuid.Zero;
-                EnsureGroup(name.GroupPath).AddEntry(kept, true, true);
+                MoveInto(EnsureGroup(name.GroupPath), kept);
             }
 
             if (!titled || !HoldsValue(kept))

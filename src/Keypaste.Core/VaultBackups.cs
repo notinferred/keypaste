@@ -459,20 +459,21 @@ public static class VaultBackups
     /// a test can act at the one instant between the two.
     /// </param>
     /// <param name="waitBetweenAttempts">Called instead of sleeping between rename attempts.</param>
+    /// <param name="clock">What dates the copy of the vault the restore replaces; the system's clock when null.</param>
     internal static VaultRestoreReport Restore(
-        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts)
+        VaultClaim claim, VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(validated);
         claim.CheckHolds(validated.VaultPath, nameof(claim));
 
-        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts));
+        var restored = KeePassInterop.WhileNoSaveReplaces(() => Replace(validated, beforeReplacing, waitBetweenAttempts, clock ?? TimeProvider.System));
         SeenSaveCount.Remember(claim.Home, claim.Vault, validated.SaveCount);
         return restored;
     }
 
     private static VaultRestoreReport Replace(
-        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts)
+        VaultBackupSummary validated, Action<string>? beforeReplacing, Action<int>? waitBetweenAttempts, TimeProvider clock)
     {
         var vaultPath = validated.VaultPath;
         var target = WriteTarget(vaultPath);
@@ -495,7 +496,7 @@ public static class VaultBackups
                 if (alreadyKeptAs is null)
                 {
                     Sweep(DirectoryFor(vaultPath));
-                    preserved = Keep(vaultPath, DateTimeOffset.UtcNow, keepApart: false, out _);
+                    preserved = Keep(vaultPath, clock.GetUtcNow(), keepApart: false, out _);
                 }
             }
 
@@ -595,7 +596,7 @@ public static class VaultBackups
 
     /// <summary>A save's retries: <see cref="KeePassInterop.SaveAttempts"/> attempts, sleeping as a save does unless a test waits instead.</summary>
     private static ResiliencePipeline Retrying(Func<Outcome<object>, bool> again, Action<int>? waitBetweenAttempts) =>
-        Retries.OnThisThread(KeePassInterop.SaveAttempts, again, waitBetweenAttempts ?? KeePassInterop.SleepAfter);
+        Retries.OnThisThread(KeePassInterop.SaveAttempts, again, waitBetweenAttempts ?? (attempt => KeePassInterop.SleepAfter(attempt, TimeProvider.System)));
 
     /// <summary>The listed backup already holding exactly these bytes, if one does.</summary>
     private static VaultBackup? HeldBy(string vaultPath, byte[] liveDigest)

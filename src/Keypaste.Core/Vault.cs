@@ -47,9 +47,10 @@ public sealed class Vault : IDisposable
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
-    private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim)
+    private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, TimeProvider clock)
     {
         _interop = interop;
+        _interop.Clock = clock;
         _claim = claim;
         Path = path;
         _stamp = stamp;
@@ -59,14 +60,22 @@ public sealed class Vault : IDisposable
         _isOldFormat = interop.ReadOldFormat;
 
         // Gone from memory at unlock without a save of its own; the next save writes the vault without them.
-        Projects.ImportRecords.ForgetExpired(interop.ReadImports(), TimeProvider.System.GetUtcNow(), interop.ForgetImport);
+        Projects.ImportRecords.ForgetExpired(interop.ReadImports(), clock.GetUtcNow(), interop.ForgetImport);
 
         // Matched back in memory as well, so an unlock adds no save; the next save writes what was matched.
         Projects.ProjectRecords.Repair(interop.ReadProjectRecords(), interop.ReadEnvEntries, interop.WriteProjectRecord);
     }
 
-    /// <summary>What each save judges import records' expiry by (<see cref="Projects.ImportRecords"/>), and what dates a smart group's change.</summary>
-    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+    /// <summary>
+    /// What this vault reads the time from: every time it stamps on what it holds and on its backups, the deletion records, the waits
+    /// between save attempts, and import records' expiry (<see cref="Projects.ImportRecords"/>). The system's clock unless a test opens with its own.
+    /// </summary>
+    /// <remarks>A copy this vault opens of its file, to reload or merge, reads the same clock.</remarks>
+    internal TimeProvider Clock
+    {
+        get => _interop.Clock;
+        set => _interop.Clock = value;
+    }
 
     /// <summary>The path of the file backing this vault.</summary>
     public string Path { get; }
@@ -309,7 +318,7 @@ public sealed class Vault : IDisposable
         }
 
         var stamp = SourceSnapshot.Digest(Path) ?? throw new VaultException($"Could not read '{Path}'.");
-        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim);
+        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock);
     }
 
     /// <summary>Merges this open copy into <paramref name="file"/>, a fresh open of the file another program saved, leaving this copy as it was.</summary>
@@ -385,8 +394,8 @@ public sealed class Vault : IDisposable
 
         try
         {
-            using var copy = Reread(copyPath, key, claim: null);
-            using var file = Reread(Path, key, _claim);
+            using var copy = Reread(copyPath, key, claim: null, Clock);
+            using var file = Reread(Path, key, _claim, Clock);
             var merged = copy.MergeInto(file, out var report);
 
             if (merged != VaultMergeOutcome.Merged)
@@ -427,7 +436,7 @@ public sealed class Vault : IDisposable
         }
     }
 
-    private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim)
+    private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, TimeProvider clock)
     {
         var bytes = File.ReadAllBytes(path);
 
@@ -436,7 +445,7 @@ public sealed class Vault : IDisposable
             throw new VaultException($"'{path}' is not a KeePass database keypaste can merge.");
         }
 
-        return new Vault(KeePassInterop.Reopen(path, bytes, key), path, SHA256.HashData(bytes), claim);
+        return new Vault(KeePassInterop.Reopen(path, bytes, key), path, SHA256.HashData(bytes), claim, clock);
     }
 
     /// <summary>How many times one detection of another program's save starts its merge again for a save that landed before the merged copy's.</summary>
@@ -517,7 +526,7 @@ public sealed class Vault : IDisposable
             {
                 // Disposed below unless it leaves as the result's copy, a lifetime CA2000 cannot follow.
 #pragma warning disable CA2000
-                file = new Vault(KeePassInterop.Reopen(Path, bytes, key), Path, digest, _claim);
+                file = new Vault(KeePassInterop.Reopen(Path, bytes, key), Path, digest, _claim, Clock);
 #pragma warning restore CA2000
             }
             catch (InvalidMasterPasswordException ex)
@@ -673,7 +682,7 @@ public sealed class Vault : IDisposable
         Create(claim, path, masterPassword, KeyDerivationPolicy.Production);
 
     /// <summary><see cref="Create(VaultClaim, string, ReadOnlySpan{char})"/>, deriving its key at <paramref name="policy"/>'s standard.</summary>
-    internal static Vault Create(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy)
+    internal static Vault Create(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy, TimeProvider? clock = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(policy);
@@ -682,11 +691,13 @@ public sealed class Vault : IDisposable
         // No stamp: there is no file yet, and a Create aimed at an occupied path is a caller
         // saying "make a new vault here" rather than a stale copy of one. `VaultCreation` is what
         // refuses to overwrite, for both front ends, and it does so before reaching this.
+        clock ??= TimeProvider.System;
         return new Vault(
-            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy)),
+            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy, clock)),
             path,
             stamp: null,
-            claim);
+            claim,
+            clock);
     }
 
     /// <summary>Creates a new vault protected by a password and a keyfile.</summary>
@@ -704,17 +715,19 @@ public sealed class Vault : IDisposable
     /// </para>
     /// </remarks>
     internal static Vault CreateWith(
-        VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy, string? keyfilePath, HardwareKey? hardwareKey = null)
+        VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, KeyDerivationPolicy policy, string? keyfilePath, HardwareKey? hardwareKey = null, TimeProvider? clock = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(policy);
         CheckClaim(claim, path);
 
+        clock ??= TimeProvider.System;
         return new Vault(
-            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy, keyfilePath, hardwareKey)),
+            WithUtf8Password(masterPassword, utf8 => KeePassInterop.Create(path, utf8, policy, clock, keyfilePath, hardwareKey)),
             path,
             stamp: null,
-            claim);
+            claim,
+            clock);
     }
 
     /// <summary>Opens an existing vault for writing under this process's claim on it.</summary>
@@ -758,11 +771,18 @@ public sealed class Vault : IDisposable
     /// <exception cref="ArgumentException"><paramref name="claim"/> names another vault or was released.</exception>
     /// <exception cref="InvalidMasterPasswordException">The factors do not open the vault, which is also what a wrong hardware key or slot gives.</exception>
     /// <exception cref="HardwareKeyException">The hardware key did not answer, so nothing was opened.</exception>
-    public static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey)
+    public static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey) =>
+        Open(claim, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+
+    /// <summary><see cref="Open(VaultClaim, string, ReadOnlySpan{char})"/>, reading the time from <paramref name="clock"/> (<see cref="Clock"/>) from the open on.</summary>
+    internal static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, TimeProvider clock) =>
+        Open(claim, path, masterPassword, keyfilePath: null, hardwareKey: null, clock);
+
+    private static Vault Open(VaultClaim claim, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey, TimeProvider clock)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         CheckClaim(claim, path);
-        return OpenWith(claim, SeenSaveCount.Read(claim.Home, claim.Vault), path, masterPassword, keyfilePath, hardwareKey);
+        return OpenWith(claim, SeenSaveCount.Read(claim.Home, claim.Vault), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
     /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
@@ -781,11 +801,11 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var seen = home is null ? null : SeenSaveCount.Read(home, VaultIdentity.Of(home, path));
-        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey);
+        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
     }
 
     private static Vault OpenWith(
-        VaultClaim? claim, SeenSaveCount? seen, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey)
+        VaultClaim? claim, SeenSaveCount? seen, string path, ReadOnlySpan<char> masterPassword, string? keyfilePath, HardwareKey? hardwareKey, TimeProvider clock)
     {
         if (keyfilePath is not null && VaultKeyfile.Inspect(keyfilePath).Outcome == KeyfileOutcome.XmlUnreadable)
         {
@@ -796,12 +816,12 @@ public sealed class Vault : IDisposable
         // leaves this vault changed on disk rather than stamped with what it never read.
         var stamp = SourceSnapshot.Digest(path);
         var interop = WithUtf8Password(masterPassword, utf8 => KeePassInterop.Open(path, utf8, keyfilePath, hardwareKey));
-        return Opened(interop, path, stamp ?? SourceSnapshot.Digest(path), claim, seen);
+        return Opened(interop, path, stamp ?? SourceSnapshot.Digest(path), claim, seen, clock);
     }
 
     /// <summary>The vault just opened, compared with the copy of it this home last opened or saved when there is a home to ask.</summary>
-    private static Vault Opened(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, SeenSaveCount? seen) =>
-        new(interop, path, stamp, claim) { IsOlderCopy = seen?.IsOlder(interop.SaveCount) ?? false };
+    private static Vault Opened(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, SeenSaveCount? seen, TimeProvider clock) =>
+        new(interop, path, stamp, claim, clock) { IsOlderCopy = seen?.IsOlder(interop.SaveCount) ?? false };
 
     /// <summary>Opens an existing vault for writing with the parts of the key another open of it exported, as the desktop's quick unlock does.</summary>
     /// <param name="claim">This process's claim on <paramref name="path"/>, which every save of the vault needs.</param>
@@ -830,7 +850,7 @@ public sealed class Vault : IDisposable
         var seen = SeenSaveCount.Read(claim.Home, claim.Vault);
         var stamp = SourceSnapshot.Digest(path);
         var interop = KeePassInterop.Open(path, parts, hardwareKey);
-        return Opened(interop, path, stamp ?? SourceSnapshot.Digest(path), claim, seen);
+        return Opened(interop, path, stamp ?? SourceSnapshot.Digest(path), claim, seen, TimeProvider.System);
     }
 
     private static void CheckClaim(VaultClaim claim, string path)
@@ -4474,7 +4494,7 @@ public sealed class Vault : IDisposable
     private VaultBackup? PreserveBefore(string path, bool applyFloor, bool keepApart)
     {
         var outcome = VaultBackups.Preserve(
-            path, DateTimeOffset.UtcNow, applyFloor, out var createdDirectory, out _lastKept, keepApart);
+            path, Clock.GetUtcNow(), applyFloor, out var createdDirectory, out _lastKept, keepApart);
 
         if (applyFloor)
         {
