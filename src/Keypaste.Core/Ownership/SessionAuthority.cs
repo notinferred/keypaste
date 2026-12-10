@@ -149,18 +149,18 @@ public sealed partial class SessionAuthority : IApproverHandler
         _browsers = browsers;
         _lockNow = lockNow;
         _clock = clock ?? TimeProvider.System;
-        _inner.UntilLocked.Ending += (_, ending) => RecordEnded(ending);
+        _inner.UntilLockedEnding += (_, ending) => RecordEnded(ending);
     }
 
     /// <summary>The Always allows one agent holds until the vault locks, while a session is live.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <returns>Its answers, none while the vault is locked.</returns>
-    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => Live() is null ? [] : _inner.UntilLocked.Of(agent);
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => Live() is null ? [] : _inner.UntilLockedOf(agent);
 
     /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget on the agent's page does, and records it.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>
-    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _inner.UntilLocked.Forget(answer);
+    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _inner.ForgetUntilLocked(answer);
 
     /// <summary>Records one line for each Always allow that lasted until the vault locks and ended, naming why; it must not throw, since a lock may be what ended them.</summary>
     private void RecordEnded(UntilLockedEnding ending)
@@ -504,7 +504,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         _untilLockedSession = lifetime.Id;
-        _inner.UntilLocked.Serve(lifetime);
+        _inner.ServeUntilLocked(lifetime);
 
         var waiting = lifetime.Waiting;
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);

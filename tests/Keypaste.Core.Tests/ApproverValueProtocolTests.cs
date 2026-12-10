@@ -655,7 +655,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     {
         _rules.Rules = _rules.Rules.Allowing(FieldCategory.ProjectVariable, confirmed: true);
         var item = _vault.EntryUuid(EnvStore.HomeEntry("acme", "dev"))!;
-        Assert.True(_handler.UntilLocked.Keep(new UntilLockedAnswer(_agent, item, field), _rules.Rules.GoverningAgent(_agent), "acme/dev"));
+        Assert.Null(_handler.Hold(new UntilLockedAnswer(_agent, item, field), "acme/dev"));
     }
 
     private void LogHoldsNo(string value)
