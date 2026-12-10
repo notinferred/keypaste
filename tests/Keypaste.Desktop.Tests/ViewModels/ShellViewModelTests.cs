@@ -4,6 +4,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Xunit;

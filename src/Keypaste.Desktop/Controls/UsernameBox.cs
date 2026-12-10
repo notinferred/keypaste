@@ -9,7 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 

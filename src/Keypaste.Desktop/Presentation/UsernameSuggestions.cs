@@ -2,21 +2,19 @@ using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>The usernames and email addresses this vault already uses, offered as a username box is typed in; read once through Core, which reads no other field.</summary>
 internal sealed class UsernameSuggestions
 {
     private const int _most = 8;
 
-    private readonly IReadOnlyList<string> _used;
-
     /// <param name="vault">The unlocked vault, or null for none to offer.</param>
     internal UsernameSuggestions(Vault? vault)
     {
         var uses = vault?.ReadUsernameUses() ?? new Dictionary<string, int>(StringComparer.Ordinal);
-        _used = [.. uses.Keys.Where(username => !DisplayTextSanitizer.Sanitize(username).WasAltered).Order(StringComparer.Ordinal)];
-        MostUsed = _used.Count == 0 ? null : _used.MaxBy(username => uses[username]);
+        Used = [.. uses.Keys.Where(username => !DisplayTextSanitizer.Sanitize(username).WasAltered).Order(StringComparer.Ordinal)];
+        MostUsed = Used.Count == 0 ? null : Used.MaxBy(username => uses[username]);
     }
 
     /// <summary>The username the most items hold, the first in <see cref="Used"/>'s order where several tie, or null for none.</summary>
@@ -26,7 +24,7 @@ internal sealed class UsernameSuggestions
     private IReadOnlyList<string> _matched = [];
 
     /// <summary>Every username the vault uses, which a username box holds as its items and narrows with a <see cref="Filter"/>.</summary>
-    internal IReadOnlyList<string> Used => _used;
+    internal IReadOnlyList<string> Used { get; }
 
     /// <summary>A username box's filter, which shows exactly what <paramref name="suggested"/> offers for its text, so the list and its spoken count follow one rule.</summary>
     internal static AutoCompleteFilterPredicate<object?> Filter(Func<string, IReadOnlyList<string>> suggested)
@@ -47,7 +45,7 @@ internal sealed class UsernameSuggestions
         if (text != _matchedText)
         {
             _matchedText = text;
-            _matched = [.. _used.Where(username => Holds(username, text)).Take(_most)];
+            _matched = [.. Used.Where(username => Holds(username, text)).Take(_most)];
         }
 
         return _matched;

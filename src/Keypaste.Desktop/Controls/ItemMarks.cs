@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Net;
 using Keypaste.Core.Web;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 

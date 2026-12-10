@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 

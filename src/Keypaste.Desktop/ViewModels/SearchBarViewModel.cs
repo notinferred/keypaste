@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;

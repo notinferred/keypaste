@@ -6,6 +6,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 

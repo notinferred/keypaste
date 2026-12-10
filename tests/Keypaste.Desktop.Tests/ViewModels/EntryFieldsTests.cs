@@ -3,6 +3,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Import;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels;
 
