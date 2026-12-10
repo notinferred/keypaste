@@ -33,6 +33,12 @@ public static class UnlockHold
     /// <summary>How often a waiting requester asks the app how its wait stands.</summary>
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>
+    /// How many status checks in a row may go unanswered, while the endpoint is still there, before the app counts as having stopped
+    /// listening: a busy or slowed app can cut one short at its one-second bound on a line, and three in a row is an app that answers nobody.
+    /// </summary>
+    internal const int MostUnanswered = 3;
+
     /// <summary>Waits for the vault the locked app on <paramref name="name"/> listens for to be unlocked.</summary>
     /// <param name="name">The vault's locked app endpoint, from <see cref="LockedAppEndpoint.NameFor"/>.</param>
     /// <param name="kind">Who asks: <see cref="UnlockWaitKind.Agent"/> or <see cref="UnlockWaitKind.Terminal"/>.</param>
@@ -87,6 +93,8 @@ public static class UnlockHold
         // The app's own expiry decides; this bound only keeps a requester from waiting on an app whose clock stopped.
         var deadline = clock.GetUtcNow() + WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
 
+        var unanswered = 0;
+
         while (clock.GetUtcNow() < deadline)
         {
             await Task.Delay(Poll, clock, cancellationToken).ConfigureAwait(false);
@@ -94,13 +102,24 @@ public static class UnlockHold
             switch (await LockedAppEndpoint.StateAsync(name, token, cancellationToken).ConfigureAwait(false))
             {
                 case UnlockWaitState.Waiting:
+                    unanswered = 0;
                     continue;
                 case UnlockWaitState.Gone:
                     cancellationToken.ThrowIfCancellationRequested();
                     return (UnlockHoldOutcome.StayedLocked, "nobody unlocked the vault in keypaste in time");
-                default:
+                case UnlockWaitState.Unlocked:
                     cancellationToken.ThrowIfCancellationRequested();
                     return (UnlockHoldOutcome.Unlocked, string.Empty);
+                default:
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    // An unlock stops the app listening; a check merely unanswered leaves its request held, which then records its own end (law 3).
+                    if (!Ipc.ApproverEndpoint.MayListen(name) || ++unanswered >= MostUnanswered)
+                    {
+                        return (UnlockHoldOutcome.Unlocked, string.Empty);
+                    }
+
+                    continue;
             }
         }
 

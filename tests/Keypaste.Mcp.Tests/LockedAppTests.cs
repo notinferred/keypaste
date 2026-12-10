@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
@@ -87,6 +88,7 @@ public sealed class LockedAppTests
         return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => { }, _ => { }, clock);
     }
 
+    // Each endpoint runs on the real clock, so advancing a waiting list's ManualClock cannot cut a status check short at its line bound.
     private static LockedAppEndpoint Listen(string name, McpHarness harness, WaitingToUnlock waiting, TimeProvider clock) =>
         LockedAppEndpoint.Listen(name, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, _ => { }, _ => { }, clock);
 
@@ -100,7 +102,7 @@ public sealed class LockedAppTests
         Assert.True(AuditLog.TryOpen(appLog, TimeProvider.System, out var log, out var error), error);
         using var opened = log;
         var waiting = new WaitingToUnlock(clock, () => log);
-        using var app = Listen(harness.LockedAppName!, harness, waiting, clock);
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
         var asking = AskEveryWayAsync(client, harness);
 
@@ -131,6 +133,90 @@ public sealed class LockedAppTests
         Assert.All(lines, line => Assert.Equal((AuditTools.WaitForUnlock, "denied", "timed-out"), (Text(line, "tool"), Text(line, "decision"), Text(line, "method"))));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStatusCheckTheLockedAppLeavesUnanswered_KeepsTheRequestWaiting_AndTheCallEndsInOneRecord(bool unlocked)
+    {
+        await using var approver = new FakeApprover();
+        await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
+        var client = await harness.StartAsync();
+        var clock = new ManualClock();
+        var appLog = Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app-audit.jsonl");
+        Assert.True(AuditLog.TryOpen(appLog, TimeProvider.System, out var log, out var error), error);
+        using var opened = log;
+        var waiting = new WaitingToUnlock(clock, () => log);
+        using var app = new LockedAppDroppingTheFirstCheck(harness.LockedAppName!, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting);
+
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+
+        // The check after the dropped one is answered while the call still waits, so the drop alone ended nothing.
+        await Eventually.HoldsAsync(() => app.AnsweredAfterTheDrop > 0, _wait, "no status check was answered after the dropped one");
+        Assert.False(asking.IsCompleted, "the call ended on one unanswered status check");
+        Assert.Single(waiting.Waiting);
+
+        if (unlocked)
+        {
+            approver.Start();
+            waiting.Unlocked(harness.VaultPath);
+        }
+        else
+        {
+            clock.Advance(WaitingToUnlock.Expiry);
+        }
+
+        var result = await asking.WaitAsync(_wait, Token);
+
+        // The bridge adds no line: the owner answers an unlocked request, and the app writes the one for a wait that ran out (law 3).
+        Assert.Empty(harness.AuditLines());
+        var lines = File.ReadAllLines(appLog).Select(Line).ToList();
+
+        if (unlocked)
+        {
+            Assert.Single(approver.Received);
+            Assert.NotEqual(ToolText.AppLocked, TextOf(result));
+            Assert.Empty(lines);
+        }
+        else
+        {
+            Assert.Empty(approver.Received);
+            Assert.Equal(ToolText.AppLocked, TextOf(result));
+            var line = Assert.Single(lines);
+            Assert.Equal((AuditTools.WaitForUnlock, "denied", "timed-out"), (Text(line, "tool"), Text(line, "decision"), Text(line, "method")));
+        }
+    }
+
+    /// <summary>A locked app that hangs up on the first status check it is asked, unanswered, and answers every other line as the app does.</summary>
+    private sealed class LockedAppDroppingTheFirstCheck : IDisposable
+    {
+        private readonly KnockListener _listener;
+        private int _dropped;
+        private int _answeredAfterTheDrop;
+
+        public LockedAppDroppingTheFirstCheck(string name, VaultIdentity vault, WaitingToUnlock waiting) =>
+            _listener = new KnockListener(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting), TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
+
+        public int AnsweredAfterTheDrop => Volatile.Read(ref _answeredAfterTheDrop);
+
+        public void Dispose() => _listener.Dispose();
+
+        private JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting)
+        {
+            if (EndpointLines.Text(line, "kind") == "wait-state")
+            {
+                // The answer's own way of giving up on a peer, so nothing is written back.
+                if (Interlocked.Exchange(ref _dropped, 1) == 0)
+                {
+                    throw new IOException("dropped on purpose");
+                }
+
+                Interlocked.Increment(ref _answeredAfterTheDrop);
+            }
+
+            return LockedAppEndpoint.Answer(line, vault, waiting, _ => { });
+        }
+    }
+
     [Fact]
     public async Task ARequestTheLockedAppHoldsNoMoreOf_IsRefusedAtOnce_AndTheBridgeRecordsIt()
     {
@@ -158,8 +244,8 @@ public sealed class LockedAppTests
         var client = await harness.StartAsync();
         var clock = new ManualClock();
         var waiting = new WaitingToUnlock(clock);
-        using var personal = ListenFor(harness, "Personal", waiting, clock);
-        using var acme = ListenFor(harness, "Acme", waiting, clock);
+        using var personal = ListenFor(harness, "Personal", waiting, TimeProvider.System);
+        using var acme = ListenFor(harness, "Acme", waiting, TimeProvider.System);
 
         harness.OwnerOf("Personal").Names = new NamesReply(true, [new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password"], [])], string.Empty, true);
         harness.OwnerOf("Personal").StartApproving();
