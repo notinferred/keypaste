@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Recommendations;
+using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -63,7 +64,7 @@ internal sealed class ReminderRow : IRecommendationRow
         ReminderReason.ExpiresSoon => expiryDays == 1
             ? "Their expiry date is within the next day."
             : string.Create(CultureInfo.InvariantCulture, $"Their expiry date is within the next {expiryDays} days."),
-        _ => $"Tagged {Core.Approval.ItemChangeRules.NeedsUpdateTag} by you or an agent.",
+        _ => $"Tagged {ItemChangeRules.NeedsUpdateTag} by you or an agent.",
     };
 
     internal bool HasPage => Finding.Page is not null;

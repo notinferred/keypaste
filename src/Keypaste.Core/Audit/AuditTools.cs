@@ -1,3 +1,4 @@
+
 namespace Keypaste.Core.Audit;
 
 /// <summary>The tool name each kind of agent request is recorded under.</summary>

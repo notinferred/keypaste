@@ -1,5 +1,4 @@
 using System.Globalization;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 

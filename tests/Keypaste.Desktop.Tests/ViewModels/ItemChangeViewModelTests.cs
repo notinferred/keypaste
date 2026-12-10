@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
 

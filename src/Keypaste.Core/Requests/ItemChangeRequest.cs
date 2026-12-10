@@ -1,6 +1,6 @@
 using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Core.Requests;
 
 /// <summary>
 /// An agent's request to change an item it may see: that the person allow moving it to Trash, marking it expired or deleting

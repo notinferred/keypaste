@@ -369,7 +369,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord ItemChange(AuditClient client, Ipc.ItemChangeRequest request, AuditDecision decision, AuditMethod method, string reason, string? resolved, string? item, string? session, string? vault)
+    public static AuditRecord ItemChange(AuditClient client, ItemChangeRequest request, AuditDecision decision, AuditMethod method, string reason, string? resolved, string? item, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(request);
 
