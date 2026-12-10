@@ -1,6 +1,6 @@
 using Keypaste.Core.Audit;
 
-namespace Keypaste.Core.Ipc;
+namespace Keypaste.Core.Requests;
 
 /// <summary>
 /// An agent's request that the person save a value at a place it names: an item's password or custom field, or a variable of a

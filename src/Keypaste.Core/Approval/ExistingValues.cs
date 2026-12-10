@@ -1,3 +1,4 @@
+using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 
 namespace Keypaste.Core.Approval;
@@ -152,7 +153,7 @@ public static class ExistingValues
         // KeePass's HOTP seeds (HmacOtp-Secret and its encodings) are seeds too, though no TOTP reader takes them.
         return CredentialFields.IsRequestable(field)
             && !field.StartsWith("HmacOtp-", StringComparison.Ordinal)
-            && !Agents.FieldCategories.IsPasskey(field)
+            && !CredentialFields.IsPasskey(field)
             && !string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal)
             && !string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal);
     }

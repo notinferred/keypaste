@@ -31,6 +31,9 @@ public static class CredentialFields
     /// <summary>The longest custom field name an agent may ask for.</summary>
     public const int MaximumFieldLength = 128;
 
+    /// <summary>The prefix of KeePassXC's passkey fields.</summary>
+    public const string PasskeyPrefix = "KPEX_PASSKEY_";
+
     /// <summary>Whether a field name is one keypaste releases.</summary>
     /// <param name="field">The field name exactly as it arrived.</param>
     /// <returns><see langword="true"/> for one of <see cref="All"/> or a custom field <see cref="IsCustom"/> accepts.</returns>
@@ -90,5 +93,15 @@ public static class CredentialFields
         ArgumentNullException.ThrowIfNull(field);
 
         return EnvConvention.IsEnvNamedField(field) && !FieldNameRules.IsStandard(field) && !TotpSpec.IsSeedField(field);
+    }
+
+    /// <summary>Whether a field is one of a passkey's.</summary>
+    /// <param name="field">The field's name.</param>
+    /// <returns>Whether it starts with <see cref="PasskeyPrefix"/>, in any case.</returns>
+    public static bool IsPasskey(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        return field.StartsWith(PasskeyPrefix, StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -289,7 +289,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord Save(AuditClient client, Ipc.SaveRequest request, AuditDecision decision, AuditMethod method, string reason, string? session, string? vault)
+    public static AuditRecord Save(AuditClient client, SaveRequest request, AuditDecision decision, AuditMethod method, string reason, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(request);
 

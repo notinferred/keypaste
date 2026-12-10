@@ -1,6 +1,5 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
@@ -130,7 +129,7 @@ public static class ValueRequestRules
         }
 
         return string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal)
-            || (CredentialFields.IsAgentCustom(request.Field) && !FieldCategories.IsPasskey(request.Field))
+            || (CredentialFields.IsAgentCustom(request.Field) && !CredentialFields.IsPasskey(request.Field))
                 ? null
                 : new CredentialRequestProblem("field", "is password or a custom field's name");
     }
