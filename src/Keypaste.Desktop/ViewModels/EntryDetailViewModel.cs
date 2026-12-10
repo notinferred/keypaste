@@ -762,7 +762,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
     private async Task<string?> KeepGeneratedAsync(SecretField field, SecretField value)
     {
-        var forField = ReferenceEquals(field, NewPassword) ? null : AllEditedFields.FirstOrDefault(row => ReferenceEquals(row.Value, field))?.Name;
+        var forField = ReferenceEquals(field, NewPassword) ? null : AllEditedFields.FirstOrDefault(row => row.Holds(field))?.Name;
         var problem = await GeneratorHistoryViewModel.KeepAsync(_session, value, _uuid, forField).ConfigureAwait(true);
 
         if (!_disposed)
@@ -805,7 +805,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     partial void OnIsEditingChanged(bool value)
     {
-        if (!value && _generatorPopover is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => ReferenceEquals(panel.Target, row.Value))))
+        if (!value && _generatorPopover is { } panel && (ReferenceEquals(panel.Target, NewPassword) || AllEditedFields.Any(row => row.Holds(panel.Target))))
         {
             CloseGenerator();
         }

@@ -113,6 +113,9 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     /// <summary>How long one exchange may take, from sending the request to reading the last body byte.</summary>
     internal TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>The clock <see cref="Timeout"/> runs on; the transport's own connect timeout runs on the system's.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>The transport every front end speaks to a share server over, owned and disposed by the caller.</summary>
     /// <returns>A handler that follows no redirect, keeps no cookie, decompresses nothing and gives a connection 10 seconds.</returns>
     public static HttpMessageHandler CreateTransport() => new SocketsHttpHandler
@@ -124,7 +127,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     };
 
     /// <summary>A client for another endpoint over the same transport.</summary>
-    public ShareClient WithEndpoint(Uri other) => new(_handler, other) { Timeout = Timeout };
+    public ShareClient WithEndpoint(Uri other) => new(_handler, other) { Timeout = Timeout, Clock = Clock };
 
     /// <summary>Uploads an envelope.</summary>
     /// <param name="envelope">The sealed envelope.</param>
@@ -424,7 +427,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     private HttpRequestMessage Request(HttpMethod method, string path) => NewRequest(_endpoint, method, path);
 
     private Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-        SendAsync(_handler, request, Timeout, ct);
+        SendAsync(_handler, request, Timeout, Clock, ct);
 
     /// <summary>A request to <paramref name="endpoint"/> naming keypaste's version as its agent, and nothing else about this computer.</summary>
     internal static HttpRequestMessage NewRequest(Uri endpoint, HttpMethod method, string path)
@@ -444,24 +447,24 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     internal sealed record Answer(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone, TimeSpan? RetryAfter, DateTimeOffset? ServerTime);
 
     /// <summary>
-    /// Sends one request and reads at most <see cref="MaximumResponseBytes"/> of its answer within <paramref name="timeout"/>.
+    /// Sends one request and reads at most <see cref="MaximumResponseBytes"/> of its answer within <paramref name="timeout"/> on <paramref name="clock"/>.
     /// A redirect, or a longer body, is <see cref="ShareFailure.Protocol"/>; a lost connection or the timeout is <see cref="ShareFailure.Network"/>.
     /// </summary>
     internal static async Task<(HttpStatusCode Status, byte[] Body, ShareFailure Failure, bool Gone)> SendAsync(
-        HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, CancellationToken ct)
+        HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, TimeProvider clock, CancellationToken ct)
     {
-        var answer = await ExchangeAsync(handler, request, timeout, ct).ConfigureAwait(false);
+        var answer = await ExchangeAsync(handler, request, timeout, clock, ct).ConfigureAwait(false);
         return (answer.Status, answer.Body, answer.Failure, answer.Gone);
     }
 
-    /// <summary>As <see cref="SendAsync(HttpMessageHandler, HttpRequestMessage, TimeSpan, CancellationToken)"/>, with the headers that say when to ask again and what time the server has.</summary>
-    internal static async Task<Answer> ExchangeAsync(HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, CancellationToken ct)
+    /// <summary>As <see cref="SendAsync(HttpMessageHandler, HttpRequestMessage, TimeSpan, TimeProvider, CancellationToken)"/>, with the headers that say when to ask again and what time the server has.</summary>
+    internal static async Task<Answer> ExchangeAsync(HttpMessageHandler handler, HttpRequestMessage request, TimeSpan timeout, TimeProvider clock, CancellationToken ct)
     {
         using var client = new HttpClient(handler, disposeHandler: false) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
         // HttpClient.Timeout stops at the headers under ResponseHeadersRead; this one also bounds the body.
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(timeout);
+        using var bound = new CancellationTokenSource(timeout, clock);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, bound.Token);
         var token = deadline.Token;
 
         try

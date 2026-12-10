@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -73,9 +74,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
     internal IProcessRunner? Git { get; init; }
-
-    /// <summary>What a conversion's time and an undo's offer are judged by.</summary>
-    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null where there is none, and the outcome is announced alone.</summary>
     internal Action<string, ToastAction>? Offer { get; set; }
@@ -237,7 +235,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         Scan = Folder is { } folder && System.IO.Directory.Exists(folder) && _session.IsUnlocked
             ? FolderEnvScan.Scan(folder, _keysOf(EnvProfileNames.Default))
             : null;
-        UndoRecord = read.Vault is { } vault ? ImportRecords.Latest(vault, _project, Clock.GetUtcNow(), HomeId) : null;
+        UndoRecord = read.Vault is { } vault ? ImportRecords.Latest(vault, _project, _session.Clock.GetUtcNow(), HomeId) : null;
     }
 
     /// <summary>The first folder this computer allowed to use the project, or null.</summary>
@@ -524,7 +522,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         var home = Core.Agents.AgentRulesFile.Shared(_session.Home).TryEnsureHomeId(out var id, out _) ? id : null;
-        var clock = Clock;
+        var clock = _session.Clock;
         var result = await _session.WritingAsync(() => adoption.Apply(
             edit =>
             {

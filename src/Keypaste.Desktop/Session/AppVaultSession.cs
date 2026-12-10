@@ -832,7 +832,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             // Dispose, and a second TryUnlock replacing it — disposes it. CA2000 cannot see a
             // lifetime that leaves the method.
 #pragma warning disable CA2000
-            opened = Vault.Open(claim, path, master, keyfilePath, hardwareKey);
+            opened = Vault.Open(claim, path, master, keyfilePath, hardwareKey, _clock);
 #pragma warning restore CA2000
         }
         catch (VaultException ex)

@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -246,7 +247,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         // A new name on the stage's own item changes nothing else, so it goes in at once; anything more is shown first.
-        if (plan.Keys is [{ Change: EnvWriteChange.New, AlsoIn.Count: 0 }])
+        if (plan.AddsOneNameAlone)
         {
             using SecretBuffer written = new();
             written.Append(text);

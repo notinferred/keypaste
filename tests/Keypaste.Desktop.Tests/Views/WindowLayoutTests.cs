@@ -255,7 +255,7 @@ public sealed class WindowLayoutTests
         var before = shell.Named<ContentControl>("EntryPane").Bounds.Width;
         var commands = shell.Commands;
         var hide = commands.All.Single(command => command.Header == "Hide sidebar");
-        var drawn = AppMenu.Bar(commands).Items.OfType<NativeMenuItem>().Single(item => item.Header == "View").Menu!
+        var drawn = AppMenu.Bar(commands.Menus).Items.OfType<NativeMenuItem>().Single(item => item.Header == "View").Menu!
             .Items.OfType<NativeMenuItem>().Single(item => item.Header == "Hide sidebar");
 
         hide.Run();

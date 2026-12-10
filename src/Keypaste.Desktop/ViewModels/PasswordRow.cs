@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Recommendations;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 

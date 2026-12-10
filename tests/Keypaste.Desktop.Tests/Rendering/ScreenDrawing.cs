@@ -31,6 +31,7 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
@@ -258,7 +259,7 @@ internal static class ScreenDrawing
             }
 
             using var shell = new RenderedShell(computerRemoval: Removal);
-            shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands));
+            shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands.AppMenu, shell.Commands.Menus));
             SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
 
             shell.Shell.AskRemoval();

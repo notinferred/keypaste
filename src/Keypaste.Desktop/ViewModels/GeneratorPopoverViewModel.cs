@@ -106,6 +106,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
     internal SecretField Value { get; }
 
+    /// <summary>Whether there is a value on screen; the settings may have refused to make one.</summary>
+    internal bool HasValue => Value.HasValue;
+
     /// <summary>The form's field the popover was opened at, or null on its own.</summary>
     internal SecretField? Target { get; }
 

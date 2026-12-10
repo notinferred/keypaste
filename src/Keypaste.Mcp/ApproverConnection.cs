@@ -126,14 +126,17 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
     /// <summary>Who this bridge's client says it is, sent on every attach so the owner can count it; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): read when attaching, because the handshake that names the client comes after this connection is built.</remarks>
-    internal Func<AttachClient?>? Identity { get; init; }
+    internal Func<AttachClient?>? Identity { private get; init; }
+
+    /// <summary>Who this bridge's client says it is now, or null when it says nothing.</summary>
+    internal AttachClient? Client => Identity?.Invoke();
 
     /// <summary>The globs this bridge answers with, sent on every attach so the owner can say what its agents can see; null sends nothing.</summary>
     /// <remarks>Display only (THREATS.md T-3): every request still carries its own exposure, which is what is enforced.</remarks>
-    internal IReadOnlyList<string>? Exposure { get; init; }
+    internal IReadOnlyList<string>? Exposure { private get; init; }
 
     /// <summary>Cancelled once the client has closed the bridge's standard input, which withdraws every exchange still in flight.</summary>
-    internal CancellationToken InputEnded { get; init; }
+    internal CancellationToken InputEnded { private get; init; }
 
     /// <summary>Whether the client has closed the bridge's standard input, so a call made now is never sent and is recorded as cancelled.</summary>
     internal bool HasInputEnded => InputEnded.IsCancellationRequested;
@@ -378,7 +381,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>Waits on the locked app's unlock screen, named as the client names itself; a withdrawal ends the wait as no app.</summary>
     private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
     {
-        var said = Identity?.Invoke();
+        var said = Client;
         var requester = said?.Label ?? said?.Name ?? "an agent";
 
         try
@@ -453,7 +456,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Identity?.Invoke(), Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
+            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {

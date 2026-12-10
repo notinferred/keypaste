@@ -113,7 +113,7 @@ public static class EnvReferenceResolution
                     (value, why) = Pick(set, env);
                     parts = [.. set.FillsOf(env.Key)];
 
-                    if (why is not null && set.Missing.Any(gap => string.Equals(gap.Key, env.Key, StringComparison.Ordinal)))
+                    if (why is not null && set.IsMissing(env.Key))
                     {
                         gaps.Add(new EnvMissing(line.Name, env.Project, env.Profile, env.Key, env.Id));
                     }
@@ -138,7 +138,7 @@ public static class EnvReferenceResolution
                     if (named is not null)
                     {
                         source = new EnvSource(line.Name, named.Name, entry.Field);
-                        live |= EnvResolution.RequiresLiveApproval(named);
+                        live |= named.RequiresLiveApproval;
                     }
 
                     break;
@@ -411,9 +411,9 @@ public static class EnvReferenceResolution
             return (null, matches.Count == 0 ? "names no item" : "names more than one item", null, []);
         }
 
-        var found = matches[0].Entry;
+        var found = matches[0];
 
-        if (found.Expires is { } expires && expires <= now)
+        if (found.ExpiredAt(now) is { } expires)
         {
             return (null, "expired " + expires.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), null, []);
         }
@@ -434,13 +434,7 @@ public static class EnvReferenceResolution
         }
         else
         {
-            value = reference.Field switch
-            {
-                "username" => found.Username,
-                "url" => found.Url,
-                "notes" => found.Notes,
-                _ => found.Password,
-            };
+            value = found.StandardValue(reference.Field);
         }
 
         IReadOnlyList<string> parts = [];

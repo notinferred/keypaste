@@ -47,6 +47,9 @@ public sealed class AccountStore(string home)
 
     private static readonly TimeSpan _lockWait = TimeSpan.FromMilliseconds(20);
 
+    /// <summary>The clock the waits for the lock and for a file another program holds open run on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     /// <summary>Runs once <see cref="Forget"/> has decided, under its lock and before it removes anything, so a test can try to save a sign-in in that moment.</summary>
     internal Action? Deciding { get; init; }
 
@@ -215,7 +218,7 @@ public sealed class AccountStore(string home)
             }
             catch (IOException) when (attempt < _lockAttempts)
             {
-                Thread.Sleep(_lockWait);
+                Task.Delay(_lockWait, Clock).GetAwaiter().GetResult();
             }
         }
     }
@@ -259,7 +262,7 @@ public sealed class AccountStore(string home)
 
     /// <summary>Runs a file change, trying again a few times while another program, such as Windows' indexer or an antivirus, holds the file open.</summary>
     /// <remarks>A token arrives once, so a sign-in lost to a moment's sharing violation could only be had again by a new email. A file already there is no such moment.</remarks>
-    private static void Retrying(Action change)
+    private void Retrying(Action change)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -270,7 +273,7 @@ public sealed class AccountStore(string home)
             }
             catch (Exception ex) when (attempt < _attempts && OperatingSystem.IsWindows() && IsMomentary(ex))
             {
-                Thread.Sleep(TimeSpan.FromMilliseconds(50 * attempt));
+                Task.Delay(TimeSpan.FromMilliseconds(50 * attempt), Clock).GetAwaiter().GetResult();
             }
         }
     }

@@ -45,6 +45,7 @@ public sealed class ApproverClient : IAsyncDisposable
     private readonly NamedPipeClientStream _pipe;
     private readonly MessageFramer _framer;
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+    private readonly TimeProvider _clock;
     private static readonly TimeSpan _cancellationSlice = TimeSpan.FromMilliseconds(50);
 
     /// <summary>How long a withdrawn request's reply is waited for.</summary>
@@ -54,9 +55,10 @@ public sealed class ApproverClient : IAsyncDisposable
     private bool _disposed;
     private bool _withdrawn;
 
-    private ApproverClient(NamedPipeClientStream pipe)
+    private ApproverClient(NamedPipeClientStream pipe, TimeProvider clock)
     {
         _pipe = pipe;
+        _clock = clock;
         _framer = new MessageFramer(pipe, ownsStream: false);
     }
 
@@ -64,6 +66,7 @@ public sealed class ApproverClient : IAsyncDisposable
     /// <param name="pipeName">From <see cref="ApproverEndpoint.Resolve"/>.</param>
     /// <param name="timeout">How long to wait for the approver to answer the door.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
+    /// <param name="clock">The clock a withdrawn request's reply is waited for on; null for the system's. The connect itself is timed by the system.</param>
     /// <returns>A connected client, or null when nothing is listening.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="pipeName"/> is null.</exception>
     /// <remarks>
@@ -86,12 +89,13 @@ public sealed class ApproverClient : IAsyncDisposable
     public static async ValueTask<ApproverClient?> TryConnectAsync(
         string pipeName,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(pipeName);
 
         return await ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false) is { } pipe
-            ? new ApproverClient(pipe)
+            ? new ApproverClient(pipe, clock ?? TimeProvider.System)
             : null;
     }
 
@@ -494,7 +498,7 @@ public sealed class ApproverClient : IAsyncDisposable
         _withdrawn = true;
         _ = reading.ContinueWith(static read => read.Exception, TaskScheduler.Default);
 
-        using var wait = new CancellationTokenSource(_withdrawalWait);
+        using var wait = new CancellationTokenSource(_withdrawalWait, _clock);
         await _framer.WriteAsync(ApproverProtocol.EncodeWithdrawal(), wait.Token).ConfigureAwait(false);
 
         return await reading.WaitAsync(wait.Token).ConfigureAwait(false);

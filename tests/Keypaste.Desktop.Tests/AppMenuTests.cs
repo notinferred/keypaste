@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -36,7 +37,8 @@ public sealed class AppMenuTests : IDisposable
     [Fact]
     public Task A_folder_in_the_flyout_is_not_drawn_again_each_time_it_opens_while_open_recent_is() => HeadlessSession.On(() =>
     {
-        var flyout = AppMenu.Flyout(Commands(null!, mac: false));
+        var commands = Commands(null!, mac: false);
+        var flyout = AppMenu.Flyout(commands.AppMenu, commands.Menus);
         MenuItem Under(string menu, string header) =>
             flyout.Items.OfType<MenuItem>().Single(item => item.Header as string == menu).Items.OfType<MenuItem>().Single(item => item.Header as string == header);
         var field = Under("Item", "Field");
@@ -59,7 +61,7 @@ public sealed class AppMenuTests : IDisposable
         using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker { ExistingPath = foreign });
         var commands = Commands(shell, mac: true);
 
-        var bar = AppMenu.Bar(commands);
+        var bar = AppMenu.Bar(commands.Menus);
         var menus = bar.Items.OfType<NativeMenuItem>().ToDictionary(item => item.Header!, item => item.Menu!, StringComparer.Ordinal);
         Assert.Equal(["File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], menus.Keys);
 
@@ -106,7 +108,7 @@ public sealed class AppMenuTests : IDisposable
         using var shell = new ShellViewModel(_session, _vault.Home, null, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
         var commands = Commands(shell, mac: false);
 
-        var flyout = AppMenu.Flyout(commands);
+        var flyout = AppMenu.Flyout(commands.AppMenu, commands.Menus);
         var groups = flyout.Items.OfType<MenuItem>().ToDictionary(item => (string)item.Header!, StringComparer.Ordinal);
         Assert.Equal(["keypaste", "File", "Edit", "Item", "Project", "Agents", "View", "Window", "Help"], groups.Keys);
 

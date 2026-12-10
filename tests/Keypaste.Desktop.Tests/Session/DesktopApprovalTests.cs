@@ -14,6 +14,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;

@@ -198,7 +198,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         var made = Find("Sam's bank")!;
         Assert.Equal(WriteOutcome.Saved, _session.Write(vault => vault.RemoveEntry(EntryName.Of(made)) != DeletionOutcome.NothingMatched, removed => removed).Outcome);
 
-        toast.Offer!.Run();
+        toast.ActCommand.Execute(null);
         WindowInput.Drain();
 
         Assert.Contains(shell.Toasts.Shown, shown => shown.Tone == ToastTone.Warning && shown.Message.StartsWith("That could not be undone", StringComparison.Ordinal));
@@ -233,7 +233,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.Equal("1111 2222", _session.Unlocked!.ReadField(EntryName.Of(made), "Recovery codes"));
 
         var toast = Assert.Single(shell.Toasts.Shown, shown => shown.Message.StartsWith("Added Sam's bank to ", StringComparison.Ordinal));
-        toast.Offer!.Run();
+        toast.ActCommand.Execute(null);
         WindowInput.Drain();
         Assert.Null(Find("Sam's bank"));
         window.Close();
@@ -615,7 +615,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "LeaveReceived"));
         Assert.False(shell.HasReceived);
 
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").Offer!.Run();
+        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").ActCommand.Execute(null);
         WindowInput.Drain();
         Assert.Equal(TempVault.ExamplePassword, Find("example")!.Password);
         window.Close();

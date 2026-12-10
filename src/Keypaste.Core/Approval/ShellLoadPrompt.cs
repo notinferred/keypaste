@@ -40,7 +40,13 @@ public sealed record ShellLoadPrompt
     public required IReadOnlyList<string> Keys { get; init; }
 
     /// <summary>The item each key's value lives in, in <see cref="Keys"/> order, as <see cref="EntryName.Shown"/> writes it, or empty for a literal or a preview made without a vault, which name no item.</summary>
-    public IReadOnlyList<string> Entries { get; init; } = [];
+    internal IReadOnlyList<string> Entries { get; init; } = [];
+
+    /// <summary>Each key as <see cref="Keys"/> shows it, with the item its value lives in, or empty when it names none.</summary>
+    public IEnumerable<(string Key, string Entry)> KeyEntries => Keys.Select((key, i) => (key, i < Entries.Count ? Entries[i] : string.Empty));
+
+    /// <summary>The items the values come from, each once, as <see cref="EntryName.Shown"/> writes them.</summary>
+    public IEnumerable<string> NamedEntries => Entries.Where(entry => entry.Length > 0).Distinct(StringComparer.Ordinal);
 
     /// <summary>The folder the shell is in.</summary>
     public required string Directory { get; init; }

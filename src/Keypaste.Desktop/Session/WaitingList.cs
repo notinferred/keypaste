@@ -4,7 +4,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Session;
 
@@ -33,6 +32,7 @@ internal sealed class WaitingList : IDisposable
     private static readonly TimeSpan _choicePoll = TimeSpan.FromSeconds(3);
 
     private readonly OpenVaults _vaults;
+    private readonly WaitingToUnlock _waiting;
     private readonly TimeProvider _clock;
     private readonly Action<string> _unreachable;
     private readonly Func<string, string, FileSystemWatcher> _watch;
@@ -42,11 +42,11 @@ internal sealed class WaitingList : IDisposable
     private readonly Dictionary<string, BrowserUnlockEndpoint> _unlockListening = new(StringComparer.Ordinal);
 
     // A locked vault's own forms in the list's room, while some vault is unlocked; read and written on the UI thread only.
-    private readonly List<UnlockViewModel> _forms = [];
+    private readonly List<IUnlockForm> _forms = [];
     private FileSystemWatcher? _choiceWatcher;
     private ITimer? _choicePoller;
     private ITimer? _ticker;
-    private UnlockViewModel? _screen;
+    private IUnlockForm? _screen;
     private DateTimeOffset? _cameForward;
     private bool _allLocked;
     private bool _disposed;
@@ -65,30 +65,27 @@ internal sealed class WaitingList : IDisposable
         ArgumentNullException.ThrowIfNull(unreachable);
 
         _vaults = vaults;
-        Waiting = waiting;
+        _waiting = waiting;
         _clock = clock;
         _unreachable = unreachable;
         _watch = watch ?? ((directory, file) => new FileSystemWatcher(directory, file));
         _vaults.Opened += OnOpened;
         _vaults.Locked += OnLocked;
         _vaults.PlacesChanged += OnPlacesChanged;
-        Waiting.Changed += OnWaitingChanged;
+        _waiting.Changed += OnWaitingChanged;
     }
-
-    /// <summary>The list each request waits in.</summary>
-    internal WaitingToUnlock Waiting { get; }
 
     /// <summary>A paired browser's requests to a locked keypaste (THREATS.md T-69), or null when the app answers none.</summary>
     internal BrowserUnlocks? BrowserUnlocks { private get; init; }
 
     /// <summary>Whether any request waits for a vault to unlock.</summary>
-    internal bool HasWaiting => Waiting.Waiting.Count > 0;
+    internal bool HasWaiting => _waiting.Waiting.Count > 0;
 
     /// <summary>Whether a request other than a browser's waits for <paramref name="vault"/>, so the unlock it wakes is not the browser's alone.</summary>
     /// <param name="vault">The vault's path.</param>
     /// <returns><see langword="true"/> when another request waits for it.</returns>
     internal bool WaitsBesidesTheUnlock(string vault) =>
-        Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
+        _waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
 
     /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
     internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
@@ -106,11 +103,11 @@ internal sealed class WaitingList : IDisposable
     internal event EventHandler<UnlockWait>? Joined;
 
     /// <summary>Raised on the UI thread once the person presses Unlock on a locked vault's asleep form in the list's room.</summary>
-    internal event EventHandler<UnlockViewModel>? FormWoken;
+    internal event EventHandler<IUnlockForm>? FormWoken;
 
     /// <summary>Lists the requests waiting for a locked vault on its own form in the list's room too, until the form is disposed; called on the UI thread.</summary>
     /// <param name="form">The vault's unlock form.</param>
-    internal void Follow(UnlockViewModel form)
+    internal void Follow(IUnlockForm form)
     {
         ArgumentNullException.ThrowIfNull(form);
 
@@ -136,7 +133,7 @@ internal sealed class WaitingList : IDisposable
 
     /// <summary>Listens for the locked vaults, the vault <paramref name="screen"/> shows and the chosen vault, and follows the screen as its vault changes.</summary>
     /// <param name="screen">The unlock screen just put up; called on the UI thread for each one.</param>
-    internal void Watch(UnlockViewModel screen)
+    internal void Watch(IUnlockForm screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
 
@@ -172,7 +169,7 @@ internal sealed class WaitingList : IDisposable
         _vaults.Opened -= OnOpened;
         _vaults.Locked -= OnLocked;
         _vaults.PlacesChanged -= OnPlacesChanged;
-        Waiting.Changed -= OnWaitingChanged;
+        _waiting.Changed -= OnWaitingChanged;
 
         if (_screen is not null)
         {
@@ -197,7 +194,7 @@ internal sealed class WaitingList : IDisposable
         }
 
         _unlockListening.Clear();
-        Waiting.Lock();
+        _waiting.Lock();
     }
 
     // The vault that opened lets its requests go on, and a browser's for any vault.
@@ -205,7 +202,7 @@ internal sealed class WaitingList : IDisposable
     {
         if (sender is AppVaultSession opened && _vaults.PathOf(opened) is { } path)
         {
-            Waiting.Unlocked(path);
+            _waiting.Unlocked(path);
         }
 
         UiThread.Post(Listen);
@@ -230,7 +227,7 @@ internal sealed class WaitingList : IDisposable
 
     private void OnScreenChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(UnlockViewModel.SelectedPath))
+        if (e.PropertyName == nameof(IUnlockForm.SelectedPath))
         {
             Listen();
         }
@@ -275,7 +272,7 @@ internal sealed class WaitingList : IDisposable
         {
             // Owned by _listening from here, and disposed once no longer wanted or at quit. CA2000 cannot see a lifetime that leaves the method.
 #pragma warning disable CA2000
-            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), Waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
+            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
 #pragma warning restore CA2000
         }
 
@@ -373,7 +370,7 @@ internal sealed class WaitingList : IDisposable
             return;
         }
 
-        var waiting = Waiting.Waiting;
+        var waiting = _waiting.Waiting;
         var now = _clock.GetUtcNow();
         _screen?.ShowWaiting(waiting, now);
         _forms.RemoveAll(form => form.IsDisposed);

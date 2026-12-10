@@ -3,10 +3,11 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 
-namespace Keypaste.Desktop.Session;
+namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
 /// Asks the person at this desktop, in a prompt window of its own, whether an agent may have one
@@ -28,7 +29,7 @@ namespace Keypaste.Desktop.Session;
 /// dispatcher that has stopped cannot hold a request open past its denial.
 /// </para>
 /// </remarks>
-/// <param name="clock">The clock the arming delay and the countdown run on.</param>
+/// <param name="clock">The clock the countdown runs on, and the arming delay on a screen of this channel's own.</param>
 /// <param name="answerWindow">The gate's window, which the countdown shows.</param>
 /// <param name="unexpected">Keeps a report of a window that could not be shown, at the site it names, or null.</param>
 /// <param name="notices">What may also post a notification as a prompt appears, or null to post none.</param>
@@ -42,7 +43,7 @@ internal sealed class WindowApprovalChannel(
     Action<Exception, string>? unexpected = null,
     RequestNotices? notices = null,
     Func<Clipboard.IAppClipboard>? clipboard = null,
-    WindowApprovalChannel.Screen? screen = null,
+    SharedPromptScreen? screen = null,
     Func<string?>? vault = null,
     Action? openLastsSetting = null) : IApprovalChannel
 {
@@ -50,26 +51,7 @@ internal sealed class WindowApprovalChannel(
 
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly TimeSpan _answerWindow = answerWindow;
-    private readonly Screen _screen = screen ?? new Screen();
-
-    /// <summary>
-    /// The prompt on screen and the notice, which every open vault's channel shares, so a prompt brought forward or
-    /// asked about is the one in front of the person, whichever vault asked.
-    /// </summary>
-    internal sealed class Screen
-    {
-        // Read and written on the UI thread only.
-        internal Showing? Showing { get; set; }
-
-        // Requests asked on any thread whose prompts the UI thread has not yet taken up.
-        internal int Queued;
-
-        /// <summary>The one queue every open vault's requests wait their turn in, which the prompt on screen counts behind it; null counts none.</summary>
-        internal PromptTurns? Turns { get; set; }
-
-        // Where the last prompt was when it came down with others waiting, so the next opens there; read and written on the UI thread only.
-        internal Avalonia.PixelPoint? Left { get; set; }
-    }
+    private readonly SharedPromptScreen _screen = screen ?? new SharedPromptScreen(clock);
 
     /// <summary>Raised on the UI thread once a prompt window, or a notice, is on screen.</summary>
     internal event EventHandler<Window>? Shown;
@@ -270,30 +252,6 @@ internal sealed class WindowApprovalChannel(
         return ShowAsync(request, () => new FrameTrustWindow(request), cancellationToken);
     }
 
-    /// <summary>Whether a prompt waits for the person's answer or is on its way to the screen, which no file dropped on the main window or system dialog goes ahead of.</summary>
-    internal bool IsAsking => Volatile.Read(ref _screen.Queued) > 0 || _screen.Showing is { Request.IsAnswered: false };
-
-    /// <summary>
-    /// Brings the prompt on screen forward with nothing focused and no key pressing its allows, arming them again
-    /// <see cref="PromptViewModel.ArmingDelay"/> later. Called on the UI thread, for the person's
-    /// press of Show the prompt on Agents or in the notification, and nothing else.
-    /// </summary>
-    /// <returns>False when no prompt is on screen or it is already answered.</returns>
-    internal bool BringForward()
-    {
-        UiThread.VerifyAccess();
-
-        if (_screen.Showing is not { } showing || showing.Request.IsAnswered)
-        {
-            return false;
-        }
-
-        showing.Request.Disarm();
-        showing.Window.BringForward();
-        _ = ArmAsync(showing.Request, showing.Window, showing.Withdrawn);
-        return true;
-    }
-
     private async ValueTask<ApprovalAnswer> ShowAsync(
         PromptViewModel request,
         Func<PromptWindow> create,
@@ -378,16 +336,16 @@ internal sealed class WindowApprovalChannel(
                 shown.Activated += (_, _) =>
                 {
                     request.Disarm();
-                    _ = ArmAsync(request, shown, cancellationToken);
+                    _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
                 _screen.Showing = new Showing(request, shown, cancellationToken);
                 Shown?.Invoke(this, shown);
-                _ = ArmAsync(request, shown, cancellationToken);
+                _ = _screen.ArmAsync(request, shown, cancellationToken);
 
                 if (earned)
                 {
-                    raised = notices!.Raise(() => _ = BringForward());
+                    raised = notices!.Raise(() => _ = _screen.BringForward());
                 }
             }
             catch (Exception ex)
@@ -412,29 +370,6 @@ internal sealed class WindowApprovalChannel(
 
             OnUiThread(TakeDown);
         }
-    }
-
-    /// <summary>Arms the prompt a second from now, unless it has been disarmed since or has not got focus, when its activation arms it a second after that.</summary>
-    private async Task ArmAsync(PromptViewModel request, PromptWindow window, CancellationToken cancellationToken)
-    {
-        var arming = request.Arming;
-
-        try
-        {
-            await Task.Delay(PromptViewModel.ArmingDelay, _clock, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        UiThread.Post(() =>
-        {
-            if (window.IsActive)
-            {
-                request.Arm(arming);
-            }
-        });
     }
 
     /// <summary>Disposes a prompt's model on the UI thread, after its window comes down, since disposing it tells the window.</summary>

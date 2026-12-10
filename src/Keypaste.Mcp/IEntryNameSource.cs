@@ -158,7 +158,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
 
     /// <summary>Puts a row on the locked app's unlock screen saying the agent asked, waiting for nothing.</summary>
     internal Task TellLockedAppAsync(CancellationToken cancellationToken) =>
-        LockedApp.TellAsync(vault, approver.Identity?.Invoke(), "item names", cancellationToken);
+        LockedApp.TellAsync(vault, approver.Client, "item names", cancellationToken);
 
     /// <inheritdoc/>
     public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)

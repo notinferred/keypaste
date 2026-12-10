@@ -31,6 +31,7 @@ using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Theme;
@@ -169,7 +170,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var prompts = new WindowApprovalChannel.Screen();
+        var turns = new PromptTurns();
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -191,12 +193,16 @@ internal sealed partial class App : Application, IDisposable
                 AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
                 Unexpected,
                 vaults.Turns,
+                prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
                 () => vaults.UnlockedBesides(session)),
-            preferences);
+            preferences,
+            turns,
+
+            // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
+            (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page)));
 #pragma warning restore CA2000
-        prompts.Turns = _vaults.Turns;
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
 
@@ -204,8 +210,6 @@ internal sealed partial class App : Application, IDisposable
         _waitingList = Claim is null ? null : WaitingListFor(_vaults);
         _vaults.Locked += OnLocked;
 
-        // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
-        _vaults.Pairings.Show = (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page));
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
@@ -247,7 +251,7 @@ internal sealed partial class App : Application, IDisposable
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
         {
-            NativeMenu.SetMenu(_window, AppMenu.Bar(_commands));
+            NativeMenu.SetMenu(_window, AppMenu.Bar(_commands.Menus));
             NativeDock.SetMenu(this, AppMenu.Native(_commands.Dock));
 
             if (_appMenu is { Items.Count: 0 })
@@ -257,7 +261,7 @@ internal sealed partial class App : Application, IDisposable
         }
         else
         {
-            _window.UseMenuButton(AppMenu.Flyout(_commands));
+            _window.UseMenuButton(AppMenu.Flyout(_commands.AppMenu, _commands.Menus));
         }
 
         ShowUnlock(home);
@@ -1229,7 +1233,7 @@ internal sealed partial class App : Application, IDisposable
 
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await shell.Clipboard.CloseAsync().ConfigureAwait(true);
+            await shell.CloseClipboardAsync().ConfigureAwait(true);
             await QuitAsync().ConfigureAwait(true);
             _desktop?.Shutdown();
         });
@@ -1333,7 +1337,7 @@ internal sealed partial class App : Application, IDisposable
         StopAnswering();
 
         var session = _session;
-        var clipboard = _shell?.Clipboard;
+        var shell = _shell;
         var desktop = _desktop ?? ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
         Dispatcher.UIThread.Post(async () =>
@@ -1345,9 +1349,9 @@ internal sealed partial class App : Application, IDisposable
                     await session.LockAsync(VaultLockReason.Shutdown).ConfigureAwait(true);
                 }
 
-                if (clipboard is not null)
+                if (shell is not null)
                 {
-                    await clipboard.CloseAsync().ConfigureAwait(true);
+                    await shell.CloseClipboardAsync().ConfigureAwait(true);
                 }
 
                 await QuitAsync().ConfigureAwait(true);
@@ -1589,7 +1593,7 @@ internal sealed partial class App : Application, IDisposable
     private void OfferTerminalLink(ShellViewModel shell)
     {
         if (_preferences is not { Current.TerminalLinkAnswered: false } preferences
-            || !OffersTerminalLink(_updates?.Route, shell.CliLink?.Read()))
+            || !OffersTerminalLink(_updates?.Route, shell.CliLinkStatus))
         {
             return;
         }

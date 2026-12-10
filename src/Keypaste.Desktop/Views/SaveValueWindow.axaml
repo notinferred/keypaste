@@ -44,7 +44,8 @@
           <TextBlock Classes="label" Text="New value" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <ctl:MaskedInput x:Name="ValueInput" Grid.Column="0" AllowsPaste="True"
-                             Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}"
+                             DataContext="{Binding Value}" x:DataType="vm:SecretField"
+                             Sink="{Binding}" MaskedLength="{Binding MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}" />
             <Button Grid.Column="1" Name="Generate" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -63,7 +64,7 @@
             <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
             <TextBlock Name="NeverText" Classes="claim-muted size-13" Text="{Binding NeverReceives}" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+          <TextBlock Name="ValueNote" Height="18" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="vm:SecretField" Text="{Binding Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
           <StackPanel Spacing="4">

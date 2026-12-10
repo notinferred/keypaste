@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 

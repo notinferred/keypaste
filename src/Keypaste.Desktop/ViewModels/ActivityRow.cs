@@ -1,6 +1,7 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ownership;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -90,7 +91,7 @@ internal sealed partial class ActivityRow : ObservableObject
             number,
             waiting.Prompt.Client,
             waiting.Prompt.Label ?? "none configured",
-            $"{waiting.Prompt.Command} · {string.Join(", ", waiting.Prompt.Variables.Select(variable => variable.Name))}",
+            $"{waiting.Prompt.Command} · {string.Join(", ", waiting.Prompt.VariableNames)}",
             "run",
             "answered for you in " + Seconds(waiting.Remaining))
         {

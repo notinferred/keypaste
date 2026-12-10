@@ -514,7 +514,7 @@ public static class ProjectRecords
                     if (!used.Contains(variable.Id)
                         && live.TryGetValue(variable.Item, out var entry)
                         && entry.FieldNames.Contains(variable.Field, StringComparer.Ordinal)
-                        && ProjectsOf(entry).Contains(record.Name, StringComparer.Ordinal)
+                        && entry.IsTaggedInto(record.Name)
                         && !group.Any(held => held.Variables.Any(named => named.Names(variable.Item, variable.Field)))
                         && !variables.Any(named => named.Names(variable.Item, variable.Field)))
                     {
@@ -556,7 +556,7 @@ public static class ProjectRecords
         IReadOnlyList<ProjectRecord> records, IReadOnlyList<EnvEntry> entries)
     {
         var live = Live(entries);
-        var tagged = live.Values.SelectMany(entry => ProjectsOf(entry)).ToHashSet(StringComparer.Ordinal);
+        var tagged = live.Values.SelectMany(entry => entry.Projects).ToHashSet(StringComparer.Ordinal);
         var named = records.Select(record => record.Name).ToHashSet(StringComparer.Ordinal);
         var claimed = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
@@ -577,9 +577,9 @@ public static class ProjectRecords
             if (!tagged.Contains(name))
             {
                 var items = all.Select(variable => live.GetValueOrDefault(variable.Item)).OfType<EnvEntry>().Distinct().ToList();
-                var projects = items.SelectMany(ProjectsOf).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+                var projects = items.SelectMany(item => item.Projects).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-                if (items.Count > 0 && projects is [var only] && items.TrueForAll(item => ProjectsOf(item).Contains(only, StringComparer.Ordinal)) && named.Add(only))
+                if (items.Count > 0 && projects is [var only] && items.TrueForAll(item => item.IsTaggedInto(only)) && named.Add(only))
                 {
                     name = only;
                 }
@@ -697,7 +697,7 @@ public static class ProjectRecords
             }
 
             // A former name another project uses now is that project's, so following it would reach across projects (T-31).
-            if (Find(records, project) is not null || live.Values.Any(item => ProjectsOf(item).Contains(project, StringComparer.Ordinal)))
+            if (Find(records, project) is not null || live.Values.Any(item => item.IsTaggedInto(project)))
             {
                 return Refuse($"its ID names a variable of {name}, which was called {project} before; {project} is another project now, so write {name} in the reference");
             }
@@ -708,7 +708,7 @@ public static class ProjectRecords
             return Refuse($"its ID names {shown}, whose item is no longer in this vault");
         }
 
-        if (!ProjectsOf(entry).Contains(name, StringComparer.Ordinal))
+        if (!entry.IsTaggedInto(name))
         {
             return Refuse($"its ID names {shown}, whose item is no longer in {name}");
         }
@@ -758,7 +758,7 @@ public static class ProjectRecords
     /// <summary>The ID a project's records give the variable one source names, the primary's first, or null.</summary>
     internal static string? IdOf(EnvSnapshot snapshot, IReadOnlyList<ProjectRecord> group, EnvSource source)
     {
-        var item = snapshot.Entries.FirstOrDefault(entry => entry.Name == source.Entry)?.Entry.Uuid;
+        var item = snapshot.Entries.FirstOrDefault(entry => entry.Name == source.Entry)?.Uuid;
         return group.Select(record => record.VariableId(item, source.Field)).FirstOrDefault(id => id is not null);
     }
 
@@ -786,9 +786,9 @@ public static class ProjectRecords
     {
         var live = new Dictionary<string, EnvEntry>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var entry in entries.Where(entry => entry.Entry.Uuid is not null && !ReservedGroups.IsReserved(entry.Entry.GroupPath)))
+        foreach (var entry in entries.Where(entry => entry.Uuid is not null && !entry.IsInReservedGroup))
         {
-            live.TryAdd(entry.Entry.Uuid!, entry);
+            live.TryAdd(entry.Uuid!, entry);
         }
 
         return live;
@@ -800,11 +800,11 @@ public static class ProjectRecords
         SortedSet<string> stages = new(StringComparer.Ordinal);
         List<(string Item, string Field)> variables = [];
 
-        foreach (var entry in entries.Where(entry => entry.Entry.Uuid is not null && !ReservedGroups.IsReserved(entry.Entry.GroupPath)))
+        foreach (var entry in entries.Where(entry => entry.Uuid is not null && !entry.IsInReservedGroup))
         {
-            var memberOf = entry.Tags.Select(ProjectTag.Read)
-                .Where(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, project, StringComparison.Ordinal))
-                .Select(tag => tag.Environment!)
+            var memberOf = entry.Memberships
+                .Where(membership => string.Equals(membership.Project, project, StringComparison.Ordinal))
+                .Select(membership => membership.Environment)
                 .ToList();
 
             if (memberOf.Count == 0)
@@ -815,14 +815,11 @@ public static class ProjectRecords
             stages.UnionWith(memberOf);
             variables.AddRange(entry.FieldNames
                 .Where(field => EnvConvention.IsVariableField(field, entry.GroupNames, project))
-                .Select(field => (entry.Entry.Uuid!, field)));
+                .Select(field => (entry.Uuid!, field)));
         }
 
         return ([.. stages], variables);
     }
-
-    private static IEnumerable<string> ProjectsOf(EnvEntry entry) =>
-        entry.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => tag.Project!).Distinct(StringComparer.Ordinal);
 
     private static IEnumerable<string> IdsOf(ProjectRecord record) =>
         record.Stages.Select(stage => stage.Id).Concat(record.Variables.Select(variable => variable.Id)).Prepend(record.Id);

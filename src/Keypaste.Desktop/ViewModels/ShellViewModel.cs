@@ -12,6 +12,7 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
@@ -130,7 +131,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
-        Toasts.Shown.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowsUpdateNotice));
+        Toasts.ShownChanged += () => OnPropertyChanged(nameof(ShowsUpdateNotice));
         Clipboard.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ClipboardCountdown.IsVisible) or null or "")
@@ -270,6 +271,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The auto-clearing clipboard, and the toast that counts it down.</summary>
     internal ClipboardCountdown Clipboard { get; }
+
+    /// <summary>Clears what keypaste left on the clipboard and stops counting, as the app quits.</summary>
+    internal Task CloseClipboardAsync() => Clipboard.CloseAsync();
 
     /// <summary>The value of <c>KEYPASTE_HOME</c>, or null.</summary>
     internal string? Home { get; }
@@ -1251,7 +1255,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal ILoginItem? LoginItem { get; init; }
 
     /// <summary>The <c>keypaste</c> a terminal runs, which Settings links to this app's own; none where the platform needs no link.</summary>
-    internal ICliLink? CliLink { get; init; }
+    internal ICliLink? CliLink { private get; init; }
+
+    /// <summary>Where the terminal's <c>keypaste</c> stands now, or null where the platform needs no link.</summary>
+    internal CliLinkStatus? CliLinkStatus => CliLink?.Read();
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }
@@ -1313,7 +1320,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// Whether the update notice shows among the notices: while it has something to say and no toast is showing, since one
     /// toast shows at a time and the update notice, which waits for the person, comes back once the toast has gone.
     /// </summary>
-    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && Toasts.Shown.Count == 0;
+    internal bool ShowsUpdateNotice => _updates?.ShowsNotice == true && !Clipboard.IsVisible && !Toasts.IsShowing;
 
     /// <summary>The app's crash reports, which Settings switches and Diagnostics lists, told each screen's name; none where the app composed none.</summary>
     internal CrashReporting? Crashes

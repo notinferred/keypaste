@@ -2,6 +2,7 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Requests;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 

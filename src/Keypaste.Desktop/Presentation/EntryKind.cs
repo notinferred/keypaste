@@ -1,7 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>What sort of thing an entry is, as the Items list and pane name it: its <see cref="ItemKind"/>.</summary>
 internal enum EntryKind

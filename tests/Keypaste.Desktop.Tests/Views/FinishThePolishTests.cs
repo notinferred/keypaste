@@ -14,7 +14,7 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
@@ -379,24 +379,26 @@ public sealed class FinishThePolishTests
     {
         using var notifications = new FakeNotifications();
         using var withdraw = new CancellationTokenSource();
-        var channel = new WindowApprovalChannel(new ManualClock(AppClock.Start), TimeSpan.FromSeconds(45));
-        var calm = new CalmPermission(notifications, () => channel.IsAsking);
+        var clock = new ManualClock(AppClock.Start);
+        var screen = new SharedPromptScreen(clock);
+        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
+        var calm = new CalmPermission(notifications, () => screen.IsAsking);
 
         var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);
 
-        Assert.True(channel.IsAsking);
+        Assert.True(screen.IsAsking);
         calm.Offer();
         Assert.Equal(0, notifications.PermissionAsks);
 
         WindowInput.Drain();
-        Assert.True(channel.IsAsking);
+        Assert.True(screen.IsAsking);
         calm.Offer();
         Assert.Equal(0, notifications.PermissionAsks);
 
         await withdraw.CancelAsync();
         await answer;
         WindowInput.Drain();
-        Assert.False(channel.IsAsking);
+        Assert.False(screen.IsAsking);
         calm.Offer();
         Assert.Equal(1, notifications.PermissionAsks);
     });

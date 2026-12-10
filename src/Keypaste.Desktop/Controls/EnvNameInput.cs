@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 

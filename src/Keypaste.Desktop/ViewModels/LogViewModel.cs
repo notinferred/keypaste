@@ -137,6 +137,9 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <summary>How the table's columns are sized; the screen never sorts it.</summary>
     internal TableState Table { get; }
 
+    /// <summary>Shows the Where column, or drops it while the window is too narrow for it.</summary>
+    internal void ShowWhere(bool shown) => Table.Show(TableStates.Where, shown);
+
     public static string Subtitle => "Every agent request, run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
 
     internal IReadOnlyList<LogFilterOption> Filters { get; } =
@@ -209,7 +212,7 @@ internal sealed partial class LogViewModel : ObservableObject
 
     /// <summary>Whether the chosen line is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
     internal bool OffersAskAgain =>
-        _letAskAgain is not null && AskAgainSaid.Length == 0 && Chosen?.Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
+        _letAskAgain is not null && AskAgainSaid.Length == 0 && Chosen is { IsRefusedName: true };
 
     /// <summary>What Let it ask again came to, under the chosen line; empty until it is pressed.</summary>
     [ObservableProperty]
@@ -471,17 +474,16 @@ internal sealed partial class LogViewModel : ObservableObject
     /// <remarks>A log read in file order is already oldest first unless a clock went back, so it is reversed rather than sorted.</remarks>
     private static List<LogRow> NewestFirst(List<LogRow> rows)
     {
-        var dated = rows.Where(row => row.Source.At is not null).ToList();
-        var undated = rows.Where(row => row.Source.At is null).ToList();
+        var dated = rows.Where(row => row.IsDated).ToList();
+        var undated = rows.Where(row => !row.IsDated).ToList();
 
         if (!OldestFirst(dated) || !OldestFirst(undated))
         {
             return
             [
                 .. rows
-                    .OrderBy(row => row.Source.At is null)
-                    .ThenByDescending(row => row.Source.At?.UtcTicks)
-                    .ThenByDescending(row => row.Source.Line),
+                    .OrderBy(row => !row.IsDated)
+                    .ThenByDescending(row => row.Order),
             ];
         }
 
@@ -497,10 +499,7 @@ internal sealed partial class LogViewModel : ObservableObject
     {
         for (var i = 1; i < rows.Count; i++)
         {
-            var before = (rows[i - 1].Source.At?.UtcTicks ?? 0, rows[i - 1].Source.Line);
-            var after = (rows[i].Source.At?.UtcTicks ?? 0, rows[i].Source.Line);
-
-            if (before.CompareTo(after) >= 0)
+            if (rows[i - 1].Order.CompareTo(rows[i].Order) >= 0)
             {
                 return false;
             }

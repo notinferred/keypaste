@@ -80,6 +80,9 @@ public sealed record RunPrompt
     /// <summary>Where each variable's value lives, in <see cref="Variables"/> order.</summary>
     public IEnumerable<string> NamedEntries => Variables.Select(variable => variable.Entry);
 
+    /// <summary>Each variable's name, in <see cref="Variables"/> order.</summary>
+    public IEnumerable<string> VariableNames => Variables.Select(variable => variable.Name);
+
     /// <summary>Builds the prompt for a request <see cref="RunRequestRules"/> accepted.</summary>
     /// <param name="request">The request.</param>
     /// <param name="project">The project, or the mixed name for references.</param>

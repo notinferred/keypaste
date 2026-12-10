@@ -6,6 +6,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -247,6 +248,8 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     private readonly bool _presetProtected;
 
+    private readonly string _presetExample = string.Empty;
+
     private bool _typeChosen;
 
     internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, string presetName = "")
@@ -260,17 +263,35 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         Secret = new SecretField(clipboard);
         Revealed = new SecretFieldReveal(Secret);
         RemoveCommand = new RelayCommand(() => _remove(this));
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Value))
+            {
+                ValueChanged?.Invoke();
+            }
+        };
+        Secret.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SecretField.MaskedLength))
+            {
+                ValueChanged?.Invoke();
+            }
+        };
     }
 
     /// <summary>A row for a template's own field, where its template draws it.</summary>
     internal NewItemCustomField(PresetField preset, bool trails, Action<NewItemCustomField> remove, ClipboardCountdown clipboard)
         : this(preset.IsProtected, remove, clipboard, preset.Name)
     {
+        _presetExample = preset.Example;
         Example = preset.Example;
         IsMultiline = preset.IsMultiline;
         IsBuilt = preset.IsBuilt;
         Trails = trails;
     }
+
+    /// <summary>Raised when its value changes, typed as text or masked.</summary>
+    internal event Action? ValueChanged;
 
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
     internal bool IsProtected => IsPreset ? _presetProtected : FieldTypes.IsSecret(Type);
@@ -328,7 +349,10 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>What its empty input shows as an example, or empty for none.</summary>
     [ObservableProperty]
-    internal partial string Example { get; set; } = string.Empty;
+    internal partial string Example { get; private set; } = string.Empty;
+
+    /// <summary>Shows <paramref name="example"/> in its empty input, or its template's own when that is empty or null.</summary>
+    internal void ShowExample(string? example) => Example = example is { Length: > 0 } ? example : _presetExample;
 
     /// <summary>Whether its input takes lines.</summary>
     internal bool IsMultiline { get; }
@@ -376,7 +400,27 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>What a built value's row shows of it: the fields it is built from, in words.</summary>
     [ObservableProperty]
-    internal partial string Preview { get; set; } = string.Empty;
+    internal partial string Preview { get; private set; } = string.Empty;
+
+    /// <summary>Fills a value the form builds: <paramref name="value"/> as Save writes it, and <paramref name="preview"/> as its row shows it.</summary>
+    internal void ShowBuilt(string value, string preview)
+    {
+        Value = value;
+        Preview = preview;
+    }
+
+    /// <summary>Fills its value as a pasted connection string or server does, masked when it is protected.</summary>
+    internal void Fill(string value)
+    {
+        if (IsProtected)
+        {
+            Secret.Replace(value);
+        }
+        else
+        {
+            Value = value;
+        }
+    }
 
     internal SecretField Secret { get; }
 
@@ -385,9 +429,23 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNameProblem))]
-    internal partial string? NameProblem { get; set; }
+    internal partial string? NameProblem { get; private set; }
 
     internal bool HasNameProblem => NameProblem is not null;
+
+    /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and says whether it is refused.</summary>
+    internal bool RefusesName(ISet<string> taken)
+    {
+        var name = Name.Trim();
+
+        NameProblem =
+            name.Length == 0 ? "Name this field." :
+            !FieldNameRules.IsWritable(name, out var error) ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".") :
+            !taken.Add(name) ? $"The item already has a field named {EntryNameSanitizer.Sanitize(name).Text}." :
+            null;
+
+        return HasNameProblem;
+    }
 
     internal RelayCommand RemoveCommand { get; }
 
@@ -588,10 +646,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
         }
 
-        // A database's password fills into its DATABASE_URL unencoded, so it is made of letters and digits alone.
         if (template == ItemTemplate.Database)
         {
-            Generator.Symbols = false;
+            Generator.LeaveOutSymbolsForDatabase();
         }
 
         if (_hasPassword && _generatePassword)
@@ -718,22 +775,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private NewItemCustomField AddPreset(PresetField preset)
     {
         var field = new NewItemCustomField(preset, trails: SelectedTemplate?.Trail.Contains(preset) == true, RemoveCustomField, _clipboard);
-        field.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(NewItemCustomField.Value))
-            {
-                RefreshDatabaseUrl();
-            }
-        };
-
         // A protected field, such as Options, holds its value masked, and the URL is built from it too.
-        field.Secret.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SecretField.MaskedLength))
-            {
-                RefreshDatabaseUrl();
-            }
-        };
+        field.ValueChanged += RefreshDatabaseUrl;
         CustomFields.Add(field);
         RefreshDatabaseUrl();
         return field;
@@ -916,14 +959,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             field = AddPreset(SelectedTemplate?.Preset(name) ?? new PresetField(name, false));
         }
 
-        if (field is not null && field.IsProtected)
-        {
-            field.Secret.Replace(value);
-        }
-        else if (field is not null)
-        {
-            field.Value = value;
-        }
+        field?.Fill(value);
     }
 
     [RelayCommand]
@@ -1059,9 +1095,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     partial void OnEngineChanged(DatabaseEngine? value)
     {
-        if (CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == PortField) is { } port && SelectedTemplate?.Preset(PortField) is { } preset)
+        if (CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == PortField) is { } port && SelectedTemplate?.Preset(PortField) is not null)
         {
-            port.Example = value?.DefaultPort is { Length: > 0 } listens ? listens : preset.Example;
+            port.ShowExample(value?.DefaultPort);
         }
 
         RefreshDatabaseUrl();
@@ -1079,8 +1115,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     {
         if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } url)
         {
-            url.Value = DatabaseUrl() ?? Strings.ChooseAnEngineToBuildIt;
-            url.Preview = _hasEngine && Engine is not null ? BuiltFrom() : Strings.ChooseAnEngineToBuildIt;
+            url.ShowBuilt(DatabaseUrl() ?? Strings.ChooseAnEngineToBuildIt, _hasEngine && Engine is not null ? BuiltFrom() : Strings.ChooseAnEngineToBuildIt);
         }
     }
 
@@ -1517,13 +1552,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         {
             var name = field.Name.Trim();
 
-            field.NameProblem =
-                name.Length == 0 ? "Name this field." :
-                !FieldNameRules.IsWritable(name, out var error) ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".") :
-                !taken.Add(name) ? $"The item already has a field named {EntryNameSanitizer.Sanitize(name).Text}." :
-                null;
-
-            if (field.HasNameProblem)
+            if (field.RefusesName(taken))
             {
                 refused = true;
                 continue;

@@ -44,7 +44,7 @@ public sealed class EnvDotEnvCopy : IDisposable
         ArgumentNullException.ThrowIfNull(stage);
 
         return EnvProfileNames.IsProtected(stage)
-            || EnvResolution.Members(vault.ReadEnvSnapshot(), project, stage, out _).Any(member => EnvResolution.RequiresLiveApproval(member.Entry));
+            || EnvResolution.Members(vault.ReadEnvSnapshot(), project, stage, out _).Any(member => member.Entry.RequiresLiveApproval);
     }
 
     /// <summary>

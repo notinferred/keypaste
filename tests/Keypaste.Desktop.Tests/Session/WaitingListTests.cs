@@ -33,7 +33,7 @@ public sealed class WaitingListTests
 
     [Fact]
     public Task The_first_request_after_a_lock_brings_the_window_forward_later_ones_join_and_a_hidden_window_comes_back_at_most_every_30_seconds_T81() =>
-        WithList(async (list, screen, home, vault, clock, forward, window) =>
+        WithList(async (list, _, screen, home, vault, clock, forward, window) =>
         {
             var asked = new List<UnlockWait>();
             list.Joined += (_, request) => asked.Add(request);
@@ -61,7 +61,7 @@ public sealed class WaitingListTests
 
     [Fact]
     public Task Each_request_is_a_row_on_its_vaults_unlock_screen_counting_down_until_the_vault_opens() =>
-        WithList(async (list, screen, home, vault, clock, _, _) =>
+        WithList(async (_, waiting, screen, home, vault, clock, _, _) =>
         {
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
@@ -70,14 +70,14 @@ public sealed class WaitingListTests
             clock.Advance(TimeSpan.FromSeconds(5));
             await Until(() => screen.Waiting[0].TimeLeft == "0:40");
 
-            list.Waiting.Unlocked(vault);
+            waiting.Unlocked(vault);
             await Until(() => screen.Waiting.Count == 0);
-            Assert.Equal(UnlockWaitState.Unlocked, list.Waiting.StateOf(token!));
+            Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(token!));
         });
 
     [Fact]
     public Task A_request_left_to_expire_leaves_the_list_and_reads_gone() =>
-        WithList(async (list, screen, home, vault, clock, _, _) =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
         {
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
@@ -90,7 +90,7 @@ public sealed class WaitingListTests
 
     [Fact]
     public Task A_request_for_a_vault_the_app_does_not_list_or_show_is_not_heard() =>
-        WithList(async (_, screen, home, vault, _, forward, _) =>
+        WithList(async (_, _, screen, home, vault, _, forward, _) =>
         {
             var elsewhere = Path.Combine(Path.GetDirectoryName(vault)!, "elsewhere.kdbx");
 
@@ -101,11 +101,11 @@ public sealed class WaitingListTests
 
     [Fact]
     public Task A_locked_vaults_form_in_the_list_s_room_lists_its_rows_sleeps_like_the_unlock_screen_and_its_Unlock_wakes_it() =>
-        WithList(async (list, _, home, vault, _, _, _) =>
+        WithList(async (list, _, _, home, vault, _, _, _) =>
         {
             using var form = new UnlockViewModel(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: home.Path), home.Path, new FakeVaultFilePicker(), () => { });
             Assert.True(form.Offer(vault));
-            var woken = new List<UnlockViewModel>();
+            var woken = new List<IUnlockForm>();
             list.FormWoken += (_, which) => woken.Add(which);
             list.Follow(form);
 
@@ -118,7 +118,7 @@ public sealed class WaitingListTests
             Assert.False(form.AsksQuickUnlockAtOnce);
 
             form.WakeCommand.Execute(null);
-            Assert.Equal([form], woken);
+            Assert.Same(form, Assert.Single(woken));
             Assert.False(form.IsAsleep);
         });
 
@@ -182,7 +182,7 @@ public sealed class WaitingListTests
             app.Main.Close();
         });
 
-    private static Task WithList(Func<WaitingList, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
+    private static Task WithList(Func<WaitingList, WaitingToUnlock, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>
         {
             using var home = new TempHome();
@@ -193,7 +193,8 @@ public sealed class WaitingListTests
             using var vaults = Vaults(clock, home);
             var forward = new List<string>();
             var state = new ShowingState();
-            using var list = new WaitingList(vaults, new WaitingToUnlock(clock), clock, _ => { })
+            var waiting = new WaitingToUnlock(clock);
+            using var list = new WaitingList(vaults, waiting, clock, _ => { })
             {
                 BringForward = forward.Add,
                 IsShowing = () => state.Showing,
@@ -202,7 +203,7 @@ public sealed class WaitingListTests
             Assert.True(screen.Offer(vault));
             list.Watch(screen);
 
-            await test(list, screen, home, vault, clock, forward, state);
+            await test(list, waiting, screen, home, vault, clock, forward, state);
         });
 
     private static async Task<(string? Token, string Refusal)> AskAsync(TempHome home, string vault, string requester, string asked)

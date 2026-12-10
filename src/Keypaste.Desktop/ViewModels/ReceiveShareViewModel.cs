@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Online;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 
@@ -55,8 +56,14 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
     /// <summary>Copies the value, which the clipboard clears as every copy does.</summary>
     internal AsyncRelayCommand CopyCommand { get; }
 
-    /// <summary>The field, while the sheet holds it.</summary>
-    internal ShareField? Field => _field;
+    /// <summary>Whether the field is still held, so it can be added to an item.</summary>
+    internal bool IsHeld => _field is not null;
+
+    /// <summary>Whether adding the field to <paramref name="item"/> would replace a value the item holds; false once dropped.</summary>
+    internal bool Replaces(Vault vault, EntryName item) => _field is { } held && ShareReceipt.Replaces(vault, item, held);
+
+    /// <summary>The write that adds the field to <paramref name="item"/>, or null once dropped.</summary>
+    internal Func<Vault, bool>? AddingTo(EntryName item) => _field is { } held ? vault => ShareReceipt.AddToField(vault, item, held) : null;
 
     /// <inheritdoc/>
     public int MaskedLength => 12;
@@ -419,8 +426,8 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         {
             using var read = SaveIn?.Session.Read() ?? VaultRead.Locked;
 
-            return TargetField?.Field is { } shared && Target() is { } item && read.Vault is { } vault && ShareReceipt.Replaces(vault, item, shared)
-                ? UseText.ShareReplaces(TargetField.Spoken)
+            return TargetField is { IsHeld: true } shared && Target() is { } item && read.Vault is { } vault && shared.Replaces(vault, item)
+                ? UseText.ShareReplaces(shared.Spoken)
                 : string.Empty;
         }
     }
@@ -830,13 +837,13 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     private async Task AddToItemAsync()
     {
-        if (TargetField?.Field is not { } field || Target() is not { } item || SaveIn is not { } place)
+        if (TargetField is not { IsHeld: true } field || Target() is not { } item || SaveIn is not { } place || field.AddingTo(item) is not { } adding)
         {
             return;
         }
 
-        var label = TargetField.Spoken;
-        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddToField(vault, item, field), written => written).ConfigureAwait(true);
+        var label = field.Spoken;
+        var write = await place.Session.WriteAsync(adding, written => written).ConfigureAwait(true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;

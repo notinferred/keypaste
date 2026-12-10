@@ -7,7 +7,9 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -103,8 +105,9 @@ public sealed class TourViewTests
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         }
 
-        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45));
-        using var authority = new AppAuthority(session, approverOverride: null, () => channel);
+        var screen = new SharedPromptScreen(clock);
+        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
+        using var authority = new AppAuthority(session, approverOverride: null, () => channel, screen: screen);
         using var shell = new ShellViewModel(session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: clock);
         using var withdraw = new CancellationTokenSource();
         var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);

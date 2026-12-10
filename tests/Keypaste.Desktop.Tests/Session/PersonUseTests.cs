@@ -312,10 +312,11 @@ public sealed class PersonUseTests
 
         internal static async Task<App> StartAsync(TimeSpan? usesSaveWait = null)
         {
-            var fixture = new TempVault();
+            var clock = new ManualClock(AppClock.Start);
+            var fixture = new TempVault(clock);
             fixture.Sees();
             // After the fixture's item was made, as a copy is.
-            var clock = new ManualClock(new DateTimeOffset(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero).AddHours(1));
+            clock.Advance(TimeSpan.FromHours(1));
             var person = new Person();
 #pragma warning disable CA2000
             var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home) { UsesSaveWait = usesSaveWait ?? TimeSpan.FromSeconds(10) }, null, () => person);

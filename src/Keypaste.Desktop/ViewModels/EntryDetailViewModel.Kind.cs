@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -105,14 +107,13 @@ internal sealed partial class EntryDetailViewModel
 
     partial void OnKindChanged(EntryKind oldValue, EntryKind newValue)
     {
-        // A database's password fills into its DATABASE_URL unencoded, so one generated here is made of letters and digits alone.
         if (newValue == EntryKind.Database)
         {
-            Generator.Symbols = false;
+            Generator.LeaveOutSymbolsForDatabase();
         }
         else if (oldValue == EntryKind.Database)
         {
-            Generator.Symbols = new GeneratorViewModel().Symbols;
+            Generator.TakeBackSymbols();
         }
 
         LayoutChanged();

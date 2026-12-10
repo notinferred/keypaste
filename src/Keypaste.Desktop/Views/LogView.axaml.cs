@@ -59,5 +59,5 @@ internal sealed partial class LogView : UserControl
         }
     }
 
-    private void ShowWhere() => (DataContext as LogViewModel)?.Table.Show(TableStates.Where, _shell?.ContentIsTight != true);
+    private void ShowWhere() => (DataContext as LogViewModel)?.ShowWhere(_shell?.ContentIsTight != true);
 }

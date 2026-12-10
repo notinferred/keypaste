@@ -254,10 +254,10 @@ internal sealed class CopyableValue : FieldCell
     private void NameIcons()
     {
         var subject = Subject is { Length: > 0 } said ? said : null;
-        var copy = subject is null ? Strings.Copy : ViewModels.UseText.Copy(subject);
+        var copy = subject is null ? Strings.Copy : UseText.Copy(subject);
         AutomationProperties.SetName(_copy, copy);
         ToolTip.SetTip(_copy, CopyTip ?? copy);
-        var open = subject is null ? Strings.Open : ViewModels.UseText.Open(subject);
+        var open = subject is null ? Strings.Open : UseText.Open(subject);
         AutomationProperties.SetName(_open, open);
         ToolTip.SetTip(_open, open);
         _reveal.Subject = subject;

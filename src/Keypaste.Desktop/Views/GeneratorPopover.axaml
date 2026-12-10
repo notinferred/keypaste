@@ -115,48 +115,48 @@
           <TextBlock Grid.Column="2" Classes="caption" VerticalAlignment="Center" Text="{Binding StrengthTip}" />
         </Grid>
 
-        <Border Classes="segmented inset" HorizontalAlignment="Left">
+        <Border Classes="segmented inset" HorizontalAlignment="Left" DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
           <StackPanel Orientation="Horizontal">
-            <RadioButton Name="PasswordKind" Classes="segment" Content="{x:Static res:Strings.Password}" IsChecked="{Binding Generator.UseCharacters}" />
-            <RadioButton Name="PassphraseKind" Classes="segment" Content="{x:Static res:Strings.Passphrase}" IsChecked="{Binding Generator.UseWords}" />
+            <RadioButton Name="PasswordKind" Classes="segment" Content="{x:Static res:Strings.Password}" IsChecked="{Binding UseCharacters}" />
+            <RadioButton Name="PassphraseKind" Classes="segment" Content="{x:Static res:Strings.Passphrase}" IsChecked="{Binding UseWords}" />
           </StackPanel>
         </Border>
 
         <!-- A password: its length, by slider or number, and which kinds of character it holds, each its own switch. -->
-        <StackPanel Spacing="10" IsVisible="{Binding Generator.UseCharacters}">
+        <StackPanel Spacing="10" IsVisible="{Binding UseCharacters}" DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
           <DockPanel>
             <TextBlock DockPanel.Dock="Left" Classes="label setting" Text="{x:Static res:Strings.Length}" />
             <NumericUpDown DockPanel.Dock="Left"
                            Name="LengthNumber"
                            MinWidth="96"
                            Margin="0,0,10,0"
-                           Minimum="{Binding Generator.MinimumLength}"
-                           Maximum="{Binding Generator.MaximumLength}"
+                           Minimum="{Binding MinimumLength}"
+                           Maximum="{Binding MaximumLength}"
                            Increment="1"
                            FormatString="0"
                            AutomationProperties.Name="{x:Static res:Strings.Length}"
-                           Value="{Binding Generator.Length}" />
+                           Value="{Binding Length}" />
             <Slider Name="LengthSlider"
-                    Minimum="{Binding Generator.MinimumLength}"
+                    Minimum="{Binding MinimumLength}"
                     Maximum="64"
                     TickFrequency="1"
                     IsSnapToTickEnabled="True"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Static res:Strings.Length}"
-                    Value="{Binding Generator.Length, Mode=OneWay}" />
+                    Value="{Binding Length, Mode=OneWay}" />
           </DockPanel>
           <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
             <TextBlock Classes="label setting" Text="{x:Static res:Strings.Characters}" />
-            <ToggleButton Name="UseUppercase" Classes="set" IsChecked="{Binding Generator.Uppercase}" AutomationProperties.Name="{x:Static res:Strings.UppercaseLetters}" ToolTip.Tip="{x:Static res:Strings.UppercaseLetters}">
+            <ToggleButton Name="UseUppercase" Classes="set" IsChecked="{Binding Uppercase}" AutomationProperties.Name="{x:Static res:Strings.UppercaseLetters}" ToolTip.Tip="{x:Static res:Strings.UppercaseLetters}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.UppercaseRange}" /></StackPanel>
             </ToggleButton>
-            <ToggleButton Name="UseLowercase" Classes="set" IsChecked="{Binding Generator.Lowercase}" AutomationProperties.Name="{x:Static res:Strings.LowercaseLetters}" ToolTip.Tip="{x:Static res:Strings.LowercaseLetters}">
+            <ToggleButton Name="UseLowercase" Classes="set" IsChecked="{Binding Lowercase}" AutomationProperties.Name="{x:Static res:Strings.LowercaseLetters}" ToolTip.Tip="{x:Static res:Strings.LowercaseLetters}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.LowercaseRange}" /></StackPanel>
             </ToggleButton>
-            <ToggleButton Name="UseDigits" Classes="set" IsChecked="{Binding Generator.Digits}" AutomationProperties.Name="{x:Static res:Strings.Digits}" ToolTip.Tip="{x:Static res:Strings.Digits}">
+            <ToggleButton Name="UseDigits" Classes="set" IsChecked="{Binding Digits}" AutomationProperties.Name="{x:Static res:Strings.Digits}" ToolTip.Tip="{x:Static res:Strings.Digits}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.DigitsRange}" /></StackPanel>
             </ToggleButton>
-            <ToggleButton Name="UseSymbols" Classes="set" IsChecked="{Binding Generator.Symbols}" AutomationProperties.Name="{x:Static res:Strings.Symbols}">
+            <ToggleButton Name="UseSymbols" Classes="set" IsChecked="{Binding Symbols}" AutomationProperties.Name="{x:Static res:Strings.Symbols}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.Symbols}" /></StackPanel>
             </ToggleButton>
           </WrapPanel>
@@ -166,77 +166,79 @@
                         Classes="disclosure sm"
                         HorizontalAlignment="Left"
                         Padding="0,0,8,0"
-                        IsChecked="{Binding Generator.IsAdvancedOpen}"
+                        IsChecked="{Binding IsAdvancedOpen}"
                         AutomationProperties.Name="{x:Static res:Strings.Advanced}">
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !Generator.IsAdvancedOpen}" />
-              <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding Generator.IsAdvancedOpen}" />
+              <ctl:KpIcon Icon="chevron-right" Size="14" IsVisible="{Binding !IsAdvancedOpen}" />
+              <ctl:KpIcon Icon="chevron-down" Size="14" IsVisible="{Binding IsAdvancedOpen}" />
               <TextBlock Text="{x:Static res:Strings.Advanced}" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
-          <StackPanel Name="AdvancedSettings" Spacing="10" IsVisible="{Binding Generator.IsAdvancedOpen}">
+          <StackPanel Name="AdvancedSettings" Spacing="10" IsVisible="{Binding IsAdvancedOpen}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Classes="label setting" Text="{x:Static res:Strings.Symbols}" />
-              <TextBox Name="SymbolSetBox" Classes="mono" Text="{Binding Generator.SymbolSet}" AutomationProperties.Name="{x:Static res:Strings.SymbolSet}" />
+              <TextBox Name="SymbolSetBox" Classes="mono" Text="{Binding SymbolSet}" AutomationProperties.Name="{x:Static res:Strings.SymbolSet}" />
             </DockPanel>
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Classes="label setting" Text="{x:Static res:Strings.LeaveOut}" />
-              <TextBox Name="LeaveOutBox" Classes="mono" Text="{Binding Generator.LeaveOut}" PlaceholderText="{x:Static res:Strings.LeaveOutExample}" AutomationProperties.Name="{x:Static res:Strings.LeaveOut}" />
+              <TextBox Name="LeaveOutBox" Classes="mono" Text="{Binding LeaveOut}" PlaceholderText="{x:Static res:Strings.LeaveOutExample}" AutomationProperties.Name="{x:Static res:Strings.LeaveOut}" />
             </DockPanel>
             <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="6">
               <TextBlock Classes="label setting" Text="{x:Static res:Strings.AtLeast}" />
-              <NumericUpDown Name="MinimumDigitsNumber" MinWidth="88" Minimum="0" Maximum="{Binding Generator.MaximumLength}" Increment="1" FormatString="0" Value="{Binding Generator.MinimumDigits}" AutomationProperties.Name="{x:Static res:Strings.MinimumDigits}" />
+              <NumericUpDown Name="MinimumDigitsNumber" MinWidth="88" Minimum="0" Maximum="{Binding MaximumLength}" Increment="1" FormatString="0" Value="{Binding MinimumDigits}" AutomationProperties.Name="{x:Static res:Strings.MinimumDigits}" />
               <TextBlock Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.DigitsLower}" />
-              <NumericUpDown Name="MinimumSymbolsNumber" MinWidth="88" Minimum="0" Maximum="{Binding Generator.MaximumLength}" Increment="1" FormatString="0" Value="{Binding Generator.MinimumSymbols}" AutomationProperties.Name="{x:Static res:Strings.MinimumSymbols}" />
+              <NumericUpDown Name="MinimumSymbolsNumber" MinWidth="88" Minimum="0" Maximum="{Binding MaximumLength}" Increment="1" FormatString="0" Value="{Binding MinimumSymbols}" AutomationProperties.Name="{x:Static res:Strings.MinimumSymbols}" />
               <TextBlock Classes="secondary" VerticalAlignment="Center" Text="{x:Static res:Strings.SymbolsLower}" />
             </WrapPanel>
           </StackPanel>
         </StackPanel>
 
         <!-- A passphrase: how many words, what goes between them, and whether they take capitals and a number. -->
-        <StackPanel Spacing="10" IsVisible="{Binding Generator.UseWords}">
+        <StackPanel Spacing="10" IsVisible="{Binding UseWords}" DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
           <DockPanel>
             <TextBlock DockPanel.Dock="Left" Classes="label setting" Text="{x:Static res:Strings.Words}" />
             <NumericUpDown DockPanel.Dock="Left"
                            Name="WordsNumber"
                            MinWidth="96"
                            Margin="0,0,10,0"
-                           Minimum="{Binding Generator.MinimumWords}"
-                           Maximum="{Binding Generator.MaximumWords}"
+                           Minimum="{Binding MinimumWords}"
+                           Maximum="{Binding MaximumWords}"
                            Increment="1"
                            FormatString="0"
                            AutomationProperties.Name="{x:Static res:Strings.Words}"
-                           Value="{Binding Generator.WordCount}" />
+                           Value="{Binding WordCount}" />
             <Slider Name="WordsSlider"
-                    Minimum="{Binding Generator.MinimumWords}"
+                    Minimum="{Binding MinimumWords}"
                     Maximum="12"
                     TickFrequency="1"
                     IsSnapToTickEnabled="True"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Static res:Strings.Words}"
-                    Value="{Binding Generator.WordCount, Mode=OneWay}" />
+                    Value="{Binding WordCount, Mode=OneWay}" />
           </DockPanel>
           <DockPanel>
             <TextBlock DockPanel.Dock="Left" Classes="label setting" Text="{x:Static res:Strings.Separator}" />
-            <TextBox Name="SeparatorBox" Width="60" HorizontalAlignment="Left" MaxLength="1" Classes="mono" Text="{Binding Generator.Separator}" AutomationProperties.Name="{x:Static res:Strings.Separator}" />
+            <TextBox Name="SeparatorBox" Width="60" HorizontalAlignment="Left" MaxLength="1" Classes="mono" Text="{Binding Separator}" AutomationProperties.Name="{x:Static res:Strings.Separator}" />
           </DockPanel>
           <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
             <TextBlock Classes="label setting" Text="{x:Static res:Strings.Options}" />
-            <ToggleButton Name="CapitaliseWords" Classes="set" IsChecked="{Binding Generator.Capitalize}" AutomationProperties.Name="{x:Static res:Strings.Capitalise}">
+            <ToggleButton Name="CapitaliseWords" Classes="set" IsChecked="{Binding Capitalize}" AutomationProperties.Name="{x:Static res:Strings.Capitalise}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.Capitalise}" /></StackPanel>
             </ToggleButton>
-            <ToggleButton Name="AddNumberToWords" Classes="set" IsChecked="{Binding Generator.AddNumber}" AutomationProperties.Name="{x:Static res:Strings.AddANumber}">
+            <ToggleButton Name="AddNumberToWords" Classes="set" IsChecked="{Binding AddNumber}" AutomationProperties.Name="{x:Static res:Strings.AddANumber}">
               <StackPanel Orientation="Horizontal" Spacing="4"><ctl:KpIcon Classes="mark" Icon="check" Size="14" /><TextBlock Text="{x:Static res:Strings.AddANumber}" /></StackPanel>
             </ToggleButton>
           </WrapPanel>
         </StackPanel>
 
         <TextBlock Name="GeneratorError"
+                   DataContext="{Binding Generator}"
+                   x:DataType="vm:GeneratorViewModel"
                    Classes="caption danger"
                    TextWrapping="Wrap"
-                   IsVisible="{Binding Generator.Error, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   ctl:Announcer.Says="{Binding Generator.Error}"
-                   Text="{Binding Generator.Error}" />
+                   IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   ctl:Announcer.Says="{Binding Error}"
+                   Text="{Binding Error}" />
 
         <TextBlock Name="GeneratorKeepProblem"
                    Classes="caption danger"

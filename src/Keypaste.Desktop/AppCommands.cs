@@ -15,50 +15,6 @@ using Keypaste.Desktop.Views;
 
 namespace Keypaste.Desktop;
 
-/// <summary>An entry in one of the app's menus.</summary>
-internal abstract record AppMenuEntry;
-
-/// <summary>The line between two groups of a menu's commands.</summary>
-internal sealed record AppMenuSeparator : AppMenuEntry;
-
-/// <summary>A submenu whose entries are read each time it opens, as Open recent's are.</summary>
-internal sealed record AppSubmenu(string Header, Func<IReadOnlyList<AppMenuEntry>> Entries) : AppMenuEntry;
-
-/// <summary>One menu of the menu bar, or of the menu button on Windows and Linux.</summary>
-internal sealed record AppMenuGroup(string Header, IReadOnlyList<AppMenuEntry> Entries);
-
-/// <summary>One command of the menus and the window's chords.</summary>
-/// <param name="Header">What its menu item says.</param>
-/// <param name="Keys">The chords that run it on this platform; its menu item shows the first.</param>
-/// <param name="CanRun">Whether it can run now; its menu item is off otherwise.</param>
-/// <param name="Run">What it does.</param>
-internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys, Func<bool> CanRun, Action Run) : AppMenuEntry
-{
-    /// <summary>Whether a chord runs it, where that differs from <see cref="CanRun"/>: the text commands leave a field's own keys to the field.</summary>
-    internal Func<bool>? ChordCanRun { get; init; }
-
-    /// <summary>The chord its menu item shows, if any.</summary>
-    internal KeyGesture? Shown => Keys.Count > 0 ? Keys[0] : null;
-
-    /// <summary>What its menu item says now, where that follows a state; <see cref="Header"/> otherwise.</summary>
-    internal Func<string>? Says { get; init; }
-
-    internal string HeaderNow => Says?.Invoke() ?? Header;
-
-    /// <summary>Whether its menu item shows now, where that follows a state; always otherwise.</summary>
-    internal Func<bool>? Shows { get; init; }
-
-    internal bool IsShown => Shows?.Invoke() ?? true;
-
-    /// <summary>What its menu item's tooltip shows now, such as the reference it copies; none otherwise.</summary>
-    internal Func<string?>? Tip { get; init; }
-
-    /// <summary>Raised when <see cref="Says"/> would answer differently, for the menu item drawn from it.</summary>
-    internal event Action? Reworded;
-
-    internal void Reword() => Reworded?.Invoke();
-}
-
 /// <summary>What the commands act on: the running app's objects, or a test's.</summary>
 internal sealed class AppCommandHost
 {
@@ -115,7 +71,7 @@ internal sealed class AppCommandHost
 /// the Edit commands act on the focused control themselves and are on only while it can act, and every command a
 /// chord also reaches asks the same question here as there.
 /// </remarks>
-internal sealed class AppCommands
+internal sealed class AppCommands : IShellMenus
 {
     internal static string ImportHeader => Strings.ImportFromAnotherAppLabel;
     internal static string GenerateHeader => Strings.GeneratePasswordXf22f07;
@@ -518,11 +474,11 @@ internal sealed class AppCommands
     /// <param name="handsBack">Whether a copy from it then hides keypaste, as after the search shortcut from another app.</param>
     internal void StartSearch(bool handsBack = false) => Unmodal()?.StartSearch(handsBack);
 
-    /// <summary>Has the sidebar's menu item say what it would do now.</summary>
-    internal void SidebarChanged() => _sidebar.Reword();
+    /// <inheritdoc/>
+    public void SidebarChanged() => _sidebar.Reword();
 
     /// <summary>Whether these are macOS's commands and chords, with ⌘, or every other platform's, with Ctrl.</summary>
-    internal bool Mac { get; }
+    public bool Mac { get; }
 
     /// <summary>The app's own menu: keypaste's in the macOS menu bar, the first submenu of the menu button elsewhere.</summary>
     internal IReadOnlyList<AppMenuEntry> AppMenu { get; }
@@ -542,8 +498,7 @@ internal sealed class AppCommands
 
     /// <summary>The command a chord runs now, matched on its key and exactly its modifiers, or null for none.</summary>
     internal AppCommand? ForChord(Key key, KeyModifiers modifiers) =>
-        All.FirstOrDefault(command =>
-            command.Keys.Any(chord => chord.Key == key && chord.KeyModifiers == modifiers) && (command.ChordCanRun ?? command.CanRun)());
+        All.FirstOrDefault(command => command.RunsOnChord(key, modifiers));
 
     private IInputElement? Focus() =>
         _host.Focused is { } focused ? focused() : _host.Window()?.FocusManager?.GetFocusedElement();
@@ -790,6 +745,8 @@ internal sealed class AppCommands
         }
     }
 
+    bool IShellMenus.HasContextMenu(object? row) => HasContextMenu(row);
+
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
         row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
@@ -800,7 +757,7 @@ internal sealed class AppCommands
     /// The context menu of a row, made the menus' target first: an item, a Trash row and a revision are chosen, while the rest, which choosing would open or cannot be chosen, are its commands' target
     /// while they run. Null for a row with no menu.
     /// </summary>
-    internal IReadOnlyList<AppMenuEntry>? ContextMenu(object row) =>
+    public IReadOnlyList<AppMenuEntry>? ContextMenu(object row) =>
         Unmodal() is { } shell && ChooseRow(shell, row) is { } entries && Unmodal() is not null ? entries : null;
 
     // Choosing a row with a draft open only asks, and a menu over that question would act on the old row.

@@ -71,6 +71,13 @@ public sealed class ProjectCatalog
     /// <summary>The projects, in ordinal order of name.</summary>
     public IReadOnlyList<ProjectListing> Projects { get; }
 
+    /// <summary>Each project's name, in <see cref="Projects"/> order.</summary>
+    public IReadOnlyList<string> Names => [.. Projects.Select(project => project.Name)];
+
+    /// <summary>Each stage of every project, in <see cref="Projects"/> order and each project's own.</summary>
+    public IEnumerable<ProjectMembership> Stages =>
+        Projects.SelectMany(project => project.Environments.Select(stage => new ProjectMembership(project.Name, stage.Name)));
+
     /// <summary>The project of this name.</summary>
     /// <param name="project">The project's exact name.</param>
     /// <returns>Its listing, or null when no item names it.</returns>
@@ -172,7 +179,7 @@ public sealed class ProjectCatalog
                 continue;
             }
 
-            foreach (var tag in entry.Tags.Select(ProjectTag.Read))
+            foreach (var tag in entry.ProjectTags)
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {

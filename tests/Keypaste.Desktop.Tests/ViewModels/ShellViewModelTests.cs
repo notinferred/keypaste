@@ -4,6 +4,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -598,7 +599,7 @@ public sealed class ShellViewModelTests : IDisposable
         }
 
         var shown = Assert.Single(shell.Toasts.Shown);
-        Assert.Equal("Link the keypaste command…", shown.Offer!.Label);
+        Assert.Equal("Link the keypaste command…", shown.OfferLabel);
 
         shown.ActCommand.Execute(null);
 

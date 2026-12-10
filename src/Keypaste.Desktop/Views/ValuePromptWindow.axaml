@@ -89,7 +89,8 @@
                       IsVisible="{Binding OffersLink}" Command="{Binding LinkStepCommand}" />
             </WrapPanel>
           </Grid>
-          <TextBlock Name="ValueNote" Classes="claim-line size-13" Text="{Binding Value.Note}" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" />
+          <TextBlock Name="ValueNote" Classes="claim-line size-13" DataContext="{Binding Value}" x:DataType="vm:SecretField"
+                     Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note.Length}" />
         </StackPanel>
 
         <!-- Values the vault holds under other names, by item and field and never by value, with the marks their fields carry; a login says

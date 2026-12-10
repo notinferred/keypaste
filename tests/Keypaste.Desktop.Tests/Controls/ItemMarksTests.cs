@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Presentation;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;

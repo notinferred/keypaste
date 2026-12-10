@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Keypaste.Desktop.ViewModels;
+namespace Keypaste.Desktop.Presentation;
 
 /// <summary>
 /// What a variable's name, and a stage's, become as they are typed: a variable's letters in capitals, a space or a dash as

@@ -906,11 +906,11 @@ internal sealed class Relay : IAsyncDisposable
     /// </summary>
     private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
     {
-        var deadline = DateTimeOffset.UtcNow + WaitingToUnlock.Expiry + _unlockPoll;
+        var deadline = _options.Clock.GetUtcNow() + WaitingToUnlock.Expiry + _unlockPoll;
 
-        while (DateTimeOffset.UtcNow < deadline)
+        while (_options.Clock.GetUtcNow() < deadline)
         {
-            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
 
             switch (await BrowserUnlockEndpoint.StateAsync(name, token, stop).ConfigureAwait(false))
             {
@@ -936,7 +936,7 @@ internal sealed class Relay : IAsyncDisposable
                 return session;
             }
 
-            await Task.Delay(_unlockPoll, stop).ConfigureAwait(false);
+            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
         }
 
         return null;
@@ -1052,8 +1052,8 @@ internal sealed class Relay : IAsyncDisposable
             return null;
         }
 
-        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        bounded.CancelAfter(_answerBound);
+        using var bound = new CancellationTokenSource(_answerBound, _options.Clock);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
 
         var reply = await exchange(link, bounded.Token).ConfigureAwait(false);
 

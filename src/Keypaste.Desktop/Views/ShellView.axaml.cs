@@ -67,6 +67,7 @@ internal sealed partial class ShellView : UserControl
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
+        AddHandler(FormKeys.DiscardAskedEvent, OnDiscardAsked);
         AddHandler(PointerReleasedEvent, OnControlClick, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShiftF10, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShiftF10, RoutingStrategies.Tunnel);
@@ -240,8 +241,8 @@ internal sealed partial class ShellView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>The commands a row's context menu offers; the running app's, or a test's.</summary>
-    internal AppCommands? Commands { get; init; }
+    /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
+    internal IShellMenus? Commands { get; init; }
 
     /// <summary>The account's heading names the vaults under it, and Smart groups' the groups under it, and neither can be chosen; a project's row is a denser row.</summary>
     private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
@@ -306,15 +307,15 @@ internal sealed partial class ShellView : UserControl
     /// </summary>
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (Commands is null || e.Source is not Visual source
-            || source.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => AppCommands.HasContextMenu(control.DataContext)) is not { } anchor)
+        if (Commands is not { } menus || e.Source is not Visual source
+            || source.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => menus.HasContextMenu(control.DataContext)) is not { } anchor)
         {
             return;
         }
 
         var row = anchor.DataContext!;
 
-        if (Commands.ContextMenu(row) is not { } entries)
+        if (menus.ContextMenu(row) is not { } entries)
         {
             return;
         }
@@ -335,6 +336,16 @@ internal sealed partial class ShellView : UserControl
         // Attached, not set as the row's ContextFlyout, which would open itself at the next request.
         FlyoutBase.SetAttachedFlyout(anchor, menu);
         menu.ShowAt(anchor, showAtPointer: e.TryGetPosition(anchor, out _));
+    }
+
+    /// <summary>Escape on a form holding a draft asks first whether to discard it, as the shell asks for every draft.</summary>
+    private void OnDiscardAsked(object? sender, DiscardAskedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell)
+        {
+            shell.AskDiscard(e.Draft, e.Discard);
+            e.Handled = true;
+        }
     }
 
     /// <summary>macOS opens a context menu on a Control-click as on a right-click.</summary>

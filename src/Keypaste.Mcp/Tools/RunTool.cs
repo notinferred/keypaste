@@ -239,7 +239,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             return Finish(client, line, Verdict.Denied(reply.Method, reply.Reason), null);
         }
 
-        var names = reply.Set.Variables.Select(variable => variable.Key).ToList();
+        var names = reply.Set.Keys;
 
         // The owner checked this before it recorded the release; checked again here, before anything
         // starts, so a reply naming other variables never runs.
@@ -266,7 +266,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             return ToolResults.Refuse(ToolText.RunNotStarted(program, result.Error));
         }
 
-        var scrubber = OutputScrubber.For([.. reply.Set.Variables, .. reply.Set.Fills]);
+        var scrubber = OutputScrubber.For(reply.Set.ScrubbedFromOutput);
 
         return ToolResults.Ran(
             names,

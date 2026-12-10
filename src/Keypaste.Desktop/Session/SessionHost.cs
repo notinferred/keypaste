@@ -20,7 +20,7 @@ namespace Keypaste.Desktop.Session;
 /// <para>
 /// Listing is answered under the bridge's own exposure and the agent's settings, and a credential
 /// request, or a <c>keypaste run --session</c> request for an env set, is put to the person through the
-/// channel the app composes, which launch makes <see cref="WindowApprovalChannel"/>,
+/// channel the app composes, which launch makes ask in a prompt window of its own,
 /// unless the person set the agent to Automatic for what it asked. A change to an agent's settings
 /// that the person confirms, or one that gives it nothing more, is saved through the session's own save.
 /// </para>
@@ -61,6 +61,7 @@ internal sealed class SessionHost : IDisposable
     private readonly OwnerPairings _pairings;
     private readonly Action<Exception>? _unexpected;
     private readonly PromptTurns? _turns;
+    private readonly IPromptScreen? _screen;
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
     private readonly Action<SessionAuthority>? _started;
@@ -76,6 +77,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="servesLaunches">Whether each unlock is also served on a launch endpoint for the run Terminal starts.</param>
     /// <param name="unexpected">Told of an exception the owner refused a request for as one it could not complete, or null.</param>
     /// <param name="turns">The prompt queue every vault open in this app shares, or null for one of this vault's own.</param>
+    /// <param name="screen">The prompt on screen every vault open in this app shares, which <see cref="ShowPrompt"/> and <see cref="IsAsking"/> read, or null for none.</param>
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, which write to the same log, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
@@ -88,6 +90,7 @@ internal sealed class SessionHost : IDisposable
         bool servesLaunches = false,
         Action<Exception>? unexpected = null,
         PromptTurns? turns = null,
+        IPromptScreen? screen = null,
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
         Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
@@ -102,6 +105,7 @@ internal sealed class SessionHost : IDisposable
         _requestLock = requestLock;
         _unexpected = unexpected;
         _turns = turns;
+        _screen = screen;
         _otherKeys = otherKeys;
         _otherVaults = otherVaults;
         _started = started;
@@ -391,14 +395,15 @@ internal sealed class SessionHost : IDisposable
     /// <returns>Whether a prompt was waiting on screen.</returns>
     internal bool ShowPrompt()
     {
-        Hosted? hosted;
-
         lock (_gate)
         {
-            hosted = _hosted;
+            if (_hosted is null)
+            {
+                return false;
+            }
         }
 
-        return hosted?.ShowPrompt() == true;
+        return _screen?.BringForward() == true;
     }
 
     /// <summary>Whether a prompt waits for the person's answer on screen.</summary>
@@ -408,7 +413,7 @@ internal sealed class SessionHost : IDisposable
         {
             lock (_gate)
             {
-                return _hosted?.IsAsking == true;
+                return _hosted is not null && _screen?.IsAsking == true;
             }
         }
     }
@@ -618,18 +623,16 @@ internal sealed class SessionHost : IDisposable
     {
         private readonly SessionServer _server;
         private readonly AuditOpener _audit;
-        private readonly IApprovalChannel _channel;
         private readonly LaunchEndpoint? _launches;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task? _agents;
         private readonly Task? _launching;
 
-        private Hosted(SessionServer server, SessionLifetime lifetime, AuditOpener audit, IApprovalChannel channel, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
+        private Hosted(SessionServer server, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
         {
             _server = server;
             Lifetime = lifetime;
             _audit = audit;
-            _channel = channel;
             _launches = launches;
             Endpoint = endpoint;
             Failure = failure;
@@ -704,10 +707,6 @@ internal sealed class SessionHost : IDisposable
         internal SessionBrowsers? Browsers => AnswersAgents ? _server.Browsers : null;
 
         private bool AnswersAgents => _agents is { IsCompleted: false };
-
-        internal bool ShowPrompt() => AnswersAgents && _channel is WindowApprovalChannel prompt && prompt.BringForward();
-
-        internal bool IsAsking => AnswersAgents && _channel is WindowApprovalChannel { IsAsking: true };
 
         internal (string Pass, string Endpoint)? IssueLaunch(LaunchClaim claim, string lifetimeId) =>
             _launches is { } launches && _launching is { IsCompleted: false } && _server.Authority.IssueLaunch(claim, lifetimeId) is { } pass
@@ -802,7 +801,7 @@ internal sealed class SessionHost : IDisposable
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);
-                var hosted = new Hosted(server, lifetime, audit, channel, endpoint, failure, launches, launchFailure);
+                var hosted = new Hosted(server, lifetime, audit, endpoint, failure, launches, launchFailure);
                 audit = null;
                 server = null;
                 launches = null;
