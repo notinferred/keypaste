@@ -9,7 +9,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Security
 
 - **Hardware keys:** The desktop app's YubiKey support is built with System.Formats.Cbor 10.0.16, which fixes CVE-2026-128145.
-- **Browser extension:** In the next store version, a click on keypaste's key icon fills the rest of a sign-in without the list only once the icon has been in view, unchanged, for a moment; any other click opens the list. A pick in the list, by click or Enter, counts only once the list has been in view for a moment, and a page's pop-up opened over the list or the icon goes underneath them. In Chrome, Edge and other Chromium browsers, a pick or a click also needs nothing drawn over the list or the icon.
+- **Browser extension:** In the next store version, a click on keypaste's key icon fills the rest of a sign-in without the list only once the icon has been in view, unchanged, for a moment; any other click opens the list. A pick in the list, by click or Enter, counts only once the list has been in view for a moment. A page can no longer change the colours or text of the list or the save bar. In Chrome, Edge and other Chromium browsers, a pick or a click also needs nothing drawn over the list or the icon. Firefox can't tell that, so there a page can still cover them in some ways.
 
 ### New
 
