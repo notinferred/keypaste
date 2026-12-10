@@ -12,7 +12,7 @@ namespace Keypaste.Core.Ownership;
 /// .NET claims a file held with no sharing by <c>flock</c> on macOS and Linux. On macOS, <c>lockf</c>'s <c>F_TEST</c> reports a
 /// <c>flock</c> lock, since both share one lock list there, and opening the file through libc's <c>open</c> takes none; <c>lockf</c>
 /// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon. On Linux the two are apart, so the look
-/// reads <c>/proc/locks</c>, once two reads agree, for a <c>FLOCK</c> write lock on the file's device and inode.
+/// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads.
 /// </para>
 /// <para>
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>ChildContainment</c> gives. A look that cannot read the lock
@@ -23,7 +23,9 @@ internal static class ClaimLook
 {
     private const int _readOnly = 0;
     private const int _test = 3;
-    private const int _lockListReads = 8;
+
+    // A read can miss a held lock but never shows one that is not there, so a free answer takes this many reads that all miss it.
+    private const int _lockListReads = 4;
 
     // The errors macOS's lockf F_TEST gives when another open file holds the lock: EAGAIN and EACCES.
     private const int _wouldBlock = 35;
@@ -32,9 +34,16 @@ internal static class ClaimLook
     /// <summary>Whether another open file holds <paramref name="path"/>'s exclusive lock.</summary>
     /// <param name="path">The claim file.</param>
     /// <returns>Free where the file is not there or nothing holds it, held where the look found its holder, and unknown where the look failed.</returns>
-    internal static ClaimState Look(string path)
+    internal static ClaimState Look(string path) => Look(path, ReadLockList);
+
+    /// <summary>Whether another open file holds <paramref name="path"/>'s exclusive lock, Linux's lock list read by <paramref name="readLocks"/>.</summary>
+    /// <param name="path">The claim file.</param>
+    /// <param name="readLocks">Reads <c>/proc/locks</c>' lines once; used on Linux alone.</param>
+    /// <returns>As <see cref="Look(string)"/>.</returns>
+    internal static ClaimState Look(string path, Func<IEnumerable<string>> readLocks)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(readLocks);
 
         if (!File.Exists(path))
         {
@@ -44,7 +53,7 @@ internal static class ClaimLook
         try
         {
             return OperatingSystem.IsMacOS() ? LookOnMac(path)
-                : OperatingSystem.IsLinux() ? LookOnLinux(path)
+                : OperatingSystem.IsLinux() ? LookOnLinux(path, readLocks)
                 : ClaimState.Unknown;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
@@ -61,33 +70,34 @@ internal static class ClaimLook
         : error is _wouldBlock or _accessDenied ? ClaimState.Held
         : ClaimState.Unknown;
 
-    /// <summary>The lock list once two reads of it in a row agree, or null where it changed through every read.</summary>
-    /// <param name="read">Reads the whole list.</param>
+    /// <summary>Reads <c>/proc/locks</c>' lines once.</summary>
+    internal static IEnumerable<string> ReadLockList() => File.ReadAllLines("/proc/locks");
+
+    /// <summary>Whether any of up to four reads of the lock list shows a <c>flock</c> write lock held on that device and inode.</summary>
+    /// <param name="readLocks">Reads the list's lines once.</param>
+    /// <param name="major">The device's major number.</param>
+    /// <param name="minor">The device's minor number.</param>
+    /// <param name="inode">The file's inode.</param>
     /// <remarks>
     /// The kernel hands <c>/proc/locks</c> out a page per read and finds its place again by counting entries, so a lock let go of
-    /// between two pages hides the entry after it, and a held claim can read as free; a whole list read twice alike had no such gap.
+    /// between two pages hides the entry after it. A read can so miss a held lock but never invents one, so one read that shows it
+    /// is held, and only reads that all miss it are free.
     /// </remarks>
-    internal static string? SettledLockList(Func<string> read)
+    internal static bool HeldInAnyRead(Func<IEnumerable<string>> readLocks, ulong major, ulong minor, ulong inode)
     {
-        var last = read();
-
-        for (var again = 1; again < _lockListReads; again++)
+        for (var read = 0; read < _lockListReads; read++)
         {
-            var next = read();
-
-            if (next == last)
+            if (Holds(readLocks(), major, minor, inode))
             {
-                return next;
+                return true;
             }
-
-            last = next;
         }
 
-        return null;
+        return false;
     }
 
-    /// <summary>What <paramref name="locks"/>, <c>/proc/locks</c>'s lines, say of <paramref name="path"/>: held while one is a <c>flock</c> write lock on it.</summary>
-    internal static ClaimState LookOnLinux(string path, IEnumerable<string> locks)
+    /// <summary>What reads of <c>/proc/locks</c> say of <paramref name="path"/>: held while one shows a <c>flock</c> write lock on it.</summary>
+    private static ClaimState LookOnLinux(string path, Func<IEnumerable<string>> readLocks)
     {
         var status = new byte[256];
 
@@ -101,7 +111,7 @@ internal static class ClaimLook
         var major = ((device >> 8) & 0xfff) | ((device >> 32) & ~0xfffUL);
         var minor = (device & 0xff) | ((device >> 12) & ~0xffUL);
 
-        return Holds(locks, major, minor, inode) ? ClaimState.Held : ClaimState.Free;
+        return HeldInAnyRead(readLocks, major, minor, inode) ? ClaimState.Held : ClaimState.Free;
     }
 
     /// <summary>Whether a line of <paramref name="locks"/> is a <c>flock</c> write lock held, not waited for, on that device and inode.</summary>
@@ -134,9 +144,6 @@ internal static class ClaimLook
 
     // libc reads a path as UTF-8 ending in a zero byte.
     private static byte[] NativePath(string path) => System.Text.Encoding.UTF8.GetBytes(path + '\0');
-
-    private static ClaimState LookOnLinux(string path) =>
-        SettledLockList(() => File.ReadAllText("/proc/locks")) is { } locks ? LookOnLinux(path, locks.Split('\n')) : ClaimState.Unknown;
 
     private static ClaimState LookOnMac(string path)
     {
