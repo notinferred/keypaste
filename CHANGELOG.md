@@ -6,6 +6,10 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ## Unreleased
 
+### Security
+
+- **Hardware keys:** The desktop app's YubiKey support is built with System.Formats.Cbor 10.0.16, which fixes CVE-2026-128145.
+
 ### New
 
 - **Uninstall keypaste:** Help › Uninstall keypaste… and `keypaste uninstall` remove what keypaste added to your computer: keypaste in each AI tool, browser fill, Open at login, the `keypaste` command's link, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu, and on a Mac the Touch ID keys keypaste left in the keychain if it quit unexpectedly. Your vaults and `~/.keypaste` stay. `keypaste uninstall` ends by naming the command that removes keypaste the way you installed it, such as `sudo apt purge keypaste`. With Homebrew's app, choose Help › Uninstall keypaste… before `brew uninstall --cask keypaste`. `scoop uninstall` runs `keypaste uninstall` first, and stops with keypaste still installed when it doesn't finish, so you can remove what's left and run it again. [Uninstall keypaste](docs/help/uninstall-keypaste.md) gives the steps for each way of installing.
