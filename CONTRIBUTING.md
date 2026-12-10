@@ -37,7 +37,7 @@ CI
 
 8. **What blocks.** Only a release tag's own `ci ok` blocks anything, and it requires every job to pass or be skipped by design. A new job starts advisory and blocks once it has gone green in 10 runs in a row, as `install-acts` does; a blocking job that flakes goes back to advisory until it is fixed.
 9. **Failure classes.** `ci-verdict.sh` labels each failed job: cancelled or infra (rerun), timed out, unconfirmed on a first attempt (rerun once), regression (fix the change), inherited (fails on the commit before too: revert or fix apart), and a job that passed on rerun is warned of as a flake ([CI](#ci)).
-10. **Merge rule.** A task branch merges into its release branch once `verify.sh prepush` passes on its commit, and one that changes CI once its full run passes too (rule 17); a release branch merges into `main` without waiting. A release branch that breaks is fixed by reverting the change first, and the fix follows in a new pull request.
+10. **Merge rule.** A task branch merges into its release branch once `verify.sh prepush` passes on its commit, and one that changes CI once the run rule 17 asks for passes too; a release branch merges into `main` without waiting. A release branch that breaks is fixed by reverting the change first, and the fix follows in a new pull request.
 
 Release
 
@@ -50,7 +50,7 @@ Upkeep
 14. **Ownership.** The founder alone advertises, withdraws and overrides a gate, in a reviewed commit that says why. The author of a change that breaks a release branch reverts it.
 15. **Security.** Every job holds the least permission it needs; signing secrets reach only the signed packaging and release jobs; a fork's pull request waits for approval and gets no secret; third-party actions are pinned by commit.
 16. **Change process.** These rules change by a pull request that raises the version above and says what changed in one line.
-17. **Changing CI.** A change to CI goes through a pull request that states its area, tier and class and why, and merges after one full run on its final commit; related changes share one pull request, so the run is paid once ([Changing CI](#changing-ci)).
+17. **Changing CI.** A change to CI goes through a pull request that states its area, tier and class and why, and gets one run of the workflow that exercises it: a full run on its final commit before merge, or, for a change only `release.yml` runs, the next release candidate after merge; related changes share one pull request, so the run is paid once ([Changing CI](#changing-ci)).
 
 ## Setup
 
@@ -202,7 +202,7 @@ An area covers what its jobs build and read: the backend plans every file its so
 
 ### Changing CI
 
-A change to CI, the workflows, the actions they use or what a job runs, is made as the founder set it out: "Any change to CI is a change like any other: it goes through a PR, gets one full run on that PR before merge, and states which layer, tier and class it affects and why", refined with "name the first field "area", not "layer". "Layer" is reserved for code, tests, local setup and CI. Each CI PR states area, tier and class." and "Batch related CI changes into one PR so the full run is paid once, and the run must be on the PR's final commit." (founder, 2026-12-08). A CI change fails in ways no local check shows, so its pull request names what it can break and is proven on the runners before it lands.
+A change to CI, the workflows, the actions they use or what a job runs, is made as the founder set it out: "Any change to CI is a change like any other: it goes through a PR, gets one full run on that PR before merge, and states which layer, tier and class it affects and why", refined with "name the first field "area", not "layer". "Layer" is reserved for code, tests, local setup and CI. Each CI PR states area, tier and class." and "Batch related CI changes into one PR so the full run is paid once, and the run must be on the PR's final commit." (founder, 2026-12-08), amended with "a CI-changing PR gets one run of the workflow that actually exercises the change; for release-only scripts that is the next release-candidate run." (founder, 2026-12-10). A CI change fails in ways no local check shows, so its pull request names what it can break and is proven on the runners before it lands.
 
 | Field | What it says | Values |
 |---|---|---|
@@ -212,7 +212,7 @@ A change to CI, the workflows, the actions they use or what a job runs, is made 
 
 A layer is something else: code, tests, local setup or CI, the four groups of [How a change is verified](#how-a-change-is-verified).
 
-The full run is a tag-tier `ci` run on the pull request's branch, started once its final commit is pushed: `gh workflow run ci.yml --ref <branch> -f tag_tier=true`. It runs every job a version tag's run does, on every runner, the tools jobs included, with each `Stress` class at its full count. Its packages are unsigned, since keypaste's identity signs only on `main` and tags, install-acts runs as on any dispatch, and it is never release evidence. `release.yml` stages, installs and publishes only for a tag, so a change to those jobs is first run by a release candidate ([Cutting a release](docs/RELEASE.md#cutting-a-release)).
+The full run is a tag-tier `ci` run on the pull request's branch, started once its final commit is pushed: `gh workflow run ci.yml --ref <branch> -f tag_tier=true`. It runs every job a version tag's run does, on every runner, the tools jobs included, with each `Stress` class at its full count. Its packages are unsigned, since keypaste's identity signs only on `main` and tags, install-acts runs as on any dispatch, and it is never release evidence. `release.yml` stages, installs and publishes only for a tag, and a `ci` run never runs its jobs or scripts, so a change only `release.yml` runs merges without a full run and is proven by the next release candidate, which publishes nothing if the change is wrong ([Cutting a release](docs/RELEASE.md#cutting-a-release)).
 
 ### Spending
 
