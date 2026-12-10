@@ -233,7 +233,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
         }
 
         // A withdrawn request's reply is still read, so one its owner recorded adds no line here.
-        if ((cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested) && reply is not { Recorded: false })
+        if ((cancellationToken.IsCancellationRequested || approver.HasInputEnded) && reply is not { Recorded: false })
         {
             return new EntryNameListing(VaultAvailability.Cancelled, [], ToolText.Cancelled, true) { Recorded = reply is not null };
         }

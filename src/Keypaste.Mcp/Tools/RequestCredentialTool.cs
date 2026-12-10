@@ -227,7 +227,7 @@ internal sealed class RequestCredentialTool(
         // and without this the bridge returns a credential for a request nobody was waiting for. A reply
         // here is one the owner recorded, the withdrawn request's included; with none, the bridge
         // records the call.
-        if (cancellationToken.IsCancellationRequested || approver.InputEnded.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
         {
             return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request")
             {
