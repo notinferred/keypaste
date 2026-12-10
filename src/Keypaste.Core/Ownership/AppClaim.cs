@@ -234,11 +234,17 @@ public sealed class AppClaim : IDisposable
     /// </summary>
     /// <param name="home">keypaste's home directory.</param>
     /// <returns>On macOS and Linux, true only where the claim's lock, looked at as <see cref="IsHeld"/> looks, has a holder; false where the look can't tell, so the app is started as with no claim, and on Windows, whose claim can't be looked at without taking it.</returns>
-    public static bool IsTaken(string home)
+    public static bool IsTaken(string home) => IsTaken(home, ClaimLook.ReadLockList);
+
+    /// <summary>Whether a process holds <paramref name="home"/>'s claim, as <see cref="IsTaken(string)"/>, Linux's lock list read by <paramref name="readLocks"/>.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <param name="readLocks">Reads <c>/proc/locks</c>' lines once; used on Linux alone.</param>
+    /// <returns>As <see cref="IsTaken(string)"/>.</returns>
+    internal static bool IsTaken(string home, Func<IEnumerable<string>> readLocks)
     {
         ArgumentException.ThrowIfNullOrEmpty(home);
 
-        return !OperatingSystem.IsWindows() && ClaimLook.Look(ClaimPath(home)) == ClaimState.Held;
+        return !OperatingSystem.IsWindows() && ClaimLook.Look(ClaimPath(home), readLocks) == ClaimState.Held;
     }
 
     private static string ClaimPath(string home) => Path.Combine(home, VaultClaim.DirectoryName, FileName);
