@@ -42,7 +42,8 @@ compile        Locked restore and Release build of both solutions and the consis
                being named.
 prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
                or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
-               scripts; actionlint on changed workflows the same way; the selftests of changed scripts; dotnet format of
+               scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
+               verify-release-matrix.sh when release-targets.json changed; dotnet format of
                the changed C# files; a build of each solution plan says the change affects; and the test classes the
                changed files declare or name (FooTests for Foo.cs), with WorkflowRulesTests and ScriptRulesTests when a
                workflow, script, solution or project changed, ScriptRulesTests when a document did, and TestLabelRulesTests
@@ -783,6 +784,8 @@ profile_prepush() {
     case "$path" in tests/*.cs) classes+=(Keypaste.Core.Tests.TestLabelRulesTests) ;; esac
     script="$path"
     if [ "$path" = scripts/plan-areas.txt ]; then script=scripts/plan.sh; fi
+    # A release record changes only the definition, which verify-release-matrix.sh holds to the pages and workflows.
+    if [ "$path" = release-targets.json ]; then script=scripts/verify-release-matrix.sh; fi
     for selftest in "${selftests[@]}"; do
       if [ "${selftest%% *}" = "$script" ]; then own_selftests+=("$selftest"); fi
     done
