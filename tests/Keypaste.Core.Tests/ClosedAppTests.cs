@@ -370,14 +370,30 @@ public sealed class ClosedAppTests : IDisposable
     }
 
     [Fact]
-    public void A_lock_list_read_while_another_lock_was_let_go_of_is_read_again_until_two_reads_agree()
+    public void A_lock_one_read_of_a_churned_lock_list_shows_is_held_though_the_other_reads_missed_it()
     {
-        const string held = "1: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF\n";
-        var reads = new Queue<string>(["", held, held]);
-        var changes = 0;
+        const string held = "1: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF";
+        string[] missed = ["1: FLOCK  ADVISORY  WRITE 1234 08:02:999 0 EOF"];
+        var reads = new Queue<string[]>([missed, missed, [held], [held]]);
 
-        Assert.Equal(held, ClaimLook.SettledLockList(reads.Dequeue));
-        Assert.Null(ClaimLook.SettledLockList(() => $"{changes++}"));
+        Assert.True(ClaimLook.HeldInAnyRead(reads.Dequeue, 8, 2, 1234), "a lock one read showed read as free");
+        Assert.False(ClaimLook.HeldInAnyRead(() => missed, 8, 2, 1234), "a lock no read showed read as held");
+    }
+
+    // The wait for a claim's holder starts again, with a new deadline, at each read that finds the claim not taken (run 48592842157).
+    [Fact]
+    public void A_claim_held_while_reads_of_Linuxs_lock_list_miss_it_still_reads_as_taken()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux reads the claim from /proc/locks");
+
+        Assert.True(AppClaim.TryAcquire(_home, out var claim));
+        using (claim)
+        {
+            var others = ClaimLook.ReadLockList().Where(line => !line.Contains(" FLOCK ", StringComparison.Ordinal)).ToArray();
+            var reads = 0;
+
+            Assert.True(AppClaim.IsTaken(_home, () => ++reads <= 2 ? others : ClaimLook.ReadLockList()), "a held claim read as not taken while reads missed its lock");
+        }
     }
 
     private ClosedApp Closed(FakeAppStarter app, TimeProvider clock) => new(app, _home, clock);
