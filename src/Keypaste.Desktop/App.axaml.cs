@@ -170,7 +170,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var prompts = new SharedPromptScreen();
+        var prompts = new SharedPromptScreen(TimeProvider.System);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -192,6 +192,7 @@ internal sealed partial class App : Application, IDisposable
                 AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
                 Unexpected,
                 vaults.Turns,
+                prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
                 () => vaults.UnlockedBesides(session)),

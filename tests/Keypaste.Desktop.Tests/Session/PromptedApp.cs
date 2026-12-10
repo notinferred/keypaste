@@ -22,12 +22,13 @@ internal sealed class PromptedApp : IAsyncDisposable
     private readonly TempVault _fixture;
     private ApproverClient? _client;
 
-    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront)
+    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront, SharedPromptScreen? screen)
     {
         var notices = notifications is null ? null : new RequestNotices(notifications, Clock, inFront ?? (() => false));
 
         _fixture = fixture;
         Vault = vault;
+        Screen = screen ?? new SharedPromptScreen(Clock);
 
         // The authority owns the session, as it does at launch.
 #pragma warning disable CA2000
@@ -36,11 +37,12 @@ internal sealed class PromptedApp : IAsyncDisposable
             null,
             () =>
             {
-                var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, notices: notices);
+                var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, notices: notices, screen: Screen);
                 channel.Shown += (_, window) => Windows.Add(window);
                 return around is null ? channel : around(channel);
             },
             turns: Turns,
+            screen: Screen,
             started: authority => authority.Peer = () => ShellPeer());
 #pragma warning restore CA2000
     }
@@ -53,6 +55,9 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal PromptTurns Turns { get; } = new();
 
     internal AppAuthority Authority { get; }
+
+    /// <summary>The prompt on screen this app's vault shares with any other app given it, as every vault open in the app shares one.</summary>
+    internal SharedPromptScreen Screen { get; }
 
     /// <summary>The process a connection comes from, as each unlock's authority reads the shell above it; the pipe's own caller unless a test gives another.</summary>
     internal Func<Core.Ipc.PeerLineage?> ShellPeer { get; set; } = () => Core.Ipc.PipeCaller.Lineage;
@@ -70,7 +75,8 @@ internal sealed class PromptedApp : IAsyncDisposable
     /// <param name="notifications">The system the app's notifications go to, or null to post none.</param>
     /// <param name="inFront">Whether keypaste is in front when a prompt appears; it is not, unless this says so.</param>
     /// <param name="seed">What else the vault holds, written before it is saved.</param>
-    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null)
+    /// <param name="screen">The prompt on screen another app's vault shows its prompts on, or null for one of this app's own.</param>
+    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null, SharedPromptScreen? screen = null)
     {
         var fixture = new TempVault();
         var vault = Path.Combine(fixture.Home, "agents.kdbx");
@@ -90,7 +96,7 @@ internal sealed class PromptedApp : IAsyncDisposable
             created.Save();
         }
 
-        var app = new PromptedApp(fixture, vault, around, notifications, inFront);
+        var app = new PromptedApp(fixture, vault, around, notifications, inFront, screen);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {
