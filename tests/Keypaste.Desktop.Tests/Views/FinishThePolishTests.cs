@@ -14,7 +14,7 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;

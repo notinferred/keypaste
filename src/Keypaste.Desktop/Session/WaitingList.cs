@@ -4,7 +4,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Session;
 
@@ -42,11 +41,11 @@ internal sealed class WaitingList : IDisposable
     private readonly Dictionary<string, BrowserUnlockEndpoint> _unlockListening = new(StringComparer.Ordinal);
 
     // A locked vault's own forms in the list's room, while some vault is unlocked; read and written on the UI thread only.
-    private readonly List<UnlockViewModel> _forms = [];
+    private readonly List<IUnlockForm> _forms = [];
     private FileSystemWatcher? _choiceWatcher;
     private ITimer? _choicePoller;
     private ITimer? _ticker;
-    private UnlockViewModel? _screen;
+    private IUnlockForm? _screen;
     private DateTimeOffset? _cameForward;
     private bool _allLocked;
     private bool _disposed;
@@ -106,11 +105,11 @@ internal sealed class WaitingList : IDisposable
     internal event EventHandler<UnlockWait>? Joined;
 
     /// <summary>Raised on the UI thread once the person presses Unlock on a locked vault's asleep form in the list's room.</summary>
-    internal event EventHandler<UnlockViewModel>? FormWoken;
+    internal event EventHandler<IUnlockForm>? FormWoken;
 
     /// <summary>Lists the requests waiting for a locked vault on its own form in the list's room too, until the form is disposed; called on the UI thread.</summary>
     /// <param name="form">The vault's unlock form.</param>
-    internal void Follow(UnlockViewModel form)
+    internal void Follow(IUnlockForm form)
     {
         ArgumentNullException.ThrowIfNull(form);
 
@@ -136,7 +135,7 @@ internal sealed class WaitingList : IDisposable
 
     /// <summary>Listens for the locked vaults, the vault <paramref name="screen"/> shows and the chosen vault, and follows the screen as its vault changes.</summary>
     /// <param name="screen">The unlock screen just put up; called on the UI thread for each one.</param>
-    internal void Watch(UnlockViewModel screen)
+    internal void Watch(IUnlockForm screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
 
@@ -230,7 +229,7 @@ internal sealed class WaitingList : IDisposable
 
     private void OnScreenChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(UnlockViewModel.SelectedPath))
+        if (e.PropertyName == nameof(IUnlockForm.SelectedPath))
         {
             Listen();
         }

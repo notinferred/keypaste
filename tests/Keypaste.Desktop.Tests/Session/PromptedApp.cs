@@ -5,6 +5,7 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;

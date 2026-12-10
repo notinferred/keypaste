@@ -73,7 +73,7 @@ internal sealed class KeePassXcDatabaseItem(string path)
 /// tree is exactly what <see cref="Controls.MaskedInput"/> exists to avoid. This is
 /// <see cref="IDisposable"/> and the shell disposes it on every route out.
 /// </remarks>
-internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
+internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, IUnlockForm
 {
     private readonly AppVaultSession _session;
     private readonly string? _home;
@@ -443,7 +443,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal int ConfirmMaskedLength => _confirm.Length;
 
     /// <summary>The vault about to be opened.</summary>
-    internal string? SelectedPath
+    public string? SelectedPath
     {
         get => _selectedPath;
         set
@@ -556,7 +556,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// <summary>Lists the requests among <paramref name="waiting"/> that wait for the selected vault, each with its time left at <paramref name="now"/>.</summary>
     /// <param name="waiting">Every request waiting, for any vault.</param>
     /// <param name="now">What time it is.</param>
-    internal void ShowWaiting(IReadOnlyList<UnlockWait> waiting, DateTimeOffset now)
+    public void ShowWaiting(IReadOnlyList<UnlockWait> waiting, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(waiting);
 
@@ -597,13 +597,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     internal partial bool IsAsleep { get; private set; }
 
     /// <summary>Whether this form was disposed, as a vault's form in the list's room is once the vault opens or the person leaves it.</summary>
-    internal bool IsDisposed => _disposed;
+    public bool IsDisposed => _disposed;
 
     /// <summary>Raised once the person cancels the Windows Hello or Touch ID asked here, which is their no to a browser's request waiting for it.</summary>
     internal event EventHandler? QuickUnlockCancelled;
 
     /// <summary>Raised once the person's press of Unlock wakes the screen, so the window comes in front and asks the quick unlock at once.</summary>
-    internal event EventHandler? Woken;
+    public event EventHandler? Woken;
 
     /// <summary>The asleep screen's Unlock: the person's press, which wakes the field and the quick unlock.</summary>
     internal RelayCommand WakeCommand => _wakeCommand ??= new RelayCommand(() =>
@@ -615,7 +615,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     private RelayCommand? _wakeCommand;
 
     /// <summary>Puts the field and the quick unlock to sleep, unless the person has begun typing or something is under way here.</summary>
-    internal void Sleep()
+    public void Sleep()
     {
         if (IsFree && _master.Length == 0 && KeyfilePath is null && HardwareKeySlot is null)
         {
@@ -1101,7 +1101,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable
     /// Asks Windows Hello or Touch ID at once where the screen leads with it, for an act of the person's own that brought the window forward.
     /// An agent's or a terminal's request never calls this, and it asks nothing while the screen sleeps (THREATS T-7); the answer is still the person's fingerprint, face or PIN (T-44).
     /// </summary>
-    internal void AskQuickUnlockAtOnce()
+    public void AskQuickUnlockAtOnce()
     {
         if (AsksQuickUnlockAtOnce)
         {

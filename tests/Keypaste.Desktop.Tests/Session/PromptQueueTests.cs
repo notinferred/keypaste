@@ -4,7 +4,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -28,7 +28,7 @@ public sealed class PromptQueueTests
         {
             var clock = new ManualClock(AppClock.Start);
             var turns = new PromptTurns();
-            var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new WindowApprovalChannel.Screen { Turns = turns });
+            var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen { Turns = turns });
             var shown = new List<Window>();
             channel.Shown += (_, window) => shown.Add(window);
             using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default, turns);

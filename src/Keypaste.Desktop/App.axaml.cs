@@ -31,6 +31,7 @@ using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Theme;
@@ -169,7 +170,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
-        var prompts = new WindowApprovalChannel.Screen();
+        var prompts = new SharedPromptScreen();
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.

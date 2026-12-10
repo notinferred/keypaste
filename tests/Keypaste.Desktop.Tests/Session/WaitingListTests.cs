@@ -105,7 +105,7 @@ public sealed class WaitingListTests
         {
             using var form = new UnlockViewModel(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: home.Path), home.Path, new FakeVaultFilePicker(), () => { });
             Assert.True(form.Offer(vault));
-            var woken = new List<UnlockViewModel>();
+            var woken = new List<IUnlockForm>();
             list.FormWoken += (_, which) => woken.Add(which);
             list.Follow(form);
 
@@ -118,7 +118,7 @@ public sealed class WaitingListTests
             Assert.False(form.AsksQuickUnlockAtOnce);
 
             form.WakeCommand.Execute(null);
-            Assert.Equal([form], woken);
+            Assert.Same(form, Assert.Single(woken));
             Assert.False(form.IsAsleep);
         });
 
