@@ -251,7 +251,7 @@ internal sealed partial class App : Application, IDisposable
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
         {
-            NativeMenu.SetMenu(_window, AppMenu.Bar(_commands));
+            NativeMenu.SetMenu(_window, AppMenu.Bar(_commands.Menus));
             NativeDock.SetMenu(this, AppMenu.Native(_commands.Dock));
 
             if (_appMenu is { Items.Count: 0 })
@@ -261,7 +261,7 @@ internal sealed partial class App : Application, IDisposable
         }
         else
         {
-            _window.UseMenuButton(AppMenu.Flyout(_commands));
+            _window.UseMenuButton(AppMenu.Flyout(_commands.AppMenu, _commands.Menus));
         }
 
         ShowUnlock(home);

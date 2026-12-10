@@ -2,6 +2,7 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;

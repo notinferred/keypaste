@@ -258,7 +258,7 @@ internal static class ScreenDrawing
             }
 
             using var shell = new RenderedShell(computerRemoval: Removal);
-            shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands));
+            shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands.AppMenu, shell.Commands.Menus));
             SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
 
             shell.Shell.AskRemoval();

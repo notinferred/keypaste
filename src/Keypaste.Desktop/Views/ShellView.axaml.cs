@@ -241,8 +241,8 @@ internal sealed partial class ShellView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>The commands a row's context menu offers; the running app's, or a test's.</summary>
-    internal AppCommands? Commands { get; init; }
+    /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
+    internal IShellMenus? Commands { get; init; }
 
     /// <summary>The account's heading names the vaults under it, and Smart groups' the groups under it, and neither can be chosen; a project's row is a denser row.</summary>
     private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
@@ -307,15 +307,15 @@ internal sealed partial class ShellView : UserControl
     /// </summary>
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (Commands is null || e.Source is not Visual source
-            || source.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => AppCommands.HasContextMenu(control.DataContext)) is not { } anchor)
+        if (Commands is not { } menus || e.Source is not Visual source
+            || source.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => menus.HasContextMenu(control.DataContext)) is not { } anchor)
         {
             return;
         }
 
         var row = anchor.DataContext!;
 
-        if (Commands.ContextMenu(row) is not { } entries)
+        if (menus.ContextMenu(row) is not { } entries)
         {
             return;
         }

@@ -1,12 +1,10 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Keypaste.Desktop.Controls;
-
-namespace Keypaste.Desktop;
+namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// Draws <see cref="AppCommands"/> as the macOS menu bar and Dock menu, or as the menu button's flyout on Windows and
-/// Linux.
+/// Draws the app's menu entries as the macOS menu bar and Dock menu, as the menu button's flyout on Windows and Linux,
+/// and as a row's context menu.
 /// </summary>
 /// <remarks>
 /// Each item's command asks its <see cref="AppCommand.CanRun"/> again just before macOS shows a menu or matches a
@@ -38,13 +36,13 @@ internal static class AppMenu
     }
 
     /// <summary>The main window's menus on macOS: File, Edit, Item, Project, Agents, View, Window and Help, after the app menu.</summary>
-    internal static NativeMenu Bar(AppCommands commands)
+    internal static NativeMenu Bar(IReadOnlyList<AppMenuGroup> menus)
     {
-        ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(menus);
 
         var bar = new NativeMenu();
 
-        foreach (var group in commands.Menus)
+        foreach (var group in menus)
         {
             bar.Add(new NativeMenuItem(group.Header) { Menu = Native(group.Entries) });
         }
@@ -54,15 +52,16 @@ internal static class AppMenu
 
     /// <summary>The menu button's flyout on Windows and Linux: keypaste, then File, Edit, Item, Project, Agents, View, Window and Help.</summary>
     /// <remarks>A chord is shown, never bound: the window's chords already run it.</remarks>
-    internal static MenuFlyout Flyout(AppCommands commands)
+    internal static MenuFlyout Flyout(IReadOnlyList<AppMenuEntry> appMenu, IReadOnlyList<AppMenuGroup> menus)
     {
-        ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(appMenu);
+        ArgumentNullException.ThrowIfNull(menus);
 
         var made = new List<Action>();
         var flyout = new MenuFlyout();
-        flyout.Items.Add(Group("keypaste", commands.AppMenu, made));
+        flyout.Items.Add(Group("keypaste", appMenu, made));
 
-        foreach (var group in commands.Menus)
+        foreach (var group in menus)
         {
             flyout.Items.Add(Group(group.Header, group.Entries, made));
         }
@@ -111,17 +110,17 @@ internal static class AppMenu
     {
         var item = new NativeMenuItem(command.HeaderNow)
         {
-            Command = new RelayCommand(command.Run, command.CanRun),
+            Command = command.MenuCommand(),
             CommandParameter = command,
             Gesture = command.Shown,
             IsVisible = command.IsShown,
-            ToolTip = command.Tip?.Invoke(),
+            ToolTip = command.TipNow,
         };
         command.Reworded += () =>
         {
             item.Header = command.HeaderNow;
             item.IsVisible = command.IsShown;
-            item.ToolTip = command.Tip?.Invoke();
+            item.ToolTip = command.TipNow;
         };
         return item;
     }
@@ -188,7 +187,7 @@ internal static class AppMenu
 
     private static MenuItem Item(AppCommand command, List<Action> made)
     {
-        var relay = new RelayCommand(command.Run, command.CanRun);
+        var relay = command.MenuCommand();
         var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown, IsVisible = command.IsShown };
         ShowTip(item, command);
         command.Reworded += () =>
@@ -210,7 +209,7 @@ internal static class AppMenu
     /// <summary>The tooltip, such as the reference Copy reference copies, is also what a screen reader hears after the header.</summary>
     private static void ShowTip(MenuItem item, AppCommand command)
     {
-        var tip = command.Tip?.Invoke();
+        var tip = command.TipNow;
         ToolTip.SetTip(item, tip);
         AutomationProperties.SetHelpText(item, tip);
     }
