@@ -24,11 +24,15 @@ public sealed class TerminalClashPickTests : IDisposable
     private readonly CliHarness _harness = new();
     private readonly string _folder;
 
+    // What the items are changed by, a minute before the command's clock: one behind them would make every change look like it came from the future.
+    private readonly ManualClock _changing;
+
     public TerminalClashPickTests()
     {
         _harness.SeedVault(_master);
+        _changing = new ManualClock(_harness.Clock.Now.AddMinutes(-1));
 
-        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master, _changing))
         {
             ProjectVariables.Set(vault, "myapp", "STRIPE_KEY", _mine);
             vault.AddEntry(new VaultEntry { GroupPath = _payments.GroupPath, Title = _payments.Title });
@@ -49,8 +53,6 @@ public sealed class TerminalClashPickTests : IDisposable
     [Fact]
     public void Different_values_are_picked_here_and_the_next_run_uses_the_pick_without_asking()
     {
-        // The items were changed now; a clock behind them would make every change look like it came from the future.
-        _harness.Clock.Now = DateTimeOffset.UtcNow.AddMinutes(1);
         _harness.Prompt.Enqueue(_master, "y", "2");
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
@@ -78,13 +80,12 @@ public sealed class TerminalClashPickTests : IDisposable
     [Fact]
     public void The_mark_never_falls_on_a_value_an_agent_supplied()
     {
-        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master, _changing))
         {
             vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new Core.Approval.TypedMark("claude-code", "Claude Code", new DateOnly(2026, 7, 26)));
             vault.Save();
         }
 
-        _harness.Clock.Now = DateTimeOffset.UtcNow.AddMinutes(1);
         _harness.Prompt.Enqueue(_master, "y", string.Empty);
 
         _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed");

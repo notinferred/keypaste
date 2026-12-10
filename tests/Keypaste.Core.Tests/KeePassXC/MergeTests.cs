@@ -81,7 +81,7 @@ public sealed class MergeTests
     public void One_item_both_changed_keeps_the_version_stamped_later_current_and_the_other_in_its_history(bool keePassXcFirst)
     {
         using var file = Seeded(keePassXcFirst ? _inAnHour : _anHourAgo);
-        using var open = file.Open();
+        using var open = file.Open(BehindThisMachine());
         if (keePassXcFirst)
         {
             EditPassword(file, "work/stripe", "kpxc-value");
@@ -90,7 +90,6 @@ public sealed class MergeTests
         else
         {
             Update(open, _stripe, "app-value");
-            WaitPastTheSecondOf(open, _stripe);
             EditPassword(file, "work/stripe", "kpxc-value");
         }
 
@@ -107,9 +106,8 @@ public sealed class MergeTests
     public void The_app_and_KeePassXC_changing_different_fields_of_one_item_keep_both_changes()
     {
         using var file = Seeded(_anHourAgo);
-        using var open = file.Open();
+        using var open = file.Open(BehindThisMachine());
         Update(open, _stripe, "app-password");
-        WaitPastTheSecondOf(open, _stripe);
         Edit(file, "work/stripe", "--url", "https://kpxc.example");
 
         Merge(open);
@@ -314,15 +312,11 @@ public sealed class MergeTests
             }
         });
 
-    /// <summary>Waits for the second after the open copy's stamp of this item, the first a later edit can be stamped in.</summary>
-    private static void WaitPastTheSecondOf(Vault open, EntryName name)
-    {
-        var next = WholeSecond(open.ReadTimes(name)!.Modified.UtcDateTime).AddSeconds(1);
-        for (var left = next - DateTime.UtcNow; left > TimeSpan.Zero; left = next - DateTime.UtcNow)
-        {
-            Thread.Sleep(left + TimeSpan.FromMilliseconds(1));
-        }
-    }
+    /// <summary>
+    /// A clock a minute behind this machine's, for an open copy whose edit KeePassXC's edit after it, stamped from this machine's clock, must
+    /// follow without waiting for the next second.
+    /// </summary>
+    private static ManualClock BehindThisMachine() => new(new DateTimeOffset(WholeSecond(DateTime.UtcNow.AddMinutes(-1))));
 
     private static void Update(Vault vault, EntryName name, string password) =>
         Assert.True(vault.UpdateEntry(name, new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Username = "user", Password = password }));

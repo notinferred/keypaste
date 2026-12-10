@@ -58,13 +58,12 @@ public sealed class VaultHistoryTests : IDisposable
         Assert.All(revisions, revision =>
         {
             Assert.Equal(DateTimeKind.Utc, revision.ModifiedUtc.Kind);
-            Assert.True(revision.ModifiedUtc <= DateTime.UtcNow.AddSeconds(revisions.Count));
             Assert.Equal("servers", revision.Fields.GroupPath, StringComparer.Ordinal);
             Assert.Equal("production", revision.Fields.Title, StringComparer.Ordinal);
         });
 
-        Assert.Equal(revisions.Select(revision => revision.ModifiedUtc).Order().Reverse(),
-            revisions.Select(revision => revision.ModifiedUtc));
+        // Each edit a second after the version it kept, from the clock the seed wrote with.
+        Assert.Equal([_written.AddSeconds(2), _written.AddSeconds(1), _written], revisions.Select(revision => revision.ModifiedUtc));
 
         // The file is what collapses the times onto whole seconds, so the values and their order
         // are what can be compared across it, and a re-sort on the read path would show up here.
@@ -169,11 +168,11 @@ public sealed class VaultHistoryTests : IDisposable
     public void AnEditOfAVersionStampedAhead_IsStampedAfterIt(string edit)
     {
         var path = NewVaultPath();
-        var ahead = DateTime.UtcNow.AddHours(1);
+        var ahead = _written.AddHours(1);
         WriteInOneSecond(path, ahead);
         EntryName edited;
 
-        using (var vault = ClaimedVault.Open(path, MasterPassword))
+        using (var vault = ClaimedVault.Open(path, MasterPassword, new ManualClock(_written)))
         {
             Assert.False(EachInASecondOfItsOwn(vault));
 
@@ -517,7 +516,7 @@ public sealed class VaultHistoryTests : IDisposable
     private string Seed(out IReadOnlyList<EntryRevision> beforeSaving)
     {
         var path = NewVaultPath();
-        using var vault = ClaimedVault.Create(path, MasterPassword);
+        using var vault = ClaimedVault.Create(path, MasterPassword, new ManualClock(_written));
 
         vault.AddEntry(new VaultEntry
         {

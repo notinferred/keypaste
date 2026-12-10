@@ -35,7 +35,7 @@ public sealed class ClashRuleTests : IDisposable
 
     public ClashRuleTests()
     {
-        _vault = ClaimedVault.Create(VaultPath, _master);
+        _vault = ClaimedVault.Create(VaultPath, _master, _clock);
         ProjectVariables.Set(_vault, "acme", "dev", "STRIPE_KEY", _mine);
         _vault.AddEntry(new VaultEntry { GroupPath = _payments.GroupPath, Title = _payments.Title });
         Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _other)]));
@@ -111,9 +111,9 @@ public sealed class ClashRuleTests : IDisposable
     public async Task The_picker_never_starts_on_a_value_an_agent_supplied_even_when_it_is_the_newest()
     {
         // T-79: an agent's planted value is usually the newest change, so recency alone would choose it.
-        _vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(DateTime.Now)));
+        _vault.MarkSuppliedBy(_payments, "STRIPE_KEY", new TypedMark("claude-code", "Claude Code", DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime)));
         _vault.Save();
-        _clock.Advance(DateTimeOffset.UtcNow - _clock.GetUtcNow() + TimeSpan.FromMinutes(1));
+        _clock.Advance(TimeSpan.FromMinutes(1));
 
         await RunAsync();
 
@@ -202,7 +202,7 @@ public sealed class ClashRuleTests : IDisposable
 
     private T Reopened<T>(Func<Vault, T> read)
     {
-        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        using var reopened = ClaimedVault.Open(VaultPath, _master, _clock);
         return read(reopened);
     }
 

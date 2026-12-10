@@ -25,6 +25,11 @@ public sealed class VaultMergeSaveTests : IDisposable
     private static readonly EntryName _github = new("work", "github");
     private static readonly EntryName _gitlab = new("work", "gitlab");
 
+    /// <summary>When the other program saves its edits, an hour after the open copy's, which <see cref="_clock"/> stamps.</summary>
+    private static readonly DateTime _theirEdit = new(2026, 7, 26, 15, 3, 11, DateTimeKind.Utc);
+
+    private readonly ManualClock _clock = new(new DateTimeOffset(_theirEdit.AddHours(-1)));
+
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-merge-save-").FullName;
 
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
@@ -36,7 +41,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AnotherProgramsSave_IsMergedWithTheChangeThisCopyHeld_AndTheFileItReplacedIsKept()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "first");
         open.Save();
         Assert.Single(VaultBackups.List(VaultPath));
@@ -67,7 +72,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void ASaveLandingBeforeTheMergedCopysSave_IsMergedOnTheNextAttempt()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database => Edit(database, _github, "theirs"));
         var held = 0;
@@ -94,7 +99,7 @@ public sealed class VaultMergeSaveTests : IDisposable
         Assert.Equal(1, landed);
         Assert.Equal(2, held);
         Assert.Equal(("mine", "theirs"), Passwords(VaultPath));
-        using var reopened = ClaimedVault.Open(VaultPath, _password);
+        using var reopened = ClaimedVault.Open(VaultPath, _password, _clock);
         Assert.Equal("theirs-again", reopened.Find(_gitlab)!.Password);
         Assert.Equal(VaultSaveStatus.Saved, copy!.SaveState().Status);
     }
@@ -104,7 +109,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void ASaveLandingBeforeEveryAttempt_LeavesTheMergeToTheNextChange()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database => Edit(database, _github, "theirs-0"));
         var saves = 0;
@@ -131,7 +136,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AMergeThatFails_LeavesTheOpenCopyAndTheFileAsTheyWere()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database =>
         {
@@ -151,7 +156,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AMergedCopyWhoseSaveFails_LeavesTheOpenCopyAndTheFileAsTheyWere()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database => Edit(database, _github, "theirs"));
         var before = File.ReadAllBytes(VaultPath);
@@ -167,7 +172,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AKeyThatNoLongerOpensTheFile_IsRefused_AndChangesNothing()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database =>
         {
@@ -188,10 +193,10 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AnotherVaultsFile_IsRefused()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         var other = Path.Combine(_directory, "other.kdbx");
-        using (var vault = ClaimedVault.Create(other, _password))
+        using (var vault = ClaimedVault.Create(other, _password, _clock))
         {
             vault.AddEntry(new VaultEntry { GroupPath = _stripe.GroupPath, Title = _stripe.Title, Password = "other" });
             vault.Save();
@@ -211,7 +216,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void TheSameVaultSavedAsKdbx31_IsRefusedFromItsBytes()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         SaveAsKdbx31(database => Edit(database, _github, "theirs"));
         var before = File.ReadAllBytes(VaultPath);
@@ -230,7 +235,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void ATruncatedFile_IsRefused_AndMergedOnceComplete()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         Update(open, _stripe, "mine");
         InFile(database => Edit(database, _github, "theirs"));
         var whole = File.ReadAllBytes(VaultPath);
@@ -255,7 +260,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     public void AFileThatHoldsEverythingThisCopyDoes_IsTakenAsItIs_AndNothingIsWritten()
     {
         Seed();
-        using var open = ClaimedVault.Open(VaultPath, _password);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
         InFile(database => Edit(database, _github, "theirs"));
         var before = File.ReadAllBytes(VaultPath);
 
@@ -285,7 +290,7 @@ public sealed class VaultMergeSaveTests : IDisposable
     /// <summary>Writes the vault every test starts from: <c>work/stripe</c> and <c>work/github</c>, each holding its first value.</summary>
     private void Seed()
     {
-        using var vault = ClaimedVault.Create(VaultPath, _password);
+        using var vault = ClaimedVault.Create(VaultPath, _password, _clock);
         vault.AddEntry(new VaultEntry { GroupPath = _stripe.GroupPath, Title = _stripe.Title, Username = "user", Password = "stripe-0" });
         vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Username = "user", Password = "github-0" });
         vault.Save();
@@ -343,13 +348,13 @@ public sealed class VaultMergeSaveTests : IDisposable
         }
     }
 
-    /// <summary>An edit as KeePass saves one: the entry as it was into its history, then the change, stamped now.</summary>
+    /// <summary>An edit as KeePass saves one: the entry as it was into its history, then the change, stamped when the other program saves.</summary>
     private static void Edit(PwDatabase database, EntryName name, string password)
     {
         var entry = Entry(database, name);
         entry.CreateBackup(database);
         entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, password));
-        entry.LastModificationTime = DateTime.UtcNow;
+        entry.LastModificationTime = _theirEdit;
     }
 
     private static void AddEntry(PwDatabase database, EntryName name, string password)

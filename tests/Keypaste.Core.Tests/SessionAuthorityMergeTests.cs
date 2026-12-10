@@ -31,6 +31,13 @@ public sealed class SessionAuthorityMergeTests : IDisposable
     private static readonly EntryName _github = new("work", "github");
     private static readonly EntryName _stripe = new("work", "stripe");
 
+    /// <summary>When the vault the owner holds stamps its changes, on a clock that never moves.</summary>
+    private static readonly DateTime _now = new(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc);
+
+    /// <summary>When the other program saves an edit unless a test names its own time, a minute after the vault's changes.</summary>
+    private static readonly DateTime _theirEdit = _now.AddMinutes(1);
+
+    private readonly ManualClock _clock = new(new DateTimeOffset(_now));
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-merge-").FullName;
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
@@ -42,7 +49,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
     {
         _log = new OwnerLog(_directory);
 
-        using (var seed = ClaimedVault.Create(VaultPath, _master))
+        using (var seed = ClaimedVault.Create(VaultPath, _master, _clock))
         {
             seed.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "github-0" });
             seed.AddEntry(new VaultEntry { GroupPath = _stripe.GroupPath, Title = _stripe.Title, Password = "stripe-0" });
@@ -50,7 +57,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
             seed.Save();
         }
 
-        _vault = ClaimedVault.Open(VaultPath, _master);
+        _vault = ClaimedVault.Open(VaultPath, _master, _clock);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -139,7 +146,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
         Update(_stripe, _mine);
         InFile(database =>
         {
-            var later = DateTime.UtcNow.AddHours(1);
+            var later = _now.AddHours(1);
             Edit(database, _github, _theirs, later);
             Purge(database, _stripe, later);
         });
@@ -180,7 +187,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
             var agent = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == ApproverFixture.Agent);
             agent.CreateBackup(database);
             agent.Strings.Set("acaf", new ProtectedString(false, changed));
-            agent.LastModificationTime = DateTime.UtcNow.AddHours(1);
+            agent.LastModificationTime = _now.AddHours(1);
         });
 
         var merged = owner.Authority.Merge(_vault, Swap, _surface);
@@ -244,13 +251,13 @@ public sealed class SessionAuthorityMergeTests : IDisposable
         }
     }
 
-    /// <summary>An edit as KeePass saves one: the entry as it was into its history, then the change, stamped as given or now.</summary>
+    /// <summary>An edit as KeePass saves one: the entry as it was into its history, then the change, stamped as given or at <see cref="_theirEdit"/>.</summary>
     private static void Edit(PwDatabase database, EntryName name, string password, DateTime? at = null)
     {
         var entry = Entry(database, name);
         entry.CreateBackup(database);
         entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, password));
-        entry.LastModificationTime = at ?? DateTime.UtcNow;
+        entry.LastModificationTime = at ?? _theirEdit;
     }
 
     /// <summary>Deletes an entry for good as KeePass does, leaving its tombstone.</summary>
