@@ -2,9 +2,10 @@ name: notarize
 # release.yml finds the finish that notarized its packages by this name, since a run's inputs can't be listed.
 run-name: notarize ${{ inputs.mode }} ci run ${{ inputs.ci_run }} release run ${{ inputs.release_run }}
 
-# Notarizes the macOS code a ci run signed, and a release run's CLI if named, in two dispatches so no job waits on
-# Apple: submit records Apple's submission IDs, and finish, dispatched again until Apple has answered every one,
-# staples the tickets, checks the result as Gatekeeper meets it and uploads the notarized packages.
+# Notarizes the macOS code a ci run signed, and a release run's CLI if named: submit records Apple's submission IDs, and
+# finish asks Apple once, then staples the tickets, checks the result as Gatekeeper meets it and uploads the notarized
+# packages. release.yml calls it with submit-and-finish, which waits in one job until Apple has answered every one, so a
+# release goes on to publish by itself; the two dispatches remain for notarizing a ci run outside a release.
 
 on:
   workflow_dispatch:
@@ -26,6 +27,28 @@ on:
         description: For finish, the notarize.yml submit run whose submissions are checked
         type: string
         default: ''
+  workflow_call:
+    inputs:
+      mode:
+        description: submit-and-finish submits and waits for Apple's every answer in one job
+        type: string
+        required: true
+      ci_run:
+        type: string
+        required: true
+      release_run:
+        type: string
+        default: ''
+      submit_run:
+        type: string
+        default: ''
+    secrets:
+      NOTARY_KEY_P8:
+        required: true
+      NOTARY_KEY_ID:
+        required: true
+      NOTARY_ISSUER_ID:
+        required: true
 
 permissions:
   contents: read
@@ -38,7 +61,8 @@ jobs:
   notarize:
     name: ${{ inputs.mode }}
     runs-on: macos-15
-    timeout-minutes: 15
+    # submit-and-finish waits up to WAIT_MINUTES for Apple, whose answers have come within 35 minutes.
+    timeout-minutes: ${{ inputs.mode == 'submit-and-finish' && 120 || 15 }}
     permissions:
       contents: read
       actions: read
@@ -46,6 +70,7 @@ jobs:
       IN: ${{ github.workspace }}/artifacts/in
       OUT: ${{ github.workspace }}/artifacts/notarized
       SUBMISSIONS: ${{ github.workspace }}/artifacts/submissions/submissions.tsv
+      WAIT_MINUTES: ${{ inputs.mode == 'submit-and-finish' && 90 || 0 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -56,7 +81,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [ "${{ inputs.mode }}" = submit ] || [ -n "${{ inputs.submit_run }}" ] || { echo "::error::finish needs the submit run"; exit 1; }
+          [ "${{ inputs.mode }}" != finish ] || [ -n "${{ inputs.submit_run }}" ] || { echo "::error::finish needs the submit run"; exit 1; }
           echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -101,7 +126,7 @@ jobs:
           done
 
       - name: Submit each package to Apple's notary service
-        if: inputs.mode == 'submit'
+        if: inputs.mode != 'finish'
         shell: bash
         env:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
@@ -119,7 +144,11 @@ jobs:
             printf '%s\t%s\t%s\n' "${package#"$IN"/}" "$(shasum -a 256 < "$package" | cut -d' ' -f1)" "$id" >> "$SUBMISSIONS"
           done
           [ -s "$SUBMISSIONS" ] || { echo "::error::the runs named hold no macOS package"; exit 1; }
-          { echo "Submitted to Apple; dispatch \`mode=finish submit_run=$GITHUB_RUN_ID\` with the same runs once Apple has answered."
+          { if [ "${{ inputs.mode }}" = submit ]; then
+              echo "Submitted to Apple; dispatch \`mode=finish submit_run=$GITHUB_RUN_ID\` with the same runs once Apple has answered."
+            else
+              echo "Submitted to Apple; this job waits for its answers."
+            fi
             echo; echo '| Package | Submission |'; echo '|---|---|'
             while IFS=$'\t' read -r name _ id; do echo "| $name | $id |"; done < "$SUBMISSIONS"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -132,10 +161,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Apple's answer is asked once; a submission still In Progress leaves this run green and uploads nothing.
+      # finish asks once, and a submission still In Progress leaves its run green with nothing uploaded; submit-and-finish
+      # asks each minute until WAIT_MINUTES have passed, then fails, since its release cannot go on without the tickets.
       - name: Staple every ticket Apple has issued
         id: finish
-        if: inputs.mode == 'finish'
+        if: inputs.mode != 'submit'
         shell: bash
         env:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
@@ -143,28 +173,40 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           set -euo pipefail
-          pending=""
-          while IFS=$'\t' read -r name hash id; do
-            package="$IN/$name"
-            [ "$(shasum -a 256 < "$package" | cut -d' ' -f1)" = "$hash" ] || { echo "::error::$name is not the package submit sent"; exit 1; }
-            code="$package"
-            case "$package" in *.tar.gz) code="${package%.tar.gz}" ;; esac
-            rc=0
-            scripts/macos-signing.sh finish "$code" "$id" < /dev/null || rc=$?
-            case "$rc" in
-              0) ;;
-              75) pending="$pending $name ($id)" ;;
-              *) exit "$rc" ;;
-            esac
-          done < "$SUBMISSIONS"
-          if [ -n "$pending" ]; then
+          deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+          asking="$(cat "$SUBMISSIONS")"
+          while :; do
+            pending="" still=""
+            while IFS=$'\t' read -r name hash id; do
+              [ -n "$name" ] || continue
+              package="$IN/$name"
+              [ "$(shasum -a 256 < "$package" | cut -d' ' -f1)" = "$hash" ] || { echo "::error::$name is not the package submit sent"; exit 1; }
+              code="$package"
+              case "$package" in *.tar.gz) code="${package%.tar.gz}" ;; esac
+              rc=0
+              scripts/macos-signing.sh finish "$code" "$id" < /dev/null || rc=$?
+              case "$rc" in
+                0) ;;
+                75) pending="$pending $name ($id)"; still="$still$name"$'\t'"$hash"$'\t'"$id"$'\n' ;;
+                *) exit "$rc" ;;
+              esac
+            done <<< "$asking"
+            [ -n "$pending" ] && [ "$(date +%s)" -lt "$deadline" ] || break
+            echo "Apple has not answered:$pending; asking again in a minute"
+            sleep 60
+            asking="$still"
+          done
+          if [ -n "$pending" ] && [ "${{ inputs.mode }}" = finish ]; then
             echo "::notice::Apple has not answered:$pending; dispatch finish again later"
             echo "Apple has not answered:$pending. Nothing was uploaded; dispatch finish again later." >> "$GITHUB_STEP_SUMMARY"
             echo "pending=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$pending" ]; then
+            echo "::error::Apple has not answered in $WAIT_MINUTES minutes:$pending; re-run this run's failed jobs, which submit again"
+            exit 1
           fi
 
       - name: Check the notarized code as Gatekeeper meets it
-        if: inputs.mode == 'finish' && steps.finish.outputs.pending != 'true'
+        if: inputs.mode != 'submit' && steps.finish.outputs.pending != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -183,13 +225,15 @@ jobs:
           ls -l "$OUT"
           echo "Every submission was accepted, stapled where code can hold a ticket, and checked." >> "$GITHUB_STEP_SUMMARY"
 
-      - if: inputs.mode == 'finish' && steps.finish.outputs.pending != 'true'
+      - if: inputs.mode != 'submit' && steps.finish.outputs.pending != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notarized-${{ steps.target.outputs.rid }}
           path: ${{ env.OUT }}/*
           if-no-files-found: error
           retention-days: 7
+          # A re-run of release.yml's failed jobs notarizes again in the same run.
+          overwrite: true
 
       - name: Remove the notary key
         if: always()

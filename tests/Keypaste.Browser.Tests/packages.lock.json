@@ -129,21 +129,21 @@
       "keypaste.browser": {
         "type": "Project",
         "dependencies": {
-          "Keypaste.Core": "[1.0.0, )"
+          "Keypaste.Core": "[1.0.1, )"
         }
       },
       "keypaste.core": {
         "type": "Project",
         "dependencies": {
           "KeePassLib": "[1.0.0, )",
-          "Keypaste.Infrastructure": "[1.0.0, )",
+          "Keypaste.Infrastructure": "[1.0.1, )",
           "Polly.Core": "[8.9.0, )"
         }
       },
       "keypaste.fakebrowser": {
         "type": "Project",
         "dependencies": {
-          "Keypaste.Browser": "[1.0.0, )"
+          "Keypaste.Browser": "[1.0.1, )"
         }
       },
       "keypaste.infrastructure": {

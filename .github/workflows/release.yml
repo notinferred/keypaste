@@ -403,11 +403,28 @@ jobs:
           KEYPASTE_RID: ${{ matrix.rid }}
         run: bash scripts/verify.sh aot --test-only
 
-  # Apple answers hours after a submission, so this job waits for nobody: it fails, naming the dispatches, until a
-  # notarize.yml finish for the tag's ci run and this run has succeeded, and this run's failed jobs are then re-run.
+  # Submits the tag's ci run's macOS packages and this run's macOS CLI to Apple and waits for its answers, so the release
+  # goes on to publish once Apple has notarized them, with no run failing while it works.
+  notarize:
+    name: notarize
+    needs: [guard, build]
+    if: needs.guard.outputs.publish == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/notarize.yml
+    with:
+      mode: submit-and-finish
+      ci_run: ${{ needs.guard.outputs.ci_run_id }}
+      release_run: ${{ github.run_id }}
+    secrets:
+      NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+
   notarized:
     name: notarized macOS packages
-    needs: [guard, build]
+    needs: [guard, build, notarize]
     if: needs.guard.outputs.publish == 'true'
     runs-on: macos-15
     timeout-minutes: 15
@@ -417,21 +434,15 @@ jobs:
       attestations: read
     env:
       VERSION: ${{ needs.guard.outputs.version }}
-      CI_RUN: ${{ needs.guard.outputs.ci_run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Find the notarize.yml run that finished this release's macOS packages
+      - name: Resolve the macOS target
         id: notarize
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
-          scripts/require-notarized-macos.sh find "$CI_RUN" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+        run: echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -449,8 +460,6 @@ jobs:
         with:
           name: notarized-${{ steps.notarize.outputs.rid }}
           path: ${{ runner.temp }}/notarized
-          run-id: ${{ steps.notarize.outputs.run }}
-          github-token: ${{ github.token }}
 
       - name: Check the notarized packages are this release's, as Gatekeeper meets them
         shell: bash
