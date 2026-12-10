@@ -424,4 +424,4 @@ If a build fails with `Access to the path 'artifacts\...' is denied`, close the 
 
 <a id="checking-a-build-by-hand"></a>
 
-The manual checklist a person runs on each platform before a desktop release is in [desktop-checklist](desktop-checklist.md).
+What CI does not yet observe on a desktop, which a person can check by hand and no release waits on, is in [desktop-checklist](desktop-checklist.md).

@@ -2,7 +2,7 @@
 
 Part of [cutting a release](RELEASE.md#cutting-a-release) that includes the desktop app.
 
-`install-desktop.yml` installs internal candidates on fresh runners and drives the installed app, and desktop tests read secret surfaces from frames Skia renders headless. Neither establishes native rendering, a browser download's SmartScreen or Gatekeeper prompt, or a person's use. Before any release that includes the app, a person runs this list on each advertised platform from the package being released, with a disposable vault holding harmless values, and records the OS name, version and build, the session type and desktop environment on Linux, the package and its hash, and each result.
+`install-desktop.yml` installs internal candidates on fresh runners and drives the installed app, and desktop tests read secret surfaces from frames Skia renders headless. Neither establishes native rendering, a browser download's SmartScreen or Gatekeeper prompt, or a person's use. No release waits on this list (founder, 2026-12-10: "i dont want to modify my mac for you shouldnt CI be enough", then picked "CI only, automate the rest"): it records what CI does not yet observe, and an item leaves it once a CI job checks it. When a person runs it, they run it on each advertised platform from the package being released, with a disposable vault holding harmless values, and records the OS name, version and build, the session type and desktop environment on Linux, the package and its hash, and each result.
 
 **First launch and opening**
 
