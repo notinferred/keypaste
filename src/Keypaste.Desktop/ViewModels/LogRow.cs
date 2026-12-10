@@ -52,6 +52,15 @@ internal sealed record LogRow
     /// <summary>The record this row was drawn from.</summary>
     internal AuditEntry Source { get; }
 
+    /// <summary>Whether the record has a timestamp.</summary>
+    internal bool IsDated => Source.At is not null;
+
+    /// <summary>Where the record falls: its time, or 0 when it has none, then its line in the file.</summary>
+    internal (long Ticks, int Line) Order => (Source.At?.UtcTicks ?? 0, Source.Line);
+
+    /// <summary>Whether this is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
+    internal bool IsRefusedName => Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
+
     /// <summary>Local time of day, to the second; the day is <see cref="Day"/>'s divider.</summary>
     internal string Time { get; private init; } = string.Empty;
 
