@@ -1146,7 +1146,7 @@ internal static class RunCommand
     /// </summary>
     private static string Moved(EnvResolved resolved, ReferenceLine row) =>
         row.Reference is EnvReference env
-        && resolved.Sources.FirstOrDefault(source => string.Equals(source.Key, row.Name, StringComparison.Ordinal)) is { } source
+        && resolved.SourceOf(row.Name) is { } source
         && !string.Equals(source.Field, env.Key, StringComparison.Ordinal)
             ? $" {OneLine(EnvReleasePrompt.Moved(env.Key, source.Field))}"
             : string.Empty;

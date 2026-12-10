@@ -601,8 +601,8 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         UndoTitle = UseText.UndoImportTitle(file);
         UndoRefusal = _undo.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + "." : string.Empty;
         UndoNotes = _undo.Refusal is null ? UndoNotesFor(_undo, file) : [];
-        UndoRemovable = _undo.Refusal is null && _undo.Removable.Count > 0
-            ? UseText.UndoRemoveVariables(EntryNameSanitizer.Sanitize(record.Stage).Text, Shown(string.Join(", ", _undo.Removable.Select(variable => variable.Key))))
+        UndoRemovable = _undo.Refusal is null && _undo.RemovableKeys.Count > 0
+            ? UseText.UndoRemoveVariables(EntryNameSanitizer.Sanitize(record.Stage).Text, Shown(string.Join(", ", _undo.RemovableKeys)))
             : string.Empty;
         RemovesVariables = false;
         IsReviewingUndo = true;
@@ -633,9 +633,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             _ => [],
         });
 
-        if (undo.ChangedVariables.Count > 0)
+        if (undo.ChangedKeys.Count > 0)
         {
-            notes.Add(UseText.UndoVariablesChanged(Shown(string.Join(", ", undo.ChangedVariables.Select(variable => variable.Key)))));
+            notes.Add(UseText.UndoVariablesChanged(Shown(string.Join(", ", undo.ChangedKeys))));
         }
 
         if (!undo.DoesAnything)

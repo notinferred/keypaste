@@ -106,7 +106,7 @@ public sealed partial class SessionValues
         if (!written.Made)
         {
             return written.Applied
-                ? (SessionEditor.MethodOf(written.Saved), $"the vault was not saved, so the pick was not kept: {written.Saved.Reason}")
+                ? (written.SaveMethod, $"the vault was not saved, so the pick was not kept: {written.SaveReason}")
                 : (AuditMethod.VaultChanged, "the pick could not be kept: the item is no longer in the project");
         }
 

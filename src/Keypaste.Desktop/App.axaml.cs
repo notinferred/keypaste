@@ -211,7 +211,7 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
         _vaults.OpenedFirstHere += (_, _) => Dispatcher.UIThread.Post(OfferTour);
 
-        InterfaceZoom.Set(_preferences.Current.Window?.ZoomPercent ?? Core.Settings.WindowLayout.ActualSizePercent);
+        InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
         _window = new MainWindow();
         _window.AskForVibrancy(_preferences.ReduceTransparency);
@@ -762,12 +762,12 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        var left = _preferences.Current.Window;
+        var kept = _preferences.Current;
 
         var tables = _shell?.Tables;
 
-        if (_window.Layout(_shell?.SidebarHidden ?? left?.SidebarHidden ?? false, tables is null ? left?.TableSorts : tables.SortsText, tables is null ? left?.TableWidths : tables.WidthsText) is { } layout
-            && (left is not null || layout != _untouchedLayout))
+        if (_window.Layout(_shell?.SidebarHidden ?? kept.SidebarHidden, tables is null ? kept.TableSorts : tables.SortsText, tables is null ? kept.TableWidths : tables.WidthsText) is { } layout
+            && (kept.Window is not null || layout != _untouchedLayout))
         {
             _preferences.KeepWindow(layout);
         }

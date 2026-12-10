@@ -189,9 +189,9 @@ public sealed partial class SessionSaver
 
         if (!written.Made)
         {
-            _narrate?.Invoke($"saved nothing at {prompt.Where}: {written.Saved.Reason}");
+            _narrate?.Invoke($"saved nothing at {prompt.Where}: {written.SaveReason}");
             var after = written.Recorded ? "a person entered a value, and it was recorded and then not saved, so it was not made" : "a person entered a value, and the vault was not saved";
-            return Refused(SessionEditor.MethodOf(written.Saved), $"{after}: {written.Saved.Reason}");
+            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
         }
 
         _narrate?.Invoke($"saved {prompt.Field} at {prompt.Where} for {prompt.Client}; the agent was not given it");

@@ -234,7 +234,7 @@ public sealed class EnvStore(Vault vault)
                     member.Entry.Name,
                     member.Field)
                 {
-                    AlsoIn = AlsoIn(member.Entry, project, environment),
+                    AlsoIn = member.Entry.AlsoIn(project, environment),
                     IsOwnItem = EnvConvention.IsHomeGroup(member.Entry.GroupNames, project),
                 });
                 continue;
@@ -271,7 +271,7 @@ public sealed class EnvStore(Vault vault)
     {
         var home = HomeEntry(project, stage);
         var group = home.GroupPath;
-        var live = snapshot.Entries.Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath)).ToList();
+        var live = snapshot.Entries.Where(entry => !entry.IsInReservedGroup).ToList();
         var counts = live.GroupBy(entry => entry.Name).ToDictionary(same => same.Key, same => same.Count());
 
         bool Unique(EnvEntry entry) => counts[entry.Name] == 1;
@@ -282,8 +282,8 @@ public sealed class EnvStore(Vault vault)
         }
 
         if (live
-            .Where(entry => string.Equals(entry.Entry.GroupPath, group, StringComparison.Ordinal) && entry.IsTaggedInto(project, stage) && Unique(entry))
-            .OrderBy(entry => entry.Entry.Title, StringComparer.Ordinal)
+            .Where(entry => string.Equals(entry.Name.GroupPath, group, StringComparison.Ordinal) && entry.IsTaggedInto(project, stage) && Unique(entry))
+            .OrderBy(entry => entry.Name.Title, StringComparer.Ordinal)
             .FirstOrDefault() is { } tagged)
         {
             return new EnvHome(tagged.Name, Creates: false);
@@ -301,23 +301,9 @@ public sealed class EnvStore(Vault vault)
 
     /// <summary>The other environments the entry named <paramref name="name"/> serves; none when no single live entry has that name.</summary>
     private static IReadOnlyList<ProjectMembership> AlsoIn(EnvSnapshot snapshot, EntryName name, string project, string environment) =>
-        snapshot.Entries.Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath) && entry.Name == name).ToList() is [var only]
-            ? AlsoIn(only, project, environment)
+        snapshot.Entries.Where(entry => !entry.IsInReservedGroup && entry.Name == name).ToList() is [var only]
+            ? only.AlsoIn(project, environment)
             : [];
-
-    /// <summary>The other environments an entry's own tags put it in, besides <paramref name="project"/>/<paramref name="environment"/>, in ordinal order.</summary>
-    private static IReadOnlyList<ProjectMembership> AlsoIn(EnvEntry entry, string project, string environment) =>
-    [
-        .. entry.Tags
-            .Select(ProjectTag.Read)
-            .Where(tag => tag.Kind == ProjectTagKind.Member)
-            .Select(tag => new ProjectMembership(tag.Project!, tag.Environment!))
-            .Where(membership => !(string.Equals(membership.Project, project, StringComparison.Ordinal)
-                && string.Equals(membership.Environment, environment, StringComparison.Ordinal)))
-            .Distinct()
-            .OrderBy(membership => membership.Project, StringComparer.Ordinal)
-            .ThenBy(membership => membership.Environment, StringComparer.Ordinal),
-    ];
 
     /// <summary>Writes every new and replaced key of a plan, one revision per entry. The caller must <see cref="Vault.Save"/> to persist it.</summary>
     /// <param name="plan">A plan made against this vault, with no refusal.</param>
@@ -463,7 +449,7 @@ public sealed class EnvStore(Vault vault)
         createsHome = false;
         var shown = EntryName.Shown(target);
         var found = snapshot.Entries
-            .Where(entry => !ReservedGroups.IsReserved(entry.Entry.GroupPath) && entry.Name == target)
+            .Where(entry => !entry.IsInReservedGroup && entry.Name == target)
             .ToList();
 
         if (found.Count > 1)

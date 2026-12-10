@@ -116,8 +116,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Authority = authority;
         ApplyTheme = applyTheme ?? (_ => { });
         Preferences = preferences ?? new DesktopPreferences(home);
-        SidebarHidden = Preferences.Current.Window?.SidebarHidden ?? false;
-        Tables = TableStates.Read(Preferences.Current.Window?.TableSorts, Preferences.Current.Window?.TableWidths);
+        SidebarHidden = Preferences.Current.SidebarHidden;
+        Tables = TableStates.Read(Preferences.Current.TableSorts, Preferences.Current.TableWidths);
         _clock = clock ?? TimeProvider.System;
         _post = post;
 

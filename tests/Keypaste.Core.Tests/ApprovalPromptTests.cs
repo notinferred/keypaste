@@ -65,6 +65,7 @@ public sealed class ApprovalPromptTests
         Assert.Equal(
             [
                 "AlwaysLasts",
+                "AskedItems",
                 "Candidates",
                 "Client",
                 "Entry",

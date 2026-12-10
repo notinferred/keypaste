@@ -73,6 +73,6 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
         var resolved = EnvResolution.Resolve(snapshot, project, environment, keys: null, now, out var members);
         var ownKeys = members.Where(member => member.Entry.Name == entry).Select(member => member.Key).ToHashSet(StringComparer.Ordinal);
 
-        return [.. resolved.Problems.Where(problem => ownKeys.Contains(problem.Key))];
+        return [.. resolved.ProblemsOf(ownKeys)];
     }
 }

@@ -77,6 +77,9 @@ public sealed record RunPrompt
     /// <summary>The variables, in the order the command receives them.</summary>
     public required IReadOnlyList<RunPromptVariable> Variables { get; init; }
 
+    /// <summary>Where each variable's value lives, in <see cref="Variables"/> order.</summary>
+    public IEnumerable<string> NamedEntries => Variables.Select(variable => variable.Entry);
+
     /// <summary>Builds the prompt for a request <see cref="RunRequestRules"/> accepted.</summary>
     /// <param name="request">The request.</param>
     /// <param name="project">The project, or the mixed name for references.</param>

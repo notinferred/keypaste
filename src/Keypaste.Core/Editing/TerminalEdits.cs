@@ -586,10 +586,10 @@ public static partial class TerminalEdits
             Invariant($"Imports {Count(plan.Created.Count + plan.Updated.Count, "variable")} into {Shown(where)}: {plan.Created.Count} new, {plan.Updated.Count} updated, {plan.Unchanged} unchanged."),
             .. plan.ToWrite.SelectMany(writes => Planting(
                 [.. writes.Select(key => new Written($"On {EntryName.Shown(writes.Key)}, {Name(key.Key)}", plan.Value(key.Key), key.Field) { Item = "that item" })],
-                () => Held(vault, writes.Key, plan.Keys.Where(key => key.Entry == writes.Key).Select(key => key.Field)))),
+                () => Held(vault, writes.Key, plan.FieldsOn(writes.Key)))),
         ];
 
-        foreach (var written in plan.Keys.Where(key => key.Change != EnvWriteChange.Unchanged).GroupBy(key => (key.Entry, key.Change)))
+        foreach (var written in plan.ToWriteByChange)
         {
             var keys = Joined(written.Select(key => Name(key.Key)).ToList());
             changes.Add(written.Key.Change == EnvWriteChange.New

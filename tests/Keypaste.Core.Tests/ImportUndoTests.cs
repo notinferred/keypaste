@@ -84,8 +84,8 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Equal(
             (ImportUndoAction.Undoes, ImportUndoAction.Undoes, ImportUndoAction.Undoes),
             (undo.DotEnv, undo.ReferenceFile, undo.GitIgnore));
-        Assert.Equal(["DATABASE_URL", "GREETING"], undo.Removable.Select(variable => variable.Key));
-        Assert.Empty(undo.ChangedVariables);
+        Assert.Equal(["DATABASE_URL", "GREETING"], undo.RemovableKeys);
+        Assert.Empty(undo.ChangedKeys);
 
         var result = undo.Apply(Writer, removeVariables: true);
 
@@ -137,8 +137,8 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Equal(
             (ImportUndoAction.ChangedSince, ImportUndoAction.ChangedSince, ImportUndoAction.ChangedSince),
             (undo.DotEnv, undo.ReferenceFile, undo.GitIgnore));
-        Assert.Equal(["DATABASE_URL"], undo.ChangedVariables.Select(variable => variable.Key));
-        Assert.Equal(["API_KEY", "GREETING"], undo.Removable.Select(variable => variable.Key));
+        Assert.Equal(["DATABASE_URL"], undo.ChangedKeys);
+        Assert.Equal(["API_KEY", "GREETING"], undo.RemovableKeys);
 
         var result = undo.Apply(Writer, removeVariables: true);
 
@@ -186,8 +186,8 @@ public sealed class ImportUndoTests : IDisposable
 
         using var undo = Prepare();
 
-        Assert.Contains(undo.ChangedVariables, variable => variable.Key == "API_KEY");
-        Assert.DoesNotContain(undo.Removable, variable => variable.Key == "API_KEY");
+        Assert.Contains("API_KEY", undo.ChangedKeys);
+        Assert.DoesNotContain("API_KEY", undo.RemovableKeys);
     }
 
     [Fact]

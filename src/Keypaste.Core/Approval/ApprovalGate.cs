@@ -196,7 +196,7 @@ public sealed class ApprovalGate : IDisposable
             async token =>
             {
                 var said = await _channel.AskToPickAsync(prompt, token).ConfigureAwait(false);
-                picked = said.Picked is { } index && index >= 0 && index < prompt.Candidates.Count ? index : null;
+                picked = said.Picked is { } index && prompt.HasCandidate(index) ? index : null;
                 return said.Answer switch
                 {
                     ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed when picked is null => ApprovalAnswer.Denied,

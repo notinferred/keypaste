@@ -613,26 +613,26 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal IReadOnlyList<string> TagChangeLines => PendingTagChange switch
     {
         null => [],
-        { Adding: true, Moves: true, Read.Environment: { } stage } change => AddingLines(change, EntryNameSanitizer.Sanitize(stage).Text),
+        { Adding: true, Moves: true, ShownStage: { } stage } change => AddingLines(change, stage),
         var change => change.Describe(),
     };
 
     private static List<string> AddingLines(ProjectTagChange change, string stage)
     {
         var title = TitleOf(change.Entry);
-        var adds = change.Fields.Count == 0
-            ? UseText.NoVariablesToAdd(title, stage)
-            : UseText.AddsVariables(title, string.Join(", ", change.Fields.Select(field => EntryNameSanitizer.Sanitize(field).Text)), stage);
+        var adds = change.FieldNames is { } names
+            ? UseText.AddsVariables(title, names, stage)
+            : UseText.NoVariablesToAdd(title, stage);
 
-        return change.Read.Protects ? [adds, Resources.Strings.AgentsAreAskedEveryTimeForAProtectedStage] : [adds];
+        return change.Protects ? [adds, Resources.Strings.AgentsAreAskedEveryTimeForAProtectedStage] : [adds];
     }
 
     internal bool TagChangeAdds => PendingTagChange?.Adding ?? false;
 
-    internal string TagChangeAction => PendingTagChange is { Read.Environment: { } environment } change
+    internal string TagChangeAction => PendingTagChange is { ShownStage: { } stage } change
         ? change.Adding
-            ? $"Add to {EntryNameSanitizer.Sanitize(environment).Text}"
-            : $"Remove from {EntryNameSanitizer.Sanitize(environment).Text}"
+            ? $"Add to {stage}"
+            : $"Remove from {stage}"
         : string.Empty;
 
     /// <summary>Writes the pending tag change.</summary>

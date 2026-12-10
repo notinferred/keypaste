@@ -477,7 +477,7 @@ public sealed partial class SessionValues
 
         if (!written.Made)
         {
-            var failed = Refused(SessionEditor.MethodOf(written.Saved), $"the vault was not saved, so nothing was written: {written.Saved.Reason}");
+            var failed = Refused(written.SaveMethod, $"the vault was not saved, so nothing was written: {written.SaveReason}");
             return new ValueDecided(failed with { Recorded = record(failed, null) }, null);
         }
 
@@ -564,7 +564,7 @@ public sealed partial class SessionValues
 
         if (!written.Made)
         {
-            var failed = Refused(SessionEditor.MethodOf(written.Saved), $"the vault was not saved, so nothing was written: {written.Saved.Reason}");
+            var failed = Refused(written.SaveMethod, $"the vault was not saved, so nothing was written: {written.SaveReason}");
             return new ValueDecided(failed with { Recorded = record(failed, null) }, null);
         }
 

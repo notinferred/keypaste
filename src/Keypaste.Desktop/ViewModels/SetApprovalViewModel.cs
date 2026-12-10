@@ -20,7 +20,7 @@ internal sealed class SetApprovalViewModel : PromptViewModel
         Count = string.Create(CultureInfo.InvariantCulture, $"{prompt.Fields.Count}");
         Label = prompt.Label ?? "none configured";
         Fields = [.. prompt.Fields.Select(field => new LinkedFieldRow(field.Field, field.ItemTitle))];
-        Entries = string.Join(", ", prompt.Fields.Select(field => $"{field.Entry} · {field.Field}"));
+        Entries = prompt.ItemsAndFields;
         Reason = prompt.Reason;
         Scrubbed = (prompt.EntryWasAltered, prompt.ReasonWasAltered) switch
         {

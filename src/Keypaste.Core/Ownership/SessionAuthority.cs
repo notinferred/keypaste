@@ -1571,11 +1571,11 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // A whole stage's run gets a typed value only for a name the stage still lacks; one saved meanwhile is the stage's own.
             resolved = stage;
-            typed = [.. typed.Where(value => !stage.Variables.Any(variable => string.Equals(variable.Key, value.Key, StringComparison.Ordinal)))];
+            typed = [.. typed.Where(value => stage.VariableOf(value.Key) is null)];
         }
 
         // A variable on two items with different values is the person's to pick, never the agent's; the run waits on it and is read again.
-        if (resolved.LacksOnlyPicks && resolved.Missing.Count == 0 && environments.VaultFor(admitted) is { } clashing)
+        if (resolved.LacksPicksAlone && environments.VaultFor(admitted) is { } clashing)
         {
             if (await AskClashesAsync(
                 resolved.Clashes,

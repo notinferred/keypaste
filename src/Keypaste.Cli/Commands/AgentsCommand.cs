@@ -362,7 +362,7 @@ internal static class AgentsCommand
                 [.. rules.AgentCategories.Select(own => new[] { Shown(own.Agent), FieldCategories.Key(own.Category), Word(own.Rule) })]);
         }
 
-        if (rules.Answers.Count + rules.Picks.Count > 0)
+        if (rules.KeepsAnyAnswer)
         {
             writer.WriteLine();
             Table(
