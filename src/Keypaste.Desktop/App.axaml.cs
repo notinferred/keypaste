@@ -629,7 +629,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         // Closing the window is the person's no to a browser's request it was asking to unlock for.
-        _waitingList?.BrowserUnlocks?.Refused();
+        _waitingList?.RefuseBrowserUnlock();
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -772,7 +772,7 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>Whether an agent's prompt, or a request on the unlock screen's Waiting to unlock, waits for the person.</summary>
-    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.Waiting.Waiting.Count > 0;
+    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.HasWaiting == true;
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -1426,7 +1426,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _unlock.Woken += OnUnlockWoken;
-        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.BrowserUnlocks?.Refused();
+        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.RefuseBrowserUnlock();
         _waitingList?.Watch(_unlock);
 
         ShowUnlockScreen();
@@ -1654,7 +1654,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (_unlock is { } unlock)
         {
-            var besides = _waitingList?.Waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault)) == true;
+            var besides = _waitingList?.WaitsBesidesTheUnlock(vault) == true;
             _unlockForBrowser = besides ? null : vault;
             unlock.TakeHanded(vault);
             unlock.Wake();
@@ -1727,7 +1727,7 @@ internal sealed partial class App : Application, IDisposable
     /// </summary>
     private WaitingList WaitingListFor(OpenVaults vaults)
     {
-        var auditPath = KeypasteHome.AuditPath(vaults.InView.Session.Home);
+        var auditPath = KeypasteHome.AuditPath(vaults.Home);
         var waiting = new WaitingToUnlock(
             TimeProvider.System,
             () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null);
