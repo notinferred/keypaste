@@ -116,6 +116,11 @@ internal sealed partial class App : Application, IDisposable
             Styles.Insert(0, ReadingDirectionStyles.RightToLeftWindows());
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            Styles.Add(WindowsCaptionButtons.FullHeight());
+        }
+
         // macOS reads the app menu once, as the platform starts and before Launch, so it is made here and filled there.
         if (OperatingSystem.IsMacOS())
         {
