@@ -6,7 +6,7 @@ keypaste keeps your vault in a file on your computer and works on it there. This
 
 keypaste is local: your vault is a file on your computer, and using it, unlocking it, reading and changing items, agents' requests through the bridge, `keypaste run`, the shell hook and browser fill, makes no request. keypaste's processes talk to each other over a local pipe on Windows or a Unix socket on macOS and Linux, which only your account can open and which never leaves the computer. keypaste doesn't call itself offline, because it isn't by default:
 
-- The desktop app's update check is on by default, and Settings › General › Check for updates automatically turns it off. It and the download of a release it finds are the requests keypaste makes without your asking each time. The bridge never checks for updates, and the `keypaste` command checks only when you run `keypaste update` (Unreleased).
+- The desktop app's update check is on by default, and Settings › General › Check for updates automatically turns it off. It and the download of a release it finds are the requests keypaste makes without your asking each time. The bridge never checks for updates, and the `keypaste` command checks only when you run `keypaste update` (1.0.2).
 - Crash reports are off until you turn them on.
 - Everything else is a request you make yourself, such as making, checking or opening a share link or signing in to a keypaste account. Opening a share link someone sent you, and making one on your own server with `keypaste share --endpoint`, need no account.
 
@@ -37,7 +37,7 @@ Help, the terms of use, an item's website, a tool's install page and a reminder'
 
 ## Updates your system makes
 
-Unreleased: a `.deb` or `.rpm` from keypaste's repository makes no request of its own for updates. Your system's apt or dnf asks dl.keypaste.com for the repository's signed metadata and the packages it names, on the schedule and settings your system keeps.
+1.0.2: a `.deb` or `.rpm` from keypaste's repository makes no request of its own for updates. Your system's apt or dnf asks dl.keypaste.com for the repository's signed metadata and the packages it names, on the schedule and settings your system keeps.
 
 ## Programs an update starts
 
@@ -45,7 +45,7 @@ To check a downloaded update before it installs, the app runs the system's own t
 
 ## The browser extension and relay
 
-keypaste's browser extension makes no request of its own: it talks only to keypaste on your computer, through the relay the browser starts by native messaging, and the relay only to the app over the local socket or pipe. Your browser updates the extension from its store, under the browser's own settings. Unreleased: the extension tells keypaste its version, which Settings › Browser shows beside the pairing, and keypaste compares it with the version it was built to expect, never asking a store. While the extension is older, it asks Chrome or Edge to check its store at most once an hour, which is the browser's own update check made sooner, not a request of keypaste's; Firefox has no such call. A login you fill belongs to the page, which sends it where its form says when you sign in ([THREATS](../THREATS.md) T-60).
+keypaste's browser extension makes no request of its own: it talks only to keypaste on your computer, through the relay the browser starts by native messaging, and the relay only to the app over the local socket or pipe. Your browser updates the extension from its store, under the browser's own settings. Next extension: the extension tells keypaste its version, which Settings › Browser shows beside the pairing, and keypaste compares it with the version it was built to expect, never asking a store. While the extension is older, it asks Chrome or Edge to check its store at most once an hour, which is the browser's own update check made sooner, not a request of keypaste's; Firefox has no such call. A login you fill belongs to the page, which sends it where its form says when you sign in ([THREATS](../THREATS.md) T-60).
 
 ## What keypaste never sends
 
