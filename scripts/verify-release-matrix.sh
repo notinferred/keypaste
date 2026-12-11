@@ -1905,10 +1905,16 @@ if [ -z "${KEYPASTE_MATRIX_WITHDRAWN_RUN:-}" ]; then
   # The working tree's files, so an uncommitted change to this script is the one run.
   git -C "$ROOT" ls-files -z --cached --others --exclude-standard -- scripts docs .github release-targets.json CHANGELOG.md SECURITY.md \
     | (cd "$ROOT" && xargs -0 tar -cf -) | tar -C "$WITHDRAWN_REPO" -xf -
-  jq "$WITHDRAW_EVERY_RELEASE" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
+  # Its own phrase, so the notices below, one per release it withdraws, are never the fixtures' own notice.
+  whole_phrase='every release is withdrawn here, and this one loses the vault'
+  jq "${WITHDRAW_EVERY_RELEASE//this withdrawn build loses the vault/$whole_phrase}" "$WITHDRAWN_REPO/release-targets.json" > "$WORK/withdrawn-repo.json"
   mv "$WORK/withdrawn-repo.json" "$WITHDRAWN_REPO/release-targets.json"
   printf '%s' "$SOURCE_ONLY_PAGE" > "$WITHDRAWN_REPO/docs/install.md"
   printf '\n%s\n' "$WITHDRAWN_NOTICE" >> "$WITHDRAWN_REPO/SECURITY.md"
+  jq -r --arg p "$whole_phrase" '[.published[] | select(.known_defects == [{"id":"F.X","phrase":$p}]) | .version] | unique | .[]' \
+    "$WITHDRAWN_REPO/release-targets.json" | while IFS= read -r withdrawn; do
+    printf '\n%s is withdrawn: %s.\n' "$withdrawn" "$whole_phrase"
+  done >> "$WITHDRAWN_REPO/SECURITY.md"
   (cd "$WITHDRAWN_REPO" && KEYPASTE_MATRIX_WITHDRAWN_RUN=1 bash scripts/verify-release-matrix.sh) > "$WORK/withdrawn-run.log" 2>&1 \
     || { grep -E '::error' "$WORK/withdrawn-run.log" >&2 || true; die "the script fails with every release withdrawn"; }
   echo "  the script and its fixtures pass with every release withdrawn"
