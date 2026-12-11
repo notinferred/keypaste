@@ -6,7 +6,7 @@ Where each part of keypaste lives, so a change starts from the right files. Path
 
 | Project | Owns | Start at |
 |---|---|---|
-| `src/Keypaste.Core` | Every rule about vaults, env sets, generation, agent access, approval, audit and release | [Where each concern lives](#where-each-concern-lives) |
+| `src/Keypaste.Core` | Every rule about vaults, env sets, generation, the rules agents follow, approval, audit and release | [Where each concern lives](#where-each-concern-lives) |
 | `src/Keypaste.Infrastructure` | What knows nothing about vaults: strict TOML and CSV, newline-delimited frames, the shared command-line syntax over System.CommandLine, atomic file replacement, version ordering. References no project. Submodule of [keypaste-infrastructure](https://github.com/notinferred/keypaste-infrastructure). | `Toml.cs`, `Syntax.cs` |
 | `src/Keypaste.Cli` | The `keypaste` command. The binary also carries the bridge and the browser relay, which `Program.cs` dispatches to before any vault access. | `Program.cs`, `CliApp.cs` |
 | `src/Keypaste.Mcp` | The bridge, `keypaste mcp`: a vault-free MCP server over stdio, a library whose one public type is `BridgeEntry` | `BridgeEntry.cs` |
@@ -158,7 +158,7 @@ Paths are in `src/Keypaste.Core/`.
 |---|---|
 | Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
 | A feature's upkeep of its own records at each open and save, which the feature attaches after the open (`Vault.AddOnOpen`, `AddBeforeEachWrite`, `VaultUpkeep.cs`; projects' in `Projects/ProjectUpkeep.cs`, which the app, the command line, `VaultCreation` and `VaultBackups` attach), so the vault calls no feature above it | `Vault.cs`, `VaultUpkeep.cs` |
-| A field's type, how it shows and what a new one starts as, and the item's field order, kept in the entry's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
+| A field's type, how it shows and what a new one starts as, and the item's field order, kept in the item's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
 | A terminal's edit to items | `Requests/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs`; an attachment's file, sent ahead in parts and held per connection until its edit, in `Editing/TerminalEdits.Attachments.cs`, `Ipc/ApproverProtocol.Attachments.cs`, `Ownership/AttachmentStaging.cs` and `Ownership/SessionAuthority.Attachments.cs` |

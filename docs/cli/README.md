@@ -73,11 +73,12 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `attachment add`, `attachment replace` | `set <item> --attach <file>` |
 | `attachment rm` | `rm <item> --attachment <name>` |
 | `attachment save` | `get <item> --attachment <name> -o <file>` |
-| `approve`, `agent`, `mcp serve` | Removed in 1.0.1: the keypaste app answers agents, so open it; see [keypaste approve](approve.md) |
+| `approve`, `agent`, `mcp serve` | Removed in 1.0.1: the keypaste app answers agents, so open it and unlock your vault ([How approvals work](../approvals.md)). With the vault open in no app, an agent's request is refused and `keypaste run` opens the vault itself with the master password ([keypaste run](run.md)). `keypaste mcp` still accepts the flags 1.0.0's `setup` wrote into AI tools' configurations |
+| `env` | `project` ([keypaste project](project.md)) |
 | `mcp setup` | `setup` |
 | `mcp policy`, `clients` | `agents` |
 | `get --show` | `get --reveal` |
-| `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; see [keypaste token](token.md) |
+| `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; in CI, pipe the master password to `keypaste run --no-session` ([Run in CI](../run-in-ci.md)). Tokens already in a vault stay in its `.keypaste/tokens` group untouched |
 
 While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `access`, `import` and `project use` are refused instead, since `access` and `import` would send a password across to the app: change the master password or key file in the app's Settings › This vault › Vault access › Change…, import with File › Import…, seal a folder in the app, or run `keypaste lock` first.
 

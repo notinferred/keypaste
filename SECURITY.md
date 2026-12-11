@@ -42,17 +42,17 @@ There is no long-term support line before 1.0. Fixes go to `main` and the next r
 | Defect | In | Fixed in |
 |---|---|---|
 | env export can delete your vault by writing over it | `v0.1.0` | `v0.2.0` |
-| env rm and env set can act on the wrong entry when a path is ambiguous | `v0.1.0` | `v0.2.0` |
+| env rm and env set can act on the wrong item when a path is ambiguous | `v0.1.0` | `v0.2.0` |
 | get can return the wrong password | `v0.1.0` | `v0.2.0` |
 | env pull can delete an edit it never imported | `v0.1.0` | `v0.2.0` |
 | moving the clock back can revive an expired approval | `v0.1.0` | `v0.2.0` |
 | an approved credential too large to send costs you every other grant | `v0.1.0` | `v0.2.0` |
 | listing a large vault costs you every other grant | `v0.1.0` | `v0.2.0` |
 | an agent can queue approval prompts | `v0.1.0` | `v0.2.0` |
-| entry names can render unescaped | `v0.1.0` | `v0.2.0` |
-| saving while another program saves the same vault can undo its change, with no history entry | `v0.1.0`, `v0.2.0` | `v0.3.0` |
+| item names can render unescaped | `v0.1.0` | `v0.2.0` |
+| saving while another program saves the same vault can undo its change, with no history record | `v0.1.0`, `v0.2.0` | `v0.3.0` |
 | on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time; nothing is lost | `v0.1.0`, `v0.2.0` | `v0.3.0` |
-| an agent asking for entry names on a loaded machine can be told to start keypaste agent for a process that is already running; nothing is lost | `v0.2.0` | `v0.3.0` |
+| an agent asking for item names on a loaded machine can be told to start keypaste agent for a process that is already running; nothing is lost | `v0.2.0` | `v0.3.0` |
 | an agent can get a KeePass 2 HOTP seed (`HmacOtp-*` fields), on request or without asking under a custom fields Allow; reset that token at its issuer | `v1.0.0` | `v1.0.1` |
 
 ## Verifying a release
@@ -129,11 +129,10 @@ Laws 1, 2, 3, 8, 13 and 14 re-ratified 2026-12-11.
 
 What keypaste holds to under the [laws](#security-laws), and what it can't prevent. [THREATS](THREATS.md) has each one's detail and tests. **v0.3.0** marks what the published CLI and bridge `v0.3.0` do, which later versions keep. **1.0.0** marks what the published 1.0.0 added, which includes the whole desktop app. **1.0.1** marks what the published 1.0.1 added. **1.0.2** marks what the published 1.0.2 added. **Next extension** marks what keypaste 1.0.1 or 1.0.2 does on its side but takes effect only with the browser extension's next store version. **Unreleased** marks what is in the source on `main` after 1.0.2, headed for the next release. A line with no mark holds from `v0.3.0` on, or, under a heading with a mark, from that heading's version on.
 
-### Agent access
+### What agents may do
 
 - A value is released only on your answer, a grant you gave or a rule you set. A grant is an approval that ends, today an Always allow until the vault locks. A rule is a standing setting: per-category Ask, Allow or Block, Ask by default, with each Allow confirmed in the app (1.0.0), or a `policy.toml` rule (v0.3.0) [T-12] [T-15].
 - A rule that can't be read or checked denies. An unsealed rules file reads as the defaults, which ask about every value, and an unreadable one refuses every request [T-15].
-- The laws permit more than keypaste does today: a grant that ends after a number of uses or a length of time, a rule that releases a linked set once you have seen its full list, a rule for one exact command, a rule for an item change, and a copy of the log for those who own a vault. None is a guarantee yet. Each becomes one once it ships and is verified.
 - One approval releases one field (v0.3.0), or one field or attachment (1.0.0).
 - A linked set of up to four fields is allowed together in a prompt that names every field, asked every time, and logged one line per field. No rule releases a set today (1.0.0) [T-56].
 - `keypaste run` from a terminal, while the app has the vault unlocked, and the `run` tool get a whole stage's values for a child process, asked every time and logged by the app. With the vault open in no app, with its standard input piped, or with `--no-session`, `keypaste run` opens the vault itself with the master password, unlogged as in v0.3.0, so a password piped to it is read and never left for the child. That unlogged run is the person's own act and a known limit (1.0.0) [T-30] [T-35].
@@ -289,7 +288,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A browser fill's line names the site, as its origin, where each item was filled or refused (1.0.0), and so does each save or update's (unreleased).
 - Kept forever, the log grows until archived ([archiving it](docs/audit-log.md#archiving-it)), and it can hold sensitive text agents wrote.
 
-[T-1]: THREATS.md#t-1--prompt-injection-through-entry-names
+[T-1]: THREATS.md#t-1--prompt-injection-through-item-names
 [T-2]: THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason
 [T-3]: THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client
 [T-4]: THREATS.md#t-4--over-exposure-of-the-listing-surface
