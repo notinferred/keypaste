@@ -33,7 +33,7 @@ A key file goes to the app, never to the bridge.
 
 ## What the agent can see
 
-With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and URL, and its username unless Every agent's Agents see usernames is off. Each value it asks for is decided by its [agents' rules](policy.md), which by default ask you.
+With `--expose '**'`, as `setup` and Connect register, the agent sees every item's title, group, tags and website, and its username unless Every agent's Agents see usernames is off. Each value it asks for is decided by its [agents' rules](policy.md), which by default ask you.
 
 With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tagged into a project. Any `--expose` replaces that default, so name it again when you add a group:
 

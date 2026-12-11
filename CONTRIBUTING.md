@@ -12,6 +12,7 @@
 - A new dependency needs a pinned version, regenerated lock files and its one-line reason beside it in `Directory.Packages.props`.
 - A change's check is a test in the test project that owns its surface. A script is only for what a test cannot do ([Scripts](#scripts)).
 - Consult [RELEASE](docs/RELEASE.md) before changing a published installation claim.
+- A comment that cites an ID from a document outside this repository gets that ID replaced with its one-line reason when its file is next changed, since a reader of this repository cannot open the document.
 
 ## How a change is verified
 

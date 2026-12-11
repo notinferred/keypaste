@@ -79,7 +79,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ## Agent requests and prompts
 
-### T-1 — Prompt injection through entry names
+### T-1 — Prompt injection through item names
 
 **Threat.** Anyone who can write the vault puts instructions in item titles, field names or tags for the model or the person to read.
 
@@ -149,7 +149,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Protected by.** [Approval prompts](docs/security-features.md#approval-prompts).
 
-### T-53 — What two entries of one name did is recorded under the name they share
+### T-53 — What two items of one name did is recorded under the name they share
 
 **Threat.** No attacker: KeePass allows two items with one title in one group, so a release, share or audit line may not say which item it concerned.
 
@@ -601,7 +601,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** Every generated value is kept in the vault as a protected string, in a place of the generator history's own that the item list, search, agents and browsers never show; it appears only in the generator history and an item's Details. A draft login is kept only when a generated password is filled on a sign-up page, and Cancel removes it. The person deletes a value or clears the whole history, and each change is a save with its backup (security law 12).
 
-**Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary entry, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
+**Limit.** Backups and synced copies keep a deleted value until they roll over. Another KeePass app may show the history's place as an ordinary item, so keypaste's hiding holds only in keypaste. A draft neither saved nor cancelled stays in the vault as an ordinary item, seen by agents as any item is (T-4).
 
 **Status.** 1.0.1, with its tests.
 
@@ -611,7 +611,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The original bytes are kept only in the vault, as a protected string in a place of keypaste's own that lists, search, agents and browsers never show; the record beside them holds names, never a value, and nothing is written to keypaste's folder or the project's. A record is bound to the keypaste home that converted, and only that computer offers or runs the undo. It is offered for 7 days and deleted when undone, at the folder's next conversion, and once expired from memory at unlock and from the file at the next save; a record dated after now counts as expired, so a clock set back cannot keep or revive it. The undo writes only `.env`, `.env.keypaste` and `.gitignore` in the record's own folder, each resolved through links and refused outside it, and changes each only while it is as the conversion left it.
 
-**Limit.** Backups and synced copies keep a record until they roll over, and a copy of the vault opened elsewhere holds it until its own unlock or save there. Another KeePass app shows the record's place as an ordinary entry. On Windows the restored `.env` gets its folder's permissions, not its original ACL.
+**Limit.** Backups and synced copies keep a record until they roll over, and a copy of the vault opened elsewhere holds it until its own unlock or save there. Another KeePass app shows the record's place as an ordinary item. On Windows the restored `.env` gets its folder's permissions, not its original ACL.
 
 **Status.** 1.0.1, with its tests.
 
@@ -949,7 +949,7 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach vault access or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Next extension: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Next extension: an extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach the vault's unlock methods or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. Next extension: it may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). Next extension: an extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
 **Limit.**
 

@@ -2,7 +2,7 @@
 
 keypaste asks you before an agent gets a value, but only while the agent cannot change what keypaste reads or reach around the bridge. An agent's shell commands run as you. Unconfined, they could rewrite the tool's MCP configuration to take another agent's name or vault (T-36), replace the `keypaste` the tool starts, change keypaste's settings, or read a running program's environment (T-35).
 
-Claude Code, Codex and Cursor can each confine their agent's commands. Set your tool's sandbox as its section shows. Each tool's behavior comes from its documentation as read on 2026-10-21 ([Sources](#sources)).
+Claude Code, Codex and Cursor can each confine their agent's commands. keypaste does not write any tool's sandbox settings, so set your tool's sandbox yourself, as its section shows. Each tool's behavior comes from its documentation as read on 2026-10-21 ([Sources](#sources)).
 
 ## What to protect
 

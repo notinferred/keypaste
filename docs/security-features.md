@@ -24,13 +24,13 @@ Each category of value is Ask, Allow or Block, for every agent or for one, Ask b
 
 Agents search titles, groups, tags and websites, never a value, and item text is cleaned before an agent reads it.
 
-**Limits →** Plain-language instructions in a title survive cleaning: [T-1](../THREATS.md#t-1--prompt-injection-through-entry-names), [T-4](../THREATS.md#t-4--over-exposure-of-the-listing-surface), [T-55](../THREATS.md#t-55--a-search-maps-the-persons-infrastructure).
+**Limits →** Plain-language instructions in a title survive cleaning: [T-1](../THREATS.md#t-1--prompt-injection-through-item-names), [T-4](../THREATS.md#t-4--over-exposure-of-the-listing-surface), [T-55](../THREATS.md#t-55--a-search-maps-the-persons-infrastructure).
 
 ### One field per release
 
 A release carries one field, or a linked set of up to four that you allowed whole.
 
-**Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-entries-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
+**Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 
 ### Values stay out of the chat
 

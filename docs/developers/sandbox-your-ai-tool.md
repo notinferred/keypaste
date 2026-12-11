@@ -2,7 +2,7 @@
 
 You'll have an AI tool whose agent's shell commands can't rewrite keypaste's settings, your vault, or the tool's own configuration, so they can't reach around keypaste.
 
-An agent's commands run as you. Unconfined, they could rename an agent in the tool's configuration, replace the `keypaste` the tool starts, or change keypaste's settings. This guide sets up Claude Code; Codex and Cursor are in [Full details](../safe-agents.md#codex).
+An agent's commands run as you. Unconfined, they could rename an agent in the tool's configuration, replace the `keypaste` the tool starts, or change keypaste's settings. keypaste does not write any tool's sandbox settings, so this guide sets up Claude Code by hand; Codex and Cursor are in [Full details](../safe-agents.md#codex).
 
 ## Prerequisites
 

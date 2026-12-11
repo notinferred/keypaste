@@ -1,12 +1,6 @@
 # Features
 
-What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12, with each version checked against the `v1.0.0` tag on 2026-12-04. Versions use [RELEASE](RELEASE.md)'s states:
-
-- **`v0.3.0`**: Published, and installation-verified on runner images for all four targets ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.0**: Published on 2026-12-01, and installation-verified on runner images for the CLI and MCP bridge's four targets; the desktop app ships as a signed MSI, a signed and notarized DMG, and an unsigned AppImage published with its build attestation ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.1**: Published on 2026-12-08, and installation-verified on runner images for the CLI and MCP bridge's four targets, packaged as 1.0.0 is ([RELEASE](RELEASE.md#published-releases)).
-- **1.0.2**: Published on 2026-12-11, and installation-verified on runner images for the CLI and MCP bridge's four targets and through Homebrew, Scoop, apt and dnf, packaged as 1.0.1 is with a `.deb` and an `.rpm` ([RELEASE](RELEASE.md#published-releases)).
-- **Unreleased**: Implemented in the source on `main` after 1.0.2; the next release.
+What keypaste can do, on which surface, and in which version, reviewed against source and tests on 2026-11-12, with each version checked against the `v1.0.0` tag on 2026-12-04. Versions use [RELEASE's states](RELEASE.md#states), and each published version's record is in [Published releases](RELEASE.md#published-releases). **Unreleased** marks what is implemented in the source on `main` after the latest published version.
 
 [SECURITY](../SECURITY.md#guarantees-and-limits) and [THREATS](../THREATS.md) own the guarantees and limits. [CHANGELOG](../CHANGELOG.md) lists each change.
 
