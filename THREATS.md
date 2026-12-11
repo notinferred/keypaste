@@ -4,11 +4,13 @@ What keypaste protects, from whom, and what stays true after each mitigation. [S
 
 ## Assumptions and scope
 
-The model covers every surface that exists: the vault, the `keypaste` CLI, the bridge an AI tool starts (`keypaste mcp`), the approver, the desktop app, the browser relay and extension, share links and setup. Planned surfaces, such as an end-to-end-encrypted cloud vault and team projects, get no guarantee until they exist.
+The model covers every surface that exists: the vault, the `keypaste` CLI, the bridge an AI tool starts (`keypaste mcp`), the approver, the desktop app, the browser relay and extension, share links and setup. Planned surfaces, such as an end-to-end-encrypted cloud vault and team projects, get no guarantee until they exist. A threat marked "planned surface" is written ahead of its surface; see Status under Terms.
 
 1. **The person's OS account is the trust boundary.** A same-user process can read memory, keystrokes and files, and write any file the account owns. It is outside keypaste's protection; entries say where such a process gains something specific.
 2. **Whoever starts the bridge chooses its arguments**: `--expose`, `--client-label` and the vault. They constrain a connected client, not that process (T-14).
 3. **KDBX4 and Argon2 are the cryptographic boundary.** keypaste implements no cryptography of its own (security law 6).
+4. **An agent's label is the agent's own claim.** keypaste names an agent in a prompt and in the log by the label it states and can't check it (T-3, T-36).
+5. **A tool's sandbox is the tool's to enforce.** Where keypaste writes an AI tool's sandbox settings, with the person's consent, the tool enforces them. keypaste does not claim to contain a same-user process and never starts agents or projects on its own (security law 13). Today keypaste writes no tool's sandbox settings.
 
 Out of scope: same-user attackers reading unlocked memory, audit records and keystrokes (T-18, T-19, T-20), and what a client does with what it was given.
 
@@ -20,36 +22,37 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
 - **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
-- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *1.0.0* means the published 1.0.0 has it, which includes all of the desktop app. *1.0.1* means the published 1.0.1 has it. *1.0.2* means the published 1.0.2 has it. *Next extension* means keypaste 1.0.1 or 1.0.2 has its side, which takes effect only with the browser extension's next store version. *Unreleased* means only the source on `main` after 1.0.2 has it, headed for the next release. [RELEASE](docs/RELEASE.md) defines the states.
+- **Status**: `v0.3.0` means the published CLI and bridge have the mitigation. *1.0.0* means the published 1.0.0 has it, which includes all of the desktop app. *1.0.1* means the published 1.0.1 has it. *1.0.2* means the published 1.0.2 has it. *Next extension* means keypaste 1.0.1 or 1.0.2 has its side, which takes effect only with the browser extension's next store version. *Unreleased* means only the source on `main` after 1.0.2 has it, headed for the next release. *Planned surface* means no release has it; the entry is written ahead of the surface. [RELEASE](docs/RELEASE.md) defines the states.
 
 ## Assets
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
-| The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81 |
+| The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
-| Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76 |
+| Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76, T-82, T-85 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70, T-80 |
 | Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
+| The vault's reach for a program installed beside keypaste | T-84 |
 
 ## Adversaries
 
 | Adversary | What it can do | Threats |
 |---|---|---|
-| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65, T-79 |
+| The model, and the agent it drives | Compose requests from attacker-written context, write a request's reason, use every tool its bridge offers, and with a shell run `keypaste` itself | T-2, T-4, T-8, T-11, T-35, T-41, T-43, T-54 to T-57, T-65, T-79, T-83, T-85 |
 | Anyone who can write the vault | Plant titles, fields, tags and values through a shared, synced or KeePassXC-edited copy | T-1, T-13, T-43 |
 | An impersonating MCP client | Start the bridge under any name or label | T-3, T-14, T-36, T-73 |
-| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69, T-81 |
+| A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-42, T-48, T-50, T-62, T-63, T-68, T-69, T-81, T-82 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
 | Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
 | A web page | Pose as an item's site, trick a click, propose a save, draw a lookalike bar or unlock, frame another site's sign-in | T-58, T-59, T-68, T-69, T-80 |
-| The supply chain | A compromised dependency, Actions runner, extension, store account, share host, download origin or bundled site library | T-9, T-21, T-33, T-60, T-67, T-68, T-70 |
+| The supply chain | A compromised dependency, Actions runner, extension, store account, share host, download origin, bundled site library or a closed program installed beside keypaste | T-9, T-21, T-33, T-60, T-67, T-68, T-70, T-84 |
 | No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
 
 ## Trust boundaries
@@ -64,6 +67,13 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | Model | Untrusted | Can compose requests from attacker-written context. |
 | Item titles, group paths and a request's `reason` | Untrusted data | Cannot instruct keypaste (T-1, T-2). |
 | Agents' rules, `agents/<vault>.toml` | Trusted only while sealed | Anything unsealed reads as the defaults, which ask about every value (T-15). |
+| The person's OS account, and the KDBX and Argon2 libraries | Relied on; the libraries are mature and audited (law 6) | Correct operation, and discretion over what the account runs. The person owns the vault file. |
+| Sync tools and backups the person chooses | Not relied on for secrecy | They hold an encrypted file and are relied on only for keeping it. |
+| The keypaste account, today for share links (T-62) | Relied on, with limits | keypaste's service keeps the email address and token and is relied on to keep them private and to stay available. |
+| An agent and its model provider, after a release | Not relied on | A released value is the recipient's. Nothing takes it back (T-12). |
+| A web page after a fill | Untrusted | The page and the extension hold a filled password (T-60). |
+| Share links | Mixed | The service holds ciphertext it can't read, since the link's key never reaches it. It is relied on to keep the metadata it holds private. The link holder is trusted by the sender (T-33). |
+| keypaste as publisher: updates and releases | Relied on, until builds can be checked | An update could ship code that reads future vaults, so the publisher is relied on not to (T-21, T-67). |
 
 An agent lists the item titles its bridge's `--expose` reaches and asks for a field, an attachment, a linked set (T-56), a run (T-35), a save (T-54) or an item change (T-57). The approver re-checks each request, decides it by the field's category and records it before replying. A Blocked category is refused unasked, an Allowed one released unasked, and an Ask one put to the person. No agent request can make a master-password prompt appear (T-7). A lock withdraws waiting requests but does not revoke values already delivered.
 
@@ -97,7 +107,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A local process starts the bridge claiming to be another client, such as `claude-code`, to be credited as that agent and get its settings.
 
-**Mitigation.** The client's own name authorizes nothing; the `--client-label` that `setup` or Connect writes selects the agent's rules, and a bridge with no label gets only Every agent's rules, no Always allow of either length, until the vault locks or until removed, and no run, even while Every agent's run is on; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its rules. The prompt names the agent as it names itself, and the app keypaste read that name in.
+**Mitigation.** The client's own name authorizes nothing, and the label is the agent's own claim, which keypaste names it by in the prompt and the log; the `--client-label` that `setup` or Connect writes selects the agent's rules, and a bridge with no label gets only Every agent's rules, no Always allow of either length, until the vault locks or until removed, and no run, even while Every agent's run is on; an Always allow answered on a prompt that offered none is a refusal. No tool lets an agent change its rules. The prompt names the agent as it names itself, and the app keypaste read that name in.
 
 **Limit.** Whoever starts the bridge chooses the label, exposure and vault, so a label is no authentication (T-14, T-36). keypaste can't check an agent's name: a same-user process can start the real tool with its own configuration or run its installed script. 1.0.0's desktop prompt marked a caller Verified when the system showed keypaste's bridge started by the AI tool the label names; no real AI tool's request was seen to earn it, so 1.0.1 removed the mark.
 
@@ -189,6 +199,18 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
 
+### T-83 — A rotation left half done
+
+**Threat.** An agent rotates a credential in steps: it creates a new key at the service, hands it over to be saved, and has the old one removed. A failure, a refusal or a crash between steps leaves the service holding a new key the vault lacks, or the vault holding an old key the service has revoked, so the person is locked out or an unsaved key lives only in the agent's context.
+
+**Mitigation.** Each step is its own request: a value release follows its category's rule, and a hand-over or an item change is asked every time. A handed-over value is saved only on the person's answer and marked as supplied by that agent with a reminder to rotate it, a replace keeps the old value in the item's history, and each step is logged before it is made (T-54, T-79). Nothing deletes for good an item the agent did not create (T-57).
+
+**Limit.** keypaste has no rotation tool and can't see the service. Nothing ties the steps together, so a half-done rotation looks like a few ordinary requests and is the person's to notice and finish. The old value in history is the way back if the service still accepts it.
+
+**Status.** Planned surface for a rotation tool; the steps exist today as ordinary requests, 1.0.1.
+
+**Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
+
 ### T-55 — A search maps the person's infrastructure
 
 **Threat.** An agent, or its model's provider, uses `find_access` to learn which hosts, accounts, projects and references go together.
@@ -207,7 +229,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A set names two to four fields of one item and of items `find_access` links to it within the view; anything else, or any Blocked or recently refused field, refuses the whole set unasked. Otherwise the person is asked every time, in a prompt naming every item and field, with only Deny and Allow once. The fields are read, sent and recorded together, or the set is refused.
 
-**Limit.** Four fields at once may be read less carefully than one. A link says items share a site, project, account or reference, not that they belong to one task.
+**Limit.** Four fields at once may be read less carefully than one. A link says items share a site, project, account or reference, not that they belong to one task. A rule that releases a set once the person has seen its full list is permitted by law 2 and not built; a field added later would ask again.
 
 **Status.** 1.0.0.
 
@@ -219,7 +241,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A move to Trash, an expiry or a delete is asked every time, never covered by a rule, and stated in keypaste's words beside the agent's reason. A delete for good is refused unless keypaste's `keypaste.agent-created` mark, or the `acaf.agent-created` one keypaste 1.0.0 wrote, shows an approved save under the asking label created the item. The `needs-update` tag changes unasked at most once a minute per item, and every change is recorded before it is saved (T-6).
 
-**Limit.** A persuaded person has made the change, and nothing undoes a delete for good. Labels are unauthenticated, so a bridge under the creating agent's label may delete what that agent created (T-3). An agent can hide a stale-item warning by removing the tag, though each change is logged and kept in the item's history.
+**Limit.** A rule for these changes is permitted and not built; today each is asked every time. A persuaded person has made the change, and nothing undoes a delete for good. Labels are unauthenticated, so a bridge under the creating agent's label may delete what that agent created (T-3). An agent can hide a stale-item warning by removing the tag, though each change is logged and kept in the item's history.
 
 **Status.** 1.0.0.
 
@@ -231,9 +253,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A client asks under an Allow, for any purpose it states, for every value of that category, and for any item's Website and username.
 
-**Mitigation.** Allow takes effect only once the person confirms in the app that every value of the category will go to every agent unasked. Each unasked release is recorded as `allowed`, with the reason's excerpt and hash. A linked set and a value in a protected stage (an item tagged `prod`, `production`, `prod-…` or `production-…`) are asked every time (T-30, T-38).
+**Mitigation.** An Allow is a rule, a standing setting that holds until the person removes it and applies only while the vault is unlocked. It takes effect only once the person confirms in the app that every value of the category will go to every agent unasked. Each unasked release is recorded as `allowed`, with the reason's excerpt and hash. A linked set and a value in a protected stage (an item tagged `prod`, `production`, `prod-…` or `production-…`) are asked every time, as no rule releases a set today (T-30, T-38, T-56). A rule that can't be read or checked denies (T-15).
 
-**Limit.** Nobody reads the reason before an unasked release, and reasons are not judged. An untagged item follows its category's Allow, and Websites and shown usernames always leave unasked. Nothing revokes a released credential at its issuer.
+**Limit.** Nobody reads the reason before an unasked release, and reasons are not judged. An untagged item follows its category's Allow, and Websites and shown usernames always leave unasked. Nothing revokes a released credential at its issuer. A grant that ends by a count of uses or a length of time is permitted by the laws and not built.
 
 **Status.** 1.0.0; `v0.3.0` releases unasked under `policy.toml` rules, recorded as `policy`.
 
@@ -257,9 +279,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process starts `keypaste mcp --expose "**"` under any label or none, or speaks the pipe itself, to collect every value released unasked.
 
-**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow lasts until the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock. Agents › Every agent can make new ones last until removed, as every one kept before did; those stay in the rules file until removed.
+**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow is a grant that ends when the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock or a count. Agents › Every agent can make new ones a rule that lasts until removed, as every one kept before did; those stay in the rules file until removed and apply only while the vault is unlocked.
 
-**Limit.** Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or 1.0.0's `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
+**Limit.** A person who sets a wider rule or a longer grant has chosen that exposure, and keypaste doesn't decide it for them. Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or 1.0.0's `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
 **Status.** 1.0.0; `v0.3.0` has the same exposure over `policy.toml`; Always allow until the vault locks unreleased.
 
@@ -359,6 +381,28 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
+### T-82 — A timed grant is only as good as the clock
+
+**Threat.** A same-user process sets the system clock back so a grant that ends after a length of time keeps releasing past its end, or forward to end the person's grants early.
+
+**Mitigation.** None yet: no grant ends by a clock or a count today, and a grant ends at the vault's lock, at quit and at any change to the agent's rules (T-14, T-73). The design counts a length of time on a monotonic clock, which a system clock change doesn't move, and each release and each end is logged.
+
+**Limit.** Until a grant ends, a same-user process can use it, so its length bounds reuse, not copies already made. `v0.1.0` revived an expired approval when the clock moved back; `v0.2.0` fixed it.
+
+**Status.** Planned surface; nothing ships until grants with time or count ends exist.
+
+### T-85 — An agent forces a deliberate choice
+
+**Threat.** An agent, or a prompt injected into it, gets the person to loosen a default that guards against a web page or an injected instruction, such as confirming an Allow, making an Always allow last until removed, turning run on or unhiding a kind of value, by pressing, wearing the person down or drawing the choice as routine.
+
+**Mitigation.** An Allow, and showing usernames or hosts, take a confirmation in the app; a terminal change that gives an agent more holds until allowed there (T-41). No tool lets an agent change its rules. The prompt opens with nothing focused and answers only a deliberate click (T-2, T-11), and every rules change is logged.
+
+**Limit.** A persuaded person has made the choice. Making an Always allow last until removed and turning run on apply at once without a confirmation; a confirmation for every deliberate choice is planned. A same-user process that drives the app's window as the person does is outside protection (assumption 1).
+
+**Status.** An Allow's confirmation 1.0.0; the held terminal change 1.0.1.
+
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
+
 ## The audit log
 
 ### T-5 — Audit log tampering
@@ -379,7 +423,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The bridge refuses to start on a log it cannot write, and the app refuses agents while it cannot write its log. The approver records every request before replying, the bridge records every call no approver recorded, and a failed append refuses the response.
 
-**Limit.** A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
+**Limit.** A command that opens the vault itself is not logged, a stated exception to law 3 (T-30). A crash or lost reply after the append records an access that never reached the client. A settings change sealed when no line could record it still holds, and the person is told.
 
 **Status.** `v0.3.0`; approver-side recording 1.0.0.
 
@@ -681,11 +725,13 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A run from a terminal or an agent is released only after the person allows it, Allow once only (T-34); no agent setting releases it. A terminal's `keypaste run` asks the app whenever it has the vault unlocked, so it is recorded by the app like an agent's, where opening the vault itself left no record; `--session` asks only the app. 1.0.2: while the app has the vault locked, `keypaste run` in a terminal waits up to 45 seconds as a row naming the command, with or without `--session`. It never asks for the master password in the terminal then. Once the vault is unlocked it asks the app as above. Otherwise it is refused, recorded by the app, and told to run again once the vault is unlocked. With keypaste closed, a run in a terminal first starts the app installed beside it, then waits the same way (T-81). A start that fails, or an app that never opens at the vault's unlock within 45 seconds, refuses the run and names `--no-session`. The shell hook only puts a row up, so the prompt never waits; the first prompt after the unlock loads the stage. With keypaste closed, the hook starts the app once on entering the folder and returns at once. The prompt shows the project, variables, items, command and directory, never a value. The desktop app starts no run of its own. Every run is recorded before its set is released (T-6), and the values go only to the child's environment.
 
-**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` opens the vault itself with the master password, unaudited, in these cases:
+**Limit.** The command and directory are the runner's claim, so allow only a run you started. A terminal's shell hook asks for a whole set too, under its own per-terminal allow (T-65). The child keeps its values after a lock. A `keypaste run` opens the vault itself with the master password, unlogged, in these cases:
 
 - No keypaste app has the vault open, and none is started for it. Nothing is started for a command installed alone, without a terminal, on Linux with no display, or on a Mac with `KEYPASTE_HOME` set.
 - Its standard input is piped. It then reads the password from that input, so the line is never left for the child.
 - It has `--no-session`.
+
+That is the person's own act and a known limit until logging ships, as it is for `get`, `show --reveal` and `project export --reveal`, which open the vault themselves.
 
 **Status.** 1.0.0; `v0.3.0` has only the standalone `keypaste run`.
 
@@ -739,7 +785,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** The tool exists only under `--allow-run`, for labels the person turned run on. Every command is asked, Allow once only, showing the program, arguments, directory, variable names and reason, and output is scrubbed of each value and each secret piece a placeholder filled into one; a known plain field's own value, such as a database's port, is left, since scrubbing it would mangle the output and it holds no secret.
 
-**Limit.** An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
+**Limit.** A rule for one exact command is permitted and not built; today every command is asked. An approved run can leak a value encoded past the scrubber, to a file or over the network, and any same-user process can read the child's environment. Runs give no confidentiality against an agent with its own shell.
 
 **Status.** 1.0.0; scrubbing placeholder pieces unreleased.
 
@@ -856,6 +902,16 @@ On the terminal's side, `keypaste hook export` never opens the vault, answers on
 **Status.** 1.0.0.
 
 **Protected by.** [Verifiable downloads and updates](docs/security-features.md#verifiable-downloads-and-updates).
+
+### T-84 — A program installed beside keypaste
+
+**Threat.** A separately installed program, such as a connector that manages secrets in a remote store, is closed, so nobody can read what it does with the values it receives, and a compromised or malicious one misuses them or asks for more than it should.
+
+**Mitigation.** A program is closed only if it links no GPL code and never receives vault data or the master key (law 8). It receives only what the person's answer or a rule releases, as any tool does, and each release is logged. It publishes its interface and what it can and cannot see instead of source, and Trust boundaries hold its trust record once it exists.
+
+**Limit.** What it does with a released value is the program's own, and the person can only read what it says it does. A release to it can't be taken back, and the remote store it reaches is a party of its own (T-12).
+
+**Status.** Planned surface; no such program exists.
 
 ### T-39 — The terminal's `keypaste` is whatever its PATH entry or link names
 
@@ -1058,6 +1114,8 @@ Each entry states its own limits. These cut across many of them.
 
 - **Same-user processes are outside protection** (assumption 1). An Allow, a pairing's key or a launch pass lets such a process take values without a keystroke (T-14, T-42, T-50).
 - **No in-memory secrecy.** keypaste makes no claim that memory is cleared (T-18).
+- **A CLI command that opens the vault itself is not logged** (`run` with piped input, no app or `--no-session`, `get`, `show --reveal`, `project export --reveal`), a stated exception to law 3 until logging ships (T-30).
+- **The update channel is a trust point.** Whoever publishes an update can ship code that reads future vaults, until builds anyone can check exist (T-21, T-67).
 - **A released value stays released.** Locking does not revoke values already delivered, and nothing revokes a credential at its issuer or removes a client's copy (T-12, T-56).
 - **The audit log is tamper-evident only up to the vault's last save**: lines written since can be rewritten or cut by anyone who can write the file, and whoever holds the unlocked vault can sign anything (T-5).
 - **Agent labels are not authenticated** (T-3, T-36).
