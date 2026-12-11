@@ -6,6 +6,14 @@ Put the keypaste app on your Mac, Windows PC or Linux computer.
 
 ## On a Mac
 
+If you use [Homebrew](https://brew.sh), run this in Terminal, then open keypaste from Applications:
+
+```sh
+brew install --cask notinferred/keypaste/keypaste
+```
+
+Or download it:
+
 1. Download keypaste for macOS from [keypaste.com/download](https://keypaste.com/download/).
 2. Open the downloaded disk image and drag keypaste into Applications.
 3. Open keypaste from Applications. macOS asks whether to open an app downloaded from the internet: click Open.
@@ -16,7 +24,20 @@ Put the keypaste app on your Mac, Windows PC or Linux computer.
 2. Open it. If Windows warns that it doesn't recognize the app, [check the installer](#check-the-windows-installer) before you go on.
 3. Wait while it installs. It asks nothing, and keypaste opens when it finishes. After that, open keypaste from the Start menu.
 
+If you use [Scoop](https://scoop.sh), you can run this in PowerShell instead:
+
+```powershell
+scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
+scoop install keypaste/keypaste-app
+```
+
+Scoop's copy shows no notifications from keypaste, which the installer's copy does.
+
 ## On Linux
+
+On Ubuntu 24.04 or later, Debian 13 or later or a Fedora release Fedora still supports, add keypaste's repository once with the commands for [Ubuntu and Debian](../install.md#ubuntu-and-debian) or [Fedora](../install.md#fedora). Your system's updates then keep keypaste up to date.
+
+On another distribution:
 
 1. Download the AppImage from [keypaste.com/download](https://keypaste.com/download/).
 2. In your file manager, open the file's properties and allow it to run as a program.
@@ -24,7 +45,7 @@ Put the keypaste app on your Mac, Windows PC or Linux computer.
 
 keypaste opens on its first screen, where you [create or open a vault](create-or-open-a-vault.md).
 
-keypaste offers each new version itself: see [Keep keypaste up to date](keep-keypaste-up-to-date.md). Updating or removing keypaste never touches your vaults.
+keypaste offers each new version itself, unless Scoop or your system's updates installed it, which update it instead: see [Keep keypaste up to date](keep-keypaste-up-to-date.md). Updating or removing keypaste never touches your vaults.
 
 ## Check the Windows installer
 
@@ -51,7 +72,7 @@ If the warning names Dan Ochoa Barrios as the publisher, you can choose to run t
 ## If it doesn't work
 
 - **On a Mac, Open at login doesn't stay on.** keypaste is running from the disk image, which goes away when you eject it. Quit keypaste, drag it into Applications, eject the disk image and open keypaste from Applications.
-- **On Linux, nothing opens.** keypaste needs an X11 or XWayland session, and FUSE 3, which most distributions install as `fuse3`. A Wayland session without XWayland can't start it.
+- **On Linux, nothing opens.** keypaste needs an X11 or XWayland session, and the AppImage needs FUSE 3, which most distributions install as `fuse3`. A Wayland session without XWayland can't start it.
 
 ## Related
 

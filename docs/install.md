@@ -1,10 +1,20 @@
 # Install keypaste
 
-`v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. Each block below downloads from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime.
+`v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. On each system below, one command installs it with a package manager, and that package manager updates it, as each section says; the block after it downloads it by hand from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime. The desktop app includes the command: [download it](https://keypaste.com/download/), or install it with the same package manager.
 
 ## macOS
 
-Apple Silicon.
+Apple Silicon. **macOS 14 or later.** The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source).
+
+```sh
+brew install notinferred/keypaste/keypaste
+```
+
+[Homebrew](https://brew.sh) installs `keypaste` on your `PATH`, and `brew upgrade keypaste` updates it. For the desktop app, which includes the command, run `brew install --cask notinferred/keypaste/keypaste` instead.
+
+To remove the command, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`; for the app, [its steps](help/uninstall-keypaste.md#on-a-mac-with-homebrew) end with `brew uninstall --cask keypaste`.
+
+Without Homebrew:
 
 <!-- install:macos -->
 ```sh
@@ -16,7 +26,7 @@ shasum -a 256 -c keypaste-1.0.2-osx-arm64.tar.gz.sha256 &&
 ```
 <!-- /install:macos -->
 
-**macOS 14 or later.** The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source). `libargon2.1.dylib` goes beside `keypaste` because it derives your vault's key faster; without it the key is the same and takes longer.
+`libargon2.1.dylib` goes beside `keypaste` because it derives your vault's key faster; without it the key is the same and takes longer.
 
 A Mac's `PATH` leaves out `~/.local/bin`, so a terminal can't find `keypaste` until you add it once and open a new terminal:
 
@@ -24,9 +34,52 @@ A Mac's `PATH` leaves out `~/.local/bin`, so a terminal can't find `keypaste` un
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
 ```
 
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting `keypaste` and `libargon2.1.dylib` from `~/.local/bin`.
+
 ## Linux
 
 x64 and arm64.
+
+```sh
+brew install notinferred/keypaste/keypaste
+```
+
+[Homebrew](https://brew.sh) installs `keypaste` alone, on x64 and arm64, and `brew upgrade keypaste` updates it. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`.
+
+### Ubuntu and Debian
+
+On x64 Ubuntu 24.04 or later and Debian 13 or later, keypaste's apt repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date. The repository is signed with keypaste's repository key. Download the key and show its fingerprint. If `gpg` is missing, run `sudo apt install gpg` first.
+
+```sh
+curl -fsSLO https://dl.keypaste.com/keypaste.gpg
+gpg --show-keys keypaste.gpg
+```
+
+Go on only if the fingerprint it shows is `B7B828BFC6A72D4E39CB8B8672C6AE44B93394E3`. Then install the key, keypaste's apt source and keypaste:
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo install -m 0644 keypaste.gpg /etc/apt/keyrings/keypaste.gpg && rm keypaste.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/keypaste.sources https://dl.keypaste.com/keypaste.sources
+sudo apt update && sudo apt install keypaste
+```
+
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-ubuntu-or-debian) to remove the package, its source and key.
+
+### Fedora
+
+On x64 Fedora releases that Fedora still supports, keypaste's dnf repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/keypaste.repo https://dl.keypaste.com/keypaste.repo
+sudo dnf install keypaste
+```
+
+dnf asks once whether to import keypaste's repository key: accept it only if the fingerprint it shows is `B7B828BFC6A72D4E39CB8B8672C6AE44B93394E3`.
+
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-fedora) to remove the package, its source and key.
+
+### Without a package manager
 
 <!-- install:linux -->
 ```sh
@@ -46,9 +99,22 @@ Many distributions put `~/.local/bin` on `PATH` at your next login once the fold
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
 ```
 
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting `~/.local/bin/keypaste`.
+
 ## Windows
 
-x64.
+x64. Windows 10 1809 or later. The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor.
+
+```powershell
+scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
+scoop install keypaste/keypaste
+```
+
+[Scoop](https://scoop.sh) installs `keypaste` on your `PATH`, and `scoop update keypaste` updates it. For the desktop app, which includes the command, run `scoop install keypaste/keypaste-app` instead. Scoop's copy of the app shows no notifications, since Windows shows them only for the Start menu entry the installer from [keypaste.com](https://keypaste.com/download/) adds.
+
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-windows-with-scoop), which ends with `scoop uninstall keypaste`, or `scoop uninstall keypaste-app` for the app.
+
+Without Scoop:
 
 <!-- install:windows -->
 ```powershell
@@ -60,7 +126,7 @@ if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -Des
 ```
 <!-- /install:windows -->
 
-Windows 10 1809 or later. The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor. Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`.
+Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting both files.
 
 ## Loading a folder's variables into your terminal
 
@@ -68,7 +134,7 @@ keypaste has a shell hook for zsh, bash, fish and PowerShell. `keypaste hook zsh
 
 ## Checking the download
 
-On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Each asset carries a build attestation: [SECURITY](../SECURITY.md#verifying-a-release) shows how to check it, and [THREATS](../THREATS.md) T-21 explains the trust boundary. If you run `v0.1.0` or `v0.2.0`, replace it; [SECURITY](../SECURITY.md) lists their defects.
+On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Homebrew and Scoop check each download against the SHA-256 their entry names, which each release writes from the checksums it publishes, so the same limit applies. apt and dnf check the repository's signature, and through it each package's SHA-256, so they refuse a package keypaste's repository key did not vouch for. Each asset carries a build attestation: [SECURITY](../SECURITY.md#verifying-a-release) shows how to check it, and [THREATS](../THREATS.md) T-21 explains the trust boundary. If you run `v0.1.0` or `v0.2.0`, replace it; [SECURITY](../SECURITY.md) lists their defects.
 
 ## Building from source
 

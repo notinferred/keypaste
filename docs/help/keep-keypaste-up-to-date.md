@@ -2,7 +2,7 @@
 
 Get each new version of keypaste, and choose when it installs.
 
-**Before you start:** keypaste [installed](install-keypaste.md) from keypaste.com. On a Mac, open it from Applications.
+**Before you start:** keypaste [installed](install-keypaste.md). On a Mac, open it from Applications.
 
 ## Let keypaste check for you
 
@@ -25,6 +25,7 @@ If you don't, the update installs the next time you quit keypaste yourself, once
 
 ## If it doesn't work
 
+- **keypaste names a command instead of updating.** Scoop, apt or dnf installed it and updates it: run the command shown in **Settings › General**, or let your system's updates run.
 - **"This copy of keypaste can't update itself."** It runs from the disk image, an archive or a source build. On a Mac, drag keypaste into Applications and open it from there. Otherwise, download the new version from [keypaste.com/download](https://keypaste.com/download/) and install it as before.
 - **"Couldn't reach dl.keypaste.com."** Check your connection, then click **Check now**.
 - **keypaste says nothing changed** because the download didn't match or wasn't signed by keypaste. Your copy is untouched. Download keypaste from [keypaste.com/download](https://keypaste.com/download/) instead.
