@@ -530,7 +530,7 @@
         "osx-arm64",
         "win-x64"
       ],
-      "advertised": true,
+      "advertised": false,
       "provenance": true
     },
     {
@@ -545,53 +545,53 @@
         "osx-arm64",
         "win-x64"
       ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "1.0.2-rc.5",
+      "tag": "v1.0.2-rc.5",
+      "component": "app",
+      "date": "2026-12-11",
+      "origin": "https://dl.keypaste.com/v1.0.2-rc.5/",
+      "rids": [
+        "linux-x64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "1.0.2-rc.5",
+      "tag": "v1.0.2-rc.5",
+      "component": "cli",
+      "date": "2026-12-11",
+      "origin": "https://dl.keypaste.com/v1.0.2-rc.5/",
+      "rids": [
+        "linux-x64",
+        "linux-arm64",
+        "osx-arm64",
+        "win-x64"
+      ],
+      "advertised": false,
+      "provenance": true
+    },
+    {
+      "version": "1.0.2",
+      "tag": "v1.0.2",
+      "component": "app",
+      "date": "2026-12-11",
+      "origin": "https://dl.keypaste.com/v1.0.2/",
+      "rids": [
+        "linux-x64",
+        "osx-arm64",
+        "win-x64"
+      ],
       "advertised": true,
       "provenance": true
     },
     {
-      "version": "1.0.2-rc.5",
-      "tag": "v1.0.2-rc.5",
-      "component": "app",
-      "date": "2026-12-11",
-      "origin": "https://dl.keypaste.com/v1.0.2-rc.5/",
-      "rids": [
-        "linux-x64",
-        "osx-arm64",
-        "win-x64"
-      ],
-      "advertised": false,
-      "provenance": true
-    },
-    {
-      "version": "1.0.2-rc.5",
-      "tag": "v1.0.2-rc.5",
-      "component": "cli",
-      "date": "2026-12-11",
-      "origin": "https://dl.keypaste.com/v1.0.2-rc.5/",
-      "rids": [
-        "linux-x64",
-        "linux-arm64",
-        "osx-arm64",
-        "win-x64"
-      ],
-      "advertised": false,
-      "provenance": true
-    },
-    {
-      "version": "1.0.2",
-      "tag": "v1.0.2",
-      "component": "app",
-      "date": "2026-12-11",
-      "origin": "https://dl.keypaste.com/v1.0.2/",
-      "rids": [
-        "linux-x64",
-        "osx-arm64",
-        "win-x64"
-      ],
-      "advertised": false,
-      "provenance": true
-    },
-    {
       "version": "1.0.2",
       "tag": "v1.0.2",
       "component": "cli",
@@ -603,7 +603,7 @@
         "osx-arm64",
         "win-x64"
       ],
-      "advertised": false,
+      "advertised": true,
       "provenance": true
     }
   ]

@@ -25,7 +25,7 @@ Security reports get the highest priority. Credit in the advisory and changelog 
 
 ## Supported versions
 
-The published release is 1.0.1. The desktop app's first release was 1.0.0, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
+The published release is 1.0.2. The desktop app's first release was 1.0.0, with the CLI and MCP bridge at the same number. The CLI and MCP bridge's previous release was `v0.3.0`. [RELEASE](docs/RELEASE.md) records distribution status.
 
 | Version | Supported | Status |
 |---|---|---|
@@ -37,7 +37,7 @@ The published release is 1.0.1. The desktop app's first release was 1.0.0, with 
 
 There is no long-term support line before 1.0. Fixes go to `main` and the next release. Published archives never change, so an old download keeps its defects.
 
-**If you installed `v0.1.0`, `v0.2.0` or 1.0.0, replace it with the current release, 1.0.1** ([changelog](CHANGELOG.md#101)). These are the recorded defects of the superseded versions:
+**If you installed `v0.1.0`, `v0.2.0`, 1.0.0 or 1.0.1, replace it with the current release, 1.0.2** ([changelog](CHANGELOG.md#102)). These are the recorded defects of the superseded versions:
 
 | Defect | In | Fixed in |
 |---|---|---|
