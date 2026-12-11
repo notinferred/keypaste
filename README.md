@@ -33,7 +33,7 @@ keypaste is a password manager for your logins, API keys and project values. The
 Your secrets stay in a file you own, readable by any KeePass app.
 
 - **[A standard KeePass file](docs/kdbx.md)**: KDBX 4, with no account or cloud. keypaste writes no cryptography of its own, and CI checks every file it writes against KeePassXC.
-- **Unlock your way**: a master password, a key file, a YubiKey, or Touch ID and Windows Hello after the first unlock.
+- **Unlock your way**: a master password, a key file, a YubiKey (not yet tested on a physical key), or Touch ID and Windows Hello after the first unlock.
 - **Items, folders and smart groups**: templates for each kind of item, custom fields, attachments, tags, one-time codes, and one search from the title bar or any app.
 - **History, Trash and backups**: restore an earlier value, recover a deleted item, and restore a backup from the unlock screen.
 - **[Import](docs/import.md)**: from KeePass and other password managers, with a plan you can edit first.
