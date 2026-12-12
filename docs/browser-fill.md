@@ -51,7 +51,7 @@ The version is the extension's own word, and keypaste asks no store which versio
 Click in a login field, or on keypaste's key icon in it. It lists the page's logins from every unlocked vault by title, never a password. Pick one and it fills at once. Only your own click opens the list, on a field nothing covers; a page focusing the field, or its scripts clicking it, opens nothing.
 
 - An item matches a page on its own host or a subdomain, with the same scheme and port. On an `http` page, a single-label host, or a form that posts to another site, the list says so before you pick.
-- The extension takes the site from the browser's tab, never from the page, and refuses a login form in a frame from another site; with its next store version, a sign-in frame fills as [Sign-in frames](#sign-in-frames) says.
+- The extension takes the site from the browser's tab, never from the page, and refuses a login form in a frame from another site; since extension 1.0.3 (Chrome and Firefox; Edge has 1.0.1), a sign-in frame fills as [Sign-in frames](#sign-in-frames) says.
 - Any item with a username, a password and a website can fill.
 - An item hidden from browser fill, by Hide from browser fill in its ⋯ menu or by KeePassXC's own setting on it or a folder above it, is never listed. keypaste's own records in `.keypaste` are never listed either, and are marked so KeePassXC's extension does not offer them.
 - With every vault locked, Unlock… in the list brings keypaste forward on that vault's unlock, then hides it again once the vault opens.
@@ -60,7 +60,7 @@ Click in a login field, or on keypaste's key icon in it. It lists the page's log
 
 ## 4. Codes, new passwords and saving
 
-These come with the extension's next store version; keypaste already answers them.
+These come with extension 1.0.3 (Chrome and Firefox; Edge has 1.0.1); keypaste already answers them.
 
 - **One-time codes.** A code field has the key icon: one marked `one-time-code`, one named or labelled as a code, such as "Verification code" or `otp`, or a code split into one box per digit. Picking a login there fills its current one-time code and nothing else of it, a digit per box, logged with the page's origin like a fill. A code goes only into a field found as a code field.
 - **A new password.** A new-password field has the key icon: one marked `new-password`, the second of a password and its confirmation, or a sign-up form's password. Clicking in it asks keypaste for a password, shown masked with Use, Another one and Not now. It meets the field's `passwordrules`, then the rules keypaste's bundled library lists for the site, then the field's `pattern` where it is simple, such as `[a-z0-9]{8,16}`, and otherwise keypaste's default of 20 characters; the field's `minlength` and `maxlength` hold either way. The password is kept in the vault's generator history before it reaches the page. Use, or Enter in the field, fills it into the field and its confirmation; keypaste then keeps a draft login for the site with it, until you save it or press Cancel in keypaste's bar, which removes the draft.
@@ -69,7 +69,7 @@ These come with the extension's next store version; keypaste already answers the
 
 ## 5. A sign-in split across pages
 
-These come with the extension's next store version; keypaste already answers them.
+These come with extension 1.0.3 (Chrome and Firefox; Edge has 1.0.1); keypaste already answers them.
 
 - **Only what the page shows.** A pick fills only the fields the page shows: a page with only a username field gets the username, and the password stays in keypaste until a page shows its field.
 - **The next page.** Within two minutes, a click on keypaste's key icon on a page of the same site fills the part of that login left with no list: the password after the username, then the item's current one-time code in a code field; after you pick a login's one-time code, the next click fills its username and password the same way. Each part fills once, each click renews the two minutes, and picking a login again starts over. keypaste decides it, not the extension, checking the pairing, the login, the site, the two minutes and the parts left, and logs it as continuing your pick. The extension keeps what may continue for the tab it filled, and forgets it when you close the tab or leave the site.
