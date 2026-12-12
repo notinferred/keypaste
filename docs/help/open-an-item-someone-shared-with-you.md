@@ -7,7 +7,7 @@ Open a keypaste share link and add what it holds to your vault.
 ## Open it
 
 1. Click the link you were sent. Its page opens in your browser: click **Open in keypaste**. If you were sent the link as text, choose **File › Open share link…** in keypaste instead, and paste it.
-2. keypaste says who sent it, how many times it still opens and when it expires, before anything is used. Read it, then click **Open**. If the sender gave you a passphrase, type it first.
+2. keypaste says how many times it still opens and when it expires, before anything is used. Read it, then click **Open**. If it needs a passphrase, keypaste asks for it once the link is open. The sender is named after it opens.
 3. keypaste shows what was shared. Click a value to copy it.
 
 ![keypaste showing a shared item, with Add to vault](images/receive-share.png)

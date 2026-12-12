@@ -12,9 +12,9 @@ Send someone a login, key or note through a link that opens a set number of time
 1. Select the item, then click the share button in its toolbar, or choose **Share…** in its ⋯ menu.
 2. The first time, type your email address and click **Send sign-in link**, then read the terms of use and click **Agree**. Open the email on this computer, and keypaste finishes signing you in.
 3. Under **What to share**, keep **Whole item** ticked, or untick it and choose the fields to send.
-4. Choose when the link expires under **Expires**, and how many times it opens under **Views**. To make them type a passphrase as well, turn on **Require a passphrase, sent separately**.
+4. Choose when the link expires under **Expires**, and how many times it opens under **Views**. **Require a passphrase, sent separately** is on, with six generated words, which keypaste shows beside the link once it's made. Type your own of at least 20 characters to replace them, or turn it off to protect the link only by its views and time.
 5. Click **Create and copy link**.
-6. Paste the link into a message to them. Send any passphrase another way, such as a call.
+6. Paste the link into a message to them. Send the passphrase another way, such as a call.
 
 A link opens once and expires in 24 hours unless you choose otherwise. One-time codes and attachments aren't shared. The item is encrypted on your computer, and the key is in the link, so keypaste.com can't read it.
 

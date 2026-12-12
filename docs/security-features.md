@@ -44,7 +44,7 @@ New in 1.0.1.
 
 ### Protected stages
 
-`prod` and `production` are asked every time, whatever the rules say, never load into a shell, and never share values with another stage.
+A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, never load into a shell, and never share values with another stage.
 
 **Limits →** A stage is protected only by its name: [T-38](../THREATS.md#t-38--one-secret-shared-by-two-stages), [T-66](../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard), [T-78](../THREATS.md#t-78--a-value-reused-across-stages).
 
