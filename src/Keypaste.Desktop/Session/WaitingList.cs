@@ -87,6 +87,11 @@ internal sealed class WaitingList : IDisposable
     internal bool WaitsBesidesTheUnlock(string vault) =>
         _waiting.Waiting.Any(request => !request.WakesTheUnlock && Core.Settings.ChosenVault.Same(request.Vault, vault));
 
+    /// <summary>Where the request <paramref name="token"/> names stands, or null once forgotten.</summary>
+    /// <param name="token">The request's token.</param>
+    /// <returns>Its state.</returns>
+    internal UnlockWaitState? StateOf(string token) => _waiting.StateOf(token);
+
     /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
     internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
 
@@ -96,7 +101,7 @@ internal sealed class WaitingList : IDisposable
     /// <summary>Puts a vault's unlock in front of the person for an agent's or a terminal's request, on the UI thread: the vault's path.</summary>
     internal Action<string>? BringForward { get; init; }
 
-    /// <summary>Whether keypaste's unlock card or window is on screen, the window neither hidden nor minimized.</summary>
+    /// <summary>Whether the person has the requests in view already: the unlock card is up, or keypaste's window is the one in use.</summary>
     internal Func<bool> IsShowing { get; init; } = () => true;
 
     /// <summary>Raised on the UI thread once an agent's or a terminal's request joins the list.</summary>
@@ -205,10 +210,20 @@ internal sealed class WaitingList : IDisposable
             _waiting.Unlocked(path);
         }
 
-        UiThread.Post(Listen);
+        // A vault opening ends the round of requests it answered, so a request for another locked vault is put in front of the person again.
+        UiThread.Post(() =>
+        {
+            _cameForward = null;
+            Listen();
+        });
     }
 
-    private void OnLocked(object? sender, VaultLockReason e) => UiThread.Post(Listen);
+    // A vault locking ends the last round of requests, so the next one is put in front of the person again.
+    private void OnLocked(object? sender, VaultLockReason e) => UiThread.Post(() =>
+    {
+        _cameForward = null;
+        Listen();
+    });
 
     private void OnPlacesChanged(object? sender, EventArgs e) => UiThread.Post(Listen);
 

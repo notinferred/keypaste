@@ -216,6 +216,7 @@ public sealed class WaitingListTests
             await Until(() => app.Main!.FindControl<ContentControl>("Root")!.Content is ShellView);
             Assert.False(card.IsVisible, "the card stayed up after its vault opened");
             Assert.Null(app.UnlockCard);
+            Assert.Equal(UnlockWaitState.Unlocked, app.WaitingList!.StateOf(token!));
             Assert.False(app.Main!.IsVisible, "unlocking in the card brought keypaste's window forward");
             app.Main!.Close();
         });
@@ -291,33 +292,8 @@ public sealed class WaitingListTests
 
     [Fact]
     public Task A_request_to_a_vault_locked_beside_an_open_one_puts_up_the_card_and_the_shell_lists_the_vault_open_after_it_unlocks_there() =>
-        HeadlessSession.On(async () =>
+        WithOneOpenOneLocked(shown: false, async (app, lifetime, acme, acmePath, clock, shell) =>
         {
-            using var home = new TempHome();
-            using var vault = new TempVault();
-            var acmePath = Path.Combine(vault.Home, "acme.kdbx");
-            File.Copy(vault.Path_, acmePath);
-            using var claim = Claim(home);
-            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
-            Attach(lifetime);
-            var clock = new ManualClock();
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
-
-            var unlock = Screen(app);
-            Assert.True(unlock.Offer(vault.Path_));
-
-            foreach (var c in TempVault.Password)
-            {
-                unlock.Type(c);
-            }
-
-            await unlock.UnlockAsync();
-            var shell = await ShellAsync(app);
-            var acme = app.Vaults!.Add(acmePath);
-            Assert.False(acme.Session.IsUnlocked);
-
             var (token, refusal) = await WaitForListeningAsync(NameOf(Home, acmePath));
             Assert.True(token is not null, refusal);
             var card = await CardAsync(lifetime, app);
@@ -330,8 +306,52 @@ public sealed class WaitingListTests
 
             await Until(() => acme.Session.IsUnlocked && app.UnlockCard is null);
             Assert.False(card.IsVisible);
+            Assert.Equal(UnlockWaitState.Unlocked, app.WaitingList!.StateOf(token!));
             await Until(() => shell.SidebarRows.OfType<VaultRow>().Any(row => ReferenceEquals(row.Vault.Session, acme.Session) && !row.IsLocked));
-            app.Main.Close();
+        });
+
+    [Fact]
+    public Task A_card_owned_form_and_its_half_typed_password_go_when_the_app_locks() =>
+        WithOneOpenOneLocked(shown: false, async (app, lifetime, _, acmePath, clock, _) =>
+        {
+            var (token, refusal) = await WaitForListeningAsync(NameOf(Home, acmePath));
+            Assert.True(token is not null, refusal);
+            var card = await CardAsync(lifetime, app);
+            var form = Assert.IsType<UnlockViewModel>(card.DataContext);
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            await Until(() => app.UnlockCard?.IsArmed == true);
+            WindowInput.Type(card, "abc");
+            Assert.Equal(3, form.MaskedLength);
+
+            app.Vaults!.LockAll(VaultLockReason.Manual);
+
+            await Until(() => form.IsDisposed);
+            Assert.Equal(0, form.MaskedLength);
+            Assert.False(card.IsVisible);
+        });
+
+    [Fact]
+    public Task With_the_window_open_behind_another_app_a_request_beside_an_open_vault_gets_the_card_and_a_closed_card_comes_back_after_30_seconds() =>
+        WithOneOpenOneLocked(shown: true, async (app, lifetime, _, acmePath, clock, _) =>
+        {
+            Assert.True(app.Main!.IsVisible);
+            WindowInput.Deactivate(app.Main);
+            Assert.False(app.Main.IsActive);
+
+            var (first, refusal) = await WaitForListeningAsync(NameOf(Home, acmePath));
+            Assert.True(first is not null, refusal);
+            var card = await CardAsync(lifetime, app);
+            card.Close();
+            await Until(() => app.UnlockCard is null);
+
+            await AskAsync(Home, acmePath, "codex", "a value");
+            await Until(() => app.WaitingList!.HasWaiting);
+            Assert.Null(app.UnlockCard);
+
+            clock.Advance(WaitingList.ComesBackAtMost);
+            await AskAsync(Home, acmePath, "cursor", "a value");
+            await Until(() => app.UnlockCard is not null);
+            app.UnlockCard!.Close();
         });
 
     [Fact]
@@ -365,6 +385,77 @@ public sealed class WaitingListTests
             Assert.False(card.IsVisible);
             Assert.False(screen.IsAsleep, "Open keypaste left the window's unlock asleep");
             app.Main!.Close();
+        });
+
+    [Fact]
+    public Task The_card_arms_again_each_time_it_regains_focus_and_holds_its_buttons_and_Return_until_then() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            card.Activate();
+            await Until(() => card.IsActive);
+
+            Assert.False(card.FindControl<Button>("CardUnlock")!.IsEffectivelyEnabled, "Unlock could be pressed in the card's first second");
+            Assert.False(card.FindControl<Button>("CardDismiss")!.IsEffectivelyEnabled);
+            WindowInput.Enter(card);
+            Assert.False(screen.Busy, "Return in the card's first second did something");
+
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            await Until(() => card.IsArmed);
+            Assert.True(card.FindControl<Button>("CardUnlock")!.IsEffectivelyEnabled || !screen.UnlockCommand.CanExecute(null));
+            WindowInput.Enter(card);
+            Assert.False(screen.Busy, "Return on the empty field asked Touch ID or Windows Hello");
+
+            WindowInput.Deactivate(card);
+            Assert.False(card.IsArmed, "the card stayed armed after losing focus");
+            card.Activate();
+            await Until(() => card.IsActive);
+            WindowInput.Type(card, "x");
+            Assert.Equal(0, screen.MaskedLength);
+
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            await Until(() => card.IsArmed);
+            await Until(() =>
+            {
+                WindowInput.Type(card, "x");
+                return screen.MaskedLength > 0;
+            });
+            card.Close();
+        });
+
+    [Fact]
+    public Task A_request_for_another_vault_leaves_the_card_on_a_half_typed_password_listing_its_row_and_an_empty_field_moves_to_it() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            // The other vault is the one chosen for agents, which a locked app listens for beside the vault its unlock screen shows.
+            var other = Path.Combine(Path.GetDirectoryName(vault)!, "other.kdbx");
+            File.Copy(vault, other);
+            ChosenVault.Choose(home.Path, other, onlyIfNone: false);
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            screen.Type('a');
+
+            var (token, _) = await WaitForListeningAsync(NameOf(home, other));
+            Assert.NotNull(token);
+            await Until(() => screen.WaitingAnywhere.Count == 2);
+            screen.OfferWaiting(other);
+
+            Assert.Equal(Path.GetFullPath(vault), screen.SelectedPath);
+            Assert.Equal("other", screen.WaitingAnywhere.Single(row => row.Token == token).Elsewhere);
+            Assert.True(card.IsVisible);
+
+            screen.Backspace();
+            screen.OfferWaiting(other);
+            Assert.Equal(Path.GetFullPath(other), screen.SelectedPath);
+            await Until(() => screen.WaitingAnywhere.Single(row => row.Token == token).Elsewhere.Length == 0);
+            card.Close();
         });
 
     [Theory]
@@ -405,7 +496,10 @@ public sealed class WaitingListTests
             await test(list, waiting, screen, home, vault, clock, forward, state);
         });
 
-    private static async Task<(string? Token, string Refusal)> AskAsync(TempHome home, string vault, string requester, string asked)
+    private static Task<(string? Token, string Refusal)> AskAsync(TempHome home, string vault, string requester, string asked) =>
+        AskAsync(home.Path, vault, requester, asked);
+
+    private static async Task<(string? Token, string Refusal)> AskAsync(string home, string vault, string requester, string asked)
     {
         var reply = await LockedAppEndpoint.WaitAsync(NameOf(home, vault), UnlockWaitKind.Agent, requester, asked, Token);
         Assert.True(reply.Token is not null, $"{requester}'s request was not held: {reply.Refusal}");
@@ -414,22 +508,67 @@ public sealed class WaitingListTests
 
     private static string NameOf(TempHome home, string vault) => NameOf(home.Path, vault);
 
+    // The app with the test vault open and acme.kdbx beside it, locked; its window shown or kept in the tray.
+    private static Task WithOneOpenOneLocked(bool shown, Func<App, ClassicDesktopStyleApplicationLifetime, OpenVault, string, ManualClock, ShellViewModel, Task> test) =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var vault = new TempVault();
+            var acmePath = Path.Combine(vault.Home, "acme.kdbx");
+            File.Copy(vault.Path_, acmePath);
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var clock = new ManualClock();
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
+            app.Launch(lifetime, background: !shown);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+
+            if (shown)
+            {
+                app.Main!.Show();
+            }
+
+            var unlock = Screen(app);
+            Assert.True(unlock.Offer(vault.Path_));
+
+            foreach (var c in TempVault.Password)
+            {
+                unlock.Type(c);
+            }
+
+            await unlock.UnlockAsync();
+            var shell = await ShellAsync(app);
+            var acme = app.Vaults!.Add(acmePath);
+            Assert.False(acme.Session.IsUnlocked);
+
+            await test(app, lifetime, acme, acmePath, clock, shell);
+            app.Main!.Close();
+        });
+
     private static async Task<ShellViewModel> ShellAsync(App app)
     {
         await Until(() => app.Main!.FindControl<ContentControl>("Root")!.Content is ShellView);
         return Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(app.Main!.FindControl<ContentControl>("Root")!.Content).DataContext);
     }
 
-    // A vault added to the window is listened for once the list hears of it, so the request is sent again until it is held.
+    // A vault added to the window is listened for once the list hears of it, so the request is sent again, the UI thread free between tries, until it is held.
     private static async Task<(string? Token, string Refusal)> WaitForListeningAsync(string name)
     {
-        (string? Token, string Refusal) reply = (null, string.Empty);
-        await Until(() =>
+        var deadline = DateTime.UtcNow + _wait;
+
+        while (true)
         {
-            reply = LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, "claude-code", "a value", Token).GetAwaiter().GetResult();
-            return reply.Token is not null;
-        });
-        return reply;
+            WindowInput.Drain();
+            var reply = await LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, "claude-code", "a value", Token);
+
+            if (reply.Token is not null || DateTime.UtcNow >= deadline)
+            {
+                return reply;
+            }
+
+            await Task.Yield();
+        }
     }
 
     // The card is any window but keypaste's own that comes up and takes the keyboard.

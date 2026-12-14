@@ -550,6 +550,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether any request waits for the selected vault's unlock.</summary>
     internal bool HasWaiting => Waiting.Count > 0;
 
+    /// <summary>
+    /// Every request waiting, for this vault or another, as the unlock card lists them: a request for another vault keeps the card on the
+    /// vault whose password is half typed, and shows its row there with its vault named.
+    /// </summary>
+    internal ObservableCollection<WaitingRow> WaitingAnywhere { get; } = [];
+
+    /// <summary>Whether any request waits, for any vault.</summary>
+    internal bool HasWaitingAnywhere => WaitingAnywhere.Count > 0;
+
     /// <summary>Whether the form's vault is open, as it is once its waiting rows leave because it unlocked rather than because they expired.</summary>
     internal bool IsVaultUnlocked => _session.IsUnlocked;
 
@@ -587,7 +596,24 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             row.Tick(_waitingAt);
         }
 
+        foreach (var gone in WaitingAnywhere.Where(row => !_waitingEverywhere.Any(request => request.Token == row.Token)).ToList())
+        {
+            WaitingAnywhere.Remove(gone);
+        }
+
+        foreach (var request in _waitingEverywhere.Where(request => !WaitingAnywhere.Any(row => row.Token == request.Token)))
+        {
+            WaitingAnywhere.Add(new WaitingRow(request));
+        }
+
+        foreach (var row in WaitingAnywhere)
+        {
+            row.Elsewhere = _selectedPath is { } shown && PathIdentity.SameFile(row.Vault, shown) ? string.Empty : Shown(System.IO.Path.GetFileNameWithoutExtension(row.Vault));
+            row.Tick(_waitingAt);
+        }
+
         OnPropertyChanged(nameof(HasWaiting));
+        OnPropertyChanged(nameof(HasWaitingAnywhere));
     }
 
     /// <summary>

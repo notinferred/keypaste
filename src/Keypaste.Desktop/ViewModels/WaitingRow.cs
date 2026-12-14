@@ -16,10 +16,18 @@ internal sealed partial class WaitingRow : ObservableObject
         Token = request.Token;
         Requester = request.Requester;
         Asked = request.Asked;
+        Vault = request.Vault;
         IsAgent = request.Kind == UnlockWaitKind.Agent;
         IsBrowser = request.Kind == UnlockWaitKind.Browser;
         _expires = request.Expires;
     }
+
+    /// <summary>The vault it waits for.</summary>
+    internal string Vault { get; }
+
+    /// <summary>The name of the vault it waits for where the card shows another vault's form, or empty for that vault's own.</summary>
+    [ObservableProperty]
+    internal partial string Elsewhere { get; set; } = string.Empty;
 
     /// <summary>Whether an agent waits, which the unlock card marks in the agent's colour; otherwise a terminal or a browser.</summary>
     internal bool IsAgent { get; }
