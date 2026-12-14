@@ -1,6 +1,6 @@
 # Set what each agent gets
 
-You'll have an agent that never gets your notes, may ask to run commands, and gets your projects' variables without asking.
+You'll have an agent that never gets your notes, may ask to run commands, and gets your secrets without asking.
 
 ## Prerequisites
 
@@ -14,33 +14,36 @@ keypaste agents
 ```
 
 ```
-  VALUE                  EVERY AGENT
-  passwords              ask
-  custom fields          ask
-  environment variables  ask
+  TYPE                  EVERY AGENT  GIVES
+  text                  allow        the value
   …
-  notes                  ask
-  attachments            ask
-  passkeys               block
-  run commands           off
+  secret                ask          the value
+  note                  ask          the value
+  …
+  otp                   ask          current code only
+  setup-key             block        the value
+  private-key           block        the value
+  passkey               block        the value
+  hosts and references  hidden
+  run commands          off
 
   AGENT        RUN
   claude-code  off, as every agent
 ```
 
-Every agent's rules come first, and an agent follows them until it has its own. Every kind is Ask until you change it.
+Every agent's rules come first, and an agent follows them until it has its own. Until you change them, text, URLs, emails, dates and checkboxes are given and logged; secrets, notes, files, certificates and a one-time code's current code are asked; a setup key, a private key and a passkey are blocked.
 
-## 2. Block a kind for one agent
+## 2. Block a type for one agent
 
 ```sh
-keypaste agents set claude-code notes=block
+keypaste agents set claude-code note=block
 ```
 
 ```
-  ✓ claude-code · notes=block set; sealed by the keypaste app
+  ✓ claude-code · note=block set; sealed by the keypaste app
 ```
 
-The kinds are `password`, `custom`, `variable`, `totp`, `notes` and `attachment`, each `ask`, `block` or `every` to follow Every agent.
+The types are `text`, `url`, `email`, `date`, `checkbox`, `secret`, `note`, `file`, `certificate`, `otp`, `setup-key`, `private-key` and `passkey`, each `ask`, `block` or `every` to remove the agent's own rule.
 
 ## 3. Let it ask to run commands
 
@@ -56,13 +59,13 @@ The app asks you to confirm it, since it gives the agent more.
 
 To let every agent ask to run commands, turn on May run commands in Agents › Every agent, or run `keypaste agents set --every --run on`, which the app asks you to confirm.
 
-## 4. Allow a kind without asking
+## 4. Allow a type without asking
 
 A terminal can't prove a person agreed, so an Allow is made in the app:
 
 1. In Agents, choose Claude Code.
 2. Under When Claude Code asks, choose Per category….
-3. Set Environment variables to Allow without asking, and confirm.
+3. Set Secrets to Allow without asking, and confirm.
 
 A protected stage such as `prod` is still asked every time.
 
@@ -76,6 +79,6 @@ keypaste agents forget claude-code 54380d03ad11
 
 ## Next steps
 
-- [Agents' rules](../policy.md): every kind, protected stages and where settings are kept
+- [Agents' rules](../policy.md): protected stages and where settings are kept
 - [How approvals work](how-approvals-work.md)
 - [Sandbox your AI tool](sandbox-your-ai-tool.md)
