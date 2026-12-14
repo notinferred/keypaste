@@ -123,6 +123,28 @@ public sealed class FieldTypeGuesserTests
         Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess("Server", value, isProtected: false));
 
     [Theory]
+    [InlineData("Repository", "https://ghp_abc123@github.com/o/r.git")]
+    [InlineData("Error reporting", "https://abc123@o1.ingest.sentry.io/1")]
+    [InlineData("Database", "admin:hunter2@db.example.com")]
+    [InlineData("Contact", "me:x@example.com")]
+    [InlineData("Contact", "https://me@example.com")]
+    public void A_value_with_user_info_is_secret_never_an_email_or_url(string name, string value) =>
+        Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess(name, value, isProtected: false));
+
+    [Theory]
+    [InlineData("https://hooks.slack.com/services/T0EXAMPLE/B0EXAMPLE/test_1234_EFGH_5678_ijkl_example")]
+    [InlineData("https://bucket.s3.amazonaws.com/report.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc123")]
+    [InlineData("https://api.example.com/v1/items?api_key=abc123")]
+    public void A_web_address_that_may_carry_a_credential_is_secret(string value) =>
+        Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess("Endpoint", value, isProtected: false));
+
+    [Theory]
+    [InlineData("https://github.com/acme")]
+    [InlineData("https://docs.example.com/guides/getting-started")]
+    public void A_plain_web_address_is_a_url(string value) =>
+        Assert.Equal(FieldType.Url, FieldTypeGuesser.Guess("Endpoint", value, isProtected: false));
+
+    [Theory]
     [InlineData("GITHUB_2FA", _seed)]
     [InlineData("MFA seed", "jbsw y3dp ehpk 3pxp")]
     [InlineData("Authenticator", "JBSW-Y3DP-EHPK-3PXP")]
@@ -151,6 +173,7 @@ public sealed class FieldTypeGuesserTests
     [InlineData("Login page", "https://example.com/sign-in", FieldType.Url)]
     [InlineData("Docs", "http://localhost:8080", FieldType.Url)]
     [InlineData("Contact", "me@example.com", FieldType.Email)]
+    [InlineData("Contact", "first.last+tag@mail.example.co.uk", FieldType.Email)]
     [InlineData("Renewal", "2027-01-31", FieldType.Date)]
     [InlineData("Enabled", "true", FieldType.Checkbox)]
     [InlineData("Enabled", "FALSE", FieldType.Checkbox)]

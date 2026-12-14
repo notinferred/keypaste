@@ -12,8 +12,8 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields, a whole
-/// <c>{REF:}</c>, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, a connection string with a password,
-/// a base32 setup key; then, for an unprotected field whose name holds no secret word, a web address, an email address, a
+/// <c>{REF:}</c>, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a connection string with a password,
+/// a base32 setup key; then, for an unprotected field whose name holds no secret word, a web address that carries no credential, an email address, a
 /// date, a checkbox, several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never guessed a type shown
 /// in the clear. A guess is a starting point the person confirms.
 /// </remarks>
@@ -123,9 +123,9 @@ public static partial class FieldTypeGuesser
 
         if (value.Length > 0)
         {
-            if (Uri.TryCreate(value, UriKind.Absolute, out Uri? address) && address.Scheme is "http" or "https" && address.UserInfo.Length == 0 && !value.Any(char.IsWhiteSpace))
+            if (Uri.TryCreate(value, UriKind.Absolute, out Uri? address) && address.Scheme is "http" or "https" && !value.Any(char.IsWhiteSpace))
             {
-                return FieldType.Url;
+                return CarriesCredential(address) ? FieldType.Secret : FieldType.Url;
             }
 
             if (EmailPattern().IsMatch(value))
@@ -151,6 +151,19 @@ public static partial class FieldTypeGuesser
 
         return plainName ? FieldType.Text : FieldType.Secret;
     }
+
+    /// <summary>
+    /// Whether a web address may carry a credential, as a webhook, a signed link or a link with a key in it does: it has a
+    /// query, user info, or a path segment of at least 20 letters, digits, dashes and underscores mixing letters and digits.
+    /// </summary>
+    private static bool CarriesCredential(Uri address) =>
+        address.Query.Length > 0
+        || address.UserInfo.Length > 0
+        || address.Segments.Select(segment => segment.TrimEnd('/')).Any(segment =>
+            segment.Length >= 20
+            && segment.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+            && segment.Any(char.IsAsciiLetter)
+            && segment.Any(char.IsAsciiDigit));
 
     /// <summary>A PEM block's type (RFC 7468), text before its boundary allowed: a key with a certificate is a private key.</summary>
     private static FieldType? OfPem(string value)
@@ -196,9 +209,12 @@ public static partial class FieldTypeGuesser
         }
     }
 
-    /// <summary>A connection string that carries a password: <c>scheme://user:password@host</c>, or a <c>Password=</c> or <c>Pwd=</c> pair.</summary>
+    /// <summary>
+    /// A value that carries a credential in its address or a connection string's password: <c>scheme://user@host</c> or
+    /// <c>scheme://user:password@host</c>, since a token is often the user part, or a <c>Password=</c> or <c>Pwd=</c> pair.
+    /// </summary>
     private static bool HoldsPassword(string value) =>
-        UserInfoPattern().IsMatch(value) || DatabaseConnection.TryParse(value) is { Password.Length: > 0 };
+        UserInfoPattern().IsMatch(value) || BareUserInfoPattern().IsMatch(value) || DatabaseConnection.TryParse(value) is { Password.Length: > 0 };
 
     /// <summary>
     /// A bare base32 setup key: with spaces and dashes taken out, at least 16 base32 characters in either case before any padding, a length a
@@ -233,9 +249,13 @@ public static partial class FieldTypeGuesser
     [GeneratedRegex(@"-----BEGIN ([A-Z0-9 ]+)-----", RegexOptions.CultureInvariant)]
     private static partial Regex PemLabelPattern();
 
-    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#@\s:]*:[^/?#@\s]*@", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#@\s]+@", RegexOptions.CultureInvariant)]
     private static partial Regex UserInfoPattern();
 
-    [GeneratedRegex(@"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$", RegexOptions.CultureInvariant)]
+    // user:password@host with no scheme, as some tools take a database's address.
+    [GeneratedRegex(@"^[^@\s/:]+:[^@\s]*@[^@\s]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex BareUserInfoPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+$", RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
 }
