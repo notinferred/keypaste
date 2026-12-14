@@ -128,14 +128,16 @@ internal static class Program
         var conversation = ConverseAsync(client, rest, identificationKey, CancellationToken.None);
 
         // A read of a pipe need not see a cancellation, so the host is ended instead, which ends the read.
-        if (await Task.WhenAny(conversation, Task.Delay(within)).ConfigureAwait(false) != conversation)
+        try
+        {
+            await conversation.WaitAsync(within).ConfigureAwait(false);
+        }
+        catch (TimeoutException) when (!conversation.IsCompleted)
         {
             await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{host} did not answer within {within.TotalSeconds:0} seconds")).ConfigureAwait(false);
             process.Kill(entireProcessTree: true);
             return 124;
         }
-
-        await conversation.ConfigureAwait(false);
 
         process.StandardInput.Close();
         await process.WaitForExitAsync().ConfigureAwait(false);
@@ -151,7 +153,7 @@ internal static class Program
 
     private static async Task ConverseAsync(ExtensionClient client, string[] requests, string identificationKey, CancellationToken cancellationToken)
     {
-        await Console.Out.WriteLineAsync((await client.ChangePublicKeysAsync(cancellationToken).ConfigureAwait(false)).ToJsonString()).ConfigureAwait(false);
+        await Console.Out.WriteLineAsync((await client.ChangePublicKeysAsync(cancellationToken).ConfigureAwait(false)).ToJsonString(), cancellationToken).ConfigureAwait(false);
 
         string? paired = null;
         string? listed = null;
@@ -223,7 +225,7 @@ internal static class Program
                 paired = id;
             }
 
-            await Console.Out.WriteLineAsync((answer.Message ?? answer.Reply).ToJsonString()).ConfigureAwait(false);
+            await Console.Out.WriteLineAsync((answer.Message ?? answer.Reply).ToJsonString(), cancellationToken).ConfigureAwait(false);
         }
     }
 }

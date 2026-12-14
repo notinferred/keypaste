@@ -297,7 +297,7 @@ public sealed class OutputScrubber
         var end = authority.IndexOfAny(['/', '?', '#']);
         authority = end < 0 ? authority : authority[..end];
 
-        var at = authority.LastIndexOf('@');
+        var at = authority.LastIndexOf('@', StringComparison.Ordinal);
         var colon = at < 0 ? -1 : authority.IndexOf(':', StringComparison.Ordinal);
 
         return colon >= 0 && colon < at - 1 ? authority[(colon + 1)..at] : null;

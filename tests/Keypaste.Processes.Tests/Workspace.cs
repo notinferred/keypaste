@@ -54,7 +54,7 @@ internal sealed class Workspace : IDisposable
 
     /// <summary>The owner's or bridge's log lines from <paramref name="after"/> on.</summary>
     internal static IReadOnlyList<JsonElement> Lines(string log, int after = 0) =>
-        [.. Read(log).Skip(after).Select(line => JsonDocument.Parse(line).RootElement.Clone())];
+        [.. Read(log).Skip(after).Select(line => JsonElement.Parse(line))];
 
     internal static int Count(string log) => Read(log).Count;
 

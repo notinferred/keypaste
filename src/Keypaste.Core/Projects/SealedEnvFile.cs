@@ -323,7 +323,7 @@ public sealed class SealedEnvFile
     private static bool IsHeaderShaped(string line)
     {
         var trimmed = line.Trim(' ', '\t');
-        return trimmed.StartsWith('[') && trimmed.EndsWith(']');
+        return trimmed.StartsWith('[', StringComparison.Ordinal) && trimmed.EndsWith(']', StringComparison.Ordinal);
     }
 
     private static bool IsSealShaped(string line) =>

@@ -77,7 +77,7 @@ public static class WordList
 
     /// <summary>Reads, verifies and parses the embedded list.</summary>
     /// <remarks>
-    /// The digest is compared over its bytes with <see cref="CryptographicOperations.FixedTimeEquals"/>
+    /// The digest is compared over its bytes with <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>
     /// out of habit rather than need — there is no attacker on this path, but a hash comparison
     /// that is sometimes constant-time and sometimes not is a habit worth not having.
     /// </remarks>

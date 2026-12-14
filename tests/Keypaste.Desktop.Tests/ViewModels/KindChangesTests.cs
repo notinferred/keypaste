@@ -131,6 +131,6 @@ public sealed class KindChangesTests : IDisposable
 
         return !File.Exists(path)
             ? []
-            : [.. File.ReadAllLines(path).Select(text => JsonDocument.Parse(text).RootElement.Clone()).Where(line => line.TryGetProperty("tool", out var tool) && tool.GetString() == AuditTools.KindChange)];
+            : [.. File.ReadAllLines(path).Select(text => JsonElement.Parse(text)).Where(line => line.TryGetProperty("tool", out var tool) && tool.GetString() == AuditTools.KindChange)];
     }
 }

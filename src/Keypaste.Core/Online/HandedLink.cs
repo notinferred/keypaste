@@ -101,7 +101,7 @@ public sealed record HandedLink(HandedLinkKind Kind, string Id, string Secret)
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        return args.FirstOrDefault(arg => !arg.StartsWith('-')) is { } named && TryParse(named, out var link) ? link : null;
+        return args.FirstOrDefault(arg => !arg.StartsWith('-', StringComparison.Ordinal)) is { } named && TryParse(named, out var link) ? link : null;
     }
 
     /// <summary>Whether text is a <c>keypaste:</c> link of any shape, which is never a file to open.</summary>

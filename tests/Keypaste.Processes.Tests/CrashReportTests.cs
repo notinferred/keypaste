@@ -33,7 +33,7 @@ public sealed class CrashReportTests
         var report = Assert.Single(Waiting(home));
         var sent = File.ReadAllBytes(report);
         setup.AssertHoldsNothing(File.ReadAllText(report));
-        var json = JsonDocument.Parse(sent).RootElement;
+        var json = JsonElement.Parse(sent);
         Assert.Equal(("crash", JsonValueKind.Null, "items", "<1m", 1), (json.GetProperty("kind").GetString(), json.GetProperty("site").ValueKind, json.GetProperty("screen").GetString(), json.GetProperty("uptime").GetString(), json.GetProperty("count").GetInt32()));
         var exception = json.GetProperty("exception");
         Assert.Equal("System.InvalidOperationException", exception.GetProperty("type").GetString());
@@ -179,7 +179,7 @@ public sealed class CrashReportTests
         using (var app = Launch(setup, home, url: ""))
         {
             app.WaitForOutput("^screen unlock");
-            var ended = JsonDocument.Parse(File.ReadAllText(Assert.Single(Waiting(home)))).RootElement;
+            var ended = JsonElement.Parse(File.ReadAllText(Assert.Single(Waiting(home))));
             Assert.Equal("ended-unexpectedly", ended.GetProperty("kind").GetString());
             foreach (var absent in new[] { "exception", "site", "screen", "uptime" })
             {
@@ -199,7 +199,7 @@ public sealed class CrashReportTests
             app.Send($"unobserved {_message}");
             app.WaitForOutput("^collected");
             string? unobserved = null;
-            Until(() => (unobserved = Waiting(home).FirstOrDefault(file => JsonDocument.Parse(File.ReadAllText(file)).RootElement.GetProperty("kind").GetString() == "unobserved-task")) is not null, "a failed task nobody awaited left no report");
+            Until(() => (unobserved = Waiting(home).FirstOrDefault(file => JsonElement.Parse(File.ReadAllText(file)).GetProperty("kind").GetString() == "unobserved-task")) is not null, "a failed task nobody awaited left no report");
             setup.AssertHoldsNothing(File.ReadAllText(unobserved!));
             Assert.DoesNotContain(app.Output, line => line.StartsWith("shut down", StringComparison.Ordinal));
             Quit(app);

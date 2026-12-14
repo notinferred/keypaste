@@ -200,7 +200,7 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Whether a record's notes hold keypaste's JSON for it, as a token's and a share's do.</summary>
-    private static bool HoldsDataInNotes(PwEntry entry) => ReadField(entry, PwDefs.NotesField).StartsWith('{');
+    private static bool HoldsDataInNotes(PwEntry entry) => ReadField(entry, PwDefs.NotesField).StartsWith('{', StringComparison.Ordinal);
 
     /// <summary>Whether a record differs from a copy at most in the marks <see cref="MarkRecords"/> writes, which no save counts as a change.</summary>
     private static bool OnlyMarksDiffer(PwEntry one, PwEntry other) =>

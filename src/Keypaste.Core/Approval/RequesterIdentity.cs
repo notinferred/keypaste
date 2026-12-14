@@ -83,7 +83,7 @@ public sealed record RequesterIdentity(string Agent, string? App)
 
             if (path.IndexOf(".app/", StringComparison.Ordinal) is > 0 and var end)
             {
-                return Shown(path[(path.LastIndexOf('/', end) + 1)..end]);
+                return Shown(path[(path.LastIndexOf('/', end, StringComparison.Ordinal) + 1)..end]);
             }
         }
 

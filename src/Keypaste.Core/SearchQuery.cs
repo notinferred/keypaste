@@ -171,7 +171,7 @@ public static class SearchQuery
         ArgumentNullException.ThrowIfNull(value);
 
         var trimmed = value.Trim();
-        var number = trimmed.EndsWith('d') || trimmed.EndsWith('D') ? trimmed[..^1] : trimmed;
+        var number = trimmed.EndsWith('d', StringComparison.Ordinal) || trimmed.EndsWith('D', StringComparison.Ordinal) ? trimmed[..^1] : trimmed;
 
         return int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days <= SmartGroups.MaximumDays ? days : null;
     }
@@ -313,7 +313,7 @@ public static class SearchQuery
     /// <summary>The term's name, in lower case, when the text at a place starts with one and its colon, or null.</summary>
     private static string? NameAt(string query, int at)
     {
-        var colon = query.IndexOf(':', at);
+        var colon = query.IndexOf(':', at, StringComparison.Ordinal);
 
         return colon <= at || query.AsSpan(at, colon - at).ContainsAny(" \t\r\n\"")
             ? null
@@ -325,7 +325,7 @@ public static class SearchQuery
     {
         if (at < query.Length && query[at] == '"')
         {
-            var close = query.IndexOf('"', at + 1);
+            var close = query.IndexOf('"', at + 1, StringComparison.Ordinal);
             var end = close < 0 ? query.Length : close;
             var quoted = query[(at + 1)..end];
             at = close < 0 ? query.Length : close + 1;

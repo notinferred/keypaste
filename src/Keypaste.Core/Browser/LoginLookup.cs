@@ -178,7 +178,7 @@ public sealed class LoginLookup
         var text = address?.Trim() ?? string.Empty;
 
         if (text.Length == 0
-            || text.StartsWith('"')
+            || text.StartsWith('"', StringComparison.Ordinal)
             || text.Contains('*', StringComparison.Ordinal)
             || Page.IsExactHost
             || !WebOrigin.TryReadItemParts(text, out var item)

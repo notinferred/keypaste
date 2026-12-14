@@ -212,7 +212,7 @@ public sealed class RoutedEditTests : IDisposable
             Assert.Contains("Changes the username of Work/github from none to 'dan-routed'.", owner.Channel.LastEdit.Changes);
             Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("routed-notes", StringComparison.Ordinal));
             Assert.Contains(
-                owner.AuditLines().Select(line => JsonDocument.Parse(line).RootElement).Select(line => (
+                owner.AuditLines().Select(line => JsonElement.Parse(line)).Select(line => (
                     line.TryGetProperty("args", out var args) && args.TryGetProperty("field", out var field) ? field.GetString() : null,
                     line.GetProperty("reason").GetString())),
                 row => row == ("username, notes, password", "keypaste set sets the item's username, notes, password"));
@@ -340,7 +340,7 @@ public sealed class RoutedEditTests : IDisposable
     private static List<(string?, string?, string?, string?)> AuditRows(UnlockedOwner owner) =>
     [
         .. owner.AuditLines()
-            .Select(line => JsonDocument.Parse(line).RootElement)
+            .Select(line => JsonElement.Parse(line))
             .Where(line => line.GetProperty("tool").GetString() is "item_exists" or "terminal_edit")
             .Select(line => (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("reason").GetString())),
     ];

@@ -217,14 +217,14 @@ public static class KeePassPlaceholders
             if (EscapeInside(text, open, matched) is { } close)
             {
                 yield return new Token(open + 1, close - 1, null);
-                open = text.IndexOf('{', close + 1);
+                open = text.IndexOf('{', close + 1, StringComparison.Ordinal);
                 continue;
             }
 
             if (Named(text, open) && matched.Close(open) is { } end)
             {
                 yield return new Token(open, end, new Placeholder(null, text[(open + 1 + _named.Length)..end]));
-                open = text.IndexOf('{', end + 1);
+                open = text.IndexOf('{', end + 1, StringComparison.Ordinal);
                 continue;
             }
 
@@ -237,7 +237,7 @@ public static class KeePassPlaceholders
 
             if (text[next] == '{')
             {
-                if (Prefixed(text[(open + 1)..next]) is { } enclosing && text.IndexOf('}', next + 1) >= 0)
+                if (Prefixed(text[(open + 1)..next]) is { } enclosing && text.IndexOf('}', next + 1, StringComparison.Ordinal) >= 0)
                 {
                     yield return new Token(open, next - 1, enclosing);
                 }
@@ -251,7 +251,7 @@ public static class KeePassPlaceholders
                 yield return new Token(open, next, placeholder);
             }
 
-            open = text.IndexOf('{', next + 1);
+            open = text.IndexOf('{', next + 1, StringComparison.Ordinal);
         }
     }
 
@@ -268,16 +268,16 @@ public static class KeePassPlaceholders
         {
             if (matched.Close(open) is { } close)
             {
-                if (text.IndexOf('{', open + 1, close - open - 1) >= 0 && !Named(text, open))
+                if (text.IndexOf('{', open + 1, close - open - 1, StringComparison.Ordinal) >= 0 && !Named(text, open))
                 {
                     groups.Add((open, close));
                 }
 
-                open = text.IndexOf('{', close + 1);
+                open = text.IndexOf('{', close + 1, StringComparison.Ordinal);
             }
             else
             {
-                open = text.IndexOf('{', open + 1);
+                open = text.IndexOf('{', open + 1, StringComparison.Ordinal);
             }
         }
 

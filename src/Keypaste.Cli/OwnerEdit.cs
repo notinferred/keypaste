@@ -355,6 +355,13 @@ internal static class OwnerEdit
             return more is not null;
         });
 
-        return await Task.WhenAny(reading, Task.Delay(_moreInputWait)) == reading && await reading;
+        try
+        {
+            return await reading.WaitAsync(_moreInputWait);
+        }
+        catch (TimeoutException) when (!reading.IsCompleted)
+        {
+            return false;
+        }
     }
 }

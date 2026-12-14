@@ -277,7 +277,7 @@ public sealed class BrowserHostTests
     private static List<JsonElement> Answers(RunningProcess run)
     {
         Assert.True(run.WaitForExit() == 0, $"the browser's host exited with an error:\n{string.Join('\n', run.Output.Concat(run.Error))}");
-        return [.. run.Output.Skip(1).Select(line => JsonDocument.Parse(line).RootElement.Clone())];
+        return [.. run.Output.Skip(1).Select(line => JsonElement.Parse(line))];
     }
 
     // The owner's lines about requests: the marker that the vault signs from here on is written before the first line it signs,

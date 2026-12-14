@@ -65,6 +65,6 @@ internal static class NpmCmdShim
     // cmd.exe would expand % and, with delayed expansion, ! and ^, so the path it starts could differ from the text.
     private static bool IsPlainRelative(string target) =>
         !target.Any(c => char.IsControl(c) || c is '%' or '"' or '!' or '^' or ':')
-        && !target.StartsWith('\\')
-        && !target.StartsWith('/');
+        && !target.StartsWith('\\', StringComparison.Ordinal)
+        && !target.StartsWith('/', StringComparison.Ordinal);
 }

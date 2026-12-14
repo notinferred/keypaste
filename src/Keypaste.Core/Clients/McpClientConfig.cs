@@ -460,7 +460,7 @@ internal static class CodexConfigScan
             return false;
         }
 
-        text.Append(rune.ToString());
+        text.Append(rune);
         return true;
     }
 

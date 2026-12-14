@@ -61,7 +61,7 @@ internal sealed class SystemProcessTree : IProcessTree
         var stat = File.ReadAllText(string.Create(CultureInfo.InvariantCulture, $"/proc/{pid}/stat"));
 
         // The command name is in parentheses and may hold spaces or parentheses itself, so fields are counted after the last ')'.
-        var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
+        var fields = stat[(stat.LastIndexOf(')', StringComparison.Ordinal) + 2)..].Split(' ');
         var parent = int.Parse(fields[1], CultureInfo.InvariantCulture);
         var started = long.Parse(fields[19], CultureInfo.InvariantCulture);
         var terminal = long.Parse(fields[4], CultureInfo.InvariantCulture);

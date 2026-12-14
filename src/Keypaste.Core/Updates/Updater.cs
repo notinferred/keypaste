@@ -174,8 +174,8 @@ public sealed class Updater : IDisposable
     {
         hash = [];
         var text = System.Text.Encoding.UTF8.GetString(published);
-        text = text.EndsWith('\n') ? text[..^1] : text;
-        text = text.EndsWith('\r') ? text[..^1] : text;
+        text = text.EndsWith('\n', StringComparison.Ordinal) ? text[..^1] : text;
+        text = text.EndsWith('\r', StringComparison.Ordinal) ? text[..^1] : text;
 
         if (text.Length != 66 + name.Length
             || (text[64..66] is not ("  " or " *"))

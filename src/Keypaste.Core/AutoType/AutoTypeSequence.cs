@@ -387,9 +387,9 @@ internal static class AutoTypeSequence
     /// </summary>
     private static string? EnvironmentVariable(string sequence)
     {
-        for (var open = sequence.IndexOf('%', StringComparison.Ordinal); open >= 0; open = sequence.IndexOf('%', open + 1))
+        for (var open = sequence.IndexOf('%', StringComparison.Ordinal); open >= 0; open = sequence.IndexOf('%', open + 1, StringComparison.Ordinal))
         {
-            var close = sequence.IndexOf('%', open + 1);
+            var close = sequence.IndexOf('%', open + 1, StringComparison.Ordinal);
 
             if (close < 0)
             {

@@ -307,7 +307,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
 
     /// <summary>Whether a path is absolute, names a drive, or climbs out of its folder.</summary>
     private static bool Leaves(string path) =>
-        path.StartsWith('/') || path.StartsWith('\\') || (path.Length > 1 && path[1] == ':') || path.Split('/', '\\').Contains("..", StringComparer.Ordinal);
+        path.StartsWith('/', StringComparison.Ordinal) || path.StartsWith('\\', StringComparison.Ordinal) || (path.Length > 1 && path[1] == ':') || path.Split('/', '\\').Contains("..", StringComparer.Ordinal);
 
     private static ExportFormatException TooManyEntries() =>
         new(string.Create(CultureInfo.InvariantCulture, $"its ZIP archive lists more than {MaximumEntries:N0} files, the most keypaste reads of a 1PUX export"));
@@ -505,7 +505,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             UnpackAttachments();
 
             _unread.AddRange(_entries
-                .Where(entry => !_taken.Contains(entry.FullName) && !entry.FullName.EndsWith('/'))
+                .Where(entry => !_taken.Contains(entry.FullName) && !entry.FullName.EndsWith('/', StringComparison.Ordinal))
                 .Select(entry => new ExportOmission($"file {entry.FullName}", "no item the import copies holds it")));
             _unread.Add(new ExportOmission("passkeys", "1Password leaves every passkey out of a 1PUX export"));
 
@@ -1025,7 +1025,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             var name = Text(file, "fileName", where);
             var path = $"{_filesFolder}{Text(file, "documentId", where)}__{name}";
 
-            if (!_byPath.TryGetValue(path, out var entry) || path.EndsWith('/'))
+            if (!_byPath.TryGetValue(path, out var entry) || path.EndsWith('/', StringComparison.Ordinal))
             {
                 landing.Omitted.Add(new ExportOmission(Named("attachment", name), "the export holds no file for it"));
                 return;

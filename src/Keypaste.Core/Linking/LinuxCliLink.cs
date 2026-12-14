@@ -224,7 +224,7 @@ public sealed class LinuxCliLink : ICliLink
 
     private bool DirectoryOnPath() =>
         (_pathVariable ?? string.Empty).Split(':').Any(entry =>
-            string.Equals(entry.EndsWith('/') ? entry[..^1] : entry, _directory, StringComparison.Ordinal));
+            string.Equals(entry.EndsWith('/', StringComparison.Ordinal) ? entry[..^1] : entry, _directory, StringComparison.Ordinal));
 
     private readonly record struct Found(CliLinkState State, CliTarget? Named = null, SemanticVersion Version = default, string? LinkedTo = null);
 }

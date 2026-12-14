@@ -56,7 +56,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
         var beforeQuery = queryAt < 0 ? rest : rest[..queryAt];
 
         // The last @ ends the user part, so a password may hold an unencoded @, : or /; a ? in it must be encoded.
-        var at = beforeQuery.LastIndexOf('@');
+        var at = beforeQuery.LastIndexOf('@', StringComparison.Ordinal);
         var userInfo = at < 0 ? string.Empty : rest[..at];
         var afterUser = rest[(at + 1)..];
 
@@ -110,7 +110,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
             return (Decode(authority), string.Empty);
         }
 
-        if (authority.StartsWith('['))
+        if (authority.StartsWith('[', StringComparison.Ordinal))
         {
             var close = authority.IndexOf(']', StringComparison.Ordinal);
 
@@ -120,10 +120,10 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
             }
 
             var rest = authority[(close + 1)..];
-            return (Decode(authority[1..close]), rest.StartsWith(':') ? rest[1..] : string.Empty);
+            return (Decode(authority[1..close]), rest.StartsWith(':', StringComparison.Ordinal) ? rest[1..] : string.Empty);
         }
 
-        var colon = authority.LastIndexOf(':');
+        var colon = authority.LastIndexOf(':', StringComparison.Ordinal);
         return colon < 0 ? (Decode(authority), string.Empty) : (Decode(authority[..colon]), authority[(colon + 1)..]);
     }
 
@@ -215,7 +215,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
             }
         }
 
-        var comma = host.LastIndexOf(',');
+        var comma = host.LastIndexOf(',', StringComparison.Ordinal);
 
         if (comma >= 0 && host[(comma + 1)..].Trim() is { Length: > 0 } after && after.All(char.IsAsciiDigit))
         {
@@ -223,7 +223,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
         }
 
         // A bare IPv6 address has several colons and no port.
-        return host.StartsWith('[') || host.Contains(',', StringComparison.Ordinal) || host.Count(character => character == ':') == 1
+        return host.StartsWith('[', StringComparison.Ordinal) || host.Contains(',', StringComparison.Ordinal) || host.Count(character => character == ':') == 1
             ? SplitHosts(host)
             : (host, string.Empty);
     }
@@ -235,7 +235,7 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
         while (at < text.Length)
         {
             var start = at;
-            var equals = text.IndexOf('=', at);
+            var equals = text.IndexOf('=', at, StringComparison.Ordinal);
 
             if (equals < 0)
             {
@@ -279,12 +279,12 @@ public sealed record DatabaseConnection(string Host, string Port, string Usernam
                     value.Append(text[at++]);
                 }
 
-                var end = text.IndexOf(';', at);
+                var end = text.IndexOf(';', at, StringComparison.Ordinal);
                 at = end < 0 ? text.Length : end;
             }
             else
             {
-                var end = text.IndexOf(';', at);
+                var end = text.IndexOf(';', at, StringComparison.Ordinal);
                 value.Append((end < 0 ? text[at..] : text[at..end]).Trim());
                 at = end < 0 ? text.Length : end;
             }

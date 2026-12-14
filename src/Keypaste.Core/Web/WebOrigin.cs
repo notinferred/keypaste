@@ -182,7 +182,7 @@ public sealed record WebOrigin
         var authority = end < 0 ? text : text[..end];
         var colon = authority.IndexOf(':', StringComparison.Ordinal);
 
-        return !authority.StartsWith('[') && colon >= 0 && !authority[(colon + 1)..].All(char.IsAsciiDigit);
+        return !authority.StartsWith('[', StringComparison.Ordinal) && colon >= 0 && !authority[(colon + 1)..].All(char.IsAsciiDigit);
     }
 
     private static bool TrySplit(string authority, out string host, out bool isExactHost, out string? portText)
@@ -190,7 +190,7 @@ public sealed record WebOrigin
         isExactHost = false;
         portText = null;
 
-        if (authority.StartsWith('['))
+        if (authority.StartsWith('[', StringComparison.Ordinal))
         {
             var close = authority.IndexOf(']', StringComparison.Ordinal);
             var after = close < 0 ? string.Empty : authority[(close + 1)..];

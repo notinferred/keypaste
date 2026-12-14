@@ -430,13 +430,13 @@ internal sealed record LogRow
 
     private static string Title(string path)
     {
-        var slash = path.LastIndexOf('/');
+        var slash = path.LastIndexOf('/', StringComparison.Ordinal);
         return slash < 0 ? path : path[(slash + 1)..];
     }
 
     private static string Group(string path)
     {
-        var slash = path.LastIndexOf('/');
+        var slash = path.LastIndexOf('/', StringComparison.Ordinal);
         return slash < 0 ? string.Empty : path[..slash];
     }
 

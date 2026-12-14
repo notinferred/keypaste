@@ -54,7 +54,7 @@ public sealed class BridgeClosureTests
     private static List<string> BridgeClosure()
     {
         using var lockFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Cli", "packages.lock.json")));
-        var entries = lockFile.RootElement.GetProperty("dependencies").GetProperty("net10.0")
+        var entries = lockFile.RootElement.GetProperty("dependencies").GetProperty("net11.0")
             .EnumerateObject()
             .ToDictionary(entry => entry.Name, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
 

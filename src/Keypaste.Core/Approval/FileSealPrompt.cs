@@ -181,7 +181,7 @@ public sealed record FileSealPrompt
         var equals = text.IndexOf('=', StringComparison.Ordinal);
         var trimmed = text.TrimStart();
 
-        if (equals > 0 && !trimmed.StartsWith('#') && !trimmed.StartsWith('['))
+        if (equals > 0 && !trimmed.StartsWith('#', StringComparison.Ordinal) && !trimmed.StartsWith('[', StringComparison.Ordinal))
         {
             var value = text[(equals + 1)..].Trim().Trim('"', '\'');
 

@@ -92,7 +92,7 @@ public static class KpReferences
 
         var rest = text[Scheme.Length..];
 
-        return rest.StartsWith('/')
+        return rest.StartsWith('/', StringComparison.Ordinal)
             ? TryParseEntry(rest[1..], out reference, out error)
             : TryParseEnv(rest, out reference, out error);
     }

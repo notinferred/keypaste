@@ -285,7 +285,7 @@ public sealed class BridgeAcrossVaultsTests
         Assert.Equal(ToolText.VaultNotServed(["Personal"]), TextOf(asked));
         Assert.Empty(harness.Approver.SearchesReceived);
         Assert.Empty(harness.Approver.Received);
-        Assert.All(harness.AuditLines(), line => Assert.Equal("out-of-scope", JsonDocument.Parse(line).RootElement.GetProperty("method").GetString()));
+        Assert.All(harness.AuditLines(), line => Assert.Equal("out-of-scope", JsonElement.Parse(line).GetProperty("method").GetString()));
     }
 
     [Fact]

@@ -182,8 +182,8 @@ public static class FolderSeal
             }
         }
 
-        var heldInValues = document.Lines.Sum(line => line.Literal?.Split('\n').Skip(1).Count(part => part.TrimStart().StartsWith('#')) ?? 0);
-        var comments = Math.Max(0, raw.Count(line => line.StartsWith('#')) - heldInValues);
+        var heldInValues = document.Lines.Sum(line => line.Literal?.Split('\n').Skip(1).Count(part => part.TrimStart().StartsWith('#', StringComparison.Ordinal)) ?? 0);
+        var comments = Math.Max(0, raw.Count(line => line.StartsWith('#', StringComparison.Ordinal)) - heldInValues);
         rewrites = new FolderRewrites(stageFreed, requoted, comments);
         problem = string.Empty;
         return true;

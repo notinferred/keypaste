@@ -311,7 +311,7 @@ public static class McpServerLocator
     internal static string Upgradable(string path, Func<string, bool> exists)
     {
         var keg = path.IndexOf(_homebrewKeg, StringComparison.Ordinal);
-        var afterVersion = keg < 0 ? -1 : path.IndexOf('/', keg + _homebrewKeg.Length);
+        var afterVersion = keg < 0 ? -1 : path.IndexOf('/', keg + _homebrewKeg.Length, StringComparison.Ordinal);
         if (afterVersion < 0)
         {
             return path;

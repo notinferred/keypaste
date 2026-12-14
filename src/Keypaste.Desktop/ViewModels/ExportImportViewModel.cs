@@ -411,7 +411,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         var named = System.IO.Path.GetFileName(_path) + " ";
         var why = error.StartsWith(named, StringComparison.Ordinal) ? "This file " + error[named.Length..] : error;
         why = Prose(why);
-        return why.EndsWith('.') ? why : why + ".";
+        return why.EndsWith('.', StringComparison.Ordinal) ? why : why + ".";
     }
 
     private void OnLocked(object? sender, VaultLockReason reason)

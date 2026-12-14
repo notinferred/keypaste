@@ -115,7 +115,7 @@ public sealed partial class ConnectClientTests
         var edit = Assert.Single(ToolHome.Say(app, "^preview end", "connect cursor").Preview());
         var planned = EditRegex().Match(edit);
         Assert.True(planned.Success, $"the Cursor plan is not the edit of keypaste's entry naming its backup: {edit}");
-        var entry = JsonDocument.Parse(planned.Groups[1].Value).RootElement;
+        var entry = JsonElement.Parse(planned.Groups[1].Value);
         var args = entry.GetProperty("args").EnumerateArray().Select(a => a.GetString()!).ToList();
         Assert.Equal(["--client-label", "cursor", "--allow-run", "--expose", "**"], args[args.IndexOf("--client-label")..]);
 
@@ -158,7 +158,7 @@ public sealed partial class ConnectClientTests
 
     private static bool Says(string json, string subject, string status)
     {
-        var rows = JsonDocument.Parse(json).RootElement.EnumerateArray().Where(row => row.GetProperty("subject").GetString() == subject).ToList();
+        var rows = JsonElement.Parse(json).EnumerateArray().Where(row => row.GetProperty("subject").GetString() == subject).ToList();
         return rows.Count > 0 && rows.All(row => row.GetProperty("status").GetString() == status);
     }
 
@@ -265,7 +265,7 @@ public sealed partial class ConnectClientTests
 
         internal string Registered()
         {
-            var server = JsonDocument.Parse(File.ReadAllText(ClaudeConfig)).RootElement.GetProperty("mcpServers").GetProperty("keypaste");
+            var server = JsonElement.Parse(File.ReadAllText(ClaudeConfig)).GetProperty("mcpServers").GetProperty("keypaste");
             return string.Join(' ', [server.GetProperty("command").GetString()!, .. server.GetProperty("args").EnumerateArray().Select(a => a.GetString()!)]);
         }
 

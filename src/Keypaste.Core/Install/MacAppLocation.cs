@@ -37,7 +37,7 @@ internal static partial class MacAppLocation
             return null;
         }
 
-        var end = bundle.IndexOf('/', _volumes.Length);
+        var end = bundle.IndexOf('/', _volumes.Length, StringComparison.Ordinal);
         return end < 0 ? null : bundle[..end];
     }
 

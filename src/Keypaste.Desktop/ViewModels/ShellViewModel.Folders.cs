@@ -197,7 +197,7 @@ internal sealed partial class ShellViewModel
             return null;
         }
 
-        var slash = groupPath.LastIndexOf('/');
+        var slash = groupPath.LastIndexOf('/', StringComparison.Ordinal);
         var renamed = slash < 0 ? name : $"{groupPath[..slash]}/{name}";
         var beneath = open.ReadEntries()
             .Where(entry => entry.GroupPath == groupPath || entry.GroupPath.StartsWith(groupPath + "/", StringComparison.Ordinal))

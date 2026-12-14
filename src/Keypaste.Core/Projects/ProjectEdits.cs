@@ -498,13 +498,13 @@ public static class ProjectReferenceRename
         {
             var equals = lines[i].IndexOf('=', StringComparison.Ordinal);
 
-            if (lines[i].TrimStart().StartsWith('#') || equals < 0)
+            if (lines[i].TrimStart().StartsWith('#', StringComparison.Ordinal) || equals < 0)
             {
                 continue;
             }
 
             var value = lines[i][(equals + 1)..];
-            var quote = value.StartsWith('"') ? "\"" : string.Empty;
+            var quote = value.StartsWith('"', StringComparison.Ordinal) ? "\"" : string.Empty;
 
             if (value[quote.Length..].StartsWith(from, StringComparison.Ordinal))
             {

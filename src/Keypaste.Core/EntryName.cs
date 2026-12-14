@@ -79,7 +79,7 @@ public sealed record EntryName(string GroupPath, string Title)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        var slash = path.LastIndexOf('/');
+        var slash = path.LastIndexOf('/', StringComparison.Ordinal);
 
         return slash < 0 ? new EntryName(string.Empty, path) : new EntryName(path[..slash], path[(slash + 1)..]);
     }
