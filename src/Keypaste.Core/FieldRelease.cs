@@ -8,8 +8,9 @@ namespace Keypaste.Core;
 /// reference, auto-type, a share, a project's export or <c>.env</c> copy, and the person's own terminal.
 /// </summary>
 /// <remarks>
-/// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, and
-/// a File or a Reference nothing until their own release is built. A setup key, a Private key or a Passkey leaves as stored only to an agent
+/// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, a
+/// File nothing until its own release is built, and a Reference nothing here, since only an agent's request, browser fill and auto-type follow
+/// one to its source. A setup key, a Private key or a Passkey leaves as stored only to an agent
 /// under a rule naming it that the person confirmed in the app.
 /// </remarks>
 public static class FieldRelease
@@ -66,7 +67,8 @@ public static class FieldRelease
     /// <returns>Such as <c>is a private key, which keypaste never releases as stored</c>.</returns>
     public static string Refusal(FieldType type) => type switch
     {
-        FieldType.File or FieldType.Reference => $"is a {FieldTypes.Word(type)}, which keypaste does not release this way yet",
+        FieldType.File => $"is a {FieldTypes.Word(type)}, which keypaste does not release this way yet",
+        FieldType.Reference => "is a reference, which keypaste follows only for an agent's request, browser fill and auto-type",
         _ => $"is a {FieldTypes.Word(type)}, which keypaste never releases as stored",
     };
 

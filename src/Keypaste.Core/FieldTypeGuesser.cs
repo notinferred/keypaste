@@ -12,7 +12,7 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields, a whole
-/// <c>{REF:}</c>, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a connection string with a password,
+/// <c>{REF:}</c> or <c>kp://</c> reference, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a connection string with a password,
 /// a base32 setup key; then, for an unprotected field whose name holds no secret word, a web address that carries no credential, an email address, a
 /// date, a checkbox, several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never guessed a type shown
 /// in the clear. A guess is a starting point the person confirms.
@@ -86,7 +86,7 @@ public static partial class FieldTypeGuesser
             return null;
         }
 
-        if (ReferencePattern().IsMatch(value))
+        if (FieldReferences.IsReference(value))
         {
             return FieldType.Reference;
         }
@@ -238,10 +238,6 @@ public static partial class FieldTypeGuesser
 
     private static bool HoldsAny(string name, string[] words) =>
         words.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
-
-    // KeePassXC's own pattern for a field reference, here the whole value.
-    [GeneratedRegex(@"^\{REF:[TUPANI]@[TUPANIO]:[^}]+\}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ReferencePattern();
 
     [GeneratedRegex(@"[?&]secret=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex OtpauthSecretPattern();

@@ -185,6 +185,36 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    public bool TryFollow(EntryName name, string field, out ReferenceSource? source, out string? refusal, out CredentialFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        source = null;
+        refusal = null;
+
+        if (_unlockedVault() is not { } vault)
+        {
+            failure = CredentialFailure.VaultLocked;
+            return false;
+        }
+
+        try
+        {
+            failure = Failure(vault.ReadSavedReference(name, field, out var followed));
+            source = followed?.Reached;
+            refusal = followed?.Refusal;
+        }
+        catch (Exception)
+        {
+            // As in TryReadEntries: whatever the vault throws, the answer is a refusal (law 7).
+            failure = CredentialFailure.Failed;
+        }
+
+        return failure == CredentialFailure.None;
+    }
+
+    /// <inheritdoc/>
     public bool TryResolve(
         string entryArgument,
         [NotNullWhen(true)] out EntryName? name,
@@ -325,10 +355,18 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        // Neither has a release of its own yet, so neither leaves as stored (law 7).
-        if (type is FieldType.File or FieldType.Reference)
+        // A File has no release of its own yet, so it does not leave as stored (law 7).
+        if (type is FieldType.File)
         {
             failure = CredentialFailure.NoSuchField;
+            return false;
+        }
+
+        // A reference is followed before anything is decided, so a read of one here was decided on the wrong field; its text never leaves as a value (law 7).
+        if (type is FieldType.Reference || FieldReferences.IsReference(stored))
+        {
+            failure = CredentialFailure.Unfilled;
+            unfilled = "is a reference, which keypaste follows only when an agent asks for that field alone";
             return false;
         }
 

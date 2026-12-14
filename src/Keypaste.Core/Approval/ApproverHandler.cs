@@ -452,13 +452,19 @@ public sealed partial class ApproverHandler
         EntryExposure.Permits(exposure.Reach(name, _source.Tags(name)), field);
 
     /// <summary>Decides a request one item answers to, from the re-check of what the agent can see on.</summary>
+    /// <remarks>
+    /// A field whose whole value is a reference is decided as its source: the source's type and rule decide it and the source is read, as
+    /// one credential, and the prompt and the log line name both fields. The bridge must reach both items. A reference that leads nowhere is
+    /// refused, never released as its text (law 7).
+    /// </remarks>
     private async ValueTask<CredentialReply> DecideAsync(
         CredentialRequest request,
         AgentRules rules,
         EntryExposure exposure,
         EntryName name,
         string connectionId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Referred? referred = null)
     {
         // The re-check that makes handles safe. The bridge can test a path against its globs
         // before forwarding, but it cannot resolve a handle or read a tag without the vault, so
@@ -475,11 +481,53 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
+        if (referred is null && request.Attachment is null)
+        {
+            if (!_source.TryFollow(name, request.Field, out var source, out var broken, out var unread))
+            {
+                return Unresolved(unread);
+            }
+
+            if (broken is not null)
+            {
+                var shown = EntryName.Shown(name);
+                var reason = $"the item's {EntryNameSanitizer.Sanitize(request.Field).Text} {broken}";
+                _narrate?.Invoke($"refused {shown}: {reason}");
+                return Refused(AuditMethod.Unfillable, reason, shown) with { Item = _source.ItemId(name) };
+            }
+
+            if (source is { Field: "title" })
+            {
+                return Refused(AuditMethod.Unfillable, $"the item's {EntryNameSanitizer.Sanitize(request.Field).Text} is a reference to an item's title, which keypaste gives an agent by listing it, not as a field", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
+            }
+
+            if (source is not null)
+            {
+                var through = new Referred(name, request.Field, source.Shown, RequiresLiveApproval(name));
+                var sourceReach = exposure.Reach(source.Item, _source.Tags(source.Item));
+
+                if (sourceReach == ExposureReach.None || !EntryExposure.Permits(sourceReach, source.Field))
+                {
+                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach through this bridge", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
+                }
+
+                var reply = await DecideAsync(request with { Field = source.Field }, rules, exposure, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
+
+                // The line names the field asked for, and in its reason the source that decided it.
+                return reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) };
+            }
+        }
+
         var display = EntryName.Shown(name);
         var itemId = _source.ItemId(name);
         var subject = Subject(request);
         var agent = Named(request);
         var decided = Decide(rules, agent, name, request.Field, subject);
+
+        if (referred is not null)
+        {
+            display = referred.Display;
+        }
 
         if (decided.Rule == AccessRule.Block)
         {
@@ -506,7 +554,7 @@ public sealed partial class ApproverHandler
         }
 
         // A protected environment's value is asked about every time, as a run of its set is: no rule or always answer releases it.
-        var live = RequiresLiveApproval(name);
+        var live = RequiresLiveApproval(name) || referred?.Live == true;
 
         // So is a value the person typed at this agent's request, which a rule or an always answer would otherwise hand back to it (T-77).
         var typed = TypedForThis(name, request.Field, agent);
@@ -535,7 +583,7 @@ public sealed partial class ApproverHandler
 
         var lasts = rules.AlwaysAllowLasts;
         var offersAlways = !everyTime && agent is not null && itemId is not null && HasRoom(rules);
-        var prompt = ApprovalPrompt.For(request.ClientName, name, Shown(request), request.Reason, request.ClientLabel) with
+        var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Shown(request), request.Reason, request.ClientLabel) with
         {
             Item = itemId,
             Protected = live,
@@ -1104,4 +1152,21 @@ public sealed partial class ApproverHandler
         CredentialFailure.TooLarge => $"the attachment is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste releases",
         _ => "the vault could not be read",
     };
+
+    /// <summary>The field an agent asked for whose reference led to the field being decided.</summary>
+    /// <param name="Name">The item holding the reference.</param>
+    /// <param name="Field">The field holding it, as the request named it.</param>
+    /// <param name="Source">The source, as <see cref="ReferenceSource.Shown"/> names it.</param>
+    /// <param name="Live">Whether the referring item is asked about every time, as a protected environment's is.</param>
+    private sealed record Referred(EntryName Name, string Field, string Source, bool Live)
+    {
+        /// <summary>What a prompt says is asked for: the field, then the source, such as <c>STRIPE_KEY → work/Stripe › password</c>.</summary>
+        internal string Asked => $"{EntryNameSanitizer.Sanitize(Field).Text} → {Source}";
+
+        /// <summary>How the operator's terminal names the request.</summary>
+        internal string Display => $"{EntryName.Shown(Name)} › {Asked}";
+
+        /// <summary>The type and release form a line names, after the source that decided them.</summary>
+        internal string Naming(string? typed) => typed is { Length: > 0 } ? $"reference to {Source}; {typed}" : $"reference to {Source}";
+    }
 }

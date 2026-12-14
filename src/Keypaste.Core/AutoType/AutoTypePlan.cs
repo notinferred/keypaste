@@ -169,6 +169,16 @@ public sealed class AutoTypePlan : IDisposable
                 : ", which names no field of its item"));
         }
 
+        // A whole-value reference types its source's value, under the source's type, as KeePass and KeePassXC follow one.
+        if (FieldReferences.IsReference(stored) && item.Follow(token.Field) is { } followed)
+        {
+            return followed.Value is { } through
+                ? through.Any(char.IsControl)
+                    ? Refused($"{Subject(token.Field)} a reference to a value with a control character, such as a line break or a tab, and keypaste types those keys only from the sequence")
+                    : through.Length > 0 ? Add(new AutoTypeText(through), 1) : null
+                : Refused($"{Subject(token.Field)} {Holds(followed.Refusal!)}");
+        }
+
         var type = item.TypeOf(token.Field);
 
         if (!FieldRelease.Reaches(type))
@@ -235,6 +245,22 @@ public sealed class AutoTypePlan : IDisposable
         return Add(new AutoTypeCode(_totp), 1);
     }
 
+    /// <summary>A refusal that completes a sentence about a field, such as <c>is a reference that leads back to itself</c>, as it follows <see cref="Subject"/>.</summary>
+    private static string Holds(string refusal) => refusal.StartsWith("is ", StringComparison.Ordinal) ? refusal[3..] : refusal;
+
+    /// <summary>A field as a sequence names it, as a request names it: a standard field in lower case, a custom field as it is.</summary>
+    /// <param name="field">The field as a sequence names it, such as <c>UserName</c>.</param>
+    /// <returns>Such as <c>username</c>.</returns>
+    internal static string Requested(string field) => field switch
+    {
+        "Title" => "title",
+        "UserName" => "username",
+        "Password" => "password",
+        "URL" => "url",
+        "Notes" => "notes",
+        _ => field,
+    };
+
     /// <summary>What a refusal inside a field says the field is, with the verb that follows it.</summary>
     private static string Subject(string field) => field switch
     {
@@ -256,13 +282,17 @@ public sealed class AutoTypePlan : IDisposable
 /// <param name="fill">Fills a value of the item in as a placeholder fills one.</param>
 /// <param name="totp">Reads the item's TOTP.</param>
 /// <param name="type">The type that decides a field, standard or custom.</param>
+/// <param name="follow">What a field whose whole value is a reference types, its source's value as the source's type releases it; null for a field holding none.</param>
 internal sealed class AutoTypeItem(
     Func<string, bool> has,
     Func<string, string?> read,
     Func<string, PlaceholderFill> fill,
     TotpReader totp,
-    Func<string, FieldType> type)
+    Func<string, FieldType> type,
+    Func<string, PlaceholderFill?> follow)
 {
+    internal PlaceholderFill? Follow(string field) => follow(field);
+
     internal bool Has(string field) => has(field);
 
     internal string? Read(string field) => read(field);

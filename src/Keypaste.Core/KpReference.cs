@@ -39,19 +39,20 @@ public sealed record StageFreeReference(string Project, string Key, string? Id =
     public override string ToString() => KpReferences.WithId(KpReferences.For(Project, Key), Id);
 }
 
-/// <summary>One field of one vault entry: <c>kp:///&lt;group…&gt;/&lt;title&gt;[#field]</c>.</summary>
+/// <summary>One field of one vault entry: <c>kp:///&lt;group…&gt;/&lt;title&gt;[?id=&lt;UUID&gt;][#field]</c>.</summary>
 /// <param name="Entry">The entry, by group and title.</param>
 /// <param name="Field">A field <see cref="CredentialFields.IsReleasable"/> accepts, <c>password</c> when the reference names none.</param>
-public sealed record EntryReference(EntryName Entry, string Field) : KpReference
+/// <param name="Item">The item's UUID as upper-case hex, which finds it whatever its name is now, or null for a reference by name alone.</param>
+public sealed record EntryReference(EntryName Entry, string Field, string? Item = null) : KpReference
 {
     /// <inheritdoc/>
-    public override string ToString() => KpReferences.For(Entry, Field);
+    public override string ToString() => KpReferences.For(Entry, Field, Item);
 }
 
 /// <summary>Reads and writes <c>kp://</c> references.</summary>
 /// <remarks>
 /// A non-empty authority names an env value, in a named stage or the one the run chooses, optionally
-/// with <c>?id=</c> and its variable's ID, and an empty one (<c>kp:///</c>) a vault entry, its field after <c>#</c>. Every byte outside <c>ALPHA / DIGIT / - . _ ~</c> is
+/// with <c>?id=</c> and its variable's ID, and an empty one (<c>kp:///</c>) a vault entry, optionally with <c>?id=</c> and its UUID, its field after <c>#</c>. Every byte outside <c>ALPHA / DIGIT / - . _ ~</c> is
 /// percent-encoded, so a written reference never holds whitespace, a quote or a separator of its
 /// own, and a title holding <c>/</c> stays one segment.
 /// </remarks>
@@ -72,7 +73,16 @@ public static class KpReferences
     /// <param name="reference">The reference, when this returns true.</param>
     /// <param name="error">Why it is not one, otherwise empty.</param>
     /// <returns>Whether <paramref name="text"/> is a well-formed reference.</returns>
-    public static bool TryParse(string text, [NotNullWhen(true)] out KpReference? reference, out string error)
+    public static bool TryParse(string text, [NotNullWhen(true)] out KpReference? reference, out string error) =>
+        TryParseAny(text, anyField: false, out reference, out error);
+
+    /// <summary>Parses a reference, as a Reference field holds one: an item reference may then name any custom field an agent may name, percent-encoded after <c>#</c>.</summary>
+    /// <param name="text">The reference as written.</param>
+    /// <param name="anyField">Whether an item reference may name any field <see cref="CredentialFields.IsAgentCustom"/> accepts, not only one <see cref="CredentialFields.IsReleasable"/> does.</param>
+    /// <param name="reference">The reference, when this returns true.</param>
+    /// <param name="error">Why it is not one, otherwise empty.</param>
+    /// <returns>Whether <paramref name="text"/> is a well-formed reference.</returns>
+    internal static bool TryParseAny(string text, bool anyField, [NotNullWhen(true)] out KpReference? reference, out string error)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -93,7 +103,7 @@ public static class KpReferences
         var rest = text[Scheme.Length..];
 
         return rest.StartsWith('/', StringComparison.Ordinal)
-            ? TryParseEntry(rest[1..], out reference, out error)
+            ? TryParseEntry(rest[1..], anyField, out reference, out error)
             : TryParseEnv(rest, out reference, out error);
     }
 
@@ -148,8 +158,10 @@ public static class KpReferences
     /// <summary>The reference to one field of one vault entry.</summary>
     /// <param name="entry">The entry.</param>
     /// <param name="field">The field; the password is written without a fragment.</param>
+    /// <param name="item">The item's UUID as 32 hex digits, written upper-case as <c>?id=</c>, or null for a reference by name alone.</param>
     /// <returns>The canonical reference.</returns>
-    public static string For(EntryName entry, string field = _defaultField)
+    /// <exception cref="ArgumentException"><paramref name="item"/> is not 32 hex digits.</exception>
+    public static string For(EntryName entry, string field = _defaultField, string? item = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(field);
@@ -166,7 +178,19 @@ public static class KpReferences
 
         path.Append(Encode(entry.Title));
 
-        return string.Equals(field, _defaultField, StringComparison.Ordinal) ? path.ToString() : path.Append('#').Append(field).ToString();
+        if (item is not null)
+        {
+            if (!IsItemId(item))
+            {
+                throw new ArgumentException("not an item's UUID", nameof(item));
+            }
+
+            path.Append(_idQuery).Append(FieldReferences.UpperHex(item));
+        }
+
+        // A field a run reads is written as it is; any other a Reference field names is percent-encoded like a segment.
+        return string.Equals(field, _defaultField, StringComparison.Ordinal) ? path.ToString()
+            : path.Append('#').Append(CredentialFields.IsReleasable(field) ? field : Encode(field)).ToString();
     }
 
     /// <summary>How a screen names an entry: its entry reference.</summary>
@@ -231,15 +255,38 @@ public static class KpReferences
         return true;
     }
 
-    private static bool TryParseEntry(string rest, [NotNullWhen(true)] out KpReference? reference, out string error)
+    private static bool TryParseEntry(string rest, bool anyField, [NotNullWhen(true)] out KpReference? reference, out string error)
     {
         reference = null;
 
         var hash = rest.IndexOf('#', StringComparison.Ordinal);
         var field = hash < 0 ? _defaultField : rest[(hash + 1)..];
-        var segments = (hash < 0 ? rest : rest[..hash]).Split('/');
 
-        if (!CredentialFields.IsReleasable(field))
+        if (anyField && field.Contains('%', StringComparison.Ordinal) && !TryDecode(field, out field, out error))
+        {
+            return false;
+        }
+
+        var path = hash < 0 ? rest : rest[..hash];
+        string? item = null;
+        var query = path.IndexOf('?', StringComparison.Ordinal);
+
+        if (query >= 0)
+        {
+            item = path[query..].StartsWith(_idQuery, StringComparison.Ordinal) ? path[(query + _idQuery.Length)..] : null;
+
+            if (item is null || !IsItemId(item))
+            {
+                error = $"a reference to an item ends its path, if at all, with {_idQuery}<item UUID>, 32 hex digits";
+                return false;
+            }
+
+            path = path[..query];
+        }
+
+        var segments = path.Split('/');
+
+        if (!CredentialFields.IsReleasable(field) && !(anyField && CredentialFields.IsAgentCustom(field)))
         {
             error = $"'{field}' is not a field; use {CredentialFields.Rule}";
             return false;
@@ -261,7 +308,7 @@ public static class KpReferences
             }
         }
 
-        reference = new EntryReference(new EntryName(string.Join('/', decoded[..^1]), decoded[^1]), field);
+        reference = new EntryReference(new EntryName(string.Join('/', decoded[..^1]), decoded[^1]), field, item is null ? null : FieldReferences.UpperHex(item));
         error = string.Empty;
         return true;
     }
@@ -345,6 +392,8 @@ public static class KpReferences
 
         return encoded.ToString();
     }
+
+    private static bool IsItemId(string item) => item.Length == 32 && item.All(char.IsAsciiHexDigit);
 
     private static bool IsUnreserved(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~';
 }

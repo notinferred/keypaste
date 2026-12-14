@@ -176,7 +176,8 @@ public sealed class TypedReleasePathsTests : IDisposable
                 refusal = null;
                 return null;
             },
-            name => fields[name].Type);
+            name => fields[name].Type,
+            _ => null);
 
         return AutoTypePlan.Resolve(new AutoTypeSettings(true, false, sequence, [], [new GroupAutoType(null, string.Empty)], true, true, null), string.Empty, _at09, item, WindowPattern.Timeout);
     }

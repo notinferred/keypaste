@@ -9,7 +9,11 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Security
 
 - **One-time code fields:** A custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, was given to an agent that asked for it as its setup key. An agent now gets only its current code.
-- **Field types on every path:** A field's type now decides what leaves keypaste wherever a value is read: agents' requests, listings and suggestions, `keypaste run` and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, share links, a project's export and `.env` copy, and `keypaste get` and `show --reveal`. A one-time code gives only its current code, and a Private key or a Passkey gives nothing unless a rule naming it, confirmed in the app, allows it. A File or a Reference field is refused until each has a release of its own. A field with no type counts as Secret.
+- **Field types on every path:** A field's type now decides what leaves keypaste wherever a value is read: agents' requests, listings and suggestions, `keypaste run` and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, share links, a project's export and `.env` copy, and `keypaste get` and `show --reveal`. A one-time code gives only its current code, and a Private key or a Passkey gives nothing unless a rule naming it, confirmed in the app, allows it. A File field is refused until it has a release of its own. A field with no type counts as Secret.
+
+### New
+
+- **References:** A field whose whole value is a reference gives its source's value: KeePass's `{REF:P@I:<UUID>}` to a standard field, as KeePassXC writes it, or `kp:///<group>/<title>?id=<UUID>#<field>` to a custom field. The source's type and rule decide, as one credential, and the prompt and the audit log name both fields, such as "STRIPE_KEY → work/Stripe › Secret key". An agent's request, browser fill and auto-type follow a reference up to 10 deep, through a reference KeePassXC wrote too; one whose source is missing, that loops or that names no one item is refused, never given as its text. The bridge must reach both items. A field typed Reference whose value another app replaced with a plain one is guessed again, safe-first.
 
 ### Improved
 

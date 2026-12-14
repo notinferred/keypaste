@@ -39,7 +39,8 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// The stored layout's fields the entry holds, each once, in stored order. A type shown in the clear holds only while the
-    /// field keeps the value keypaste typed, since another program may since have put a secret there; any other type holds
+    /// field keeps the value keypaste typed, since another program may since have put a secret there; a Reference holds only while
+    /// the value is still a whole reference, and otherwise the value is guessed again, safe-first; any other type holds
     /// whatever the value becomes. A token keypaste does not know counts as a guessed Secret; anything malformed is skipped.
     /// </summary>
     private static List<LayoutField> StoredLayout(PwEntry entry) =>
@@ -48,9 +49,20 @@ internal sealed partial class KeePassInterop
             .Where(field => IsHeld(entry, field.Name))
             .Select(field => field.Type is { } token && FieldTypes.Read(token) is var (type, unknown)
                 && (!FieldTypes.Of(type).IsFingerprinted || string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
-                    ? new LayoutField(field.Name, type, unknown || field.Guessed)
+                    ? type == FieldType.Reference ? Referring(entry, field.Name, unknown || field.Guessed) : new LayoutField(field.Name, type, unknown || field.Guessed)
                     : new LayoutField(field.Name, null, false)),
     ];
+
+    /// <summary>A field stored as a Reference: still one while its whole value is a reference, otherwise its value guessed again, safe-first.</summary>
+    private static LayoutField Referring(PwEntry entry, string name, bool guessed)
+    {
+        var held = entry.Strings.Get(name)!;
+        var value = held.ReadString();
+
+        return FieldReferences.IsReference(value)
+            ? new LayoutField(name, FieldType.Reference, guessed)
+            : new LayoutField(name, FieldTypeGuesser.Guess(name, value, held.IsProtected), true);
+    }
 
     /// <summary>The stored layout's fields as written, each name once, or null when there is none or it is not a list.</summary>
     private static List<StoredField>? ReadStored(PwEntry entry)

@@ -47,6 +47,9 @@ public sealed class FieldTypeGuesserTests
     [InlineData("{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
     [InlineData("{ref:u@t:GitHub}")]
     [InlineData("{REF:A@O:needle}")]
+    [InlineData("kp:///work/Stripe?id=46C9B1FFBD4ABC4BBB260C6190BAD20C#Secret%20key")]
+    [InlineData("kp:///work/Stripe#STRIPE_KEY")]
+    [InlineData("kp://acme-api/dev/STRIPE_KEY")]
     public void A_whole_field_reference_is_a_reference(string value) =>
         Assert.Equal(FieldType.Reference, FieldTypeGuesser.Guess("Linked", value, isProtected: false));
 
@@ -54,6 +57,8 @@ public sealed class FieldTypeGuesserTests
     [InlineData("see {REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
     [InlineData("{REF:O@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
     [InlineData("{REF:P@I:}")]
+    [InlineData("see kp:///work/Stripe#STRIPE_KEY")]
+    [InlineData("kp:///work/Stripe?id=46C9#STRIPE_KEY")]
     public void A_reference_that_is_not_the_whole_value_or_not_well_formed_is_not_one(string value) =>
         Assert.NotEqual(FieldType.Reference, FieldTypeGuesser.Guess("Linked", value, isProtected: false));
 

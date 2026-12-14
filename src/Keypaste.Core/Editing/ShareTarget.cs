@@ -50,7 +50,8 @@ public static class ShareTarget
         VaultEntry? found;
         try
         {
-            found = vault.Find(name);
+            // A reference with the item's UUID finds that item whatever its name is now.
+            found = reference.Item is { } item ? vault.EntryNameOf(item) is { } current ? vault.Find(current) : null : vault.Find(name);
         }
         catch (VaultException)
         {
