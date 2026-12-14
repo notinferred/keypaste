@@ -22,12 +22,12 @@
   <Window.Resources>
     <SolidColorBrush x:Key="CardSurface" Color="#0b111c" />
     <SolidColorBrush x:Key="CardRing" Color="#17FFFFFF" />
-    <SolidColorBrush x:Key="CardInk" Color="#eef2f8" />
-    <SolidColorBrush x:Key="CardMuted" Color="#8a93a3" />
-    <SolidColorBrush x:Key="CardDim" Color="#5d6675" />
+    <SolidColorBrush x:Key="CardInk" Color="#e6ebf3" />
+    <SolidColorBrush x:Key="CardMuted" Color="#8a96a8" />
+    <SolidColorBrush x:Key="CardDim" Color="#5d6878" />
     <SolidColorBrush x:Key="CardAccent" Color="#4b93ff" />
-    <SolidColorBrush x:Key="CardDanger" Color="#f7857d" />
-    <SolidColorBrush x:Key="CardFill" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="CardDanger" Color="#ff9b9b" />
+    <SolidColorBrush x:Key="CardFill" Color="#0DFFFFFF" />
   </Window.Resources>
 
   <Window.Styles>
