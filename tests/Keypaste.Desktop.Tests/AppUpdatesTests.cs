@@ -90,6 +90,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task A_release_a_check_finds_is_downloaded_and_checked_in_the_background_and_the_notice_offers_it()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1", "Fixes the idle lock.");
         var preferences = new DesktopPreferences(_home.Path);
         using var updates = Updates(preferences);
@@ -248,6 +249,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task A_quit_installs_only_within_25_hours_of_a_check_that_offered_it_so_a_sleep_then_a_quit_waits_for_a_check()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
         using var updates = Updates(new DesktopPreferences(_home.Path));
         await updates.CheckNowCommand.ExecuteAsync(null);
@@ -372,6 +374,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task A_quit_before_48_hours_installs_nothing_and_a_quit_after_installs_without_opening_the_app()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
         using var updates = Updates(new DesktopPreferences(_home.Path));
         await updates.CheckNowCommand.ExecuteAsync(null);
@@ -395,6 +398,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task The_48_hours_count_from_when_this_computer_first_found_the_release_across_restarts()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
 
         using (var first = Updates(new DesktopPreferences(_home.Path)))
@@ -412,15 +416,17 @@ public sealed class AppUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task With_install_updates_automatically_off_a_quit_never_installs_and_update_now_still_does()
+    public async Task By_default_a_quit_never_installs_and_the_notice_offers_update_now()
     {
         _updater.Offer = Feed("1.0.1");
         var preferences = new DesktopPreferences(_home.Path);
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = false });
+        Assert.False(preferences.Current.InstallUpdatesAutomatically);
         using var updates = Updates(preferences);
         await updates.CheckNowCommand.ExecuteAsync(null);
 
         Assert.Equal(UpdateState.Ready, updates.State);
+        Assert.True(updates.ShowsNotice);
+        Assert.True(updates.NoticeOffersUpdateNow);
         Assert.False(updates.NoticeOffersDisable);
         Assert.Equal("keypaste 1.0.1 is ready. It installs when you choose Update now.", updates.Status);
         _clock.Advance(AppUpdates.InstallAtQuitAfter * 10);
@@ -449,6 +455,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task Disable_automatic_updates_turns_the_setting_off_and_the_notice_keeps_update_now()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
         var preferences = new DesktopPreferences(_home.Path);
         using var updates = Updates(preferences);
@@ -489,6 +496,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task A_later_release_replaces_a_ready_one_and_starts_its_own_48_hours()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
         using var updates = Updates(new DesktopPreferences(_home.Path));
         await updates.CheckNowCommand.ExecuteAsync(null);
@@ -508,6 +516,7 @@ public sealed class AppUpdatesTests : IDisposable
     [Fact]
     public async Task A_check_that_reaches_nothing_keeps_the_ready_update_but_holds_back_the_install_at_quit()
     {
+        InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
         using var updates = Updates(new DesktopPreferences(_home.Path));
         await updates.CheckNowCommand.ExecuteAsync(null);
@@ -772,6 +781,13 @@ public sealed class AppUpdatesTests : IDisposable
         {
             await Task.Yield();
         }
+    }
+
+    /// <summary>Turns on Settings › General › Install updates automatically, which is off by default.</summary>
+    private void InstallUpdatesAutomatically()
+    {
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
     }
 
     private AppUpdates Updates(DesktopPreferences preferences) =>

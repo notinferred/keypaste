@@ -132,6 +132,7 @@ internal static class ScreenDrawing
         using var updater = new RenderedUpdater();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home);
         var preferences = new DesktopPreferences(demo.Home);
+        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
         using var settings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
 

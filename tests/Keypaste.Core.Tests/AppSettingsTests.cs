@@ -338,13 +338,18 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
     }
 
-    /// <summary>Installing updates at a quit is on until a 0 turns it off, and the updater's records read back as written, beside what the section holds.</summary>
+    /// <summary>Installing updates at a quit is off until a 1 turns it on, and the updater's records read back as written, beside what the section holds.</summary>
     [Fact]
-    public void Installing_updates_is_on_until_a_0_and_the_updaters_records_read_back()
+    public void Installing_updates_is_off_until_a_1_and_the_updaters_records_read_back()
     {
-        Assert.True(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
+        Assert.False(AppSettings.Default.InstallUpdatesAutomatically);
+        Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
         Assert.Null(AppSettings.Load(SettingsFile).UpdateFound);
 
+        File.WriteAllText(SettingsFile, "[[updates]]\ncheck_automatically = 1\nnote = \"kept\"\n");
+        Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
+        File.WriteAllText(SettingsFile, "[[updates]]\ncheck_automatically = 1\ninstall_automatically = 1\nnote = \"kept\"\n");
+        Assert.True(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
         File.WriteAllText(SettingsFile, "[[updates]]\ncheck_automatically = 1\ninstall_automatically = 0\nnote = \"kept\"\n");
         Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
 
@@ -365,6 +370,11 @@ public sealed class AppSettingsTests : IDisposable
         File.Delete(SettingsFile);
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[updates]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { InstallUpdatesAutomatically = true }));
+        Assert.Contains("install_automatically = 1", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.True(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+        Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
     }
 
     /// <summary>The tour is unseen until a 1 says so, kept beside what its section holds, and written only once seen.</summary>
