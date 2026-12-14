@@ -34,7 +34,7 @@ internal static class ToolSchemas
     /// case, a one-time code's seed field or <c>attachment</c>, each list taken from Core so the schema and the owner's check never drift.
     /// </summary>
     /// <remarks>No lookahead, which clients using RE2 cannot compile, so a standard name in any case is spelled letter by letter.</remarks>
-    private static readonly string FieldRule = WriteFieldRule();
+    private static readonly string _fieldRule = WriteFieldRule();
 
     /// <summary>
     /// <c>list_entry_names</c> takes nothing at all.
@@ -178,7 +178,7 @@ internal static class ToolSchemas
         """;
 
     /// <summary>The four arguments the build prompt specifies for <c>request_credential</c>.</summary>
-    /// <remarks><c>field</c> refuses the names <c>CredentialRequestRules.Check</c> refuses (<see cref="FieldRule"/>).</remarks>
+    /// <remarks><c>field</c> refuses the names <c>CredentialRequestRules.Check</c> refuses (<see cref="_fieldRule"/>).</remarks>
     internal static readonly string CredentialInputJson = $$"""
         {
           "type": "object",
@@ -193,7 +193,7 @@ internal static class ToolSchemas
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "anyOf": {{FieldRule}},
+              "anyOf": {{_fieldRule}},
               "description": "Which single field to release: password, username, url or notes; totp for the item's current TOTP code, never its seed; or the exact name of one of the item's custom fields, as list_entry_names gives it, such as OPENAI_API_KEY. Never more than one."
             },
             "vault": {
@@ -237,7 +237,7 @@ internal static class ToolSchemas
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128,
-                    "anyOf": {{FieldRule}},
+                    "anyOf": {{_fieldRule}},
                     "description": "One field of that item, as request_credential takes it; never an attachment."
                   }
                 },
