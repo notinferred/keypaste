@@ -327,7 +327,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectListing(PwGroup group, string groupPath, List<ListedEntry> listed, PwGroup? bin)
+    private void CollectListing(PwGroup group, string groupPath, List<ListedEntry> listed, PwGroup? bin)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -343,7 +343,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, bool showsUsername, bool showsLinkedHosts)
+    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, bool showsUsername, bool showsLinkedHosts)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -395,14 +395,32 @@ internal sealed partial class KeePassInterop
         return [.. uuids.Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>The type that decides each of an entry's custom fields, read without reading a value.</summary>
-    private static Dictionary<string, FieldType> TypesOf(PwEntry entry)
+    /// <summary>The field types this computer knows fields by, which <see cref="TypesOf"/> decides by; null decides by the stored type alone.</summary>
+    internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
+
+    /// <summary>The type that decides each of an entry's custom fields, read without reading a value: never looser than what this computer recorded.</summary>
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry)
     {
         var kind = KindOf(entry);
-        return FieldsOf(entry).ToDictionary(field => field.Name, field => FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected), StringComparer.Ordinal);
+        var item = entry.Uuid.ToHexString();
+        return FieldsOf(entry).ToDictionary(
+            field => field.Name,
+            field => Effective is { } effective
+                ? effective(item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected))
+                : FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected),
+            StringComparer.Ordinal);
     }
 
-    private static ListedEntry Listed(PwEntry entry, EntryName name)
+    /// <summary>Every live field's type, seen once so this computer records it (<see cref="TypeLedger"/>).</summary>
+    internal void SeeEveryType()
+    {
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            _ = TypesOf(entry);
+        }
+    }
+
+    private ListedEntry Listed(PwEntry entry, EntryName name)
     {
         var types = TypesOf(entry);
 
@@ -419,7 +437,7 @@ internal sealed partial class KeePassInterop
         return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]);
     }
 
-    private static void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -469,7 +487,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectMatches(
+    private void CollectMatches(
         PwGroup group,
         string groupPath,
         SearchText query,
@@ -515,7 +533,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private static void CollectSmartItems(PwGroup group, string groupPath, List<SmartItem> items, PwGroup? bin)
+    private void CollectSmartItems(PwGroup group, string groupPath, List<SmartItem> items, PwGroup? bin)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -537,7 +555,7 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>An entry as a smart group's conditions read it: its names, kind, field names, dates and whether it holds an attachment; no value is read.</summary>
-    private static SmartItem SmartItemOf(PwEntry entry, EntryName name) =>
+    private SmartItem SmartItemOf(PwEntry entry, EntryName name) =>
         new(
             name,
             SmartGroups.KindName(KindOf(entry)),

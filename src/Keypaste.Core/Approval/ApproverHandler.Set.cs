@@ -192,6 +192,7 @@ public sealed partial class ApproverHandler
                     Value = released.Value.ToString(),
                     CodeSeconds = released.CurrentFor is { } current ? WholeSeconds(current) : 0,
                     Item = _source.ItemId(entry),
+                    Typed = decisions[index].Named,
                 });
             }
 

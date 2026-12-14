@@ -72,6 +72,7 @@ internal static class VaultSession
                 ? Vault.OpenReadOnly(path, master.Value, keyfile, home: home)
                 : Vault.Open(claim, path, master.Value, keyfile);
             ProjectUpkeep.Attach(vault);
+            FieldRelease.ReadRecordedTypes(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), path);
 
             // A line this command writes about the vault it unlocked is signed, as the app's owner signs it.
             using var signing = VaultAuditSigning.WhileOpen(KeypasteHome.AuditPath(home), vault, VaultIdentity.Of(home, path));

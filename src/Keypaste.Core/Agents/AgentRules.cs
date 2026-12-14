@@ -102,8 +102,8 @@ public sealed record AgentRules
     /// <summary>The most rules the file keeps.</summary>
     public const int MaximumRules = 256;
 
-    /// <summary>The most confirmed field types the file keeps.</summary>
-    public const int MaximumConfirmed = 512;
+    /// <summary>The most field types the file records; past it, <see cref="RecordsFull"/> decides every unrecorded field as at least a Secret.</summary>
+    public const int MaximumRecords = 8192;
 
     private readonly IReadOnlyList<KnownAgent> _agents = [];
 
@@ -146,8 +146,14 @@ public sealed record AgentRules
     /// <summary>The rules the person set, each scope once.</summary>
     public IReadOnlyList<TypeRule> Rules { get; private init; } = [];
 
-    /// <summary>The field types this computer's app confirmed, each item's field once.</summary>
-    public IReadOnlyList<ConfirmedType> Confirmed { get; private init; } = [];
+    /// <summary>
+    /// The type this computer last knew each item's field by, keyed by <see cref="RecordKey"/>: the type the person set or confirmed in this
+    /// app, or, for a type stricter than Text, the strictest it was seen with; a looser type stored since is decided as the recorded one.
+    /// </summary>
+    public IReadOnlyDictionary<string, FieldType> Records { get; private init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
+
+    /// <summary>Whether a record could not be kept because <see cref="MaximumRecords"/> are, so every unrecorded field counts as at least a Secret.</summary>
+    public bool RecordsFull { get; private init; }
 
     /// <summary>The Always allow and Always block answers kept, in the order they were given.</summary>
     public IReadOnlyList<RememberedAnswer> Answers { get; private init; } = [];
@@ -180,12 +186,23 @@ public sealed record AgentRules
     public AccessRule? RuleFor(RuledType? type, string? agent, string? project = null, bool thisVault = false) =>
         Rules.FirstOrDefault(rule => rule.SameScope(new TypeRule(type, agent, thisVault, project, AccessRule.Ask)))?.Rule;
 
-    /// <summary>The type this computer's app confirmed for an item's field, or null.</summary>
+    /// <summary>The type this computer recorded for an item's field, or null; a Secret for any unrecorded field once <see cref="RecordsFull"/>.</summary>
     /// <param name="item">The item's UUID as hex.</param>
     /// <param name="field">The custom field's name.</param>
     /// <returns>The type, or null.</returns>
     public FieldType? ConfirmedFor(string item, string field) =>
-        Confirmed.FirstOrDefault(confirmed => SameItem(confirmed.Item, item) && Same(confirmed.Field, field))?.Type;
+        Records.TryGetValue(RecordKey(item, field), out var type) ? type : RecordsFull ? FieldType.Secret : null;
+
+    /// <summary>The key a field's record is kept under: a short hash of its item and name, so the file names neither.</summary>
+    /// <param name="item">The item's UUID as hex, in any case.</param>
+    /// <param name="field">The field's name.</param>
+    /// <returns>Sixteen lower-case hex characters.</returns>
+    public static string RecordKey(string item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{item.ToLowerInvariant()}\n{field}")))[..16];
+    }
 
     /// <summary>The rule one request is decided by, and what its release carries.</summary>
     /// <param name="agent">The bridge's raw label, or null; an unnamed agent is decided by rules for Every agent alone.</param>
@@ -208,11 +225,14 @@ public sealed record AgentRules
 
         if (item is not null && ConfirmedFor(item, field) is { } confirmed && confirmed != type)
         {
+            // The stricter answer and the stricter release form are taken apart, so neither type's looser half decides.
             var held = DecideType(named, item, field, confirmed, projects);
+            var rule = DecidedRule.Strictness(held.Rule) > DecidedRule.Strictness(decided.Rule) ? held : decided;
+            var release = FieldTypes.Strictness(held.Release) > FieldTypes.Strictness(decided.Release) ? held.Release : decided.Release;
 
-            if (held.IsStricterThan(decided))
+            if (rule.Rule != decided.Rule || release != decided.Release)
             {
-                return held with { Unconfirmed = true, Type = type };
+                return rule with { Release = release, Unconfirmed = true, Type = type };
             }
         }
 
@@ -313,8 +333,7 @@ public sealed record AgentRules
         string.Join(',', Rules.Where(rule => rule.Agent is null || Same(rule.Agent, agent)).Select(Written).Order(StringComparer.Ordinal)),
         Runs(agent).ToString(),
         string.Join(',', Answers.Where(answer => Same(answer.Agent, agent)).Select(answer => $"{answer.Item}:{answer.Field}={answer.Rule}")),
-        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")),
-        string.Join(',', Confirmed.Select(confirmed => $"{confirmed.Item}:{confirmed.Field}={FieldTypes.Token(confirmed.Type)}")));
+        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")));
 
     private static string Written(TypeRule rule) => $"{rule.Type?.Token}|{rule.Agent}|{rule.ThisVault}|{rule.Project}={rule.Rule}";
 
@@ -475,9 +494,9 @@ public sealed record AgentRules
         return this with { Picks = [.. kept, pick with { Item = pick.Item.ToLowerInvariant() }] };
     }
 
-    /// <summary>These rules recording a field's type as this computer's app set or confirmed it, in place of any earlier one for that field.</summary>
+    /// <summary>These rules recording a field's type as the person set or confirmed it in this computer's app, in place of any earlier record for that field.</summary>
     /// <param name="confirmed">The item's field and its type.</param>
-    /// <returns>The new rules; the oldest record is let go when <see cref="MaximumConfirmed"/> are kept, which only makes that field's type count as stored.</returns>
+    /// <returns>The new rules; when <see cref="MaximumRecords"/> are kept and the field has none, <see cref="RecordsFull"/>, never a record let go.</returns>
     /// <exception cref="ArgumentException">The record names no item or field.</exception>
     public AgentRules Confirming(ConfirmedType confirmed)
     {
@@ -488,8 +507,40 @@ public sealed record AgentRules
             throw new ArgumentException("a confirmed type names an item, a field and a type", nameof(confirmed));
         }
 
-        List<ConfirmedType> kept = [.. Confirmed.Where(held => !(SameItem(held.Item, confirmed.Item) && Same(held.Field, confirmed.Field)))];
-        return this with { Confirmed = [.. kept.Skip(Math.Max(0, kept.Count - MaximumConfirmed + 1)), confirmed with { Item = confirmed.Item.ToLowerInvariant() }] };
+        return Recording(RecordKey(confirmed.Item, confirmed.Field), confirmed.Type);
+    }
+
+    /// <summary>
+    /// These rules recording types seen in the vault, each only where it is stricter than Text and than what is recorded, so a looser type
+    /// written later by another program or a synced copy keeps the stricter rule.
+    /// </summary>
+    /// <param name="seen">Types by <see cref="RecordKey"/>.</param>
+    /// <returns>The new rules.</returns>
+    public AgentRules Seeing(IReadOnlyDictionary<string, FieldType> seen)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+
+        var rules = this;
+
+        foreach (var (key, type) in seen.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (FieldTypes.Strictness(type) > 0 && (!rules.Records.TryGetValue(key, out var held) || FieldTypes.Strictness(type) > FieldTypes.Strictness(held)))
+            {
+                rules = rules.Recording(key, type);
+            }
+        }
+
+        return rules;
+    }
+
+    private AgentRules Recording(string key, FieldType type)
+    {
+        if (!Records.ContainsKey(key) && Records.Count >= MaximumRecords)
+        {
+            return this with { RecordsFull = true };
+        }
+
+        return this with { Records = new Dictionary<string, FieldType>(Records, StringComparer.Ordinal) { [key] = type } };
     }
 
     /// <summary>These rules without the remembered answer for an agent, item and field, so the next request is decided as if it were never given.</summary>
@@ -663,7 +714,9 @@ public sealed record AgentRules
         && AlwaysAllowLasts == other.AlwaysAllowLasts
         && _agents.SequenceEqual(other._agents)
         && Rules.ToHashSet().SetEquals(other.Rules)
-        && Confirmed.ToHashSet().SetEquals(other.Confirmed)
+        && RecordsFull == other.RecordsFull
+        && Records.Count == other.Records.Count
+        && Records.All(record => other.Records.TryGetValue(record.Key, out var type) && type == record.Value)
         && Answers.SequenceEqual(other.Answers)
         && Picks.SequenceEqual(other.Picks);
 
@@ -671,8 +724,11 @@ public sealed record AgentRules
     public override int GetHashCode() => HashCode.Combine(ShowsLinkedHosts, EveryAgentRuns, AlwaysAllowLasts, _agents.Count, Rules.Count, Answers.Count, Picks.Count);
 
     /// <summary>These rules as a file holds them, its sections read in turn, nothing confirmed by a person.</summary>
-    internal AgentRules Read(IReadOnlyList<TypeRule> rules, IReadOnlyList<ConfirmedType> confirmed, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>
-        this with { Rules = [.. rules], Confirmed = [.. confirmed], Answers = [.. answers], Picks = [.. picks] };
+    internal AgentRules Read(IReadOnlyList<TypeRule> rules, IReadOnlyDictionary<string, FieldType> records, bool recordsFull, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>
+        this with { Rules = [.. rules], Records = records, RecordsFull = recordsFull, Answers = [.. answers], Picks = [.. picks] };
+
+    /// <summary>These rules with every field type unrecorded counting as at least a Secret, as when the file's seal does not hold.</summary>
+    internal AgentRules WithRecordsFull() => this with { RecordsFull = true };
 
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 

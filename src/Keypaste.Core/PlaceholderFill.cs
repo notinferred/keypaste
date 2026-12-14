@@ -74,16 +74,16 @@ internal sealed class PlaceholderFields
     /// names are kept, so a field whose protection is not known never fills in as a plain one.
     /// </param>
     /// <param name="types">
-    /// The type that decides each custom field; a field released as anything but its value, such as a one-time code or a private key, is
-    /// named and never filled in, so a placeholder naming it is refused. Null when no field has a type.
+    /// The type that decides each custom field, a field it does not name counting as Secret; a field released as anything but its value,
+    /// such as a one-time code or a private key, is named and never filled in, so a placeholder naming it is refused.
     /// </param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
         IEnumerable<KeyValuePair<string, string>> fields,
         IEnumerable<string> names,
-        IEnumerable<KeyValuePair<string, string>>? plainFields = null,
-        IReadOnlyDictionary<string, FieldType>? types = null)
+        IReadOnlyDictionary<string, FieldType> types,
+        IEnumerable<KeyValuePair<string, string>>? plainFields = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -98,8 +98,10 @@ internal sealed class PlaceholderFields
             ["Notes"] = entry.Notes,
         };
 
+        ArgumentNullException.ThrowIfNull(types);
+
         bool GivesValue(string name) =>
-            types is null || (types.TryGetValue(name, out var type) ? FieldRelease.Reaches(type) && FieldTypes.Of(type).Release == ReleaseForm.Value : true);
+            (types.TryGetValue(name, out var type) ? type : FieldType.Secret) is var held && FieldRelease.Reaches(held) && FieldTypes.Of(held).Release == ReleaseForm.Value;
 
         foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key) && GivesValue(field.Key)))
         {
@@ -130,6 +132,7 @@ internal sealed class PlaceholderFields
             new VaultEntry { Title = string.Empty },
             known.Select(field => KeyValuePair.Create(field.Name, string.Empty)),
             known.Select(field => field.Name),
+            known.DistinctBy(field => field.Name, StringComparer.Ordinal).ToDictionary(field => field.Name, field => field.Type ?? FieldType.Secret, StringComparer.Ordinal),
             known.Where(field => !field.IsProtected).Select(field => KeyValuePair.Create(field.Name, string.Empty)));
     }
 

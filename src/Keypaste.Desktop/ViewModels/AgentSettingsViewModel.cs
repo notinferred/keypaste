@@ -439,20 +439,21 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         {
             Confirming = null;
             Change(
-                // A type only a rule naming it loosens, such as a private key, stays as it is: its own menu asks first.
-                held => RuledType.All.Aggregate(held, (each, category) => each.AllowConfirmation(Own(category), rule).Length == 0 ? each.Setting(Own(category), rule, confirmed: true) : each),
+                // Unconfirmed, so judged against the rules when it is made: a type it would loosen, such as a private key, stays as it is.
+                held => RuledType.All.Aggregate(held, (each, category) => each.Setting(Own(category), rule, confirmed: false)),
                 rule == AccessRule.Block ? $"{Shown} is refused every kind of value without you being asked." : $"You're asked before {Shown} gets any value.");
             return;
         }
 
         var released = RuledType.All.Where(category => ReleasesMore(rules, category)).ToList();
-        Func<AgentRules, AgentRules> toDefaults = held => RuledType.All.Aggregate(held, (each, category) => each.Setting(Own(category), null, confirmed: true));
+        // Only the types the person is shown releasing are confirmed; any other is judged against the rules when it is made.
+        Func<AgentRules, AgentRules> toDefaults = held => RuledType.All.Aggregate(held, (each, category) => each.Setting(Own(category), null, confirmed: released.Contains(category)));
         var made = $"{Shown} follows Every agent.";
 
         if (released.Count == 0)
         {
             Confirming = null;
-            Change(toDefaults, made);
+            Change(held => RuledType.All.Aggregate(held, (each, category) => each.Setting(Own(category), null, confirmed: false)), made);
             return;
         }
 
@@ -478,7 +479,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             Confirming = new Pending(
                 allows,
                 loosening == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
-                held => held.Setting(Own(category), loosening, confirmed: true),
+                held => Confirmed(held, Own(category), loosening, allows),
                 loosening == AccessRule.Allow ? $"{Shown} gets {shown} without asking. Each release is recorded in the log." : $"You're asked before {Shown} gets {shown}.");
             return;
         }
@@ -489,7 +490,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             Confirming = new Pending(
                 rules.AllowConfirmation(Own(category), null),
                 Strings.UseTheDefault,
-                held => held.Setting(Own(category), null, confirmed: true),
+                held => Confirmed(held, Own(category), null, rules.AllowConfirmation(Own(category), null)),
                 $"{Shown} gets {shown} without asking, as the default says. Each release is recorded in the log.",
                 [category],
                 [category]);
@@ -498,7 +499,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         Confirming = null;
         Change(
-            held => held.Setting(Own(category), chosen, confirmed: true),
+            held => held.Setting(Own(category), chosen, confirmed: false),
             chosen switch
             {
                 AccessRule.Block => $"{Shown} is refused {shown} without you being asked.",
@@ -506,6 +507,10 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
                 _ => $"{Shown} gets {shown} as the default says.",
             });
     }
+
+    /// <summary>A change the person confirmed, made only while it still allows exactly what they confirmed; otherwise only as far as it gives nothing more.</summary>
+    private static AgentRules Confirmed(AgentRules held, TypeRule scope, AccessRule? rule, string confirmed) =>
+        held.Setting(scope, rule, confirmed: string.Equals(held.AllowConfirmation(scope, rule), confirmed, StringComparison.Ordinal));
 
     /// <summary>Whether following the default would release this kind to the agent unasked when its own rule does not.</summary>
     private bool ReleasesMore(AgentRules rules, RuledType category) => rules.LoosenedBy(Own(category), null).Count > 0;

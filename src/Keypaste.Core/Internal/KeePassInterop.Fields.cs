@@ -621,7 +621,7 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read.
-    private static PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var kind = KindOf(entry);
@@ -630,7 +630,7 @@ internal sealed partial class KeePassInterop
             Read(entry, groupPath),
             names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
             names,
-            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            TypesOf(entry));
+            TypesOf(entry),
+            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))));
     }
 }

@@ -78,8 +78,33 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         var key = KeyOf(open);
         var holds = !read.Present || Sealed(read, open, key);
         _ignored = holds ? null : IgnoredText;
-        rules = (holds ? read.Rules : AgentRules.Defaults) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+
+        // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
+        rules = (holds ? read.Rules : AgentRules.Defaults.WithRecordsFull()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+        rules = WithSeen(open, rules);
         return true;
+    }
+
+    /// <summary>
+    /// The rules with the types seen in this unlock and not yet recorded, every live field seen once when the vault's records are first
+    /// read; the next sealed change writes them, so seeing one forces no save.
+    /// </summary>
+    private static AgentRules WithSeen(Vault? open, AgentRules rules)
+    {
+        if (open is null)
+        {
+            return rules;
+        }
+
+        var first = !open.Types.Loaded;
+        open.Types.Load(rules.Records, rules.RecordsFull);
+
+        if (first)
+        {
+            open.SeeEveryType();
+        }
+
+        return rules.Seeing(open.Types.Seen);
     }
 
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
@@ -146,6 +171,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
             return false;
         }
 
+        _vault()?.Types.Load(next.Records, next.RecordsFull);
         _ignored = null;
         return true;
     }

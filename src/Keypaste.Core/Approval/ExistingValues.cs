@@ -105,8 +105,7 @@ public static class ExistingValues
             // Only a value released as stored is suggested: never a one-time code, whose code ends, nor a type that never leaves.
             bool GivesValue(string field) =>
                 string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
-                || (fields.FirstOrDefault(held => string.Equals(held.Name, field, StringComparison.Ordinal)) is var held
-                    && FieldTypes.OfRequest(field, entry.Kind, held?.Type, held?.IsProtected ?? true) is var type
+                || (vault.TypeOfCustom(name, field) is var type
                     && FieldRelease.Reaches(type)
                     && FieldTypes.Of(type).Release == ReleaseForm.Value);
 
@@ -195,7 +194,9 @@ public static class ExistingValues
             return null;
         }
 
-        var release = FieldTypes.Of(FieldTypes.OfRequest(chosen.Field, source.Kind(name), source.StoredType(name, chosen.Field), source.IsProtected(name, chosen.Field))).Release;
+        var custom = !CredentialFields.IsStandard(chosen.Field);
+        var type = FieldTypes.OfRequest(chosen.Field, source.Kind(name), custom ? source.StoredType(name, chosen.Field) : null, custom && source.IsProtected(name, chosen.Field));
+        var release = FieldTypes.Of(custom ? source.EffectiveType(name, chosen.Field, type) : type).Release;
 
         if (!source.TryRead(name, chosen.Field, release, out var value, out var failure, out _))
         {

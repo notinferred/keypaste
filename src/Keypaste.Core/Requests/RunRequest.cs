@@ -84,6 +84,9 @@ public sealed record RunRequest
 /// <param name="Reason">keypaste's own words.</param>
 public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason)
 {
+    /// <summary>Each variable's type and what a release of it gives, for the audit line; never sent.</summary>
+    internal string? Typed { get; init; }
+
     /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 

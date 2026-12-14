@@ -58,6 +58,9 @@ public sealed record SetField
     /// <summary>The item's UUID as hex, which its audit line names; never on the wire.</summary>
     internal string? Item { get; init; }
 
+    /// <summary>The field's type and what its release gives, for its audit line; never sent.</summary>
+    internal string? Typed { get; init; }
+
     /// <summary>A description with the value left out.</summary>
     /// <returns>The item and field, never the value.</returns>
     public override string ToString() => $"SetField {{ Entry = {Entry}, Field = {Field}, Value = <redacted> }}";

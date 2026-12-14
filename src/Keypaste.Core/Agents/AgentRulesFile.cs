@@ -123,7 +123,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _originKey = "origin";
     private const string _siteKey = "site";
     private const string _ruleTable = "rule";
-    private const string _confirmedTable = "confirmed";
+    private const string _typesTable = "types";
+    private const string _recordsKey = "records";
+    private const string _fullKey = "full";
+
+    // How many field type records one [[types]] section holds, so its line stays within a line's length.
+    private const int _recordsPerSection = 28;
     private const string _typeKey = "type";
     private const string _vaultKey = "vault";
     private const string _thisVault = "this";
@@ -135,10 +140,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     // Room for every agent, every remembered answer, each naming a field or an attachment and a name up to a request's length, and an earlier keypaste's [[fill]] sections.
     private static readonly TomlLimits _limits = TomlLimits.Policy with
     {
-        Tables = AgentRules.MaximumAgents + AgentRules.MaximumRemembered + AgentRules.MaximumRules + AgentRules.MaximumConfirmed + _retiredFills + 2,
+        Tables = AgentRules.MaximumAgents + AgentRules.MaximumRemembered + AgentRules.MaximumRules + (AgentRules.MaximumRecords / _recordsPerSection) + _retiredFills + 3,
         Pairs = 12,
-        Lines = 2048 + (_retiredFills * 6) + (AgentRules.MaximumRules * 7) + (AgentRules.MaximumConfirmed * 5),
-        Bytes = 512 * 1024,
+        Lines = 2048 + (_retiredFills * 6) + (AgentRules.MaximumRules * 7) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
+        Bytes = 1024 * 1024,
+        Items = _recordsPerSection,
         LineLength = 1024,
         StringLength = CredentialRequestRules.MaximumEntryLength + 128,
     };
@@ -288,7 +294,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
 
         if (rules.Answers.Any(answer => !CanWrite(answer.Field)) || rules.Picks.Any(pick => !CanWrite(pick.Name) || !CanWrite(pick.Field))
-            || rules.Confirmed.Any(confirmed => !CanWrite(confirmed.Field)) || rules.Rules.Any(rule => rule.Project is { } project && !CanWrite(project)))
+            || rules.Rules.Any(rule => rule.Project is { } project && !CanWrite(project)))
         {
             problem = "a remembered answer names a field or an item that cannot be written";
             return false;
@@ -405,9 +411,21 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             writer.BlankLine().Table(_pickTable).Text(_agentKey, pick.Agent).Text(_nameKey, pick.Name).Text(_fieldKey, pick.Field).Text(_itemKey, pick.Item);
         }
 
-        foreach (var confirmed in rules.Confirmed)
+        var records = rules.Records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => $"{record.Key}={FieldTypes.Token(record.Value)}").ToList();
+
+        for (var at = 0; at < records.Count || (at == 0 && rules.RecordsFull); at += _recordsPerSection)
         {
-            writer.BlankLine().Table(_confirmedTable).Text(_itemKey, confirmed.Item).Text(_fieldKey, confirmed.Field).Text(_typeKey, FieldTypes.Token(confirmed.Type));
+            writer.BlankLine().Table(_typesTable);
+
+            if (at == 0 && rules.RecordsFull)
+            {
+                writer.Text(_fullKey, "yes");
+            }
+
+            if (at < records.Count)
+            {
+                writer.Strings(_recordsKey, records.GetRange(at, Math.Min(_recordsPerSection, records.Count - at)));
+            }
         }
 
         return writer;
@@ -442,7 +460,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         var parsed = AgentRules.Defaults;
         List<KnownAgent> agents = [];
         List<TypeRule> typeRules = [];
-        List<ConfirmedType> confirmed = [];
+        Dictionary<string, FieldType> records = new(StringComparer.Ordinal);
+        var recordsFull = false;
         Retired retired = new([], []);
         List<RememberedAnswer> answers = [];
         List<RememberedPick> picks = [];
@@ -512,13 +531,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     typeRules.Add(rule);
                     break;
-                case _confirmedTable:
-                    if (!TryConfirmed(table, out var type, out error))
+                case _typesTable:
+                    if (!TryTypes(table, records, ref recordsFull, out error))
                     {
                         return false;
                     }
 
-                    confirmed.Add(type);
                     break;
                 case _fillTable:
                     if (!TryRetiredFill(table, out var fill, out error))
@@ -572,13 +590,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        if (confirmed.Count > AgentRules.MaximumConfirmed || confirmed.GroupBy(held => (held.Item, held.Field)).Any(same => same.Count() > 1))
+        if (records.Count > AgentRules.MaximumRecords)
         {
-            error = $"keypaste reads at most {AgentRules.MaximumConfirmed} [[{_confirmedTable}]] sections, each for a field no other names";
+            error = $"keypaste reads at most {AgentRules.MaximumRecords} field type records";
             return false;
         }
 
-        rules = (parsed with { Agents = agents }).Read(typeRules, confirmed, answers, picks);
+        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, answers, picks);
         covered = Covered(rules, numberedRuns, retired, fills);
         error = string.Empty;
         return true;
@@ -706,23 +724,36 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
-    /// <summary>A <c>[[confirmed]]</c> section: an item's UUID, a field and the type this computer's app confirmed for it.</summary>
-    private static bool TryConfirmed(TomlTable table, [NotNullWhen(true)] out ConfirmedType? confirmed, out string error)
+    /// <summary>A <c>[[types]]</c> section: field type records, each <c>key=type</c>, and whether some could not be kept.</summary>
+    private static bool TryTypes(TomlTable table, Dictionary<string, FieldType> records, ref bool full, out string error)
     {
-        confirmed = null;
-
-        if (!TryTexts(table, [_itemKey, _fieldKey, _typeKey], out var texts, out error))
+        foreach (var pair in table.Pairs)
         {
-            return false;
+            switch (pair.Key, pair.Value.Kind)
+            {
+                case (_fullKey, TomlValueKind.Text) when pair.Value.Text == "yes":
+                    full = true;
+                    continue;
+                case (_recordsKey, TomlValueKind.Array):
+                    foreach (var item in pair.Value.Items)
+                    {
+                        var equals = item.IndexOf('=', StringComparison.Ordinal);
+
+                        if (equals != 16 || !item[..equals].All(char.IsAsciiHexDigitLower) || !FieldTypes.TryParse(item[(equals + 1)..], out var type) || !records.TryAdd(item[..equals], type))
+                        {
+                            error = $"{At(pair.Line)}: a field type record is a key of 16 hex characters, =, and a type, each key once";
+                            return false;
+                        }
+                    }
+
+                    continue;
+                default:
+                    error = $"{At(pair.Line)}: a [[{_typesTable}]] holds records and full = \"yes\"";
+                    return false;
+            }
         }
 
-        if (!AgentRules.IsItem(texts[0]) || texts[1].Length == 0 || !FieldTypes.TryParse(texts[2], out var type))
-        {
-            error = $"{At(table.Line)}: a [[{_confirmedTable}]] section names an item's UUID, a field and a type";
-            return false;
-        }
-
-        confirmed = new ConfirmedType(texts[0].ToLowerInvariant(), texts[1], type);
+        error = string.Empty;
         return true;
     }
 

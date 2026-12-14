@@ -386,22 +386,22 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </summary>
     /// <param name="name">The item, as saved.</param>
     /// <param name="typed">Each field's name and the type the person gave it.</param>
-    /// <returns>Whether every type is recorded; nothing to record counts as recorded.</returns>
-    internal bool ConfirmTypes(EntryName name, IReadOnlyList<(string Field, FieldType Type)> typed)
+    /// <returns>Null once every type is recorded, nothing to record included; otherwise what the person is told, naming no value.</returns>
+    internal string? ConfirmTypes(EntryName name, IReadOnlyList<(string Field, FieldType Type)> typed)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(typed);
 
         if (typed.Count == 0)
         {
-            return true;
+            return null;
         }
 
         using var read = Read();
 
         if (read.Vault is not { } vault || Identity is not { } identity || vault.EntryUuid(name) is not { } item)
         {
-            return false;
+            return TypesUnrecorded("the vault locked or the item moved");
         }
 
         var rules = new Core.Agents.SealedAgentRules(
@@ -410,8 +410,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(Write(edit, changed => changed)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        return rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out _);
+        return rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem)
+            ? null
+            : TypesUnrecorded(problem);
     }
+
+    /// <summary>What the person is told when the types they set could not be recorded on this computer.</summary>
+    private static string TypesUnrecorded(string why) =>
+        $"Saved, but keypaste could not record the field types on this computer ({why}). Until it can, agents get those fields as their stricter earlier types; set the types again to retry.";
 
     /// <summary>Records in the home's audit log a kind change that moved fields from one fixed type to another.</summary>
     /// <param name="name">The item.</param>
@@ -1298,6 +1304,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey)
     {
         ProjectUpkeep.Attach(opened);
+
+        // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
+        _ = ReadAgentRules(opened);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;

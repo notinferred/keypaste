@@ -286,6 +286,26 @@ public static class FieldTypes
     };
 
     /// <summary>
+    /// How much less a type gives by its defaults, whatever a rule says: 0 for one released by default, 1 for one asked and released as its
+    /// value, 2 for a one-time code, which gives only its current code, and 3 for one never released as stored.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>0 to 3.</returns>
+    public static int Strictness(FieldType type) => Of(type) switch
+    {
+        { Release: ReleaseForm.Never or ReleaseForm.UseUnseen } => 3,
+        { Release: ReleaseForm.CurrentCode } => 2,
+        { DefaultRule: AccessRule.Allow } => 0,
+        _ => 1,
+    };
+
+    /// <summary>The stricter of two types by <see cref="Strictness(FieldType)"/>, the first when they are as strict.</summary>
+    /// <param name="type">One type, such as the one stored.</param>
+    /// <param name="other">The other, such as the one recorded on this computer.</param>
+    /// <returns>The stricter.</returns>
+    public static FieldType Stricter(FieldType type, FieldType other) => Strictness(other) > Strictness(type) ? other : type;
+
+    /// <summary>
     /// The type that decides a request for one field of an item, never looser than what the field's name or protection says: a standard
     /// field's or a card's or an identity's own field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c> and for a field
     /// one-time codes are read from by name, <see cref="FieldType.File"/> for an attachment, <see cref="FieldType.Passkey"/> for a

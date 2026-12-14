@@ -583,6 +583,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal((EnvOutcome.Unauthorized, AuditMethod.RunOff), (off.Set.Outcome, off.Method));
         Assert.All([first, second], run => Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method)));
         Assert.Equal(2, _channel.Asked);
+        Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -347,15 +347,15 @@ public sealed class KeePassPlaceholdersTests
     {
         KeyValuePair<string, string>[] plain = [KeyValuePair.Create("Company", "Acme"), KeyValuePair.Create("Host", "db.example")];
 
-        var project = PlaceholderFields.Of(new VaultEntry { Title = "billing", Kind = ItemKind.Project }, [], ["Company", "Host"], plain);
-        var identity = PlaceholderFields.Of(new VaultEntry { Title = "Me", Kind = ItemKind.Identity }, [], ["Company", "Host"], plain);
+        var project = PlaceholderFields.Of(new VaultEntry { Title = "billing", Kind = ItemKind.Project }, [], ["Company", "Host"], new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["Company"] = FieldType.Text, ["Host"] = FieldType.Text }, plain);
+        var identity = PlaceholderFields.Of(new VaultEntry { Title = "Me", Kind = ItemKind.Identity }, [], ["Company", "Host"], new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["Company"] = FieldType.Text, ["Host"] = FieldType.Text }, plain);
 
         Assert.Equal((false, true), (project.IsPlain("Company"), project.IsPlain("Host")));
         Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
     }
 
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
-        PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name));
+        PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 
     // F1 holds {S:F2}, and so on, until the last holds "end".
     private static PlaceholderFields Chain(int length) =>

@@ -235,7 +235,7 @@ public static class RequestRecords
 
         AuditRecord Line(SetField field, int index)
         {
-            var line = Credential(client, asked[index].Entry, field.Field, statedReason, AuditDecision.Granted, AuditMethod.Prompt, reason, field.Entry, exposure, session, vault, field.Item);
+            var line = Credential(client, asked[index].Entry, field.Field, statedReason, AuditDecision.Granted, AuditMethod.Prompt, reason, field.Entry, exposure, session, vault, field.Item, field.Typed);
             return line with { Tool = AuditTools.Set, Args = line.Args with { Set = new AuditSet(set, index + 1, released.Count) } };
         }
 
@@ -389,6 +389,7 @@ public static class RequestRecords
     /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <param name="typed">Each variable's type and what its release gives, added to the reason; null when the run reached no variable.</param>
     /// <returns>The record to append, its command cut to <see cref="AuditRecord.CommandLength"/> and its whole argv committed to by hash.</returns>
     public static AuditRecord Run(
         AuditClient client,
@@ -400,7 +401,8 @@ public static class RequestRecords
         IReadOnlyList<string>? entries,
         IReadOnlyList<string> exposure,
         string? session,
-        string? vault)
+        string? vault,
+        string? typed = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(asked);
@@ -419,7 +421,7 @@ public static class RequestRecords
             Args = AuditArgs.ForRun(group, asked.Reason),
             Decision = decision,
             Method = method,
-            Reason = reason,
+            Reason = typed is { Length: > 0 } ? $"{reason} [{typed}]" : reason,
             Exposure = exposure,
             Session = session,
             Vault = vault,
