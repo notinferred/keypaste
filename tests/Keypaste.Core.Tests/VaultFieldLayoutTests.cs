@@ -297,17 +297,18 @@ public sealed class VaultFieldLayoutTests : IDisposable
             reopened.Fields(_stripe));
     }
 
+    /// <summary>Each type is stored as its token and read back; a Reference holds only while its value is a whole reference, so it is given one.</summary>
     [Theory]
-    [InlineData(FieldType.PrivateKey, "private-key")]
-    [InlineData(FieldType.Reference, "reference")]
-    [InlineData(FieldType.Secret, "secret")]
-    [InlineData(FieldType.Note, "note")]
-    public void A_type_is_stored_as_its_token_and_read_back(FieldType type, string token)
+    [InlineData(FieldType.PrivateKey, "private-key", null)]
+    [InlineData(FieldType.Reference, "reference", "{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
+    [InlineData(FieldType.Secret, "secret", null)]
+    [InlineData(FieldType.Note, "note", null)]
+    public void A_type_is_stored_as_its_token_and_read_back(FieldType type, string token, string? value)
     {
         var path = SeededPath();
         using (var vault = ClaimedVault.Open(path, _master))
         {
-            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "KEY", Type: type)] });
+            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "KEY", Value: value, Type: type)] });
             vault.Save();
         }
 
