@@ -107,8 +107,8 @@ public sealed class ServedFilesTests
 
             Assert.Matches(@"^\\\\\.\\pipe\\keypaste-file-[0-9a-f]{32}$", path);
 
-            // A pipe made under the name now could only join keypaste's, which the first instance flag refuses.
-            Assert.ThrowsAny<IOException>(() => new System.IO.Pipes.NamedPipeServerStream(path[9..], System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.FirstPipeInstance).Dispose());
+            // A pipe made under the name now could only join keypaste's, which the first instance flag refuses; Windows says access is denied.
+            Assert.Throws<UnauthorizedAccessException>(() => new System.IO.Pipes.NamedPipeServerStream(path[9..], System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.FirstPipeInstance).Dispose());
         }
 
         Assert.False(Exists(path));
