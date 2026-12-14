@@ -109,7 +109,7 @@ internal sealed partial class KeePassInterop
                 {
                     "title" => FieldType.Text,
                     _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, read.Kind, null, isProtected: false),
-                    _ => TypesOf(source.Entry).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
+                    _ => TypesOf(source.Entry, groupPath).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
                 };
 
                 return FollowedReference.To(

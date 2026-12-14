@@ -421,40 +421,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private static string TypesUnrecorded(string why) =>
         $"Saved, but keypaste could not record the field types on this computer ({why}). Until it can, agents get those fields as their stricter earlier types; set the types again to retry.";
 
-    /// <summary>
-    /// Writes under the seal the field types this unlock saw and this computer does not yet record, before the vault locks or keypaste quits,
-    /// so a looser type a synced copy brings while keypaste is closed keeps the stricter rule. Only new types are written, so the vault's
-    /// count of sealed writes rarely moves; a vault whose save would ask a hardware key's touch writes none.
-    /// </summary>
-    /// <remarks>A crash before a lock or a quit loses what was seen since the last sealed write; the next unlock sees the types the vault stores then.</remarks>
-    private void RecordSeenTypes()
-    {
-        Vault? vault;
-
-        lock (_gate)
-        {
-            vault = _hardwareKey is null ? _vault : null;
-        }
-
-        if (vault is null || Identity is not { } identity)
-        {
-            return;
-        }
-
-        try
-        {
-            _ = new Core.Agents.SealedAgentRules(
-                Core.Agents.AgentRulesFile.For(_home, identity),
-                () => vault,
-                edit => SessionHost.Saved(Write(edit, changed => changed)),
-                Core.Agents.AgentRulesFile.Shared(_home)).TryRecordSeen(out _);
-        }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException or IOException or UnauthorizedAccessException)
-        {
-            // The lock goes on; what was seen is seen again at the next unlock.
-        }
-    }
-
     /// <summary>Records in the home's audit log a kind change that moved fields from one fixed type to another.</summary>
     /// <param name="name">The item.</param>
     /// <param name="to">The kind it now has.</param>
@@ -1270,6 +1236,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             {
                 TrySaveUses(vault, lifetime.Ended);
             }
+        }
+    }
+
+    /// <summary>Writes the types a detached vault saw, dropping them on any refusal or failure, as its uses are.</summary>
+    private static void TryRecordSeen(Core.Agents.AgentRulesFile file, Vault vault, CancellationToken cancellationToken)
+    {
+        try
+        {
+            _ = Core.Agents.SealedAgentRules.TryRecordSeenAtClose(file, vault, cancellationToken, out _);
+        }
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        {
+            // Seen again at the next unlock.
         }
     }
 
@@ -2349,6 +2328,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         VaultReads? reads;
         HardwareKey? hardwareKey;
         VaultClaim? savesUsesUnder = null;
+        Core.Agents.AgentRulesFile? recordsSeenIn = null;
 
         // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault, and first, so no lock waits for a touch.
         CancelHardwareKeyWait();
@@ -2359,8 +2339,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             WaitForQueuedWrites(UsesSaveWait);
         }
-
-        RecordSeenTypes();
 
         lock (_gate)
         {
@@ -2392,7 +2370,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 ForgetQuickUnlock(_claim?.Vault);
             }
 
-            if (vault is { UsesPending: true } && hardwareKey is null && _claim is not null)
+            // The types the unlock saw are written with the uses, after the vault is detached and on a thread of its own, so the lock never
+            // waits on that save or runs through a write that could lock again; a crash before it loses them, and the next unlock sees again.
+            var seen = vault is not null && hardwareKey is null && _claim is not null && Core.Agents.SealedAgentRules.HoldsSeenTypes(vault);
+            recordsSeenIn = seen ? Core.Agents.AgentRulesFile.For(_home, _claim!.Vault) : null;
+
+            if ((vault is { UsesPending: true } || seen) && hardwareKey is null && _claim is not null)
             {
                 savesUsesUnder = _claim;
             }
@@ -2425,7 +2408,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _savingUsesCancel?.Dispose();
                 _savingUsesCancel = cancel;
                 _savingUsesClaim = savesUsesUnder;
-                _savingUses = OnItsOwnThread(() => SaveUsesThenClose(saving, savesUsesUnder, cancel.Token));
+                _savingUses = OnItsOwnThread(() => SaveUsesThenClose(saving, savesUsesUnder, recordsSeenIn, cancel.Token));
             }
 
             // Quitting waits for it here, as long as an unlock would.
@@ -2444,10 +2427,16 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Saves a locked vault's pending uses, reading the file back as every save does, then lets go of it, so its key is dropped once the reads under way finish, and gives back its claim, unless an unlock took it meanwhile.</summary>
     /// <remarks>No one is there to answer at a lock, so any refusal drops the uses (<see cref="TrySaveUses"/>).</remarks>
-    private void SaveUsesThenClose(VaultReads reads, VaultClaim claim, CancellationToken cancellationToken)
+    private void SaveUsesThenClose(VaultReads reads, VaultClaim claim, Core.Agents.AgentRulesFile? recordsSeenIn, CancellationToken cancellationToken)
     {
         try
         {
+            // The types first, whose save carries the uses with it, so a lock saves once.
+            if (recordsSeenIn is not null)
+            {
+                TryRecordSeen(recordsSeenIn, reads.Vault, cancellationToken);
+            }
+
             TrySaveUses(reads.Vault, cancellationToken);
         }
         finally

@@ -176,6 +176,38 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         return true;
     }
 
+    /// <summary>Whether a vault holds field types seen in this unlock that the rules do not yet record.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <returns>True when there is something for <see cref="TryRecordSeenAtClose"/> to write.</returns>
+    public static bool HoldsSeenTypes(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        return vault.Types.Seen.Count > 0;
+    }
+
+    /// <summary>
+    /// Writes the types a vault saw and the rules do not yet record, as a lock or a quit does on a thread of its own once the vault is
+    /// detached: saved only when nothing else unsaved would go with it, and never waited on past the cancellation.
+    /// </summary>
+    /// <param name="file">The vault's rules in this home.</param>
+    /// <param name="vault">The detached vault, which no one else saves.</param>
+    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
+    /// <param name="problem">Why nothing was written, otherwise empty.</param>
+    /// <returns>Whether every type seen is recorded.</returns>
+    /// <remarks>A save that is refused, fails or is cancelled leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
+    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, CancellationToken cancellationToken, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var rules = new SealedAgentRules(
+            file,
+            () => vault,
+            edit => vault.SaveOnly(edit, cancellationToken) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
+
+        return rules.TryRecordSeen(out problem);
+    }
+
     /// <summary>
     /// Writes under the seal the field types seen in this unlock and not yet recorded, as the app does when the vault locks or keypaste
     /// quits; with none, nothing is written, so the vault's count of sealed writes moves only when there is something new.

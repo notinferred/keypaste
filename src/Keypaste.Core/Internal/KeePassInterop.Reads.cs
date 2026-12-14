@@ -157,7 +157,7 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true).Where(entry => !IsRecycled(entry, bin)))
         {
-            names[entry.Uuid.ToHexString()] = Listed(entry, new EntryName(string.Empty, string.Empty)).Fields;
+            names[entry.Uuid.ToHexString()] = Listed(entry, new EntryName(PathOf(entry.ParentGroup) ?? string.Empty, string.Empty)).Fields;
         }
 
         return names;
@@ -402,30 +402,44 @@ internal sealed partial class KeePassInterop
     internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
 
     /// <summary>The type that decides each of an entry's custom fields, read without reading a value: never looser than what this computer recorded.</summary>
-    private Dictionary<string, FieldType> TypesOf(PwEntry entry)
+    /// <remarks>keypaste's own records, in its reserved groups, are never released, so they are decided as stored and never seen.</remarks>
+    private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath)
     {
         var kind = KindOf(entry);
         var item = entry.Uuid.ToHexString();
         return FieldsOf(entry).ToDictionary(
             field => field.Name,
-            field => Effective is { } effective
+            field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
                 ? effective(item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected))
                 : FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected),
             StringComparer.Ordinal);
     }
 
     /// <summary>Every live field's type, seen once so this computer records it (<see cref="TypeLedger"/>).</summary>
-    internal void SeeEveryType()
+    internal void SeeEveryType() => SeeTypes(_database.RootGroup, string.Empty, Bin());
+
+    // keypaste's own records are never released, so their fields are not seen, and seeing a record keypaste just wrote never asks for a save.
+    private void SeeTypes(PwGroup group, string groupPath, PwGroup? bin)
     {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        if (ReservedGroups.IsReserved(groupPath) || ReferenceEquals(group, bin))
         {
-            _ = TypesOf(entry);
+            return;
+        }
+
+        foreach (PwEntry entry in group.Entries)
+        {
+            _ = TypesOf(entry, groupPath);
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            SeeTypes(child, ChildPath(groupPath, child.Name), bin);
         }
     }
 
     private ListedEntry Listed(PwEntry entry, EntryName name)
     {
-        var types = TypesOf(entry);
+        var types = TypesOf(entry, name.GroupPath);
 
         // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a field whose type never leaves is never offered.
         List<string> fields =
@@ -482,7 +496,7 @@ internal sealed partial class KeePassInterop
                 FieldNames = names,
                 PlainFields = plain,
                 LaidOutFields = laidOut,
-                FieldTypes = TypesOf(entry),
+                FieldTypes = TypesOf(entry, groupPath),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
                 Files = files,
             });
