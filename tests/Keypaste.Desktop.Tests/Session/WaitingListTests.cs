@@ -334,6 +334,39 @@ public sealed class WaitingListTests
             app.Main.Close();
         });
 
+    [Fact]
+    public Task For_a_vault_that_needs_a_YubiKey_the_card_offers_Open_keypaste_which_opens_the_window_at_its_unlock_awake() =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var vault = new TempVault();
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var clock = new ManualClock();
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
+            app.Launch(lifetime, background: true);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            var screen = Screen(app);
+            Assert.True(screen.Offer(vault.Path_));
+
+            var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
+            Assert.True(token is not null, refusal);
+            var card = await CardAsync(lifetime, app);
+            var open = card.FindControl<Button>("CardOpenKeypaste")!;
+            Assert.False(open.IsVisible, "the card offered the window for a vault its password alone opens");
+
+            Assert.True(screen.Offer(vault.Path_, keyfile: null, hardwareKeySlot: 2));
+            await Until(() => open.IsVisible);
+
+            open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+            await Until(() => app.Main!.IsVisible && app.UnlockCard is null);
+            Assert.False(card.IsVisible);
+            Assert.False(screen.IsAsleep, "Open keypaste left the window's unlock asleep");
+            app.Main!.Close();
+        });
+
     [Theory]
     [InlineData(false, 1.0, 1608, 0)]
     [InlineData(true, 1.0, 1608, 796)]

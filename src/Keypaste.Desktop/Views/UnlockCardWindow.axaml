@@ -186,6 +186,8 @@
         </Button>
       </UniformGrid>
 
+      <!-- A YubiKey, or a key file other than the remembered one, is given only on the window's form, which this opens awake as the person's press of Unlock does. -->
+      <Button Name="CardOpenKeypaste" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding NeedsTheWindow}" Content="{x:Static res:Strings.OpenKeypaste}" />
       <TextBlock Classes="card-foot size-11" Text="{x:Static res:Strings.ReturnUnlocksEscCloses}" />
       </StackPanel>
 

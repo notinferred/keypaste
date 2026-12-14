@@ -699,6 +699,7 @@ public static class Strings
     public static string OpenAtLogin => Manager.GetString("OpenAtLogin", CultureInfo.CurrentUICulture)!;
     public static string OpenAtLoginAwaitsApproval => Manager.GetString("OpenAtLoginAwaitsApproval", CultureInfo.CurrentUICulture)!;
     public static string OpenItem => Manager.GetString("OpenItem", CultureInfo.CurrentUICulture)!;
+    public static string OpenKeypaste => Manager.GetString("OpenKeypaste", CultureInfo.CurrentUICulture)!;
     public static string OpenProjects => Manager.GetString("OpenProjects", CultureInfo.CurrentUICulture)!;
     public static string OpenRecent => Manager.GetString("OpenRecent", CultureInfo.CurrentUICulture)!;
     public static string OpenShareLink => Manager.GetString("OpenShareLink", CultureInfo.CurrentUICulture)!;
