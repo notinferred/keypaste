@@ -110,15 +110,15 @@
     <Style Selector="ProgressBar.card-time.agent">
       <Setter Property="Foreground" Value="{StaticResource CardAgent}" />
     </Style>
-    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row. -->
+    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; its corner on the app's radius list. -->
     <Style Selector="Border.agent-mark">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
-      <Setter Property="CornerRadius" Value="1.5" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="{StaticResource CardAgent}" />
       <Setter Property="RenderTransform" Value="rotate(45deg)" />
       <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Margin" Value="3,0" />
+      <Setter Property="Margin" Value="4,0" />
     </Style>
   </Window.Styles>
 
