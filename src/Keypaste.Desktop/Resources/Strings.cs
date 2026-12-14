@@ -349,10 +349,10 @@ public static class Strings
     public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeDate => Manager.GetString("FieldTypeDate", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeEmail => Manager.GetString("FieldTypeEmail", CultureInfo.CurrentUICulture)!;
-    public static string FieldTypeHidden => Manager.GetString("FieldTypeHidden", CultureInfo.CurrentUICulture)!;
-    public static string FieldTypeMultiline => Manager.GetString("FieldTypeMultiline", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeNote => Manager.GetString("FieldTypeNote", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeOfValue => Manager.GetString("FieldTypeOfValue", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeOneTimeCode => Manager.GetString("FieldTypeOneTimeCode", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeSecret => Manager.GetString("FieldTypeSecret", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeText => Manager.GetString("FieldTypeText", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeUrl => Manager.GetString("FieldTypeUrl", CultureInfo.CurrentUICulture)!;
     public static string FieldValue => Manager.GetString("FieldValue", CultureInfo.CurrentUICulture)!;

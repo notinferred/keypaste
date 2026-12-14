@@ -1,92 +1,112 @@
+using Keypaste.Core.Agents;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Which type a new field takes from its name, how a field shows, and the tokens a type is stored as.</summary>
+/// <summary>What each field type decides, how a field shows, the fixed types of standard fields, and the tokens a type is stored as.</summary>
 [Trait("Level", "Unit")]
 public sealed class FieldTypesTests
 {
-    [Theory]
-    [InlineData("GITHUB_TOKEN")]
-    [InlineData("apiKey")]
-    [InlineData("db-password")]
-    [InlineData("Pass")]
-    [InlineData("SECRET2")]
-    [InlineData("Admin PWD")]
-    [InlineData("Passport")]
-    [InlineData("Keyboard")]
-    [InlineData("Monkey")]
-    [InlineData("Card PIN")]
-    [InlineData("CVV")]
-    [InlineData("Wallet seed")]
-    [InlineData("mnemonic")]
-    [InlineData("Authorization")]
-    [InlineData("Credentials")]
-    [InlineData("PRIVATE_SSH")]
-    [InlineData("client cert")]
-    [InlineData("backup otp")]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void A_new_field_whose_name_holds_a_secret_word_anywhere_or_no_name_is_hidden(string name) =>
-        Assert.Equal(FieldType.Hidden, FieldTypes.ForNewField(name));
-
-    [Theory]
-    [InlineData("Region")]
-    [InlineData("Zone")]
-    [InlineData("Host")]
-    [InlineData("Email")]
-    [InlineData("Public key")]
-    [InlineData("Expiration date")]
-    public void A_new_field_with_a_known_plain_name_or_no_secret_word_is_text(string name) =>
-        Assert.Equal(FieldType.Text, FieldTypes.ForNewField(name));
-
-    [Fact]
-    public void A_protected_field_shows_hidden_whatever_type_it_stores_but_a_one_time_code()
+    /// <summary>Each type's descriptor, as PRODUCT's Field types and the founder's picks of 2026-12-14 set them.</summary>
+    public static TheoryData<FieldType, string, FieldMenuGroup, bool, CategoryRule, ReleaseForm> Descriptors => new()
     {
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Region", IsProtected: true, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Host", IsProtected: true, IsReadOnly: false), ItemKind.None));
-        Assert.Equal(FieldType.OneTimeCode, FieldTypes.ShownAs(new EntryField("Code", IsProtected: true, IsReadOnly: false) { Type = FieldType.OneTimeCode }, ItemKind.None));
+        { FieldType.Text, "text", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
+        { FieldType.Url, "url", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
+        { FieldType.Email, "email", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
+        { FieldType.Date, "date", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
+        { FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
+        { FieldType.Secret, "secret", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
+        { FieldType.Note, "note", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
+        { FieldType.File, "file", FieldMenuGroup.Asked, false, CategoryRule.Ask, ReleaseForm.Value },
+        { FieldType.Certificate, "certificate", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
+        { FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, false, CategoryRule.Ask, ReleaseForm.CurrentCode },
+        { FieldType.PrivateKey, "private-key", FieldMenuGroup.Special, true, CategoryRule.Block, ReleaseForm.Never },
+        { FieldType.Passkey, "passkey", FieldMenuGroup.Special, false, CategoryRule.Block, ReleaseForm.Never },
+        { FieldType.Reference, "reference", FieldMenuGroup.Special, false, CategoryRule.Ask, ReleaseForm.Value },
+    };
+
+    [Theory]
+    [MemberData(nameof(Descriptors))]
+    public void Each_type_has_its_token_group_starts_hidden_default_rule_and_release_form(
+        FieldType type, string token, FieldMenuGroup group, bool startsHidden, CategoryRule rule, ReleaseForm release)
+    {
+        Assert.Equal(new FieldTypeDescriptor(type, token, group, startsHidden, rule, release), FieldTypes.Of(type));
+        Assert.Equal(token, FieldTypes.Token(type));
+        Assert.True(FieldTypes.TryParse(token, out var parsed), $"'{token}' did not parse");
+        Assert.Equal(type, parsed);
     }
 
     [Fact]
-    public void An_unprotected_field_shows_its_stored_type_else_text_when_known_plain_else_hidden()
+    public void Every_type_has_one_descriptor_listed_by_menu_group()
+    {
+        Assert.Equal(Enum.GetValues<FieldType>().Order(), FieldTypes.All.Select(descriptor => descriptor.Type).Order());
+        Assert.Equal(FieldTypes.All.Count, FieldTypes.All.Select(descriptor => descriptor.Token).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(FieldTypes.All.OrderBy(descriptor => descriptor.Group).Select(descriptor => descriptor.Type), FieldTypes.All.Select(descriptor => descriptor.Type));
+    }
+
+    [Fact]
+    public void Only_the_types_that_can_be_shown_are_fingerprinted()
+    {
+        Assert.Equal(
+            [FieldType.Text, FieldType.Url, FieldType.Email, FieldType.Date, FieldType.Checkbox],
+            FieldTypes.All.Where(descriptor => descriptor.IsFingerprinted).Select(descriptor => descriptor.Type));
+    }
+
+    [Fact]
+    public void A_type_that_is_not_defined_has_no_descriptor() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => FieldTypes.Of((FieldType)99));
+
+    [Fact]
+    public void A_protected_field_shows_as_secret_unless_its_type_is_a_special_one()
+    {
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Region", IsProtected: true, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Lines", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Host", IsProtected: true, IsReadOnly: false), ItemKind.None));
+        Assert.Equal(FieldType.OneTimeCode, FieldTypes.ShownAs(new EntryField("Code", IsProtected: true, IsReadOnly: false) { Type = FieldType.OneTimeCode }, ItemKind.None));
+        Assert.Equal(FieldType.PrivateKey, FieldTypes.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None));
+    }
+
+    [Fact]
+    public void An_unprotected_field_shows_its_stored_type_else_text_when_known_plain_else_secret()
     {
         Assert.Equal(FieldType.Url, FieldTypes.ShownAs(new EntryField("Login page", IsProtected: false, IsReadOnly: false) { Type = FieldType.Url }, ItemKind.None));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false) { Type = FieldType.Hidden }, ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false) { Type = FieldType.Secret }, ItemKind.None));
         Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Host", IsProtected: false, IsReadOnly: false), ItemKind.None));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Region", IsProtected: false, IsReadOnly: false), ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Region", IsProtected: false, IsReadOnly: false), ItemKind.None));
     }
 
     [Fact]
     public void A_name_of_one_kinds_set_shows_as_text_only_on_an_item_of_that_kind()
     {
         Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Card));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Login));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Brand", IsProtected: false, IsReadOnly: false), ItemKind.Login));
         Assert.Equal(FieldType.Text, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Identity));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Project));
-    }
-
-    [Fact]
-    public void Only_hidden_and_one_time_code_are_secret()
-    {
-        Assert.Equal([FieldType.Hidden, FieldType.OneTimeCode], Enum.GetValues<FieldType>().Where(FieldTypes.IsSecret));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Company", IsProtected: false, IsReadOnly: false), ItemKind.Project));
     }
 
     [Theory]
-    [InlineData(FieldType.Text, "text")]
-    [InlineData(FieldType.Hidden, "hidden")]
-    [InlineData(FieldType.Url, "url")]
-    [InlineData(FieldType.Email, "email")]
-    [InlineData(FieldType.Date, "date")]
-    [InlineData(FieldType.Multiline, "multiline")]
-    [InlineData(FieldType.OneTimeCode, "otp")]
-    [InlineData(FieldType.Checkbox, "checkbox")]
-    public void Each_type_is_stored_as_its_token_and_read_back(FieldType type, string token)
-    {
-        Assert.Equal(token, FieldTypes.Name(type));
-        Assert.True(FieldTypes.TryParse(token, out var parsed), $"'{token}' did not parse");
-        Assert.Equal(type, parsed);
-    }
+    [InlineData("Password", FieldType.Secret)]
+    [InlineData("UserName", FieldType.Text)]
+    [InlineData("URL", FieldType.Url)]
+    [InlineData("Notes", FieldType.Note)]
+    [InlineData("Title", null)]
+    [InlineData("password", null)]
+    public void A_standard_field_has_its_fixed_type(string field, FieldType? type) =>
+        Assert.Equal(type, FieldTypes.OfStandard(field));
+
+    [Theory]
+    [InlineData(ItemKind.Card, KindFieldNames.Number, FieldType.Secret)]
+    [InlineData(ItemKind.Card, KindFieldNames.SecurityCode, FieldType.Secret)]
+    [InlineData(ItemKind.Card, KindFieldNames.Pin, FieldType.Secret)]
+    [InlineData(ItemKind.Card, KindFieldNames.CardholderName, FieldType.Text)]
+    [InlineData(ItemKind.Card, KindFieldNames.ExpirationDate, FieldType.Date)]
+    [InlineData(ItemKind.Identity, KindFieldNames.FirstName, FieldType.Text)]
+    [InlineData(ItemKind.Identity, KindFieldNames.Address, FieldType.Text)]
+    [InlineData(ItemKind.Identity, KindFieldNames.Email, FieldType.Email)]
+    [InlineData(ItemKind.Identity, "Passport number", null)]
+    [InlineData(ItemKind.Login, KindFieldNames.Number, null)]
+    public void A_cards_and_an_identitys_own_fields_have_their_fixed_types(ItemKind kind, string field, FieldType? type) =>
+        Assert.Equal(type, FieldTypes.OfKindField(kind, field));
 
     [Theory]
     [InlineData("Text")]
@@ -95,6 +115,8 @@ public sealed class FieldTypesTests
     [InlineData("")]
     [InlineData(" text")]
     [InlineData("0")]
+    [InlineData("hidden")]
+    [InlineData("multiline")]
     public void A_token_that_is_not_one_of_them_spelled_exactly_reads_as_no_type(string token) =>
         Assert.False(FieldTypes.TryParse(token, out _), $"'{token}' parsed");
 

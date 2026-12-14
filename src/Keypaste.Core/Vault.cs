@@ -2350,6 +2350,34 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary><see cref="ReadSavedField(EntryName, string, out string?)"/>, with the type the field keeps, read at the same moment.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name, matched exactly.</param>
+    /// <param name="value">The value when the answer is <see cref="SavedRead.Current"/> and the field exists, otherwise null.</param>
+    /// <param name="type">The type the field keeps when the answer is <see cref="SavedRead.Current"/>, or null when it keeps none.</param>
+    /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
+    /// <exception cref="ArgumentException"><paramref name="field"/> is a standard field.</exception>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal SavedRead ReadSavedField(EntryName name, string field, out string? value, out FieldType? type)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        type = null;
+
+        lock (_state)
+        {
+            var read = ReadSavedField(name, field, out value);
+
+            if (read == SavedRead.Current)
+            {
+                type = _interop.ReadFields(name)?.FirstOrDefault(held => string.Equals(held.Name, field, StringComparison.Ordinal))?.Type;
+            }
+
+            return read;
+        }
+    }
+
     /// <summary><see cref="ReadTotp"/>, but only while this vault holds exactly what its file holds.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="spec">

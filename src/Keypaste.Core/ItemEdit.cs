@@ -59,7 +59,8 @@ public sealed record ItemExpiry(DateTimeOffset? At);
 /// <param name="Value">The new value, or null to keep the one it has; a new field without one is empty.</param>
 /// <param name="Protect">Whether to protect it, or null to keep its flag; a new field given null is protected, whatever its <paramref name="Type"/>.</param>
 /// <param name="Type">The type to store for it, or null to keep the one it has; a renamed field takes its type to its new name, and a removed one's goes with it.</param>
-public sealed record FieldEdit(string? From, string? To, string? Value = null, bool? Protect = null, FieldType? Type = null)
+/// <param name="TypeGuessed">Whether a <paramref name="Type"/> given is keypaste's guess, kept marked until the person confirms it.</param>
+public sealed record FieldEdit(string? From, string? To, string? Value = null, bool? Protect = null, FieldType? Type = null, bool TypeGuessed = false)
 {
     /// <summary>The names only, so a log line or a debugger never shows the value.</summary>
     /// <returns>Such as <c>A → B</c>.</returns>

@@ -89,7 +89,7 @@ public sealed class EditWholeItemTests
 
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("deploy-secret", file.ReadField(_github, "DEPLOY_KEY"));
-        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true, Type: FieldType.Hidden });
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true, Type: FieldType.Secret });
         Assert.Null(file.ReadField(_github, "Region"));
 
         // Made plain by its type, the token keeps its value, unread while the item was edited.
@@ -352,12 +352,12 @@ public sealed class EditWholeItemTests
         TypeInto(shell, FieldValue(shell, "GITHUB_TOKEN"), "ghp-secret");
 
         PressButton(shell, "AddEditedField");
-        FieldName(shell, string.Empty).Text = "Zone";
+        FieldName(shell, string.Empty).Text = "Host";
         RenderedShell.Drain();
-        Assert.True(RowControl<TextBox>(shell, "Zone", "EditedFieldText").IsEffectivelyVisible, "a field named Zone did not start as text");
+        Assert.True(RowControl<TextBox>(shell, "Host", "EditedFieldText").IsEffectivelyVisible, "a field named Host did not start as text");
 
-        ChooseType(shell, "Zone", FieldType.Url);
-        FieldName(shell, "Zone").Text = "Console key";
+        ChooseType(shell, "Host", FieldType.Url);
+        FieldName(shell, "Host").Text = "Console key";
         RenderedShell.Drain();
         Assert.Equal(FieldType.Url, entries.Detail!.EditedFields.Single(row => row.Name == "Console key").Type);
         RowControl<TextBox>(shell, "Console key", "EditedFieldText").Text = "https://console.example.test";
@@ -366,7 +366,7 @@ public sealed class EditWholeItemTests
 
         using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
         {
-            Assert.Contains(file.Fields(_github)!, field => field is { Name: "GITHUB_TOKEN", IsProtected: true, Type: FieldType.Hidden });
+            Assert.Contains(file.Fields(_github)!, field => field is { Name: "GITHUB_TOKEN", IsProtected: true, Type: FieldType.Secret });
             Assert.Contains(file.Fields(_github)!, field => field is { Name: "Console key", IsProtected: false, Type: FieldType.Url });
             Assert.Equal("ghp-secret", file.ReadField(_github, "GITHUB_TOKEN"));
         }
@@ -394,7 +394,7 @@ public sealed class EditWholeItemTests
         Assert.True(note.IsEffectivelyVisible, "a protected field made plain says nothing before Save");
         Assert.Equal(Resources.Strings.FieldNoLongerProtected, note.Text);
 
-        ChooseType(shell, "API_TOKEN", FieldType.Hidden);
+        ChooseType(shell, "API_TOKEN", FieldType.Secret);
         RenderedShell.Drain();
         Assert.False(note.IsEffectivelyVisible, "the note stays once the field is hidden again");
     });

@@ -257,7 +257,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         _presetProtected = isProtected;
         _remove = remove;
         _presetName = presetName;
-        Type = isProtected ? FieldType.Hidden : FieldTypes.ForNewField(presetName);
+        Type = isProtected ? FieldType.Secret : FieldTypeGuesser.Guess(presetName, string.Empty, isProtected: false);
         _typeChosen = isProtected;
         Name = presetName;
         Secret = new SecretField(clipboard);
@@ -294,7 +294,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     internal event Action? ValueChanged;
 
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
-    internal bool IsProtected => IsPreset ? _presetProtected : FieldTypes.IsSecret(Type);
+    internal bool IsProtected => IsPreset ? _presetProtected : FieldTypeChoice.Masks(Type);
 
     /// <summary>A named field's type, which its type menu chooses; a template's own field keeps its template's.</summary>
     [ObservableProperty]
@@ -327,7 +327,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     }
 
     /// <summary>Whether a template's own takes lines, or a named one is multi-line.</summary>
-    internal bool TakesLines => IsPreset ? IsMultiline : Type == FieldType.Multiline;
+    internal bool TakesLines => IsPreset ? IsMultiline : Type == FieldType.Note;
 
     internal bool TakesDate => !IsPreset && Type == FieldType.Date;
 
@@ -457,7 +457,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
         if (!IsPreset && !_typeChosen)
         {
-            Type = FieldTypes.ForNewField(value.Trim());
+            Type = FieldTypeGuesser.Guess(value.Trim(), string.Empty, isProtected: false);
         }
     }
 

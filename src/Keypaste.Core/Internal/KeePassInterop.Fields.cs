@@ -318,7 +318,7 @@ internal sealed partial class KeePassInterop
         // A typed field whose value keypaste writes stays the field it typed.
         if (before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, before.Select(field => (field.Name, field.Type)));
+            StoreLayout(entry, before.Select(LayoutOf));
         }
 
         MarkEdited(entry);
@@ -415,7 +415,7 @@ internal sealed partial class KeePassInterop
         RefuseTakenFieldNames(entry, title, edit.Fields);
 
         List<EntryField> before = FieldsOf(entry);
-        List<(string Name, FieldType? Type)> layout = LayoutAfter(entry, before, edit);
+        List<LayoutField> layout = LayoutAfter(entry, before, edit);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {

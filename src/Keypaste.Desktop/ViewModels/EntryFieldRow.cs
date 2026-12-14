@@ -43,8 +43,8 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource, ICountsCo
         IsReadOnly = field.IsReadOnly;
         StoredType = field.Type;
         var shownAs = FieldTypes.ShownAs(field, owner.Layout.Kind);
-        Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;
-        ShowsInClear = !FieldTypes.IsSecret(Type);
+        Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
+        ShowsInClear = !FieldTypeChoice.Masks(Type);
         Value = ShowsInClear ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
@@ -78,7 +78,7 @@ internal sealed class EntryFieldRow : ObservableObject, IRevealSource, ICountsCo
     internal string? Value { get; }
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
-    internal bool IsMultiline => Type == FieldType.Multiline;
+    internal bool IsMultiline => Type == FieldType.Note;
 
     /// <summary>Whether a ⌘-click on its value opens it: a web address.</summary>
     internal bool IsLink => Type == FieldType.Url;

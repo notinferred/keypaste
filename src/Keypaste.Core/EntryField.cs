@@ -12,6 +12,9 @@ public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly)
 {
     /// <summary>The type stored for it, or null when none is; <see cref="FieldTypes.ShownAs"/> says how it shows either way.</summary>
     public FieldType? Type { get; init; }
+
+    /// <summary>Whether keypaste guessed <see cref="Type"/> and the person has not yet confirmed it.</summary>
+    public bool IsTypeGuessed { get; init; }
 }
 
 /// <summary>One change to one custom field, for <see cref="Vault.SetFields"/>.</summary>
@@ -24,7 +27,8 @@ public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly)
 /// The type to store for it, which <see cref="Vault.CreateEntry(VaultEntry, IReadOnlyList{FieldWrite}, IReadOnlyList{string})"/>
 /// keeps and <see cref="Vault.SetFields"/> leaves alone; null for none.
 /// </param>
-public sealed record FieldWrite(string Name, string? Value, bool? Protect = null, FieldType? Type = null)
+/// <param name="TypeGuessed">Whether <paramref name="Type"/> is keypaste's guess, kept marked until the person confirms it.</param>
+public sealed record FieldWrite(string Name, string? Value, bool? Protect = null, FieldType? Type = null, bool TypeGuessed = false)
 {
     /// <summary>The field's name only, so a log line or a debugger never shows the value.</summary>
     /// <returns>The name.</returns>

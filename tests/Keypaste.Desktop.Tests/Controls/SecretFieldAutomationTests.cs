@@ -415,7 +415,7 @@ public sealed class SecretFieldAutomationTests
             Drain();
             Model.Detail!.BeginAddFieldCommand.Press();
             Drain();
-            Assert.Equal(Keypaste.Core.FieldType.Hidden, Model.Detail.EditedFields.Single(row => row.IsNew).Type);
+            Assert.Equal(Keypaste.Core.FieldType.Secret, Model.Detail.EditedFields.Single(row => row.IsNew).Type);
         }
 
         /// <summary>Selects an entry and opens its edit, whose one custom field takes a new value.</summary>

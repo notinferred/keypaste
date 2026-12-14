@@ -279,8 +279,17 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return TryCompute(name, out value, out failure);
         }
 
-        if (!TrySelect(entry, name, field, out var stored, out failure)
-            || !TryFill(name, stored, out var text, out failure, out unfilled))
+        if (!TrySelect(entry, name, field, out var stored, out var type, out failure))
+        {
+            return false;
+        }
+
+        if (type is { } typed && FieldTypes.Of(typed).Release == ReleaseForm.CurrentCode)
+        {
+            return TryCompute(field, stored, out value, out failure);
+        }
+
+        if (!TryFill(name, stored, out var text, out failure, out unfilled))
         {
             return false;
         }
@@ -416,10 +425,11 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         return true;
     }
 
-    /// <summary>The field's text: a standard one from the entry read, a custom one from the saved file, read only now.</summary>
-    private bool TrySelect(VaultEntry entry, EntryName name, string field, out string text, out CredentialFailure failure)
+    /// <summary>The field's text and the type it keeps: a standard one from the entry read, a custom one from the saved file, read only now.</summary>
+    private bool TrySelect(VaultEntry entry, EntryName name, string field, out string text, out FieldType? type, out CredentialFailure failure)
     {
         text = string.Empty;
+        type = null;
         failure = CredentialFailure.None;
 
         if (CredentialFields.IsStandard(field))
@@ -443,7 +453,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         try
         {
-            failure = Failure(vault.ReadSavedField(name, field, out var custom));
+            failure = Failure(vault.ReadSavedField(name, field, out var custom, out type));
             text = custom ?? string.Empty;
         }
         catch (Exception)
@@ -453,6 +463,42 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
 
         return failure == CredentialFailure.None;
+    }
+
+    /// <summary>The current code of a field typed One-time code, computed from its saved setup key only now; the key goes no further than the spec, which is zeroed here.</summary>
+    private bool TryCompute(string field, string setupKey, [NotNullWhen(true)] out ReleasedField? value, out CredentialFailure failure)
+    {
+        value = null;
+
+        TotpSpec? spec = null;
+        TotpCode code;
+
+        try
+        {
+            spec = TotpSpec.FromField(setupKey, field, out _);
+
+            if (spec is null)
+            {
+                failure = CredentialFailure.NoCode;
+                return false;
+            }
+
+            code = spec.Code(_clock);
+        }
+        catch (Exception)
+        {
+            // As in TryReadEntries: whatever the computation throws, the answer is a refusal (law 7).
+            failure = CredentialFailure.Failed;
+            return false;
+        }
+        finally
+        {
+            spec?.Dispose();
+        }
+
+        value = new ReleasedField(field, code.Value) { CurrentFor = code.Remaining };
+        failure = CredentialFailure.None;
+        return true;
     }
 
     /// <summary>The field's text with its own entry's placeholders filled in from the saved file, read only when it holds one.</summary>

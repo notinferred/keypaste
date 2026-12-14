@@ -282,7 +282,7 @@ public sealed class IdentityStorageTests
         vault.AddEntry(new VaultEntry { GroupPath = _other.GroupPath, Title = _other.Title, Password = "other-value" });
         vault.CreateEntry(
             new VaultEntry { GroupPath = _api.GroupPath, Title = _api.Title, Password = "api-value" },
-            [new FieldWrite("STRIPE_KEY", "stripe-value", Type: FieldType.Hidden)],
+            [new FieldWrite("STRIPE_KEY", "stripe-value", Type: FieldType.Secret)],
             []);
         vault.Save();
         return file;

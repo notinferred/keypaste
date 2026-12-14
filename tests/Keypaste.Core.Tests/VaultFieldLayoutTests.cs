@@ -68,7 +68,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         {
             vault.CreateEntry(
                 new VaultEntry { Title = "Created" },
-                [new FieldWrite("Zone", "z1", Protect: false, Type: FieldType.Text), new FieldWrite("API_KEY", "k1", Type: FieldType.Hidden), new FieldWrite("Account", "a1", Protect: false)],
+                [new FieldWrite("Zone", "z1", Protect: false, Type: FieldType.Text), new FieldWrite("API_KEY", "k1", Type: FieldType.Secret), new FieldWrite("Account", "a1", Protect: false)],
                 []);
             vault.Save();
         }
@@ -77,7 +77,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         Assert.Equal(
             [
                 new EntryField("Zone", false, false) { Type = FieldType.Text },
-                new EntryField("API_KEY", true, false) { Type = FieldType.Hidden },
+                new EntryField("API_KEY", true, false) { Type = FieldType.Secret },
                 new EntryField("Account", false, false),
             ],
             reopened.Fields(new EntryName(string.Empty, "Created")));
@@ -105,7 +105,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         using var vault = ClaimedVault.Open(path, _master);
         vault.EditItem(_stripe, new ItemEdit
         {
-            Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text), new FieldEdit("b", "b", Type: FieldType.Multiline)],
+            Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text), new FieldEdit("b", "b", Type: FieldType.Note)],
             Order = ["Region", "b", "KEY"],
         });
 
@@ -183,7 +183,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
     [InlineData("not json")]
     [InlineData("{\"name\":\"Region\"}")]
     [InlineData("[1, null, \"Region\", {\"name\": 5}, {\"type\": \"text\"}]")]
-    [InlineData("[{\"name\":\"Region\",\"type\":\"colour\"},{\"name\":\"absent\",\"type\":\"text\"},{\"name\":\"Region\",\"type\":\"url\"},{\"name\":\"Title\",\"type\":\"text\"}]")]
+    [InlineData("[{\"name\":\"Region\"},{\"name\":\"absent\",\"type\":\"text\"},{\"name\":\"Region\",\"type\":\"url\"},{\"name\":\"Title\",\"type\":\"text\"}]")]
     public void Stored_layout_that_is_malformed_or_names_what_the_item_lacks_reads_as_none(string stored)
     {
         var path = SeededPath();
@@ -203,22 +203,22 @@ public sealed class VaultFieldLayoutTests : IDisposable
     {
         var path = SeededPath();
         using var vault = ClaimedVault.Open(path, _master);
-        vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "KEY", Type: FieldType.Hidden)], Order = ["KEY", "b", "Region"] });
+        vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "KEY", Type: FieldType.Secret)], Order = ["KEY", "b", "Region"] });
 
         vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "Region"), new FieldEdit("Region", "KEY")] });
 
         Assert.Equal(
-            [new EntryField("Region", true, false) { Type = FieldType.Hidden }, new EntryField("b", false, false), new EntryField("KEY", false, false)],
+            [new EntryField("Region", true, false) { Type = FieldType.Secret }, new EntryField("b", false, false), new EntryField("KEY", false, false)],
             vault.Fields(_stripe));
     }
 
     [Fact]
-    public void A_plain_type_lapses_when_another_program_changes_the_value_and_a_hidden_type_stays()
+    public void A_shown_type_lapses_when_another_program_changes_the_value_and_a_secret_type_stays()
     {
         var path = SeededPath();
         using (var vault = ClaimedVault.Open(path, _master))
         {
-            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Url), new FieldEdit("KEY", "KEY", Type: FieldType.Hidden), new FieldEdit("b", "b", Type: FieldType.Text)] });
+            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Url), new FieldEdit("KEY", "KEY", Type: FieldType.Secret), new FieldEdit("b", "b", Type: FieldType.Text)] });
             vault.Save();
         }
 
@@ -230,9 +230,9 @@ public sealed class VaultFieldLayoutTests : IDisposable
 
         using var reopened = ClaimedVault.Open(path, _master);
         Assert.Equal(
-            [new EntryField("KEY", true, false) { Type = FieldType.Hidden }, new EntryField("Region", false, false), new EntryField("b", false, false) { Type = FieldType.Text }],
+            [new EntryField("KEY", true, false) { Type = FieldType.Secret }, new EntryField("Region", false, false), new EntryField("b", false, false) { Type = FieldType.Text }],
             reopened.Fields(_stripe));
-        Assert.Equal(FieldType.Hidden, FieldTypes.ShownAs(reopened.Fields(_stripe)![1], ItemKind.None));
+        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(reopened.Fields(_stripe)![1], ItemKind.None));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         var path = SeededPath();
         using (var vault = ClaimedVault.Open(path, _master))
         {
-            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text), new FieldEdit("b", "b", Type: FieldType.Multiline)] });
+            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Text), new FieldEdit("b", "b", Type: FieldType.Note)] });
             vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Zone", "us")] });
             Assert.True(vault.SetFields(_stripe, [new FieldWrite("b", "line one\nline two")]));
             vault.Save();
@@ -249,7 +249,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
 
         using var reopened = ClaimedVault.Open(path, _master);
         Assert.Equal(FieldType.Text, reopened.Fields(_stripe)!.Single(field => field.Name == "Zone").Type);
-        Assert.Equal(FieldType.Multiline, reopened.Fields(_stripe)!.Single(field => field.Name == "b").Type);
+        Assert.Equal(FieldType.Note, reopened.Fields(_stripe)!.Single(field => field.Name == "b").Type);
     }
 
     [Fact]
@@ -270,6 +270,104 @@ public sealed class VaultFieldLayoutTests : IDisposable
 
         Assert.DoesNotContain("\"b\"", LayoutIn(path), StringComparison.Ordinal);
         Assert.Equal(FieldType.Text, reopened.Fields(_stripe)!.Single(field => field.Name == "Region").Type);
+    }
+
+    [Fact]
+    public void Every_restrictive_type_stays_when_another_program_changes_the_value()
+    {
+        var path = SeededPath();
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("Region", "Region", Type: FieldType.Note), new FieldEdit("KEY", "KEY", Type: FieldType.OneTimeCode), new FieldEdit("b", "b", Type: FieldType.Certificate)] });
+            vault.Save();
+        }
+
+        Assert.DoesNotContain("fingerprint", LayoutIn(path), StringComparison.Ordinal);
+
+        ForeignEdit.Apply(path, _master, "Stripe", new DateTime(2026, 7, 26, 14, 3, 11, DateTimeKind.Utc), entry =>
+        {
+            entry.Strings.Set("Region", new ProtectedString(false, "other lines"));
+            entry.Strings.Set("KEY", new ProtectedString(true, "JBSWY3DPEHPK3PXP"));
+            entry.Strings.Set("b", new ProtectedString(false, "another certificate"));
+        });
+
+        using var reopened = ClaimedVault.Open(path, _master);
+        Assert.Equal(
+            [new EntryField("KEY", true, false) { Type = FieldType.OneTimeCode }, new EntryField("Region", false, false) { Type = FieldType.Note }, new EntryField("b", false, false) { Type = FieldType.Certificate }],
+            reopened.Fields(_stripe));
+    }
+
+    [Theory]
+    [InlineData(FieldType.PrivateKey, "private-key")]
+    [InlineData(FieldType.Reference, "reference")]
+    [InlineData(FieldType.Secret, "secret")]
+    [InlineData(FieldType.Note, "note")]
+    public void A_type_is_stored_as_its_token_and_read_back(FieldType type, string token)
+    {
+        var path = SeededPath();
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit("KEY", "KEY", Type: type)] });
+            vault.Save();
+        }
+
+        Assert.Contains($"{{\"name\":\"KEY\",\"type\":\"{token}\"}}", LayoutIn(path), StringComparison.Ordinal);
+        using var reopened = ClaimedVault.Open(path, _master);
+        Assert.Equal(type, reopened.Fields(_stripe)!.Single(field => field.Name == "KEY").Type);
+    }
+
+    [Fact]
+    public void A_guessed_type_stays_marked_until_an_edit_names_the_type()
+    {
+        var path = Path.Combine(_directory, "guessed.kdbx");
+        using (var vault = ClaimedVault.Create(path, _master))
+        {
+            vault.CreateEntry(new VaultEntry { Title = "GitHub" }, [new FieldWrite("GITHUB_2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode, TypeGuessed: true), new FieldWrite("Zone", "eu", Protect: false, Type: FieldType.Text)], []);
+            vault.Save();
+        }
+
+        Assert.Contains("{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"guessed\":true}", LayoutIn(path, "GitHub"), StringComparison.Ordinal);
+
+        using var reopened = ClaimedVault.Open(path, _master);
+        var github = new EntryName(string.Empty, "GitHub");
+        Assert.Equal(
+            [new EntryField("GITHUB_2FA", true, false) { Type = FieldType.OneTimeCode, IsTypeGuessed = true }, new EntryField("Zone", false, false) { Type = FieldType.Text }],
+            reopened.Fields(github));
+
+        reopened.EditItem(github, new ItemEdit { Fields = [new FieldEdit("Zone", "Region")] });
+        Assert.True(reopened.Fields(github)!.Single(field => field.Name == "GITHUB_2FA").IsTypeGuessed);
+
+        reopened.EditItem(github, new ItemEdit { Fields = [new FieldEdit("GITHUB_2FA", "GITHUB_2FA", Type: FieldType.OneTimeCode)] });
+        Assert.False(reopened.Fields(github)!.Single(field => field.Name == "GITHUB_2FA").IsTypeGuessed);
+    }
+
+    [Theory]
+    [InlineData("colour")]
+    [InlineData("TEXT")]
+    [InlineData("passkey-v2")]
+    public void A_token_keypaste_does_not_know_counts_as_a_guessed_secret(string token)
+    {
+        var path = SeededPath();
+        ForeignEdit.InFile(path, _master, database =>
+            database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "Stripe").CustomData.Set(_layoutKey, $"[{{\"name\":\"Region\",\"type\":\"{token}\"}}]"));
+
+        using var vault = ClaimedVault.Open(path, _master);
+
+        Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Secret, IsTypeGuessed = true }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
+    }
+
+    [Theory]
+    [InlineData("hidden", FieldType.Secret)]
+    [InlineData("multiline", FieldType.Note)]
+    public void A_token_older_builds_wrote_reads_as_the_type_that_replaced_it(string token, FieldType type)
+    {
+        var path = SeededPath();
+        ForeignEdit.InFile(path, _master, database =>
+            database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "Stripe").CustomData.Set(_layoutKey, $"[{{\"name\":\"Region\",\"type\":\"{token}\",\"fingerprint\":\"stale\"}}]"));
+
+        using var vault = ClaimedVault.Open(path, _master);
+
+        Assert.Equal(new EntryField("Region", false, false) { Type = type }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
     }
 
     private string SeededPath()

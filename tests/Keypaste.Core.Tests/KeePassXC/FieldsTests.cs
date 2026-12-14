@@ -179,7 +179,7 @@ public sealed class FieldsTests
                 new VaultEntry { Title = "Typed" },
                 [
                     new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text),
-                    new FieldWrite("GITHUB_TOKEN", "ghp-1", Type: FieldType.Hidden),
+                    new FieldWrite("GITHUB_TOKEN", "ghp-1", Type: FieldType.Secret),
                     new FieldWrite("Login page", "https://example.com", Protect: false, Type: FieldType.Url),
                     new FieldWrite("Account", "acct-1", Protect: false),
                 ],
@@ -199,7 +199,7 @@ public sealed class FieldsTests
         Assert.Equal(
             [
                 new EntryField("Zone", false, false) { Type = FieldType.Text },
-                new EntryField("GITHUB_TOKEN", true, false) { Type = FieldType.Hidden },
+                new EntryField("GITHUB_TOKEN", true, false) { Type = FieldType.Secret },
                 new EntryField("Login page", false, false) { Type = FieldType.Url },
                 new EntryField("Account", false, false),
             ],
@@ -251,7 +251,7 @@ public sealed class FieldsTests
         var item = new EntryName(string.Empty, "Typed");
         using (var vault = file.Create())
         {
-            vault.CreateEntry(new VaultEntry { Title = "Typed" }, [new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("API_KEY", "k1", Type: FieldType.Hidden)], []);
+            vault.CreateEntry(new VaultEntry { Title = "Typed" }, [new FieldWrite("Zone", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("API_KEY", "k1", Type: FieldType.Secret)], []);
             vault.Save();
         }
 
@@ -269,7 +269,7 @@ public sealed class FieldsTests
 
         Assert.Equal(
             kept
-                ? [new EntryField("Zone", false, false) { Type = FieldType.Text }, new EntryField("API_KEY", true, false) { Type = FieldType.Hidden }]
+                ? [new EntryField("Zone", false, false) { Type = FieldType.Text }, new EntryField("API_KEY", true, false) { Type = FieldType.Secret }]
                 : [new EntryField("API_KEY", true, false), new EntryField("Zone", false, false)],
             reopened.Fields(item));
     }
