@@ -357,9 +357,11 @@ public sealed class ServedFilesTests
         }
     }
 
-    // Listing the pipes, since opening one by path would take a connection.
+    // Listing the pipes, since opening one by path would take a connection; on Linux the descriptor's number may since name another file.
     private static bool Exists(string path) =>
-        OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase) : Path.Exists(path);
+        OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase)
+            : OperatingSystem.IsLinux() ? Path.Exists(path) && (new FileInfo(path).LinkTarget?.StartsWith("/memfd:keypaste-file", StringComparison.Ordinal) ?? false)
+            : Path.Exists(path);
 
     private static (bool Succeeded, string Output) Ran(string program, IReadOnlyList<string> arguments)
     {

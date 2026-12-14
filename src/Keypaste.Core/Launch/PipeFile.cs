@@ -33,9 +33,12 @@ internal sealed class PipeFile : IServedFile
 
     private readonly byte[] _content;
     private readonly string _name;
-    private readonly Thread _serving;
+    // Two instances always wait, so a reader that opens while another is being connected finds one rather than "all pipe instances are busy".
+    private const int _listening = 2;
+
+    private readonly Thread[] _serving = new Thread[_listening];
     private readonly CancellationTokenSource _stop = new();
-    private NamedPipeServerStream? _waiting;
+    private readonly NamedPipeServerStream?[] _waiting = new NamedPipeServerStream?[_listening];
     private volatile bool _stopping;
     private volatile string? _failure;
 
@@ -50,17 +53,29 @@ internal sealed class PipeFile : IServedFile
 
         try
         {
-            _waiting = Instance(first: true);
+            for (var slot = 0; slot < _listening; slot++)
+            {
+                _waiting[slot] = Instance(first: slot == 0);
+            }
         }
         catch
         {
+            foreach (var made in _waiting)
+            {
+                made?.Dispose();
+            }
+
             Array.Clear(_content);
             _stop.Dispose();
             throw;
         }
 
-        _serving = new Thread(Serve) { IsBackground = true, Name = "keypaste file variable" };
-        _serving.Start();
+        for (var slot = 0; slot < _listening; slot++)
+        {
+            var served = slot;
+            _serving[slot] = new Thread(() => Serve(served)) { IsBackground = true, Name = "keypaste file variable" };
+            _serving[slot].Start();
+        }
     }
 
     /// <inheritdoc/>
@@ -83,25 +98,32 @@ internal sealed class PipeFile : IServedFile
         _stopping = true;
         _stop.Cancel();
 
-        // A wait for a connection is released by this one, and then sees it is stopping.
-        try
+        // Each wait for a connection is released by one of these, and then sees it is stopping.
+        for (var slot = 0; slot < _listening; slot++)
         {
-            using var waking = new NamedPipeClientStream(".", _name, PipeDirection.In);
-            waking.Connect(_stopGrace);
-        }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
-        {
-            // Nothing is waiting.
+            try
+            {
+                using var waking = new NamedPipeClientStream(".", _name, PipeDirection.In);
+                waking.Connect(_stopGrace);
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+            {
+                // Nothing is waiting.
+            }
         }
 
-        _serving.Join(_stopGrace);
-        Interlocked.Exchange(ref _waiting, null)?.Dispose();
+        for (var slot = 0; slot < _listening; slot++)
+        {
+            _serving[slot].Join(_stopGrace);
+            Interlocked.Exchange(ref _waiting[slot], null)?.Dispose();
+        }
+
         Array.Clear(_content);
     }
 
-    private void Serve()
+    private void Serve(int slot)
     {
-        while (!_stopping && _waiting is { } connecting)
+        while (!_stopping && _waiting[slot] is { } connecting)
         {
             try
             {
@@ -112,12 +134,12 @@ internal sealed class PipeFile : IServedFile
                 // A reader gone before it was accepted; its replacement holds the name before this instance is let go.
                 var replacement = Next();
                 connecting.Dispose();
-                _waiting = replacement;
+                _waiting[slot] = replacement;
                 continue;
             }
 
             // The next instance holds the name before this one is handed to its reader.
-            _waiting = _stopping ? null : Next();
+            _waiting[slot] = _stopping ? null : Next();
 
             if (_stopping)
             {
