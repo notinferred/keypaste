@@ -7,9 +7,9 @@ Lists, shows, sets, imports, exports and compares a project's variables, stage b
 ```sh
 keypaste project ls     [--json]
 keypaste project show   [<project>] [--stage <stage>] [--stages] [--json]
-keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--generate …] [--json]
+keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--type <type>] [--generate …] [--json]
 keypaste project rm     [<project>] <KEY> [--stage <stage>] [--entry <item>] [--yes] [--json]
-keypaste project import [<project>] [<file>] [--stage <stage>] [--entry <item>] [--yes] [--keep | --delete-source] [--json]
+keypaste project import [<project>] [<file> | --from-item <item>] [--stage <stage>] [--entry <item>] [--link] [--yes] [--keep | --delete-source] [--json]
 keypaste project export [<project>] [<file>] [--stage <stage>] [--reveal] [--stdout] [--yes] [--json]
 keypaste project diff   [<project>] [<stage>] [<other>] [--json]
 keypaste project tag    [<project>] <item> [--stage <stage>] [--yes] [--json]
@@ -19,7 +19,7 @@ keypaste project use    [<project>] [--yes] [--json]
 
 Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every command takes](README.md#flags-every-command-takes)).
 
-`<project>` is the project's name. Left out, it is the project the nearest `.env.keypaste` at or above this folder names, up to the repository's root or your home folder, once its seal verifies against the vault in use and this computer allowed that folder ([Allow this folder](../references.md#allow-this-folder)); otherwise name one. While the keypaste app has the vault unlocked, `set`, `rm`, `import`, `tag` and `untag` send the app the file itself, never the project its first line spells: the app checks its seal and asks Allow this folder the first time, as for a run, then asks about the change naming the project the file's seal vouches for. A file the app can't verify, a folder you don't allow, or a project in another vault the app has unlocked writes nothing. With one operand, `import` reads it as the file when it contains `/` or `\` or starts with `.`, such as `./shop.env` or `.env.local`, and otherwise as the project, whatever files the folder holds. A project's variables are the custom fields of the items tagged `env:<project>`, for the `dev` stage, or `env:<project>:<stage>`. `set` and `import` write on the stage's home item, `env/<project>/.env` or `env/<project>/.env.<stage>`, created and tagged when missing, unless `--entry` names another. On those home items any name a shell can export is a variable, lower case included, such as `api_url`; on any other item tagged into the stage, such as a login, only fields named in capitals are, so its ordinary fields never join the stage.
+`<project>` is the project's name. Left out, it is the project the nearest `.env.keypaste` at or above this folder names, up to the repository's root or your home folder, once its seal verifies against the vault in use and this computer allowed that folder ([Allow this folder](../references.md#allow-this-folder)); otherwise name one. While the keypaste app has the vault unlocked, `set`, `rm`, `import`, `tag` and `untag` send the app the file itself, never the project its first line spells: the app checks its seal and asks Allow this folder the first time, as for a run, then asks about the change naming the project the file's seal vouches for. A file the app can't verify, a folder you don't allow, or a project in another vault the app has unlocked writes nothing. With one operand, `import` reads it as the file when it contains `/` or `\` or starts with `.`, such as `./shop.env` or `.env.local`, and otherwise as the project, whatever files the folder holds. A project's variables are the custom fields of the items tagged `env:<project>`, for the `dev` stage, or `env:<project>:<stage>`. `set` and `import` write a variable the stage has where it lives; a new one becomes its own item, `env/<project>/<KEY>`, titled with its name, its value in a field of the same name and tagged into the stage, unless `--entry` names an item to write on. When another item already has that title, such as the same variable's item for another stage, it takes the first free one, `<KEY> (2)` and so on. A field named in capitals is a variable on any item tagged into the stage; a lower-case one, such as `api_url`, is one only on the item titled with its name, wherever that item sits, so a login's ordinary fields never join the stage. `rm` takes the field off its item, whose history keeps it; an item left holding nothing else moves to Trash, unless it is its stage's last item, which stays until the stage is removed.
 
 ## Options
 
@@ -28,7 +28,10 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 | `-s`, `--stage <stage>` | all but `ls` and `diff` | The stage, `dev` by default. |
 | `--stages` | `show` | The project's stages only. |
 | `--json` | all | Machine-readable output: `ls` and `show` list, `diff` prints an array of differences by name, and the others print one object of what they did, naming variables and never a value, except `export --reveal --stdout`, whose object holds the text. |
-| `--entry <item>` | `set`, `rm`, `import` | The item to write on, rather than the stage's home item. |
+| `--entry <item>` | `set`, `rm`, `import` | The item to write a new variable on, rather than its own item. |
+| `--type <type>` | `set` | The variable's type: `text`, `secret`, `url`, `email`, `date`, `checkbox`, `note`, `certificate`, `otp` or `private-key`. Without it a new variable's type is guessed from its name and value, safe-first, and an existing one keeps its type. A date is written `yyyy-MM-dd` and a checkbox `true` or `false`. |
+| `--link` | `import` | Store a variable whose value one other item's field holds as a reference to that field rather than a copy, so the value lives once. Without it the import names each such variable and the field it could link to. |
+| `--from-item <item>` | `import` | Import the `.env` text the item holds in its notes, or in its one attachment named `.env`, `*.env` or `.env.*`, in place of a file. |
 | `--generate` | `set` | Generate the value. With `--length <N>` (20 by default), or `--words <N>` and `--separator <C>` (`.` by default), `--no-symbols` and `--no-lookalikes`. |
 | `--keep` | `import` | Keep the `.env` without asking. |
 | `--delete-source` | `import` | Delete the `.env` afterwards without asking. |
@@ -45,7 +48,8 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 ## Behaviour
 
 - `set` asks for the value unless `KEY=value` gives it, so a value stays out of shell history.
-- `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. Without `--keep` it then offers to delete the file.
+- `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given and whether it was guessed. Without `--keep` it then offers to delete the file.
+- A run receives each variable in its type's form: a checkbox as `true` or `false`, a date as `yyyy-MM-dd` and a one-time code as its current code, never its setup key. A reference, such as one `--link` made, gives its source's value in its source's form, and a private key or passkey is refused.
 - `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--reveal` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
 - `diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-…` forms are [protected stages](../policy.md#protected-stages).
@@ -84,7 +88,7 @@ Avoid `docker run --env-file` with an exported `.env`: it keeps quotes as litera
 
 ## What KeePassXC sees
 
-Ordinary items: `env/<project>/.env`, tagged `env:<project>`, with a protected field per variable. You can edit them in KeePassXC without keypaste.
+Ordinary items: `env/<project>/<KEY>`, tagged `env:<project>` or `env:<project>:<stage>`, each with one field holding the variable, protected unless its type can be shown, and its type in keypaste's field layout. You can edit them in KeePassXC without keypaste.
 
 ## Examples
 

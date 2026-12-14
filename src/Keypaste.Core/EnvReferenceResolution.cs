@@ -458,7 +458,7 @@ public static class EnvReferenceResolution
                 return (null, _stale, null, []);
             }
 
-            var through = EnvResolution.Through(followed, now);
+            var through = EnvResolution.Through(followed, now, forEnvironment: true);
 
             return through.Value is not { } given ? (null, through.Refusal, null, [])
                 : given.Length == 0 ? (null, $"has an empty {reference.Field}", null, [])
@@ -488,14 +488,19 @@ public static class EnvReferenceResolution
             parts = fill.Parts;
         }
 
-        if (value.Length > 0 && FieldTypes.Of(type).Release == ReleaseForm.CurrentCode)
+        if (value.Length > 0)
         {
-            if (!FieldRelease.TryGive(type, reference.Field, value, now, out var code, out var refusal))
+            if (!FieldRelease.TryGiveToEnvironment(type, reference.Field, value, now, out var given, out var refusal))
             {
                 return (null, refusal, null, []);
             }
 
-            (value, parts) = (code, [code]);
+            if (FieldTypes.Of(type).Release == ReleaseForm.CurrentCode)
+            {
+                parts = [given];
+            }
+
+            value = given;
         }
 
         return value.Length == 0 ? (null, $"has an empty {reference.Field}", null, []) : (value, null, matches[0], parts);

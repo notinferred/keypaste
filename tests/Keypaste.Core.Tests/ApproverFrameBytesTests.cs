@@ -534,7 +534,7 @@ public sealed class ApproverFrameBytesTests
                 ],
                 Entry = _api,
                 SharesPath = true,
-                CreatesHome = true,
+                CreatesItem = true,
                 Project = "api",
             },
         };

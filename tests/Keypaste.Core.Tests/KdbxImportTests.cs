@@ -319,7 +319,7 @@ public sealed class KdbxImportTests : IDisposable
 
         opened.ApplyTo(target, plan);
 
-        Assert.Equal(["env:acme-api"], target.Tags(new EntryName("acme/env/acme-api", EnvStore.HomeTitle)));
+        Assert.Equal(["env:acme-api"], target.Tags(new EntryName("acme/env/acme-api", ".env")));
         Assert.Equal(["env:billing:prod"], target.Tags(new EntryName("acme/services", "Stripe")));
         Assert.Equal("t", target.Find(new EntryName("acme/env/acme-api/prod", "TOKEN"))?.Password);
         Assert.Equal("o", target.Find(new EntryName("env/acme-api", "OTHER"))?.Password);

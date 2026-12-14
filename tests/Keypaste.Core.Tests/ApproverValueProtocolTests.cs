@@ -93,7 +93,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(_typed, Assert.Single(run.Set.Variables).Value);
         Assert.Contains(_channel.LastRunPrompt!.Variables, variable => variable.Entry == RunPromptVariable.TypedForThisRun);
         Assert.NotEqual(EnvOutcome.Resolved, again.Set.Outcome);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "STRIPE_KEY")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
 
         var value = _log.Lines().First(line => line.GetProperty("tool").GetString() == AuditTools.Value);
         Assert.Equal(ValueRequestRules.TypedByThePerson, value.GetProperty("origin").GetString());
@@ -145,7 +145,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, ValueOutcome.Saved), (reply.Decision, reply.Outcome));
         Assert.StartsWith("kp://acme/STRIPE_KEY?id=", reply.Reference, StringComparison.Ordinal);
-        Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "STRIPE_KEY")));
+        Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
         Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.Equal(ValueRequestRules.TypedByThePerson, Assert.Single(_log.Lines()).GetProperty("origin").GetString());
         LogHoldsNo(_typed);
@@ -174,7 +174,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(("dev", "staging"), (offer.FromStage, offer.Asked.Stage));
         Assert.Empty(_channel.ValuePrompts);
         Assert.Equal((AuditDecision.Granted, ValueOutcome.Reused), (reply.Decision, reply.Outcome));
-        Assert.Equal(_held, Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "staging"), "SHARED_KEY")));
+        Assert.Equal(_held, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
         Assert.Equal(ValueRequestRules.FromAnotherStage, Assert.Single(_log.Lines()).GetProperty("origin").GetString());
         LogHoldsNo(_held);
     }
@@ -189,7 +189,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Single(_channel.ReuseOffers);
         Assert.Single(_channel.ValuePrompts);
-        Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "staging"), "SHARED_KEY")));
+        Assert.Equal(_typed, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
         Assert.Equal(ValueOutcome.Saved, reply.Outcome);
     }
 
@@ -203,7 +203,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Empty(_channel.ReuseOffers);
         Assert.True(Assert.Single(_channel.ValuePrompts).Protected);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "prod"), "SHARED_KEY")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "SHARED_KEY"), "SHARED_KEY")));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Empty(_channel.ReuseOffers);
         Assert.Single(_channel.ValuePrompts);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "PROD_ONLY_KEY")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "PROD_ONLY_KEY"), "PROD_ONLY_KEY")));
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, ValueOutcome.Released, _gitHubToken), (used.Decision, used.Method, used.Outcome, used.Value));
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "GITHUB_TOKEN")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "GITHUB_TOKEN"), "GITHUB_TOKEN")));
 
         // SECURITY.md law 3: the value line names the variable asked and the item by ID; the release line names the field given.
         var value = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value);
@@ -385,7 +385,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         var suggestion = Assert.Single(Assert.Single(_channel.ValuePrompts).Suggestions);
         Assert.Equal("api key", suggestion.Field);
         Assert.Equal(_gitHubToken, Assert.Single(reply.Set.Variables, variable => variable.Key == "GITHUB_KEY").Value);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "GITHUB_KEY")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "GITHUB_KEY"), "GITHUB_KEY")));
         Assert.Equal(_vault.EntryUuid(gitHub), Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("args").GetProperty("item").GetString());
         LogHoldsNo(_gitHubToken);
     }
@@ -527,7 +527,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     {
         Typing(ValueAction.Save, target: 0);
         await AskAsync("acme", "dev", "STRIPE_KEY");
-        Assert.True(_vault.SetFields(EnvStore.HomeEntry("acme", "dev"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CHANGED-VALUE")]));
+        Assert.True(_vault.SetFields(EnvStore.VariableItem("acme", "STRIPE_KEY"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CHANGED-VALUE")]));
         _vault.Save();
         AllowUnasked("STRIPE_KEY");
         var asked = _channel.Asked;
@@ -611,7 +611,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal((ValueRequester.Run, "npm run seed"), (prompt.Requester, prompt.Command));
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal(_typed, reply.Set.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme", "dev"), "STRIPE_KEY")));
+        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
         LogHoldsNo(_typed);
     }
 
@@ -655,7 +655,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     private void AllowUnasked(string field)
     {
         _rules.Rules = _rules.Rules.Allowing(FieldType.Secret);
-        var item = _vault.EntryUuid(EnvStore.HomeEntry("acme", "dev"))!;
+        var item = _vault.EntryUuid(EnvStore.VariableItem("acme", field))!;
         Assert.Null(_handler.Hold(new UntilLockedAnswer(_agent, item, field), "acme/dev"));
     }
 

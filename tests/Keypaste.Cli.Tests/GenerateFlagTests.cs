@@ -199,7 +199,7 @@ public sealed class GenerateFlagTests
 
         Assert.Equal(
             6,
-            Read(harness, "env/billing/.env", "STRIPE_KEY").Split(PasswordGenerator.DefaultSeparator).Length);
+            Read(harness, "env/billing/STRIPE_KEY", "STRIPE_KEY").Split(PasswordGenerator.DefaultSeparator).Length);
         Assert.Contains("6-word passphrase generated", harness.Err, StringComparison.Ordinal);
     }
 

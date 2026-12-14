@@ -1443,8 +1443,9 @@ public static partial class ApproverProtocol
 
             case EditAction.EnvSet when TryVariable(root, out var project, out var environment)
                 && TryString(root, "key", out var key)
-                && TrySecret(root, out var secret):
-                edit = new EnvSetKey(project, environment, key, Optional(root, "entry"), secret);
+                && TrySecret(root, out var secret)
+                && TryVariableType(root, out var type):
+                edit = new EnvSetKey(project, environment, key, Optional(root, "entry"), secret, type);
                 return true;
 
             case EditAction.EnvRemove when TryVariable(root, out var project, out var environment) && TryString(root, "key", out var key):
@@ -1452,7 +1453,7 @@ public static partial class ApproverProtocol
                 return true;
 
             case EditAction.EnvPull when TryVariable(root, out var project, out var environment) && TryString(root, "dotenv", out var text):
-                edit = new EnvPullFile(project, environment, Optional(root, "entry"), text);
+                edit = new EnvPullFile(project, environment, Optional(root, "entry"), text, TrueOnly(root, "link"), Optional(root, "from_item"));
                 return true;
 
             case EditAction.EnvTag or EditAction.EnvUntag when TryVariable(root, out var project, out var environment) && TryString(root, "item", out var item):
@@ -1673,7 +1674,7 @@ public static partial class ApproverProtocol
             Keys = keys,
             Entry = entry,
             SharesPath = TrueOnly(element, "shares_path"),
-            CreatesHome = TrueOnly(element, "creates_home"),
+            CreatesItem = TrueOnly(element, "creates_home"),
             Project = Optional(element, "project"),
             Size = TryInteger(element, "size", out var size) ? size : null,
             HistoryDropped = TrueOnly(element, "history_dropped"),
@@ -2169,4 +2170,23 @@ public static partial class ApproverProtocol
 
     private static string? Optional(JsonElement root, string name) =>
         TryString(root, name, out var value) ? value : null;
+
+    /// <summary>A variable's type as <c>variable_type</c> names it by its token: none when absent, and no edit at all for a token no type has.</summary>
+    private static bool TryVariableType(JsonElement root, out FieldType? type)
+    {
+        type = null;
+
+        if (Optional(root, "variable_type") is not { } token)
+        {
+            return !root.TryGetProperty("variable_type", out _);
+        }
+
+        if (!FieldTypes.TryParse(token, out var named))
+        {
+            return false;
+        }
+
+        type = named;
+        return true;
+    }
 }

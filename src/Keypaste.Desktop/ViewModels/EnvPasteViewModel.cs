@@ -18,10 +18,10 @@ namespace Keypaste.Desktop.ViewModels;
 /// and anything else, which could be a secret pasted in the wrong field, to the Value.
 /// </para>
 /// <para>
-/// <b>Planning and writing are core's.</b> A new name goes on the stage's home item (<see cref="EnvStore.PlanAtHome"/>),
+/// <b>Planning and writing are core's.</b> A new name becomes its own item, typed as chosen or guessed (<see cref="EnvStore.Plan"/>),
 /// so no item is asked for and <c>keypaste project set</c> agrees, and is saved at once. Anything else, a value replaced, an
-/// item other stages read or a paste, is previewed first; saving plans again against the vault as it is then and writes
-/// only when that plan says what the preview showed.
+/// item other stages read or a paste, is previewed first, each line with its type and, where another item holds its value, Link to;
+/// saving plans again against the vault as it is then and writes only when that plan says what the preview showed.
 /// </para>
 /// </remarks>
 internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
@@ -39,6 +39,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     private string _newName = string.Empty;
     private IReadOnlyList<EnvPasteRow> _shownRows = [];
     private IReadOnlyList<EnvKeyWrite> _shownKeys = [];
+    private FieldType? _pendingType;
+    private readonly HashSet<string> _linked = new(StringComparer.Ordinal);
     private bool _disposed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -86,6 +88,20 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
     /// <summary>The new variable's value, masked.</summary>
     internal SecretField NewValue { get; }
+
+    /// <summary>The types the new variable can be given, guessed from its name and value first.</summary>
+    internal static IReadOnlyList<VariableTypeChoice> TypeChoices { get; } =
+    [
+        new(null, "Guess type"),
+        .. FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => new VariableTypeChoice(type.Type, VariableTypeChoice.Named(type.Type))),
+    ];
+
+    /// <summary>The add row's menu of <see cref="TypeChoices"/>.</summary>
+    internal IReadOnlyList<VariableTypeChoice> Types { get; } = TypeChoices;
+
+    /// <summary>The new variable's type, or Guess type.</summary>
+    [ObservableProperty]
+    internal partial VariableTypeChoice NewType { get; set; } = TypeChoices[0];
 
     /// <summary>Whether a name or a value has been entered and not saved.</summary>
     internal bool HasDraft => !_disposed && (NewName.Length > 0 || NewValue.HasValue);
@@ -191,8 +207,10 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         Cancel();
+        _linked.Clear();
         NewValue.Clear();
         SetNameAsIs(string.Empty);
+        NewType = TypeChoices[0];
         Note = string.Empty;
         NewProblem = null;
         DraftChanged();
@@ -237,7 +255,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             }
 
             text = NewValue.Compose();
-            plan = new EnvStore(vault).PlanAtHome(_project, _stage(), [new(key, text)]);
+            plan = new EnvStore(vault).Plan(_project, _stage(), [new(key, text)], types: Typed(key, NewType.Type));
         }
 
         if (plan.Refusal is { } refused)
@@ -252,10 +270,11 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             using SecretBuffer written = new();
             written.Append(text);
 
-            if (await WriteAsync(key, written, plan.Keys).ConfigureAwait(true))
+            if (await WriteAsync(key, written, NewType.Type, plan.Keys).ConfigureAwait(true))
             {
                 NewValue.Clear();
                 SetNameAsIs(string.Empty);
+                NewType = TypeChoices[0];
                 AskForFocus();
             }
 
@@ -264,8 +283,10 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         var value = new SecretBuffer();
         value.Append(text);
+        var type = NewType.Type;
         Cancel();
         _pendingVariable = (key, value);
+        _pendingType = type;
         _shownKeys = plan.Keys;
         Rows = [.. plan.Keys.Select(write => EnvPastePreviewRow.Of(write, _project, _stage()))];
         Notes = string.Empty;
@@ -274,11 +295,56 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         IsPreviewing = true;
         NewValue.Clear();
         SetNameAsIs(string.Empty);
+        NewType = TypeChoices[0];
         _report(null);
     }
 
-    private EnvWritePlan PlanVariable(EnvStore store, string key, SecretBuffer value) =>
-        store.PlanAtHome(_project, _stage(), [new(key, new string(value.Value))]);
+    /// <summary>The one type a variable is given, by its name, or null to guess.</summary>
+    private static Dictionary<string, FieldType>? Typed(string key, FieldType? type) =>
+        type is { } named ? new(StringComparer.Ordinal) { [key] = named } : null;
+
+    /// <summary>Import as variables: previews the <c>.env</c> text an item holds, its notes or a <c>.env</c> attachment, as a paste of it is previewed.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="vault">The vault the item is in, which must be this project's.</param>
+    internal void ImportFrom(EntryName item, AppVaultSession vault)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(vault);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(vault, _session))
+        {
+            _report($"{EntryNameSanitizer.Sanitize(item.Title).Text} is in another vault than {EntryNameSanitizer.Sanitize(_project).Text}. Open a project of its own vault, then import it.");
+            return;
+        }
+
+        string? held;
+
+        using (var read = _session.Read())
+        {
+            if (read.Vault is not { } open)
+            {
+                _report("The vault is locked. Unlock it, then try again.");
+                return;
+            }
+
+            if (!EnvImport.TryTextOf(open, item, out held, out _))
+            {
+                _report($"{EntryNameSanitizer.Sanitize(item.Title).Text} holds no .env text in its notes or a .env attachment.");
+                return;
+            }
+        }
+
+        var text = new SecretBuffer();
+        text.Append(held);
+        Note = string.Empty;
+        _linked.Clear();
+        Plan(text);
+    }
 
     private async Task PasteIntoNameAsync()
     {
@@ -302,6 +368,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         if (pasted.IndexOfAny('=', '\n') >= 0)
         {
             Note = string.Empty;
+            _linked.Clear();
             Plan(text);
             return;
         }
@@ -339,6 +406,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         Note = string.Empty;
+        _linked.Clear();
         Plan(text);
     }
 
@@ -357,11 +425,14 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         var stage = _stage();
-        var plan = EnvImport.PlanText(new EnvStore(vault), _project, stage, text.Value);
+        var plan = EnvImport.PlanText(new EnvStore(vault), _project, stage, text.Value, _linked);
 
         _pendingText = text;
         _shownRows = plan.Rows;
-        Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, stage))];
+        Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, stage) with
+        {
+            ToggleLink = row.LinkTo is null ? null : new RelayCommand(() => ToggleLink(row.Key)),
+        })];
         var refusal = plan.Refusal is { } refused ? EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + "." : string.Empty;
         Notes = string.Join(" ", new[] { refusal, NotesOf(plan.Notes) }.Where(note => note.Length > 0));
         SaveLabel = UseText.SaveCounts(
@@ -372,12 +443,32 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         _report(null);
     }
 
+    /// <summary>Link to, on a preview's line: links the variable to the field that holds its value, or copies it again, and plans the paste anew.</summary>
+    private void ToggleLink(string key)
+    {
+        if (_pendingText is not { } text)
+        {
+            return;
+        }
+
+        if (!_linked.Remove(key))
+        {
+            _linked.Add(key);
+        }
+
+        // Plan takes the text over and Cancel disposes the old buffer, so it goes on in a copy.
+        var copy = new SecretBuffer();
+        copy.Append(text.Value);
+        Plan(copy);
+    }
+
     private void Cancel()
     {
         _pendingText?.Dispose();
         _pendingText = null;
         _pendingVariable?.Value.Dispose();
         _pendingVariable = null;
+        _pendingType = null;
         _shownRows = [];
         _shownKeys = [];
         Rows = [];
@@ -391,7 +482,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     {
         if (_pendingVariable is { } variable)
         {
-            if (await WriteAsync(variable.Key, variable.Value, _shownKeys).ConfigureAwait(true))
+            if (await WriteAsync(variable.Key, variable.Value, _pendingType, _shownKeys).ConfigureAwait(true))
             {
                 Cancel();
                 AskForFocus();
@@ -407,6 +498,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
         var stage = _stage();
         var shown = _shownRows;
+        HashSet<string> linked = [.. _linked];
         string? stopped = null;
 
         // Planned again on the vault as it is now: a key someone else added since the preview must not be replaced unseen.
@@ -414,7 +506,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             vault =>
             {
                 var store = new EnvStore(vault);
-                var plan = EnvImport.PlanText(store, _project, stage, text.Value);
+                var plan = EnvImport.PlanText(store, _project, stage, text.Value, linked);
 
                 if (!plan.Rows.SequenceEqual(shown))
                 {
@@ -439,7 +531,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Writes one variable, planned again on the vault as it is now and only if that plan is the one shown or judged.</summary>
-    private async Task<bool> WriteAsync(string key, SecretBuffer value, IReadOnlyList<EnvKeyWrite> shown)
+    private async Task<bool> WriteAsync(string key, SecretBuffer value, FieldType? type, IReadOnlyList<EnvKeyWrite> shown)
     {
         var stage = _stage();
         string? stopped = null;
@@ -453,7 +545,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             vault =>
             {
                 var store = new EnvStore(vault);
-                var plan = store.PlanAtHome(project, stage, [new(key, new string(held.Value))]);
+                var plan = store.Plan(project, stage, [new(key, new string(held.Value))], types: Typed(key, type));
 
                 if (!plan.Matches(shown) || plan.Refusal is not null)
                 {
@@ -557,6 +649,22 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>The whole reason a refused line is refused, for its tooltip; null for any other.</summary>
     internal string? Tip { get; init; }
 
+    /// <summary>The type the line is given, such as "secret, guessed"; empty when it keeps its own.</summary>
+    internal string TypeText { get; init; } = string.Empty;
+
+    internal bool HasType => TypeText.Length > 0;
+
+    /// <summary>"Link to Stripe · password": the one other item's field that holds the same value; empty when none does.</summary>
+    internal string LinkLabel { get; init; } = string.Empty;
+
+    internal bool HasLink => LinkLabel.Length > 0;
+
+    /// <summary>Whether the line is saved as a reference to that field rather than a copy.</summary>
+    internal bool IsLinked { get; init; }
+
+    /// <summary>Links the line to that field, or copies it again; null when nothing holds its value.</summary>
+    internal RelayCommand? ToggleLink { get; init; }
+
     /// <summary>"→ field on acme-api · dev" beside the name: the item, or the project for one of its own items, and the stage its value is written to; empty for a refused line.</summary>
     internal string Destination { get; init; } = string.Empty;
 
@@ -577,6 +685,9 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
         row.Change == EnvPasteChange.Refused)
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
+        TypeText = TypeOf(row.Type, row.TypeGuessed),
+        LinkLabel = row.LinkTo is { } link ? $"Link to {EntryNameSanitizer.Sanitize(link.Entry.Title).Text} · {EntryNameSanitizer.Sanitize(link.Field).Text}" : string.Empty,
+        IsLinked = row.IsLinked,
     }.Going(row.Change != EnvPasteChange.Refused ? row.Entry : null, row.IsOwnItem, project, stage);
 
     /// <summary>How a screen of <paramref name="project"/> shows one key of a variable's write into <paramref name="stage"/>.</summary>
@@ -589,7 +700,14 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
             _ => Strings.PasteUnchanged,
         },
         AlsoChanges(write.AlsoIn, project),
-        false).Going(write.Entry, write.IsOwnItem, project, stage);
+        false)
+    {
+        TypeText = TypeOf(write.Type, write.TypeGuessed),
+    }.Going(write.Entry, write.IsOwnItem, project, stage);
+
+    /// <summary>A type as a line names it, such as "secret, guessed"; empty for none.</summary>
+    private static string TypeOf(FieldType? type, bool guessed) =>
+        type is { } typed ? FieldTypes.Word(typed) + (guessed ? ", guessed" : string.Empty) : string.Empty;
 
     /// <summary>This row naming where it goes: <paramref name="entry"/> and <paramref name="stage"/>, or the name alone when nothing is written.</summary>
     /// <remarks>
@@ -618,7 +736,19 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
 
         return key.Length == 0 ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text
             : FieldNameRules.IsStandard(key) ? Strings.PasteStandardName
-            : !EnvConvention.IsHomeVariableName(key) ? Strings.PasteReservedPrefix
+            : !EnvConvention.IsAnyVariableName(key) ? Strings.PasteReservedPrefix
             : EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text;
     }
+}
+
+/// <summary>One type the add row offers for a new variable.</summary>
+/// <param name="Type">The type, or null to guess it from the name and value.</param>
+/// <param name="Label">How the menu names it.</param>
+internal sealed record VariableTypeChoice(FieldType? Type, string Label)
+{
+    /// <summary>A type as the menu names it: its word with a capital, such as "One-time code".</summary>
+    internal static string Named(FieldType type) => FieldTypes.Word(type) is var word && word.Length > 0 ? char.ToUpperInvariant(word[0]) + word[1..] : word;
+
+    /// <inheritdoc/>
+    public override string ToString() => Label;
 }

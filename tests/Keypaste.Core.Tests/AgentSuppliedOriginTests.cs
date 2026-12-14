@@ -91,8 +91,8 @@ public sealed class AgentSuppliedOriginTests : IDisposable
 
         Assert.Equal(AuditDecision.Granted, reply.Decision);
         Assert.StartsWith("kp://acme-api/STRIPE_KEY?id=", reply.Reference, StringComparison.Ordinal);
-        Assert.Equal(_supplied, _owner.Reopened(vault => vault.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "STRIPE_KEY")));
-        Assert.Single(_owner.Reopened(vault => vault.FieldOrigins(EnvStore.HomeEntry("acme-api", "dev"))));
+        Assert.Equal(_supplied, _owner.Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme-api", "STRIPE_KEY"), "STRIPE_KEY")));
+        Assert.Single(_owner.Reopened(vault => vault.FieldOrigins(EnvStore.VariableItem("acme-api", "STRIPE_KEY"))));
 
         var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(reply));
         Assert.DoesNotContain(_supplied, frame, StringComparison.Ordinal);

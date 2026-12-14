@@ -7,11 +7,12 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;]</c>.</summary>
+/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;] [--type &lt;type&gt;]</c>.</summary>
 /// <remarks>
 /// <para>
-/// An existing key is written where it lives; a new one becomes a protected field of the entry
-/// <c>--entry</c> names or of the stage's home entry, which is created tagged on first use.
+/// An existing variable is written where it lives; a new one becomes its own item in <c>env/&lt;project&gt;</c>, titled with its
+/// name and tagged into the stage, or a field of the item <c>--entry</c> names. <c>--type</c> names its type; without it a new
+/// variable's type is guessed and an existing one keeps its own.
 /// </para>
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
@@ -28,10 +29,14 @@ internal static class ProjectSetCommand
 {
     private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
     private static readonly Argument<string?> _assignment = Syntax.Optional("KEY[=value]", "the variable, and its value unless you are asked for it");
+    private static readonly Option<string> _type = Syntax.Value(
+        "--type",
+        "<type>",
+        $"the variable's type: {string.Join(", ", FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => type.Token))}; guessed for a new variable when not given");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
-        _project, _assignment, CliOptions.Stages, CliOptions.Entry, GenerateOption.Options, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _assignment, CliOptions.Stages, CliOptions.Entry, _type, GenerateOption.Options, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -89,9 +94,28 @@ internal static class ProjectSetCommand
             return ExitCode.UsageError;
         }
 
+        FieldType? type = null;
+
+        if (line.GetValue(_type) is { } token)
+        {
+            if (!FieldTypes.TryParse(token, out var parsed))
+            {
+                context.Stderr.WriteLine($"keypaste project set: '{EntryNameSanitizer.Sanitize(token).Text}' is not a type; use one of {string.Join(", ", FieldTypes.All.Where(each => EnvStore.IsSettableType(each.Type, out _)).Select(each => each.Token))}");
+                return ExitCode.UsageError;
+            }
+
+            if (!EnvStore.IsSettableType(parsed, out var unsettable))
+            {
+                context.Stderr.WriteLine($"keypaste project set: {unsettable}");
+                return ExitCode.UsageError;
+            }
+
+            type = parsed;
+        }
+
         var profile = named;
 
-        var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null);
+        var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null, type);
         var json = line.GetValue(CliOptions.Json);
 
         EnvSetKey? Read(CliContext asked)
@@ -179,7 +203,7 @@ internal static class ProjectSetCommand
         context.Stderr.WriteLine(written.Change switch
         {
             EnvWriteChange.Unchanged => $"{where} already holds that value for {written.Key}; nothing was written",
-            EnvWriteChange.New when done.CreatesHome => $"Set {written.Key} on {where}, created and tagged {ProjectTagFor(project, profile)}{generated}",
+            EnvWriteChange.New when done.CreatesItem => $"Set {written.Key} on {where}, created and tagged {ProjectTagFor(project, profile)}{generated}",
             EnvWriteChange.New => $"Set {written.Key} on {where}{generated}",
             _ => $"Updated {written.Key} on {where} (previous value kept in item history){generated}",
         } + folder);

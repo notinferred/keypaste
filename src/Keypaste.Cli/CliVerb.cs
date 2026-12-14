@@ -49,7 +49,7 @@ internal static class CliOptions
         $"which log to read, ~/{KeypasteHome.DirectoryName}/{KeypasteHome.AuditFileName} unless {KeypasteHome.EnvironmentVariable} moves it");
 
     internal static Option<string> Entry { get; } =
-        Syntax.Value("--entry", "item", "the item to write on, rather than the stage's home item");
+        Syntax.Value("--entry", "item", "the item to write a new variable on, rather than its own item");
 }
 
 /// <summary>A flag that was renamed: the old spelling stays hidden and keeps working through 1.x, saying once on stderr what replaced it, so a script written against it does not break.</summary>

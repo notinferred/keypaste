@@ -470,10 +470,10 @@ internal sealed partial class KeePassInterop
 
             if (members.Count > 0)
             {
-                // A project's own item can hold lower-case variables; which project's they are is EnvResolution's to say.
-                bool home = members.Any(tag => tag.Project is { } project && EnvConvention.IsHomeGroup(NamesOf(group), project));
+                // A lower-case variable counts on the item titled with it; which project's it is is EnvResolution's to say.
+                string title = entry.Strings.ReadSafe(PwDefs.TitleField);
                 fields.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && (home ? EnvConvention.IsHomeVariableName(field.Key) : EnvConvention.IsEnvNamedField(field.Key)))
+                    .Where(field => !PwDefs.IsStandardField(field.Key) && EnvConvention.IsVariableField(field.Key, title))
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 names.AddRange(entry.Strings
@@ -485,7 +485,7 @@ internal sealed partial class KeePassInterop
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
                 files.AddRange(entry.Binaries
-                    .Where(file => home ? EnvConvention.IsHomeVariableName(file.Key) : EnvConvention.IsEnvNamedField(file.Key))
+                    .Where(file => EnvConvention.IsVariableField(file.Key, title))
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
                     .Select(file => Attached(file.Key, file.Value, fileContents)));
             }

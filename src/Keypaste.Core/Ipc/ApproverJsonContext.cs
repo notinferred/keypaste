@@ -528,6 +528,9 @@ internal sealed class EditRequestFrame(EditRequest request)
     };
 
     public string? Dotenv => (_edit as EnvPullFile)?.Text;
+    public bool? Link => _edit is EnvPullFile { Link: true } ? true : null;
+    public string? FromItem => (_edit as EnvPullFile)?.FromItem;
+    public string? VariableType => (_edit as EnvSetKey)?.Type is { } type ? FieldTypes.Token(type) : null;
 
     // What a share link held goes whole, since the terminal opened it and spent its view; the holder adds it as a new item.
     public SharedFrame? Shared => _edit is AddSharedItem add ? new SharedFrame(add) : null;
@@ -637,7 +640,7 @@ internal sealed class EditDoneFrame(EditDone done, bool withKeys)
     public IReadOnlyList<string> Names => done.Names;
     public NameFrame? Entry => done.Entry is { } entry ? new NameFrame(entry) : null;
     public bool SharesPath => done.SharesPath;
-    public bool CreatesHome => done.CreatesHome;
+    public bool CreatesHome => done.CreatesItem;
     public string? Project => done.Project;
     public long? Size => done.Size;
     public bool? HistoryDropped => done.HistoryDropped ? true : null;

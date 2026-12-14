@@ -210,7 +210,7 @@ public sealed class ImportUndo : IDisposable
 
                     foreach (var variable in Removable.Where(stillRemovable.Contains))
                     {
-                        if (store.Remove(Record.Project, Record.Stage, variable.Key, variable.Entry).Outcome != EnvRemoveOutcome.FieldRemoved)
+                        if (store.Remove(Record.Project, Record.Stage, variable.Key, variable.Entry).Outcome is not (EnvRemoveOutcome.FieldRemoved or EnvRemoveOutcome.ItemTrashed))
                         {
                             stopped = $"{variable.Key} could not be removed from {EntryName.Shown(variable.Entry)}";
                             return false;

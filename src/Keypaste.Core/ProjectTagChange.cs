@@ -129,8 +129,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
         int? revision)
     {
         var read = ProjectTag.Read(tags[0]);
-        var groups = vault.GroupNamesOf(entry) ?? [];
-        fields = [.. fields.Where(name => EnvConvention.IsVariableField(name, groups, read.Project ?? string.Empty))];
+        fields = [.. fields.Where(name => EnvConvention.IsVariableField(name, entry.Title))];
         List<string> after = adding ? [.. held.Union(tags, StringComparer.Ordinal)] : [.. held.Except(tags, StringComparer.Ordinal)];
 
         bool InEnvironment(List<string> carried) =>
@@ -149,7 +148,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 
     /// <summary>The names of the fields some project could release, in ordinal order; which one does is <see cref="EnvConvention.IsVariableField"/>'s, by the project.</summary>
     private static List<string> Variables(IReadOnlyList<EntryField>? fields) =>
-        [.. (fields ?? []).Select(field => field.Name).Where(EnvConvention.IsHomeVariableName).Order(StringComparer.Ordinal)];
+        [.. (fields ?? []).Select(field => field.Name).Where(EnvConvention.IsAnyVariableName).Order(StringComparer.Ordinal)];
 
     /// <summary>The tags starting <c>env:</c> among these, in groups that read alike: one environment's tags together, and each malformed tag alone.</summary>
     private static List<List<string>> Alike(IEnumerable<string> tags) =>

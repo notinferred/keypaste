@@ -900,7 +900,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { AskDiscard = AskDiscard, FormClosed = ShowHeldChange };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
@@ -1142,22 +1142,13 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void BeginAdd() => Open(ItemPlaces.TemplateOf(Place) ?? ItemTemplate.Login);
 
-    private void BeginAddOfKind(ItemTemplate kind)
-    {
-        if (kind == ItemTemplate.Project && StartProject is { } start)
-        {
-            start();
-            return;
-        }
+    private void BeginAddOfKind(ItemTemplate kind) => Open(kind);
 
-        Open(kind);
-    }
+    /// <summary>What an item's Import as variables does: previews its <c>.env</c> text in a project of the vault it is in; null offers nothing.</summary>
+    internal Action<EntryName, AppVaultSession>? ImportAsVariables { get; init; }
 
     /// <summary>Told the kind of each item New item saves and the vault it saved in, for New's menu of the kinds used last.</summary>
     internal Action<ItemTemplate, AppVaultSession>? KindMade { get; init; }
-
-    /// <summary>What New › Environment… does: starts a project in Environments, since a project is what an environment is; null opens an item's form.</summary>
-    internal Action? StartProject { get; init; }
 
     private void ChooseTemplate() => Open(null);
 
@@ -1174,7 +1165,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Error = null;
         NewItem = new NewItemViewModel(SaveInChoices(), _clipboard, template)
         {
-            StartProject = StartProject is { } start ? () => { CloseAdd(); start(); } : null,
             Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,
         };
     }

@@ -32,7 +32,13 @@ public sealed class EnvImportTests : IDisposable
         Assert.Null(plan.Refusal);
         Assert.Equal(
             [
-                new EnvKeyWrite("FRESH", EnvWriteChange.New, _home, "FRESH"),
+                new EnvKeyWrite("FRESH", EnvWriteChange.New, EnvStore.VariableItem("dev", "FRESH"), "FRESH")
+                {
+                    CreatesItem = true,
+                    IsOwnItem = true,
+                    Type = FieldTypeGuesser.Guess("FRESH", "fresh-value", isProtected: false),
+                    TypeGuessed = true,
+                },
                 new EnvKeyWrite("OLD", EnvWriteChange.Replaces, _home, "OLD"),
                 new EnvKeyWrite("SAME", EnvWriteChange.Unchanged, _home, "SAME"),
                 new EnvKeyWrite("STRIPE_KEY", EnvWriteChange.Replaces, _stripe, "STRIPE_KEY"),
@@ -41,7 +47,7 @@ public sealed class EnvImportTests : IDisposable
         Assert.Equal(["FRESH"], plan.Created);
         Assert.Equal(["OLD", "STRIPE_KEY"], plan.Updated);
         Assert.Equal(1, plan.Unchanged);
-        Assert.False(plan.CreatesHome);
+        Assert.True(plan.CreatesItems);
         Assert.True(plan.WritesAnything);
     }
 
@@ -156,26 +162,32 @@ public sealed class EnvImportTests : IDisposable
                 new EnvPasteRow("SAME", 1, EnvPasteChange.Unchanged, string.Empty) { Entry = _home },
                 new EnvPasteRow("OLD", 2, EnvPasteChange.Replaces, string.Empty) { Entry = _home },
                 new EnvPasteRow("STRIPE_KEY", 3, EnvPasteChange.Replaces, string.Empty) { Entry = _stripe, AlsoIn = [new("dev", "staging")] },
-                new EnvPasteRow("FRESH", 4, EnvPasteChange.New, string.Empty) { Entry = _home },
+                new EnvPasteRow("FRESH", 4, EnvPasteChange.New, string.Empty)
+                {
+                    Entry = EnvStore.VariableItem("dev", "FRESH"),
+                    IsOwnItem = true,
+                    Type = FieldTypeGuesser.Guess("FRESH", "fresh-value", isProtected: false),
+                    TypeGuessed = true,
+                },
             ],
             plan.Rows);
         Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
         Assert.Equal("new-value", vault.ReadField(_home, "OLD"), StringComparer.Ordinal);
         Assert.Equal("sk-new", vault.ReadField(_stripe, "STRIPE_KEY"), StringComparer.Ordinal);
-        Assert.Equal("fresh-value", vault.ReadField(_home, "FRESH"), StringComparer.Ordinal);
+        Assert.Equal("fresh-value", vault.ReadField(EnvStore.VariableItem("dev", "FRESH"), "FRESH"), StringComparer.Ordinal);
     }
 
     [Fact]
-    public void One_typed_line_into_an_empty_stage_creates_its_home()
+    public void One_typed_line_into_an_empty_stage_creates_the_variables_own_item_typed()
     {
         using var vault = Opened(_ => { });
         var store = new EnvStore(vault);
 
         var plan = EnvImport.PlanText(store, "dev", "staging", "API_KEY=abc");
 
-        var created = new EntryName("env/dev", ".env.staging");
-        Assert.Equal([new EnvPasteRow("API_KEY", 1, EnvPasteChange.New, string.Empty) { Entry = created }], plan.Rows);
-        Assert.True(plan.Write.CreatesHome);
+        var created = new EntryName("env/dev", "API_KEY");
+        Assert.Equal([new EnvPasteRow("API_KEY", 1, EnvPasteChange.New, string.Empty) { Entry = created, IsOwnItem = true, Type = FieldType.Secret, TypeGuessed = true }], plan.Rows);
+        Assert.True(plan.Write.CreatesItems);
         Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
         Assert.Equal(["env:dev:staging"], vault.Tags(created));
     }
@@ -214,7 +226,9 @@ public sealed class EnvImportTests : IDisposable
 
         Assert.Equal(["GOOD", "lower_case"], plan.Write.Created);
         Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
-        Assert.Equal(["GOOD", "TOKEN", "lower_case"], vault.Fields(_home)!.Select(field => field.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["TOKEN"], vault.Fields(_home)!.Select(field => field.Name));
+        Assert.Equal("good-secret", vault.ReadField(EnvStore.VariableItem("dev", "GOOD"), "GOOD"), StringComparer.Ordinal);
+        Assert.Equal("lower-secret", vault.ReadField(EnvStore.VariableItem("dev", "lower_case"), "lower_case"), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -247,6 +261,84 @@ public sealed class EnvImportTests : IDisposable
         Assert.NotNull(plan.Refusal);
         Assert.False(plan.WritesAnything);
         Assert.Equal(plan.Refusal, plan.Write.Refusal);
+    }
+
+    [Fact]
+    public void A_paste_types_each_new_line_and_offers_a_link_only_where_one_other_items_field_holds_the_value()
+    {
+        using var vault = Opened(created =>
+        {
+            created.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Password = "smtp-link-secret" });
+            created.AddEntry(new VaultEntry { GroupPath = "services", Title = "Twin A", Password = "twin-link-secret" });
+            created.AddEntry(new VaultEntry { GroupPath = "services", Title = "Twin B", Password = "twin-link-secret" });
+            created.AddEntry(new VaultEntry { GroupPath = "services", Title = "Flags", Password = "true" });
+        });
+        var store = new EnvStore(vault);
+
+        var plan = EnvImport.PlanText(store, "dev", "dev", "SMTP_PASSWORD=smtp-link-secret\nTWIN=twin-link-secret\nDEBUG=true\nSITE=https://example.com\n");
+
+        Assert.Equal(
+            [
+                ("SMTP_PASSWORD", (FieldType?)FieldType.Secret, true, (EntryReference?)new EntryReference(new EntryName("services", "Mail"), "password")),
+                ("TWIN", FieldType.Secret, true, null),
+                ("DEBUG", FieldType.Checkbox, true, null),
+                ("SITE", FieldType.Url, true, null),
+            ],
+            plan.Rows.Select(row => (row.Key, row.Type, row.TypeGuessed, row.LinkTo)));
+        Assert.All(plan.Rows, row => Assert.False(row.IsLinked));
+
+        var linked = EnvImport.PlanText(store, "dev", "dev", "SMTP_PASSWORD=smtp-link-secret\nDEBUG=true\n", new HashSet<string>(StringComparer.Ordinal) { "SMTP_PASSWORD", "DEBUG" });
+
+        Assert.Equal(
+            [("SMTP_PASSWORD", (FieldType?)FieldType.Reference, false, true), ("DEBUG", FieldType.Checkbox, true, false)],
+            linked.Rows.Select(row => (row.Key, row.Type, row.TypeGuessed, row.IsLinked)));
+        Assert.True(store.TryApply(linked.Write, out var rejection), rejection);
+        var item = EnvStore.VariableItem("dev", "SMTP_PASSWORD");
+        var mail = new EntryName("services", "Mail");
+        Assert.Equal(FieldReferences.To(mail with { Uuid = vault.EntryUuid(mail) }, "password"), vault.ReadField(item, "SMTP_PASSWORD"));
+        Assert.Equal(FieldType.Reference, vault.TypeOfCustom(item, "SMTP_PASSWORD"));
+        Assert.Equal(FieldType.Checkbox, vault.TypeOfCustom(EnvStore.VariableItem("dev", "DEBUG"), "DEBUG"));
+    }
+
+    /// <summary>An item already in the project holds its variables, so its field is never offered: no variable links to itself.</summary>
+    [Fact]
+    public void A_link_is_never_offered_to_an_item_already_in_the_project()
+    {
+        using var vault = Opened(created =>
+        {
+            TaggedStripe(created);
+            created.AddEntry(new VaultEntry { GroupPath = "services", Title = "Billing login", Password = "sk-old" });
+        });
+        var store = new EnvStore(vault);
+
+        var row = Assert.Single(EnvImport.PlanText(store, "dev", "dev", "STRIPE_KEY=sk-old").Rows);
+
+        Assert.Equal(new EntryReference(new EntryName("services", "Billing login"), "password"), row.LinkTo);
+        Assert.DoesNotContain(EnvImport.LinkOffers(store, "dev", Parsed("STRIPE_KEY=sk-old\n")).Values, link => link.Entry == _stripe);
+    }
+
+    [Fact]
+    public void An_items_dotenv_text_is_read_from_its_notes_or_its_one_dotenv_attachment()
+    {
+        var notes = new EntryName("notes", "From notes");
+        var attached = new EntryName("notes", "Attached");
+        var plain = new EntryName("notes", "Plain");
+        using var vault = Opened(created =>
+        {
+            created.AddEntry(new VaultEntry { GroupPath = "notes", Title = notes.Title, Notes = "A_KEY=from-notes\n" });
+            created.AddEntry(new VaultEntry { GroupPath = "notes", Title = attached.Title, Notes = "not a dotenv at all" });
+            using var content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("B_KEY=from-attachment\n"));
+            Assert.True(created.AddAttachment(attached, "prod.env", content, out _));
+            created.AddEntry(new VaultEntry { GroupPath = "notes", Title = plain.Title, Notes = "milk, eggs" });
+        });
+
+        Assert.True(EnvImport.TryTextOf(vault, notes, out var fromNotes, out var where));
+        Assert.Equal(("A_KEY=from-notes\n", "notes"), (fromNotes, where));
+        Assert.True(EnvImport.TryTextOf(vault, attached, out var fromAttachment, out where));
+        Assert.Equal(("B_KEY=from-attachment\n", "prod.env"), (fromAttachment, where));
+        Assert.False(EnvImport.TryTextOf(vault, plain, out _, out _));
+        Assert.False(EnvImport.TryTextOf(vault, new EntryName("notes", "Absent"), out _, out _));
+        Assert.Equal((true, true, false), (EnvImport.OffersImport(vault, notes), EnvImport.OffersImport(vault, attached), EnvImport.OffersImport(vault, plain)));
     }
 
     private static DotEnvDocument Parsed(string text)

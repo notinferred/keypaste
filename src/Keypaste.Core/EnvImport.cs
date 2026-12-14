@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Keypaste.Core;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Keypaste.Core;
 /// CLI's <c>project import</c> and the app's Env profiles screen.
 /// </summary>
 /// <remarks>
-/// Everything that could refuse a variable is checked by <see cref="Plan(EnvStore, string, string, DotEnvDocument, EntryName)"/>,
+/// Everything that could refuse a variable is checked by <see cref="Plan(EnvStore, string, string, DotEnvDocument, EntryName, bool)"/>,
 /// before anybody is asked to confirm, so a confirmed import either writes the whole plan through
 /// <see cref="EnvStore.TryApply"/> or nothing.
 /// </remarks>
@@ -25,10 +27,12 @@ public static class EnvImport
     /// <param name="project">The project name.</param>
     /// <param name="profile">The environment's name.</param>
     /// <param name="document">A file <see cref="DotEnv.TryParse"/> read without problems.</param>
-    /// <param name="entry">The entry the file's new keys go on, which must be tagged into the environment; null for the home entry.</param>
+    /// <param name="entry">The entry the file's new keys go on, which must be tagged into the environment; null to give each its own item.</param>
+    /// <param name="link">Whether a variable whose value one other item's field holds is linked to that field (<see cref="LinkOffers"/>) rather than copied.</param>
     /// <returns>What importing would do, or why it cannot.</returns>
+    /// <remarks>Each new variable is typed by <see cref="FieldTypeGuesser"/>, and a linked one is a <see cref="FieldType.Reference"/>.</remarks>
     /// <exception cref="ArgumentException"><paramref name="document"/> has problems.</exception>
-    public static EnvWritePlan Plan(EnvStore store, string project, string profile, DotEnvDocument document, EntryName? entry = null)
+    public static EnvWritePlan Plan(EnvStore store, string project, string profile, DotEnvDocument document, EntryName? entry = null, bool link = false)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(project);
@@ -56,8 +60,108 @@ public static class EnvImport
             return EnvWritePlan.Refused(project, profile, collision);
         }
 
-        return store.Plan(project, profile, [.. document.Variables.Select(variable => KeyValuePair.Create(variable.Key, variable.Value))], entry);
+        List<KeyValuePair<string, string>> variables = [.. document.Variables.Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
+        var links = link ? store.LinkOffers(project, variables) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+        return store.Plan(project, profile, Linked(variables, links), entry, ReferenceTypes(links));
     }
+
+    /// <summary>
+    /// The field each variable could be linked to rather than copied: the one field of another item that holds the same value, for a value
+    /// <see cref="FieldTypeGuesser"/> would not show in the clear.
+    /// </summary>
+    /// <param name="store">The project's vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="document">A file <see cref="DotEnv.TryParse"/> read.</param>
+    /// <returns>Each variable with an offer, by name, and the field it would link to.</returns>
+    public static IReadOnlyDictionary<string, EntryReference> LinkOffers(EnvStore store, string project, DotEnvDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(document);
+
+        return store.LinkOffers(project, [.. document.Variables.Select(variable => KeyValuePair.Create(variable.Key, variable.Value))]);
+    }
+
+    /// <summary>
+    /// The <c>.env</c> text an item holds, for Import as variables: its notes when they read as a <c>.env</c> naming at least one variable,
+    /// else its one attachment named <c>.env</c>, <c>*.env</c> or <c>.env.*</c>.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="item">The item.</param>
+    /// <param name="text">The text, when the item holds one.</param>
+    /// <param name="from">Where it came from, <c>notes</c> or the attachment's name, for a sentence about it.</param>
+    /// <returns>Whether the item holds <c>.env</c> text.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool TryTextOf(Vault vault, EntryName item, [NotNullWhen(true)] out string? text, out string from)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+
+        text = null;
+        from = string.Empty;
+
+        if (vault.Find(item) is not { } entry)
+        {
+            return false;
+        }
+
+        if (IsDotEnv(entry.Notes))
+        {
+            (text, from) = (entry.Notes, "notes");
+            return true;
+        }
+
+        if (vault.Attachments(item)?.Where(attachment => IsDotEnvName(attachment.Name)).ToList() is [var only]
+            && vault.ReadAttachment(item, only.Name) is { } bytes)
+        {
+            try
+            {
+                if (DotEnv.TryDecode(bytes, out var decoded, out _) && IsDotEnv(decoded))
+                {
+                    (text, from) = (decoded, only.Name);
+                    return true;
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an item offers Import as variables: its notes read as a <c>.env</c> naming a variable, or it has one attachment named as a
+    /// <c>.env</c>, judged by name alone so no attachment is read; <see cref="TryTextOf"/> says whether that attachment holds one.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="item">The item.</param>
+    /// <returns>Whether to offer it.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public static bool OffersImport(Vault vault, EntryName item)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+
+        return vault.Find(item) is { } entry
+            && (IsDotEnv(entry.Notes) || vault.Attachments(item)?.Count(attachment => IsDotEnvName(attachment.Name)) == 1);
+    }
+
+    private static bool IsDotEnv(string text) =>
+        text.Length > 0 && DotEnv.TryParse(text, out var document) && document.Variables.Count > 0;
+
+    private static bool IsDotEnvName(string name) =>
+        string.Equals(name, ".env", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The variables with each linked one's value replaced by its reference.</summary>
+    private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
+        [.. variables.Select(variable => links.TryGetValue(variable.Key, out var reference) ? KeyValuePair.Create(variable.Key, FieldReferences.To(reference.Entry, reference.Field)) : variable)];
+
+    /// <summary>Each linked variable typed as a reference.</summary>
+    private static Dictionary<string, FieldType> ReferenceTypes(IReadOnlyDictionary<string, EntryReference> links) =>
+        links.Keys.ToDictionary(key => key, _ => FieldType.Reference, StringComparer.Ordinal);
 
     /// <summary>
     /// Plans saving pasted text, a whole <c>.env</c> or one <c>NAME=value</c>, into one stage of a project, judging each line
@@ -67,14 +171,16 @@ public static class EnvImport
     /// <param name="project">The project name.</param>
     /// <param name="stage">The stage's name.</param>
     /// <param name="text">The pasted text, read from the clipboard into memory the caller clears; nothing here keeps it.</param>
+    /// <param name="linked">The variables to link to the field <see cref="EnvPasteRow.LinkTo"/> offers rather than copy; a name with no offer is copied.</param>
     /// <returns>Each line's row, and the write of the rows nothing refused.</returns>
     /// <remarks>
     /// A paste with a line the reader cannot read saves nothing, since the lines after it may not be what they look like.
     /// A <c>kp://</c> reference, and two names differing only in case, are refused by row; the vault's own refusals are
-    /// <see cref="EnvStore.Plan"/>'s. Every new key goes on <see cref="EnvStore.HomeFor"/>'s entry.
+    /// <see cref="EnvStore.Plan"/>'s. Every new variable gets its own item, typed by <see cref="FieldTypeGuesser"/>, and a linked one
+    /// is a <see cref="FieldType.Reference"/>.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text)
+    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, IReadOnlySet<string>? linked = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(project);
@@ -117,11 +223,10 @@ public static class EnvImport
             refusals.TryAdd(variable.Key, $"{variable.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
         }
 
-        var write = store.PlanEachAtHome(
-            project,
-            stage,
-            [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))],
-            out var vaultRefusals);
+        List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
+        var offers = store.LinkOffers(project, kept);
+        var links = offers.Where(offer => linked?.Contains(offer.Key) == true).ToDictionary(StringComparer.Ordinal);
+        var write = store.PlanEach(project, stage, Linked(kept, links), ReferenceTypes(links), out var vaultRefusals);
 
         foreach (var (key, reason) in vaultRefusals)
         {
@@ -138,7 +243,16 @@ public static class EnvImport
                 continue;
             }
 
-            rows.Add(new EnvPasteRow(variable.Key, variable.Line, Pasted(key.Change), string.Empty) { AlsoIn = key.AlsoIn, Entry = key.Entry, IsOwnItem = key.IsOwnItem });
+            rows.Add(new EnvPasteRow(variable.Key, variable.Line, Pasted(key.Change), string.Empty)
+            {
+                AlsoIn = key.AlsoIn,
+                Entry = key.Entry,
+                IsOwnItem = key.IsOwnItem,
+                Type = key.Type,
+                TypeGuessed = key.TypeGuessed,
+                LinkTo = offers.GetValueOrDefault(variable.Key),
+                IsLinked = links.ContainsKey(variable.Key),
+            });
         }
 
         return new EnvPastePlan(rows, document.Notes, write, write.Refusal);

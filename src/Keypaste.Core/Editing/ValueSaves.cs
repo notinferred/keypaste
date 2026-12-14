@@ -73,9 +73,9 @@ public static class ValueSaves
             return new SaveCheck
             {
                 Holder = home,
-                Creates = plan.CreatesHome,
+                Creates = plan.CreatesItems,
                 Replaces = plan.Keys[0].Change != EnvWriteChange.New,
-                HolderTags = plan.CreatesHome ? [plan.Tag] : vault.Tags(home) ?? [],
+                HolderTags = plan.CreatesItems ? [plan.Tag] : vault.Tags(home) ?? [],
             };
         }
 

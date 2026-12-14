@@ -4,7 +4,7 @@ namespace Keypaste.Core;
 /// <param name="Entry">Its standard fields and place.</param>
 /// <param name="Tags">Its own tags, never its group's.</param>
 /// <param name="Fields">
-/// Its custom fields that may be variables (<see cref="EnvConvention.IsEnvNamedField"/>, or <see cref="EnvConvention.IsHomeVariableName"/> on a project's own item), with their values, in
+/// Its custom fields that may be variables (<see cref="EnvConvention.IsEnvNamedField"/>, or a lower-case name on the item titled with it (<see cref="EnvConvention.IsVariableField"/>)), with their values, in
 /// ordinal order of name, read only when a project tag names the entry.
 /// </param>
 internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IReadOnlyList<KeyValuePair<string, string>> Fields)
@@ -104,13 +104,13 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <param name="project">The project.</param>
     /// <returns>Each such field with its value.</returns>
     public IEnumerable<KeyValuePair<string, string>> VariableFields(string project) =>
-        Fields.Where(field => EnvConvention.IsVariableField(field.Key, GroupNames, project));
+        Fields.Where(field => EnvConvention.IsVariableField(field.Key, Name.Title));
 
     /// <summary>Its attachments that are File variables of a project, named as <see cref="VariableFields"/> are, in <see cref="Files"/> order.</summary>
     /// <param name="project">The project.</param>
     /// <returns>Each such attachment with its content.</returns>
     public IEnumerable<EnvAttachment> VariableFiles(string project) =>
-        Files.Where(file => EnvConvention.IsVariableField(file.Name, GroupNames, project));
+        Files.Where(file => EnvConvention.IsVariableField(file.Name, Name.Title));
 
     /// <summary>When it expired, or null when it has not by <paramref name="now"/>.</summary>
     /// <param name="now">What expiry is judged against.</param>

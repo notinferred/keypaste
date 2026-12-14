@@ -17,14 +17,18 @@ public sealed record EnvVariable(string Key, string Value)
 public sealed record EnvProfileInfo(string Name, bool IsProtected);
 
 /// <summary>
-/// Writes and removes a project's keys as fields of the entries tagged into its environments, and
-/// creates an environment's home entry.
+/// Writes and removes a project's variables: a new variable with a value of its own becomes its own item in the project's
+/// <c>env/&lt;project&gt;</c> folder, and an existing one is written where it lives.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The writes live here rather than in a front end because the CLI and the desktop write projects
 /// in exactly the same shape, and the one-core rule in docs/ARCHITECTURE.md does not allow that rule to be written
 /// down twice. Reading a project is <see cref="EnvResolution"/>'s and <see cref="ProjectCatalog"/>'s.
+/// </para>
+/// <para>
+/// A variable's own item is an ordinary item: titled with the variable's name, its value in a field of the same name, typed, and
+/// tagged <c>env:&lt;project&gt;[:&lt;stage&gt;]</c>. The tag alone puts it in the project; the folder only places it.
 /// </para>
 /// <para>
 /// Deliberately not <see cref="IDisposable"/>: it borrows a vault rather than owning one, so it
@@ -36,60 +40,52 @@ public sealed class EnvStore(Vault vault)
 {
     private readonly Vault _vault = vault ?? throw new ArgumentNullException(nameof(vault));
 
-    /// <summary>The title of the <c>dev</c> environment's home entry.</summary>
-    public const string HomeTitle = ".env";
-
-    /// <summary>
-    /// Where an environment's new keys go when no entry is named: <c>env/&lt;project&gt;/.env</c> for
-    /// <c>dev</c> and <c>env/&lt;project&gt;/.env.&lt;environment&gt;</c> for another, tagged into it.
-    /// </summary>
+    /// <summary>Where a new variable's own item goes when no item of that name is there yet: <c>env/&lt;project&gt;/&lt;KEY&gt;</c>.</summary>
     /// <param name="project">The project name.</param>
-    /// <param name="environment">The environment's name.</param>
-    /// <returns>The home entry's name, whether or not it exists.</returns>
-    public static EntryName HomeEntry(string project, string environment)
+    /// <param name="key">The variable's name, which titles the item.</param>
+    /// <returns>The item's name, whether or not it exists.</returns>
+    public static EntryName VariableItem(string project, string key)
     {
-        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(key);
 
-        return new EntryName(
-            EnvConvention.GroupPath(project),
-            string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) ? HomeTitle : HomeTitle + "." + environment);
+        return new EntryName(EnvConvention.GroupPath(project), key);
     }
 
     /// <summary>
-    /// Where an environment's new keys go without anybody choosing an item: its home entry when that is tagged into it, else
-    /// an entry in <c>env/&lt;project&gt;</c> tagged into it, else a home entry to create under the first free title.
+    /// The item a new variable would be created as: <see cref="VariableItem"/>, or that title followed by <c> (2)</c>, <c> (3)</c> and
+    /// so on when another item, such as the same variable's item for another stage, holds the title already.
     /// </summary>
     /// <param name="project">The project name.</param>
-    /// <param name="stage">The environment's name.</param>
-    /// <returns>The entry, and whether a write creates it.</returns>
-    /// <remarks>
-    /// An entry qualifies only when no other live entry shares its group and title, so a write by name reaches exactly
-    /// it. The created title is <see cref="HomeEntry"/>'s, or that title followed by <c> (2)</c>, <c> (3)</c> and so on
-    /// when an entry KeePassXC or a person made already holds it, so no entry outside the stage is ever written.
-    /// </remarks>
+    /// <param name="key">The variable's name.</param>
+    /// <returns>A name no item has.</returns>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public EnvHome HomeFor(string project, string stage)
+    public EntryName NewItemFor(string project, string key)
     {
         ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(key);
 
-        return HomeIn(_vault.ReadEnvSnapshot(), project, stage);
+        return FreeName(Taken(_vault.ReadEnvSnapshot()), project, key);
     }
 
-    /// <summary>Plans writing keys to one environment of a project, checking everything before anything is written.</summary>
+    /// <summary>Plans writing variables to one stage of a project, checking everything before anything is written.</summary>
     /// <param name="project">The project name.</param>
-    /// <param name="environment">The environment's name.</param>
-    /// <param name="variables">The keys and their values, each key once.</param>
-    /// <param name="entry">The entry a new key goes on, which must be tagged into the environment, and the one written when several hold a key; null for the home entry.</param>
-    /// <returns>What writing would do, or why it cannot, naming each key and entry concerned.</returns>
+    /// <param name="environment">The stage's name.</param>
+    /// <param name="variables">The variables and their values, each name once.</param>
+    /// <param name="entry">The item a new variable goes on, which must be tagged into the stage, and the one written when several hold a variable; null to give each new variable its own item.</param>
+    /// <param name="types">The type to store for a variable, by name; a new variable not named here gets <see cref="FieldTypeGuesser"/>'s guess, and an existing one keeps its type.</param>
+    /// <returns>What writing would do, or why it cannot, naming each variable and item concerned.</returns>
     /// <remarks>
-    /// An existing key is written where it lives, on the tagged entry holding it. A new key must be a field a project releases (<see cref="EnvConvention.IsVariableField"/>
-    /// for the entry it goes on, and no standard name), and goes on <paramref name="entry"/> or the home entry, which is created
-    /// tagged when missing. A key several entries hold, unless <paramref name="entry"/> is one of them,
-    /// and a key differing from another only in case, are refused.
+    /// An existing variable is written where it lives, on the tagged item holding it. A new one must be a field a project releases
+    /// (<see cref="EnvConvention.IsVariableField"/> for the item it goes on, and no standard name). A variable several items hold,
+    /// unless <paramref name="entry"/> is one of them, and one differing from another only in case, are refused.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public EnvWritePlan Plan(string project, string environment, IReadOnlyList<KeyValuePair<string, string>> variables, EntryName? entry = null)
+    public EnvWritePlan Plan(
+        string project,
+        string environment,
+        IReadOnlyList<KeyValuePair<string, string>> variables,
+        EntryName? entry = null,
+        IReadOnlyDictionary<string, FieldType>? types = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(environment);
@@ -100,43 +96,27 @@ public sealed class EnvStore(Vault vault)
             return EnvWritePlan.Refused(project, environment, invalid);
         }
 
-        var judged = Judge(_vault.ReadEnvSnapshot(), project, environment, tag, variables, entry, home: null);
-        return judged.ToPlan(project, environment, tag);
-    }
-
-    /// <summary>Plans writing keys to one environment, every new key going on <see cref="HomeFor"/>'s entry, so no item is ever asked for.</summary>
-    /// <param name="project">The project name.</param>
-    /// <param name="environment">The environment's name.</param>
-    /// <param name="variables">The keys and their values, each key once.</param>
-    /// <returns>What writing would do, or why it cannot, naming each key and entry concerned.</returns>
-    /// <remarks>An existing key is written where it lives, as <see cref="Plan"/> writes it, and each key says which other environments it also changes.</remarks>
-    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public EnvWritePlan PlanAtHome(string project, string environment, IReadOnlyList<KeyValuePair<string, string>> variables)
-    {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(environment);
-        ArgumentNullException.ThrowIfNull(variables);
-
-        if (!ProjectTag.TryFor(project, environment, out var tag, out var invalid))
-        {
-            return EnvWritePlan.Refused(project, environment, invalid);
-        }
-
-        var snapshot = _vault.ReadEnvSnapshot();
-        var judged = Judge(snapshot, project, environment, tag, variables, entry: null, HomeIn(snapshot, project, environment));
-        return judged.ToPlan(project, environment, tag);
+        var judged = Judge(_vault.ReadEnvSnapshot(), project, environment, variables, entry, types);
+        var distinct = judged with { Refusals = [.. judged.Refusals.DistinctBy(refusal => refusal.Value, StringComparer.Ordinal)] };
+        return distinct.ToPlan(project, environment, tag);
     }
 
     /// <summary>
-    /// Judges each key on its own, at home, and plans writing only those nothing refuses: what a preview shows row by row.
+    /// Judges each variable on its own, as <see cref="Plan"/> does with no item named, and plans writing only those nothing refuses:
+    /// what a preview shows row by row.
     /// </summary>
     /// <param name="project">The project name, which must be valid with <paramref name="environment"/>.</param>
-    /// <param name="environment">The environment's name.</param>
-    /// <param name="variables">The keys and their values, each key once.</param>
-    /// <param name="refused">Each refused key with why, naming entries and never a value, in the order given.</param>
-    /// <returns>The plan of every key not refused, with no refusal of its own.</returns>
-    internal EnvWritePlan PlanEachAtHome(
-        string project, string environment, IReadOnlyList<KeyValuePair<string, string>> variables, out IReadOnlyList<KeyValuePair<string, string>> refused)
+    /// <param name="environment">The stage's name.</param>
+    /// <param name="variables">The variables and their values, each name once.</param>
+    /// <param name="types">The type to store for a variable, by name, as <see cref="Plan"/> takes them.</param>
+    /// <param name="refused">Each refused variable with why, naming items and never a value, in the order given.</param>
+    /// <returns>The plan of every variable not refused, with no refusal of its own.</returns>
+    internal EnvWritePlan PlanEach(
+        string project,
+        string environment,
+        IReadOnlyList<KeyValuePair<string, string>> variables,
+        IReadOnlyDictionary<string, FieldType>? types,
+        out IReadOnlyList<KeyValuePair<string, string>> refused)
     {
         if (!ProjectTag.TryFor(project, environment, out var tag, out var invalid))
         {
@@ -144,57 +124,135 @@ public sealed class EnvStore(Vault vault)
             return EnvWritePlan.Refused(project, environment, invalid);
         }
 
-        var snapshot = _vault.ReadEnvSnapshot();
-        var judged = Judge(snapshot, project, environment, tag, variables, entry: null, HomeIn(snapshot, project, environment));
+        var judged = Judge(_vault.ReadEnvSnapshot(), project, environment, variables, entry: null, types);
         refused = judged.Refusals;
         return (judged with { Refusals = [] }).ToPlan(project, environment, tag);
     }
 
-    /// <summary>Each key's write, each refusal with its key, and whether the target is a home entry to create.</summary>
+    /// <summary>
+    /// The field each variable could be linked to rather than copied: the one field, released as its value, of an item neither in the project's own
+    /// folder nor tagged into the project that holds the same value, for a value <see cref="FieldTypeGuesser"/> would not show in the clear.
+    /// </summary>
+    /// <param name="project">The project name.</param>
+    /// <param name="variables">The variables and their values.</param>
+    /// <returns>Each variable with an offer, by name; one whose value no field or several fields hold has none.</returns>
+    /// <remarks>Every candidate item is read whatever matches, and only names leave: a value is compared here and never returned.</remarks>
+    internal IReadOnlyDictionary<string, EntryReference> LinkOffers(string project, IReadOnlyList<KeyValuePair<string, string>> variables)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(variables);
+
+        var wanted = variables
+            .Where(variable => variable.Value.Length > 0
+                && !variable.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)
+                && FieldTypes.Of(FieldTypeGuesser.Guess(variable.Key, variable.Value, isProtected: false)).Group != FieldMenuGroup.CanBeShown)
+            .ToList();
+        Dictionary<string, List<EntryReference>> found = new(StringComparer.Ordinal);
+
+        if (wanted.Count == 0)
+        {
+            return new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+        }
+
+        var own = EnvConvention.GroupPath(project);
+
+        // An item already in the project holds its variables, so linking to one could make a variable name itself.
+        var inProject = _vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto(project)).Select(entry => entry.Name).ToHashSet();
+
+        foreach (var entry in _vault.ReadEntries())
+        {
+            var name = EntryName.Of(entry) with { Uuid = entry.Uuid };
+
+            if (string.Equals(entry.GroupPath, own, StringComparison.Ordinal) || inProject.Contains(name) || entry.Title.Length == 0 || entry.Uuid is null)
+            {
+                continue;
+            }
+
+            IReadOnlyList<EntryField> fields;
+
+            try
+            {
+                fields = _vault.Fields(name) ?? [];
+            }
+            catch (VaultException)
+            {
+                // Two items under one path: no reference names either.
+                continue;
+            }
+
+            List<(string Field, string Value)> held = entry.Password.Length > 0 ? [("password", entry.Password)] : [];
+
+            foreach (var field in fields)
+            {
+                var type = _vault.TypeOfCustom(name, field.Name);
+
+                if (FieldRelease.Reaches(type) && FieldTypes.Of(type).Release == ReleaseForm.Value && _vault.ReadField(name, field.Name) is { Length: > 0 } value)
+                {
+                    held.Add((field.Name, value));
+                }
+            }
+
+            foreach (var (key, value) in wanted)
+            {
+                foreach (var (field, stored) in held)
+                {
+                    if (CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(value), System.Text.Encoding.UTF8.GetBytes(stored)))
+                    {
+                        (found.TryGetValue(key, out var list) ? list : found[key] = []).Add(new EntryReference(name, field));
+                    }
+                }
+            }
+        }
+
+        return found.Where(pair => pair.Value.Count == 1).ToDictionary(pair => pair.Key, pair => pair.Value[0], StringComparer.Ordinal);
+    }
+
+    /// <summary>Whether a variable's value may be stored as this type by a person naming it, such as <c>project set --type</c>, and if not, why.</summary>
+    /// <param name="type">The type named.</param>
+    /// <param name="error">Why not, otherwise empty.</param>
+    /// <returns>False for a File, a Passkey and a Reference, which hold no value typed in.</returns>
+    public static bool IsSettableType(FieldType type, out string error)
+    {
+        error = type switch
+        {
+            FieldType.File => "a variable typed file is not written this way yet",
+            FieldType.Passkey => "a passkey holds no value a variable can be given",
+            FieldType.Reference => "a reference is made by linking to the item that holds the value, not typed in",
+            _ => string.Empty,
+        };
+
+        return error.Length == 0;
+    }
+
+    /// <summary>Each variable's write, and each refusal with its variable.</summary>
     private sealed record Judgement(
         List<EnvKeyWrite> Keys,
         Dictionary<string, string> Values,
-        IReadOnlyList<KeyValuePair<string, string>> Refusals,
-        bool CreatesHome,
-        EntryName Home)
+        IReadOnlyList<KeyValuePair<string, string>> Refusals)
     {
         public EnvWritePlan ToPlan(string project, string environment, string tag) =>
             Refusals.Count > 0
                 ? EnvWritePlan.Refused(project, environment, string.Join("; ", Refusals.Select(refusal => refusal.Value)))
-                : new EnvWritePlan(
-                    project,
-                    environment,
-                    [.. Keys.OrderBy(key => key.Key, StringComparer.Ordinal)],
-                    Values,
-                    tag,
-                    CreatesHome && Keys.Any(key => key.Change == EnvWriteChange.New),
-                    null,
-                    Home);
+                : new EnvWritePlan(project, environment, [.. Keys.OrderBy(key => key.Key, StringComparer.Ordinal)], Values, tag, null);
     }
 
-    /// <summary>
-    /// Judges every key against the vault: where it lives or goes, or why not. A new key goes on the home given without
-    /// judging it, or else on the entry named or the conventional home, judged.
-    /// </summary>
+    /// <summary>Judges every variable against the vault: where it lives or goes, as what type, or why not.</summary>
     private static Judgement Judge(
         EnvSnapshot snapshot,
         string project,
         string environment,
-        string tag,
         IReadOnlyList<KeyValuePair<string, string>> variables,
         EntryName? entry,
-        EnvHome? home)
+        IReadOnlyDictionary<string, FieldType>? types)
     {
         var members = EnvResolution.Members(snapshot, project, environment, out _);
-        var target = home?.Entry ?? entry ?? HomeEntry(project, environment);
         var where = $"'{project}/{environment}'";
+        var taken = Taken(snapshot);
         List<KeyValuePair<string, string>> refusals = [];
         List<EnvKeyWrite> keys = [];
         Dictionary<string, string> values = new(StringComparer.Ordinal);
-        string? targetProblem = null;
-        var targetJudged = home is not null;
-        var createsHome = home?.Creates ?? false;
-        var targetAlso = AlsoIn(snapshot, target, project, environment);
+        string? entryProblem = entry is null ? null : JudgeEntry(snapshot, entry, project, environment);
+        var entryAlso = entry is null ? [] : AlsoIn(snapshot, entry, project, environment);
 
         foreach (var (key, value) in variables)
         {
@@ -203,6 +261,7 @@ public sealed class EnvStore(Vault vault)
 
             values[key] = value;
             var holding = members.Where(member => string.Equals(member.Key, key, StringComparison.Ordinal)).ToList();
+            FieldType? given = types is not null && types.TryGetValue(key, out var named) ? named : null;
 
             if (members.FirstOrDefault(member => string.Equals(member.Key, key, StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(member.Key, key, StringComparison.Ordinal)) is { } alike)
@@ -211,9 +270,15 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            if (entry is not null && holding.Count > 1 && holding.Where(member => member.Entry.Name == entry).ToList() is { Count: > 0 } named)
+            if (given is { } typed && !FitsType(key, value, typed, out var misfit))
             {
-                holding = named;
+                refusals.Add(new(key, misfit));
+                continue;
+            }
+
+            if (entry is not null && holding.Count > 1 && holding.Where(member => member.Entry.Name == entry).ToList() is { Count: > 0 } chosen)
+            {
+                holding = chosen;
             }
 
             if (holding.Count > 1)
@@ -232,75 +297,91 @@ public sealed class EnvStore(Vault vault)
                     continue;
                 }
 
+                var retyped = given is { } retype && retype != member.Entry.TypeOf(member.Field);
                 keys.Add(new EnvKeyWrite(
                     key,
-                    string.Equals(member.Value, value, StringComparison.Ordinal) ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
+                    string.Equals(member.Value, value, StringComparison.Ordinal) && !retyped ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
                     member.Entry.Name,
                     member.Field)
                 {
                     AlsoIn = member.Entry.AlsoIn(project, environment),
                     IsOwnItem = EnvConvention.IsHomeGroup(member.Entry.GroupNames, project),
+                    Type = retyped ? given : null,
                 });
                 continue;
             }
 
-            if (!IsNewFieldName(key, EnvConvention.IsHomeGroup(GroupNamesOf(snapshot, target), project), out var badName))
+            var target = entry ?? FreeName(taken, project, key);
+            var onOwnItem = entry is null;
+
+            if (!IsNewFieldName(key, target.Title, out var badName))
             {
                 refusals.Add(new(key, badName));
                 continue;
             }
 
-            if (!targetJudged)
+            if (entryProblem is not null)
             {
-                targetJudged = true;
-                targetProblem = JudgeTarget(snapshot, target, explicitly: entry is not null, project, environment, tag, out createsHome);
-            }
-
-            if (targetProblem is not null)
-            {
-                refusals.Add(new(key, targetProblem));
+                refusals.Add(new(key, entryProblem));
                 continue;
             }
 
-            keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key) { AlsoIn = targetAlso, IsOwnItem = EnvConvention.IsHomeGroup(GroupNamesOf(snapshot, target), project) });
+            if (entry is null)
+            {
+                taken.Add(target);
+            }
+
+            keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key)
+            {
+                AlsoIn = entry is null ? [] : entryAlso,
+                IsOwnItem = onOwnItem,
+                CreatesItem = entry is null,
+                Type = given ?? FieldTypeGuesser.Guess(key, value, isProtected: false),
+                TypeGuessed = given is null,
+            });
         }
 
-        // The target's refusal is the same sentence for every new key, so the plan's refusal says it once.
-        var distinct = refusals.DistinctBy(refusal => refusal.Value, StringComparer.Ordinal).ToList();
-        return new Judgement(keys, values, home is null ? distinct : refusals, createsHome, target);
+        return new Judgement(keys, values, refusals);
     }
 
-    /// <summary><see cref="HomeFor"/> over a snapshot already read.</summary>
-    private static EnvHome HomeIn(EnvSnapshot snapshot, string project, string stage)
+    /// <summary>Whether a value reads as the type a person named for it, and if not, why, naming no value.</summary>
+    private static bool FitsType(string key, string value, FieldType type, out string error)
     {
-        var home = HomeEntry(project, stage);
-        var group = home.GroupPath;
-        var live = snapshot.Entries.Where(entry => !entry.IsInReservedGroup).ToList();
-        var counts = live.GroupBy(entry => entry.Name).ToDictionary(same => same.Key, same => same.Count());
-
-        bool Unique(EnvEntry entry) => counts[entry.Name] == 1;
-
-        if (live.FirstOrDefault(entry => entry.Name == home) is { } conventional && Unique(conventional) && conventional.IsTaggedInto(project, stage))
+        if (type != FieldType.Reference && !IsSettableType(type, out error))
         {
-            return new EnvHome(home, Creates: false);
+            error = $"{key}: {error}";
+            return false;
         }
 
-        if (live
-            .Where(entry => string.Equals(entry.Name.GroupPath, group, StringComparison.Ordinal) && entry.IsTaggedInto(project, stage) && Unique(entry))
-            .OrderBy(entry => entry.Name.Title, StringComparer.Ordinal)
-            .FirstOrDefault() is { } tagged)
+        error = type switch
         {
-            return new EnvHome(tagged.Name, Creates: false);
+            FieldType.Reference when !FieldReferences.TryTarget(value, out _) =>
+                $"{key} is typed reference, so its value names the field that holds it",
+            FieldType.Date when value.Length > 0 && !FieldTypes.TryReadDate(value, out _) =>
+                $"{key} is typed date, so its value is written {FieldTypes.DateFormat}",
+            FieldType.Checkbox when !string.Equals(value, "true", StringComparison.Ordinal) && !string.Equals(value, "false", StringComparison.Ordinal) =>
+                $"{key} is typed checkbox, so its value is true or false",
+            _ => string.Empty,
+        };
+
+        return error.Length == 0;
+    }
+
+    /// <summary>Every item's name, live or not, so a created item never takes one.</summary>
+    private static HashSet<EntryName> Taken(EnvSnapshot snapshot) => [.. snapshot.Entries.Select(entry => entry.Name)];
+
+    /// <summary><see cref="VariableItem"/>, or the first of its titles followed by <c> (n)</c> that no item has.</summary>
+    private static EntryName FreeName(HashSet<EntryName> taken, string project, string key)
+    {
+        var name = VariableItem(project, key);
+        var free = name;
+
+        for (var n = 2; taken.Contains(free); n++)
+        {
+            free = new EntryName(name.GroupPath, string.Create(CultureInfo.InvariantCulture, $"{name.Title} ({n})"));
         }
 
-        var free = home;
-
-        for (var n = 2; counts.ContainsKey(free); n++)
-        {
-            free = new EntryName(group, string.Create(CultureInfo.InvariantCulture, $"{home.Title} ({n})"));
-        }
-
-        return new EnvHome(free, Creates: true);
+        return free;
     }
 
     /// <summary>The other environments the entry named <paramref name="name"/> serves; none when no single live entry has that name.</summary>
@@ -309,13 +390,13 @@ public sealed class EnvStore(Vault vault)
             ? only.AlsoIn(project, environment)
             : [];
 
-    /// <summary>Writes every new and replaced key of a plan, one revision per entry. The caller must <see cref="Vault.Save"/> to persist it.</summary>
+    /// <summary>Writes every new and replaced variable of a plan: one created item for each new variable of its own, and one revision per other item. The caller must <see cref="Vault.Save"/> to persist it.</summary>
     /// <param name="plan">A plan made against this vault, with no refusal.</param>
     /// <param name="rejection">What could not be written, when this returns false.</param>
-    /// <returns>Whether every key was written. When false, the caller must not save.</returns>
+    /// <returns>Whether every variable was written. When false, the caller must not save.</returns>
     /// <remarks>
-    /// The fields an entry gains or changes are written together, so the entry's history gains one
-    /// item for the whole plan, and a created home entry gains none. Every value is written protected.
+    /// A field written with a type is protected as its type says, those that can be shown left unprotected; a value replaced
+    /// without one keeps its type, and is written protected unless that type can be shown. A created item gains no history.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
     public bool TryApply(EnvWritePlan plan, out string rejection)
@@ -330,13 +411,28 @@ public sealed class EnvStore(Vault vault)
 
         foreach (var writes in plan.ToWrite)
         {
-            List<FieldWrite> fields = [.. writes.Select(write => new FieldWrite(write.Key, plan.Value(write.Key), Protect: true))];
+            List<EnvKeyWrite> keys = [.. writes];
 
-            if (plan.CreatesHome && writes.Key == plan.Home)
+            if (keys is [{ CreatesItem: true, Type: { } type } created])
             {
-                _vault.CreateHomeEntry(writes.Key, plan.Tag, fields);
+                _vault.CreateVariableItem(created.Entry, plan.Tag, new FieldWrite(created.Key, plan.Value(created.Key), IsProtected(type), type, created.TypeGuessed));
+                continue;
             }
-            else if (!_vault.SetFields(writes.Key, fields))
+
+            var written = keys.Any(key => key.Type is not null)
+                ? _vault.EditItem(writes.Key, new ItemEdit
+                {
+                    Fields = [.. keys.Select(key => new FieldEdit(
+                        key.Change == EnvWriteChange.New ? null : key.Field,
+                        key.Field,
+                        plan.Value(key.Key),
+                        key.Type is { } typed ? IsProtected(typed) : null,
+                        key.Type,
+                        key.TypeGuessed))],
+                }).Outcome != ItemEditOutcome.NothingMatched
+                : _vault.SetFields(writes.Key, [.. keys.Select(key => new FieldWrite(key.Field, plan.Value(key.Key), IsProtected(_vault.TypeOfCustom(writes.Key, key.Field)) ? true : null))]);
+
+            if (!written)
             {
                 rejection = $"{EntryName.Shown(writes.Key)} could not be found to write";
                 return false;
@@ -347,21 +443,25 @@ public sealed class EnvStore(Vault vault)
         return true;
     }
 
-    /// <summary>Sets one key of an environment where it lives, or adds it as a field. The caller must <see cref="Vault.Save"/> to persist it.</summary>
+    /// <summary>Whether a field of this type is written protected: every type but those that can be shown.</summary>
+    private static bool IsProtected(FieldType type) => FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown;
+
+    /// <summary>Sets one variable of a stage where it lives, or gives it its own item. The caller must <see cref="Vault.Save"/> to persist it.</summary>
     /// <param name="project">The project name.</param>
-    /// <param name="environment">The environment's name.</param>
+    /// <param name="environment">The stage's name.</param>
     /// <param name="key">The variable's name.</param>
     /// <param name="value">The value. An empty value is allowed, matching <c>KEY=</c> in a .env file.</param>
-    /// <param name="entry">The entry a new key goes on, and the one written when several hold the key; null for the home entry.</param>
+    /// <param name="entry">The item a new variable goes on, and the one written when several hold it; null for its own item.</param>
+    /// <param name="type">The type to store, or null to guess a new variable's and keep an existing one's.</param>
     /// <returns>The plan as written: its one key says what changed and where, and <see cref="EnvWritePlan.Refusal"/> why nothing did.</returns>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
     /// <exception cref="VaultException">The vault refused the write, and nothing was changed.</exception>
-    public EnvWritePlan Set(string project, string environment, string key, string value, EntryName? entry = null)
+    public EnvWritePlan Set(string project, string environment, string key, string value, EntryName? entry = null, FieldType? type = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(value);
 
-        var plan = Plan(project, environment, [new(key, value)], entry);
+        var plan = Plan(project, environment, [new(key, value)], entry, type is { } typed ? new Dictionary<string, FieldType>(StringComparer.Ordinal) { [key] = typed } : null);
 
         return plan.WritesAnything && !TryApply(plan, out var rejection)
             ? EnvWritePlan.Refused(project, environment, rejection)
@@ -375,7 +475,8 @@ public sealed class EnvStore(Vault vault)
     /// <param name="entry">The entry to remove it from, when several hold it; null for the one that does.</param>
     /// <returns>What happened and where.</returns>
     /// <remarks>
-    /// A field leaves its entry as an edit, so the entry's history keeps the value.
+    /// A field leaves its entry as an edit, so the entry's history keeps the value. An item left holding nothing else moves to Trash, where it
+    /// can be restored, unless it is the last item of a stage it is in, which stays listed until the stage itself is removed, or the vault has no Trash.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
     public EnvRemoval Remove(string project, string environment, string key, EntryName? entry = null)
@@ -389,7 +490,8 @@ public sealed class EnvStore(Vault vault)
             return new EnvRemoval(EnvRemoveOutcome.NothingMatched, null, string.Empty);
         }
 
-        var holding = EnvResolution.Members(_vault.ReadEnvSnapshot(), project, environment, out _)
+        var snapshot = _vault.ReadEnvSnapshot();
+        var holding = EnvResolution.Members(snapshot, project, environment, out _)
             .Where(member => string.Equals(member.Key, key, StringComparison.Ordinal) && (entry is null || member.Entry.Name == entry))
             .ToList();
 
@@ -410,17 +512,36 @@ public sealed class EnvStore(Vault vault)
             return new EnvRemoval(EnvRemoveOutcome.Refused, source, $"{unwritable} ({EntryName.Shown(source.Entry)})");
         }
 
+        if (HoldsOnly(holding[0].Entry, key) && KeepsEveryStage(snapshot, holding[0].Entry) && _vault.RecyclesItems)
+        {
+            return _vault.RemoveEntry(source.Entry) == DeletionOutcome.Recycled
+                ? new EnvRemoval(EnvRemoveOutcome.ItemTrashed, source, string.Empty)
+                : new EnvRemoval(EnvRemoveOutcome.NothingMatched, null, string.Empty);
+        }
+
         return _vault.RemoveField(source.Entry, key)
             ? new EnvRemoval(EnvRemoveOutcome.FieldRemoved, source, string.Empty)
             : new EnvRemoval(EnvRemoveOutcome.NothingMatched, null, string.Empty);
     }
 
+    /// <summary>Whether an item holds nothing but the one field: no standard value, no other custom field and no attachment.</summary>
+    private bool HoldsOnly(EnvEntry holder, string key) =>
+        _vault.Find(holder.Name) is { } item
+        && item.Username.Length == 0 && item.Password.Length == 0 && item.Url.Length == 0 && item.Notes.Length == 0
+        && _vault.Fields(holder.Name) is [var only] && string.Equals(only.Name, key, StringComparison.Ordinal)
+        && _vault.Attachments(holder.Name) is null or { Count: 0 };
+
+    /// <summary>Whether every stage the item is tagged into has another live item, so trashing it lists no stage the fewer.</summary>
+    private static bool KeepsEveryStage(EnvSnapshot snapshot, EnvEntry holder) =>
+        holder.Memberships.All(stage => snapshot.Entries.Any(other =>
+            other.Name != holder.Name && !other.IsInReservedGroup && other.IsTaggedInto(stage.Project, stage.Environment)));
+
     /// <summary>Whether a key may become a new field of a project, and if not, why.</summary>
     /// <param name="key">The variable's name.</param>
-    /// <param name="onHome">Whether the field goes on one of the project's own items, in <c>env/&lt;project&gt;</c>, where a lower-case name is a variable too.</param>
+    /// <param name="title">The title of the item it goes on, which, when it names the field, lets a lower-case name be a variable too.</param>
     /// <param name="error">Why not, otherwise empty.</param>
     /// <returns>Whether a project would release a field of that name.</returns>
-    public static bool IsNewFieldName(string key, bool onHome, out string error)
+    public static bool IsNewFieldName(string key, string title, out string error)
     {
         ArgumentNullException.ThrowIfNull(key);
 
@@ -430,11 +551,13 @@ public sealed class EnvStore(Vault vault)
             return false;
         }
 
-        if (onHome ? !EnvConvention.IsHomeVariableName(key) : !EnvConvention.IsEnvNamedField(key))
+        ArgumentNullException.ThrowIfNull(title);
+
+        if (!EnvConvention.IsVariableField(key, title))
         {
-            error = onHome
-                ? $"'{key}' cannot be a project's variable: a variable is named with letters, digits and '_', starting with a letter or '_' and not with KPEX_, KPXC_ or KP2A_"
-                : $"'{key}' cannot be a variable on this item: outside the project's own items, a variable is a field named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_";
+            error = EnvConvention.IsAnyVariableName(key) && !EnvConvention.IsEnvNamedField(key)
+                ? $"'{key}' cannot be a variable on this item: a lower-case variable is the field of the item titled with its name, and elsewhere a variable is named with capital letters, digits and '_', starting with a letter and not with KPEX_, KPXC_ or KP2A_"
+                : $"'{key}' cannot be a project's variable: a variable is named with letters, digits and '_', starting with a letter or '_' and not with KPEX_, KPXC_ or KP2A_";
             return false;
         }
 
@@ -442,39 +565,21 @@ public sealed class EnvStore(Vault vault)
         return true;
     }
 
-    /// <summary>The target's groups' own names, or for one not yet made, those its path creates group by group.</summary>
-    private static IReadOnlyList<string> GroupNamesOf(EnvSnapshot snapshot, EntryName target) =>
-        snapshot.Entries.FirstOrDefault(entry => entry.Name == target)?.GroupNames
-            ?? target.GroupPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-    /// <summary>Why a new key cannot go on the target, or null; and whether the target is a home entry to create.</summary>
-    private static string? JudgeTarget(EnvSnapshot snapshot, EntryName target, bool explicitly, string project, string environment, string tag, out bool createsHome)
+    /// <summary>Why a new variable cannot go on the item named, or null.</summary>
+    private static string? JudgeEntry(EnvSnapshot snapshot, EntryName target, string project, string environment)
     {
-        createsHome = false;
         var shown = EntryName.Shown(target);
         var found = snapshot.Entries
             .Where(entry => !entry.IsInReservedGroup && entry.Name == target)
             .ToList();
 
-        if (found.Count > 1)
+        return found.Count switch
         {
-            return $"{shown} names more than one item; rename one";
-        }
-
-        if (found.Count == 0)
-        {
-            createsHome = !explicitly;
-            return explicitly ? $"there is no item {shown}" : null;
-        }
-
-        if (found[0].IsTaggedInto(project, environment))
-        {
-            return null;
-        }
-
-        return explicitly
-            ? $"{shown} is not in '{project}/{environment}'; tag it into the stage first"
-            : $"{shown} is not tagged {tag}; tag it into '{project}/{environment}' or rename it";
+            > 1 => $"{shown} names more than one item; rename one",
+            0 => $"there is no item {shown}",
+            _ when found[0].IsTaggedInto(project, environment) => null,
+            _ => $"{shown} is not in '{project}/{environment}'; tag it into the stage first",
+        };
     }
 
     /// <summary>The entries holding some members, as a prompt shows them, in ordinal order.</summary>

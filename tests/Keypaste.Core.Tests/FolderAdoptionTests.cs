@@ -65,7 +65,7 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.False(File.Exists(_folder.File_(".env")));
         Assert.Equal(WrittenReferences(), File.ReadAllText(_folder.File_(".env.keypaste")));
         Assert.Equal("/.env\n", File.ReadAllText(_folder.File_(".gitignore")));
-        Assert.Equal("postgres://db-secret", _vault.ReadField(_home, "DATABASE_URL"), StringComparer.Ordinal);
+        Assert.Equal("postgres://db-secret", _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"), StringComparer.Ordinal);
         Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
         Assert.Equal(SavedRead.Current, _vault.ReadSaved(out _));
     }
@@ -188,7 +188,7 @@ public sealed class FolderAdoptionTests : IDisposable
 
         Assert.Equal(FolderAdoptionStep.Vault, result.Failed);
         Assert.Contains("changed since this was shown", result.Problem, StringComparison.Ordinal);
-        Assert.Null(_vault.ReadField(_home, "DATABASE_URL"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
         AssertNothingWritten(_dotenv);
     }
 
@@ -242,7 +242,7 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal((FolderAdoptionStep.DeleteDotEnv, SourceCleanup.Changed), (result.Failed, result.Cleanup));
         Assert.Equal([FolderAdoptionStep.Vault, FolderAdoptionStep.ReferenceFile, FolderAdoptionStep.GitIgnore], result.Done);
         Assert.Equal(_dotenv + "SAVED=meanwhile\n", File.ReadAllText(_folder.File_(".env")));
-        Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+        Assert.Equal("api-secret", _vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"), StringComparer.Ordinal);
     }
 
     /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
@@ -265,7 +265,7 @@ public sealed class FolderAdoptionTests : IDisposable
 
         Assert.True(result.Succeeded, result.Problem);
         Assert.Equal([FolderAdoptionStep.Vault], result.Done);
-        Assert.Equal("api-secret", _vault.ReadField(_home, "API_KEY"));
+        Assert.Equal("api-secret", _vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"));
         Assert.Equal(before, File.ReadAllBytes(file));
         Assert.Equal("# someone else's\n", File.ReadAllText(_folder.File_(".env.keypaste")));
     }
@@ -304,6 +304,6 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal(dotenv, File.ReadAllText(_folder.File_(".env")));
         Assert.False(File.Exists(_folder.File_(".env.keypaste")));
         Assert.False(File.Exists(_folder.File_(".gitignore")));
-        Assert.Null(_vault.ReadField(_home, "DATABASE_URL"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
     }
 }

@@ -33,6 +33,15 @@ public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName En
     /// <remarks>Left out of equality, since it follows from <see cref="Entry"/> within one project's plan.</remarks>
     public bool IsOwnItem { get; init; }
 
+    /// <summary>Whether <see cref="Entry"/> is the variable's own item, which the write creates, titled with its name and tagged into the stage.</summary>
+    public bool CreatesItem { get; init; }
+
+    /// <summary>The type the write stores for the field, or null to keep the one it has.</summary>
+    public FieldType? Type { get; init; }
+
+    /// <summary>Whether <see cref="Type"/> is keypaste's guess, kept marked until the person confirms it.</summary>
+    public bool TypeGuessed { get; init; }
+
     /// <inheritdoc/>
     public bool Equals(EnvKeyWrite? other) =>
         other is not null
@@ -40,16 +49,14 @@ public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName En
         && Change == other.Change
         && Entry == other.Entry
         && string.Equals(Field, other.Field, StringComparison.Ordinal)
+        && CreatesItem == other.CreatesItem
+        && Type == other.Type
+        && TypeGuessed == other.TypeGuessed
         && AlsoIn.SequenceEqual(other.AlsoIn);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Key, Change, Entry, Field, AlsoIn.Count);
+    public override int GetHashCode() => HashCode.Combine(Key, Change, Entry, Field, CreatesItem, Type, AlsoIn.Count);
 }
-
-/// <summary>Where an environment's new keys go when nobody names an item: an entry tagged into it, or one to create.</summary>
-/// <param name="Entry">The entry's name.</param>
-/// <param name="Creates">Whether it does not exist yet and a write creates it, tagged into the environment.</param>
-public sealed record EnvHome(EntryName Entry, bool Creates);
 
 /// <summary>What writing keys to one environment of a project would do, planned before anything is written.</summary>
 /// <remarks>
@@ -67,18 +74,14 @@ public sealed class EnvWritePlan
         IReadOnlyList<EnvKeyWrite> keys,
         IReadOnlyDictionary<string, string> values,
         string tag,
-        bool createsHome,
-        string? refusal,
-        EntryName? home = null)
+        string? refusal)
     {
         Project = project;
         Environment = environment;
         Keys = keys;
         _values = values;
         Tag = tag;
-        CreatesHome = createsHome;
         Refusal = refusal;
-        Home = home ?? EnvStore.HomeEntry(project, environment);
     }
 
     /// <summary>The project written to.</summary>
@@ -93,11 +96,8 @@ public sealed class EnvWritePlan
     /// <summary>Why nothing can be written, naming each key and entry concerned; null when the plan can be applied.</summary>
     public string? Refusal { get; }
 
-    /// <summary>Whether applying creates the environment's home entry (<see cref="EnvStore.HomeEntry"/>).</summary>
-    public bool CreatesHome { get; }
-
-    /// <summary>The environment's home entry: the one a new key goes on when no entry is named, and the one <see cref="CreatesHome"/> creates.</summary>
-    public EntryName Home { get; }
+    /// <summary>Whether applying creates an item of its own for a new variable (<see cref="EnvKeyWrite.CreatesItem"/>).</summary>
+    public bool CreatesItems => Refusal is null && Keys.Any(key => key.CreatesItem && key.Change == EnvWriteChange.New);
 
     /// <summary>The names that would be added, ordinal-sorted.</summary>
     public IReadOnlyList<string> Created => Named(EnvWriteChange.New);
@@ -114,7 +114,7 @@ public sealed class EnvWritePlan
     /// <summary>Whether applying would write anything.</summary>
     public bool WritesAnything => Refusal is null && Keys.Any(key => key.Change != EnvWriteChange.Unchanged);
 
-    /// <summary>The environment's member tag, which a created home entry carries.</summary>
+    /// <summary>The environment's member tag, which a created item carries.</summary>
     internal string Tag { get; }
 
     /// <summary>The keys to write, grouped by the entry they are written on.</summary>
@@ -141,7 +141,7 @@ public sealed class EnvWritePlan
     internal string Value(string key) => _values[key];
 
     internal static EnvWritePlan Refused(string project, string environment, string refusal) =>
-        new(project, environment, [], new Dictionary<string, string>(StringComparer.Ordinal), string.Empty, false, refusal);
+        new(project, environment, [], new Dictionary<string, string>(StringComparer.Ordinal), string.Empty, refusal);
 
     private List<string> Named(EnvWriteChange change) =>
         [.. Keys.Where(key => key.Change == change).Select(key => key.Key)];
@@ -161,6 +161,9 @@ public enum EnvRemoveOutcome
 
     /// <summary>The field was removed from its entry, whose history keeps it.</summary>
     FieldRemoved = 3,
+
+    /// <summary>The item held nothing but the variable and moved to Trash, where it can be restored with its value.</summary>
+    ItemTrashed = 4,
 }
 
 /// <summary>What <see cref="EnvStore.Remove"/> did and where.</summary>

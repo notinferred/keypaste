@@ -362,10 +362,14 @@ public sealed class StageRename
             refusal = $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}";
         }
 
-        var oldHome = EnvStore.HomeEntry(project, stage);
-        var home = refusal is null && retagged.Any(tagged => tagged.Entry == oldHome) && vault.Find(EnvStore.HomeEntry(project, renamed)) is null ? oldHome : null;
+        var oldHome = FormerHome(project, stage);
+        var home = refusal is null && retagged.Any(tagged => tagged.Entry == oldHome) && vault.Find(FormerHome(project, renamed)) is null ? oldHome : null;
         return new StageRename(project, stage, renamed, retagged, home, refusal);
     }
+
+    /// <summary>A stage's home item as releases before variables had items of their own created it, which the vault upgrade splits.</summary>
+    private static EntryName FormerHome(string project, string stage) =>
+        new(EnvConvention.GroupPath(project), string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal) ? ".env" : ".env." + stage);
 
     /// <summary>What renaming does, in sentences a front end shows before asking; names are sanitized and no value appears.</summary>
     public IReadOnlyList<string> Describe()
@@ -375,7 +379,7 @@ public sealed class StageRename
 
         if (Home is { } home)
         {
-            lines.Add($"{EntryName.Shown(home)} becomes {EntryName.Shown(EnvStore.HomeEntry(Project, Renamed))}.");
+            lines.Add($"{EntryName.Shown(home)} becomes {EntryName.Shown(FormerHome(Project, Renamed))}.");
         }
 
         if (BecomesProtected is { } protects)
@@ -424,7 +428,7 @@ public sealed class StageRename
 
         ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
 
-        if (Home is { } home && vault.RenameEntry(home, EnvStore.HomeEntry(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
+        if (Home is { } home && vault.RenameEntry(home, FormerHome(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
         {
             problem = $"{EntryName.Shown(home)} kept its title; the stage is renamed";
             return true;

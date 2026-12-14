@@ -15,7 +15,6 @@ public sealed class ImportUndoTests : IDisposable
 {
     private const string _dbValue = "postgres://undo-db-sentinel-5c1d";
     private const string _apiValue = "undo-api-sentinel-77e2";
-    private static readonly EntryName _item = new("env/acme", ".env");
 
     // A byte-order mark, CRLF endings, a comment, a quoted value and a non-ASCII letter, none of which a rewrite from the parsed values would keep.
     private static readonly byte[] _original =
@@ -106,9 +105,13 @@ public sealed class ImportUndoTests : IDisposable
             Assert.Equal(mode, File.GetUnixFileMode(DotEnv));
         }
 
-        Assert.Null(_vault.ReadField(_item, "DATABASE_URL"));
-        Assert.Null(_vault.ReadField(_item, "GREETING"));
-        Assert.Equal(_apiValue, _vault.ReadField(_item, "API_KEY"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "GREETING"), "GREETING"));
+        Assert.Equal(_apiValue, _vault.ReadField(ProjectVariables.Home("acme"), "API_KEY"));
+
+        // The items the import made held nothing else, so undoing it moves them to Trash, where they can be restored.
+        Assert.Null(_vault.Find(EnvStore.VariableItem("acme", "DATABASE_URL")));
+        Assert.Equal(["DATABASE_URL", "GREETING"], _vault.ReadRecycled().Select(recycled => recycled.Title).Order(StringComparer.Ordinal));
         Assert.Null(ImportRecords.Latest(_vault, "acme", _clock.GetUtcNow(), _home));
         Assert.Empty(_vault.ReadImports());
         Assert.Equal(SavedRead.Current, _vault.ReadSaved(out _));
@@ -145,9 +148,9 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Equal(newer, File.ReadAllBytes(DotEnv));
         Assert.Equal(references, File.ReadAllBytes(References));
         Assert.Equal(ignore, File.ReadAllBytes(Ignore));
-        Assert.Equal("rotated-since", _vault.ReadField(_item, "DATABASE_URL"));
-        Assert.Null(_vault.ReadField(_item, "API_KEY"));
-        Assert.Null(_vault.ReadField(_item, "GREETING"));
+        Assert.Equal("rotated-since", _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"));
+        Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "GREETING"), "GREETING"));
     }
 
     [Fact]
@@ -165,8 +168,8 @@ public sealed class ImportUndoTests : IDisposable
         Assert.True(result.Succeeded, result.Problem);
         Assert.Equal(_original, File.ReadAllBytes(DotEnv));
         Assert.False(File.Exists(References));
-        Assert.Equal(_dbValue, _vault.ReadField(_item, "DATABASE_URL"));
-        Assert.Equal(_apiValue, _vault.ReadField(_item, "API_KEY"));
+        Assert.Equal(_dbValue, _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
+        Assert.Equal(_apiValue, _vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"));
         Assert.Empty(_vault.ReadImports());
     }
 
@@ -264,7 +267,7 @@ public sealed class ImportUndoTests : IDisposable
         Assert.Contains("on this computer", undo.Refusal, StringComparison.Ordinal);
         Assert.False(undo.Apply(Writer, removeVariables: true).Succeeded);
         Assert.Single(_vault.ReadImports());
-        Assert.Equal(_dbValue, _vault.ReadField(_item, "DATABASE_URL"));
+        Assert.Equal(_dbValue, _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"));
     }
 
     [Fact]

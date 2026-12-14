@@ -885,6 +885,8 @@
   <data name="PastedIntoValue" xml:space="preserve"><value>That looked like a value, so it went in Value.</value></data>
   <data name="SavedVariableInValue" xml:space="preserve"><value>Saved {0} in {1}.</value></data>
   <data name="Value" xml:space="preserve"><value>Value</value></data>
+  <data name="Type" xml:space="preserve"><value>Type</value></data>
+  <data name="ImportAsVariables" xml:space="preserve"><value>Import as variables</value></data>
   <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
   <data name="SameAsValue" xml:space="preserve"><value>Same as {0}</value></data>
   <data name="NoVariablesInValueYet" xml:space="preserve"><value>No variables in {0} yet. Add one above, or paste a .env anywhere in the list.</value></data>

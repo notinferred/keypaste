@@ -156,7 +156,7 @@ internal sealed partial class KeePassInterop
             return DeletionOutcome.NothingMatched;
         }
 
-        if (!_database.RecycleBinEnabled)
+        if (!RecyclesItems)
         {
             Forget(found.Group, found.Entry);
             return DeletionOutcome.DeletedPermanently;
@@ -672,6 +672,9 @@ internal sealed partial class KeePassInterop
             entry.LastModificationTime = new DateTime((second + 1) * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
         }
     }
+
+    /// <summary>Whether a removed entry goes to the recycle bin, where it can be restored, rather than being deleted for good.</summary>
+    internal bool RecyclesItems => _database.RecycleBinEnabled;
 
     private static readonly (ItemKind Kind, PwIcon Icon)[] _kindIcons =
     [

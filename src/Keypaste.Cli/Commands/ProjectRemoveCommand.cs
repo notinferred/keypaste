@@ -109,7 +109,7 @@ internal static class ProjectRemoveCommand
     /// <summary>Says which item the variable left, and that its value stays in that item's history.</summary>
     internal static int Done(EditDone done, string folder, CliContext context)
     {
-        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history){folder}");
+        context.Stderr.WriteLine($"Removed {done.Names[0]} from {EntryName.Shown(done.Entry!)} (its value stays in the item's history, or in Trash with an item left holding nothing else){folder}");
         return ExitCode.Success;
     }
 }

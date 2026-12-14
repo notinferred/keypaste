@@ -442,7 +442,8 @@ public sealed record RemoveField(string Item, string Field) : TerminalEdit
 /// <param name="Key">The variable's name.</param>
 /// <param name="Entry">The path <c>--entry</c> names, or null.</param>
 /// <param name="Value">The value, or null before it is read.</param>
-public sealed record EnvSetKey(string Project, string Environment, string Key, string? Entry, NewSecret? Value) : TerminalEdit
+/// <param name="Type">The type <c>--type</c> names, or null to guess a new variable's and keep an existing one's.</param>
+public sealed record EnvSetKey(string Project, string Environment, string Key, string? Entry, NewSecret? Value, FieldType? Type = null) : TerminalEdit
 {
     /// <inheritdoc/>
     public override EditAction Action => EditAction.EnvSet;
@@ -456,6 +457,11 @@ public sealed record EnvSetKey(string Project, string Environment, string Key, s
         if (Key.Length == 0)
         {
             reason = "the variable name cannot be empty";
+            return false;
+        }
+
+        if (Type is { } type && !EnvStore.IsSettableType(type, out reason))
+        {
             return false;
         }
 
@@ -485,7 +491,9 @@ public sealed record EnvRemoveKey(string Project, string Environment, string Key
 /// <param name="Environment">The environment.</param>
 /// <param name="Entry">The path <c>--entry</c> names, or null.</param>
 /// <param name="Text">The file, decoded; parsed again wherever the edit is checked.</param>
-public sealed record EnvPullFile(string Project, string Environment, string? Entry, string Text) : TerminalEdit
+/// <param name="Link">Whether a variable whose value one other item's field holds is linked to that field rather than copied (<see cref="EnvImport.LinkOffers"/>).</param>
+/// <param name="FromItem">The path of an item whose <c>.env</c> text is imported in place of <paramref name="Text"/> (<see cref="EnvImport.TryTextOf"/>), read wherever the edit is checked; null for the text given.</param>
+public sealed record EnvPullFile(string Project, string Environment, string? Entry, string Text, bool Link = false, string? FromItem = null) : TerminalEdit
 {
     /// <inheritdoc/>
     public override EditAction Action => EditAction.EnvPull;
@@ -501,7 +509,7 @@ public sealed record EnvPullFile(string Project, string Environment, string? Ent
             return false;
         }
 
-        if (!DotEnv.TryParse(Text, out var document))
+        if (FromItem is null && !DotEnv.TryParse(Text, out var document))
         {
             reason = $"the file has {document.Problems.Count} problem(s); nothing was imported";
             return false;

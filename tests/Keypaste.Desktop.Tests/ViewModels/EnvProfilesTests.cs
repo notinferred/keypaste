@@ -154,7 +154,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal("prod", project.SelectedProfile);
 
         using var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
-        var staging = new EntryName("env/acme-api", ".env.staging");
+        var staging = EnvStore.VariableItem("acme-api", "STAGING_ONLY");
         Assert.NotNull(vault.ReadField(staging, "STAGING_ONLY"));
         Assert.Equal(["env:acme-api:staging"], vault.Tags(staging));
         Assert.Null(vault.Find(new EntryName("env/acme-api/staging", "STAGING_ONLY")));
@@ -197,12 +197,12 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(_session.Unlocked.ReadRecycled());
     }
 
-    /// <summary>No item is asked for: a new key goes on the stage's home item, one the stage holds is written where it lives, and a name no field can have is refused on Save, keeping the row.</summary>
+    /// <summary>No item is asked for: a new key gets its own item, one the stage holds is written where it lives, and a name no field can have is refused on Save, keeping the row.</summary>
     [Fact]
     public async Task A_pasted_line_goes_on_the_home_item_or_where_its_key_lives()
     {
         var stripe = TaggedStripe("env:acme-api:staging");
-        var home = new EntryName("env/acme-api", ".env.staging");
+        var home = EnvStore.VariableItem("acme-api", "HOME_KEY");
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         project.SelectedProfile = "staging";

@@ -437,35 +437,13 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal("billing", Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject?.Name);
     }
 
-    /// <summary>
-    /// New › Environment… starts a project, as File › New project does, from any place: an item of that kind on its own
-    /// carries no project tag, so it never showed under Environments, which was the only way to a second project.
-    /// </summary>
-    [Fact]
-    public void New_Environment_starts_a_project_in_Environments_rather_than_a_loose_item()
-    {
-        using var shell = Shell();
-        shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
-
-        shell.NewItemOfKindCommand.Press(ItemTemplate.Project);
-
-        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        Assert.True(env.IsAdding);
-
-        shell.GoTo(1);
-        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        entries.ChooseTemplateCommand.Press();
-        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Project);
-        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
-    }
-
     /// <summary>A second environment is listed while it is open with nothing in it, and its first variable saves it and keeps it open.</summary>
     [Fact]
     public async Task A_second_projects_first_variable_lists_it_and_keeps_it_open()
     {
         using var shell = Shell();
         shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
-        shell.NewItemOfKindCommand.Press(ItemTemplate.Project);
+        shell.NewProjectCommand.Press();
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
         env.NewProject = "second";
         env.ConfirmAddCommand.Press();
