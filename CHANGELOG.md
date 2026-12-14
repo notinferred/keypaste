@@ -6,6 +6,10 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ## Unreleased
 
+### Changed
+
+- **.NET 11:** keypaste is built with .NET 11. On x64, the command and the desktop app now need a processor with the x86-64-v2 instruction set, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on an older one they don't start. Arm computers are unaffected. Building from source needs the .NET 11 SDK that `global.json` pins.
+
 ### Fixed
 
 - **Waiting to unlock:** When an agent or `keypaste run` asks for a locked vault, keypaste's unlock card now comes up in the corner of the screen where its icon is, top right on a Mac and Linux and bottom right on Windows, and keypaste's window stays where it is. Type the master password there and press Return. The card takes no keys for its first second, so typing you had under way goes nowhere; before, the window came forward without the keyboard, and typing went to the app in front. Touch ID or Windows Hello asks only when you press its button. Agents' requests show in the agent colour and terminals' with a terminal icon. Esc closes the card, and the request keeps waiting on the unlock screen; if it runs out of time, the card says "Expired, nothing was given" until you dismiss it.

@@ -1,6 +1,6 @@
 # Install keypaste
 
-`v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. On each system below, one command installs it with a package manager, and that package manager updates it, as each section says; the block after it downloads it by hand from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime. The desktop app includes the command: [download it](https://keypaste.com/download/), or install it with the same package manager.
+`v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. On each system below, one command installs it with a package manager, and that package manager updates it, as each section says; the block after it downloads it by hand from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime. From 1.0.3, on x64 it needs a processor with the x86-64-v2 instruction set, as .NET 11 does, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on Arm nothing changes. The desktop app includes the command: [download it](https://keypaste.com/download/), or install it with the same package manager.
 
 ## macOS
 
@@ -103,7 +103,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command
 
 ## Windows
 
-x64. Windows 10 1809 or later. The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor.
+x64. Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor.
 
 ```powershell
 scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
