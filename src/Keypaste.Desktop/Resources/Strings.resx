@@ -503,13 +503,9 @@
   <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
   <data name="OnlyThese" xml:space="preserve"><value>Only these</value></data>
   <data name="IncludingVaultsYouAddLater" xml:space="preserve"><value>Including vaults you add later.</value></data>
-  <data name="AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL" xml:space="preserve"><value>Agents always see an item's title, group, tags and URL. Turning this off hides only the username, which they then ask for.</value></data>
-  <data name="AgentsSeeUsernames" xml:space="preserve"><value>Agents see usernames</value></data>
   <data name="EachKindOfValueIsAskedAllowedOrBlocked" xml:space="preserve"><value>These hold for every agent on this computer. Ask puts each request to you, Allow releases without asking, and Block refuses without asking. Passkeys are always blocked.</value></data>
   <data name="EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere" xml:space="preserve"><value>Each release is recorded in the log. Set Ask here to be asked again.</value></data>
-  <data name="EveryAgentWillSeeEachItemsUsername" xml:space="preserve"><value>Every agent will see each item's username in its searches and receive it without asking. What an agent sees reaches its AI tool's provider.</value></data>
   <data name="EveryAgentsSearchesWillShowHostsAndReferences" xml:space="preserve"><value>Every agent's searches will show the host in each item's Host field and which items its fields reference. What an agent sees reaches its AI tool's provider.</value></data>
-  <data name="ShowUsernamesToAgents" xml:space="preserve"><value>Show usernames</value></data>
   <data name="ShowHostsAndReferencesToAgents" xml:space="preserve"><value>Show hosts and references</value></data>
   <data name="TurnTheSwitchOffHereToStopIt" xml:space="preserve"><value>Turn the switch off here to stop it.</value></data>
   <data name="AlwaysAnswers" xml:space="preserve"><value>Always allows</value></data>
@@ -528,7 +524,6 @@
   <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
   <data name="SetupPromptText" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. Under --tool, `keypaste setup --help` lists the id of each AI tool it connects; find yours. In a terminal, run `keypaste setup --tool &lt;id&gt; --dry-run` with that id, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool &lt;id&gt;` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
   <data name="SetupPromptForToolValue" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. In a terminal, run `keypaste setup --tool {0} --dry-run`, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool {0}` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
-  <data name="Usernames" xml:space="preserve"><value>Usernames</value></data>
   <data name="HostsAndReferences" xml:space="preserve"><value>Hosts and references</value></data>
   <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
   <data name="AgentsSeeAnItemsHostFieldAndWhichItemsItReferences" xml:space="preserve"><value>A search shows agents the host in an item's Host field and which items its fields reference, and these then reach their AI tool's provider.</value></data>
