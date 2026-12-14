@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Xunit;
@@ -70,6 +71,36 @@ public sealed class GetTypedFieldVerbTests : IDisposable
         Assert.Contains("eu-west-1", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_setupKey, _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(_privateKey, _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary><c>get --json</c> names the field as <c>{name, type, release}</c>, so a script sees it was given a current code.</summary>
+    [Fact]
+    public void Get_json_names_a_typed_one_time_code_with_its_type_and_release()
+    {
+        _harness.AssertExit(ExitCode.Success, Run("get", "GitHub", "--field", "GITHUB_2FA", "--reveal", "--json"));
+
+        using var document = JsonDocument.Parse(_harness.Out);
+        var field = document.RootElement.GetProperty("field");
+        Assert.Equal(("GITHUB_2FA", "otp", "current-code"), (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString()));
+        Assert.Equal(_code, document.RootElement.GetProperty("value").GetString());
+    }
+
+    /// <summary><c>show --json</c> names every field with its type and what this terminal is given of it.</summary>
+    [Fact]
+    public void Show_json_names_each_field_with_its_type_and_release()
+    {
+        _harness.AssertExit(ExitCode.Success, Run("show", "GitHub", "--json"));
+
+        using var document = JsonDocument.Parse(_harness.Out);
+        Assert.Equal(
+            [
+                ("password", "secret", "value"),
+                ("GITHUB_2FA", "otp", "current-code"),
+                ("DEPLOY_KEY", "private-key", "never"),
+                ("REGION", "text", "value"),
+            ],
+            document.RootElement.GetProperty("fields").EnumerateArray().Select(field =>
+                (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString())));
     }
 
     private int Run(params string[] args)

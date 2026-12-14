@@ -1,6 +1,6 @@
 namespace Keypaste.Core;
 
-/// <summary>An entry as a listing names it to an agent: where it is, which fields may be asked for and its project tags.</summary>
+/// <summary>An entry as a listing names it to an agent: where it is, which fields may be asked for with their types, and its project tags.</summary>
 /// <remarks>
 /// Every member is a name, so like <see cref="EntryName"/> it has nowhere to put a value.
 /// </remarks>
@@ -9,6 +9,11 @@ namespace Keypaste.Core;
 /// <param name="Tags">Its own project tags as written, each one <see cref="ProjectTag"/> reads as a member.</param>
 public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, IReadOnlyList<string> Tags)
 {
+    private static readonly IReadOnlyDictionary<string, FieldType> _untyped = new Dictionary<string, FieldType>(StringComparer.Ordinal);
+
+    /// <summary>The type that decides each custom field of <see cref="Fields"/> by name; <see cref="TypeOf"/> reads it.</summary>
+    public IReadOnlyDictionary<string, FieldType> Types { get; init; } = _untyped;
+
     /// <summary>Its own project tags as written, each one <see cref="ProjectTag"/> reads as a member.</summary>
     public IReadOnlyList<string> Tags
     {
@@ -34,13 +39,20 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     public ListedEntry Within(ExposureReach reach) =>
         this with { Fields = [.. Fields.Where(field => EntryExposure.Permits(reach, field))] };
 
-    /// <summary>Whether another names the same entry, fields and tags, in the same order.</summary>
+    /// <summary>The type that decides one of <see cref="Fields"/>.</summary>
+    /// <param name="field">The field as a request names it.</param>
+    /// <returns>A standard field's, <c>totp</c>'s or a listed custom field's type; <see cref="FieldType.Secret"/> for a custom field <see cref="Types"/> does not name.</returns>
+    public FieldType TypeOf(string field) =>
+        Types.TryGetValue(field, out var type) ? type : FieldTypes.OfRequest(field, ItemKind.None, stored: null, isProtected: true);
+
+    /// <summary>Whether another names the same entry, fields with their types and tags, in the same order.</summary>
     /// <param name="other">The other entry.</param>
-    /// <returns><see langword="true"/> when every name matches ordinally.</returns>
+    /// <returns><see langword="true"/> when every name matches ordinally and every field's type is the same.</returns>
     public bool Equals(ListedEntry? other) =>
         other is not null
         && Name == other.Name
         && Fields.SequenceEqual(other.Fields, StringComparer.Ordinal)
+        && Fields.All(field => TypeOf(field) == other.TypeOf(field))
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     /// <inheritdoc/>

@@ -37,9 +37,10 @@ internal sealed partial class KeePassInterop
     /// <param name="content">The bytes, which KeePassLib copies and the caller zeroes.</param>
     /// <param name="length">How many of them.</param>
     /// <param name="keptInHistory">Whether the vault's history limits kept the revision this edit made.</param>
+    /// <param name="backUp">Whether the entry as it was is kept in history; false for an entry this change created.</param>
     /// <returns>0 when there is no such entry, otherwise 1.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal int SetAttachment(EntryName name, string attachment, byte[] content, int length, out bool keptInHistory)
+    internal int SetAttachment(EntryName name, string attachment, byte[] content, int length, out bool keptInHistory, bool backUp = true)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -50,7 +51,7 @@ internal sealed partial class KeePassInterop
             return 0;
         }
 
-        keptInHistory = BackUp(found.Entry);
+        keptInHistory = !backUp || BackUp(found.Entry);
         found.Entry.Binaries.Set(attachment, new ProtectedBinary(true, content, 0, length));
         MarkEdited(found.Entry);
         return 1;

@@ -40,7 +40,7 @@ public static partial class TerminalEdits
                     new("Its shared URL", standard.GetValueOrDefault("url"), "URL"),
                     new("Its shared notes", standard.GetValueOrDefault("notes"), "Notes") { Plural = true },
                 ],
-                () => [.. add.Payload.Fields.Where(field => !field.IsStandard).Select(field => new EntryField(field.Name, IsProtected: field.Protected, IsReadOnly: false))]),
+                () => [.. add.Payload.Fields.Where(field => !field.IsStandard).Select(field => new EntryField(field.Name, IsProtected: field.Protected, IsReadOnly: false) { Type = field.Type, IsTypeGuessed = true })]),
         ];
 
         return Ready(new EditPreview(EditAction.AddShared, title, changes) { Creates = true, Entry = name });

@@ -338,7 +338,8 @@ public static class ShareReceipt
         {
             if (FieldNameRules.IsWritable(field.Name, out _) && custom.All(kept => kept.Name != field.Name))
             {
-                custom.Add(new FieldWrite(field.Name, field.Value, field.Protected));
+                // Someone else chose the type, so it stays a guess until the person confirms it here.
+                custom.Add(new FieldWrite(field.Name, field.Value, field.Protected, field.Type, TypeGuessed: true));
             }
             else
             {
@@ -415,7 +416,7 @@ public static class ShareReceipt
 
         if (!field.IsStandard)
         {
-            return vault.SetFields(item, [new FieldWrite(field.Name, field.Value, field.Protected)]);
+            return vault.SetFields(item, [new FieldWrite(field.Name, field.Value, Type: field.Type, TypeGuessed: true)]);
         }
 
         if (vault.Find(item) is not { } current)

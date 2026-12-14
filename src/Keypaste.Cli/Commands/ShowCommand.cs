@@ -28,8 +28,8 @@ internal static class ShowCommand
         _item, _reveal, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
-    /// <summary>One field as shown: its name in the vault, its label, whether it is custom, and its flags when it is.</summary>
-    private sealed record ShownField(string Name, string Label, EntryField? Custom, string? Value);
+    /// <summary>One field as shown: its name in the vault, its label, whether it is custom, its type and what that type gives this terminal, and its value when read.</summary>
+    private sealed record ShownField(string Name, string Label, EntryField? Custom, FieldType Type, ReleaseForm Release, string? Value);
 
     private static int Execute(ParseResult line, CliContext context)
     {
@@ -85,28 +85,38 @@ internal static class ShowCommand
         ];
 
         var name = EntryName.Of(entry);
+        var home = context.Environment.Get(KeypasteHome.EnvironmentVariable);
+
+        ReleaseForm Release(FieldType type) => FieldRelease.ForTerminal(vault, home, vaultPath, type);
+
+        ShownField Standard(string field, string label, string? value)
+        {
+            // totp names the item's current code, whatever a rule loosens for the field it is read from.
+            var type = FieldTypes.OfRequest(field, entry.Kind, stored: null, isProtected: false);
+            return new ShownField(field, label, null, type, field == CredentialFields.Totp ? ReleaseForm.CurrentCode : Release(type), value);
+        }
+
+        ShownField Custom(EntryField field)
+        {
+            var type = vault.TypeOfCustom(name, field.Name);
+            var release = Release(type);
+            return new ShownField(field.Name, field.Name, field, type, release, reveal && !FieldNameRules.IsStandard(field.Name) ? Revealed(vault, name, field.Name, type, release, context) : null);
+        }
 
         return
         [
             .. standard
                 .Where(field => field.Value.Length > 0)
-                .Select(field => new ShownField(field.Name, field.Label, null, reveal ? field.Value : null)),
-            .. vault.MayHoldTotp(name) ? [new ShownField(CredentialFields.Totp, CredentialFields.Totp, null, null)] : Array.Empty<ShownField>(),
-            .. (vault.Fields(name) ?? [])
-                .Select(field => new ShownField(
-                    field.Name,
-                    field.Name,
-                    field,
-                    reveal && !FieldNameRules.IsStandard(field.Name) ? Revealed(vault, name, field.Name, vaultPath, context) : null)),
+                .Select(field => Standard(field.Name, field.Label, reveal ? field.Value : null)),
+            .. vault.MayHoldTotp(name) ? [Standard(CredentialFields.Totp, CredentialFields.Totp, null)] : Array.Empty<ShownField>(),
+            .. (vault.Fields(name) ?? []).Select(Custom),
         ];
     }
 
     /// <summary>A custom field as its type releases it: its value, a one-time code's current code, or nothing for a type that never leaves.</summary>
-    private static string? Revealed(Vault vault, EntryName name, string field, string vaultPath, CliContext context)
+    private static string? Revealed(Vault vault, EntryName name, string field, FieldType type, ReleaseForm release, CliContext context)
     {
-        var type = vault.TypeOfCustom(name, field);
-
-        switch (FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type))
+        switch (release)
         {
             case ReleaseForm.CurrentCode:
                 using (var spec = vault.ReadFieldTotp(name, field, out _))
@@ -142,11 +152,12 @@ internal static class ShowCommand
             {
                 writer.WriteStartObject();
                 writer.WriteString("name", field.Name);
+                writer.WriteString("type", FieldTypes.Token(field.Type));
+                writer.WriteString("release", FieldTypes.ReleaseToken(field.Release));
                 writer.WriteBoolean("standard", field.Custom is null);
 
                 if (field.Custom is { } custom)
                 {
-                    writer.WriteBoolean("protected", custom.IsProtected);
                     writer.WriteBoolean("readonly", custom.IsReadOnly);
                 }
 
@@ -207,7 +218,7 @@ internal static class ShowCommand
             }
 
             var flags = fields[i].Custom is { } custom
-                ? "  " + style.Paint(writer, Tone.Muted, (custom.IsProtected ? "protected" : "plain") + (custom.IsReadOnly ? ", read-only" : string.Empty))
+                ? "  " + style.Paint(writer, Tone.Muted, FieldTypes.Word(fields[i].Type) + (custom.IsTypeGuessed ? ", guessed" : string.Empty) + (custom.IsReadOnly ? ", read-only" : string.Empty))
                 : string.Empty;
 
             writer.WriteLine($"  {labels[i].Text.PadRight(width)}  {lines[0]}{(lines.Length == 1 ? flags : string.Empty)}");

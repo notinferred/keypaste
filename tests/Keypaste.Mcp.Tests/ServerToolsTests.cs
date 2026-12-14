@@ -298,12 +298,45 @@ public sealed class ServerToolsTests
         var result = await CallAsync(client, ToolText.ListToolName);
 
         var text = TextOf(result);
-        Assert.Contains("Stripe  fields: STRIPE_SECRET_KEY  tags: env:billing, env:billing:prod", text, StringComparison.Ordinal);
+        Assert.Contains("Stripe  fields: STRIPE_SECRET_KEY (secret)  tags: env:billing, env:billing:prod", text, StringComparison.Ordinal);
         Assert.DoesNotContain("LOOSE", text, StringComparison.Ordinal);
 
         var entry = Assert.Single(result.StructuredContent!.Value.GetProperty("entries").EnumerateArray());
-        Assert.Equal(["STRIPE_SECRET_KEY"], entry.GetProperty("fields").EnumerateArray().Select(field => field.GetString()!));
+        Assert.Equal(["STRIPE_SECRET_KEY"], entry.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()!));
         Assert.Equal(["env:billing", "env:billing:prod"], entry.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()!));
+    }
+
+    /// <summary>A listing names each field as <c>{name, type, release}</c>, so an agent sees that a typed one-time code gives only its current code.</summary>
+    [Fact]
+    public async Task ListEntryNames_NamesEachFieldWithItsTypeAndRelease()
+    {
+        await using var harness = new McpHarness();
+        harness.Source.With(
+            "env/dev",
+            "GitHub",
+            ["password", "username", "totp", "GITHUB_2FA", "REGION"],
+            [],
+            new() { ["GITHUB_2FA"] = FieldType.OneTimeCode, ["REGION"] = FieldType.Text });
+
+        var client = await harness.StartAsync();
+        var result = await CallAsync(client, ToolText.ListToolName);
+
+        Assert.Contains(
+            "fields: password (secret), username (text), totp (one-time code: current code only), GITHUB_2FA (one-time code: current code only), REGION (text)",
+            TextOf(result),
+            StringComparison.Ordinal);
+
+        var entry = Assert.Single(result.StructuredContent!.Value.GetProperty("entries").EnumerateArray());
+        Assert.Equal(
+            [
+                ("password", "secret", "value"),
+                ("username", "text", "value"),
+                ("totp", "otp", "current-code"),
+                ("GITHUB_2FA", "otp", "current-code"),
+                ("REGION", "text", "value"),
+            ],
+            entry.GetProperty("fields").EnumerateArray().Select(field =>
+                (field.GetProperty("name").GetString()!, field.GetProperty("type").GetString()!, field.GetProperty("release").GetString()!)));
     }
 
     /// <summary>
@@ -761,6 +794,8 @@ public sealed class ServerToolsTests
     [InlineData("TOTP Seed")]
     [InlineData("TOTP Settings")]
     [InlineData("TimeOtp-Secret-Base32")]
+    [InlineData("HmacOtp-Secret")]
+    [InlineData("HmacOtp-Counter")]
     [InlineData("attachment")]
     public void TheSchemaAndTheCoreAgreeAboutFields(string field)
     {
@@ -785,6 +820,7 @@ public sealed class ServerToolsTests
     [InlineData("otp")]
     [InlineData("TOTP Seed")]
     [InlineData("TimeOtp-Secret-Base32")]
+    [InlineData("HmacOtp-Secret-Base32")]
     [InlineData("attachment")]
     public void TheLinkedSetSchemaAndTheCoreAgreeAboutFields(string field)
     {
@@ -935,6 +971,21 @@ public sealed class ServerToolsTests
         Assert.DoesNotContain("seconds", text, StringComparison.Ordinal);
         Assert.Contains(FakeApprover.Sentinel, text, StringComparison.Ordinal);
         Assert.Equal(0, result.StructuredContent!.Value.GetProperty("expires_in_seconds").GetInt32());
+    }
+
+    /// <summary>A custom field typed as a one-time code is released as its current code, and the result says how long it stays current, as <c>totp</c>'s does.</summary>
+    [Fact]
+    public async Task ATypedOneTimeCode_SaysHowLongItStaysCurrent()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.StartApproving(codeSeconds: 17);
+        var client = await harness.StartAsync();
+
+        var result = await CallAsync(client, ToolText.CredentialToolName, Credential(entry: "env/dev/GITHUB", field: "GITHUB_2FA"));
+
+        Assert.Contains("stays current for 17 more seconds", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(17, result.StructuredContent!.Value.GetProperty("expires_in_seconds").GetInt32());
+        Assert.Equal("GITHUB_2FA", result.StructuredContent!.Value.GetProperty("field").GetString());
     }
 
     [Fact]

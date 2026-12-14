@@ -408,9 +408,9 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
 
     internal FakeEntryNameSource With(string groupPath, string title) => With(groupPath, title, ["password"], []);
 
-    internal FakeEntryNameSource With(string groupPath, string title, string[] fields, string[] tags)
+    internal FakeEntryNameSource With(string groupPath, string title, string[] fields, string[] tags, Dictionary<string, FieldType>? types = null)
     {
-        _names.Add(new ListedEntry(new EntryName(groupPath, title), fields, tags));
+        _names.Add(new ListedEntry(new EntryName(groupPath, title), fields, tags) { Types = types ?? [] });
         Availability = VaultAvailability.Available;
         return this;
     }

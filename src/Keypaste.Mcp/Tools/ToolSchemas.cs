@@ -1,4 +1,7 @@
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Keypaste.Core;
 
 namespace Keypaste.Mcp.Tools;
 
@@ -26,6 +29,13 @@ namespace Keypaste.Mcp.Tools;
 /// </remarks>
 internal static class ToolSchemas
 {
+    /// <summary>
+    /// What a <c>field</c> argument may name, as JSON: a standard field or <c>totp</c>, or any other name but a standard field's in any
+    /// case, a one-time code's seed field or <c>attachment</c>, each list taken from Core so the schema and the owner's check never drift.
+    /// </summary>
+    /// <remarks>No lookahead, which clients using RE2 cannot compile, so a standard name in any case is spelled letter by letter.</remarks>
+    private static readonly string FieldRule = WriteFieldRule();
+
     /// <summary>
     /// <c>list_entry_names</c> takes nothing at all.
     /// </summary>
@@ -128,7 +138,18 @@ internal static class ToolSchemas
                   "kind": { "type": "string" },
                   "origin": { "type": ["string", "null"] },
                   "username": { "type": ["string", "null"] },
-                  "fields": { "type": "array", "items": { "type": "string" } },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string" },
+                        "type": { "type": "string", "description": "The field's type, such as secret, text or otp; it decides how a request for the field is answered." },
+                        "release": { "type": "string", "enum": ["value", "current-code"], "description": "What a request for the field gives: its value, or for a one-time code only its current code." }
+                      },
+                      "required": ["name", "type", "release"]
+                    }
+                  },
                   "projects": { "type": "array", "items": { "type": "string" } },
                   "links": {
                     "type": "array",
@@ -157,8 +178,8 @@ internal static class ToolSchemas
         """;
 
     /// <summary>The four arguments the build prompt specifies for <c>request_credential</c>.</summary>
-    /// <remarks><c>field</c> refuses the names <c>CredentialRequestRules.Check</c> refuses, with no lookahead, which clients using RE2 cannot compile.</remarks>
-    internal const string CredentialInputJson = """
+    /// <remarks><c>field</c> refuses the names <c>CredentialRequestRules.Check</c> refuses (<see cref="FieldRule"/>).</remarks>
+    internal static readonly string CredentialInputJson = $$"""
         {
           "type": "object",
           "properties": {
@@ -172,18 +193,7 @@ internal static class ToolSchemas
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "anyOf": [
-                { "enum": ["password", "username", "url", "notes", "totp"] },
-                {
-                  "not": {
-                    "anyOf": [
-                      { "pattern": "^([Tt][Ii][Tt][Ll][Ee]|[Uu][Ss][Ee][Rr][Nn][Aa][Mm][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Uu][Rr][Ll]|[Nn][Oo][Tt][Ee][Ss])$" },
-                      { "enum": ["otp", "TOTP Seed", "TOTP Settings", "attachment"] },
-                      { "pattern": "^TimeOtp-" }
-                    ]
-                  }
-                }
-              ],
+              "anyOf": {{FieldRule}},
               "description": "Which single field to release: password, username, url or notes; totp for the item's current TOTP code, never its seed; or the exact name of one of the item's custom fields, as list_entry_names gives it, such as OPENAI_API_KEY. Never more than one."
             },
             "vault": {
@@ -206,7 +216,7 @@ internal static class ToolSchemas
 
     /// <summary>The arguments of <c>request_linked_set</c>: two to four fields, the first item the anchor, and why; the bounds are <c>SetRequestRules</c>'s.</summary>
     /// <remarks>Each <c>field</c> refuses what <see cref="CredentialInputJson"/>'s does, since <c>SetRequestRules.Check</c> holds each to <c>CredentialRequestRules.Check</c>.</remarks>
-    internal const string SetInputJson = """
+    internal static readonly string SetInputJson = $$"""
         {
           "type": "object",
           "properties": {
@@ -227,18 +237,7 @@ internal static class ToolSchemas
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128,
-                    "anyOf": [
-                      { "enum": ["password", "username", "url", "notes", "totp"] },
-                      {
-                        "not": {
-                          "anyOf": [
-                            { "pattern": "^([Tt][Ii][Tt][Ll][Ee]|[Uu][Ss][Ee][Rr][Nn][Aa][Mm][Ee]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Uu][Rr][Ll]|[Nn][Oo][Tt][Ee][Ss])$" },
-                            { "enum": ["otp", "TOTP Seed", "TOTP Settings", "attachment"] },
-                            { "pattern": "^TimeOtp-" }
-                          ]
-                        }
-                      }
-                    ],
+                    "anyOf": {{FieldRule}},
                     "description": "One field of that item, as request_credential takes it; never an attachment."
                   }
                 },
@@ -559,6 +558,53 @@ internal static class ToolSchemas
 
     /// <summary><see cref="AttachmentInputJson"/>, parsed once.</summary>
     internal static readonly JsonElement AttachmentInput = Parse(AttachmentInputJson);
+
+    private static string WriteFieldRule()
+    {
+        using var buffer = new MemoryStream();
+
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartArray();
+            json.WriteStartObject();
+            WriteEnum(json, [.. CredentialFields.All, CredentialFields.Totp]);
+            json.WriteEndObject();
+            json.WriteStartObject();
+            json.WriteStartObject("not");
+            json.WriteStartArray("anyOf");
+            json.WriteStartObject();
+            json.WriteString("pattern", $"^({string.Join('|', FieldNameRules.Standard.Select(AnyCase))})$");
+            json.WriteEndObject();
+            json.WriteStartObject();
+            WriteEnum(json, [.. CredentialFields.SeedFieldNames, CredentialFields.Attachment]);
+            json.WriteEndObject();
+            json.WriteStartObject();
+            json.WriteString("pattern", $"^({string.Join('|', CredentialFields.SeedFieldPrefixes.Select(Regex.Escape))})");
+            json.WriteEndObject();
+            json.WriteEndArray();
+            json.WriteEndObject();
+            json.WriteEndObject();
+            json.WriteEndArray();
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
+
+        static void WriteEnum(Utf8JsonWriter json, IEnumerable<string> names)
+        {
+            json.WriteStartArray("enum");
+
+            foreach (var name in names)
+            {
+                json.WriteStringValue(name);
+            }
+
+            json.WriteEndArray();
+        }
+    }
+
+    /// <summary>A name as a pattern matching it in any case, letter by letter, such as <c>[Uu][Rr][Ll]</c>.</summary>
+    private static string AnyCase(string name) =>
+        string.Concat(name.Select(letter => char.IsAsciiLetter(letter) ? $"[{char.ToUpperInvariant(letter)}{char.ToLowerInvariant(letter)}]" : Regex.Escape(letter.ToString())));
 
     /// <summary>
     /// Detaches the element from its document, so the parsed schema outlives the parse without

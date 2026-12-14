@@ -1759,6 +1759,30 @@ public sealed class Vault : IDisposable
         return Attach(name, attachment, content, replacing: false, out keptInHistory);
     }
 
+    /// <summary>Creates an item holding one attachment and nothing else, in one change with no history item. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The new item, created where its path puts it, with any group it names that does not exist yet.</param>
+    /// <param name="attachment">The attachment's name, which <see cref="VaultNameRules.IsValidAttachmentName"/> must accept.</param>
+    /// <param name="content">What it holds, read from its position to its end, at most <see cref="EntryAttachment.MaximumSize"/> bytes.</param>
+    /// <exception cref="VaultException">
+    /// The item's name is refused as <see cref="IsCreatable"/> refuses it or an item in that group has it, the attachment's name is refused, or
+    /// the content is larger than the cap. Nothing is changed.
+    /// </exception>
+    /// <exception cref="IOException">The content could not be read. Nothing is changed.</exception>
+    public void CreateEntryWithAttachment(EntryName name, string attachment, Stream content)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(attachment);
+        ArgumentNullException.ThrowIfNull(content);
+
+        if (!IsCreatable(name, out string error) || !VaultNameRules.IsValidAttachmentName(attachment, out error))
+        {
+            throw new VaultException(error);
+        }
+
+        _ = Attach(name, attachment, content, replacing: false, out _, creating: true);
+    }
+
     /// <summary>Replaces what one attachment holds, keeping its name, as <see cref="AddAttachment"/> adds one. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="attachment">The attachment's name, matched exactly.</param>
@@ -4713,7 +4737,7 @@ public sealed class Vault : IDisposable
             _ => touched ?? VaultEdit.Of());
 
     /// <summary>Adds or replaces one attachment with what <paramref name="content"/> holds, under the cap, zeroing the buffer it was read into.</summary>
-    private bool Attach(EntryName name, string attachment, Stream content, bool replacing, out bool keptInHistory)
+    private bool Attach(EntryName name, string attachment, Stream content, bool replacing, out bool keptInHistory, bool creating = false)
     {
         if (content.CanSeek && content.Length - content.Position > EntryAttachment.MaximumSize)
         {
@@ -4736,6 +4760,17 @@ public sealed class Vault : IDisposable
             bool attached = Change(
                 () =>
                 {
+                    if (creating)
+                    {
+                        if (_interop.FindEntry(name) is not null)
+                        {
+                            throw new VaultException($"'{name.Title}' is already in that group. Choose another title.");
+                        }
+
+                        _interop.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title });
+                        return _interop.SetAttachment(name, attachment, buffer, length, out kept, backUp: false) > 0;
+                    }
+
                     if (_interop.ReadAttachments(name) is not { } current)
                     {
                         return false;

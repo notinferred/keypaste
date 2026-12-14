@@ -832,7 +832,7 @@ public sealed class ShareVerbTests : IDisposable
     [Fact]
     public void A_passphrase_link_1_0_0_made_is_checked_before_its_view_is_spent()
     {
-        var sealedShare = ShareCrypto.Seal(new SharePayload("STRIPE_KEY", [new ShareField("password", _stripeValue, true)], _server.Now), "correct horse battery staple now");
+        var sealedShare = ShareCrypto.Seal(new SharePayload("STRIPE_KEY", [new ShareField("password", _stripeValue, FieldType.Secret)], _server.Now), "correct horse battery staple now");
         const string id = "AAAAAAAAAAAAAAAAAAAAAA";
         _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, _server.Now.AddHours(1), new string('0', 64));
         var link = ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);

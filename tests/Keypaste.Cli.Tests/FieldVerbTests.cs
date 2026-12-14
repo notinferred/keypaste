@@ -57,13 +57,13 @@ public sealed class FieldVerbTests : IDisposable
     private byte[] Bytes() => File.ReadAllBytes(_harness.VaultPath);
 
     [Fact]
-    public void Set_writes_a_new_field_protected_and_says_so_by_name_only()
+    public void Set_writes_a_new_field_typed_by_its_guess_and_says_so_by_name_only()
     {
         _harness.Prompt.Enqueue(_master, _secret);
 
         _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "STRIPE_SECRET_KEY"));
 
-        Assert.Equal([new EntryField("STRIPE_SECRET_KEY", true, false)], Fields());
+        Assert.Equal([new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], Fields());
         Assert.Equal(_secret, Value("STRIPE_SECRET_KEY"));
         Assert.Equal([CliHarness.MasterPasswordPrompt, "Value for STRIPE_SECRET_KEY: "], _harness.Prompt.PromptsSeen);
         Assert.Contains("set STRIPE_SECRET_KEY on api/Stripe", _harness.Err, StringComparison.Ordinal);
@@ -71,16 +71,48 @@ public sealed class FieldVerbTests : IDisposable
     }
 
     [Fact]
-    public void Set_plain_writes_a_new_field_plain_and_an_existing_field_keeps_its_flag()
+    public void Set_type_writes_a_new_field_of_that_type_and_an_existing_field_keeps_its_own()
     {
         _harness.Prompt.Enqueue(_master, _plain);
-        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region", "--plain"));
-        Assert.Equal([new EntryField("Region", false, false)], Fields());
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region", "--type", "text"));
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }], Fields());
 
         _harness.Prompt.Enqueue(_master, "us");
         _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region"));
-        Assert.Equal([new EntryField("Region", false, false)], Fields());
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }], Fields());
         Assert.Equal("us", Value("Region"));
+    }
+
+    /// <summary>Without <c>--type</c> a new field takes the guesser's type, marked guessed, and only a type a person can be shown is left unprotected.</summary>
+    [Theory]
+    [InlineData("SUPPORT_EMAIL", "help@acme.dev", FieldType.Email, false)]
+    [InlineData("Renews", "2027-01-31", FieldType.Date, false)]
+    [InlineData("GITHUB_2FA", "JBSWY3DPEHPK3PXP", FieldType.OneTimeCode, true)]
+    [InlineData("DEPLOY_TOKEN", "abc123", FieldType.Secret, true)]
+    public void Set_without_a_type_takes_the_guess_marked_guessed(string field, string value, FieldType type, bool isProtected)
+    {
+        _harness.Prompt.Enqueue(_master, value);
+
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", field));
+
+        Assert.Equal([new EntryField(field, isProtected, false) { Type = type, IsTypeGuessed = true }], Fields());
+    }
+
+    /// <summary>A value that does not fit the type named is refused, naming no value, and nothing is written.</summary>
+    [Theory]
+    [InlineData("date", "next tuesday", "is not a date written yyyy-MM-dd")]
+    [InlineData("checkbox", "maybe", "is not true or false")]
+    [InlineData("otp", "not a setup key!", "is not a one-time code's setup key")]
+    public void Set_type_refuses_a_value_that_does_not_fit(string type, string value, string said)
+    {
+        _harness.Prompt.Enqueue(_master, value);
+        var before = Bytes();
+
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", "X", "--type", type));
+
+        Assert.Equal(before, Bytes());
+        Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(value, _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,18 +143,18 @@ public sealed class FieldVerbTests : IDisposable
     }
 
     [Fact]
-    public void Set_plain_naming_an_existing_field_is_refused_before_any_value_is_asked()
+    public void Set_type_naming_an_existing_field_is_refused_before_any_value_is_asked()
     {
         Seed(new FieldWrite("KEY", "k"));
         _harness.Prompt.PromptsSeen.Clear();
         _harness.Prompt.Enqueue(_master, "new");
         var before = Bytes();
 
-        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", "KEY", "--plain"));
+        _harness.AssertExit(ExitCode.UsageError, Run("set", "api/Stripe", "--field", "KEY", "--type", "text"));
 
         Assert.Equal(before, Bytes());
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
-        Assert.Contains("keeps its protection", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keeps its type", _harness.Err, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -146,7 +178,10 @@ public sealed class FieldVerbTests : IDisposable
 
     [Theory]
     [InlineData("--field", "A", "--field", "A")]
-    [InlineData("--plain")]
+    [InlineData("--type", "secret")]
+    [InlineData("--field", "A", "--type", "hidden")]
+    [InlineData("--field", "A", "--type", "file")]
+    [InlineData("--field", "A", "--type", "passkey")]
     [InlineData("--field", "A", "--generate")]
     public void Malformed_set_lines_are_usage_errors_before_the_vault_opens(params string[] extra)
     {
@@ -242,20 +277,20 @@ public sealed class FieldVerbTests : IDisposable
     }
 
     [Fact]
-    public void Show_names_fields_and_protection_and_never_a_value()
+    public void Show_names_fields_and_their_types_and_never_a_value()
     {
-        Seed(new FieldWrite("STRIPE_SECRET_KEY", _secret), new FieldWrite("Region", _plain, Protect: false));
+        Seed(new FieldWrite("Region", _plain, Type: FieldType.Text), new FieldWrite("STRIPE_SECRET_KEY", _secret, Type: FieldType.Secret));
 
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe"));
-        Assert.Contains("  Region             ********  plain" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
-        Assert.Contains("  STRIPE_SECRET_KEY  ********  protected" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("  Region             ********  text" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("  STRIPE_SECRET_KEY  ********  secret" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json"));
         Assert.Contains(
-            """{"name":"Region","standard":false,"protected":false,"readonly":false},{"name":"STRIPE_SECRET_KEY","standard":false,"protected":true,"readonly":false}""",
+            """{"name":"Region","type":"text","release":"value","standard":false,"readonly":false},{"name":"STRIPE_SECRET_KEY","type":"secret","release":"value","standard":false,"readonly":false}""",
             _harness.Out,
             StringComparison.Ordinal);
 
@@ -272,7 +307,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--vault", path));
 
-        Assert.Contains("protected, read-only" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("one-time code, read-only" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -160,7 +160,7 @@ public static partial class ApproverProtocol
             || !TryOptionalString(row, "origin", out var originText)
             || (originText is not null && (!WebOrigin.TryRead(originText, out origin, out _) || origin.ToString() != originText))
             || !TryOptionalString(row, "username", out var username)
-            || !TryStrings(row, "fields", out var fields)
+            || !TryFieldRows(row, out var fields, out var types)
             || !TryStrings(row, "tags", out var tags)
             || !row.TryGetProperty("links", out var links)
             || links.ValueKind != JsonValueKind.Array
@@ -193,7 +193,7 @@ public static partial class ApproverProtocol
             });
         }
 
-        var listing = new ListedEntry(new EntryName(group, title), fields, tags);
+        var listing = new ListedEntry(new EntryName(group, title), fields, tags) { Types = types };
         found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked);
         return true;
     }

@@ -17,7 +17,7 @@ public sealed class ShareCryptoTests
     private const string _passphrase = "correct horse battery";
 
     private static SharePayload Payload(string value = _secret) =>
-        new("STRIPE_SECRET_KEY", [new ShareField("password", value)], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero));
+        new("STRIPE_SECRET_KEY", [new ShareField("password", value, FieldType.Secret)], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero));
 
     private static SharePayload Open(SealedShare sealedShare, string passphrase = "")
     {
@@ -197,9 +197,9 @@ public sealed class ShareCryptoTests
     }
 
     /// <summary>
-    /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Version 2 cases, which keypaste
-    /// seals now, must seal again to the same bytes; version 1 cases, which 1.0.0 sealed and its links may still hold, must
-    /// still open, the password protected and every other field plain.
+    /// The vector <c>tests/vectors/share-vector.json</c>, which keypaste.com's tests read too. Version 3 cases, which keypaste
+    /// seals now, must seal again to the same bytes and open with each field's type; version 1 and 2 cases, sealed before fields
+    /// had types and still held by links that have not expired, must still open, each field typed by <see cref="ShareField.Untyped"/>.
     /// </summary>
     [Fact]
     public void MatchesTheCrossLanguageVector()
@@ -208,7 +208,8 @@ public sealed class ShareCryptoTests
         using var vector = JsonDocument.Parse(File.ReadAllText(path));
 
         var cases = vector.RootElement.GetProperty("cases").EnumerateArray().ToList();
-        Assert.Equal(4, cases.Count);
+        Assert.Equal(6, cases.Count);
+        Assert.Equal([1, 1, 2, 2, 3, 3], cases.Select(sample => sample.GetProperty("payload_version").GetInt32()));
 
         foreach (var sample in cases)
         {
@@ -216,16 +217,13 @@ public sealed class ShareCryptoTests
             var expected = sample.GetProperty("payload");
             var payload = new SharePayload(
                 expected.GetProperty("title").GetString()!,
-                [.. expected.GetProperty("fields").EnumerateArray().Select(f => new ShareField(
-                    f.GetProperty("name").GetString()!,
-                    f.GetProperty("value").GetString()!,
-                    version == 1 ? f.GetProperty("name").GetString() == "password" : f.GetProperty("protected").GetBoolean()))],
+                [.. expected.GetProperty("fields").EnumerateArray().Select(f => Field(version, f))],
                 DateTimeOffset.Parse(expected.GetProperty("created").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
             var passphrase = sample.GetProperty("passphrase").GetString()!;
             var envelope = sample.GetProperty("envelope").GetString()!;
             var key = sample.GetProperty("key").GetString()!;
 
-            if (version == 2)
+            if (version == ShareCrypto.PayloadVersion)
             {
                 var resealed = ShareCrypto.Seal(
                     payload,
@@ -244,6 +242,33 @@ public sealed class ShareCryptoTests
             Assert.Equal(payload.Title, opened.Title);
             Assert.Equal(payload.Fields, opened.Fields);
         }
+
+        static ShareField Field(int version, JsonElement field)
+        {
+            var name = field.GetProperty("name").GetString()!;
+            var value = field.GetProperty("value").GetString()!;
+
+            return version switch
+            {
+                1 => ShareField.Untyped(name, value, isProtected: name == "password"),
+                2 => ShareField.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
+                _ => new ShareField(name, value, FieldTypes.TryParse(field.GetProperty("type").GetString(), out var type) ? type : throw new InvalidDataException("an unknown type in the vector")),
+            };
+        }
+    }
+
+    /// <summary>A link sealed before fields had types opens with each guessed safe-first: the standard fields fixed, a protected custom field a secret, a plain one by its shape.</summary>
+    [Fact]
+    public void A_version_2_link_opens_with_its_fields_guessed_safe_first()
+    {
+        var path = Path.Combine(VendoredWordList.RepoRoot(), "tests", "vectors", "share-vector.json");
+        using var vector = JsonDocument.Parse(File.ReadAllText(path));
+        var sample = vector.RootElement.GetProperty("cases").EnumerateArray().First(each => each.GetProperty("payload_version").GetInt32() == 2);
+
+        Assert.True(ShareCrypto.TryOpen(sample.GetProperty("envelope").GetString()!, sample.GetProperty("key").GetString()!, string.Empty, out var opened, out var error), error);
+        Assert.Equal(
+            [("username", FieldType.Text), ("password", FieldType.Secret), ("Recovery codes", FieldType.Secret)],
+            opened.Fields.Select(field => (field.Name, field.Type)));
     }
 
     /// <summary>A payload of 16 KiB, a long note or an RSA key among a typical item's fields, fits; one byte more does not.</summary>
@@ -251,9 +276,9 @@ public sealed class ShareCryptoTests
     public void Sixteen_kibibytes_fit()
     {
         Assert.Equal(16 * 1024, ShareCrypto.MaximumPlaintextBytes);
-        var empty = ShareCrypto.Size(new SharePayload("t", [new ShareField("notes", string.Empty)], DateTimeOffset.UnixEpoch));
-        var fits = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty))], DateTimeOffset.UnixEpoch);
-        var over = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty + 1))], DateTimeOffset.UnixEpoch);
+        var empty = ShareCrypto.Size(new SharePayload("t", [new ShareField("notes", string.Empty, FieldType.Note)], DateTimeOffset.UnixEpoch));
+        var fits = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty), FieldType.Note)], DateTimeOffset.UnixEpoch);
+        var over = new SharePayload("t", [new ShareField("notes", new string('x', ShareCrypto.MaximumPlaintextBytes - empty + 1), FieldType.Note)], DateTimeOffset.UnixEpoch);
 
         Assert.True(ShareCrypto.Fits(fits));
         Assert.False(ShareCrypto.Fits(over));

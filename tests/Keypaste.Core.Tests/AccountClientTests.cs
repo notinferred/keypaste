@@ -20,7 +20,7 @@ public sealed class AccountClientTests : IDisposable
     public void Dispose() => _server.Dispose();
 
     private static string Envelope() => ShareCrypto.Seal(
-        new SharePayload("t", [new ShareField("password", "the-value")], DateTimeOffset.UnixEpoch),
+        new SharePayload("t", [new ShareField("password", "the-value", FieldType.Secret)], DateTimeOffset.UnixEpoch),
         ReadOnlySpan<char>.Empty).Envelope;
 
     private static HttpResponseMessage Redirect()

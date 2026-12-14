@@ -16,6 +16,9 @@ public static class FieldNameRules
     private static readonly string[] _keePassXcPrefixes = ["KP2A_URL", "KPEX_", "KPXC_"];
     private static readonly string[] _keePassDxNames = ["AndroidApp", "AndroidApp Signature"];
 
+    /// <summary>KeePass's five standard fields, as KeePass spells them.</summary>
+    public static IReadOnlyList<string> Standard => _standard;
+
     /// <summary>Whether a name is one of KeePass's five standard fields, in any case.</summary>
     /// <param name="name">The name to check.</param>
     /// <returns><see langword="true"/> for Title, UserName, Password, URL or Notes however cased.</returns>

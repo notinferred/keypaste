@@ -291,7 +291,7 @@ public sealed class SetVerbTests : IDisposable
     }
 
     [Theory]
-    [InlineData("--plain applies to --field", "--plain")]
+    [InlineData("--type applies to --field", "--type", "secret")]
     [InlineData("--field values are typed or piped, not generated", "--field", "KEY", "--generate")]
     [InlineData("--field is given on its own; set --username, --url and --notes in another run", "--field", "KEY", "--url", "u")]
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--username", "u")]
@@ -341,7 +341,7 @@ public sealed class SetVerbTests : IDisposable
     }
 
     [Fact]
-    public void Set_Attach_ToAMissingItem_Exits3_AndAMissingFileBeforeThePassword()
+    public void Set_Attach_ToAMissingItem_CreatesIt_AndAMissingFileExits3BeforeThePassword()
     {
         var file = Path.Combine(_harness.Directory, "notes.txt");
 
@@ -351,8 +351,13 @@ public sealed class SetVerbTests : IDisposable
 
         File.WriteAllText(file, "content");
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(ExitCode.NotFound, Set("Work/github", "--attach", file));
-        Assert.Contains("keypaste set: no item 'Work/github'; --attach writes to an item that already exists", _harness.Err, StringComparison.Ordinal);
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--attach", file));
+        Assert.Contains("created Work/github holding notes.txt", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Equal([new EntryAttachment("notes.txt", 7)], vault.Attachments(new EntryName("Work", "github")));
+        Assert.Empty(vault.ReadHistory(new EntryName("Work", "github"))!);
     }
 
     [Fact]

@@ -296,7 +296,7 @@ internal sealed class FindAccessTool(
 
             if (row.Fields.Count > 0)
             {
-                text.Append("  fields: ").Append(string.Join(", ", row.Fields));
+                text.Append("  fields: ").Append(ListedField.Text(row.Fields));
             }
 
             if (row.Projects.Count > 0)
@@ -364,7 +364,7 @@ internal sealed class FindAccessTool(
                 writer.WriteString("kind", row.Kind);
                 writer.WriteString("origin", row.Origin);
                 writer.WriteString("username", row.Username);
-                WriteStrings(writer, "fields", row.Fields);
+                ListedField.Write(writer, row.Fields);
                 WriteStrings(writer, "projects", row.Projects);
 
                 writer.WriteStartArray("links");
@@ -452,7 +452,7 @@ internal sealed class FindAccessTool(
         string Kind,
         string? Origin,
         string? Username,
-        IReadOnlyList<string> Fields,
+        IReadOnlyList<ListedField> Fields,
         IReadOnlyList<string> Projects,
         IReadOnlyList<LinkRow> Links,
         bool Altered)
@@ -463,7 +463,7 @@ internal sealed class FindAccessTool(
             var (group, name, path, pathAltered) = PathOf(entry.Listing.Name);
             var origin = entry.Origin is { } web ? DisplayTextSanitizer.Sanitize(web.ToString()) : null;
             var username = entry.Username is { } user ? EntryNameSanitizer.Sanitize(user) : null;
-            var fields = entry.Listing.Fields.Select(field => EntryNameSanitizer.Sanitize(field)).ToList();
+            var fields = ListedField.Of(entry.Listing);
             var projects = entry.Projects.Select(project => EntryNameSanitizer.Sanitize(project)).ToList();
             var links = item.Links.Select(link => new LinkRow(
                 EntryHandle.For(link.Name),
@@ -483,11 +483,11 @@ internal sealed class FindAccessTool(
                 ItemKinds.Name(entry.Kind),
                 origin?.Text,
                 username?.Text,
-                [.. fields.Select(field => field.Text)],
+                fields,
                 [.. projects.Select(project => project.Text)],
                 links,
                 pathAltered || origin?.WasAltered == true || username?.WasAltered == true
-                    || fields.Any(field => field.WasAltered) || projects.Any(project => project.WasAltered));
+                    || fields.Any(field => field.Altered) || projects.Any(project => project.WasAltered));
         }
     }
 }

@@ -494,7 +494,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private static List<ShareField>? Select(Vault vault, EntryName name, VaultEntry entry, string field, out (string Field, string Reason)? unfilled)
     {
         unfilled = null;
-        List<(string Name, string Value, bool Protected)> chosen = [];
+        List<(string Name, string Value, FieldType Type)> chosen = [];
         var custom = vault.Fields(name) ?? [];
         IEnumerable<string> names = field switch
         {
@@ -508,19 +508,18 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             switch (named)
             {
                 case "username":
-                    chosen.Add((named, entry.Username, false));
+                    chosen.Add((named, entry.Username, ShareField.StandardType(named)));
                     break;
                 case "password":
-                    chosen.Add((named, entry.Password, true));
+                    chosen.Add((named, entry.Password, ShareField.StandardType(named)));
                     break;
                 case "url":
-                    chosen.Add((named, entry.Url, false));
+                    chosen.Add((named, entry.Url, ShareField.StandardType(named)));
                     break;
                 case "notes":
-                    chosen.Add((named, entry.Notes, false));
+                    chosen.Add((named, entry.Notes, ShareField.StandardType(named)));
                     break;
                 default:
-                    var held = custom.FirstOrDefault(kept => kept.Name == named);
                     var type = vault.TypeOfCustom(name, named);
 
                     // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
@@ -540,14 +539,14 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                         return null;
                     }
 
-                    chosen.Add((named, value ?? string.Empty, held?.IsProtected ?? true));
+                    chosen.Add((named, value ?? string.Empty, type));
                     break;
             }
         }
 
         List<ShareField> fields = [];
 
-        foreach (var (shown, stored, isProtected) in chosen)
+        foreach (var (shown, stored, type) in chosen)
         {
             var value = stored;
 
@@ -569,7 +568,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
             if (value.Length > 0)
             {
-                fields.Add(new ShareField(shown, value, isProtected));
+                fields.Add(new ShareField(shown, value, type));
             }
         }
 

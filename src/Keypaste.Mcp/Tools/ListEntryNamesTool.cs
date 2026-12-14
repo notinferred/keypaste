@@ -182,7 +182,7 @@ internal sealed class ListEntryNamesTool(
             {
                 var group = EntryNameSanitizer.SanitizePath(entry.Name.GroupPath);
                 var title = EntryNameSanitizer.Sanitize(entry.Name.Title);
-                var fields = entry.Fields.Select(field => EntryNameSanitizer.Sanitize(field)).ToList();
+                var fields = ListedField.Of(entry);
                 var tags = entry.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag)).ToList();
 
                 rows.Add(new Row(
@@ -190,9 +190,9 @@ internal sealed class ListEntryNamesTool(
                     route.Vault?.Name ?? string.Empty,
                     group.Text,
                     title.Text,
-                    [.. fields.Select(field => field.Text)],
+                    fields,
                     [.. tags.Select(tag => tag.Text)],
-                    group.WasAltered || title.WasAltered || fields.Any(field => field.WasAltered) || tags.Any(tag => tag.WasAltered)));
+                    group.WasAltered || title.WasAltered || fields.Any(field => field.Altered) || tags.Any(tag => tag.WasAltered)));
             }
         }
 
@@ -216,7 +216,7 @@ internal sealed class ListEntryNamesTool(
 
             if (row.Fields.Count > 0)
             {
-                text.Append("  fields: ").Append(string.Join(", ", row.Fields));
+                text.Append("  fields: ").Append(ListedField.Text(row.Fields));
             }
 
             if (row.Tags.Count > 0)
@@ -265,7 +265,7 @@ internal sealed class ListEntryNamesTool(
                 writer.WriteString("vault", row.Vault);
                 writer.WriteString("group", row.Group);
                 writer.WriteString("name", row.Name);
-                WriteStrings(writer, "fields", row.Fields);
+                ListedField.Write(writer, row.Fields);
                 WriteStrings(writer, "tags", row.Tags);
                 writer.WriteBoolean("altered", row.Altered);
                 writer.WriteEndObject();
@@ -308,5 +308,5 @@ internal sealed class ListEntryNamesTool(
     }
 
     /// <summary>One entry as the reply shows it, every string sanitized.</summary>
-    private sealed record Row(string Handle, string Vault, string Group, string Name, IReadOnlyList<string> Fields, IReadOnlyList<string> Tags, bool Altered);
+    private sealed record Row(string Handle, string Vault, string Group, string Name, IReadOnlyList<ListedField> Fields, IReadOnlyList<string> Tags, bool Altered);
 }

@@ -82,7 +82,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 | MCP tool | Class in `Mcp/Tools/` | Does |
 |---|---|---|
 | `find_access` | `FindAccessTool` | Searches what the bridge exposes |
-| `list_entry_names` | `ListEntryNamesTool` | Lists exposed items' titles, groups, askable fields and project tags, never a value |
+| `list_entry_names` | `ListEntryNamesTool` | Lists exposed items' titles, groups, askable fields with their types and release forms, and project tags, never a value |
 | `request_credential` | `RequestCredentialTool` | Asks for one field |
 | `request_attachment` | `RequestCredentialTool` | Asks for one attachment by name |
 | `request_linked_set` | `RequestLinkedSetTool` | Asks for up to four linked fields in one prompt |

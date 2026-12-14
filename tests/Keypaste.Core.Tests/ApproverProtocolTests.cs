@@ -614,7 +614,7 @@ public sealed class ApproverProtocolTests
         Assert.Equal(ApproverMessageKind.Credential, ApproverProtocol.KindOf(ApproverProtocol.Encode(Request())));
         Assert.Equal(ApproverMessageKind.Names, ApproverProtocol.KindOf(ApproverProtocol.Encode(new NamesRequest([]))));
         Assert.Equal(ApproverMessageKind.Withdraw, ApproverProtocol.KindOf(ApproverProtocol.EncodeWithdrawal()));
-        Assert.Equal("{\"v\":2,\"kind\":\"withdraw\"}", Encoding.UTF8.GetString(ApproverProtocol.EncodeWithdrawal()));
+        Assert.Equal("{\"v\":3,\"kind\":\"withdraw\"}", Encoding.UTF8.GetString(ApproverProtocol.EncodeWithdrawal()));
         Assert.Equal(ApproverMessageKind.Unknown, ApproverProtocol.KindOf(Encoding.UTF8.GetBytes("{}")));
         Assert.Equal(ApproverMessageKind.Unknown, ApproverProtocol.KindOf(Encoding.UTF8.GetBytes("nope")));
     }

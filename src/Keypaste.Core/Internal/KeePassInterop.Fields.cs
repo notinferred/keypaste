@@ -311,14 +311,16 @@ internal sealed partial class KeePassInterop
         foreach (FieldWrite write in writes)
         {
             ProtectedString? existing = entry.Strings.Get(write.Name);
-            bool protect = write.Protect ?? existing?.IsProtected ?? true;
+            bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
             entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
         }
 
-        // A typed field whose value keypaste writes stays the field it typed.
-        if (before.Exists(field => field.Type is not null))
+        // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
+        List<LayoutField> added = [.. writes.Where(write => write.Type is not null && !before.Exists(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal))).Select(LayoutOf)];
+
+        if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, before.Select(LayoutOf));
+            StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
         }
 
         MarkEdited(entry);

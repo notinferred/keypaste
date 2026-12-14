@@ -491,9 +491,9 @@ public sealed class McpConnectionCheck : IAsyncDisposable
                     continue;
                 }
 
-                // An entry listed with no field has nothing the check could ask for.
+                // An entry listed with no field has nothing the check could ask for; each field is {name, type, release}.
                 var fields = entry.TryGetProperty("fields", out var named) && named.ValueKind == JsonValueKind.Array
-                    ? named.EnumerateArray().Where(field => field.ValueKind == JsonValueKind.String).Select(field => field.GetString()!).ToList()
+                    ? named.EnumerateArray().Where(field => field.ValueKind == JsonValueKind.Object).Select(field => Text(field, "name")).Where(name => name.Length > 0).ToList()
                     : [];
                 var field = fields.Contains("password") ? "password" : fields.FirstOrDefault();
                 if (field is null)

@@ -2873,7 +2873,7 @@ internal static class ScreenDrawing
         // A link someone sent, of the demo's AWS login: its sender and what opening tells them before a view is spent, the sheet once open, and its close question.
         var received = new SharePayload(
             "aws-console",
-            [new ShareField("username", "maya.ortiz"), new ShareField("password", "demo-aws-51Nf", Protected: true), new ShareField("url", "https://console.aws.amazon.com")],
+            [new ShareField("username", "maya.ortiz", FieldType.Text), new ShareField("password", "demo-aws-51Nf", FieldType.Secret), new ShareField("url", "https://console.aws.amazon.com", FieldType.Url)],
             shares.Now);
         var sealedShare = ShareCrypto.Seal(received, ReadOnlySpan<char>.Empty);
         var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));

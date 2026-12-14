@@ -57,7 +57,7 @@ public sealed class TerminalEditsTests : IDisposable
     public void A_shared_item_previews_its_title_sender_and_field_names_and_takes_the_first_free_title()
     {
         _vault.AddEntry(new VaultEntry { Title = "github", Password = "held" });
-        var payload = new SharePayload("github", [new("password", _sentinel), new("notes", "{CMD:x}"), new("Title", "b")], DateTimeOffset.UnixEpoch);
+        var payload = new SharePayload("github", [new("password", _sentinel, FieldType.Secret), new("notes", "{CMD:x}", FieldType.Note), new("Title", "b", FieldType.Text)], DateTimeOffset.UnixEpoch);
         var edit = new AddSharedItem(null, payload, "sam@acme.dev");
 
         var preview = Check(edit).Preview!;
@@ -272,11 +272,44 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.Equal("no item 'api/Absent'; --field writes to an item that already exists", missing.Reason);
 
         _vault.SetFields(_stripe, [new FieldWrite("Region", "eu")]);
-        var plain = Check(new SetFields(_stripe, [new FieldWrite("Region", null, Protect: false)])).Refusal!;
+        var typed = Check(new SetFields(_stripe, [new FieldWrite("Region", null, Type: FieldType.Text)])).Refusal!;
 
-        Assert.Equal(EditRefusalKind.Invalid, plain.Kind);
-        Assert.Equal("'Region' already exists and keeps its protection; --plain applies only to a new field", plain.Reason);
-        Assert.Equal(["Nothing was written."], plain.Then);
+        Assert.Equal(EditRefusalKind.Invalid, typed.Kind);
+        Assert.Equal("'Region' already exists and keeps its type; --type applies only to a new field", typed.Reason);
+        Assert.Equal(["Nothing was written."], typed.Then);
+
+        // A guess names no type the person chose, so an existing field keeps its own without a refusal.
+        Assert.Null(Check(new SetFields(_stripe, [new FieldWrite("Region", "us", Type: FieldType.Text, TypeGuessed: true)])).Refusal);
+    }
+
+    /// <summary>A new field takes the type its write gives, which decides its protection, and is marked guessed when the type was a guess.</summary>
+    [Fact]
+    public void Set_fields_types_a_new_field_and_leaves_an_existing_one_alone()
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("KEPT", "k")]);
+
+        Assert.Null(Apply(new SetFields(_stripe,
+        [
+            new FieldWrite("SUPPORT_EMAIL", "help@acme.dev", Type: FieldType.Email, TypeGuessed: true),
+            new FieldWrite("Recovery codes", "1111\n2222", Type: FieldType.Note),
+            new FieldWrite("KEPT", "k2", Type: FieldType.Text, TypeGuessed: true),
+        ])).Refusal);
+
+        var fields = _vault.Fields(_stripe)!.ToDictionary(field => field.Name);
+        Assert.Equal((false, FieldType.Email, true), (fields["SUPPORT_EMAIL"].IsProtected, fields["SUPPORT_EMAIL"].Type, fields["SUPPORT_EMAIL"].IsTypeGuessed));
+        Assert.Equal((true, FieldType.Note, false), (fields["Recovery codes"].IsProtected, fields["Recovery codes"].Type, fields["Recovery codes"].IsTypeGuessed));
+        Assert.Equal((true, (FieldType?)null), (fields["KEPT"].IsProtected, fields["KEPT"].Type));
+    }
+
+    /// <summary>A terminal's edit gives a new field's protection only through its type.</summary>
+    [Fact]
+    public void Set_fields_refuses_a_protection_flag_and_a_type_not_set_as_text()
+    {
+        Assert.False(new SetFields(_stripe, [new FieldWrite("A", "a", Protect: false)]).TryValidate(out var flagged));
+        Assert.Equal("a new field's type decides whether it is protected", flagged);
+
+        Assert.False(new SetFields(_stripe, [new FieldWrite("A", "a", Type: FieldType.File)]).TryValidate(out var file));
+        Assert.Equal("a file is not set as a field's text", file);
     }
 
     [Fact]
@@ -689,11 +722,23 @@ public sealed class TerminalEditsTests : IDisposable
     [Fact]
     public void Attach_and_removing_an_attachment_refuse_what_is_not_there_in_the_CLIs_words()
     {
-        Assert.Equal(
-            new EditRefusal(EditRefusalKind.NotFound, "no item 'api/Absent'; --attach writes to an item that already exists"),
-            Check(AttachFile.Of(new EntryName("api", "Absent"), "a.txt", [1])).Refusal);
         Assert.Equal(new EditRefusal(EditRefusalKind.NotFound, "no item 'api/Absent'"), Check(new RemoveAttachment("api/Absent", "a.txt")).Refusal);
         Assert.Equal(new EditRefusal(EditRefusalKind.NotFound, "'api/Stripe' has no attachment 'a.txt'"), Check(new RemoveAttachment("api/Stripe", "a.txt")).Refusal);
+    }
+
+    /// <summary>An attachment to an item not there yet creates the item holding it, with no history, in one edit.</summary>
+    [Fact]
+    public void Attaching_to_an_item_not_there_yet_creates_it_holding_the_file()
+    {
+        var absent = new EntryName("api", "Absent");
+        var edit = AttachFile.Of(absent, "a.txt", [1, 2]);
+
+        Assert.Equal(["Creates api/Absent holding the file the terminal sent as the attachment a.txt, 2 bytes."], Check(edit).Preview!.Changes);
+
+        var done = Apply(edit).Done!;
+        Assert.Equal((EditOutcome.Created, "api/Absent", "a.txt"), (done.Outcome, done.Item, done.Names[0]));
+        Assert.Equal([new EntryAttachment("a.txt", 2)], _vault.Attachments(absent));
+        Assert.Empty(_vault.ReadHistory(absent)!);
     }
 
     [Fact]

@@ -572,13 +572,13 @@ public static partial class ApproverProtocol
                 if (element.ValueKind != JsonValueKind.Object
                     || !TryString(element, "group", out var group)
                     || !TryString(element, "title", out var title)
-                    || !TryStrings(element, "fields", out var fields)
+                    || !TryFieldRows(element, out var fields, out var types)
                     || !TryStrings(element, "tags", out var tags))
                 {
                     return false;
                 }
 
-                decoded.Add(new ListedEntry(new EntryName(group, title), fields, tags));
+                decoded.Add(new ListedEntry(new EntryName(group, title), fields, tags) { Types = types });
             }
 
             reply = new NamesReply(
@@ -1515,12 +1515,15 @@ public static partial class ApproverProtocol
 
         foreach (var field in array.EnumerateArray())
         {
-            if (field.ValueKind != JsonValueKind.Object || !TryString(field, "name", out var name) || !TryString(field, "value", out var value))
+            if (field.ValueKind != JsonValueKind.Object
+                || !TryString(field, "name", out var name)
+                || !TryString(field, "value", out var value)
+                || !TryString(field, "type", out var token))
             {
                 return false;
             }
 
-            fields.Add(new ShareField(name, value, TrueOnly(field, "protected")));
+            fields.Add(new ShareField(name, value, FieldTypes.TryParse(token, out var type) ? type : FieldType.Secret));
         }
 
         payload = new SharePayload(title, fields, created);
@@ -1585,23 +1588,32 @@ public static partial class ApproverProtocol
             return false;
         }
 
-        bool? protect = TrueOnly(root, "plain") ? false : null;
         var decoded = new List<FieldWrite>(array.GetArrayLength());
 
         foreach (var field in array.EnumerateArray())
         {
+            FieldType? type = null;
+
             if (field.ValueKind != JsonValueKind.Object
                 || !TryString(field, "name", out var name)
-                || !TryString(field, "value", out var value))
+                || !TryString(field, "value", out var value)
+                || (Optional(field, "type") is { } token && !TryType(token, out type)))
             {
                 return false;
             }
 
-            decoded.Add(new FieldWrite(name, value, protect));
+            decoded.Add(new FieldWrite(name, value, Type: type, TypeGuessed: type is not null && TrueOnly(field, "guessed")));
         }
 
         fields = decoded;
         return true;
+    }
+
+    // A type a terminal sets must be one this build knows, since it decides how the new field is protected.
+    private static bool TryType(string token, out FieldType? type)
+    {
+        type = FieldTypes.TryParse(token, out var known) ? known : null;
+        return type is not null;
     }
 
     private static bool TryDone(JsonElement element, [NotNullWhen(true)] out EditDone? done)
@@ -2080,6 +2092,42 @@ public static partial class ApproverProtocol
         }
 
         values = decoded;
+        return true;
+    }
+
+    /// <summary>Reads a listing's fields, each <c>{name, type, release}</c>; its release is its type's, so only the name and type are read.</summary>
+    /// <param name="root">The listed entry.</param>
+    /// <param name="names">The fields' names, in order.</param>
+    /// <param name="types">Each field's type; a token this build does not know counts as <see cref="FieldType.Secret"/>.</param>
+    /// <returns>Whether <c>fields</c> was an array of such objects.</returns>
+    private static bool TryFieldRows(JsonElement root, [NotNullWhen(true)] out IReadOnlyList<string>? names, [NotNullWhen(true)] out IReadOnlyDictionary<string, FieldType>? types)
+    {
+        names = null;
+        types = null;
+
+        if (!root.TryGetProperty("fields", out var element) || element.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var named = new List<string>(element.GetArrayLength());
+        var typed = new Dictionary<string, FieldType>(StringComparer.Ordinal);
+
+        foreach (var row in element.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object
+                || !TryString(row, "name", out var name)
+                || !TryString(row, "type", out var token)
+                || !typed.TryAdd(name, FieldTypes.TryParse(token, out var type) ? type : FieldType.Secret))
+            {
+                return false;
+            }
+
+            named.Add(name);
+        }
+
+        names = named;
+        types = typed;
         return true;
     }
 

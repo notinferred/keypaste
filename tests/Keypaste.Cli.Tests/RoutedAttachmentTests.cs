@@ -224,6 +224,23 @@ public sealed class RoutedAttachmentTests : IDisposable
         Assert.Equal(bytes, Held()["statement.pdf"]);
     }
 
+    /// <summary>An item not there yet is created holding the file, as one approved edit the app makes.</summary>
+    [Fact]
+    public async Task An_allowed_attach_to_an_item_not_there_yet_creates_it_holding_the_file()
+    {
+        await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
+        {
+            _harness.AssertExit(ExitCode.Success, Run("set", "Work/aws", "--attach", Written("credentials", "aws-file"u8.ToArray())));
+
+            Assert.Equal(1, owner.Channel.EditsAsked);
+            Assert.Equal(["Creates Work/aws holding the file the terminal sent as the attachment credentials, 8 bytes."], owner.Channel.LastEdit!.Changes);
+            Assert.Contains("  ✓ created Work/aws holding credentials · 8 bytes" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
+        }
+
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Equal([new EntryAttachment("credentials", 8)], vault.Attachments(new EntryName("Work", "aws")));
+    }
+
     [Fact]
     public async Task An_allowed_attach_over_an_attachment_of_that_name_replaces_it_and_says_so()
     {
@@ -257,7 +274,6 @@ public sealed class RoutedAttachmentTests : IDisposable
     }
 
     [Theory]
-    [InlineData("set", "Work/absent", "keypaste set: no item 'Work/absent'; --attach writes to an item that already exists")]
     [InlineData("rm", "Work/absent", "keypaste rm: no item 'Work/absent'")]
     [InlineData("rm", "Work/github", "keypaste rm: 'Work/github' has no attachment 'notes.txt'")]
     public async Task A_missing_item_or_attachment_is_refused_by_the_app_in_the_verbs_words(string verb, string item, string said)

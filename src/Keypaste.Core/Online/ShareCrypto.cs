@@ -12,8 +12,11 @@ namespace Keypaste.Core.Online;
 /// <see cref="FieldNameRules.IsStandard"/> keeps any custom field from being called, else the custom field's own name.
 /// </param>
 /// <param name="Value">The field's value.</param>
-/// <param name="Protected">Whether the item kept it protected, so the recipient's keypaste masks it and keeps it protected.</param>
-public sealed record ShareField(string Name, string Value, bool Protected = false)
+/// <param name="Type">
+/// The field's type, which decides whether the recipient's keypaste masks it until shown and keeps it protected; a standard field's is
+/// fixed (<see cref="StandardType"/>).
+/// </param>
+public sealed record ShareField(string Name, string Value, FieldType Type)
 {
     /// <summary>The standard fields, by the name a share gives them.</summary>
     public static readonly IReadOnlyList<string> Standard = ["username", "password", "url", "notes"];
@@ -21,14 +24,37 @@ public sealed record ShareField(string Name, string Value, bool Protected = fals
     /// <summary>Whether this is a standard field rather than a custom one.</summary>
     public bool IsStandard => Standard.Contains(Name, StringComparer.Ordinal);
 
+    /// <summary>Whether a field written from it is protected, as a new field of its type is.</summary>
+    public bool Protected => FieldWrite.ProtectsNew(Type);
+
+    /// <summary>Whether its value is masked until the person shows it.</summary>
+    public bool StartsHidden => FieldTypes.Of(Type).StartsHidden;
+
+    /// <summary>The fixed type of a field shared under a standard name: the username Text, the password Secret, the URL URL and the notes Note.</summary>
+    /// <param name="name">One of <see cref="Standard"/>.</param>
+    /// <returns>Its type.</returns>
+    public static FieldType StandardType(string name) => FieldTypes.OfRequest(name, ItemKind.None, stored: null, isProtected: false);
+
+    /// <summary>
+    /// A field from a link sealed before fields carried their type: a standard field's fixed type, else the type guessed from its name, value
+    /// and whether it was protected, safe-first.
+    /// </summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="value">Its value.</param>
+    /// <param name="isProtected">Whether the link said it was protected.</param>
+    /// <returns>The field, typed.</returns>
+    public static ShareField Untyped(string name, string value, bool isProtected) =>
+        new(name, value, Standard.Contains(name, StringComparer.Ordinal) ? StandardType(name) : FieldTypeGuesser.Guess(name, value, isProtected));
+
     /// <inheritdoc/>
-    public override string ToString() => $"ShareField {{ Name = {Name}, Value = (redacted), Protected = {Protected} }}";
+    public override string ToString() => $"ShareField {{ Name = {Name}, Value = (redacted), Type = {Type} }}";
 }
 
 /// <summary>What a share link opens to: a title and the fields chosen, encrypted before it leaves.</summary>
 /// <remarks>
-/// Sealed as payload version 2, which says whether each field was protected; version 1, which 1.0.0 sealed, is read with
-/// the password protected and every other field plain.
+/// Sealed as payload version 3, whose fields each carry their type and release form. Versions 1 and 2, sealed before fields had types,
+/// are read until their links expire, each field typed by <see cref="ShareField.Untyped"/>: version 2 said whether each field was
+/// protected, and version 1 protected only the password.
 /// </remarks>
 /// <param name="Title">The entry's title.</param>
 /// <param name="Fields">The shared fields, in order.</param>
@@ -85,8 +111,9 @@ public static class ShareCrypto
 
     private const string _kdfName = "PBKDF2-SHA256";
 
-    /// <summary>The payload version sealed: 2, whose fields each say whether they are protected.</summary>
-    internal const int PayloadVersion = 2;
+    /// <summary>The payload version sealed: 3, whose fields each carry their type and release form.</summary>
+    /// <remarks>The envelope stays version 1, so the share service, which reads only the envelope, keeps every link it holds.</remarks>
+    internal const int PayloadVersion = 3;
 
     /// <summary>Whether a payload fits in <see cref="MaximumPlaintextBytes"/>.</summary>
     public static bool Fits(SharePayload payload) => Size(payload) <= MaximumPlaintextBytes;
@@ -380,7 +407,8 @@ public static class ShareCrypto
             json.WriteStartObject();
             json.WriteString("name", field.Name);
             json.WriteString("value", field.Value);
-            json.WriteBoolean("protected", field.Protected);
+            json.WriteString("type", FieldTypes.Token(field.Type));
+            json.WriteString("release", FieldTypes.ReleaseToken(FieldTypes.Of(field.Type).Release));
             json.WriteEndObject();
         }
 
@@ -402,7 +430,7 @@ public static class ShareCrypto
             var root = document.RootElement;
 
             if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var v) || v is not (1 or PayloadVersion)
+                || !root.TryGetProperty("v", out var version) || !version.TryGetInt32(out var v) || v is not (1 or 2 or PayloadVersion)
                 || !root.TryGetProperty("title", out var title) || title.ValueKind != JsonValueKind.String
                 || !root.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Array
                 || !root.TryGetProperty("created", out var created) || created.ValueKind != JsonValueKind.String
@@ -421,6 +449,18 @@ public static class ShareCrypto
                     return false;
                 }
 
+                if (v == PayloadVersion)
+                {
+                    // A type this build does not know counts as a Secret; its release form follows the type, so it is not read.
+                    if (!field.TryGetProperty("type", out var token) || token.ValueKind != JsonValueKind.String)
+                    {
+                        return false;
+                    }
+
+                    read.Add(new ShareField(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
+                    continue;
+                }
+
                 bool isProtected;
                 if (v == 1)
                 {
@@ -435,7 +475,7 @@ public static class ShareCrypto
                     return false;
                 }
 
-                read.Add(new ShareField(name.GetString()!, value.GetString()!, isProtected));
+                read.Add(ShareField.Untyped(name.GetString()!, value.GetString()!, isProtected));
             }
 
             payload = new SharePayload(title.GetString()!, read, when);

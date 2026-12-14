@@ -39,7 +39,7 @@ public sealed class ApproverShellProtocolTests
         var request = new ShellLoadRequest("billing", "dev", "/d", ShellKind.PowerShell, 77) { Vault = "/v", Session = "s" };
 
         Assert.Equal(
-            """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"billing","stage":"dev","directory":"/d","shell":"powershell","shell_pid":77}""",
+            """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"billing","stage":"dev","directory":"/d","shell":"powershell","shell_pid":77}""",
             Encoding.UTF8.GetString(ApproverProtocol.Encode(request)));
     }
 
@@ -66,15 +66,15 @@ public sealed class ApproverShellProtocolTests
         Assert.True(ApproverProtocol.TryDecode(frame, out ShellAliveReply? reply));
         Assert.Equal(new ShellAliveReply(alive, reason), reply);
         Assert.Equal(
-            $$"""{"v":2,"kind":"shell-alive","alive":{{(alive ? "true" : "false")}},"reason":"{{reason}}"}""",
+            $$"""{"v":3,"kind":"shell-alive","alive":{{(alive ? "true" : "false")}},"reason":"{{reason}}"}""",
             Encoding.UTF8.GetString(frame));
     }
 
     /// <summary>A reply that does not say alive, or says it as anything but <c>true</c>, is no grant.</summary>
     [Theory]
-    [InlineData("""{"v":2,"kind":"shell-alive","reason":""}""")]
-    [InlineData("""{"v":2,"kind":"shell-alive","alive":"true","reason":""}""")]
-    [InlineData("""{"v":2,"kind":"shell-alive","alive":1,"reason":""}""")]
+    [InlineData("""{"v":3,"kind":"shell-alive","reason":""}""")]
+    [InlineData("""{"v":3,"kind":"shell-alive","alive":"true","reason":""}""")]
+    [InlineData("""{"v":3,"kind":"shell-alive","alive":1,"reason":""}""")]
     public void An_alive_reply_without_an_explicit_true_is_no_grant(string json)
     {
         Assert.True(ApproverProtocol.TryDecode(Encoding.UTF8.GetBytes(json), out ShellAliveReply? reply));
@@ -83,17 +83,17 @@ public sealed class ApproverShellProtocolTests
 
     public static TheoryData<string> Malformed => new()
     {
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"cmd","shell_pid":7}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":1}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":-5}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":"7"}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh"}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"no such stage!","directory":"/d","shell":"zsh","shell_pid":7}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","directory":"/d","shell":"zsh","shell_pid":7}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"shell_start":"now"}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"shell_start":1.5}""",
-        """{"v":2,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"file_lines":[null]}""",
-        """{"v":2,"kind":"shell-load","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"cmd","shell_pid":7}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":1}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":-5}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":"7"}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh"}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"no such stage!","directory":"/d","shell":"zsh","shell_pid":7}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","directory":"/d","shell":"zsh","shell_pid":7}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"shell_start":"now"}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"shell_start":1.5}""",
+        """{"v":3,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7,"file_lines":[null]}""",
+        """{"v":3,"kind":"shell-load","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7}""",
         """{"v":1,"kind":"shell-load","vault":"/v","session":"s","project":"p","stage":"dev","directory":"/d","shell":"zsh","shell_pid":7}""",
     };
 

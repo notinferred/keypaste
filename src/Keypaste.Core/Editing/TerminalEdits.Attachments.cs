@@ -7,14 +7,20 @@ public static partial class TerminalEdits
 {
     private static EditCheck CheckAttach(Vault vault, AttachFile attach)
     {
+        var named = Name(attach.Attachment);
+        var size = new EntryAttachment(attach.Attachment, attach.Size).SizeText;
+
         if (vault.Find(attach.Name) is not { } entry)
         {
-            return Refused(EditRefusalKind.NotFound, $"no item '{Shown(TerminalEdit.PathOf(attach.Name))}'; --attach writes to an item that already exists");
+            return Vault.IsCreatable(attach.Name, out var refused)
+                ? Ready(new EditPreview(
+                    EditAction.Attach,
+                    Shown(TerminalEdit.PathOf(attach.Name)),
+                    [$"Creates {Shown(TerminalEdit.PathOf(attach.Name))} holding the file the terminal sent as the attachment {named}, {size}."]))
+                : Refused(EditRefusalKind.Invalid, refused);
         }
 
         var item = Shown(entry.Path);
-        var named = Name(attach.Attachment);
-        var size = new EntryAttachment(attach.Attachment, attach.Size).SizeText;
 
         return Ready(new EditPreview(
             EditAction.Attach,
@@ -26,7 +32,10 @@ public static partial class TerminalEdits
 
     private static EditResult ApplyAttach(Vault vault, AttachFile attach)
     {
-        var entry = vault.Find(attach.Name)!;
+        if (vault.Find(attach.Name) is not { } entry)
+        {
+            return CreateWithAttachment(vault, attach);
+        }
         var on = EntryName.Of(entry);
         var replacing = Holds(vault, on, attach.Attachment);
         bool written;
@@ -52,6 +61,25 @@ public static partial class TerminalEdits
                 HistoryDropped = !kept,
             })
             : Refuse(EditRefusalKind.NotFound, $"no item '{Shown(TerminalEdit.PathOf(attach.Name))}'");
+    }
+
+    private static EditResult CreateWithAttachment(Vault vault, AttachFile attach)
+    {
+        try
+        {
+            using var content = new MemoryStream(attach.Content!, writable: false);
+            vault.CreateEntryWithAttachment(attach.Name, attach.Attachment, content);
+        }
+        catch (VaultException refused)
+        {
+            return Refuse(EditRefusalKind.Invalid, refused.Message);
+        }
+
+        return Done(new EditDone(EditAction.Attach, EditOutcome.Created, TerminalEdit.PathOf(attach.Name))
+        {
+            Names = [attach.Attachment],
+            Size = attach.Size,
+        });
     }
 
     private static EditCheck CheckRemoveAttachment(Vault vault, RemoveAttachment remove)
