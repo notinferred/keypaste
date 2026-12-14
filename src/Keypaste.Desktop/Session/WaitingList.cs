@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.Session;
 
 /// <summary>
 /// While a vault open in the app is locked, holds the requests that wait for its unlock, an agent's, a terminal's or a browser's, lists
-/// them on its unlock screen as Waiting to unlock (GL-130), and brings keypaste's window forward for them without the keyboard.
+/// them on its unlock screen as Waiting to unlock (GL-130), and puts them in front of the person through <see cref="BringForward"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,8 +17,8 @@ namespace Keypaste.Desktop.Session;
 /// shows and for the chosen vault, following the unlock screen as its vault changes and the chosen vault as <c>app.toml</c> changes.
 /// </para>
 /// <para>
-/// The first request after a lock brings the window forward at its vault's unlock, its field asleep; later ones join the list, and a
-/// hidden window comes back for a new one at most once every <see cref="ComesBackAtMost"/>. A browser's row is the person's own click,
+/// The first request after a lock is put in front of the person at its vault's unlock; later ones join the list, and a hidden window
+/// or closed card comes back for a new one at most once every <see cref="ComesBackAtMost"/>. A browser's row is the person's own click,
 /// so <see cref="AskUnlock"/> wakes the unlock at once (THREATS.md T-69); an agent's or a terminal's never does (T-7). No system
 /// notification is posted: the row is on the unlock screen, which only the person reads.
 /// </para>
@@ -93,10 +93,10 @@ internal sealed class WaitingList : IDisposable
     /// <summary>Puts a vault's unlock in front of the person, awake, for a browser's held request, on the UI thread: the vault's path and the request.</summary>
     internal Action<string, BrowserUnlockHeld>? AskUnlock { get; init; }
 
-    /// <summary>Brings the window forward at a vault's unlock without the keyboard, on the UI thread: the vault's path.</summary>
+    /// <summary>Puts a vault's unlock in front of the person for an agent's or a terminal's request, on the UI thread: the vault's path.</summary>
     internal Action<string>? BringForward { get; init; }
 
-    /// <summary>Whether keypaste's window is on screen, neither hidden nor minimized.</summary>
+    /// <summary>Whether keypaste's unlock card or window is on screen, the window neither hidden nor minimized.</summary>
     internal Func<bool> IsShowing { get; init; } = () => true;
 
     /// <summary>Raised on the UI thread once an agent's or a terminal's request joins the list.</summary>
@@ -330,7 +330,7 @@ internal sealed class WaitingList : IDisposable
 
     private string Home => _vaults.Home;
 
-    // An agent's or a terminal's request: the first after a lock brings the window forward, asleep, and a hidden one comes back at most every 30 seconds.
+    // An agent's or a terminal's request: the first after a lock is put in front of the person, and a hidden one comes back at most every 30 seconds.
     private void Added(UnlockWait request, string vault)
     {
         if (_disposed)

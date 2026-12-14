@@ -450,9 +450,10 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 **Mitigation.**
 
 - The password is typed only into the desktop app, or into the terminal of a command the person ran, such as `keypaste run` with the vault open in no app.
-- No agent's or terminal's request can make a password prompt appear.
+- No agent's or terminal's request can make a password prompt appear, except the unlock card below, which asks only for the vault's own master password and only inside keypaste.
 - 1.0.2: a request to a locked vault waits as a row in Waiting to unlock. The password field, Touch ID and Windows Hello stay asleep until the person presses Unlock.
 - The press brings keypaste in front, and only then does it ask.
+- Unreleased: with every vault locked, an agent's or a terminal's request puts up the unlock card in the corner of the screen where keypaste's menu bar or tray icon is, over the app in front, and keypaste's window stays where it is. The card takes the keyboard with its password field, but takes no key for a second after it gains focus, each time, and a click on its buttons counts only after 0.3 seconds, so typing already under way answers nothing. What is typed there goes into keypaste, never into the window that asked. Touch ID and Windows Hello ask only at the person's press in the card. Escape closes it, and the request still waits on the unlock screen.
 - A paired browser's row wakes them at once, since the person clicked in the browser (T-69).
 
 **Limit.**
@@ -461,9 +462,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 - On a Mac, it can make Touch ID ask where Touch ID can reopen the vault. A Dock click and another program's reopen request arrive alike.
 - A process that can type keys can press the search shortcut, which asks Windows Hello or Touch ID on the unlock screen. Any same-user program can on Windows and X11; on a Mac, one with the Accessibility permission.
 - Such a process can also press the asleep screen's Unlock once keypaste has the keyboard.
+- Unreleased: such a process can put the unlock card up whenever the app is locked, as it could put the unlock screen forward. Someone who learns to type their master password into any card at that corner could type it into a lookalike another program draws there.
+- Unreleased: with another vault unlocked, a request still brings the window forward without the keyboard at the locked vault's asleep form, and the card does not come up.
 - Next extension: a paired browser's request wakes the unlock, so whoever holds a pairing's key can too (T-69).
 
-**Status.** The terminal approver `v0.3.0`, removed in 1.0.1. The locked-app notice 1.0.0, replaced by Waiting to unlock, unreleased. A browser's unlock (T-69) unreleased.
+**Status.** The terminal approver `v0.3.0`, removed in 1.0.1. The locked-app notice 1.0.0, replaced by Waiting to unlock, unreleased. A browser's unlock (T-69) unreleased. The unlock card unreleased, tested in `WaitingListTests`.
 
 **Protected by.** [Your master password stays in keypaste](docs/security-features.md#your-master-password-stays-in-keypaste).
 

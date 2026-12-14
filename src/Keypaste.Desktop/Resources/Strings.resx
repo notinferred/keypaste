@@ -408,6 +408,8 @@
   <data name="URL" xml:space="preserve"><value>Website</value></data>
   <data name="Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
+  <data name="ReturnUnlocksEscCloses" xml:space="preserve"><value>Return unlocks · Esc closes</value></data>
   <data name="UnlockWithAKeyFileToo" xml:space="preserve"><value>Unlock with a key file too</value></data>
   <data name="UnlockWithAYubiKeyToo" xml:space="preserve"><value>Unlock with a YubiKey too</value></data>
   <data name="UnlockWithTouchId" xml:space="preserve"><value>Unlock with Touch ID</value></data>

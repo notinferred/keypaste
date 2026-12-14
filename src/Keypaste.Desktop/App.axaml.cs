@@ -81,6 +81,7 @@ internal sealed partial class App : Application, IDisposable
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
     private WaitingList? _waitingList;
+    private UnlockCardWindow? _unlockCard;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
@@ -1416,6 +1417,7 @@ internal sealed partial class App : Application, IDisposable
         _openNext = null;
         _tourDue = false;
 
+        CloseUnlockCard();
         _unlock?.Dispose();
 
         var screen = ++_unlockScreens;
@@ -1507,6 +1509,8 @@ internal sealed partial class App : Application, IDisposable
             _session.Lock(VaultLockReason.Closed);
             return;
         }
+
+        CloseUnlockCard();
 
         if (_vaults is { } vaults)
         {
@@ -1674,9 +1678,11 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: keypaste's window comes
-    /// forward at that vault's unlock, or the unlock it opens at, without the keyboard, its field, Touch ID and Windows Hello asleep until
-    /// the person presses Unlock (THREATS.md T-7). A window the person is in stays as it is.
+    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed. With every vault locked,
+    /// the unlock card (DX-059) comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so
+    /// the master password goes into keypaste and never into the window that asked; keypaste's window stays where it is, its field asleep
+    /// until the person presses Unlock (THREATS.md T-7). With another vault open, the window comes forward without the keyboard at that
+    /// vault's asleep form. A window the person is in stays as it is.
     /// </summary>
     private void BringForwardForWaiting(string? vault)
     {
@@ -1690,6 +1696,8 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        _desktop.MainWindow ??= _window;
+
         if (_shell is null && _unlock is { } unlock)
         {
             if (vault is not null)
@@ -1697,14 +1705,15 @@ internal sealed partial class App : Application, IDisposable
                 unlock.OfferWaiting(vault);
             }
 
-            unlock.Sleep();
+            ShowUnlockCard(unlock);
+            return;
         }
-        else if (vault is not null)
+
+        if (vault is not null)
         {
             _waitingList?.SleepFormsFor(vault);
         }
 
-        _desktop.MainWindow ??= _window;
         DockIconWithoutFocus?.Invoke();
 
         if (!_window.IsVisible)
@@ -1715,6 +1724,47 @@ internal sealed partial class App : Application, IDisposable
         }
 
         RaiseWithoutFocus?.Invoke(_window);
+    }
+
+    /// <summary>The unlock card open for the unlock screen's vault, or null while none is.</summary>
+    internal UnlockCardWindow? UnlockCard => _unlockCard;
+
+    /// <summary>Puts the unlock card up on <paramref name="unlock"/>, the unlock screen's own form, its field awake there; a card already up keeps its place and its focus.</summary>
+    private void ShowUnlockCard(UnlockViewModel unlock)
+    {
+        if (_unlockCard is { } shown && ReferenceEquals(shown.DataContext, unlock))
+        {
+            return;
+        }
+
+        CloseUnlockCard();
+        unlock.Wake();
+        var card = new UnlockCardWindow(unlock, Clock);
+        card.Closed += (_, _) =>
+        {
+            if (!ReferenceEquals(_unlockCard, card))
+            {
+                return;
+            }
+
+            _unlockCard = null;
+
+            // The window's own screen sleeps again once the card is gone, unless the person is in it.
+            if (!unlock.IsDisposed && _window is { IsActive: false })
+            {
+                unlock.Sleep();
+            }
+        };
+        _unlockCard = card;
+        card.Show();
+        card.Activate();
+    }
+
+    private void CloseUnlockCard()
+    {
+        var card = _unlockCard;
+        _unlockCard = null;
+        card?.Close();
     }
 
     /// <summary>The person pressed Unlock on the asleep screen: keypaste comes in front, and Touch ID or Windows Hello asks at once where it reopens the vault.</summary>
@@ -1754,7 +1804,7 @@ internal sealed partial class App : Application, IDisposable
             BrowserUnlocks = unlocks,
             AskUnlock = AskUnlockForBrowser,
             BringForward = BringForwardForWaiting,
-            IsShowing = () => _window is { IsVisible: true } window && window.WindowState != WindowState.Minimized,
+            IsShowing = () => _unlockCard is not null || (_window is { IsVisible: true } window && window.WindowState != WindowState.Minimized),
         };
         list.FormWoken += (_, form) =>
         {
@@ -1898,6 +1948,7 @@ internal sealed partial class App : Application, IDisposable
         _shortcuts = null;
         _shell?.Dispose();
         _shell = null;
+        CloseUnlockCard();
         _unlock?.Dispose();
         _unlock = null;
         _tray?.Dispose();

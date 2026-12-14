@@ -120,6 +120,13 @@ internal static class WindowInput
         Drain();
     }
 
+    internal static void Enter(TopLevel window)
+    {
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Drain();
+    }
+
     internal static void Escape(TopLevel window)
     {
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
