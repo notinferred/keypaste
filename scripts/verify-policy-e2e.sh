@@ -131,8 +131,9 @@ jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "pr
   || die "the owner did not record the rules change as the person's answer"
 
 # ===================================== C: a hand-edited Allow is ignored, though the old seal stays
-sed 's/^variable = "ask"$/variable = "allow"/' "$RULES" >"$RULES.edited" && mv "$RULES.edited" "$RULES"
-grep -q '^variable = "allow"$' "$RULES" || die "the gate could not edit the vault's rules"
+# A rule naming no type and no agent allows every type for every agent, written before the seal as the app writes rules.
+awk '/^\[\[seal\]\]$/ && !done { print "[[rule]]"; print "rule = \"allow\""; print ""; done = 1 } { print }' "$RULES" >"$RULES.edited" && mv "$RULES.edited" "$RULES"
+grep -q '^rule = "allow"$' "$RULES" || die "the gate could not edit the vault's rules"
 grep -q '^\[\[seal\]\]' "$RULES" || die "the edit dropped the seal, so this phase would prove less"
 
 before="$(prompts_drawn)"
@@ -143,7 +144,7 @@ wait $! || die "a hand-edited Allow was followed: the request did not reach a pe
 
 [ "$(prompts_drawn)" -eq $((before + 1)) ] || die "a hand-edited Allow was followed: the request did not reach a person"
 grep -q "$OTHER" "$OUT" && die "a hand-edited Allow released a value unasked"
-grep -q '^variable = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
+grep -q '^rule = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
 
 # ========================== D: with the vault open in no app, nothing is sealed and run stays off
 hold_stop
