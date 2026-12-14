@@ -431,7 +431,7 @@ public sealed class RestoreBackupTests : IDisposable
     }
 
     [Fact]
-    public void A_restore_keeps_the_vault_claimed_until_the_unlock_after_it_takes_the_claim_up()
+    public async Task A_restore_keeps_the_vault_claimed_until_the_unlock_after_it_takes_the_claim_up()
     {
         ChangeThroughTheApp("v1");
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _home);
@@ -451,6 +451,8 @@ public sealed class RestoreBackupTests : IDisposable
 
         session.Lock(VaultLockReason.Manual);
 
+        // The lock's save of the field types this unlock saw holds the claim until it finishes, as a save of uses does.
+        await session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.True(VaultClaim.TryAcquire(_home, _vaultPath, OwnerKind.CommandLine, out var free, out _));
         free.Dispose();
     }

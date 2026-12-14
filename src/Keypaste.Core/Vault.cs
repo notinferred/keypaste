@@ -2237,6 +2237,36 @@ public sealed class Vault : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Applies an edit and saves it with the uses pending, only when nothing else unsaved would go with it, as a lock's save on a thread of
+    /// its own does; otherwise nothing is applied or saved.
+    /// </summary>
+    /// <param name="edit">The edit, such as a record of keypaste's own; it says whether it changed anything.</param>
+    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
+    /// <returns>Whether it saved.</returns>
+    internal bool SaveOnly(Func<Vault, bool> edit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (_pending || _holdsForeignData || _isOldFormat || _keyDerivationChanged || !File.Exists(Path))
+            {
+                return false;
+            }
+
+            if (!edit(this) && _usesCounted == _usesSaved)
+            {
+                return false;
+            }
+        }
+
+        SaveUnlessCancelled(cancellationToken);
+        return true;
+    }
+
     /// <summary>Each distinct username an entry outside the recycle bin and keypaste's own groups holds, with how many entries hold it, for a username box to suggest; no other field is read.</summary>
     public IReadOnlyDictionary<string, int> ReadUsernameUses()
     {
