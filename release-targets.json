@@ -71,7 +71,7 @@
           "archive": "tar.gz",
           "cpu": "arm64",
           "advertised": true,
-          "os_floor": "macOS 14 or later",
+          "os_floor": "macOS 15 or later",
           "floor_evidence": "cited",
           "install_check": "macos",
           "advertised_on": [

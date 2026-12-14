@@ -22,7 +22,7 @@ readonly URL="https://github.com/jedisct1/libsodium/releases/download/$VERSION-R
 # The key upstream signs its releases with, as its installation guide gives it.
 readonly PUBLIC_KEY='RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
 # release-targets.json's floor for osx-arm64.
-readonly MACOS_FLOOR='14.0'
+readonly MACOS_FLOOR='15.0'
 
 die() { echo "::error::$*" >&2; exit 1; }
 

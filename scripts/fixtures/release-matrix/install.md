@@ -16,7 +16,7 @@ shasum -a 256 -c keypaste-1.0.0-osx-arm64.tar.gz.sha256 &&
 ```
 <!-- /install:macos -->
 
-**macOS 14 or later.** The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source). `libargon2.1.dylib` goes beside `keypaste` because it derives your vault's key faster; without it the key is the same and takes longer.
+**macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source). `libargon2.1.dylib` goes beside `keypaste` because it derives your vault's key faster; without it the key is the same and takes longer.
 
 A Mac's `PATH` leaves out `~/.local/bin`, so a terminal can't find `keypaste` until you add it once and open a new terminal:
 

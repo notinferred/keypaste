@@ -209,7 +209,7 @@ cask "keypaste" do
 
   auto_updates true
   depends_on arch: :arm64
-  depends_on macos: :sonoma
+  depends_on macos: :sequoia
 
   app "keypaste.app"
   # The command the app carries, linked onto PATH as the app's own Settings link does; the app updates both.
@@ -257,7 +257,7 @@ class Keypaste < Formula
 
   on_macos do
     depends_on arch: :arm64
-    depends_on macos: :sonoma
+    depends_on macos: :sequoia
   end
 
   on_linux do
@@ -523,7 +523,7 @@ CURL
   for n in 3 4 5; do has "$formula" "sha256 \"$(digest "$n")\""; done
   has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-linux-arm64.tar.gz"'
   has "$formula" 'url "https://dl.example.test/v9.9.9/keypaste-9.9.9-osx-arm64.tar.gz"'
-  has "$cask" 'depends_on macos: :sonoma'
+  has "$cask" 'depends_on macos: :sequoia'
   for entry in "keypaste-app.json keypaste-app-9.9.9-win-x64.msi $(digest 2)" "keypaste.json keypaste-9.9.9-win-x64.zip $(digest 6)"; do
     read -r file asset sha <<<"$entry"
     jq -e --arg url "https://dl.example.test/v9.9.9/$asset" --arg hash "$sha" '.architecture."64bit" == {url: $url, hash: $hash}' \

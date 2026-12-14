@@ -4,7 +4,7 @@
 
 ## macOS
 
-Apple Silicon. **macOS 14 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source).
+Apple Silicon. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source).
 
 ```sh
 brew install notinferred/keypaste/keypaste
