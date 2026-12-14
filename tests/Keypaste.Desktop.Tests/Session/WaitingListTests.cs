@@ -459,7 +459,7 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task The_card_takes_DESIGNs_values_in_Dark_and_the_apps_theme_otherwise() =>
+    public Task The_card_takes_its_own_dark_values_in_Dark_and_the_apps_theme_otherwise() =>
         WithList(async (_, _, screen, home, vault, clock, _, _) =>
         {
             await AskAsync(home, vault, "claude-code", "a value");

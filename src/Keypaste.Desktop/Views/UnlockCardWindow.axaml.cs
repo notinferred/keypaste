@@ -15,7 +15,7 @@ using Keypaste.Desktop.ViewModels;
 namespace Keypaste.Desktop.Views;
 
 /// <summary>
-/// The unlock card (DX-059): a locked vault's unlock that an agent's or a terminal's request puts in the corner of the screen where
+/// The unlock card: a locked vault's unlock that an agent's or a terminal's request puts in the corner of the screen where
 /// keypaste's menu bar or tray icon is, over whatever app is in front, without bringing keypaste's window forward. It takes the keyboard
 /// with its password field focused, but takes no key for <see cref="ArmingDelay"/>, so typing already under way answers nothing, and the
 /// master password goes into keypaste only, never the window that asked (THREATS.md T-7). It is a second view on the vault's own unlock form.
@@ -30,7 +30,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private const double _shadowBand = 24;
     private const string _arming = "arming";
 
-    // DESIGN's dark values for the theme tokens the card draws with, held over the app's own in Dark alone; light and high contrast keep the app's.
+    // The card's dark values, a blue-black ground under cooler text than the app's grey Dark, held over the theme tokens in Dark alone; light and high contrast keep the app's.
     private static readonly (string Key, Color Color)[] _designDark =
     [
         ("KpBgCard", Color.Parse("#0b111c")),
@@ -110,7 +110,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>Whether the card takes keys: it has had focus for <see cref="ArmingDelay"/>.</summary>
     internal bool IsArmed { get; private set; }
 
-    /// <summary>Which corner the card goes to: the one where each system puts keypaste's icon, as DX-008 and DX-009 place it.</summary>
+    /// <summary>Which corner the card goes to: the one where each system puts keypaste's icon, the menu bar's or top bar's at the top right, the tray's at the bottom right.</summary>
     internal static CardCorner CornerFor(bool windows) => windows ? CardCorner.BottomRight : CardCorner.TopRight;
 
     /// <summary>Where the window goes so the card's edge sits <c>8</c> px in from the side of <paramref name="area"/> and from the tray's edge at <paramref name="corner"/>; at the top the shadow band stays below the menu bar, which macOS keeps windows under.</summary>
@@ -126,7 +126,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         return new PixelPoint(Math.Max(area.X, x), Math.Max(area.Y, y));
     }
 
-    // In Dark the card takes DESIGN's values; in any other theme, high contrast's dark included, the app's tokens, and the agent ring is the app's agent-like KpInfo.
+    // In Dark the card takes its own values; in any other theme, high contrast's dark included, the app's tokens, and the agent ring is the app's agent-like KpInfo.
     private void FollowTheme()
     {
         var designs = ActualThemeVariant == ThemeVariant.Dark;
