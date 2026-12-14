@@ -371,8 +371,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal Core.Agents.AgentRules ReadAgentRules(Vault vault) =>
         RulesOf(vault).TryRead(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults;
 
-    private Core.Agents.IAgentRules RulesOf(Vault vault) =>
-        Identity is { } identity
+    private Core.Agents.IAgentRules RulesOf(Vault vault) => RulesOf(vault, Identity);
+
+    private Core.Agents.IAgentRules RulesOf(Vault vault, VaultIdentity? vaultIdentity) =>
+        vaultIdentity is { } identity
             ? new Core.Agents.SealedAgentRules(
                 Core.Agents.AgentRulesFile.For(_home, identity),
                 () => vault,
@@ -418,6 +420,40 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>What the person is told when the types they set could not be recorded on this computer.</summary>
     private static string TypesUnrecorded(string why) =>
         $"Saved, but keypaste could not record the field types on this computer ({why}). Until it can, agents get those fields as their stricter earlier types; set the types again to retry.";
+
+    /// <summary>
+    /// Writes under the seal the field types this unlock saw and this computer does not yet record, before the vault locks or keypaste quits,
+    /// so a looser type a synced copy brings while keypaste is closed keeps the stricter rule. Only new types are written, so the vault's
+    /// count of sealed writes rarely moves; a vault whose save would ask a hardware key's touch writes none.
+    /// </summary>
+    /// <remarks>A crash before a lock or a quit loses what was seen since the last sealed write; the next unlock sees the types the vault stores then.</remarks>
+    private void RecordSeenTypes()
+    {
+        Vault? vault;
+
+        lock (_gate)
+        {
+            vault = _hardwareKey is null ? _vault : null;
+        }
+
+        if (vault is null || Identity is not { } identity)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = new Core.Agents.SealedAgentRules(
+                Core.Agents.AgentRulesFile.For(_home, identity),
+                () => vault,
+                edit => SessionHost.Saved(Write(edit, changed => changed)),
+                Core.Agents.AgentRulesFile.Shared(_home)).TryRecordSeen(out _);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException or IOException or UnauthorizedAccessException)
+        {
+            // The lock goes on; what was seen is seen again at the next unlock.
+        }
+    }
 
     /// <summary>Records in the home's audit log a kind change that moved fields from one fixed type to another.</summary>
     /// <param name="name">The item.</param>
@@ -1306,7 +1342,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ProjectUpkeep.Attach(opened);
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
-        _ = ReadAgentRules(opened);
+        _ = RulesOf(opened, claim.Vault).TryRead(out _, out _);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -2323,6 +2359,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             WaitForQueuedWrites(UsesSaveWait);
         }
+
+        RecordSeenTypes();
 
         lock (_gate)
         {

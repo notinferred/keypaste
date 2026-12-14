@@ -176,6 +176,19 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         return true;
     }
 
+    /// <summary>
+    /// Writes under the seal the field types seen in this unlock and not yet recorded, as the app does when the vault locks or keypaste
+    /// quits; with none, nothing is written, so the vault's count of sealed writes moves only when there is something new.
+    /// </summary>
+    /// <param name="problem">Why they could not be written, otherwise empty.</param>
+    /// <returns>Whether every type seen is recorded.</returns>
+    /// <remarks>A crash before this, or before any other sealed change, loses what was seen; the next unlock sees the types the vault stores then.</remarks>
+    public bool TryRecordSeen(out string problem)
+    {
+        problem = string.Empty;
+        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryChange(rules => rules, out problem);
+    }
+
     /// <inheritdoc/>
     /// <remarks>A file whose seal does not hold is left as it is, so it still says the defaults hold.</remarks>
     public bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)

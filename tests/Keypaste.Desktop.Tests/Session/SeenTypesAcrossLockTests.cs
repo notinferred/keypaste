@@ -1,0 +1,58 @@
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Session;
+
+/// <summary>
+/// A field type the app saw is written under the seal when the vault locks, so a looser type another program or a synced copy writes while
+/// keypaste is closed keeps the stricter one at the next unlock (founder, 2026-12-14: "Confirm on this computer (Rec.)").
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class SeenTypesAcrossLockTests : IDisposable
+{
+    private const string _master = "seen-types-master";
+    private static readonly EntryName _item = new(string.Empty, "deploy");
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-seen-types-").FullName;
+    private readonly string _home;
+    private readonly string _vaultPath;
+
+    public SeenTypesAcrossLockTests()
+    {
+        _home = Directory.CreateDirectory(Path.Combine(_directory, "home")).FullName;
+        _vaultPath = Path.Combine(_directory, "vault.kdbx");
+
+        using var vault = ClaimedVault.Create(_vaultPath, _master);
+        vault.CreateEntry(new VaultEntry { Title = _item.Title }, [new FieldWrite("TOKEN", "SENTINEL-SEEN-TOKEN", Protect: false, FieldType.Secret)], []);
+        vault.Save();
+    }
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void A_secret_seen_before_a_lock_stays_a_secret_when_another_program_makes_it_text()
+    {
+        using (var first = new UnlockedScreens(_vaultPath, _master, home: _home))
+        {
+            Assert.Equal(FieldType.Secret, first.Vault.TypeOfCustom(_item, "TOKEN"));
+            first.Session.Lock(VaultLockReason.Manual);
+        }
+
+        var rules = Core.Agents.AgentRulesFile.For(_home, Core.Home.VaultIdentity.Of(_home, _vaultPath));
+        Assert.True(File.Exists(rules.Path), "the lock wrote no rules file");
+        Assert.Contains("[[types]]", File.ReadAllText(rules.Path), StringComparison.Ordinal);
+
+        using (var elsewhere = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.Equal(ItemEditOutcome.Edited, elsewhere.EditItem(_item, new ItemEdit { Fields = [new FieldEdit("TOKEN", "TOKEN", Type: FieldType.Text)] }).Outcome);
+            elsewhere.Save();
+            Assert.Equal(FieldType.Text, elsewhere.Fields(_item)!.Single().Type);
+        }
+
+        using var second = new UnlockedScreens(_vaultPath, _master, home: _home);
+
+        Assert.Equal(FieldType.Secret, second.Vault.TypeOfCustom(_item, "TOKEN"));
+    }
+}
