@@ -359,7 +359,8 @@ internal static class OwnerEdit
         {
             return await reading.WaitAsync(_moreInputWait);
         }
-        catch (TimeoutException) when (!reading.IsCompleted)
+        // Only the wait's own timeout means no more input; a TimeoutException the read threw is the read's failure.
+        catch (TimeoutException timeout) when (!ReferenceEquals(timeout, reading.Exception?.InnerException))
         {
             return false;
         }

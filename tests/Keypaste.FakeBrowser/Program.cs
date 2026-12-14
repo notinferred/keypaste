@@ -132,7 +132,8 @@ internal static class Program
         {
             await conversation.WaitAsync(within).ConfigureAwait(false);
         }
-        catch (TimeoutException) when (!conversation.IsCompleted)
+        // Only the wait's own timeout means the host did not answer; a TimeoutException the conversation threw is its failure.
+        catch (TimeoutException timeout) when (!ReferenceEquals(timeout, conversation.Exception?.InnerException))
         {
             await Console.Error.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{host} did not answer within {within.TotalSeconds:0} seconds")).ConfigureAwait(false);
             process.Kill(entireProcessTree: true);
