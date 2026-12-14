@@ -323,6 +323,9 @@ internal sealed class VariableRow(EnvVariable variable)
     public string Key => variable.Key;
     public string Value => variable.Value;
 
+    /// <summary>True for a File variable, whose value is its content as base64; absent otherwise, so a set without one is written as before.</summary>
+    public bool? File => variable.IsFile ? true : null;
+
     /// <summary>The set's values, or null for a set that was not released, so a refusal has no member to carry one in.</summary>
     public static IEnumerable<VariableRow>? Of(EnvResolved set) =>
         set.Outcome == EnvOutcome.Resolved ? set.Variables.Select(variable => new VariableRow(variable)) : null;

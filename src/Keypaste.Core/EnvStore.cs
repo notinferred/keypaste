@@ -4,8 +4,12 @@ namespace Keypaste.Core;
 
 /// <summary>One environment variable read out of a vault.</summary>
 /// <param name="Key">The variable's name, which is its field's.</param>
-/// <param name="Value">The variable's value.</param>
-public sealed record EnvVariable(string Key, string Value);
+/// <param name="Value">The variable's value; a File variable's content as base64, until it is served (<see cref="Launch.ServedFiles"/>).</param>
+public sealed record EnvVariable(string Key, string Value)
+{
+    /// <summary>Whether it is a File variable: an item's attachment, which reaches a run as the path it is served at, never as its value.</summary>
+    public bool IsFile { get; init; }
+}
 
 /// <summary>One profile of a project, as a listing shows it.</summary>
 /// <param name="Name">The profile's name.</param>

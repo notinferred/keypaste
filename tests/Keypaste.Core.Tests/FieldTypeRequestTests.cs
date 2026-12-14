@@ -248,7 +248,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, value), (named.Method, named.Value));
     }
 
-    /// <summary>A File has no release of its own yet, and a Reference to no item leads nowhere, so neither leaves as stored, whatever the answer (law 7).</summary>
+    /// <summary>A text field typed File is no file, which only an attachment is,, and a Reference to no item leads nowhere, so neither leaves as stored, whatever the answer (law 7).</summary>
     [Theory]
     [InlineData("BUNDLE")]
     [InlineData("LINKED")]

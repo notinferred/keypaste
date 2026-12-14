@@ -1487,7 +1487,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             shown = recordable ? named : [];
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
-            if (entries.Any(entry => !EntryExposure.Permits(exposure.Reach(entry.Name, _inner.Tags(entry.Name)), entry.Field)))
+            // A File variable is reached as its project's variable is, by its own name.
+            if (entries.Any(entry => !EntryExposure.Permits(exposure.Reach(entry.Name, _inner.Tags(entry.Name)), CredentialFields.AttachmentOf(entry.Field) ?? entry.Field)))
             {
                 (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see through this bridge", AuditMethod.OutOfScope);
                 return false;
@@ -1512,6 +1513,14 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             foreach (var (name, field) in entries)
             {
+                // A File variable is an attachment, which no reference names.
+                if (CredentialFields.AttachmentOf(field) is not null)
+                {
+                    referred.Add(null);
+                    decisions.Add((field, _inner.Decide(rules, request.ClientLabel, name, CredentialFields.Attachment, field)));
+                    continue;
+                }
+
                 _inner.Follow(name, field, out var source, out var broken);
 
                 if (broken is not null)
@@ -1540,8 +1549,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
-            // A run receives a value or a current code; a type with no release of its own yet never reaches one.
-            if (decisions.FirstOrDefault(entry => !FieldRelease.Reaches(entry.Decided.Type)) is { Field: { } unreleased } held)
+            // A run receives a value, a current code or a file served from memory; a type with no release of its own yet never reaches one.
+            if (decisions.FirstOrDefault(entry => !FieldRelease.ReachesRun(entry.Decided.Type)) is { Field: { } unreleased } held)
             {
                 (refused, refusedMethod) = ($"{unreleased} is a {FieldTypes.Word(held.Decided.Type)}, which a run does not receive yet", AuditMethod.Blocked);
                 return false;

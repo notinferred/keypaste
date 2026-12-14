@@ -136,6 +136,16 @@ internal static class Program
                     Console.Out.WriteLine(args[++i]);
                     break;
 
+                case "--cat-twice":
+                    // A file variable's path, opened and read whole twice, as a tool that reads its file again does.
+                    var served = Environment.GetEnvironmentVariable(args[++i]) ?? string.Empty;
+                    var first = File.ReadAllText(served);
+                    var second = File.ReadAllText(served);
+                    Console.Out.WriteLine(first);
+                    Console.Out.WriteLine(string.Equals(first, second, StringComparison.Ordinal) ? "same=yes" : "same=no");
+                    Console.Out.WriteLine($"path={served}");
+                    break;
+
                 case "--stderr":
                     Console.Error.WriteLine(args[++i]);
                     break;

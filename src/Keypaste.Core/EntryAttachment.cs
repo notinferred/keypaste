@@ -2,11 +2,14 @@ using System.Globalization;
 
 namespace Keypaste.Core;
 
-/// <summary>One attachment of an entry, named and sized and never read.</summary>
+/// <summary>One File field of an entry: a KeePass attachment, as KeePassXC keeps seeing it, named and sized and never read.</summary>
 /// <param name="Name">The attachment's name, as the file holds it.</param>
 /// <param name="Size">Its length in bytes.</param>
 public sealed record EntryAttachment(string Name, long Size)
 {
+    /// <summary>Its type, which every attachment has: a run is served it from memory, and an agent is given it as its rule for files says.</summary>
+    public static FieldType Type => FieldType.File;
+
     /// <summary>The most bytes keypaste attaches: 5 MiB, the size above which KeePassXC asks before attaching a file.</summary>
     /// <remarks>Only adding and replacing are held to it; a larger attachment another program made is listed, kept, removed and saved.</remarks>
     public const int MaximumSize = 5 * 1024 * 1024;

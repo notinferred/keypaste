@@ -943,13 +943,13 @@ public static partial class ApproverProtocol
 
             if (outcome == EnvOutcome.Resolved)
             {
-                if (problems.Count > 0 || !TryPairs(root, "variables", "value", out var variables))
+                if (problems.Count > 0 || !TryPairs(root, "variables", "value", out var pairs) || !TryVariables(root, pairs, out var variables))
                 {
                     return false;
                 }
 
                 reply = new EnvReply(
-                    EnvResolved.Released(project, [.. variables.Select(pair => new EnvVariable(pair.Key, pair.Value))], profile).WithWarnings(warnings),
+                    EnvResolved.Released(project, variables, profile).WithWarnings(warnings),
                     reason);
                 return true;
             }
@@ -1925,15 +1925,16 @@ public static partial class ApproverProtocol
             if (outcome == EnvOutcome.Resolved)
             {
                 if (problems.Count > 0
-                    || !TryPairs(root, "variables", "value", out var variables)
-                    || !TryFills(root, variables, out var fills))
+                    || !TryPairs(root, "variables", "value", out var pairs)
+                    || !TryVariables(root, pairs, out var variables)
+                    || !TryFills(root, pairs, out var fills))
                 {
                     return false;
                 }
 
                 set = EnvResolved.Released(
                     project,
-                    [.. variables.Select(pair => new EnvVariable(pair.Key, pair.Value))],
+                    variables,
                     profile,
                     fills: [.. fills.Select(pair => new EnvVariable(pair.Key, pair.Value))]);
             }
@@ -1972,6 +1973,28 @@ public static partial class ApproverProtocol
 
         return TryPairs(root, "fills", "value", out fills)
             && fills.TrueForAll(fill => variables.Exists(variable => string.Equals(variable.Key, fill.Key, StringComparison.Ordinal)));
+    }
+
+    /// <summary>A released set's variables, each marked a File variable where its row says <c>"file": true</c>, the only value that member takes.</summary>
+    private static bool TryVariables(JsonElement root, List<KeyValuePair<string, string>> pairs, [NotNullWhen(true)] out List<EnvVariable>? variables)
+    {
+        variables = null;
+        List<EnvVariable> read = new(pairs.Count);
+
+        foreach (var (row, pair) in root.GetProperty("variables").EnumerateArray().Zip(pairs))
+        {
+            var isFile = false;
+
+            if (row.TryGetProperty("file", out _) && (!TryBoolean(row, "file", out isFile) || !isFile))
+            {
+                return false;
+            }
+
+            read.Add(new EnvVariable(pair.Key, pair.Value) { IsFile = isFile });
+        }
+
+        variables = read;
+        return true;
     }
 
     private static bool TryPairs(

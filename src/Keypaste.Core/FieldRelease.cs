@@ -9,7 +9,7 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, a
-/// File nothing until its own release is built, and a Reference its source's value under the source's type, never its own text. A setup key, a Private key or a Passkey leaves as stored only to an agent
+/// File nothing but to a run, which is served it from memory, and a Reference its source's value under the source's type, never its own text. A setup key, a Private key or a Passkey leaves as stored only to an agent
 /// under a rule naming it that the person confirmed in the app.
 /// </remarks>
 public static class FieldRelease
@@ -19,6 +19,11 @@ public static class FieldRelease
     /// <returns>True for a type released as its value or as a current code; false for a Private key, a Passkey, a File and a Reference.</returns>
     public static bool Reaches(FieldType type) =>
         type is not (FieldType.File or FieldType.Reference) && FieldTypes.Of(type).Release is ReleaseForm.Value or ReleaseForm.CurrentCode;
+
+    /// <summary>Whether a field of this type can reach a run: as <see cref="Reaches"/> says, and a File, which the run is served from memory (law 4).</summary>
+    /// <param name="type">The field's type.</param>
+    /// <returns>True for a type <see cref="Reaches"/> accepts and for a File.</returns>
+    public static bool ReachesRun(FieldType type) => type == FieldType.File || Reaches(type);
 
     /// <summary>What a field gives on such a path: its value, or the current code computed from its setup key.</summary>
     /// <param name="type">The field's type.</param>
@@ -66,7 +71,7 @@ public static class FieldRelease
     /// <returns>Such as <c>is a private key, which keypaste never releases as stored</c>.</returns>
     public static string Refusal(FieldType type) => type switch
     {
-        FieldType.File => $"is a {FieldTypes.Word(type)}, which keypaste does not release this way yet",
+        FieldType.File => "is a file, which keypaste serves only to a run, or gives an agent that asks for it",
         FieldType.Reference => "is a reference keypaste could not follow to a value",
         _ => $"is a {FieldTypes.Word(type)}, which keypaste never releases as stored",
     };

@@ -67,4 +67,7 @@ public interface IProcessLauncher
     /// <param name="start">What to start.</param>
     /// <returns>How it ended, or that it started.</returns>
     ChildResult Run(ChildStart start);
+
+    /// <summary>Whether <see cref="Run"/> returns only once the child exits, so what is served to it can stop then.</summary>
+    bool WaitsForExit => true;
 }

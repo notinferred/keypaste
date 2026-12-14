@@ -1,6 +1,7 @@
 extern alias KeePass;
 
 using KeePass::KeePassLib;
+using KeePass::KeePassLib.Security;
 using KeePass::KeePassLib.Utility;
 
 
@@ -447,6 +448,7 @@ internal sealed partial class KeePassInterop
             List<KeyValuePair<string, string>> plain = [];
             List<string> names = [];
             List<string> laidOut = [];
+            List<EnvAttachment> files = [];
 
             // A value is read only from an entry a project tag names, so no other entry's fields are held.
             List<ProjectTag> members = [.. tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)];
@@ -467,6 +469,10 @@ internal sealed partial class KeePassInterop
                     .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
+                files.AddRange(entry.Binaries
+                    .Where(file => home ? EnvConvention.IsHomeVariableName(file.Key) : EnvConvention.IsEnvNamedField(file.Key))
+                    .OrderBy(file => file.Key, StringComparer.Ordinal)
+                    .Select(file => Attached(file.Key, file.Value)));
             }
 
             found.Add(new EnvEntry(Read(entry, groupPath), tags, fields)
@@ -477,6 +483,7 @@ internal sealed partial class KeePassInterop
                 LaidOutFields = laidOut,
                 FieldTypes = TypesOf(entry),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
+                Files = files,
             });
         }
 
@@ -486,6 +493,26 @@ internal sealed partial class KeePassInterop
             {
                 CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin);
             }
+        }
+    }
+
+    /// <summary>An attachment as project resolution reads it, its content read only when it is one keypaste serves.</summary>
+    private static EnvAttachment Attached(string name, ProtectedBinary content)
+    {
+        if (content.Length is 0 or > EntryAttachment.MaximumSize)
+        {
+            return new EnvAttachment(name, content.Length, string.Empty);
+        }
+
+        var bytes = content.ReadData();
+
+        try
+        {
+            return new EnvAttachment(name, bytes.Length, Convert.ToBase64String(bytes));
+        }
+        finally
+        {
+            Array.Clear(bytes);
         }
     }
 

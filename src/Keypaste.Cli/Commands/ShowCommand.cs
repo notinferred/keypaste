@@ -189,6 +189,8 @@ internal static class ShowCommand
             {
                 writer.WriteStartObject();
                 writer.WriteString("name", attachment.Name);
+                writer.WriteString("type", FieldTypes.Token(EntryAttachment.Type));
+                writer.WriteString("release", FieldTypes.ReleaseToken(FieldTypes.Of(EntryAttachment.Type).Release));
                 writer.WriteNumber("size", attachment.Size);
                 writer.WriteEndObject();
             }

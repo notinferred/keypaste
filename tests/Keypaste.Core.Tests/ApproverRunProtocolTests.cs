@@ -101,6 +101,22 @@ public sealed class ApproverRunProtocolTests
         Assert.DoesNotContain(_sentinel, decoded.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>A File variable crosses the pipe marked as one, so the runner serves it rather than putting its content in an environment.</summary>
+    [Fact]
+    public void AFileVariable_KeepsItsMark_AndAMarkOtherThanTrue_IsRejected()
+    {
+        var set = EnvResolved.Released("acme-api", [new EnvVariable("DEPLOY_KEY", "U0VOVElORUw=") { IsFile = true }, new EnvVariable("PORT", "5432")]);
+        const string released = """{"kind":"run","project":"p","profile":"dev","outcome":0,"reason":"ok","method":5,"entries":[],"problems":[],"variables":[{"key":"A","value":"eA==","file":""";
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunReply(set, AuditMethod.Prompt, "ok")), out RunReply? decoded));
+        Assert.Equal([true, false], decoded.Set.Variables.Select(variable => variable.IsFile));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new EnvReply(set, string.Empty)), out EnvReply? env));
+        Assert.Equal([true, false], env.Set.Variables.Select(variable => variable.IsFile));
+        Assert.True(Decodes(released + "true}]}"));
+        Assert.False(Decodes(released + "false}]}"));
+        Assert.False(Decodes(released + "\"yes\"}]}"));
+    }
+
     [Fact]
     public void AReplyWithVariablesOnARefusal_IsRejected()
     {
