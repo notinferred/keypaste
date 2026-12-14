@@ -48,6 +48,11 @@ public sealed class ServedFiles : IDisposable
             }
             catch (FormatException)
             {
+                content = [];
+            }
+
+            if (content.Length == 0)
+            {
                 Stop(started);
                 (served, error) = (null, $"the file variable {variable.Key} did not arrive whole");
                 return false;
@@ -61,6 +66,12 @@ public sealed class ServedFiles : IDisposable
             {
                 Stop(started);
                 (served, error) = (null, $"the file variable {variable.Key} could not be served from memory: {ex.Message}");
+                return false;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+            {
+                Stop(started);
+                (served, error) = (null, $"the file variable {variable.Key} could not be served from memory: this system's C library lacks a call keypaste serves files with{(OperatingSystem.IsLinux() ? " (memfd_create, in glibc 2.27 and later)" : string.Empty)}");
                 return false;
             }
             finally
@@ -88,6 +99,9 @@ public sealed class ServedFiles : IDisposable
             : variable)];
     }
 
+    /// <summary>Why a File variable stopped being served while the run lasted, naming it; null while every one is served.</summary>
+    public string? Failure => _served.Select(served => served.File.Failure is { } failure ? $"the file variable {served.Key} {failure}" : null).FirstOrDefault(failure => failure is not null);
+
     /// <inheritdoc/>
     public void Dispose() => Stop(_served);
 
@@ -113,4 +127,7 @@ internal interface IServedFile : IDisposable
 {
     /// <summary>Where a reader opens it.</summary>
     string Path { get; }
+
+    /// <summary>Why it stopped being served before it was disposed, such as <c>stopped being served after a read: …</c>; otherwise null.</summary>
+    string? Failure => null;
 }

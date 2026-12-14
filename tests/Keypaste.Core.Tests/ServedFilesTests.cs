@@ -221,6 +221,142 @@ public sealed class ServedFilesTests
         Assert.False(Exists(launcher.Served!));
     }
 
+    /// <summary>The memfd is close-on-exec, so no child inherits it, another run's or a background one's; the path still reaches it.</summary>
+    [Fact]
+    public void On_Linux_no_child_inherits_the_memfd()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "a memfd is Linux's");
+
+        Assert.True(ServedFiles.TryServe(Set(_content), out var served, out var error), error);
+
+        using (served)
+        {
+            var path = served.Over(Set(_content)).Single(variable => variable.Key == "DEPLOY_KEY").Value;
+            var flags = File.ReadAllLines($"/proc/self/fdinfo/{Path.GetFileName(path)}").Single(line => line.StartsWith("flags:", StringComparison.Ordinal));
+            var closeOnExec = Convert.ToInt64(flags["flags:".Length..].Trim(), 8) & 0x80000;
+
+            Assert.NotEqual(0, closeOnExec);
+        }
+    }
+
+    /// <summary>The pipe's access list names the current user alone.</summary>
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void On_Windows_only_the_current_user_may_open_the_pipe()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "the named pipe is Windows's");
+
+        Assert.True(ServedFiles.TryServe(Set(_content), out var served, out var error), error);
+
+        using (served)
+        {
+            var path = served.Over(Set(_content)).Single(variable => variable.Key == "DEPLOY_KEY").Value;
+            using var client = new System.IO.Pipes.NamedPipeClientStream(".", path[9..], System.IO.Pipes.PipeDirection.In);
+            client.Connect(TimeSpan.FromSeconds(5));
+            var rules = System.IO.Pipes.PipesAclExtensions.GetAccessControl(client)
+                .GetAccessRules(includeExplicit: true, includeInherited: true, typeof(System.Security.Principal.SecurityIdentifier))
+                .Cast<System.Security.AccessControl.AccessRule>()
+                .ToList();
+
+            Assert.Equal(System.Security.Principal.WindowsIdentity.GetCurrent().User, Assert.Single(rules).IdentityReference);
+        }
+    }
+
+    /// <summary>A FIFO that cannot be renewed is said, and its path removed, so the run's next open fails at once and the run fails.</summary>
+    [Fact]
+    public void On_macOS_a_FIFO_that_cannot_be_renewed_fails_the_run_rather_than_hanging_it()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the FIFO is macOS's");
+
+        string? folder = null;
+
+        try
+        {
+            var result = EnvLaunch.Start(EnvResolved.Released("acme", Set(_content)), new LaunchTarget("tool", []), new Dictionary<string, string>(), new Launcher(start =>
+            {
+                var path = start.Environment["DEPLOY_KEY"];
+                folder = Path.GetDirectoryName(path)!;
+                Assert.Equal(_content, File.ReadAllBytes(path));
+
+                // A folder where the next FIFO goes makes the renewal fail.
+                Directory.CreateDirectory(Path.Combine(folder, ".next"));
+                Assert.Equal(_content, File.ReadAllBytes(path));
+                Assert.Throws<FileNotFoundException>(() => File.ReadAllBytes(path));
+            }));
+
+            Assert.Equal(ChildOutcome.Failed, result.Outcome);
+            Assert.StartsWith("the file variable DEPLOY_KEY stopped being served after a read", result.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (folder is not null && Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>A reader that opens the file and reads nothing holds neither the next reader nor the end of the run.</summary>
+    [Fact]
+    public void A_reader_that_never_reads_holds_neither_the_next_reader_nor_the_end()
+    {
+        Assert.SkipWhen(OperatingSystem.IsLinux(), "a memfd has no writer to hold");
+
+        var large = new byte[1024 * 1024];
+        Random.Shared.NextBytes(large);
+        Assert.True(ServedFiles.TryServe(Set(large), out var served, out var error), error);
+        string path;
+        var stopping = Stopwatch.StartNew();
+
+        using (served)
+        {
+            path = served.Over(Set(large)).Single(variable => variable.Key == "DEPLOY_KEY").Value;
+            using var stalled = new FileStream(path, FileMode.Open, FileAccess.Read);
+
+            Assert.Equal(large, File.ReadAllBytes(path));
+            stopping.Restart();
+        }
+
+        Assert.True(stopping.Elapsed < TimeSpan.FromSeconds(5), stopping.Elapsed.ToString());
+        Assert.False(Exists(path));
+    }
+
+    /// <summary>A line of a file's content printed alone is scrubbed from a run's output, as the whole content is.</summary>
+    [Fact]
+    public void A_line_of_a_files_content_is_scrubbed_on_its_own()
+    {
+        var resolved = EnvResolved.Released("acme", Set(_content), fills: [new EnvVariable("DEPLOY_KEY", Encoding.UTF8.GetString(_content).Trim())]);
+        var scrubbed = OutputScrubber.For(resolved.ScrubbedFromOutput).Scrub(new CapturedOutput(Encoding.UTF8.GetBytes("key line: SENTINEL-SERVED-FILE\n"), 31, HeadCut: false));
+
+        Assert.DoesNotContain("SENTINEL-SERVED-FILE", scrubbed.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>A run folder a killed keypaste left is removed by the next one that serves a file, and a live run's is left.</summary>
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    public void On_macOS_a_folder_a_killed_run_left_is_removed()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "the FIFO is macOS's");
+
+        using var ended = Process.Start("/usr/bin/true")!;
+        ended.WaitForExit();
+        var stale = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"keypaste-run-{ended.Id}-{Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))}")).FullName;
+        var live = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"keypaste-run-{Environment.ProcessId}-{Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))}")).FullName;
+        File.WriteAllText(Path.Combine(stale, "DEPLOY_KEY"), string.Empty);
+
+        try
+        {
+            FifoFile.RemoveStale();
+
+            Assert.False(Directory.Exists(stale));
+            Assert.True(Directory.Exists(live));
+        }
+        finally
+        {
+            Directory.Delete(live);
+        }
+    }
+
     // Listing the pipes, since opening one by path would take a connection.
     private static bool Exists(string path) =>
         OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase) : Path.Exists(path);
@@ -255,6 +391,16 @@ public sealed class ServedFilesTests
         {
             Environment = start.Environment;
             Read = File.ReadAllBytes(start.Environment[key]);
+            return new ChildResult(ChildOutcome.Exited, 0, string.Empty);
+        }
+    }
+
+    /// <summary>Runs a step as the child, as a launcher that waits for its child does.</summary>
+    private sealed class Launcher(Action<ChildStart> child) : IProcessLauncher
+    {
+        public ChildResult Run(ChildStart start)
+        {
+            child(start);
             return new ChildResult(ChildOutcome.Exited, 0, string.Empty);
         }
     }

@@ -2873,7 +2873,8 @@ public sealed class Vault : IDisposable
                 return read;
             }
 
-            snapshot = new EnvSnapshot(_interop.ReadEnvEntries(), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
+            // A release reads a File variable's content; every other read takes its name and size alone.
+            snapshot = new EnvSnapshot(_interop.ReadEnvEntries(fileContents: true), _interop.ReadGroupPaths()) { Records = _interop.ReadProjectRecords() };
             return SavedRead.Current;
         }
     }

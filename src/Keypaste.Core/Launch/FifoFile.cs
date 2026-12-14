@@ -1,5 +1,9 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text.RegularExpressions;
 
 namespace Keypaste.Core.Launch;
 
@@ -15,26 +19,36 @@ namespace Keypaste.Core.Launch;
 /// <para>
 /// Once a reader opens it, a new FIFO is renamed into its place before the content is written, since a FIFO a writer opens again
 /// before its reader saw the end gives that reader the content twice. So readers that open it one after another each read it whole;
-/// two that open it at the same moment share one stream, and a reader cannot
-/// seek in it or learn its size. <c>DllImport</c> for the reason <c>PipeCaller</c> gives, and <c>open</c> is declared without its
-/// variadic mode, which a FIFO's open never takes, since arm64 macOS passes variadic arguments differently.
+/// two that open it at the same moment share one stream, and a reader cannot seek in it or learn its size. Each reader is written to
+/// on a thread of its own, and one that reads nothing for <see cref="Stall"/> is given up on, so it holds neither the next reader nor
+/// the end of the run.
+/// </para>
+/// <para>
+/// <c>DllImport</c> for the reason <c>PipeCaller</c> gives, and <c>open</c> is declared without its variadic mode, which a FIFO's
+/// open never takes, since arm64 macOS passes variadic arguments differently.
 /// </para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
-internal sealed class FifoFile : IServedFile
+internal sealed partial class FifoFile : IServedFile
 {
+    private const string _prefix = "keypaste-run-";
     private const int _readOnly = 0x0;
     private const int _writeOnly = 0x1;
     private const int _nonBlocking = 0x4;
     private const int _interrupted = 4;
+    private const int _chunk = 4096;
     private const uint _ownerOnly = 0x1C0;
     private const uint _ownerReadWrite = 0x180;
     private static readonly TimeSpan _stopGrace = TimeSpan.FromSeconds(2);
+    private static readonly Lazy<bool> _staleRemoved = new(RemoveStale);
 
     private readonly byte[] _content;
     private readonly string _folder;
     private readonly Thread _serving;
+    private readonly ConcurrentDictionary<Reader, byte> _readers = new();
+    private readonly Timer _watch;
     private volatile bool _stopping;
+    private volatile string? _failure;
 
     /// <summary>Makes the folder and the FIFO and starts serving it.</summary>
     /// <param name="name">The FIFO's name in its folder, a variable's name.</param>
@@ -42,8 +56,13 @@ internal sealed class FifoFile : IServedFile
     /// <exception cref="IOException">The folder or the FIFO could not be made.</exception>
     internal FifoFile(string name, byte[] content)
     {
+        _ = _staleRemoved.Value;
         _content = [.. content];
-        _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "keypaste-run-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)));
+
+        // The process is named, so a folder a killed run left is told from one a live run serves.
+        _folder = System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(),
+            string.Create(CultureInfo.InvariantCulture, $"{_prefix}{Environment.ProcessId}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16))}"));
         Path = System.IO.Path.Combine(_folder, name);
 
         // mkdir refuses a name already there, so the folder is this run's alone.
@@ -61,15 +80,19 @@ internal sealed class FifoFile : IServedFile
             throw failed;
         }
 
+        _watch = new Timer(_ => Watch(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         _serving = new Thread(Serve) { IsBackground = true, Name = "keypaste file variable" };
         _serving.Start();
     }
 
+    /// <summary>How long a reader may read nothing before it is given up on.</summary>
+    internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(10);
+
     /// <inheritdoc/>
     public string Path { get; }
 
-    /// <summary>The folder the FIFO is in, which disposing removes.</summary>
-    internal string Folder => _folder;
+    /// <inheritdoc/>
+    public string? Failure => _failure;
 
     /// <inheritdoc/>
     public void Dispose()
@@ -90,8 +113,22 @@ internal sealed class FifoFile : IServedFile
             _ = Close(waking);
         }
 
+        // A reader still being written to is given up on now; the watch drains it until its writer ends.
+        var until = Stopwatch.StartNew();
+
+        while (!_readers.IsEmpty && until.Elapsed < _stopGrace)
+        {
+            Watch();
+            Thread.Sleep(10);
+        }
+
+        _watch.Dispose();
         Remove();
-        Array.Clear(_content);
+
+        if (_readers.IsEmpty)
+        {
+            Array.Clear(_content);
+        }
     }
 
     private void Serve()
@@ -107,6 +144,8 @@ internal sealed class FifoFile : IServedFile
                     continue;
                 }
 
+                _failure = string.Create(CultureInfo.InvariantCulture, $"stopped being served: open failed with error {Marshal.GetLastPInvokeError()}");
+                _ = Unlink(Nul(Path));
                 return;
             }
 
@@ -116,10 +155,21 @@ internal sealed class FifoFile : IServedFile
                 return;
             }
 
+            // keypaste's own reader of this FIFO, opened before the rename so it is this one, lets a reader that stalls be given up on.
+            var reader = new Reader(descriptor, Open(Nul(Path), _readOnly | _nonBlocking));
+            _readers[reader] = 0;
+
             // The next opener gets a FIFO of its own, so this reader alone reads this one, and reads its end.
             var renewed = Renew();
-            WriteAll(descriptor);
-            _ = Close(descriptor);
+
+            if (!renewed)
+            {
+                // Said, and the path removed, so the run's next open fails at once rather than waiting for a writer that never comes.
+                _failure = string.Create(CultureInfo.InvariantCulture, $"stopped being served after a read: the next FIFO could not be made (error {Marshal.GetLastPInvokeError()})");
+                _ = Unlink(Nul(Path));
+            }
+
+            new Thread(() => Write(reader)) { IsBackground = true, Name = "keypaste file variable reader" }.Start();
 
             if (!renewed)
             {
@@ -136,26 +186,56 @@ internal sealed class FifoFile : IServedFile
         return MakeFifo(next, _ownerReadWrite) == 0 && Rename(next, Nul(Path)) == 0;
     }
 
-    // A reader that closes early ends its own copy: the runtime ignores SIGPIPE, so the write fails and the next open is served.
-    private void WriteAll(int descriptor)
+    // A reader that closes early ends its own copy: the runtime ignores SIGPIPE, so the write fails.
+    private void Write(Reader reader)
     {
-        var written = 0;
-
-        while (written < _content.Length)
+        try
         {
-            var count = Write(descriptor, ref _content[written], _content.Length - written);
+            var written = 0;
 
-            if (count < 0 && Marshal.GetLastPInvokeError() == _interrupted)
+            while (written < _content.Length)
             {
-                continue;
-            }
+                var count = WriteBytes(reader.Writer, ref _content[written], Math.Min(_chunk, _content.Length - written));
 
-            if (count <= 0)
+                if (count < 0 && Marshal.GetLastPInvokeError() == _interrupted)
+                {
+                    continue;
+                }
+
+                if (count <= 0)
+                {
+                    return;
+                }
+
+                written += (int)count;
+                reader.Progressed();
+            }
+        }
+        finally
+        {
+            _ = Close(reader.Writer);
+            _readers.TryRemove(reader, out _);
+
+            if (reader.Own >= 0)
             {
-                return;
+                _ = Close(reader.Own);
             }
+        }
+    }
 
-            written += (int)count;
+    /// <summary>Drains each reader that read nothing for <see cref="Stall"/>, or every one once stopping, so its writer finishes.</summary>
+    private void Watch()
+    {
+        foreach (var reader in _readers.Keys)
+        {
+            if ((_stopping || reader.Idle > Stall) && reader.Own >= 0)
+            {
+                var scratch = new byte[_chunk];
+
+                while (ReadBytes(reader.Own, scratch, scratch.Length) > 0)
+                {
+                }
+            }
         }
     }
 
@@ -166,9 +246,63 @@ internal sealed class FifoFile : IServedFile
         _ = RemoveDirectory(Nul(_folder));
     }
 
+    /// <summary>Removes each run folder a keypaste process that no longer runs left, such as one killed while it served.</summary>
+    internal static bool RemoveStale()
+    {
+        try
+        {
+            foreach (var folder in Directory.EnumerateDirectories(System.IO.Path.GetTempPath(), _prefix + "*"))
+            {
+                if (RunFolder().Match(System.IO.Path.GetFileName(folder)) is { Success: true } match
+                    && int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var owner)
+                    && owner != Environment.ProcessId
+                    && !IsRunning(owner))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A folder that cannot be removed now is tried again by the next process that serves a file.
+        }
+
+        return true;
+    }
+
+    private static bool IsRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    [GeneratedRegex("^keypaste-run-([0-9]+)-[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
+    private static partial Regex RunFolder();
+
     private static byte[] Nul(string path) => Encoding.UTF8.GetBytes(path + "\0");
 
     private static IOException Failed(string call) => new(Invariant($"{call} failed with error {Marshal.GetLastPInvokeError()}"));
+
+    /// <summary>One reader's FIFO: the end written to and keypaste's own reader of it.</summary>
+    private sealed class Reader(int writer, int own)
+    {
+        private long _progress = Stopwatch.GetTimestamp();
+
+        internal int Writer { get; } = writer;
+
+        internal int Own { get; } = own;
+
+        internal TimeSpan Idle => Stopwatch.GetElapsedTime(Interlocked.Read(ref _progress));
+
+        internal void Progressed() => Interlocked.Exchange(ref _progress, Stopwatch.GetTimestamp());
+    }
 
     [DllImport("libc", EntryPoint = "mkdir", ExactSpelling = true, SetLastError = true)]
     private static extern int MakeDirectory(byte[] nulTerminatedPath, uint mode);
@@ -180,7 +314,10 @@ internal sealed class FifoFile : IServedFile
     private static extern int Open(byte[] nulTerminatedPath, int flags);
 
     [DllImport("libc", EntryPoint = "write", ExactSpelling = true, SetLastError = true)]
-    private static extern nint Write(int descriptor, ref byte buffer, nint count);
+    private static extern nint WriteBytes(int descriptor, ref byte buffer, nint count);
+
+    [DllImport("libc", EntryPoint = "read", ExactSpelling = true, SetLastError = true)]
+    private static extern nint ReadBytes(int descriptor, [Out] byte[] buffer, nint count);
 
     [DllImport("libc", EntryPoint = "close", ExactSpelling = true, SetLastError = true)]
     private static extern int Close(int descriptor);

@@ -114,6 +114,13 @@ internal static class ToolText
         nothing was started and nothing was kept.
         """;
 
+    /// <summary>Why an approved run that ran is still reported failed: a file variable stopped being served while it ran.</summary>
+    /// <param name="program">The program's absolute path.</param>
+    /// <param name="failure">Which file variable stopped and why, naming no value.</param>
+    /// <returns>The refusal.</returns>
+    internal static string RunFileStopped(string program, string failure) =>
+        $"keypaste: FAILED. '{program}' ran, but {failure}, so it may have run without it. Its output is not returned. This call was recorded in the audit log.";
+
     /// <summary>Why an approved run did not start.</summary>
     /// <param name="program">The program's absolute path.</param>
     /// <param name="error">Why it could not be started, in the operating system's words.</param>

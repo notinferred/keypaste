@@ -206,12 +206,13 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>
-    internal IReadOnlyList<EnvEntry> ReadEnvEntries()
+    /// <param name="fileContents">Whether a File variable's content is read too, which only a release does; otherwise its name and size.</param>
+    internal IReadOnlyList<EnvEntry> ReadEnvEntries(bool fileContents = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EnvEntry> found = [];
-        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin());
+        CollectEnvEntries(_database.RootGroup, string.Empty, found, Bin(), fileContents);
         return found;
     }
 
@@ -439,7 +440,7 @@ internal sealed partial class KeePassInterop
         return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]) { Types = types };
     }
 
-    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin)
+    private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -472,7 +473,7 @@ internal sealed partial class KeePassInterop
                 files.AddRange(entry.Binaries
                     .Where(file => home ? EnvConvention.IsHomeVariableName(file.Key) : EnvConvention.IsEnvNamedField(file.Key))
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
-                    .Select(file => Attached(file.Key, file.Value)));
+                    .Select(file => Attached(file.Key, file.Value, fileContents)));
             }
 
             found.Add(new EnvEntry(Read(entry, groupPath), tags, fields)
@@ -491,17 +492,17 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin);
+                CollectEnvEntries(child, ChildPath(groupPath, child.Name), found, bin, fileContents);
             }
         }
     }
 
     /// <summary>An attachment as project resolution reads it, its content read only when it is one keypaste serves.</summary>
-    private static EnvAttachment Attached(string name, ProtectedBinary content)
+    private static EnvAttachment Attached(string name, ProtectedBinary content, bool read)
     {
-        if (content.Length is 0 or > EntryAttachment.MaximumSize)
+        if (!read || content.Length is 0 or > EntryAttachment.MaximumSize)
         {
-            return new EnvAttachment(name, content.Length, string.Empty);
+            return new EnvAttachment(name, content.Length, null);
         }
 
         var bytes = content.ReadData();

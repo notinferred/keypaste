@@ -269,6 +269,11 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 CaptureLimits.Default,
                 TimeSpan.FromSeconds(call.TimeoutSeconds),
                 cancellationToken).ConfigureAwait(false);
+
+            if (served.Failure is { } failure)
+            {
+                return ToolResults.Refuse(ToolText.RunFileStopped(program, failure));
+            }
         }
 
         if (result.Outcome != ChildOutcome.Exited)

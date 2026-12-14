@@ -24,6 +24,8 @@ namespace Keypaste.Core.Launch;
 internal sealed class PipeFile : IServedFile
 {
     private const uint _outbound = 0x2;
+    private const uint _overlapped = 0x40000000;
+    private const int _chunk = 4096;
     private const uint _firstInstance = 0x80000;
     private const uint _rejectRemoteClients = 0x8;
     private const uint _unlimitedInstances = 255;
@@ -35,6 +37,7 @@ internal sealed class PipeFile : IServedFile
     private readonly CancellationTokenSource _stop = new();
     private NamedPipeServerStream? _waiting;
     private volatile bool _stopping;
+    private volatile string? _failure;
 
     /// <summary>Makes the pipe's first instance and starts serving it.</summary>
     /// <param name="content">The content, which this copies.</param>
@@ -62,6 +65,12 @@ internal sealed class PipeFile : IServedFile
 
     /// <inheritdoc/>
     public string Path { get; }
+
+    /// <inheritdoc/>
+    public string? Failure => _failure;
+
+    /// <summary>How long a reader may read nothing before it is given up on.</summary>
+    internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc/>
     public void Dispose()
@@ -100,9 +109,10 @@ internal sealed class PipeFile : IServedFile
             }
             catch (IOException)
             {
-                // A reader gone before it was accepted; the instance is made anew.
-                Interlocked.Exchange(ref _waiting, null)?.Dispose();
-                _waiting = Next();
+                // A reader gone before it was accepted; its replacement holds the name before this instance is let go.
+                var replacement = Next();
+                connecting.Dispose();
+                _waiting = replacement;
                 continue;
             }
 
@@ -115,7 +125,7 @@ internal sealed class PipeFile : IServedFile
                 return;
             }
 
-            _ = Task.Run(() => Give(connecting));
+            _ = Task.Run(() => GiveAsync(connecting));
         }
     }
 
@@ -125,24 +135,33 @@ internal sealed class PipeFile : IServedFile
         {
             return Instance(first: false);
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            // No later reader is served; the run reads what it already opened.
+            // Said, so the run learns a later open found nothing; the run reads what it already opened.
+            _failure = $"stopped being served after a read: {ex.Message}";
             return null;
         }
     }
 
-    private void Give(NamedPipeServerStream connected)
+    // A reader that reads nothing for Stall, or is still being written to once serving stops, is given up on.
+    private async Task GiveAsync(NamedPipeServerStream connected)
     {
-        using (connected)
+        await using (connected.ConfigureAwait(false))
         {
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+
             try
             {
-                connected.Write(_content);
-                connected.Flush();
-                connected.WaitForPipeDrain();
+                for (var written = 0; written < _content.Length; written += _chunk)
+                {
+                    idle.CancelAfter(Stall);
+                    await connected.WriteAsync(_content.AsMemory(written, Math.Min(_chunk, _content.Length - written)), idle.Token).ConfigureAwait(false);
+                }
+
+                idle.CancelAfter(Stall);
+                await Task.Run(connected.WaitForPipeDrain, CancellationToken.None).WaitAsync(idle.Token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
             {
                 // A reader that closed early ends its own copy.
             }
@@ -153,8 +172,9 @@ internal sealed class PipeFile : IServedFile
     {
         var user = WindowsIdentity.GetCurrent().User?.Value ?? throw new IOException("the current user has no SID");
 
-        // Protected, so nothing is inherited, and granting the current user alone.
-        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW($"D:P(A;;GA;;;{user})", 1, out var descriptor, 0))
+        // Protected, so nothing is inherited, granting the current user alone, and labelled Medium, so a Low-integrity process of the same
+        // user, such as a sandboxed one, can neither read, write nor execute it.
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW($"D:P(A;;GA;;;{user})S:(ML;;NRNWNX;;;ME)", 1, out var descriptor, 0))
         {
             throw new IOException("the pipe's access list could not be made", new Win32Exception(Marshal.GetLastPInvokeError()));
         }
@@ -164,7 +184,7 @@ internal sealed class PipeFile : IServedFile
         try
         {
             var attributes = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), Descriptor = descriptor, Inherit = 0 };
-            handle = CreateNamedPipeW(Path, _outbound | (first ? _firstInstance : 0), _rejectRemoteClients, _unlimitedInstances, 0, 0, 0, ref attributes);
+            handle = CreateNamedPipeW(Path, _outbound | _overlapped | (first ? _firstInstance : 0), _rejectRemoteClients, _unlimitedInstances, 0, 0, 0, ref attributes);
 
             if (handle.IsInvalid)
             {
@@ -173,7 +193,7 @@ internal sealed class PipeFile : IServedFile
                     new Win32Exception(Marshal.GetLastPInvokeError()));
             }
 
-            var stream = new NamedPipeServerStream(PipeDirection.Out, isAsync: false, isConnected: false, handle);
+            var stream = new NamedPipeServerStream(PipeDirection.Out, isAsync: true, isConnected: false, handle);
             handle = null;
             return stream;
         }

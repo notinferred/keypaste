@@ -89,7 +89,7 @@ public sealed class AttachmentVerbTests : IDisposable
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--json"));
-        Assert.EndsWith(""","attachments":[{"name":"statement.pdf","type":"file","size":4096}]}""" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
+        Assert.EndsWith(""","attachments":[{"name":"statement.pdf","type":"file","release":"value","size":4096}]}""" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
