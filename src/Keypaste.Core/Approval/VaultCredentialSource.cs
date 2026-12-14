@@ -284,9 +284,14 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        if (type is { } typed && FieldTypes.Of(typed).Release == ReleaseForm.CurrentCode)
+        switch (type is { } typed ? FieldTypes.Of(typed).Release : ReleaseForm.Value)
         {
-            return TryCompute(field, stored, out value, out failure);
+            case ReleaseForm.CurrentCode:
+                return TryCompute(field, stored, out value, out failure);
+            case ReleaseForm.Never or ReleaseForm.UseUnseen:
+                // Such as a private key or a passkey: nothing of it leaves, whatever the answer (law 7).
+                failure = CredentialFailure.NoSuchField;
+                return false;
         }
 
         if (!TryFill(name, stored, out var text, out failure, out unfilled))

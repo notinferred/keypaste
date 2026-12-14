@@ -345,9 +345,10 @@ internal sealed record FieldTypeChoice(FieldType Type)
 
     internal static FieldTypeChoice Of(FieldType type) => All.FirstOrDefault(choice => choice.Type == type) ?? new(type);
 
-    /// <summary>Whether a field of this type is drawn masked, with an input that keeps its value unless typed over.</summary>
-    /// <remarks>A Note's row here shows its lines in the clear, as the multi-line rows before it did.</remarks>
-    internal static bool Masks(FieldType type) => type is FieldType.Secret or FieldType.OneTimeCode;
+    /// <summary>Whether a field of this type is drawn masked and kept protected: one that starts hidden, or a special one, which never shows its stored value as is.</summary>
+    /// <remarks>A Note's row here shows its lines in the clear, as the multi-line rows before it did, since the masked input takes one line.</remarks>
+    internal static bool Masks(FieldType type) =>
+        type != FieldType.Note && FieldTypes.Of(type) is { StartsHidden: true } or { Group: FieldMenuGroup.Special };
 
     /// <inheritdoc/>
     public override string ToString() => Label;
