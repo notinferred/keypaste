@@ -116,7 +116,7 @@ public static class GitIgnore
         }
 
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var separator = text.Length == 0 || text.EndsWith('\n') ? string.Empty : newline;
+        var separator = text.Length == 0 || text.EndsWith('\n', StringComparison.Ordinal) ? string.Empty : newline;
         var written = Encoding.UTF8.GetBytes(text + separator + line + newline);
 
         try

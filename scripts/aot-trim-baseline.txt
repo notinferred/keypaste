@@ -11,12 +11,6 @@
 #                      written either way; only the permission copy is skipped, which is already
 #                      what happens on any machine without Mono.Posix installed - that is, all
 #                      of them, since .NET Core.
-#   NativeLib.cs       ProcessArchitecture probing. It picks KeePassLib's Windows Argon2 import, which
-#                      keypaste binds to the argon2.dll it carries. A type not found falls
-#                      back to IntPtr.Size at :124, x64; a type found without its property at :118
-#                      reads no architecture, and the NativeAOT keypaste then derives Argon2 in managed
-#                      code: the same key, more slowly. The NativeAOT win-x64 keypaste reads x64 and
-#                      binds argon2.dll, which keypaste doctor names and ci.yml requires.
 #   IOConnection.cs    HttpWebRequest internals on remote-vault paths. keypaste opens local files
 #                      only; nothing reaches IocStream over HTTP.
 #   XmlUtilEx.cs       XmlSerializer reading a KeePass XML keyfile for KcpKeyFile. It runs in
@@ -30,8 +24,6 @@
 # No entry may name src/. The script fails on that separately and unconditionally.
 # Regenerate after a deliberate change with a CLEAN publish - an incremental one emits nothing,
 # which the diff correctly reports as a failure rather than a pass.
-third_party/KeePassLib/Native/NativeLib.cs(95): Trim analysis warning IL2026: KeePassLib.Native.NativeLib.ProcessArchitecture.get: Using member 'System.Reflection.Assembly.GetType(String,Boolean)' which has 'RequiresUnreferencedCodeAttribute' can break functionality when trimming application code. Types might be removed by trimming. If the type name is a string literal, consider using Type.GetType instead.
-third_party/KeePassLib/Native/NativeLib.cs(99): Trim analysis warning IL2075: KeePassLib.Native.NativeLib.ProcessArchitecture.get: 'this' argument does not satisfy 'DynamicallyAccessedMemberTypes.PublicProperties' in call to 'System.Type.GetProperty(String,BindingFlags)'. The return value of method 'System.Reflection.Assembly.GetType(String,Boolean)' does not have matching annotations. The source value must declare at least the same requirements as those declared on the target location it is assigned to.
 third_party/KeePassLib/Native/SimpleStat.cs(116): Trim analysis warning IL2026: KeePassLib.Native.SimpleStat.GetTypes(Type&,Type&): Using member 'System.Reflection.Assembly.GetType(String,Boolean)' which has 'RequiresUnreferencedCodeAttribute' can break functionality when trimming application code. Types might be removed by trimming. If the type name is a string literal, consider using Type.GetType instead.
 third_party/KeePassLib/Native/SimpleStat.cs(117): Trim analysis warning IL2026: KeePassLib.Native.SimpleStat.GetTypes(Type&,Type&): Using member 'System.Reflection.Assembly.GetType(String,Boolean)' which has 'RequiresUnreferencedCodeAttribute' can break functionality when trimming application code. Types might be removed by trimming. If the type name is a string literal, consider using Type.GetType instead.
 third_party/KeePassLib/Native/SimpleStat.cs(136): Trim analysis warning IL2067: KeePassLib.Native.SimpleStat.GetUnixFileInfo(String,Type): 'type' argument does not satisfy 'DynamicallyAccessedMemberTypes.PublicConstructors' in call to 'System.Activator.CreateInstance(Type,Object[])'. The parameter 'tUfi' of method 'KeePassLib.Native.SimpleStat.GetUnixFileInfo(String,Type)' does not have matching annotations. The source value must declare at least the same requirements as those declared on the target location it is assigned to.

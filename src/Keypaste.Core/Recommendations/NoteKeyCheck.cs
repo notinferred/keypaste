@@ -86,7 +86,7 @@ public sealed class NoteKeyCheck : IDisposable
 
         for (var start = 0; start < notes.Length; line++)
         {
-            var newline = notes.IndexOf('\n', start);
+            var newline = notes.IndexOf('\n', start, StringComparison.Ordinal);
             var end = newline < 0 ? notes.Length : newline + 1;
             var content = notes.AsSpan(start, end - start).TrimEnd('\n').TrimEnd('\r').Trim([' ', '\t']);
 
@@ -129,10 +129,10 @@ public sealed class NoteKeyCheck : IDisposable
         kept.Append(notes, at, notes.Length - at);
 
         // A removed last line leaves the terminator of the line before it dangling.
-        if (at == notes.Length && removed.Count > 0 && !notes.EndsWith('\n'))
+        if (at == notes.Length && removed.Count > 0 && !notes.EndsWith('\n', StringComparison.Ordinal))
         {
             var text = kept.ToString();
-            return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2] : text.EndsWith('\n') ? text[..^1] : text;
+            return text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2] : text.EndsWith('\n', StringComparison.Ordinal) ? text[..^1] : text;
         }
 
         return kept.ToString();

@@ -529,5 +529,5 @@ public static class AuditText
     private static string Or(string text) => text.Length == 0 ? Blank : text;
 
     private static string Count(int n, string noun) =>
-        string.Create(CultureInfo.InvariantCulture, $"{n} {noun}{(n == 1 ? string.Empty : noun.EndsWith('h') ? "es" : "s")}");
+        string.Create(CultureInfo.InvariantCulture, $"{n} {noun}{(n == 1 ? string.Empty : noun.EndsWith('h', StringComparison.Ordinal) ? "es" : "s")}");
 }

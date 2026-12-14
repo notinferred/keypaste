@@ -88,7 +88,7 @@ public sealed class AccountStore(string home)
         }
 
         var at = email.IndexOf('@', StringComparison.Ordinal);
-        if (at < 1 || email.IndexOf('@', at + 1) >= 0)
+        if (at < 1 || email.IndexOf('@', at + 1, StringComparison.Ordinal) >= 0)
         {
             return false;
         }

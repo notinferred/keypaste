@@ -81,9 +81,9 @@ internal sealed class SelectableValueText : SelectableTextBlock
         };
     }
 
-    private static int LineStart(string text, int caret) => caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1;
+    private static int LineStart(string text, int caret) => caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1, StringComparison.Ordinal) + 1;
 
-    private static int LineEnd(string text, int caret) => text.IndexOf('\n', caret) is >= 0 and var end ? end : text.Length;
+    private static int LineEnd(string text, int caret) => text.IndexOf('\n', caret, StringComparison.Ordinal) is >= 0 and var end ? end : text.Length;
 
     private static int WordStartBefore(string text, int caret)
     {

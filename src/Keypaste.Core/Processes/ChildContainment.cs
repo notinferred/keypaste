@@ -251,7 +251,7 @@ internal sealed class ChildContainment : IDisposable
             }
 
             // "pid (comm) state ppid ...": the command may hold spaces and parentheses, so read after the last ')'.
-            var fields = stat[(stat.LastIndexOf(')') + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var fields = stat[(stat.LastIndexOf(')', StringComparison.Ordinal) + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
             if (fields.Length > 2
                 && fields[0] != "Z"

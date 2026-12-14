@@ -130,7 +130,7 @@ public sealed class XdgLinkHandler(string dataHome, string configHome, string pr
     {
         var section = lines.FindIndex(line => line.Trim() == _defaults);
 
-        for (var i = section + 1; section >= 0 && i < lines.Count && !lines[i].TrimStart().StartsWith('['); i++)
+        for (var i = section + 1; section >= 0 && i < lines.Count && !lines[i].TrimStart().StartsWith('[', StringComparison.Ordinal); i++)
         {
             var line = lines[i].Trim();
 
@@ -160,7 +160,7 @@ public sealed class XdgLinkHandler(string dataHome, string configHome, string pr
 
         if (section >= 0)
         {
-            for (var i = section + 1; i < lines.Count && !lines[i].TrimStart().StartsWith('['); i++)
+            for (var i = section + 1; i < lines.Count && !lines[i].TrimStart().StartsWith('[', StringComparison.Ordinal); i++)
             {
                 if (lines[i].TrimStart().StartsWith(SchemeType + "=", StringComparison.Ordinal))
                 {

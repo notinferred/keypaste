@@ -84,7 +84,7 @@ public static class BrowserEntry
         if (!BrowserCaller.TryRead(args, windows, out var identity, out var problem)
             || !RelayOptions.TryResolve(identity, environment, out var options, out problem))
         {
-            await error.WriteLineAsync($"keypaste: {problem}").ConfigureAwait(false);
+            await error.WriteLineAsync($"keypaste: {problem}", CancellationToken.None).ConfigureAwait(false);
             return 1;
         }
 

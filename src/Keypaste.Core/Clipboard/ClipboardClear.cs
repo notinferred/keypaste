@@ -47,7 +47,7 @@ public static class ClipboardClear
     /// </para>
     /// <para>
     /// Hashes rather than text, because knowing whether the clipboard changed needs nothing more.
-    /// Comparison is <see cref="CryptographicOperations.FixedTimeEquals"/>, which also returns
+    /// Comparison is <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>, which also returns
     /// <see langword="false"/> for a length mismatch, so a truncated or absent read is a change.
     /// </para>
     /// </remarks>

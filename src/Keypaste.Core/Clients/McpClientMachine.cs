@@ -102,7 +102,7 @@ public sealed record McpClientMachine(
         platform == McpClientPlatform.Windows
             ? (path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && IsSeparator(path[2]))
                 || (path.Length >= 2 && IsSeparator(path[0]) && IsSeparator(path[1]))
-            : path.StartsWith('/');
+            : path.StartsWith('/', StringComparison.Ordinal);
 
     private static bool IsSeparator(char c) => c is '\\' or '/';
 

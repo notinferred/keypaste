@@ -9,7 +9,7 @@ public sealed record SetPromptField(string Entry, string Field, bool EntryWasAlt
     /// <summary>The item's own title, sanitized, which a prompt names it by; <see cref="Entry"/> is shown under Details.</summary>
     public string ItemTitle
     {
-        get => _itemTitle ?? Entry[(Entry.LastIndexOf('/') + 1)..];
+        get => _itemTitle ?? Entry[(Entry.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
         init => _itemTitle = value;
     }
 

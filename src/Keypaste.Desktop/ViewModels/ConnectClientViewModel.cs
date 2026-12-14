@@ -680,7 +680,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private static string Sentence(string text)
     {
         var opened = text.StartsWith(CliProgram.FileName, StringComparison.Ordinal) ? text : char.ToUpperInvariant(text[0]) + text[1..];
-        return opened.EndsWith('.') ? opened : opened + ".";
+        return opened.EndsWith('.', StringComparison.Ordinal) ? opened : opened + ".";
     }
 
     /// <summary>Drops a plan that was described but not run, so an edit can never run an old one.</summary>

@@ -72,7 +72,7 @@ internal static class CopiedRunCommand
     internal static bool IsCopyableVault(string vault, bool windows) =>
         !vault.Any(char.IsControl)
         && (windows
-            ? IsCopyable(vault, windows: true) && !vault.Contains(@"\\", StringComparison.Ordinal) && !vault.EndsWith('\\')
+            ? IsCopyable(vault, windows: true) && !vault.Contains(@"\\", StringComparison.Ordinal) && !vault.EndsWith('\\', StringComparison.Ordinal)
             : !vault.Contains('\\', StringComparison.Ordinal));
 
     /// <summary>The vault as the line names it: <c>--vault</c> and its path quoted, or as <see cref="Pieces"/> when single quotes cannot hold it.</summary>
@@ -93,7 +93,7 @@ internal static class CopiedRunCommand
     /// </summary>
     private static string ProjectArgument(string project, bool windows)
     {
-        var option = project.StartsWith('-') ? "--project=" : string.Empty;
+        var option = project.StartsWith('-', StringComparison.Ordinal) ? "--project=" : string.Empty;
 
         if (project.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-'))
         {

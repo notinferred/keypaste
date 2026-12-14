@@ -125,7 +125,7 @@ public static class McpVaultMove
     {
         var (launch, vaults) = pinned;
         var arguments = launch.Arguments;
-        var server = new McpServerCommand(launch.Command, [.. arguments.TakeWhile(argument => !argument.StartsWith('-'))]);
+        var server = new McpServerCommand(launch.Command, [.. arguments.TakeWhile(argument => !argument.StartsWith('-', StringComparison.Ordinal))]);
         var label = Values(arguments, _labelOption).LastOrDefault();
         var expose = Values(arguments, _exposeOption);
 

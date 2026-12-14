@@ -119,7 +119,7 @@ public sealed class ConflictedCopies
     private static bool IsNamedAsConflict(string stem, string name) =>
         name.StartsWith(stem + ".sync-conflict-", StringComparison.OrdinalIgnoreCase)
         || (name.StartsWith(stem + " (", StringComparison.OrdinalIgnoreCase)
-            && name.EndsWith(')')
+            && name.EndsWith(')', StringComparison.Ordinal)
             && name.Contains("conflict", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>OneDrive's <c>name-DEVICE</c>, and iCloud Drive's <c>name 2</c> for the second version kept, <c>name 3</c> for the third.</summary>

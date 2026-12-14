@@ -84,8 +84,8 @@ publish_payload() {
   bash scripts/build-argon2.sh "$rid"
 
   # The Windows package is the app's Windows target, which reaches Windows Hello.
-  framework=net10.0
-  if [ "$rid" = win-x64 ]; then framework=net10.0-windows10.0.19041.0; fi
+  framework=net11.0
+  if [ "$rid" = win-x64 ]; then framework=net11.0-windows10.0.19041.0; fi
   # Only these packages name where crash reports go; a source build sends none.
   args=(-c Release -r "$rid" -f "$framework" --self-contained --no-restore -o "$payload" -p:KeypasteCrashEndpoint=https://api.keypaste.com)
   if [ -n "$suffix" ]; then args+=("-p:VersionSuffix=$suffix"); fi

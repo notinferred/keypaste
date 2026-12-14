@@ -24,7 +24,7 @@ internal static class CliLinkScript
     /// <returns>The script, or null when the program is not an absolute path or holds a line break or a NUL.</returns>
     internal static string? Document(CliTarget target, SemanticVersion version)
     {
-        if (!target.Program.StartsWith('/') || target.Program.AsSpan().IndexOfAny('\n', '\r', '\0') >= 0)
+        if (!target.Program.StartsWith('/', StringComparison.Ordinal) || target.Program.AsSpan().IndexOfAny('\n', '\r', '\0') >= 0)
         {
             return null;
         }
@@ -47,7 +47,7 @@ internal static class CliLinkScript
         target = null;
         version = default;
 
-        if (text.Length > MaximumLength || !text.EndsWith('\n'))
+        if (text.Length > MaximumLength || !text.EndsWith('\n', StringComparison.Ordinal))
         {
             return false;
         }

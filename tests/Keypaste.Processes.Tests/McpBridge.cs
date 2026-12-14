@@ -50,7 +50,7 @@ internal sealed class McpBridge : IDisposable
         {
             foreach (var line in _bridge.Output)
             {
-                if (line.StartsWith('{') && JsonDocument.Parse(line).RootElement is { } reply
+                if (line.StartsWith('{') && JsonElement.Parse(line) is { } reply
                     && reply.TryGetProperty("id", out var answered) && answered.GetInt32() == id)
                 {
                     return reply.Clone();

@@ -212,9 +212,11 @@ begin_profile() {
   if [ "$list" = false ] && [ -d "artifacts/test-results/$1" ]; then rm -rf "artifacts/test-results/$1" || true; fi
 }
 # One results directory per test run, so the projects of a solution run keep the report names they choose.
-trx=()
+# The directory goes to dotnet test itself, before --: from SDK 11 it passes its own to the test program, so a second one after -- is refused.
+results=()
+trx=(--report-xunit-trx)
 trx_options() {
-  trx=(--results-directory "$PWD/artifacts/test-results/$current_profile/$1" --report-xunit-trx)
+  results=(--results-directory "$PWD/artifacts/test-results/$current_profile/$1")
 }
 
 run() {
@@ -314,7 +316,7 @@ test_projects() {
       options+=(--filter-query "${queries[@]}")
     elif [ -n "${project_classes[$i]}" ]; then options+=(--filter-class ${project_classes[$i]}); fi
     code=0
-    run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release -- "${options[@]}" || code=$?
+    run_tests "test $name" dotnet test "$(project_file "${projects[$i]}")" --no-build -c Release "${results[@]}" -- "${options[@]}" || code=$?
     # The TRX report lists a skipped test as NotExecuted and lists nothing when the filter matched no test.
     if [ "$code" = 8 ] && [ "$zero_tests_pass" = true ] \
       && grep -qs '<UnitTestResult' "artifacts/test-results/$current_profile/$name"/*.trx; then
@@ -346,7 +348,7 @@ test_cultures() {
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-trait Needs=CultureFree "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-trait Needs=CultureFree "${trx[@]}"
   done
 }
 # A Core.Tests class labelled Needs=Alone, as SaveTimingTests is for holding the process's one save gate for a second at a
@@ -355,14 +357,14 @@ test_backend() {
   local code=0 timing_code=0 timing_pid='' held=''
   trx_options alone
   if [ "$list" = true ]; then
-    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-trait Needs=Alone "${trx[@]}"
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${trx[@]}"
   else
     held="$(mktemp)"
-    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-trait Needs=Alone "${trx[@]}" > "$held" 2>&1 &
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${trx[@]}" > "$held" 2>&1 &
     timing_pid=$!
   fi
   trx_options solution
-  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release -- --filter-not-trait Needs=Alone "${trx[@]}" || code=$?
+  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release "${results[@]}" -- --filter-not-trait Needs=Alone "${trx[@]}" || code=$?
   if [ -n "$timing_pid" ]; then
     wait "$timing_pid" || timing_code=$?
     cat "$held"
@@ -386,7 +388,7 @@ app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'eve
 test_desktop() {
   local shard i code=0 pids=() report
   trx_options app-windows
-  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release -- "${trx[@]}"
+  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}"
   mkdir -p artifacts/test-logs
   for i in "${!app_test_shards[@]}"; do
     read -r -a shard <<<"${app_test_shards[$i]}"
@@ -408,7 +410,7 @@ test_desktop() {
   done
   [ "$code" = 0 ] || return "$code"
   trx_options consistency
-  run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release -- "${trx[@]}"
+  run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}"
 }
 # The macOS install and upgrade legs run under the stock bash 3.2. Their selftests read only fixtures, so they run beside
 # Processes.Tests rather than after it.
@@ -432,7 +434,7 @@ check_desktop_gates() {
     fi
   fi
   trx_options processes
-  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release -- "${trx[@]}" || code=$?
+  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}" || code=$?
   for i in "${!pids[@]}"; do
     selftest_code=0
     wait "${pids[$i]}" || selftest_code=$?
@@ -965,7 +967,7 @@ profile_cultures_full() {
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
   done
 }
 
@@ -1042,7 +1044,7 @@ profile_compat() {
   timed verify-keepassxc-writeback run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/local-writeback.kdbx
   if [ "$phase" != test-only ]; then
     trx_options core-keepassxc
-    KEYPASTE_KEEPASSXC=required run_tests 'test Core.Tests KeePassXC' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release -- --filter-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+    KEYPASTE_KEEPASSXC=required run_tests 'test Core.Tests KeePassXC' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
   fi
   prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj
   timed verify-keepassxc-keyfile run bash scripts/verify-keepassxc-keyfile.sh artifacts/compat/local-keyfile.kdbx

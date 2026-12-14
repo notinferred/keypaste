@@ -68,7 +68,7 @@ internal sealed partial class CrashReportRow : ObservableObject
         var day = root.TryGetProperty("occurred_on", out var on) ? on.GetString() : null;
         var type = root.TryGetProperty("exception", out var exception) && exception.TryGetProperty("type", out var named) ? named.GetString() : null;
 
-        return $"Crash on {day} · {type?[(type.LastIndexOf('.') + 1)..]}";
+        return $"Crash on {day} · {type?[(type.LastIndexOf('.', StringComparison.Ordinal) + 1)..]}";
     }
 }
 

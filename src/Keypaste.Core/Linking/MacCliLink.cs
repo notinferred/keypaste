@@ -239,7 +239,7 @@ public sealed class MacCliLink : ICliLink
 
         if (marker < 0
             || open < marker + _errorMarker.Length
-            || !text.EndsWith(')')
+            || !text.EndsWith(')', StringComparison.Ordinal)
             || !int.TryParse(text.AsSpan(open + 2, text.Length - open - 3), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
         {
             return (null, text);

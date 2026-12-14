@@ -121,7 +121,7 @@ public sealed class ListMatchTests : IDisposable
     {
         _harness.AssertExit(ExitCode.Success, Run("ls", "office", "--json"));
 
-        var item = Assert.Single(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray());
+        var item = Assert.Single(JsonElement.Parse(_harness.Out).EnumerateArray());
         Assert.Equal("home/router/printer", item.GetProperty("path").GetString());
         Assert.Equal(["tag"], item.GetProperty("matched").EnumerateArray().Select(field => field.GetString()));
         Assert.Equal(["env:office:prod"], item.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()));
@@ -132,7 +132,7 @@ public sealed class ListMatchTests : IDisposable
     {
         _harness.AssertExit(ExitCode.Success, Run("ls", "github", "--json"));
 
-        var paths = JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray()
+        var paths = JsonElement.Parse(_harness.Out).EnumerateArray()
             .Select(item => item.GetProperty("path").GetString());
         Assert.Equal(["work/GitHub"], paths);
     }
@@ -142,7 +142,7 @@ public sealed class ListMatchTests : IDisposable
     {
         _harness.AssertExit(ExitCode.Success, Run("ls", "acme", "--json"));
 
-        var item = Assert.Single(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray());
+        var item = Assert.Single(JsonElement.Parse(_harness.Out).EnumerateArray());
         Assert.Equal("acme/acme portal", item.GetProperty("path").GetString());
         Assert.Equal("acme", item.GetProperty("group").GetString());
         Assert.Equal("acme portal", item.GetProperty("title").GetString());
@@ -199,7 +199,7 @@ public sealed class ListMatchTests : IDisposable
     {
         _harness.AssertExit(ExitCode.Success, Run("ls", "example", "--json"));
 
-        Assert.All(JsonDocument.Parse(_harness.Out).RootElement.EnumerateArray(), item => Assert.Equal("entry", item.GetProperty("type").GetString()));
+        Assert.All(JsonElement.Parse(_harness.Out).EnumerateArray(), item => Assert.Equal("entry", item.GetProperty("type").GetString()));
     }
 
     /// <summary>Without text, the listing is the one <c>ls</c> printed before it found items.</summary>

@@ -25,7 +25,7 @@ public static class HandedFile
         ArgumentNullException.ThrowIfNull(args);
         ArgumentException.ThrowIfNullOrEmpty(workingDirectory);
 
-        if (args.FirstOrDefault(arg => !arg.StartsWith('-')) is not { Length: > 0 } named
+        if (args.FirstOrDefault(arg => !arg.StartsWith('-', StringComparison.Ordinal)) is not { Length: > 0 } named
             || named.Contains('\0', StringComparison.Ordinal)
             || HandedLink.IsScheme(named))
         {

@@ -104,7 +104,7 @@ public static class RunRequestRules
             return new("command", "names a batch file whose path cmd.exe would reinterpret");
         }
 
-        return command.Skip(1).Any(argument => argument.AsSpan().ContainsAny(_batchMetacharacters) || argument.EndsWith('\\'))
+        return command.Skip(1).Any(argument => argument.AsSpan().ContainsAny(_batchMetacharacters) || argument.EndsWith('\\', StringComparison.Ordinal))
             ? new("command", "runs a batch file through cmd.exe, so no argument may hold \" & | < > ^ % ! ( ) or end in \\")
             : null;
     }

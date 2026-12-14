@@ -203,7 +203,7 @@ internal sealed partial class KeePassInterop
             }
             else
             {
-                int slash = piece.Destination.LastIndexOf('/');
+                int slash = piece.Destination.LastIndexOf('/', StringComparison.Ordinal);
                 copy.Name = piece.Destination[(slash + 1)..];
                 EnsureImportGroup(slash < 0 ? string.Empty : piece.Destination[..slash], Bin()).AddGroup(copy, true);
             }

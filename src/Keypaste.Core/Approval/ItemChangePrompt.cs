@@ -28,7 +28,7 @@ public sealed record ItemChangePrompt
     /// <summary>The item's own title, sanitized, which a prompt names it by; <see cref="Item"/> is shown under Details.</summary>
     public string ItemTitle
     {
-        get => _itemTitle ?? Item[(Item.LastIndexOf('/') + 1)..];
+        get => _itemTitle ?? Item[(Item.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
         init => _itemTitle = value;
     }
 

@@ -262,7 +262,7 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
             }
             else if (rest.StartsWith("../", StringComparison.Ordinal))
             {
-                folder = folder[..Math.Max(folder.LastIndexOf(separator), 0)];
+                folder = folder[..Math.Max(folder.LastIndexOf(separator, StringComparison.Ordinal), 0)];
                 rest = rest[3..];
             }
             else

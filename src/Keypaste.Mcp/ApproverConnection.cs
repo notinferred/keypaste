@@ -391,7 +391,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
             if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)
             {
-                await Console.Error.WriteLineAsync($"keypaste mcp: {refusal}").ConfigureAwait(false);
+                await Console.Error.WriteLineAsync($"keypaste mcp: {refusal}", CancellationToken.None).ConfigureAwait(false);
             }
 
             return outcome;

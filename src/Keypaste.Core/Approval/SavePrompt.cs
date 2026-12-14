@@ -26,7 +26,7 @@ public sealed record SavePrompt
     /// <summary>The item's own title, sanitized, which a prompt names it by; <see cref="Where"/> is shown under Details.</summary>
     public string ItemTitle
     {
-        get => _itemTitle ?? Where[(Where.LastIndexOf('/') + 1)..];
+        get => _itemTitle ?? Where[(Where.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
         init => _itemTitle = value;
     }
 

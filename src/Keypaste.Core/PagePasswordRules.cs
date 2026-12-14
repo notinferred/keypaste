@@ -79,7 +79,7 @@ public static class PagePasswordRules
         // keypaste's default alphabet stands in for rules the field doesn't state, so its lengths alone narrow the default.
         var text = (rules ?? $"allowed: upper, lower, digit, {Listed(PasswordGenerator.Symbols)};").TrimEnd();
 
-        if (!text.EndsWith(';'))
+        if (!text.EndsWith(';', StringComparison.Ordinal))
         {
             text += ";";
         }
@@ -333,7 +333,7 @@ public static class PagePasswordRules
             return false;
         }
 
-        var close = text.IndexOf('}', at);
+        var close = text.IndexOf('}', at, StringComparison.Ordinal);
 
         if (close < 0)
         {

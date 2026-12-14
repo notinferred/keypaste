@@ -121,7 +121,7 @@ internal sealed class Relay : IAsyncDisposable
             }
             catch (InvalidDataException ex)
             {
-                await error.WriteLineAsync($"keypaste: {ex.Message}").ConfigureAwait(false);
+                await error.WriteLineAsync($"keypaste: {ex.Message}", CancellationToken.None).ConfigureAwait(false);
                 return 1;
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
@@ -838,7 +838,7 @@ internal sealed class Relay : IAsyncDisposable
             // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
             if (reason.Length > 0)
             {
-                await Console.Error.WriteLineAsync($"keypaste: {reason}").ConfigureAwait(false);
+                await Console.Error.WriteLineAsync($"keypaste: {reason}", CancellationToken.None).ConfigureAwait(false);
             }
 
             if (started == ClosedAppOutcome.Failed)

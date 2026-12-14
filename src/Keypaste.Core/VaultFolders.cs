@@ -62,7 +62,7 @@ public static class VaultFolders
     {
         ArgumentNullException.ThrowIfNull(groupPath);
 
-        return groupPath[(groupPath.LastIndexOf('/') + 1)..];
+        return groupPath[(groupPath.LastIndexOf('/', StringComparison.Ordinal) + 1)..];
     }
 
     /// <summary>Every folder of an open vault in path order, empty ones included, with how many items each holds itself.</summary>

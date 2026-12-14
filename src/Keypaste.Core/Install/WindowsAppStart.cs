@@ -47,7 +47,7 @@ internal static class WindowsAppStart
         ArgumentNullException.ThrowIfNull(windows);
 
         // Windows paths hold no quote, so each argument is quoted whole and read back as it was.
-        if (arguments.Prepend(program).Any(argument => argument.Contains('"', StringComparison.Ordinal) || argument.EndsWith('\\')))
+        if (arguments.Prepend(program).Any(argument => argument.Contains('"', StringComparison.Ordinal) || argument.EndsWith('\\', StringComparison.Ordinal)))
         {
             return "an argument keypaste would pass can't be quoted";
         }

@@ -237,7 +237,7 @@ public static class DotEnv
     /// </remarks>
     private static string Normalize(string text)
     {
-        if (text.StartsWith(ByteOrderMark))
+        if (text.StartsWith(ByteOrderMark, StringComparison.Ordinal))
         {
             text = text[1..];
         }
