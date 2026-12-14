@@ -336,9 +336,11 @@ internal static class SetCommand
                 return null;
             }
 
+            // A type looser than the guess stays a guess until the person confirms it in the app, since nothing here asks.
+            var guess = FieldTypeGuesser.Guess(field, value, isProtected: false);
             writes.Add(type is { } named
-                ? new FieldWrite(field, value, Type: named)
-                : new FieldWrite(field, value, Type: FieldTypeGuesser.Guess(field, value, isProtected: false), TypeGuessed: true));
+                ? new FieldWrite(field, value, Type: named, TypeGuessed: FieldTypes.Strictness(named) < FieldTypes.Strictness(guess))
+                : new FieldWrite(field, value, Type: guess, TypeGuessed: true));
         }
 
         return new SetFields(name, writes);
