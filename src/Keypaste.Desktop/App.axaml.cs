@@ -431,7 +431,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
     internal Action? DockIconWithoutFocus { get; init; }
 
-    /// <summary>The time the search shortcut's wait for an unlock is measured by.</summary>
+    /// <summary>The clock the app measures its waits by, Waiting to unlock and the unlock card's arming among them; a test replaces it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>
@@ -1711,7 +1711,8 @@ internal sealed partial class App : Application, IDisposable
 
         if (vault is not null && LockedListed(vault) is { } locked)
         {
-            if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } && Core.Settings.ChosenVault.Same(shown, vault))
+            // A card already on this vault, or on one whose password is half typed, stays, and lists this request among its rows.
+            if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } form && (Core.Settings.ChosenVault.Same(shown, vault) || form.MaskedLength > 0))
             {
                 return;
             }
@@ -1783,6 +1784,12 @@ internal sealed partial class App : Application, IDisposable
         var card = new UnlockCardWindow(unlock, Clock);
         card.Closed += (_, _) =>
         {
+            // However the card closes, a form it owns goes with it, and its password buffer with it.
+            if (owned)
+            {
+                unlock.Dispose();
+            }
+
             if (!ReferenceEquals(_unlockCard, card))
             {
                 return;
@@ -1790,13 +1797,8 @@ internal sealed partial class App : Application, IDisposable
 
             _unlockCard = null;
 
-            if (owned)
-            {
-                unlock.Dispose();
-            }
-
             // The window's own screen sleeps again once the card is gone, unless the person is in it.
-            else if (!unlock.IsDisposed && _window is { IsActive: false })
+            if (!owned && !unlock.IsDisposed && _window is { IsActive: false })
             {
                 unlock.Sleep();
             }
@@ -1852,21 +1854,21 @@ internal sealed partial class App : Application, IDisposable
     {
         var auditPath = KeypasteHome.AuditPath(vaults.Home);
         var waiting = new WaitingToUnlock(
-            TimeProvider.System,
-            () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, TimeProvider.System, out var log, out _) ? log : null);
-        var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, TimeProvider.System, () => vaults.Unlocked.Count == 0);
+            Clock,
+            () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, Clock, out var log, out _) ? log : null);
+        var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, Clock, () => vaults.Unlocked.Count == 0);
         unlocks.Ended += (_, _) => Dispatcher.UIThread.Post(() => _unlockForBrowser = null);
 
         var list = new WaitingList(
             vaults,
             waiting,
-            TimeProvider.System,
+            Clock,
             reason => Console.Error.WriteLine($"keypaste: a request to a locked vault cannot reach this app: {reason}"))
         {
             BrowserUnlocks = unlocks,
             AskUnlock = AskUnlockForBrowser,
             BringForward = BringForwardForWaiting,
-            IsShowing = () => _unlockCard is not null || (_window is { IsVisible: true } window && window.WindowState != WindowState.Minimized),
+            IsShowing = () => _unlockCard is not null || _window is { IsActive: true },
         };
         list.FormWoken += (_, form) =>
         {

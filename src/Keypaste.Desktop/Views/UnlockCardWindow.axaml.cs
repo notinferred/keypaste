@@ -48,10 +48,11 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         password.CharacterTyped += (_, c) => _form?.Type(c);
         password.BackspacePressed += (_, _) => _form?.Backspace();
         password.ClearRequested += (_, _) => _form?.ClearPassword();
-        // Enter with nothing typed asks Windows Hello or Touch ID where it can unlock the vault: the person's own press, once armed.
-        password.Submitted += (_, _) => (_form is { ReturnAsksQuickUnlock: true } form ? form.ResumeCommand : _form?.UnlockCommand)?.Press();
+        // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button alone (THREATS.md T-7).
+        password.Submitted += (_, _) => _form?.UnlockCommand.Press();
         password.Pasting = () => _form?.PasteAsync() ?? Task.CompletedTask;
 
+        Hold(true);
         Opened += (_, _) => PlaceInCorner();
         Activated += (_, _) =>
         {
@@ -125,7 +126,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             return;
         }
 
-        this.FindControl<Border>("Card")!.Classes.Add(_arming);
+        Hold(true);
         var focusing = ++_focusings;
         _armTimer = _clock.CreateTimer(_ => UiThread.Post(() => Armed(focusing)), null, ArmingDelay, Timeout.InfiniteTimeSpan);
     }
@@ -141,7 +142,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         _armTimer.Dispose();
         _armTimer = null;
         IsArmed = true;
-        this.FindControl<Border>("Card")!.Classes.Remove(_arming);
+        Hold(false);
     }
 
     // Each time the card gains focus again it waits its second again.
@@ -150,7 +151,18 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         _armTimer?.Dispose();
         _armTimer = null;
         IsArmed = false;
-        this.FindControl<Border>("Card")!.Classes.Add(_arming);
+        Hold(true);
+    }
+
+    // Held, the card's buttons are disabled, so neither a click nor a screen reader's invoke presses one before the card has armed.
+    private void Hold(bool held)
+    {
+        this.FindControl<Border>("Card")!.Classes.Set(_arming, held);
+
+        foreach (var name in (string[])["CardAnswers", "CardOpenKeypaste", "CardDismiss"])
+        {
+            this.FindControl<Control>(name)!.IsEnabled = !held;
+        }
     }
 
     private void OnKey(object? sender, KeyEventArgs e)
@@ -190,12 +202,12 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     // Rows leaving because the vault opened close the card; rows leaving unanswered leave it saying so, and a new request brings it back.
     private void OnFormChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(UnlockViewModel.HasWaiting) || _form is not { } form)
+        if (e.PropertyName != nameof(UnlockViewModel.HasWaitingAnywhere) || _form is not { } form)
         {
             return;
         }
 
-        if (form.HasWaiting)
+        if (form.HasWaitingAnywhere)
         {
             ShowWho(form);
             ShowExpired(false);
@@ -212,7 +224,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
 
     // An agent among the requests gives the card the agent ring, as an agent's approval card has; terminals and browsers keep the plain one, and an expired card keeps the ring it had.
     private void ShowWho(UnlockViewModel form) =>
-        this.FindControl<Border>("Card")!.Classes.Set("agent", form.Waiting.Any(row => row.IsAgent));
+        this.FindControl<Border>("Card")!.Classes.Set("agent", form.WaitingAnywhere.Any(row => row.IsAgent));
 
     private void ShowExpired(bool expired)
     {
