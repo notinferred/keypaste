@@ -233,11 +233,11 @@ public sealed class SecretHygieneTests
         // First, that the list actually listed something. Without this the sweep below passes for a
         // screen that renders nothing at all.
         //
-        // Four rows, not two: a project's variables are fields of its home entry env/<project>/.env,
+        // Four rows, not two: the fixture keeps a project's variables on one tagged item env/<project>/.env,
         // an ordinary entry `keypaste ls` lists too.
         Assert.Equal(4, entries.Rows.Count);
         Assert.Contains(entries.Rows, row => row.Title == SentinelTitle);
-        Assert.Contains(entries.Rows, row => row.GroupPath == "env/" + SentinelProject && row.Title == EnvStore.HomeTitle);
+        Assert.Contains(entries.Rows, row => row.GroupPath == "env/" + SentinelProject && row.Title == ProjectVariables.Home(SentinelProject).Title);
         Assert.Contains(entries.Rows, row => row.Title == SentinelUnselectedTitle);
 
         // The username and the URL are columns now, on purpose.

@@ -1191,7 +1191,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], StartProject = NewProject, KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1617,6 +1617,34 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 open.Folder.ChooseFileCommand.Press();
             }
+        });
+    }
+
+    /// <summary>
+    /// Import as variables, from an item's menu: its <c>.env</c> text previewed in the project the item is tagged into, else the first project,
+    /// as a paste is; with no project, create one first.
+    /// </summary>
+    private void ImportItemAsVariables(EntryName item, AppVaultSession session)
+    {
+        if (_projects.Count == 0)
+        {
+            NewProject();
+            return;
+        }
+
+        IReadOnlyList<string> tags;
+
+        using (var read = session.Read())
+        {
+            tags = read.Vault?.Tags(item) ?? [];
+        }
+
+        var tagged = tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member && _projects.Any(row => row.Name == tag.Project))?.Project;
+
+        Leave(() =>
+        {
+            ShowProject(tagged ?? _projects[0].Name);
+            (Content as EnvSetsViewModel)?.OpenProject?.Paste.ImportFrom(item, session);
         });
     }
 

@@ -181,13 +181,21 @@ public sealed class FieldTypeGuesserTests
     [InlineData("Contact", "first.last+tag@mail.example.co.uk", FieldType.Email)]
     [InlineData("Renewal", "2027-01-31", FieldType.Date)]
     [InlineData("Enabled", "true", FieldType.Checkbox)]
-    [InlineData("Enabled", "FALSE", FieldType.Checkbox)]
+    [InlineData("Enabled", "false", FieldType.Checkbox)]
     [InlineData("Remarks", "line one\nline two", FieldType.Note)]
     [InlineData("Host", "db.internal", FieldType.Text)]
     [InlineData("Public key", "ssh-ed25519 AAAAC3Nz", FieldType.Text)]
     [InlineData("Expiration date", "2027-01", FieldType.Text)]
     public void An_unprotected_value_that_proves_a_shown_type_takes_it(string name, string value, FieldType type) =>
         Assert.Equal(type, FieldTypeGuesser.Guess(name, value, isProtected: false));
+
+    /// <summary>A Checkbox keeps only <c>true</c> or <c>false</c>, so another spelling is never guessed one and a run gets it as written.</summary>
+    [Theory]
+    [InlineData("TRUE")]
+    [InlineData("True")]
+    [InlineData("False")]
+    public void Only_exact_true_or_false_is_guessed_a_checkbox(string value) =>
+        Assert.NotEqual(FieldType.Checkbox, FieldTypeGuesser.Guess("Enabled", value, isProtected: false));
 
     [Theory]
     [InlineData("Login page", "https://example.com/sign-in")]

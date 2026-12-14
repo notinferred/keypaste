@@ -219,14 +219,14 @@ public sealed class ApproverEditProtocolTests
             Done = new EditDone(EditAction.EnvPull, EditOutcome.Imported, "billing/dev")
             {
                 Keys = [new EnvKeyWrite("A", EnvWriteChange.New, home, "A"), new EnvKeyWrite("B", EnvWriteChange.Unchanged, home, "B")],
-                CreatesHome = true,
+                CreatesItem = true,
             },
         };
 
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out EditReply? decoded));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, true), (decoded.Decision, decoded.Method, decoded.Recorded));
         Assert.Equal(EditOutcome.Imported, decoded.Done!.Outcome);
-        Assert.True(decoded.Done.CreatesHome);
+        Assert.True(decoded.Done.CreatesItem);
         Assert.Equal([("A", EnvWriteChange.New), ("B", EnvWriteChange.Unchanged)], decoded.Done.Keys.Select(key => (key.Key, key.Change)));
     }
 

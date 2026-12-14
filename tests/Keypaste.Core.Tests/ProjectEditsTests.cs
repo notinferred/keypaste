@@ -43,7 +43,7 @@ public sealed class ProjectEditsTests : IDisposable
     {
         var deletion = ProjectDeletion.Preview(_vault, "acme");
 
-        Assert.Equal([EnvStore.HomeEntry("acme", "dev"), EnvStore.HomeEntry("acme", "prod")], deletion.ToTrash.OrderBy(entry => entry.Title, StringComparer.Ordinal));
+        Assert.Equal([ProjectVariables.Home("acme", "dev"), ProjectVariables.Home("acme", "prod")], deletion.ToTrash.OrderBy(entry => entry.Title, StringComparer.Ordinal));
         Assert.Equal(["Stripe", "shared"], deletion.ToUntag.Select(kept => kept.Entry.Title).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["2 items move to Trash: env/acme/.env, env/acme/.env.prod.", "'Stripe' stays, untagged (env:acme, env:acme:prod).", "'shared' stays, untagged (env:acme)."],
@@ -51,7 +51,7 @@ public sealed class ProjectEditsTests : IDisposable
 
         Assert.True(deletion.TryApply(_vault, out var problem), problem);
 
-        Assert.Null(_vault.Find(EnvStore.HomeEntry("acme", "dev")));
+        Assert.Null(_vault.Find(ProjectVariables.Home("acme", "dev")));
         Assert.Equal(2, _vault.ReadRecycled().Count);
         Assert.Equal(["finance"], _vault.Tags(_stripe));
         Assert.Equal("sk", _vault.ReadField(_stripe, "STRIPE_KEY"));
@@ -67,24 +67,24 @@ public sealed class ProjectEditsTests : IDisposable
 
         Assert.False(deletion.TryApply(_vault, out var problem));
         Assert.Contains("changed since this was shown", problem, StringComparison.Ordinal);
-        Assert.NotNull(_vault.Find(EnvStore.HomeEntry("acme", "dev")));
+        Assert.NotNull(_vault.Find(ProjectVariables.Home("acme", "dev")));
     }
 
     [Fact]
     public void Renaming_rewrites_its_tags_and_group_so_its_own_items_stay_its_own()
     {
-        ProjectVariables.Set(_vault, "acme", "api_url", "https://api");
+        Assert.Null(new EnvStore(_vault).Set("acme", "dev", "api_url", "https://api").Refusal);
         var rename = ProjectRename.Preview(_vault, "acme", "billing");
 
         Assert.Null(rename.Refusal);
         Assert.True(rename.MovesGroup);
-        Assert.Equal(["4 items are tagged env:billing in place of env:acme.", "The group env/acme becomes env/billing."], rename.Describe());
+        Assert.Equal(["5 items are tagged env:billing in place of env:acme.", "The group env/acme becomes env/billing."], rename.Describe());
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
         _vault.Save();
 
         Assert.Equal(["env:billing", "env:billing:prod", "finance"], _vault.Tags(_stripe)!.Order(StringComparer.Ordinal));
-        Assert.Equal(["env:billing"], _vault.Tags(EnvStore.HomeEntry("billing", "dev")));
+        Assert.Equal(["env:billing"], _vault.Tags(ProjectVariables.Home("billing", "dev")));
         Assert.Equal(["env:billing", "env:other"], _vault.Tags(new EntryName("env/billing", "shared"))!.Order(StringComparer.Ordinal));
         Assert.Equal(
             [new EnvVariable("API_KEY", "dev-key"), new EnvVariable("STRIPE_KEY", "sk"), new EnvVariable("api_url", "https://api")],
@@ -119,8 +119,8 @@ public sealed class ProjectEditsTests : IDisposable
         _vault.Save();
 
         Assert.Equal(["env:acme", "env:acme:qa", "finance"], _vault.Tags(_stripe)!.Order(StringComparer.Ordinal));
-        Assert.Null(_vault.Find(EnvStore.HomeEntry("acme", "prod")));
-        Assert.Equal(["env:acme:qa"], _vault.Tags(EnvStore.HomeEntry("acme", "qa")));
+        Assert.Null(_vault.Find(ProjectVariables.Home("acme", "prod")));
+        Assert.Equal(["env:acme:qa"], _vault.Tags(ProjectVariables.Home("acme", "qa")));
         Assert.Equal(
             [new EnvVariable("API_KEY", "prod-key"), new EnvVariable("STRIPE_KEY", "sk")],
             EnvResolution.Resolve(_vault, "acme", "qa", TimeProvider.System).Variables);

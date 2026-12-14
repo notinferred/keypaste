@@ -46,7 +46,7 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         Assert.Equal("Missing in dev and prod", project.Rows.Single(row => row.Key == "STRIPE_KEY").MissingNote);
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing", "--stage", "staging"));
-        Assert.Equal(["staging", "env/billing/.env.staging", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(["staging", "env/billing/STRIPE_KEY", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
         Assert.Equal(ExitCode.Success, fixture.Run("run", "--stage", "staging", "billing", "--", "deploy"));
         Assert.Equal(_staging, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);

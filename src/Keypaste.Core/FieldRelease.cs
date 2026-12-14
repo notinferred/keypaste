@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.Core;
@@ -64,6 +65,47 @@ public static class FieldRelease
         given = spec.Code(now).Value;
         refusal = string.Empty;
         return true;
+    }
+
+    /// <summary>
+    /// What a field gives a run's environment: <see cref="TryGive"/>'s release, written in its type's environment form, a Checkbox as
+    /// <c>true</c> or <c>false</c> and a Date as <c>yyyy-MM-dd</c>.
+    /// </summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="field">The field's name.</param>
+    /// <param name="stored">The value as stored, its placeholders already filled.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <param name="given">What the environment receives, when it receives anything.</param>
+    /// <param name="refusal">Why it receives nothing, otherwise empty, naming no value.</param>
+    /// <returns>Whether it receives anything.</returns>
+    public static bool TryGiveToEnvironment(FieldType type, string field, string stored, DateTimeOffset now, [NotNullWhen(true)] out string? given, out string refusal)
+    {
+        if (!TryGive(type, field, stored, now, out given, out refusal))
+        {
+            return false;
+        }
+
+        switch (type)
+        {
+            // An empty value stays empty, as every path gives it.
+            case FieldType.Checkbox when given.Length > 0:
+                given = FieldTypes.Checkbox(FieldTypes.IsChecked(given));
+                return true;
+
+            case FieldType.Date when given.Length > 0:
+                if (FieldTypes.TryReadDate(given.Trim(), out var date))
+                {
+                    given = date.ToString(FieldTypes.DateFormat, CultureInfo.InvariantCulture);
+                    return true;
+                }
+
+                given = null;
+                refusal = $"is a date keypaste cannot read as {FieldTypes.DateFormat}";
+                return false;
+
+            default:
+                return true;
+        }
     }
 
     /// <summary>Why a field of a type that never leaves on such a path gave nothing, completing a sentence that names the field.</summary>

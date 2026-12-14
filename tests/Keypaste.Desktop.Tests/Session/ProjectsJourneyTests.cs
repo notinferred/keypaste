@@ -21,7 +21,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// Through the app as launch composes it, Environments shows both projects,
 /// where each value lives, the entry two stages share and the tag that puts its entry in no
 /// project; it adds an entry to a stage, takes another out, replaces the shared value, saves a
-/// variable typed in the add row on the stage's home item with no item asked for, imports a <c>.env</c>,
+/// variable typed in the add row as its own item with no item asked for, imports a <c>.env</c>,
 /// sets the project's folder and moves the plain <c>.env</c> found there into keypaste, and a declined
 /// or refused act writes nothing. Every value lands where <c>keypaste run</c> reads it.
 /// </summary>
@@ -50,7 +50,7 @@ public sealed class ProjectsJourneyTests
             var stripe = new EntryName("services", "Stripe");
             var mail = new EntryName("services", "Mail");
             var queue = new EntryName("services", "Queue");
-            var home = EnvStore.HomeEntry("billing", EnvProfileNames.Default);
+            EntryName Own(string key) => EnvStore.VariableItem("billing", key);
 
             using (var created = ClaimedVault.Create(vault, TempVault.Password))
             {
@@ -164,7 +164,7 @@ public sealed class ProjectsJourneyTests
                 Assert.Null(screen.Error);
                 Assert.Equal(_replaced, unlocked.ReadField(stripe, "STRIPE_KEY"));
 
-                // A variable typed in the add row lands on the stage's home item at once, no item asked for: the name in capitals as it is
+                // A variable typed in the add row lands on its own item at once, no item asked for: the name in capitals as it is
                 // typed, = moving to the Value; a name core refuses says why under the row on Save and writes nothing.
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "url=" + _typed);
@@ -181,9 +181,9 @@ public sealed class ProjectsJourneyTests
                 Key(main, PhysicalKey.Enter, RawInputModifiers.None);
                 Assert.Null(screen.Error);
                 Assert.False(project.Paste.IsPreviewing);
-                Assert.Equal(["env:billing"], Saved(vault, home));
-                Assert.Equal(_typed, unlocked.ReadField(home, "NEW_KEY"));
-                Assert.True(unlocked.Fields(home)!.Single(field => field.Name == "NEW_KEY").IsProtected);
+                Assert.Equal(["env:billing"], Saved(vault, Own("NEW_KEY")));
+                Assert.Equal(_typed, unlocked.ReadField(Own("NEW_KEY"), "NEW_KEY"));
+                Assert.True(unlocked.Fields(Own("NEW_KEY"))!.Single(field => field.Name == "NEW_KEY").IsProtected);
 
                 // A .env from anywhere imported, its file kept as it was, after its review.
                 ChooseFromMore(main, "ProjectImportEnv");
@@ -192,7 +192,7 @@ public sealed class ProjectsJourneyTests
                 Press(main, Named<Button>(main, "ImportKeep"));
                 Assert.Null(screen.Error);
                 Assert.True(File.Exists(dotEnv));
-                Assert.Equal(_imported, unlocked.ReadField(home, "IMPORTED_KEY"));
+                Assert.Equal(_imported, unlocked.ReadField(Own("IMPORTED_KEY"), "IMPORTED_KEY"));
 
                 // The sealed file, for keypaste run and the hook to verify and load.
                 ChooseFromMore(main, "ProjectExportEnv");
@@ -211,12 +211,12 @@ public sealed class ProjectsJourneyTests
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
                 Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));
-                Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on billing · dev", Spoken = "FOLDER_KEY, field on billing, stage dev" }], project.Folder.MoveRows);
+                Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on billing · dev", Spoken = "FOLDER_KEY, field on billing, stage dev", TypeText = "secret, guessed" }], project.Folder.MoveRows);
                 Assert.DoesNotContain(_moved, AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
                 Press(main, Named<Button>(main, "ConfirmMove"));
                 Assert.Null(screen.Error);
-                Assert.Equal(_moved, unlocked.ReadField(home, "FOLDER_KEY"));
+                Assert.Equal(_moved, unlocked.ReadField(Own("FOLDER_KEY"), "FOLDER_KEY"));
                 Assert.False(File.Exists(Path.Combine(billingDirectory, ".env")));
                 Assert.StartsWith("# keypaste-seal: 1 ", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last(), StringComparison.Ordinal);
                 Assert.False(project.Folder.OffersMove);

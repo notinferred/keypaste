@@ -506,6 +506,61 @@ public sealed class RunToolTests : IDisposable
             Assert.Single(owner.Log.Lines()).GetProperty("args").GetProperty("entry").GetString());
     }
 
+    /// <summary>Each type reaches the child in its environment form, and a one-time code as its current code: its setup key never leaves.</summary>
+    [Fact]
+    public async Task Each_type_reaches_the_child_in_its_environment_form_and_a_one_time_code_never_as_its_setup_key()
+    {
+        const string seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        owner.Typed(
+            new FieldEdit(null, "FEATURE_ON", "True", Protect: false, FieldType.Checkbox),
+            new FieldEdit(null, "LAUNCH_DATE", "2026-12-14", Protect: false, FieldType.Date),
+            new FieldEdit(null, "API_HOST", "api.example.com", Protect: false, FieldType.Url),
+            new FieldEdit(null, "GITHUB_2FA", seed, Protect: true, FieldType.OneTimeCode));
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var run = Run("--stdout", "GITHUB_2FA", "FEATURE_ON");
+        run["keys"] = new[] { "FEATURE_ON", "LAUNCH_DATE", "API_HOST", "GITHUB_2FA" };
+        var before = DateTimeOffset.UtcNow;
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        var after = DateTimeOffset.UtcNow;
+        Assert.False(result.IsError, TextOf(result));
+        var given = owner.LastRun!.Set.Variables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
+        Assert.Equal("true", given["FEATURE_ON"]);
+        Assert.Equal("2026-12-14", given["LAUNCH_DATE"]);
+        Assert.Equal("api.example.com", given["API_HOST"]);
+        Assert.Contains(given["GITHUB_2FA"], new[] { CodeAt(seed, before), CodeAt(seed, after) });
+        Assert.Contains("GITHUB_2FA=[keypaste:GITHUB_2FA]", TextOf(result), StringComparison.Ordinal);
+        Assert.DoesNotContain(seed, TextOf(result) + harness.Transcript + harness.AuditText + owner.Log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A variable an import linked to another item's field is asked about naming that field as its source (decision #28).</summary>
+    [Fact]
+    public async Task A_linked_variables_run_prompt_names_its_source()
+    {
+        const string smtp = "smtp-link-" + _core;
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        owner.Login(new EntryName("env/mail", "Mail"), smtp);
+        owner.Import($"SMTP_PASSWORD={smtp}\n", link: true);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var run = Run("--print", "ok");
+        run["keys"] = new[] { "SMTP_PASSWORD" };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.False(result.IsError, TextOf(result));
+        var asked = Assert.Single(owner.LastPrompt!.Variables, variable => variable.Name == "SMTP_PASSWORD");
+        Assert.Contains("Mail", asked.Source, StringComparison.Ordinal);
+        Assert.Equal(smtp, owner.LastRun!.Set.Variables.Single(variable => variable.Key == "SMTP_PASSWORD").Value);
+        AssertNoValue(TextOf(result));
+    }
+
+    private static string CodeAt(string seed, DateTimeOffset moment) =>
+        FieldRelease.TryGive(FieldType.OneTimeCode, "GITHUB_2FA", seed, moment, out var code, out var refusal) ? code : throw new InvalidOperationException(refusal);
+
     /// <summary>A real owner of the test's vault, whose person answers every question the same way.</summary>
     private sealed class Owner : IAsyncDisposable, IApprovalChannel
     {
@@ -564,6 +619,38 @@ public sealed class RunToolTests : IDisposable
 
         internal int Runs => Volatile.Read(ref _runs);
 
+        /// <summary>The set the owner released for the last run, exactly as the bridge put it in the child's environment.</summary>
+        internal RunReply? LastRun { get; private set; }
+
+        /// <summary>The last run the person was asked about.</summary>
+        internal RunPrompt? LastPrompt { get; private set; }
+
+        /// <summary>Imports a .env into acme-api's dev stage as the app and <c>project import</c> do, linking what another item holds.</summary>
+        internal void Import(string text, bool link)
+        {
+            Assert.True(DotEnv.TryParse(text, out var document));
+            var store = new EnvStore(_vault);
+            Assert.True(store.TryApply(EnvImport.Plan(store, "acme-api", "dev", document, null, link), out var rejection), rejection);
+            _vault.Save();
+        }
+
+        /// <summary>Adds an item that is in no project, holding a password.</summary>
+        internal void Login(EntryName name, string password)
+        {
+            _vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Password = password });
+            _vault.Save();
+        }
+
+        /// <summary>Adds an item tagged into acme-api holding these typed fields, as the app writes them.</summary>
+        internal void Typed(params FieldEdit[] fields)
+        {
+            var typed = new EntryName("env/acme-api", "Typed");
+            _vault.AddEntry(new VaultEntry { GroupPath = typed.GroupPath, Title = typed.Title });
+            _vault.AddTag(typed, "env:acme-api");
+            Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(typed, new ItemEdit { Fields = fields }).Outcome);
+            _vault.Save();
+        }
+
         /// <summary>Starts an owner of the test's vault, whose <c>acme-api</c> also holds <paramref name="variables"/> as <c>env set</c> writes them.</summary>
         internal static Owner Start(
             RunToolTests test,
@@ -581,6 +668,7 @@ public sealed class RunToolTests : IDisposable
 
         public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken)
         {
+            LastPrompt = prompt;
             Interlocked.Increment(ref _asked);
             return ValueTask.FromResult(_answer);
         }
@@ -609,10 +697,12 @@ public sealed class RunToolTests : IDisposable
             public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.ReleaseEnvAsync(request, connectionId, cancellationToken);
 
-            public ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
+            public async ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
             {
                 Interlocked.Increment(ref owner._runs);
-                return inner.ReleaseRunAsync(request, connectionId, cancellationToken);
+                var reply = await inner.ReleaseRunAsync(request, connectionId, cancellationToken);
+                owner.LastRun = reply;
+                return reply;
             }
 
             public void Disconnected(string connectionId) => inner.Disconnected(connectionId);

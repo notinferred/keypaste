@@ -466,7 +466,8 @@ public static partial class TerminalEdits
             return Ready(new EditPreview(EditAction.EnvSet, where, []));
         }
 
-        var plan = new EnvStore(vault).Plan(set.Project, set.Environment, [new(set.Key, value)], entry);
+        var types = set.Type is { } named ? new Dictionary<string, FieldType>(StringComparer.Ordinal) { [set.Key] = named } : null;
+        var plan = new EnvStore(vault).Plan(set.Project, set.Environment, [new(set.Key, value)], entry, types);
 
         if (plan.Refusal is { } refusal)
         {
@@ -498,7 +499,12 @@ public static partial class TerminalEdits
             .. Planting([new($"The new value of {Name(set.Key)}", value, written.Field)], () => Held(vault, written.Entry, [written.Field])),
         ];
 
-        if (plan.CreatesHome)
+        if (written.Type is { } type)
+        {
+            changes.Add($"Types {Name(set.Key)} {FieldTypes.Word(type)}{(written.TypeGuessed ? ", guessed from its name and value" : string.Empty)}.");
+        }
+
+        if (written.CreatesItem)
         {
             changes.Add($"Creates {on} and tags it {plan.Tag}.");
         }
@@ -544,7 +550,7 @@ public static partial class TerminalEdits
         return Ready(new EditPreview(
             EditAction.EnvRemove,
             on,
-            [$"Removes {Name(remove.Key)} from {on} in {Shown(remove.Project)}/{remove.Environment}; its value stays in the item's history."])
+            [$"Removes {Name(remove.Key)} from {on} in {Shown(remove.Project)}/{remove.Environment}; its value stays in the item's history, or in Trash with the item when it holds nothing else and its stage keeps another item."])
         {
             Entry = holding[0].Entry,
         });
@@ -552,7 +558,24 @@ public static partial class TerminalEdits
 
     private static EditCheck CheckPull(Vault vault, EnvPullFile pull)
     {
-        if (!DotEnv.TryParse(pull.Text, out var document))
+        var text = pull.Text;
+
+        if (pull.FromItem is { } source)
+        {
+            if (!TryEntry(vault, source, out var item, out var absent))
+            {
+                return Refused(EditRefusalKind.NotFound, absent);
+            }
+
+            if (!EnvImport.TryTextOf(vault, item!, out var held, out _))
+            {
+                return Refused(EditRefusalKind.Invalid, $"{EntryName.Shown(item!)} holds no .env text in its notes or a .env attachment; nothing was imported");
+            }
+
+            text = held;
+        }
+
+        if (!DotEnv.TryParse(text, out var document))
         {
             return Refused(EditRefusalKind.Invalid, $"the file has {Count(document.Problems.Count, "problem")}; nothing was imported");
         }
@@ -562,7 +585,7 @@ public static partial class TerminalEdits
             return Refused(EditRefusalKind.NotFound, missing);
         }
 
-        var plan = EnvImport.Plan(new EnvStore(vault), pull.Project, pull.Environment, document, entry);
+        var plan = EnvImport.Plan(new EnvStore(vault), pull.Project, pull.Environment, document, entry, pull.Link);
 
         if (plan.Refusal is { } refusal)
         {
@@ -595,9 +618,24 @@ public static partial class TerminalEdits
                 : $"Updated on {EntryName.Shown(written.Key.Entry)}: {keys}; the previous values stay in the item's history.");
         }
 
-        if (plan.CreatesHome)
+        if (plan.CreatesItems)
         {
-            changes.Add($"Creates {EntryName.Shown(plan.Home)} and tags it into {Shown(where)}.");
+            changes.Add($"Gives each new variable an item of its own, titled with its name, and tags it into {Shown(where)}.");
+        }
+
+        var links = pull.Link ? EnvImport.LinkOffers(new EnvStore(vault), pull.Project, document) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+
+        foreach (var (key, link) in links.Where(link => plan.For(link.Key) is { Type: FieldType.Reference }).OrderBy(link => link.Key, StringComparer.Ordinal))
+        {
+            changes.Add($"Links {Name(key)} to {EntryName.Shown(link.Entry)} › {Shown(link.Field)} rather than copying its value.");
+        }
+
+        foreach (var typed in plan.Keys
+            .Where(key => key.Type is { } type && !(type == FieldType.Reference && links.ContainsKey(key.Key)))
+            .GroupBy(key => (Type: key.Type!.Value, key.TypeGuessed))
+            .OrderBy(group => group.Key.Type))
+        {
+            changes.Add($"Types {Joined([.. typed.Select(key => Name(key.Key))])} {FieldTypes.Word(typed.Key.Type)}{(typed.Key.TypeGuessed ? ", guessed from the name and value" : string.Empty)}.");
         }
 
         return Ready(new EditPreview(EditAction.EnvPull, Shown(where), changes) { Plan = plan });
@@ -773,7 +811,7 @@ public static partial class TerminalEdits
             Names = [set.Key],
             Keys = plan.Keys,
             Entry = preview.Entry,
-            CreatesHome = plan.CreatesHome,
+            CreatesItem = plan.CreatesItems,
         });
     }
 
@@ -810,7 +848,7 @@ public static partial class TerminalEdits
         return Done(new EditDone(EditAction.EnvPull, EditOutcome.Imported, $"{pull.Project}/{pull.Environment}")
         {
             Keys = plan.Keys,
-            CreatesHome = plan.CreatesHome,
+            CreatesItem = plan.CreatesItems,
         });
     }
 

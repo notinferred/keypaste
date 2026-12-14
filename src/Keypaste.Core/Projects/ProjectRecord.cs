@@ -608,7 +608,7 @@ public static class ProjectRecords
                 }
 
                 var fresh = entry.FieldNames
-                    .Where(field => EnvConvention.IsVariableField(field, entry.GroupNames, name)
+                    .Where(field => EnvConvention.IsVariableField(field, entry.Name.Title)
                         && !(claimed.TryGetValue(onItem.Key, out var fields) && fields.Contains(field))
                         && !entry.LaidOutFields.Contains(field, StringComparer.Ordinal))
                     .ToList();
@@ -814,7 +814,7 @@ public static class ProjectRecords
 
             stages.UnionWith(memberOf);
             variables.AddRange(entry.FieldNames
-                .Where(field => EnvConvention.IsVariableField(field, entry.GroupNames, project))
+                .Where(field => EnvConvention.IsVariableField(field, entry.Name.Title))
                 .Select(field => (entry.Uuid!, field)));
         }
 

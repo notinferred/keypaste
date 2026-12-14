@@ -37,7 +37,7 @@ public enum ItemKind
     /// <summary>A Wi-Fi network's name and password, drawn as KeePass's wireless icon.</summary>
     Wifi,
 
-    /// <summary>A project's .env variables, drawn as KeePass's console icon.</summary>
+    /// <summary>A project's variables, drawn as KeePass's console icon: an item tagged into a project with no kind of its own reads as one; New item never offers it.</summary>
     Project,
 }
 

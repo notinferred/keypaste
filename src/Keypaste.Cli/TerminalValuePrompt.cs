@@ -358,8 +358,7 @@ internal static class TerminalValuePrompt
             return refusal.Reason;
         }
 
-        var home = EnvStore.HomeEntry(survey.Project, survey.Stage);
-        var where = item ?? (home.GroupPath.Length == 0 ? home.Title : $"{home.GroupPath}/{home.Title}");
+        var where = item ?? (result.Done?.Entry is { } written ? (written.GroupPath.Length == 0 ? written.Title : $"{written.GroupPath}/{written.Title}") : string.Empty);
         var reference = SessionValues.ReferenceOf(vault, survey.Project, survey.Variable, where);
         vault.Save();
         EditLines.Done(context, $"{(edit is TagItem ? "linked" : "saved")} {Named(survey.Variable)}", EditLines.Shown(where), $"{Named(survey.Project)} {Named(survey.Stage)}", reference);

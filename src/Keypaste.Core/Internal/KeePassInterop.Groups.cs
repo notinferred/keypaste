@@ -70,7 +70,7 @@ internal sealed partial class KeePassInterop
 
         // Both directions of the same rule: a root group cannot become the env root, and the env
         // root cannot stop being it. Either silently moves a whole subtree into or out of where
-        // keypaste writes a project's home entries.
+        // keypaste writes a project's variables' own items.
         if (IsReserved(parentPath, name)
             || (parentPath.Length == 0
                 && string.Equals(located.Group.Name, EnvConvention.RootGroup, StringComparison.Ordinal)))
@@ -336,8 +336,8 @@ internal sealed partial class KeePassInterop
     /// The bin is asked for directly rather than looked for among the siblings, because it is
     /// excluded from every traversal: a sibling scan would happily make a second group of its name
     /// that KeePassXC then draws as two trash cans. Creating <c>env</c> through this surface is
-    /// refused while a home entry's write still makes it: it is the group keypaste writes
-    /// home entries under, not a folder somebody chose to make. Case is ignored throughout, since a
+    /// refused while a variable's own item still makes it: it is the group keypaste writes
+    /// those items under, not a folder somebody chose to make. Case is ignored throughout, since a
     /// group differing only in case reads as the reserved one to a person and to <see cref="ReservedGroups.IsReserved"/>.
     /// </remarks>
     private bool IsReserved(string parentGroupPath, string name)

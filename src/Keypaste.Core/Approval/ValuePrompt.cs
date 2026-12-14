@@ -55,7 +55,7 @@ public enum ValueAction
 /// <remarks>Never an item that already has a field of the name: a save is offered only for a name its stage or item does not hold.</remarks>
 public sealed record ValueSaveTarget(string Path, string Title, string Place)
 {
-    /// <summary>Whether this is the stage's own item, which keypaste makes when the stage has none.</summary>
+    /// <summary>Whether this is the variable's own item, which keypaste makes titled with its name.</summary>
     public bool IsStageItem => Path.Length == 0;
 }
 

@@ -169,7 +169,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
         await EnvPasting.SaveAsync(project, "QUEUE_URL=acme-queue");
 
-        Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "QUEUE_URL"));
+        Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "QUEUE_URL"), "QUEUE_URL"));
         Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);
     }
 

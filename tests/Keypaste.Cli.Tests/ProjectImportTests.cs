@@ -118,9 +118,10 @@ public sealed class ProjectImportTests
         Assert.Equal("keep-me", stored["SAME"]);
         Assert.Equal("1", stored["FRESH"]);
 
-        // One revision for the home entry the three keys share, not one per key: SAME was not
-        // rewritten, and CHANGED and FRESH were written together.
-        Assert.Equal(2, vault.ReadHistory(new EntryName("env/billing", ".env"))!.Count);
+        // SAME was not rewritten, CHANGED gained one revision where it lives, and FRESH was created as its own item with none.
+        Assert.Empty(vault.ReadHistory(EnvStore.VariableItem("billing", "SAME"))!);
+        Assert.Single(vault.ReadHistory(EnvStore.VariableItem("billing", "CHANGED"))!);
+        Assert.Empty(vault.ReadHistory(EnvStore.VariableItem("billing", "FRESH"))!);
     }
 
     [Fact]

@@ -436,11 +436,12 @@ public sealed class ExistingSecretTests : IDisposable
         return context.EnvSets.OpenProject!;
     }
 
-    /// <summary>Opens the file again, from nothing, and reads a key the screen added to billing's home entry.</summary>
+    /// <summary>Opens the file again, from nothing, and reads a key the screen added to billing.</summary>
     private string? RereadHomeField(string key)
     {
         using var vault = ClaimedVault.Open(_vaultPath, _master);
-        return vault.ReadField(new EntryName("env/billing", ".env"), key);
+        // A new variable is its own item; one the fixture wrote sits on its stage item.
+        return vault.ReadField(EnvStore.VariableItem("billing", key), key) ?? vault.ReadField(ProjectVariables.Home("billing"), key);
     }
 
     /// <summary>Opens the file again, from nothing, and reads one entry's password.</summary>

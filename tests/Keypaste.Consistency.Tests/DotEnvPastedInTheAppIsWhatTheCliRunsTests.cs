@@ -61,10 +61,11 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         Assert.Equal("has # inside", injected["QUOTED_HASH"]);
         Assert.Equal(string.Empty, injected["EMPTY"]);
 
-        // Every key sits on the stage's one home item, the replaced one where it already lived.
-        Assert.Equal(
-            ["DATABASE_URL", "EMPTY", "QUOTED_HASH", "SIGNING_SECRET", "STRIPE_KEY"],
-            fixture.Unlocked.Fields(Core.EnvStore.HomeEntry("billing", "dev"))!.Select(field => field.Name).Order(StringComparer.Ordinal));
+        // Every new key has its own item titled with its name, the replaced one stays where it already lived.
+        foreach (var key in new[] { "DATABASE_URL", "EMPTY", "QUOTED_HASH", "SIGNING_SECRET", "STRIPE_KEY" })
+        {
+            Assert.Equal([key], fixture.Unlocked.Fields(Core.EnvStore.VariableItem("billing", key))!.Select(field => field.Name));
+        }
 
         // Copy as .env gives back what keypaste project export --dotenv writes.
         var file = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, "exported.env");

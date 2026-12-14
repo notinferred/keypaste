@@ -61,7 +61,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         Assert.All(_harness.Prompt.IssuedSecrets, secret => Assert.True(secret.IsZeroed));
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
-        Assert.Null(vault.ReadField(EnvStore.HomeEntry("myapp", "dev"), "STRIPE_KEY"));
+        Assert.Null(vault.ReadField(EnvStore.VariableItem("myapp", "STRIPE_KEY"), "STRIPE_KEY"));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         Assert.DoesNotContain(_typed, _harness.Err + _harness.Out, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
-        Assert.Equal(_typed, vault.ReadField(EnvStore.HomeEntry("myapp", "dev"), "STRIPE_KEY"));
+        Assert.Equal(_typed, vault.ReadField(EnvStore.VariableItem("myapp", "STRIPE_KEY"), "STRIPE_KEY"));
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
             Assert.Contains(vault.EntryUuid(stripe)!, audit, StringComparison.Ordinal);
-            Assert.Null(vault.ReadField(EnvStore.HomeEntry("myapp", "dev"), "STRIPE_KEY"));
+            Assert.Null(vault.ReadField(EnvStore.VariableItem("myapp", "STRIPE_KEY"), "STRIPE_KEY"));
         }
 
         _harness.Stderr.GetStringBuilder().Clear();

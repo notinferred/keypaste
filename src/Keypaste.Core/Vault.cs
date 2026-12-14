@@ -1076,25 +1076,24 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>
-    /// Creates a project environment's home entry, <c>env/&lt;project&gt;/.env</c> or
-    /// <c>.env.&lt;environment&gt;</c>, tagged into the environment and holding its first fields, in one
-    /// change with no history item and creating its group when missing. Call
-    /// <see cref="Save"/> to persist it.
+    /// Creates a variable's own item, <see cref="EnvStore.NewItemFor"/>'s name in <c>env/&lt;project&gt;</c>, titled with the variable's name,
+    /// holding its value in a field of that name and tagged into its stage, in one change with no history item and creating its group when
+    /// missing. Call <see cref="Save"/> to persist it.
     /// </summary>
-    /// <param name="name">The home entry (<see cref="EnvStore.HomeEntry"/>).</param>
-    /// <param name="tag">The environment's member tag.</param>
-    /// <param name="fields">Its fields, each named once and holding a value.</param>
-    /// <exception cref="VaultException">A name or the tag is refused, or the entry's name is taken. Nothing is changed.</exception>
-    internal void CreateHomeEntry(EntryName name, string tag, IReadOnlyList<FieldWrite> fields)
+    /// <param name="name">The item's name.</param>
+    /// <param name="tag">The stage's member tag.</param>
+    /// <param name="field">The variable's field, typed.</param>
+    /// <exception cref="VaultException">The field's name or the tag is refused, or the item's name is taken. Nothing is changed.</exception>
+    internal void CreateVariableItem(EntryName name, string tag, FieldWrite field)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(tag);
-        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(field);
 
-        CheckNew(fields, [tag]);
+        CheckNew([field], [tag]);
         Change(
-            () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, fields, [tag], createGroup: true),
+            () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [field], [tag], createGroup: true),
             VaultEdit.Of(name));
     }
 
@@ -4144,6 +4143,19 @@ public sealed class Vault : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         return Change(() => _interop.PurgeRecycled(id), purged => purged ? VaultEdit.Of() : null);
+    }
+
+    /// <summary>Whether <see cref="RemoveEntry(EntryName)"/> moves an entry to the recycle bin, where it can be restored, rather than deleting it.</summary>
+    internal bool RecyclesItems
+    {
+        get
+        {
+            lock (_state)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                return _interop.RecyclesItems;
+            }
+        }
     }
 
     /// <summary>Removes everything in the recycle bin for good. Call <see cref="Save"/> to persist

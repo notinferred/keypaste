@@ -21,6 +21,9 @@
                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Destination}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
           </DockPanel>
           <TextBlock Classes="size-11 muted" Text="{Binding Also}" IsVisible="{Binding HasAlso}" TextWrapping="Wrap" />
+          <TextBlock Classes="size-11 muted" Text="{Binding TypeText}" IsVisible="{Binding HasType}" />
+          <!-- Link to stores a reference to the one other item's field holding the same value, so the value lives once. -->
+          <CheckBox Classes="sm" Content="{Binding LinkLabel}" IsVisible="{Binding HasLink}" IsChecked="{Binding IsLinked, Mode=OneWay}" Command="{Binding ToggleLink}" />
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="size-13 secondary" Classes.danger="{Binding IsRefused}" Text="{Binding Change}" TextWrapping="Wrap" MaxWidth="320"
                    TextAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" />
@@ -641,9 +644,10 @@
                         <!-- The last row adds a variable: a Name, typed in capitals whatever is pressed, and a masked Value with Generate.
                              Return saves, Escape cancels. A paste into the Name that holds NAME=value lines is previewed instead. -->
                         <Border Name="AddRow" Classes="add-row" ctl:FormKeys.Confirm="{Binding Paste.SaveNewCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelNewCommand}">
-                          <Grid Margin="14,8" ColumnDefinitions="2*,3*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                          <Grid Margin="14,8" ColumnDefinitions="2*,3*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                             <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="{x:Static res:Strings.Type}" TextTrimming="CharacterEllipsis" />
                             <TextBox x:Name="NewVariableName" Grid.Row="1" Classes="in-row mono" MinWidth="48" HorizontalAlignment="Stretch"
                                      Text="{Binding Paste.NewName}" PlaceholderText="API_KEY"
                                      ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"
@@ -662,7 +666,10 @@
                                     ToolTip.Tip="{x:Static res:Strings.GenerateAValue}" AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
                               <ctl:KpIcon Icon="wand-2" Size="16" />
                             </Button>
-                            <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="in-row" VerticalAlignment="Center"
+                                      ItemsSource="{Binding Paste.Types}" SelectedItem="{Binding Paste.NewType}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Type}" />
+                            <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                               <Button x:Name="CancelNewVariable" Classes="sm ghost quiet-until-draft" Classes.drafting="{Binding Paste.HasDraft}"
                                       Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CancelNewCommand}" />
                               <Button x:Name="SaveNewVariable" Classes="sm" Classes.primary="{Binding AddRowLeads}"

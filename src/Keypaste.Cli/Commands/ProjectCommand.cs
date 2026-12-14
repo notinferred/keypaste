@@ -17,8 +17,8 @@ internal static class ProjectCommand
         "project",
         "list, show, set, import, export and compare a project's variables\n\n"
             + "a variable is a field of an item tagged env:<project> (the dev stage) or env:<project>:<stage>, "
-            + "editable in KeePassXC. set and import write a new one on --entry, or on the stage's home item "
-            + "env/<project>/.env, created tagged. with no project named, the one the nearest sealed .env.keypaste names is used. "
+            + "editable in KeePassXC. set and import write a new one on --entry, or as its own item "
+            + "env/<project>/<KEY>, created tagged. with no project named, the one the nearest sealed .env.keypaste names is used. "
             + "to read a value: `keypaste get <item> --field <KEY> --reveal`")
     {
         ProjectListCommand.List, ProjectListCommand.Show, ProjectSetCommand.Command, ProjectRemoveCommand.Command,

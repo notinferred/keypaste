@@ -45,12 +45,14 @@ internal sealed record PresetField(
 /// <summary>One template as New item's grid, the list's "+" and the menus show it, with the fields it presets.</summary>
 internal sealed record TemplateChoice(ItemTemplate Template, string Label, string Icon)
 {
-    /// <summary>Every template, in the grid's order.</summary>
+    // A project's variable is an ordinary item tagged into it, so the Project kind only lays out the items made before that, and is never offered.
+    private static readonly TemplateChoice _project = new(ItemTemplate.Project, "Project", "braces");
+
+    /// <summary>Every template New item offers, in the grid's order.</summary>
     internal static IReadOnlyList<TemplateChoice> All { get; } =
     [
         new(ItemTemplate.Login, "Login", "globe"),
         new(ItemTemplate.ApiKey, "API key", "key"),
-        new(ItemTemplate.Project, "Project", "braces"),
         new(ItemTemplate.Card, "Card", "credit-card"),
         new(ItemTemplate.Note, "Note", "file-text"),
         new(ItemTemplate.Identity, "Identity", "id-card"),
@@ -67,7 +69,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     /// <summary>The templates that keep a kind, which an item's Change kind offers.</summary>
     internal static IReadOnlyList<TemplateChoice> Kept { get; } = [.. All.Where(choice => choice.Kind != ItemKind.None)];
 
-    internal static TemplateChoice Of(ItemTemplate template) => All.First(choice => choice.Template == template);
+    internal static TemplateChoice Of(ItemTemplate template) => template == ItemTemplate.Project ? _project : All.First(choice => choice.Template == template);
 
     /// <summary>The kind the item keeps once created, as its icon; a blank item keeps none.</summary>
     internal ItemKind Kind => Template switch
@@ -606,9 +608,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UsernameFilter));
     }
 
-    /// <summary>What the grid's Project tile does instead of a form: starts a project in Projects; null opens the form.</summary>
-    internal Action? StartProject { get; init; }
-
     /// <summary>Whether the grid of templates shows, before a template's form.</summary>
     internal bool IsChoosingTemplate => _template is null;
 
@@ -619,12 +618,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     {
         if (_template is not null)
         {
-            return;
-        }
-
-        if (template == ItemTemplate.Project && StartProject is { } start)
-        {
-            start();
             return;
         }
 

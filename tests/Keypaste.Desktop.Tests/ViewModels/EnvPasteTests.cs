@@ -14,7 +14,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels;
 
 /// <summary>
-/// The last row of a stage's variables: a Name typed in capitals and a masked Value, added at once on the stage's home, and a
+/// The last row of a stage's variables: a Name typed in capitals, a masked Value and a Type, added at once as the variable's own item, and a
 /// paste previewed by name and written only on Save, only where core plans it; no value typed or pasted is drawn, published or
 /// kept once it is done with (T-22).
 /// </summary>
@@ -80,6 +80,89 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal("_", EnvNameTyping.Inserted("A", 1, " "));
     }
 
+    /// <summary>The add row's Type is stored on the variable's own item, unguessed, and goes back to Guess type for the next.</summary>
+    [Fact]
+    public void Save_stores_the_type_chosen_in_the_add_row()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        EnvPasting.Fill(project, "MAINTENANCE=true");
+        project.Paste.NewType = project.Paste.Types.Single(choice => choice.Type == FieldType.Checkbox);
+
+        project.Paste.SaveNewCommand.Press();
+
+        Assert.Null(screen.Error);
+        var field = Assert.Single(_session.Unlocked!.Fields(EnvStore.VariableItem("acme-api", "MAINTENANCE"))!);
+        Assert.Equal((FieldType.Checkbox, false), (field.Type, field.IsTypeGuessed));
+        Assert.Null(project.Paste.NewType.Type);
+    }
+
+    /// <summary>A pasted line shows its guessed type, and Link to, offered where one other item holds its value, stores a reference rather than a copy.</summary>
+    [Fact]
+    public async Task A_pasted_line_shows_its_type_and_Link_to_stores_a_reference()
+    {
+        var mail = new EntryName("services", "Mail");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Password = _pastedValue });
+        _session.Unlocked.Save();
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        _clipboard.Plant($"SMTP_PASSWORD={_pastedValue}\nDEBUG=true\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        Assert.True(project.Paste.IsPreviewing, screen.Error);
+
+        var smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
+        Assert.Equal(("secret, guessed", "Link to Mail · password", false), (smtp.TypeText, smtp.LinkLabel, smtp.IsLinked));
+        Assert.Equal(("checkbox, guessed", false), (project.Paste.Rows.Single(row => row.Key == "DEBUG").TypeText, project.Paste.Rows.Single(row => row.Key == "DEBUG").HasLink));
+
+        smtp.ToggleLink!.Execute(null);
+
+        smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
+        Assert.Equal(("reference", true), (smtp.TypeText, smtp.IsLinked));
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        var item = EnvStore.VariableItem("acme-api", "SMTP_PASSWORD");
+        Assert.Equal(FieldReferences.To(mail with { Uuid = _session.Unlocked.EntryUuid(mail) }, "password"), _session.Unlocked.ReadField(item, "SMTP_PASSWORD"));
+        Assert.Equal(FieldType.Reference, _session.Unlocked.TypeOfCustom(item, "SMTP_PASSWORD"));
+        Assert.True(project.Paste.IsZeroed);
+    }
+
+    /// <summary>Import as variables previews an item's .env text as a paste is previewed, and saves it on Save.</summary>
+    [Fact]
+    public async Task Import_as_variables_previews_an_items_dotenv_text_and_saves_it()
+    {
+        var notes = new EntryName("notes", "Env");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "notes", Title = "Env", Notes = $"FROM_ITEM={_pastedValue}\n" });
+        _session.Unlocked.Save();
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        project.Paste.ImportFrom(notes, _session);
+
+        Assert.True(project.Paste.IsPreviewing);
+        Assert.Equal(["FROM_ITEM"], project.Paste.Rows.Select(row => row.Key));
+        AssertNoValue(project.Paste);
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        Assert.Equal(_pastedValue, _session.Unlocked.ReadField(EnvStore.VariableItem("acme-api", "FROM_ITEM"), "FROM_ITEM"));
+    }
+
+    /// <summary>Import as variables takes an item only from the project's own vault; one from another vault is refused and nothing is previewed.</summary>
+    [Fact]
+    public void Import_as_variables_refuses_an_item_from_another_vault()
+    {
+        using var other = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        project.Paste.ImportFrom(new EntryName("notes", "Env"), other);
+
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.Contains("is in another vault than acme-api", screen.Error, StringComparison.Ordinal);
+    }
+
     /// <summary>A new name on the stage's own item changes nothing else, so Save adds it at once and the row is ready for the next.</summary>
     [Fact]
     public void Save_adds_a_new_variable_at_once_on_the_stages_home_and_empties_the_row()
@@ -95,7 +178,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.False(project.Paste.IsPreviewing);
         Assert.Null(screen.Error);
         Assert.Equal("Saved API_TOKEN in dev.", screen.Notice);
-        Assert.Equal(_typedValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "API_TOKEN"));
+        Assert.Equal(_typedValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "API_TOKEN"), "API_TOKEN"));
         Assert.Contains("API_TOKEN", project.Variables.Select(row => row.Key));
         Assert.Equal(string.Empty, project.Paste.NewName);
         Assert.True(project.Paste.IsZeroed);
@@ -165,9 +248,8 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal("Saved 3 variables in dev.", screen.Notice);
         Assert.False(project.Paste.IsPreviewing);
         Assert.True(project.Paste.IsZeroed);
-        var home = EnvStore.HomeEntry("acme-api", "dev");
-        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(home, "NEW_TOKEN"));
-        Assert.Equal("y", _session.Unlocked.ReadField(home, "lower_case"));
+        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "NEW_TOKEN"), "NEW_TOKEN"));
+        Assert.Equal("y", _session.Unlocked.ReadField(EnvStore.VariableItem("acme-api", "lower_case"), "lower_case"));
         Assert.Equal(["DATABASE_URL", "NEW_TOKEN", "REPLACED_LATER", "lower_case"], project.Variables.Select(row => row.Key));
     }
 
@@ -287,7 +369,7 @@ public sealed class EnvPasteTests : IDisposable
 
         project.Paste.ConfirmCommand.Press();
         Assert.Equal(_typedValue, _session.Unlocked.ReadField(shared, "STRIPE_KEY"));
-        Assert.Null(_session.Unlocked.Find(EnvStore.HomeEntry("acme-api", "staging")));
+        Assert.Null(_session.Unlocked.Find(EnvStore.VariableItem("acme-api", "STRIPE_KEY")));
     }
 
     [Fact]
@@ -303,7 +385,7 @@ public sealed class EnvPasteTests : IDisposable
         project.Paste.ConfirmCommand.Press();
 
         Assert.Contains("changed since this was shown, so nothing was saved", screen.Error, StringComparison.Ordinal);
-        Assert.Equal("someone-else", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "NEW_TOKEN"));
+        Assert.Equal("someone-else", _session.Unlocked!.ReadField(ProjectVariables.Home("acme-api"), "NEW_TOKEN"));
         Assert.DoesNotContain(_typedValue, screen.Error, StringComparison.Ordinal);
         Assert.True(project.Paste.IsZeroed);
     }
@@ -323,7 +405,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
 
         project.Paste.SaveNewCommand.Press();
-        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "api_url"));
+        Assert.Equal(_pastedValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "api_url"), "api_url"));
     }
 
     /// <summary>

@@ -717,8 +717,10 @@ public static class EnvResolution
         }
     }
 
-    /// <summary>A member's value with its own entry's placeholders filled in, or why it cannot leave.</summary>
-    /// <summary>A member's value as it leaves: its placeholders filled in, then as its type releases it, a one-time code as its current code.</summary>
+    /// <summary>
+    /// A member's value as it leaves: its placeholders filled in, then in its type's environment form, a one-time code as its current code
+    /// (<see cref="FieldRelease.TryGiveToEnvironment"/>).
+    /// </summary>
     private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
     {
         if (member.IsFile)
@@ -728,7 +730,7 @@ public static class EnvResolution
 
         if (member.Entry.References.GetValueOrDefault(member.Field) is { } followed)
         {
-            return Through(followed, now);
+            return Through(followed, now, forEnvironment: true);
         }
 
         var type = member.Entry.TypeOf(member.Field);
@@ -740,14 +742,19 @@ public static class EnvResolution
 
         var fill = KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders);
 
-        if (fill.Value is not { } value || FieldTypes.Of(type).Release == ReleaseForm.Value)
+        if (fill.Value is not { } value)
         {
             return fill;
         }
 
-        return FieldRelease.TryGive(type, member.Field, value, now, out var given, out var refusal)
-            ? PlaceholderFill.Filled(given, [given])
-            : PlaceholderFill.Refused(refusal);
+        if (!FieldRelease.TryGiveToEnvironment(type, member.Field, value, now, out var given, out var refusal))
+        {
+            return PlaceholderFill.Refused(refusal);
+        }
+
+        return string.Equals(given, value, StringComparison.Ordinal) ? fill
+            : FieldTypes.Of(type).Release == ReleaseForm.CurrentCode ? PlaceholderFill.Filled(given, [given])
+            : PlaceholderFill.Filled(given, fill.Parts);
     }
 
     /// <summary>
@@ -756,15 +763,18 @@ public static class EnvResolution
     /// </summary>
     /// <param name="followed">Where the reference led.</param>
     /// <param name="now">The moment a current code is computed for.</param>
+    /// <param name="forEnvironment">Whether it goes into a run's environment, in its source type's environment form (<see cref="FieldRelease.TryGiveToEnvironment"/>).</param>
     /// <returns>The value, or the refusal.</returns>
-    internal static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now)
+    internal static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now, bool forEnvironment = false)
     {
         if (followed.Refusal is { } refusal)
         {
             return PlaceholderFill.Refused(refusal);
         }
 
-        if (!FieldRelease.TryGive(followed.Type, followed.Field, followed.Value, now, out var given, out var why))
+        if (!(forEnvironment
+            ? FieldRelease.TryGiveToEnvironment(followed.Type, followed.Field, followed.Value, now, out var given, out var why)
+            : FieldRelease.TryGive(followed.Type, followed.Field, followed.Value, now, out given, out why)))
         {
             return PlaceholderFill.Refused($"is a reference to {followed.Shown}, which {why}");
         }

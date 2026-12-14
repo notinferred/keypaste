@@ -206,7 +206,7 @@ public sealed partial class SessionValues
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
-        var home = EnvStore.HomeEntry(project, stage);
+        var home = new EnvStore(vault).NewItemFor(project, variable);
         List<ValueSaveTarget> saves = [];
 
         if (exposure is null || EntryExposure.Permits(exposure.Reach(home, vault.Tags(home) ?? [tag]), variable))
@@ -406,7 +406,7 @@ public sealed partial class SessionValues
 
         var scene = new EditScene(_clock.GetUtcNow());
         string? refusal = null;
-        var where = item ?? TerminalEdit.PathOf(EnvStore.HomeEntry(survey.Project, survey.Stage));
+        var where = item ?? string.Empty;
         var said = outcome switch
         {
             ValueOutcome.Linked => "a person put an item that holds it in the project's stage",
@@ -437,6 +437,11 @@ public sealed partial class SessionValues
                 {
                     refusal = SessionEditor.Said(refused);
                     return false;
+                }
+
+                if (where.Length == 0 && result.Done?.Entry is { } written)
+                {
+                    where = TerminalEdit.PathOf(written);
                 }
 
                 // Unmarked, the value would be released to the agent unasked under a rule, so it is not written at all.

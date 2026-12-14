@@ -62,7 +62,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
     /// </summary>
     /// <remarks>
     /// The one test here whose earlier values were not produced by the code under test: four
-    /// <c>env set</c> calls write them, the first creating the project's home entry and each later one
+    /// <c>env set</c> calls write them, the first creating the variable's own item and each later one
     /// a revision of it. A restore that only understood its own writes would pass everything above
     /// and fail here.
     /// </remarks>
@@ -79,14 +79,14 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         }
 
         using var screen = Entries(fixture);
-        var detail = Select(screen, ".env");
+        var detail = Select(screen, "ROTATED");
 
         Assert.Equal(3, detail.History.Rows.Count);
 
         Restore(detail, oldest: true);
 
         Assert.Null(screen.Model.Error);
-        Assert.Equal(ExitCode.Success, fixture.Run("get", "env/billing/.env", "--field", "ROTATED", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "env/billing/ROTATED", "--field", "ROTATED", "--reveal"));
         Assert.Equal("v1-first", fixture.Cli.Out.Trim());
 
         Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));

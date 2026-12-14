@@ -101,8 +101,8 @@ public sealed record EditDone(EditAction Action, EditOutcome Outcome, string Ite
     /// <summary>Whether the new item's path now names two items.</summary>
     public bool SharesPath { get; init; }
 
-    /// <summary>Whether an environment's home item was created and tagged.</summary>
-    public bool CreatesHome { get; init; }
+    /// <summary>Whether a variable's own item was created and tagged.</summary>
+    public bool CreatesItem { get; init; }
 
     /// <summary>The project a folder's verified file chose for the edit, as the vault names it; null when the edit named its project.</summary>
     public string? Project { get; init; }

@@ -168,6 +168,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         ReadTimes();
         ReadFieldsAndTags();
+        ReadDotEnv();
     }
 
     /// <summary>The countdown every copy on this pane goes through.</summary>
@@ -1020,6 +1021,31 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Each group down to this entry.</summary>
     internal string Location => string.Join(" › ", _groupPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(group => EntryNameSanitizer.Sanitize(group).Text));
 
+    /// <summary>Whether the item holds <c>.env</c> text in its notes or a <c>.env</c> attachment, which Import as variables previews in a project.</summary>
+    [ObservableProperty]
+    internal partial bool HoldsDotEnv { get; private set; }
+
+    /// <summary>What Import as variables does with this item: previews its <c>.env</c> text in a project's stage; null offers nothing.</summary>
+    internal Action<EntryName>? ImportAsVariables { get; init; }
+
+    /// <summary>Import as variables, from the item's menu.</summary>
+    [RelayCommand]
+    private void ImportVariables() => ImportAsVariables?.Invoke(Name);
+
+    private void ReadDotEnv()
+    {
+        using var read = _session.Read();
+
+        try
+        {
+            HoldsDotEnv = read.Vault is { } vault && EnvImport.OffersImport(vault, Name);
+        }
+        catch (VaultException)
+        {
+            HoldsDotEnv = false;
+        }
+    }
+
     /// <summary>Whether the item's KeePass UUID is known, which Copy KeePass ID copies.</summary>
     internal bool HasKeePassId => _uuid is { Length: > 0 };
 
@@ -1339,6 +1365,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Kind = EntryKinds.Of(entry);
         ReadFieldsAndTags();
         Attachments.Read();
+        ReadDotEnv();
         ReadGeneratedPasswords();
     }
 
@@ -1757,10 +1784,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private List<string> Breaks(Vault vault, string field, string newName)
     {
         var change = FieldRenameChange.Preview(vault, Name, field);
-        var groups = vault.GroupNamesOf(Name) ?? [];
         var stagesGivingField = Tags
             .Select(chip => ProjectTag.Read(chip.Tag))
-            .Where(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsVariableField(field, groups, tag.Project!))
+            .Where(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsVariableField(field, Name.Title))
             .ToList();
 
         if (change is null || (stagesGivingField.Count == 0 && change.References.Count == 0 && change.Placeholders.Count == 0))
@@ -1773,7 +1799,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         List<string> lines = [];
 
         var byRenamedStillVariable = stagesGivingField
-            .GroupBy(tag => EnvConvention.IsVariableField(newName, groups, tag.Project!))
+            .GroupBy(tag => EnvConvention.IsVariableField(newName, Name.Title))
             .OrderByDescending(group => group.Key);
 
         foreach (var stillVariable in byRenamedStillVariable)

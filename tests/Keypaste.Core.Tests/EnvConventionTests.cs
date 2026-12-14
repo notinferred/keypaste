@@ -21,6 +21,17 @@ public sealed class EnvConventionTests
     public void A_project_read_back_from_its_group_is_the_one_it_was_made_for() =>
         Assert.Equal("acme-api", EnvConvention.ProjectOf(EnvConvention.GroupPath("acme-api")));
 
+    /// <summary>The item's title names a lower-case variable, wherever the item sits; capitals are variables on any item (founder, 2026-12-14: "Title names it (Rec.)").</summary>
+    [Theory]
+    [InlineData("api_url", "api_url", true)]
+    [InlineData("api_url", "api_url (2)", true)]
+    [InlineData("api_url", ".env", false)]
+    [InlineData("api_url", "api_url (x)", false)]
+    [InlineData("API_URL", "Stripe", true)]
+    [InlineData("password", "password", false)]
+    public void A_lower_case_name_is_a_variable_on_the_item_titled_with_it(string name, string title, bool variable) =>
+        Assert.Equal(variable, EnvConvention.IsVariableField(name, title));
+
     [Theory]
     [InlineData("URL_1", false)]
     [InlineData("URL_12", false)]
@@ -36,7 +47,7 @@ public sealed class EnvConventionTests
     [InlineData("URL_1")]
     [InlineData("kp2a_url_1")]
     public void A_field_another_app_reads_as_a_website_is_no_variable_on_a_projects_own_item_in_any_case(string name) =>
-        Assert.False(EnvConvention.IsHomeVariableName(name));
+        Assert.False(EnvConvention.IsAnyVariableName(name));
 
     [Theory]
     [InlineData("URL_1", true)]

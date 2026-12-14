@@ -48,7 +48,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         Assert.True(File.Exists(file));
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
-        Assert.Equal(["dev", "env/billing/.env", "DATABASE_URL", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Assert.Equal(["dev", "env/billing/DATABASE_URL", "DATABASE_URL", "env/billing/STRIPE_KEY", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
         Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
         Assert.Equal(_first, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);

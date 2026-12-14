@@ -266,7 +266,7 @@ public sealed class SecretHygieneTests
         using var harness = new CliHarness();
         Seed(harness);
 
-        var target = entry ? "generated/target" : EnvPath;
+        var target = entry ? "generated/target" : "env/hygiene/GENERATED";
         string[] shape = words ? ["--generate", "--words", "6"] : ["--generate"];
 
         harness.Prompt.Enqueue(Master);

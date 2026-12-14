@@ -107,7 +107,7 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.BeginMoveCommand.Execute(null);
 
         Assert.True(project.Folder.IsReviewingMove);
-        Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev" }], project.Folder.MoveRows);
+        Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev", TypeText = "secret, guessed" }], project.Folder.MoveRows);
         Assert.Contains(Resources.Strings.MoveIgnoresDotEnv, project.Folder.MoveNotes);
         Assert.Contains("git history", project.Folder.DeleteWarning, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
@@ -117,7 +117,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         Assert.Null(screen.Error);
         Assert.Equal("Imported .env and converted it to references in .env.keypaste.", screen.Notice);
-        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
+        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
         Assert.False(File.Exists(dotenv));
         var written = File.ReadAllBytes(Path.Combine(_folder, EnvReferenceFile.FileName));
         Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(written, out var sealedFile, out _));
@@ -173,8 +173,8 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(dotenv));
         Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
         Assert.False(File.Exists(Path.Combine(_folder, ".gitignore")));
-        Assert.Null(_session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
-        Assert.Equal("dev-db", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "DATABASE_URL"));
+        Assert.Null(_session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
+        Assert.Equal("dev-db", _session.Unlocked!.ReadField(ProjectVariables.Home("acme-api"), "DATABASE_URL"));
         Assert.DoesNotContain("FOLDER_KEY", project.Variables.Select(row => row.Key));
         Assert.False(project.Folder.OffersUndo);
         Assert.False(project.Folder.IsReviewingUndo);
@@ -201,7 +201,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Null(screen.Error);
         Assert.True(File.Exists(dotenv));
         Assert.Equal(edited, File.ReadAllBytes(references));
-        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
+        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
         screen.Dispose();
     }
 
@@ -218,7 +218,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         Assert.Null(screen.Error);
         Assert.Equal("Imported .env. The file is as it was.", screen.Notice);
-        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "dev"), "FOLDER_KEY"));
+        Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
         Assert.Equal(written, File.ReadAllBytes(dotenv));
         Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
         screen.Dispose();
@@ -342,12 +342,12 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(project.Folder.IsNamingStage);
         project.Folder.NewReviewStage = "Live EU";
         Assert.Equal("live-eu", project.Folder.NewReviewStage);
-        Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu" }], project.Folder.MoveRows);
+        Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu", TypeText = "secret, guessed" }], project.Folder.MoveRows);
 
         project.Folder.ConfirmMoveCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.Equal("prod-value", _session.Unlocked!.ReadField(EnvStore.HomeEntry("acme-api", "live-eu"), "API_KEY"));
+        Assert.Equal("prod-value", _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "API_KEY"), "API_KEY"));
         Assert.Contains("live-eu", project.Profiles.Select(profile => profile.Name));
         var lines = File.ReadAllLines(Path.Combine(_folder, EnvReferenceFile.FileName));
         Assert.StartsWith("[acme-api id=", lines[0], StringComparison.Ordinal);

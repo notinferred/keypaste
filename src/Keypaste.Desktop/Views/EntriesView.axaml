@@ -585,6 +585,7 @@
                       <Separator />
                       <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}" />
                       <MenuItem x:Name="CopyKeePassId" Header="{x:Static res:Strings.CopyKeePassId}" IsVisible="{Binding HasKeePassId}" Command="{Binding CopyKeePassIdCommand}" />
+                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariables}" IsVisible="{Binding HoldsDotEnv}" Command="{Binding ImportVariablesCommand}" />
                       <Separator />
                       <!-- KeePassXC reads both marks too: QualityCheck in its reports, BrowserHideEntry in its browser extension. -->
                       <MenuItem x:Name="ToggleChecks" Header="{Binding ChecksLabel}" Command="{Binding ToggleChecksCommand}" />

@@ -2,8 +2,8 @@ namespace Keypaste.Core;
 
 /// <summary>
 /// The names of keypaste's projects: the project-name rule, which custom fields a project releases,
-/// which names a child process can receive, and the <c>env</c> group where keypaste creates an
-/// environment's home entry.
+/// which names a child process can receive, and the <c>env</c> group where keypaste creates a
+/// variable's own item.
 /// </summary>
 /// <remarks>
 /// Deliberately free of any dependency on <see cref="Vault"/>: it answers questions about names,
@@ -12,10 +12,10 @@ namespace Keypaste.Core;
 /// </remarks>
 public static class EnvConvention
 {
-    /// <summary>The top-level group holding the home entries keypaste creates, one group per project.</summary>
+    /// <summary>The top-level group holding the variables' own items keypaste creates, one group per project.</summary>
     public const string RootGroup = "env";
 
-    /// <summary>The group holding one project's home entries, such as <c>env/billing-api</c>.</summary>
+    /// <summary>The group holding one project's own items, such as <c>env/billing-api</c>.</summary>
     /// <param name="project">The project name.</param>
     /// <returns>The group path.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="project"/> is null.</exception>
@@ -73,18 +73,12 @@ public static class EnvConvention
     }
 
     /// <summary>
-    /// Whether a custom field of one of a project's own items is one of its variables: any name a shell can export,
-    /// <c>[A-Za-z_][A-Za-z0-9_]{0,127}</c>, lower case included, except the names <see cref="IsEnvNamedField"/> leaves to
-    /// KeePassXC, KeePass2Android and KeePassDX, in any case, and an item's standard field names.
+    /// Whether a lower-case name can be a variable at all: any name a shell can export, <c>[A-Za-z_][A-Za-z0-9_]{0,127}</c>, except the names
+    /// <see cref="IsEnvNamedField"/> leaves to KeePassXC, KeePass2Android and KeePassDX, in any case, and an item's standard field names.
     /// </summary>
     /// <param name="name">The field's name.</param>
-    /// <returns><see langword="true"/> if such a field on a home item is a variable.</returns>
-    /// <remarks>
-    /// Only keypaste's own items, in <see cref="GroupPath"/>, hold nothing but variables, so only there can a lower-case
-    /// field be one. On any other item tagged into a project, a login or a card, only <see cref="IsEnvNamedField"/>'s
-    /// capitals count, so its ordinary fields never join an environment.
-    /// </remarks>
-    public static bool IsHomeVariableName(string name)
+    /// <returns><see langword="true"/> for such a name.</returns>
+    public static bool IsAnyVariableName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -98,11 +92,11 @@ public static class EnvConvention
                 && !FieldNameRules.IsStandard(name));
     }
 
-    /// <summary>Whether an item in the groups <paramref name="groupNames"/> is one of <paramref name="project"/>'s own: in its <see cref="GroupPath"/>, where keypaste creates them.</summary>
+    /// <summary>Whether an item in the groups <paramref name="groupNames"/> is in <paramref name="project"/>'s own folder, where keypaste creates its variables' items.</summary>
     /// <param name="groupNames">Each of the item's groups' own names from the top of the vault down, as <see cref="Vault.GroupNamesOf"/> reads them.</param>
     /// <param name="project">The project.</param>
     /// <returns><see langword="true"/> for the group named as the project inside <see cref="RootGroup"/> at the top, matched exactly, group by group.</returns>
-    /// <remarks>Group by group, since a top-level group whose own name is <c>env/acme</c> joins to the same path and is a person's own group.</remarks>
+    /// <remarks>The folder only places items; which fields are variables is <see cref="IsVariableField"/>'s, by the item's title.</remarks>
     public static bool IsHomeGroup(IReadOnlyList<string> groupNames, string project)
     {
         ArgumentNullException.ThrowIfNull(groupNames);
@@ -113,13 +107,26 @@ public static class EnvConvention
             && string.Equals(own, project, StringComparison.Ordinal);
     }
 
-    /// <summary>Whether a field of an item in the groups <paramref name="groupNames"/> is one of <paramref name="project"/>'s variables, once the item is tagged into it.</summary>
+    /// <summary>
+    /// Whether a field of an item tagged into a project is one of its variables: a name in capitals (<see cref="IsEnvNamedField"/>) on any item,
+    /// and any name a shell can export (<see cref="IsAnyVariableName"/>), lower case included, on the item titled with it, wherever it sits.
+    /// </summary>
     /// <param name="name">The field's name.</param>
-    /// <param name="groupNames">Each of the item's groups' own names from the top of the vault down.</param>
-    /// <param name="project">The project.</param>
-    /// <returns><see cref="IsHomeVariableName"/> on the project's own items, <see cref="IsEnvNamedField"/> on any other.</returns>
-    public static bool IsVariableField(string name, IReadOnlyList<string> groupNames, string project) =>
-        IsHomeGroup(groupNames, project) ? IsHomeVariableName(name) : IsEnvNamedField(name);
+    /// <param name="title">The item's title, which names the field as it is or followed by <c> (n)</c>.</param>
+    /// <returns>Whether the field is a variable, so a login's ordinary fields never join a project.</returns>
+    public static bool IsVariableField(string name, string title)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(title);
+
+        return IsEnvNamedField(name) || (Names(title, name) && IsAnyVariableName(name));
+    }
+
+    /// <summary>Whether a title names a field: the field's name, or that name followed by <c> (n)</c>, as a second item for it is titled when the first holds the name.</summary>
+    private static bool Names(string title, string name) =>
+        title.StartsWith(name, StringComparison.Ordinal)
+        && (title.Length == name.Length
+            || (title.AsSpan(name.Length) is [' ', '(', .. var number, ')'] && number.Length > 0 && !number.ContainsAnyExceptInRange('0', '9')));
 
     /// <summary>Whether a variable name is one keypaste is willing to create.</summary>
     /// <param name="key">The variable name to check.</param>

@@ -766,8 +766,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         try
         {
-            var groups = vault.GroupNamesOf(entry) ?? [];
-            return [.. (vault.Fields(entry) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, groups, project)).Order(StringComparer.Ordinal)];
+            return [.. (vault.Fields(entry) ?? []).Select(field => field.Name).Where(name => EnvConvention.IsVariableField(name, entry.Title)).Order(StringComparer.Ordinal)];
         }
         catch (VaultException)
         {
@@ -1763,7 +1762,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 }
 
 /// <summary>An entry a new key can be written on, as the add form offers it.</summary>
-/// <param name="Entry">The entry, or null for the home entry not yet created.</param>
+/// <param name="Entry">The entry, or null for the variable's own item, not yet created.</param>
 /// <param name="Display">What the form shows.</param>
 internal sealed record EnvEntryChoice(EntryName? Entry, string Display)
 {

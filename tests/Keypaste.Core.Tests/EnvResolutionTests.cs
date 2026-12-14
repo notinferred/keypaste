@@ -254,16 +254,18 @@ public sealed class EnvResolutionTests : IDisposable
     }
 
     /// <summary>
-    /// Only <c>env</c> in lower case is projects' home: a lower-case field of an item in a KeePassXC-made <c>Env/acme</c> or
-    /// <c>ENV/acme</c> stays out of acme's set, as on any other tagged item, while its capitalised one is in (F.156b).
+    /// The folder decides nothing: a lower-case field is in acme's set on the item titled with it, in <c>env/acme</c>, a KeePassXC-made
+    /// <c>Env/acme</c> or anywhere else, and out of it on an item titled otherwise, while a capitalised one is in either way
+    /// (founder, 2026-12-14: "Title names it (Rec.)").
     /// </summary>
     [Theory]
-    [InlineData("env", true)]
-    [InlineData("Env", false)]
-    [InlineData("ENV", false)]
-    public void Only_a_lower_case_env_group_releases_lower_case_fields(string root, bool home)
+    [InlineData("env", "api_key", true)]
+    [InlineData("Env", "api_key", true)]
+    [InlineData("work", "api_key", true)]
+    [InlineData("env", ".env", false)]
+    public void A_lower_case_field_is_released_on_the_item_titled_with_it_wherever_it_sits(string root, string title, bool home)
     {
-        var item = new EntryName(root + "/acme", ".env");
+        var item = new EntryName(root + "/acme", title);
         using var vault = Saved(v =>
         {
             v.AddGroupUnchecked(string.Empty, root);

@@ -372,17 +372,18 @@ public sealed class TerminalEditsTests : IDisposable
     }
 
     [Fact]
-    public void Env_set_creates_the_home_item_and_a_value_already_held_writes_nothing()
+    public void Env_set_creates_the_variables_own_item_typed_and_a_value_already_held_writes_nothing()
     {
-        var edit = new EnvSetKey("billing", "dev", "API_KEY", null, NewSecret.Of(_sentinel));
+        var edit = new EnvSetKey("billing", "dev", "API_KEY", null, NewSecret.Of(_sentinel), FieldType.Secret);
 
         var preview = Check(edit).Preview!;
         AssertNoValue(preview);
-        Assert.Contains(preview.Changes, sentence => sentence.StartsWith("Creates env/billing/.env and tags it env:billing", StringComparison.Ordinal));
+        Assert.Contains("Types API_KEY secret.", preview.Changes);
+        Assert.Contains(preview.Changes, sentence => sentence.StartsWith("Creates env/billing/API_KEY and tags it env:billing", StringComparison.Ordinal));
 
         var done = Apply(edit).Done!;
         Assert.Equal(EditOutcome.KeySet, done.Outcome);
-        Assert.True(done.CreatesHome);
+        Assert.True(done.CreatesItem);
         Assert.Equal(EnvWriteChange.New, done.Keys[0].Change);
 
         var again = Check(edit).Unchanged!;
@@ -514,8 +515,24 @@ public sealed class TerminalEditsTests : IDisposable
             [
                 "Adds DATABASE_URL to billing/dev on api/Stripe with the value the terminal sent.",
                 "The new value of DATABASE_URL fills in {PASSWORD} from this item when it leaves.",
+                "Types DATABASE_URL secret, guessed from its name and value.",
             ],
             preview.Changes);
+    }
+
+    /// <summary>The import's approval card names each new variable's type and each link, so the person sees what the agent's or terminal's file becomes.</summary>
+    [Fact]
+    public void Env_pull_names_each_type_and_each_link()
+    {
+        var mail = new EntryName("services", "Mail");
+        _vault.AddEntry(new VaultEntry { GroupPath = mail.GroupPath, Title = mail.Title, Password = "smtp-" + _sentinel });
+
+        var preview = Check(new EnvPullFile("billing", "dev", null, $"SMTP_PASSWORD=smtp-{_sentinel}\nDEBUG=true\n", Link: true)).Preview!;
+
+        AssertNoValue(preview);
+        Assert.Contains("Links SMTP_PASSWORD to services/Mail › password rather than copying its value.", preview.Changes);
+        Assert.Contains("Types DEBUG checkbox, guessed from the name and value.", preview.Changes);
+        Assert.DoesNotContain(preview.Changes, sentence => sentence.StartsWith("Types SMTP_PASSWORD", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -529,11 +546,16 @@ public sealed class TerminalEditsTests : IDisposable
         Assert.Equal(
             [
                 "Imports 4 variables into billing/dev: 4 new, 0 updated, 0 unchanged.",
-                "On env/billing/.env, API_URL fills in {URL} from that item when it leaves.",
-                "On env/billing/.env, DATABASE_URL fills in {PASSWORD} from that item when it leaves.",
-                "On env/billing/.env, LINK holds {REF:…}, which keypaste does not fill in, so it is refused wherever it would leave.",
-                "New on env/billing/.env: API_URL, DATABASE_URL, LINK and REGION.",
-                "Creates env/billing/.env and tags it into billing/dev.",
+                "On env/billing/API_URL, API_URL fills in {URL} from that item when it leaves.",
+                "On env/billing/DATABASE_URL, DATABASE_URL fills in {PASSWORD} from that item when it leaves.",
+                "On env/billing/LINK, LINK holds {REF:…}, which keypaste does not fill in, so it is refused wherever it would leave.",
+                "New on env/billing/API_URL: API_URL.",
+                "New on env/billing/DATABASE_URL: DATABASE_URL.",
+                "New on env/billing/LINK: LINK.",
+                "New on env/billing/REGION: REGION.",
+                "Gives each new variable an item of its own, titled with its name, and tags it into billing/dev.",
+                "Types API_URL, DATABASE_URL and REGION secret, guessed from the name and value.",
+                "Types LINK reference, guessed from the name and value.",
             ],
             preview.Changes);
     }

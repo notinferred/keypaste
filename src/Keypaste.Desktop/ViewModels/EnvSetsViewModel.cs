@@ -584,7 +584,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        // A project is its tagged entries, and its first key creates the tagged home entry. There is
+        // A project is its tagged entries, and its first key creates the variable's own tagged item. There is
         // nothing to write yet, so the card appears the moment its first variable does — which is
         // also true of `keypaste project set`, and saying otherwise would be a second convention.
         IsAdding = false;

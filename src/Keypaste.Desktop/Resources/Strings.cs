@@ -312,6 +312,8 @@ public static class Strings
     public static string ExampleWebAddress => Manager.GetString("ExampleWebAddress", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
+    public static string Type => Manager.GetString("Type", CultureInfo.CurrentUICulture)!;
+    public static string ImportAsVariables => Manager.GetString("ImportAsVariables", CultureInfo.CurrentUICulture)!;
     public static string UnlockCardTitle => Manager.GetString("UnlockCardTitle", CultureInfo.CurrentUICulture)!;
     public static string ExpiredNothingWasGiven => Manager.GetString("ExpiredNothingWasGiven", CultureInfo.CurrentUICulture)!;
     public static string ExpiredValue => Manager.GetString("ExpiredValue", CultureInfo.CurrentUICulture)!;

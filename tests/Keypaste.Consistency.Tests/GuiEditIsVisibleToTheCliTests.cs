@@ -129,7 +129,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var shown = json.RootElement;
         Assert.Equal(["Credit Card"], shown.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()));
         var number = shown.GetProperty("fields").EnumerateArray().Single(field => field.GetProperty("name").GetString() == "Number");
-        Assert.True(number.GetProperty("protected").GetBoolean());
+        Assert.Equal("secret", number.GetProperty("type").GetString());
         Assert.Equal("4111 1111 1111 1111", number.GetProperty("value").GetString());
         Assert.Equal(ItemKind.Card, fixture.Unlocked.Find("visa")?.Kind);
     }
@@ -254,8 +254,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
+        // The variable's own item stays, empty, with its history; no variable line names it.
         fixture.Run("project", "show", "billing");
-        Assert.DoesNotContain("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("      STRIPE_KEY", fixture.Cli.Out.Split('\n'));
     }
 
     /// <summary>

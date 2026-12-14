@@ -138,7 +138,8 @@ public static partial class FieldTypeGuesser
                 return FieldType.Date;
             }
 
-            if (value.Equals("true", StringComparison.OrdinalIgnoreCase) || value.Equals("false", StringComparison.OrdinalIgnoreCase))
+            // Only the two values a Checkbox keeps, so a value guessed one leaves a run exactly as it was written.
+            if (value is "true" or "false")
             {
                 return FieldType.Checkbox;
             }

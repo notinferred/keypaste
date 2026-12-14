@@ -600,17 +600,7 @@ internal sealed partial class ShellViewModel
 
     /// <summary>One of New's templates: its form, saving in the vault in view.</summary>
     [RelayCommand]
-    private void NewItemOfKind(ItemTemplate kind)
-    {
-        // An environment is a project's stage, which Environments creates; an item of that kind alone is in no project.
-        if (kind == ItemTemplate.Project)
-        {
-            NewProject();
-            return;
-        }
-
-        OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
-    }
+    private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
 
     /// <summary>New's face: a project on Environments, else an item of the kind of the place in view, or a login, saving in the vault in view.</summary>
     [RelayCommand]
@@ -636,7 +626,7 @@ internal sealed partial class ShellViewModel
         [.. Preferences.Current.KindsUsedIn(_itemsVault.VaultPath)
             .Select(name => Enum.TryParse<ItemTemplate>(name, out var kind) && Enum.IsDefined(kind) ? TemplateChoice.Of(kind) : null)
             .OfType<TemplateChoice>()
-            .Where(kind => !TemplateChoice.Common.Contains(kind))
+            .Where(kind => TemplateChoice.All.Contains(kind) && !TemplateChoice.Common.Contains(kind))
             .Take(2)];
 
     private void KeepKindMade(ItemTemplate kind, AppVaultSession vault)

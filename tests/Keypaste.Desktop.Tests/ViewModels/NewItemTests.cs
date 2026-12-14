@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels;
@@ -595,10 +596,19 @@ public sealed class NewItemTests : IDisposable
         Assert.False(form.ChooseTemplateCommand.CanExecute(ItemTemplate.Login));
     }
 
+    /// <summary>A project's variable is an ordinary item tagged into it, so New item, its menus and Change kind never offer the Project kind; an item that kept it still lays out as one.</summary>
+    [Fact]
+    public void The_project_kind_is_never_offered_for_a_new_item_and_an_existing_one_still_reads()
+    {
+        Assert.DoesNotContain(TemplateChoice.All, choice => choice.Template == ItemTemplate.Project || choice.Kind == ItemKind.Project);
+        Assert.DoesNotContain(TemplateChoice.Kept, choice => choice.Kind == ItemKind.Project);
+        Assert.DoesNotContain(TemplateChoice.Common, choice => choice.Kind == ItemKind.Project);
+        Assert.Equal(ItemKind.Project, TemplateChoice.For(EntryKind.Project).Kind);
+    }
+
     [Theory]
     [InlineData("Login", ItemKind.Login)]
     [InlineData("ApiKey", ItemKind.ApiKey)]
-    [InlineData("Project", ItemKind.Project)]
     [InlineData("Card", ItemKind.Card)]
     [InlineData("Note", ItemKind.SecureNote)]
     [InlineData("Identity", ItemKind.Identity)]

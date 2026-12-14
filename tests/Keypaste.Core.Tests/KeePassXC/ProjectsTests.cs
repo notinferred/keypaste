@@ -150,9 +150,9 @@ public sealed class ProjectsTests
         }
     }
 
-    /// <summary>A home keypaste creates beside an untagged <c>.env</c> KeePassXC made is an ordinary tagged entry KeePassXC opens, and its <c>.env</c> stays as it was.</summary>
+    /// <summary>A variable's own item keypaste creates beside an untagged <c>.env</c> KeePassXC made is an ordinary tagged entry KeePassXC opens, typed in keypaste's layout, and the <c>.env</c> stays as it was.</summary>
     [Fact]
-    public void A_home_created_under_a_free_title_beside_KeePassXCs_untagged_one_opens_in_KeePassXC()
+    public void A_variables_own_item_beside_KeePassXCs_untagged_env_opens_in_KeePassXC()
     {
         using var file = Imported($"""
             <?xml version="1.0" encoding="utf-8" standalone="yes"?>
@@ -169,16 +169,21 @@ public sealed class ProjectsTests
         using (var vault = file.Open())
         {
             var store = new EnvStore(vault);
-            var plan = store.PlanAtHome("billing", "dev", [new("API_KEY", "home-c1b")]);
-            Assert.Equal(new EntryName("env/billing", ".env (2)"), plan.Home);
+            var plan = store.Plan("billing", "dev", [new("API_KEY", "home-c1b")]);
+            Assert.Equal(new EntryName("env/billing", "API_KEY"), plan.Keys[0].Entry);
             Assert.True(store.TryApply(plan, out var rejection), rejection);
             vault.Save();
         }
 
-        Assert.Equal(["home-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/.env (2)", "API_KEY", "Tags"));
+        Assert.Equal(["home-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/API_KEY", "API_KEY", "Tags"));
         Assert.Equal(["kept-c1b"], KeePassXcCli.Show(file.Path_, "env/billing/.env", "Password"));
         var export = file.Current();
-        Assert.True(KeePassXcVault.IsProtected(KeePassXcVault.Entry(export, ".env (2)"), "API_KEY"));
+        Assert.True(KeePassXcVault.IsProtected(KeePassXcVault.Entry(export, "API_KEY"), "API_KEY"));
+        using (var reopened = file.Open())
+        {
+            Assert.Equal(FieldType.Secret, reopened.TypeOfCustom(new EntryName("env/billing", "API_KEY"), "API_KEY"));
+        }
+
         Assert.Null(KeePassXcVault.StringValue(KeePassXcVault.Entry(export, ".env"), "API_KEY"));
         Assert.True(string.IsNullOrEmpty(KeePassXcVault.Entry(export, ".env").Element("Tags")?.Value));
     }
@@ -192,11 +197,11 @@ public sealed class ProjectsTests
         using (var vault = file.Open())
         {
             var store = new EnvStore(vault);
-            Assert.True(store.TryApply(store.PlanAtHome("billing", "dev", [new("api_url", "lower-c1b")]), out var rejection), rejection);
+            Assert.True(store.TryApply(store.Plan("billing", "dev", [new("api_url", "lower-c1b")]), out var rejection), rejection);
             vault.Save();
         }
 
-        Assert.Equal(["lower-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/.env", "api_url", "Tags"));
+        Assert.Equal(["lower-c1b", "env:billing"], KeePassXcCli.Show(file.Path_, "env/billing/api_url", "api_url", "Tags"));
         using var reopened = file.Open();
         var released = EnvResolution.Resolve(reopened, "billing", new ManualClock()).Variables;
         Assert.Contains(new EnvVariable("api_url", "lower-c1b"), released);

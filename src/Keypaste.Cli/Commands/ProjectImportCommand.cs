@@ -7,7 +7,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Imports a <c>.env</c> file: <c>keypaste project import [project] [file]</c>.</summary>
+/// <summary>Imports a <c>.env</c> file, or the <c>.env</c> text an item holds: <c>keypaste project import [project] [file | --from-item &lt;item&gt;] [--link]</c>.</summary>
 /// <remarks>
 /// <para>
 /// <b>All or nothing.</b> The file is read, decoded and checked completely before the vault is
@@ -28,16 +28,19 @@ internal static class ProjectImportCommand
     private static readonly Argument<string?> _file = Syntax.Optional("file", $"the .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _deleteSource = Syntax.Flag("--delete-source", "delete the file afterwards without asking");
     private static readonly Option<bool> _keep = Syntax.Flag("--keep", "keep the file without asking");
+    private static readonly Option<bool> _link = Syntax.Flag("--link", "store a variable whose value one other item's field holds as a reference to that field, not a copy");
+    private static readonly Option<string> _fromItem = Syntax.Value("--from-item", "<item>", "import the .env text the item holds in its notes or a .env attachment, in place of a file");
 
     internal static CliVerb Command { get; } = new(
         "import",
         "import a .env file, then offer to delete it\n\n"
-            + "a key the stage has is updated where it lives; a new one becomes a protected field of --entry, or of the "
-            + "stage's home item env/<project>/.env, created tagged. if any line is malformed, every problem is "
-            + "reported and nothing is imported. values are stored exactly as written: ${VAR} is not expanded.",
+            + "a variable the stage has is updated where it lives; a new one becomes its own item env/<project>/<KEY>, "
+            + "created tagged, or a field of --entry, with a guessed type. --link stores a value one other item's field "
+            + "holds as a reference to it. if any line is malformed, every problem is reported and nothing is imported. "
+            + "values are stored exactly as written: ${VAR} is not expanded.",
         Execute)
     {
-        _project, _file, CliOptions.Stages, CliOptions.Entry, CliOptions.Yes, _deleteSource, _keep, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _file, CliOptions.Stages, CliOptions.Entry, _link, _fromItem, CliOptions.Yes, _deleteSource, _keep, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -49,7 +52,18 @@ internal static class ProjectImportCommand
             return Fail(context, "--delete-source and --keep contradict each other");
         }
 
-        var (namedProject, file) = Operands(line);
+        var fromItem = line.GetValue(_fromItem);
+        var (namedProject, file) = fromItem is null ? Operands(line) : (line.GetValue(_project), line.GetValue(_file));
+        if (fromItem is not null && file is not null)
+        {
+            return Fail(context, "give a file or --from-item, not both");
+        }
+
+        if (fromItem is not null && (deleteSource || keep))
+        {
+            return Fail(context, "--delete-source and --keep are about a file; --from-item reads an item");
+        }
+
         if (namedProject is not null && !EnvConvention.IsValidProject(namedProject, out var namedError))
         {
             return Fail(context, namedError);
@@ -81,6 +95,18 @@ internal static class ProjectImportCommand
         }
 
         var profile = named;
+        var link = line.GetValue(_link);
+
+        if (fromItem is not null)
+        {
+            var fromEdit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), string.Empty, link, fromItem);
+            var fromRoute = new OwnerRoute("project import", _ => fromEdit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked))) { Folder = folderFile };
+            return VaultSession.OpenHeld(vaultPath, line, context, fromRoute, vault =>
+                ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
+                    ? Import(vault, fromEdit with { Project = verified }, assumeYes, json, context)
+                    : Fail(context, unverified));
+        }
+
         var sourcePath = Path.GetFullPath(file ?? DefaultFileName, context.WorkingDirectory);
 
         // Everything about the file is settled before the master password is asked for: a typo in
@@ -95,7 +121,7 @@ internal static class ProjectImportCommand
             context.Stderr.WriteLine(advisory);
         }
 
-        var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text);
+        var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text, link);
         var route = new OwnerRoute("project import", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked))) { Folder = folderFile };
         var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault =>
             ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
@@ -247,9 +273,17 @@ internal static class ProjectImportCommand
         var plan = check.Preview!.Plan!;
         Summary(context, where, plan.Keys);
 
-        if (plan.CreatesHome)
+        if (plan.CreatesItems)
         {
-            context.Stderr.WriteLine($"{EntryName.Shown(plan.Home)} will be created and tagged into {where}.");
+            context.Stderr.WriteLine($"Each new variable gets an item of its own, created and tagged into {where}.");
+        }
+
+        if (!edit.Link && LinkOffers(vault, edit) is { Count: > 0 } offers)
+        {
+            foreach (var (key, field) in offers.OrderBy(offer => offer.Key, StringComparer.Ordinal))
+            {
+                context.Stderr.WriteLine($"  {"links to",-9} {key}: {EntryName.Shown(field.Entry)} holds the same value in {field.Field}; --link stores a reference, not a copy");
+            }
         }
 
         if (plan.Updated.Count > 0)
@@ -279,6 +313,19 @@ internal static class ProjectImportCommand
         return EditJson.Write(context, json, result.Done!, Imported(result.Done!, context));
     }
 
+    /// <summary>The variables of an import whose value one other item's field holds, which <c>--link</c> would link rather than copy.</summary>
+    private static IReadOnlyDictionary<string, EntryReference> LinkOffers(Vault vault, EnvPullFile edit)
+    {
+        var text = edit.Text;
+
+        if (edit.FromItem is { } item && (vault.Find(item) is not { } found || !EnvImport.TryTextOf(vault, EntryName.Of(found), out text, out _)))
+        {
+            return new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+        }
+
+        return DotEnv.TryParse(text, out var document) ? EnvImport.LinkOffers(new EnvStore(vault), edit.Project, document) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
+    }
+
     /// <summary>Says what an import found, then that nothing needed writing or what it wrote.</summary>
     internal static int Done(EditDone done, CliContext context)
     {
@@ -306,6 +353,7 @@ internal static class ProjectImportCommand
         context.Stderr.WriteLine(
             $"{where}: {keys.Count(key => key.Change == EnvWriteChange.New)} new, {keys.Count(key => key.Change == EnvWriteChange.Replaces)} updated, {keys.Count(key => key.Change == EnvWriteChange.Unchanged)} unchanged");
         WriteKeys(context, "new", keys, EnvWriteChange.New);
+        WriteTypes(context, keys);
         WriteKeys(context, "updated", keys, EnvWriteChange.Replaces);
     }
 
@@ -468,6 +516,15 @@ internal static class ProjectImportCommand
         foreach (var entry in keys.Where(key => key.Change == change).GroupBy(key => key.Entry))
         {
             context.Stderr.WriteLine($"  {label,-9} {string.Join(", ", entry.Select(key => key.Key))} on {EntryName.Shown(entry.Key)}");
+        }
+    }
+
+    /// <summary>Names the type each new or retyped variable is given, and whether keypaste guessed it.</summary>
+    private static void WriteTypes(CliContext context, IReadOnlyList<EnvKeyWrite> keys)
+    {
+        foreach (var typed in keys.Where(key => key.Type is not null).GroupBy(key => (key.Type!.Value, key.TypeGuessed)).OrderBy(group => group.Key.Value))
+        {
+            context.Stderr.WriteLine($"  {"typed",-9} {string.Join(", ", typed.Select(key => key.Key))}: {FieldTypes.Word(typed.Key.Value)}{(typed.Key.TypeGuessed ? " (guessed)" : string.Empty)}");
         }
     }
 
