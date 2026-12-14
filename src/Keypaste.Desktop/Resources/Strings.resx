@@ -408,6 +408,10 @@
   <data name="URL" xml:space="preserve"><value>Website</value></data>
   <data name="Undo" xml:space="preserve"><value>Undo</value></data>
   <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="AgentWaitsValue" xml:space="preserve"><value>{0}, an agent: {1}, {2} left</value></data>
+  <data name="BrowserWaitsValue" xml:space="preserve"><value>{0}, a browser: {1}, {2} left</value></data>
+  <data name="TerminalWaitsValue" xml:space="preserve"><value>{0}, in a terminal: {1}, {2} left</value></data>
+  <data name="ExpiredNothingWasGiven" xml:space="preserve"><value>Expired, nothing was given</value></data>
   <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
   <data name="ReturnUnlocksEscCloses" xml:space="preserve"><value>Return unlocks · Esc closes</value></data>
   <data name="UnlockWithAKeyFileToo" xml:space="preserve"><value>Unlock with a key file too</value></data>

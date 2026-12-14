@@ -518,6 +518,16 @@ internal sealed partial class ShellViewModel
         ShowEveryItem();
     }
 
+    /// <summary>A vault unlocked from the unlock card rather than its form in the list's room: counted and shown as if from its form.</summary>
+    /// <param name="session">The vault's session.</param>
+    internal void UnlockedElsewhere(AppVaultSession session)
+    {
+        if (!_disposed)
+        {
+            Unlocked(SectionOf(session));
+        }
+    }
+
     /// <summary>A vault unlocked from its form: its places are counted and its items listed.</summary>
     private void Unlocked(VaultSection vault)
     {

@@ -8,7 +8,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ### Fixed
 
-- **Waiting to unlock:** When an agent or `keypaste run` asks for a locked vault while every vault is locked, keypaste's unlock card now comes up in the corner of the screen where its icon is, top right on a Mac and Linux and bottom right on Windows, and keypaste's window stays where it is. Type the master password there and press Return. The card takes no keys for its first second, so typing you had under way goes nowhere; before, the window came forward without the keyboard, and typing went to the app in front. Touch ID or Windows Hello asks only when you press its button. Esc closes the card, and the request keeps waiting on the unlock screen.
+- **Waiting to unlock:** When an agent or `keypaste run` asks for a locked vault, keypaste's unlock card now comes up in the corner of the screen where its icon is, top right on a Mac and Linux and bottom right on Windows, and keypaste's window stays where it is. Type the master password there and press Return. The card takes no keys for its first second, so typing you had under way goes nowhere; before, the window came forward without the keyboard, and typing went to the app in front. Touch ID or Windows Hello asks only when you press its button. Agents' requests show in the agent colour and terminals' with a terminal icon. Esc closes the card, and the request keeps waiting on the unlock screen; if it runs out of time, the card says "Expired, nothing was given" until you dismiss it.
 
 ## 1.0.2
 

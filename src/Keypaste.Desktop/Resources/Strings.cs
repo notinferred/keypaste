@@ -56,6 +56,7 @@ public static class Strings
     public static string Advanced => Manager.GetString("Advanced", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
     public static string AgentSettingsLabel => Manager.GetString("AgentSettingsLabel", CultureInfo.CurrentUICulture)!;
+    public static string AgentWaitsValue => Manager.GetString("AgentWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string Agents => Manager.GetString("Agents", CultureInfo.CurrentUICulture)!;
     public static string AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL => Manager.GetString("AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL", CultureInfo.CurrentUICulture)!;
     public static string AgentsAndTheCliUseItWhenNoVaultIsNamed => Manager.GetString("AgentsAndTheCliUseItWhenNoVaultIsNamed", CultureInfo.CurrentUICulture)!;
@@ -105,6 +106,7 @@ public static class Strings
     public static string Browser => Manager.GetString("Browser", CultureInfo.CurrentUICulture)!;
     public static string BrowserFillInValue => Manager.GetString("BrowserFillInValue", CultureInfo.CurrentUICulture)!;
     public static string BrowserFillIsNotAvailableHere => Manager.GetString("BrowserFillIsNotAvailableHere", CultureInfo.CurrentUICulture)!;
+    public static string BrowserWaitsValue => Manager.GetString("BrowserWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string Browsers => Manager.GetString("Browsers", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromTheFields => Manager.GetString("BuiltFromTheFields", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromValue => Manager.GetString("BuiltFromValue", CultureInfo.CurrentUICulture)!;
@@ -313,6 +315,7 @@ public static class Strings
     public static string ExampleWebAddress => Manager.GetString("ExampleWebAddress", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
+    public static string ExpiredNothingWasGiven => Manager.GetString("ExpiredNothingWasGiven", CultureInfo.CurrentUICulture)!;
     public static string ExpiredValue => Manager.GetString("ExpiredValue", CultureInfo.CurrentUICulture)!;
     public static string Expires => Manager.GetString("Expires", CultureInfo.CurrentUICulture)!;
     public static string ExpiresInOneDay => Manager.GetString("ExpiresInOneDay", CultureInfo.CurrentUICulture)!;
@@ -1003,6 +1006,7 @@ public static class Strings
     public static string TermWithCountValue => Manager.GetString("TermWithCountValue", CultureInfo.CurrentUICulture)!;
     public static string TermWithOneValue => Manager.GetString("TermWithOneValue", CultureInfo.CurrentUICulture)!;
     public static string TerminalCantFindKeypasteYet => Manager.GetString("TerminalCantFindKeypasteYet", CultureInfo.CurrentUICulture)!;
+    public static string TerminalWaitsValue => Manager.GetString("TerminalWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string TermsOfUse => Manager.GetString("TermsOfUse", CultureInfo.CurrentUICulture)!;
     public static string ThatCouldntBeCopiedTryAgain => Manager.GetString("ThatCouldntBeCopiedTryAgain", CultureInfo.CurrentUICulture)!;
     public static string ThatCouldntBeSavedTryAgain => Manager.GetString("ThatCouldntBeSavedTryAgain", CultureInfo.CurrentUICulture)!;

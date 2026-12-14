@@ -67,6 +67,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         // A press on a button as the card appears, or before it has had focus a moment, only brings it forward.
         AddHandler(PointerPressedEvent, (_, e) => e.Handled |= (!IsArmed || !HasBeenInFront) && IsOnButton(e.Source), RoutingStrategies.Tunnel);
 
+        this.FindControl<Button>("CardDismiss")!.Click += (_, _) => Close();
         DataContextChanged += (_, _) => Follow(DataContext as UnlockViewModel);
         Closed += (_, _) =>
         {
@@ -77,6 +78,9 @@ internal sealed partial class UnlockCardWindow : PromptWindow
 
     internal UnlockCardWindow(UnlockViewModel form, TimeProvider clock)
         : this(clock) => DataContext = form;
+
+    /// <summary>Whether every request the card was for left unanswered, so it says "Expired, nothing was given" until dismissed.</summary>
+    internal bool IsExpired { get; private set; }
 
     /// <summary>Whether the card takes keys: it has had focus for <see cref="ArmingDelay"/>.</summary>
     internal bool IsArmed { get; private set; }
@@ -153,7 +157,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             return;
         }
 
-        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        if ((e.Key == Key.Escape || (IsExpired && e.Key == Key.Enter)) && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             Close();
@@ -163,7 +167,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private static bool IsOnButton(object? source) =>
         source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
 
-    // The card leaves once nothing waits any longer: every request it was for expired, was refused or went on.
     private void Follow(UnlockViewModel? form)
     {
         if (_form is not null)
@@ -176,15 +179,48 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         if (_form is not null)
         {
             _form.PropertyChanged += OnFormChanged;
+            ShowWho(_form);
         }
     }
 
+    // Rows leaving because the vault opened close the card; rows leaving unanswered leave it saying so, and a new request brings it back.
     private void OnFormChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(UnlockViewModel.HasWaiting) && _form is { HasWaiting: false })
+        if (e.PropertyName != nameof(UnlockViewModel.HasWaiting) || _form is not { } form)
+        {
+            return;
+        }
+
+        if (form.HasWaiting)
+        {
+            ShowWho(form);
+            ShowExpired(false);
+        }
+        else if (form.IsVaultUnlocked)
         {
             Close();
         }
+        else
+        {
+            ShowExpired(true);
+        }
+    }
+
+    // An agent among the requests gives the card the agent ring, as an agent's approval card has; terminals and browsers keep the plain one, and an expired card keeps the ring it had.
+    private void ShowWho(UnlockViewModel form) =>
+        this.FindControl<Border>("Card")!.Classes.Set("agent", form.Waiting.Any(row => row.IsAgent));
+
+    private void ShowExpired(bool expired)
+    {
+        if (IsExpired == expired)
+        {
+            return;
+        }
+
+        IsExpired = expired;
+        this.FindControl<Control>("Live")!.IsVisible = !expired;
+        this.FindControl<Control>("ExpiredPanel")!.IsVisible = expired;
+        Announcer.SetSays(this.FindControl<Control>("ExpiredText")!, expired ? Keypaste.Desktop.Resources.Strings.ExpiredNothingWasGiven : null);
     }
 }
 

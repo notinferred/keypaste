@@ -1678,11 +1678,11 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed. With every vault locked,
-    /// the unlock card (DX-059) comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so
-    /// the master password goes into keypaste and never into the window that asked; keypaste's window stays where it is, its field asleep
-    /// until the person presses Unlock (THREATS.md T-7). With another vault open, the window comes forward without the keyboard at that
-    /// vault's asleep form. A window the person is in stays as it is.
+    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card (DX-059)
+    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so the master password goes
+    /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
+    /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of
+    /// its own for the locked vault, which the shell follows once it opens. A window the person is in stays as it is.
     /// </summary>
     private void BringForwardForWaiting(string? vault)
     {
@@ -1705,7 +1705,20 @@ internal sealed partial class App : Application, IDisposable
                 unlock.OfferWaiting(vault);
             }
 
-            ShowUnlockCard(unlock);
+            ShowUnlockCard(unlock, owned: false);
+            return;
+        }
+
+        if (vault is not null && LockedListed(vault) is { } locked)
+        {
+            if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } && Core.Settings.ChosenVault.Same(shown, vault))
+            {
+                return;
+            }
+
+#pragma warning disable CA2000 // The card owns its form and disposes it as it closes.
+            ShowUnlockCard(CardFormFor(locked, vault), owned: true);
+#pragma warning restore CA2000
             return;
         }
 
@@ -1729,8 +1742,36 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The unlock card open for the unlock screen's vault, or null while none is.</summary>
     internal UnlockCardWindow? UnlockCard => _unlockCard;
 
-    /// <summary>Puts the unlock card up on <paramref name="unlock"/>, the unlock screen's own form, its field awake there; a card already up keeps its place and its focus.</summary>
-    private void ShowUnlockCard(UnlockViewModel unlock)
+    /// <summary>The listed vault at <paramref name="vault"/>, while it is locked and another vault is open.</summary>
+    private OpenVault? LockedListed(string vault) =>
+        _vaults?.Listed.FirstOrDefault(open => !open.Session.IsUnlocked && _vaults.PathOf(open.Session) is { } path && Core.Settings.ChosenVault.Same(path, vault));
+
+    /// <summary>The card's own form for a vault locked beside an open one, listing its waiting rows, which tells the shell once the vault opens.</summary>
+    private UnlockViewModel CardFormFor(OpenVault locked, string vault)
+    {
+        var session = locked.Session;
+        var form = new UnlockViewModel(
+            session,
+            _vaults!.Home,
+            Pickers(_window!),
+            () => Dispatcher.UIThread.Post(() =>
+            {
+                CloseUnlockCard();
+                _shell?.UnlockedElsewhere(session);
+            }),
+            action => Dispatcher.UIThread.Post(action),
+            paste: Clipboards(_window!).TryPasteIntoAsync,
+            tools: ClientConnector.ForThisProcess);
+        form.Offer(vault);
+        _waitingList?.Follow(form);
+        return form;
+    }
+
+    /// <summary>
+    /// Puts the unlock card up on <paramref name="unlock"/>, its field awake there: the unlock screen's own form, or one the card owns and
+    /// disposes as it closes; a card already up on the same form keeps its place and its focus.
+    /// </summary>
+    private void ShowUnlockCard(UnlockViewModel unlock, bool owned)
     {
         if (_unlockCard is { } shown && ReferenceEquals(shown.DataContext, unlock))
         {
@@ -1749,8 +1790,13 @@ internal sealed partial class App : Application, IDisposable
 
             _unlockCard = null;
 
+            if (owned)
+            {
+                unlock.Dispose();
+            }
+
             // The window's own screen sleeps again once the card is gone, unless the person is in it.
-            if (!unlock.IsDisposed && _window is { IsActive: false })
+            else if (!unlock.IsDisposed && _window is { IsActive: false })
             {
                 unlock.Sleep();
             }
