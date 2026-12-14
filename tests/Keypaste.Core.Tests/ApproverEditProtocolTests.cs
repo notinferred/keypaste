@@ -45,7 +45,7 @@ public sealed class ApproverEditProtocolTests
 
     private static AddSharedItem Shared { get; } = new(
         "From Sam",
-        new SharePayload("github", [new ShareField("password", _sentinel, Protected: true), new ShareField("username", "octo")], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero)),
+        new SharePayload("github", [new ShareField("password", _sentinel, FieldType.Secret), new ShareField("username", "octo", FieldType.Text)], new DateTimeOffset(2026, 9, 24, 14, 40, 0, TimeSpan.Zero)),
         "sam@acme.dev");
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class ApproverEditProtocolTests
 
         Assert.Equal(ApproverMessageKind.ItemExists, ApproverProtocol.KindOf(frame));
         Assert.Equal(
-            """{"v":2,"kind":"item-exists","vault":"/vault.kdbx","session":"session-one","group":"work","title":"github"}""",
+            """{"v":3,"kind":"item-exists","vault":"/vault.kdbx","session":"session-one","group":"work","title":"github"}""",
             Encoding.UTF8.GetString(frame));
         Assert.True(ApproverProtocol.TryDecode(frame, out ItemExistsRequest? decoded));
         Assert.Equal((_name, "/vault.kdbx", "session-one"), (decoded.Name, decoded.Vault, decoded.Session));
@@ -276,7 +276,7 @@ public sealed class ApproverEditProtocolTests
         var frame = ApproverProtocol.Encode(Request(AttachFile.Of(_name, "statement.pdf", file)));
 
         Assert.Equal(
-            $$"""{"v":2,"kind":"edit","vault":"/vault.kdbx","session":"session-one","action":"attach","group":"work","title":"github","attachment":"statement.pdf","size":{{file.Length}},"sha256":"{{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file))}}"}""",
+            $$"""{"v":3,"kind":"edit","vault":"/vault.kdbx","session":"session-one","action":"attach","group":"work","title":"github","attachment":"statement.pdf","size":{{file.Length}},"sha256":"{{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file))}}"}""",
             Encoding.UTF8.GetString(frame));
         Assert.True(ApproverProtocol.TryDecode(frame, out EditRequest? decoded));
         var attach = Assert.IsType<AttachFile>(decoded.Edit);

@@ -9,11 +9,12 @@ public static class ApproverWire
 {
     /// <summary>The wire version, so a later change to the shape is unambiguous.</summary>
     /// <remarks>
-    /// Version 2 makes every request name its vault and session. An optional field does not
+    /// Version 2 makes every request name its vault and session. Version 3 names each listed field as
+    /// <c>{name, type, release}</c> and gives a terminal's new field a type in place of <c>plain</c>. An optional field does not
     /// bump this, because a bump fails every mixed-version pair at the framing layer; that failure
     /// is the point here, since a bridge that names no vault must not be answered by one.
     /// </remarks>
-    public const int Version = 2;
+    public const int Version = 3;
 
     // The kind each message names, so its reader knows which message it is.
     internal const string NamesKind = "names";

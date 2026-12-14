@@ -42,7 +42,7 @@ public sealed class ApproverFrameBytesTests
         new("NamesRequestFrame", typeof(NamesRequestFrame), () => ApproverProtocol.Encode(
             new NamesRequest(["Work/**"]) { ClientLabel = "terminal-1", Vault = _vault, Session = _session })),
         new("NamesReplyFrame", typeof(NamesReplyFrame), () => ApproverProtocol.Encode(
-            new NamesReply(true, [new ListedEntry(_github, ["Password", "UserName"], ["deploy"])], string.Empty, true) { Session = _session, Recorded = true })),
+            new NamesReply(true, [Listed()], string.Empty, true) { Session = _session, Recorded = true })),
         new("NamesReplyFrame.refused", typeof(NamesReplyFrame), () => ApproverProtocol.Encode(
             new NamesReply(false, [], "the vault is locked", false) { Session = _session, Refusal = AuditMethod.VaultLocked, Recorded = true })),
 
@@ -282,7 +282,11 @@ public sealed class ApproverFrameBytesTests
         new("EditRequestFrame.set", typeof(EditRequestFrame), () => Edit(new SetPassword(_github, NewSecret.Of("fake-password-2")))),
         new("EditRequestFrame.set-fields", typeof(EditRequestFrame), () => Edit(new SetFields(
             _github,
-            [new FieldWrite("Recovery code", "1234-5678", Protect: false), new FieldWrite("Region", null)]))),
+            [
+                new FieldWrite("Recovery code", "1234-5678", Type: FieldType.Note),
+                new FieldWrite("Region", "us-east-1", Type: FieldType.Text, TypeGuessed: true),
+                new FieldWrite("Owner", null),
+            ]))),
         new("EditRequestFrame.set-details", typeof(EditRequestFrame), () => Edit(new SetDetails(
             _github,
             "octocat",
@@ -325,7 +329,7 @@ public sealed class ApproverFrameBytesTests
         new("EditRequestFrame.attachment-rm", typeof(EditRequestFrame), () => Edit(new RemoveAttachment("Work/Cloud/GitHub", "id_ed25519.pub"))),
         new("EditRequestFrame.share-add", typeof(EditRequestFrame), () => Edit(new AddSharedItem(
             "GitHub (shared)",
-            new SharePayload("GitHub", [new ShareField("Password", "fake-password-3", Protected: true), new ShareField("UserName", "octocat")], _created),
+            new SharePayload("GitHub", [new ShareField("Password", "fake-password-3", FieldType.Secret), new ShareField("UserName", "octocat", FieldType.Text)], _created),
             "alice@example.com"))),
         new("EditRequestFrame.share-revoke", typeof(EditRequestFrame), () => Edit(new RevokeShare("q7Yd2kLm"))),
         new("EditRequestFrame.share-expired", typeof(EditRequestFrame), () => Edit(new ForgetExpiredShares())),
@@ -501,11 +505,15 @@ public sealed class ApproverFrameBytesTests
 
     private static byte[] Edit(TerminalEdit edit) => ApproverProtocol.Encode(new EditRequest(edit) { Vault = _vault, Session = _session });
 
+    // A typed one-time code lists as its type with its current code as what it gives, so every listing field shape is pinned.
+    private static ListedEntry Listed() =>
+        new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode } };
+
     private static FoundAccess Found()
     {
         Assert.True(WebOrigin.TryReadItem("https://github.com", out var origin));
 
-        var entry = new IndexedEntry(new ListedEntry(_github, ["Password", "UserName"], ["deploy"]), ItemKind.Login, origin, "octocat");
+        var entry = new IndexedEntry(Listed(), ItemKind.Login, origin, "octocat");
         var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token"), "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
 
         return new FoundAccess(entry, [link]);

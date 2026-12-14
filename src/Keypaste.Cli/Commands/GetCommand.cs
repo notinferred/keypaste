@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
+using System.Text.Json;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
@@ -114,19 +115,21 @@ internal static class GetCommand
         var named = totp ? CredentialFields.Totp : field ?? "password";
 
         // The vault is closed and the master password zeroed before the value is printed or the clipboard wait starts.
-        return VaultSession.OpenThen<string>(
+        return VaultSession.OpenThen<Given>(
             path,
             line,
             context,
             vault => Read(context, vault, path, entryPath, field, totp),
-            secret =>
+            given =>
             {
+                var secret = given.Value;
+
                 if (reveal && json)
                 {
                     CliJson.WriteObject(context.Stdout, writer =>
                     {
                         writer.WriteString("item", entryPath);
-                        writer.WriteString("field", named);
+                        WriteField(writer, named, given);
                         writer.WriteString("value", secret);
                     });
                     return ExitCode.Success;
@@ -142,7 +145,7 @@ internal static class GetCommand
                 return Copy(context, secret, timeout, () => EditJson.Write(context, json, ExitCode.Success, writer =>
                 {
                     writer.WriteString("item", entryPath);
-                    writer.WriteString("field", named);
+                    WriteField(writer, named, given);
                     writer.WriteBoolean("copied", true);
 
                     if (timeout == 0)
@@ -157,7 +160,24 @@ internal static class GetCommand
             });
     }
 
-    private static (int Exit, string? Secret) Read(CliContext context, Vault vault, string vaultPath, string entryPath, string? field, bool totp)
+    /// <summary>What a read gives: the value or current code, the field's type, and the release form it was given under.</summary>
+    private sealed record Given(string Value, FieldType Type, ReleaseForm Release)
+    {
+        /// <inheritdoc/>
+        public override string ToString() => $"Given {{ Type = {Type}, Release = {Release} }}";
+    }
+
+    /// <summary>The field a read named, as <c>--json</c> names every field: <c>{name, type, release}</c>.</summary>
+    private static void WriteField(Utf8JsonWriter writer, string name, Given given)
+    {
+        writer.WriteStartObject("field");
+        writer.WriteString("name", name);
+        writer.WriteString("type", FieldTypes.Token(given.Type));
+        writer.WriteString("release", FieldTypes.ReleaseToken(given.Release));
+        writer.WriteEndObject();
+    }
+
+    private static (int Exit, Given? Given) Read(CliContext context, Vault vault, string vaultPath, string entryPath, string? field, bool totp)
     {
         var entry = vault.Find(entryPath);
         if (entry is null)
@@ -170,13 +190,15 @@ internal static class GetCommand
 
         if (totp)
         {
-            return ReadTotp(context, vault, name, entryPath);
+            return Code(ReadTotp(context, vault, name, entryPath));
         }
+
+        var type = FieldTypes.OfRequest(field ?? "password", entry.Kind, stored: null, isProtected: false);
 
         // A custom field gives what its type releases: a one-time code its current code, and a type that never leaves nothing.
         if (field is not (null or "password" or "username" or "url" or "notes"))
         {
-            var type = vault.TypeOfCustom(name, field);
+            type = vault.TypeOfCustom(name, field);
 
             var release = FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type);
 
@@ -188,7 +210,7 @@ internal static class GetCommand
 
             if (release == ReleaseForm.CurrentCode)
             {
-                return ReadFieldCode(context, vault, name, entryPath, field);
+                return Code(ReadFieldCode(context, vault, name, entryPath, field), type);
             }
         }
 
@@ -221,8 +243,11 @@ internal static class GetCommand
             return (ExitCode.InternalError, null);
         }
 
-        return (ExitCode.Success, secret);
+        return (ExitCode.Success, new Given(secret, type, ReleaseForm.Value));
     }
+
+    private static (int Exit, Given? Given) Code((int Exit, string? Code) read, FieldType type = FieldType.OneTimeCode) =>
+        (read.Exit, read.Code is { } code ? new Given(code, type, ReleaseForm.CurrentCode) : null);
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 

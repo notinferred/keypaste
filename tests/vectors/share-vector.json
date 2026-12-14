@@ -108,6 +108,106 @@
         "created": "2026-11-29T14:40:00Z"
       },
       "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":{\"name\":\"PBKDF2-SHA256\",\"iterations\":1000,\"salt\":\"ZmVkY2JhOTg3NjU0MzIxMA\"},\"iv\":\"YWFhYWJiYmJjY2Nj\",\"ct\":\"fnwuLPkrsEEpouoHx672CkeGFNEHl2bNMNbpbGn8IHbU-CObiMIne2LoSIH1bkA-Q68uxXVOWwLDImD1b1nkP7-7aYnv9RR1szmeGUb88gkm2WkzVI0uP14ghWGmTfg4OZeCbl8vaxZmxjIM-DHD_XLEKJy9YnBULZNFn4tuZD8kBfB-6XCrtHH55khFUzvPW_5GX0atePrO8H9pWBf8ERUw9fsWE65y_RjhSy-PwBQvrz-e93oudAkBMIEYrzGrXWJ0HaQG8wpem0EZohgjnXk8YZLf\",\"check_iv\":\"ZGRkZGVlZWVmZmZm\",\"check\":\"cin9M9hl1w9YJ7NJUr1g3Q\"}"
+    },
+    {
+      "name": "typed fields, version 3",
+      "key": "dHlwZWQtc2hhcmUta2V5LTAxMjM0NTY3ODlhYmNkZWY",
+      "passphrase": "",
+      "iterations": 1000,
+      "salt": "c2FsdC12My1ub25lLTAwMA",
+      "iv": "aXYtdjMtbm9uZSEh",
+      "check_iv": "Y2hrLXYzLW5vbmUh",
+      "payload_version": 3,
+      "payload": {
+        "title": "GitHub",
+        "fields": [
+          {
+            "name": "username",
+            "value": "octocat",
+            "type": "text",
+            "release": "value"
+          },
+          {
+            "name": "password",
+            "value": "pässwörd ✓ \"q\"",
+            "type": "secret",
+            "release": "value"
+          },
+          {
+            "name": "url",
+            "value": "https://github.com/",
+            "type": "url",
+            "release": "value"
+          },
+          {
+            "name": "notes",
+            "value": "Ask Sam for the org invite.",
+            "type": "note",
+            "release": "value"
+          },
+          {
+            "name": "Recovery codes",
+            "value": "1111 2222\n3333",
+            "type": "note",
+            "release": "value"
+          },
+          {
+            "name": "Account email",
+            "value": "octo@acme.dev",
+            "type": "email",
+            "release": "value"
+          },
+          {
+            "name": "Renews",
+            "value": "2027-01-31",
+            "type": "date",
+            "release": "value"
+          },
+          {
+            "name": "Admin",
+            "value": "true",
+            "type": "checkbox",
+            "release": "value"
+          }
+        ],
+        "created": "2026-12-14T14:40:00Z"
+      },
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":null,\"iv\":\"aXYtdjMtbm9uZSEh\",\"ct\":\"EwNOJMwSUUfTMgoVHfEUo-5jqclvM98JYJsyWK2Ys-SSs0TSvm1HnDmat-m-8_fw5ke5v_QvoSshhN9ZalZUeqtb91sxatZPP2VyEEJ4e0vCjGuamBaSiTplS2SwgQFf70IAF2bKUIquRCBQXn5hTClwbzSnqHljAtUoHhsJi1viaeW6Y61YlLLmrNueSfhGC8rNTvEImugNkOC6M_ylmgRQS9PDKRGfL46nBSpkAN--p_crPoeP2fy-eo4-wo5SSBcFw5gNYxot6eUcKLpHTe-jfkoYEjAYvY-igMq0QiI2jJ52AVyG9cnGv3IcjQKmboAqlOwGe--8uQoWDFP_ocjbla1VK1BBe-UyHrvLb6iq4p-Fhaj-e6eHZ2PJPAainHpyGvRPLTaVEYBgzLyiiXWfppyR9iqEqZdy_ndCZ8fpgqq22tFyXUg_mRLzqxzcdSL5AAWP1dk4FF0gV7esWFqxPFYvzr2l6d2_fGBTOfzqqhbGGfhP15lNZUdMCmUXp784OoaBt6t8QNYsr8N54fQYN7giSV-CrhKTFiqtmNDXoR2_7Rh0dTIh-io97xz-jiy2gwJBzLKNjjOLawKz-ODQ7qJ-Bnjb1J3C_Z5AysN_8FTs1x5Cw9ZB_O-9sfdD0H-4Q4V3lJegt4IM2eXaoLg-x_sQ7rFUIr25_75gqJwd-HL5qBQ98m1mWH5avwj4m02g_EquF6xociw__4SECkRZU5PYfwAdy1fEY6UZ4ZTTNuB2pVemdq8NBQjafnCgj34iikOjptIW5bd-yC_6eQWMSxwk4gmqc4cHeo5SV9evMJVYrh2Xz3TjxQDwzezLWHEY7NE6On_4lGPEoI1fPkDceb5us5yBUXBtreRSIJPesCCUwo6R4UZpwilSAKssYR_GzrjXwEgeEe54SB0SCpDiSbPZnXCEW4bOPkcWm9urSPOW3SEisUQWEq25V5Tfo6D-hSM1\",\"check_iv\":\"Y2hrLXYzLW5vbmUh\",\"check\":\"cztiGE3hpql9bNg4egu_ww\"}"
+    },
+    {
+      "name": "typed fields with a passphrase, version 3",
+      "key": "dHlwZWQtc2hhcmUta2V5LXdpdGgtcGFzc3BocmFzZSE",
+      "passphrase": "correct horse battery staple now",
+      "iterations": 1000,
+      "salt": "c2FsdC12My1waHJhc2UwMA",
+      "iv": "aXYtdjMtcGhyYXNl",
+      "check_iv": "Y2hrLXYzLXBocmFz",
+      "payload_version": 3,
+      "payload": {
+        "title": "API",
+        "fields": [
+          {
+            "name": "OPENAI_API_KEY",
+            "value": "sk-test-123",
+            "type": "secret",
+            "release": "value"
+          },
+          {
+            "name": "TLS certificate",
+            "value": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIU\n-----END CERTIFICATE-----",
+            "type": "certificate",
+            "release": "value"
+          },
+          {
+            "name": "REGION",
+            "value": "us-east-1",
+            "type": "text",
+            "release": "value"
+          }
+        ],
+        "created": "2026-12-14T14:40:00Z"
+      },
+      "envelope": "{\"v\":1,\"alg\":\"A256GCM\",\"kdf\":{\"name\":\"PBKDF2-SHA256\",\"iterations\":1000,\"salt\":\"c2FsdC12My1waHJhc2UwMA\"},\"iv\":\"aXYtdjMtcGhyYXNl\",\"ct\":\"vBwXx1Z3XQFJBBzPQPz0AyMVAGyiuz9GG2z59NwZOqV1en5-riDj4z52WzrK1iwD4jMq-3AItQ98AnOQBrF2abaxyM6RYOMpEQ999T8Pc3srfiJnI7bK0rUj3ZQ82q0hQa2ezLsjUhF48GuiMNZ4DwlBTfrqPqw9NzROMT_4Al5MvKQYcg4M0yxaETWoYGnMtNyCUdw2uozgUbnuq_r6uJMBeoMCJN_xqh06VizWKtRZIYLeDs8-nehAuQph4DBeMkL-fkYlnQgQRVUvqMtNzHAnY-CoiicDK3b0FINUZdqRF9DQ9hDeUnfZRNIHN9jXMlESOQ5M_0UbR1guFbC8qIqJvQ__SgKzJCSM2LL1bQ97Vw9dfXtHBxDlSzCsPmNlljjXJ2xkEAsLKl2KrNTsEdp4LPXOQMeY78VBcJh1V_LovLKliKQ5qRP644FqebFgytOZ3IK5BQDRFe1_LUUnaRIy2fW2fR0SyhbDmK-5Y-oVBkobE42AjbSDP6HckzpNa9U\",\"check_iv\":\"Y2hrLXYzLXBocmFz\",\"check\":\"9uKMYP-vQxYGgnlNnlYn_g\"}"
     }
   ]
 }

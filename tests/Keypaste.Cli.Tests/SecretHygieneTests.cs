@@ -435,7 +435,7 @@ public sealed class SecretHygieneTests
         harness.Prompt.Enqueue(Master, SentinelField);
         Assert.Equal(ExitCode.Success, harness.Run("set", "secrets/target", "--field", "API Secret", "--vault", harness.VaultPath));
         harness.Prompt.Enqueue(Master, SentinelPlainField);
-        Assert.Equal(ExitCode.Success, harness.Run("set", "secrets/target", "--field", "Region", "--plain", "--vault", harness.VaultPath));
+        Assert.Equal(ExitCode.Success, harness.Run("set", "secrets/target", "--field", "Region", "--type", "text", "--vault", harness.VaultPath));
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Stderr.GetStringBuilder().Clear();

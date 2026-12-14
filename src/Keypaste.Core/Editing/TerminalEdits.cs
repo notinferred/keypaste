@@ -365,32 +365,30 @@ public static partial class TerminalEdits
             return Refused(EditRefusalKind.NotFound, $"no item '{Shown(path)}'; --field writes to an item that already exists");
         }
 
-        if (set.Plain && set.Fields.FirstOrDefault(field => current.Any(existing => string.Equals(existing.Name, field.Name, StringComparison.Ordinal))) is { } kept)
+        if (set.Fields.FirstOrDefault(field => field.Type is not null && !field.TypeGuessed && current.Any(existing => string.Equals(existing.Name, field.Name, StringComparison.Ordinal))) is { } kept)
         {
             return new EditCheck
             {
                 Refusal = new EditRefusal(
                     EditRefusalKind.Invalid,
-                    $"'{Shown(kept.Name)}' already exists and keeps its protection; --plain applies only to a new field")
+                    $"'{Shown(kept.Name)}' already exists and keeps its type; --type applies only to a new field")
                 {
                     Then = ["Nothing was written."],
                 },
             };
         }
 
+        var added = set.Fields.Where(field => !current.Any(held => held.Name == field.Name)).ToList();
         var names = Joined(set.Fields.Select(field => Shown(field.Name)).ToList());
         List<string> changes =
         [
             $"Sets {names} on {Shown(path)} to values the terminal sent; the item's earlier state stays in its history.",
             .. Planting(
                 [.. set.Fields.Select(field => new Written($"The new value of {Shown(field.Name)}", field.Value, field.Name))],
-                () => [.. current, .. set.Fields.Where(field => !current.Any(held => held.Name == field.Name)).Select(field => new EntryField(field.Name, IsProtected: !set.Plain, IsReadOnly: false))]),
+                () => [.. current, .. added.Select(field => new EntryField(field.Name, IsProtected: FieldWrite.ProtectsNew(field.Type), IsReadOnly: false) { Type = field.Type })]),
+            .. added.Where(field => field.Type is not null).Select(field =>
+                $"{Shown(field.Name)} is new and typed {FieldTypes.Word(field.Type!.Value)}{(field.TypeGuessed ? ", a guess the app asks you to confirm" : string.Empty)}."),
         ];
-
-        if (set.Plain)
-        {
-            changes.Add("A new field is written plain, not protected.");
-        }
 
         return Ready(new EditPreview(EditAction.SetFields, Shown(path), changes));
     }

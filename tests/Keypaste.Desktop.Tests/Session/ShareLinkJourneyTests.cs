@@ -58,7 +58,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
     private static readonly SharePayload _sam = new(
         "Sam's bank",
-        [new ShareField("username", "sam@acme.dev"), new ShareField("password", "the-shared-password", Protected: true), new ShareField("Recovery codes", "1111 2222", Protected: true)],
+        [new ShareField("username", "sam@acme.dev", FieldType.Text), new ShareField("password", "the-shared-password", FieldType.Secret), new ShareField("Recovery codes", "1111 2222", FieldType.Secret)],
         AppClock.Start);
 
     /// <summary>A share someone else made, held by the fake service as the real one holds it, and its link.</summary>

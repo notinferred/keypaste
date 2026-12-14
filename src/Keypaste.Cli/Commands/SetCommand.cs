@@ -23,12 +23,14 @@ namespace Keypaste.Cli.Commands;
 /// write it.
 /// </para>
 /// <para>
-/// <c>--field</c>, once or several times, sets custom fields of an item that already exists instead. A new field is
-/// protected unless <c>--plain</c>; an existing one keeps its protection, so <c>--plain</c> naming one is refused rather
-/// than ignored.
+/// <c>--field</c>, once or several times, sets custom fields of an item that already exists instead. A new field takes
+/// the type <c>--type</c> names, or the type keypaste guesses from its name and value, marked as a guess for the person to
+/// confirm in the app; the type decides whether it is protected. An existing field keeps its type and protection, so
+/// <c>--type</c> naming one is refused rather than ignored.
 /// </para>
 /// <para>
-/// <c>--attach</c> adds a file to an item that already exists, or replaces the attachment of that name. While the app has
+/// <c>--attach</c> adds a file to an item, or replaces the attachment of that name; an item not there yet is created holding
+/// it. While the app has
 /// the vault, the file goes to it in parts that each fit its 64 KiB request, ahead of the edit, as every other write is
 /// sent to it to allow.
 /// </para>
@@ -43,9 +45,9 @@ internal static class SetCommand
     private static readonly Option<string> _url = Syntax.Value("--url", "url", "set its website");
     private static readonly Option<string> _notes = Syntax.Value("--notes", "text", "set its notes");
     private static readonly Option<string[]> _fields = Syntax.Values("--field", "name", "set this custom field of an existing item instead, as often as you like");
-    private static readonly Option<bool> _plain = Syntax.Flag("--plain", "leave a new field unprotected");
+    private static readonly Option<string> _type = Syntax.Value("--type", "type", $"the type of a new --field, one of {string.Join(", ", Settable)}; guessed from its name and value when not given");
     private static readonly Option<bool> _password = Syntax.Flag("--password", "ask for the password too, with --username, --url or --notes on an item already there");
-    private static readonly Option<string> _attach = Syntax.Value("--attach", "file", $"attach a file of up to {EntryAttachment.MaximumSize / (1024 * 1024)} MiB to an existing item, or replace the one of that name");
+    private static readonly Option<string> _attach = Syntax.Value("--attach", "file", $"attach a file of up to {EntryAttachment.MaximumSize / (1024 * 1024)} MiB to the item, creating it when it is not there, or replace the one of that name");
     private static readonly Option<string> _named = Syntax.Value("--name", "name", "name the attachment this rather than after its file");
 
     internal static CliVerb Command { get; } = new(
@@ -56,10 +58,11 @@ internal static class SetCommand
             + "and --notes set those; a new item asks for its password too, and one already there only with --password. "
             + "--generate makes the password instead, and changes the vault only; change the password at the site or "
             + "provider too. --field sets custom fields of an existing item, asking for each value in turn; a new field "
-            + "is protected unless --plain. --attach adds a file to an existing item, or replaces the one of that name.",
+            + "takes the type --type names, or one guessed from its name and value. --attach adds a file to the item, "
+            + "creating it when it is not there, or replaces the one of that name.",
         Execute)
     {
-        _item, _username, _url, _notes, _password, _fields, _plain, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _username, _url, _notes, _password, _fields, _type, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -74,7 +77,7 @@ internal static class SetCommand
         }
 
         var fields = line.GetValue(_fields) ?? [];
-        var plain = line.GetValue(_plain);
+        var typeToken = line.GetValue(_type);
         var (username, url, notes) = (line.GetValue(_username), line.GetValue(_url), line.GetValue(_notes));
         var details = username is not null || url is not null || notes is not null;
         var askPassword = line.GetValue(_password);
@@ -82,8 +85,9 @@ internal static class SetCommand
         var attachmentName = line.GetValue(_named);
         var json = line.GetValue(CliOptions.Json);
 
-        if (!TryCheckParts(fields, plain, recipe is not null, details, askPassword, attach, attachmentName, out var partError)
-            || !TryCheckFields(fields, out partError))
+        if (!TryCheckParts(fields, typeToken is not null, recipe is not null, details, askPassword, attach, attachmentName, out var partError)
+            || !TryCheckFields(fields, out partError)
+            || !TryReadType(typeToken, out var type, out partError))
         {
             context.Stderr.WriteLine($"keypaste set: {partError}");
             return ExitCode.UsageError;
@@ -120,7 +124,7 @@ internal static class SetCommand
 
         // Checked before any prompt, so a refusal costs nobody a value.
         TerminalEdit named = fields.Length > 0
-            ? new SetFields(name, [.. fields.Select(field => new FieldWrite(field, null, plain ? false : null))])
+            ? new SetFields(name, [.. fields.Select(field => new FieldWrite(field, null, Type: type))])
             : details
                 ? new SetDetails(name, username, url, notes, password)
                 : new SetPassword(name, password);
@@ -129,7 +133,7 @@ internal static class SetCommand
         {
             if (fields.Length > 0)
             {
-                return ReadFields(asked, name, fields, plain);
+                return ReadFields(asked, name, fields, type);
             }
 
             if (details && askPassword)
@@ -244,21 +248,47 @@ internal static class SetCommand
     }
 
     /// <summary>Refuses parts that do not go together in one run.</summary>
-    private static bool TryCheckParts(string[] fields, bool plain, bool generating, bool details, bool askPassword, string? attach, string? attachmentName, out string error)
+    private static bool TryCheckParts(string[] fields, bool typed, bool generating, bool details, bool askPassword, string? attach, string? attachmentName, out string error)
     {
         error = (fields.Length > 0, attach is not null) switch
         {
             (_, false) when attachmentName is not null => "--name applies to --attach",
             (_, false) when askPassword && generating => "--password and --generate both give the password; use one",
-            (_, true) when fields.Length > 0 || details || generating || plain || askPassword => "--attach is given on its own; set the item's other parts in another run",
+            (_, true) when fields.Length > 0 || details || generating || typed || askPassword => "--attach is given on its own; set the item's other parts in another run",
             (true, _) when details => "--field is given on its own; set --username, --url and --notes in another run",
             (true, _) when askPassword => "--field is given on its own; set the password in another run",
             (true, _) when generating => "--field values are typed or piped, not generated",
-            (false, _) when plain => "--plain applies to --field",
+            (false, _) when typed => "--type applies to --field",
             _ => string.Empty,
         };
 
         return error.Length == 0;
+    }
+
+    /// <summary>The type tokens <c>--type</c> takes, in menu order.</summary>
+    private static IEnumerable<string> Settable => FieldTypes.All.Where(descriptor => SetFields.Takes(descriptor.Type)).Select(descriptor => descriptor.Token);
+
+    /// <summary>Reads <c>--type</c>, when given, as one of <see cref="Settable"/>.</summary>
+    private static bool TryReadType(string? token, out FieldType? type, out string error)
+    {
+        type = null;
+        error = string.Empty;
+
+        if (token is null)
+        {
+            return true;
+        }
+
+        if (!FieldTypes.TryParse(token, out var named) || !SetFields.Takes(named))
+        {
+            error = named == FieldType.File && FieldTypes.TryParse(token, out _)
+                ? "--type file is an attachment; give it with --attach"
+                : $"--type takes {string.Join(", ", Settable)}";
+            return false;
+        }
+
+        type = named;
+        return true;
     }
 
     private static bool TryCheckFields(string[] fields, out string error)
@@ -283,8 +313,8 @@ internal static class SetCommand
         return true;
     }
 
-    /// <summary>Reads each field's value in turn, as the item's custom fields.</summary>
-    private static SetFields? ReadFields(CliContext context, EntryName name, string[] fields, bool plain)
+    /// <summary>Reads each field's value in turn, as the item's custom fields: of the type given, or of the one its name and value suggest, marked as a guess.</summary>
+    private static SetFields? ReadFields(CliContext context, EntryName name, string[] fields, FieldType? type)
     {
         List<FieldWrite> writes = [];
 
@@ -298,7 +328,17 @@ internal static class SetCommand
                 return null;
             }
 
-            writes.Add(new FieldWrite(field, new string(secret.Value), plain ? false : null));
+            var value = new string(secret.Value);
+
+            if (type is { } given && FieldTypes.Unfit(given, field, value) is { } unfit)
+            {
+                context.Stderr.WriteLine($"keypaste set: the value for {shown} {unfit}; nothing was saved");
+                return null;
+            }
+
+            writes.Add(type is { } named
+                ? new FieldWrite(field, value, Type: named)
+                : new FieldWrite(field, value, Type: FieldTypeGuesser.Guess(field, value, isProtected: false), TypeGuessed: true));
         }
 
         return new SetFields(name, writes);
@@ -399,9 +439,12 @@ internal static class SetCommand
         var shown = EditLines.Named(done.Names[0]);
         var size = done.Size is { } bytes ? new EntryAttachment(done.Names[0], bytes).SizeText : null;
 
-        return done.Outcome == EditOutcome.AttachmentReplaced
-            ? EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : "what it held stays in history")
-            : EditLines.Done(context, $"attached {shown} to {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : null);
+        return done.Outcome switch
+        {
+            EditOutcome.AttachmentReplaced => EditLines.Done(context, $"replaced {shown} on {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : "what it held stays in history"),
+            EditOutcome.Created => EditLines.Done(context, $"created {EditLines.Shown(done.Item)} holding {shown}", size),
+            _ => EditLines.Done(context, $"attached {shown} to {EditLines.Shown(done.Item)}", size, done.HistoryDropped ? _notKept : null),
+        };
     }
 
     /// <summary>Reads the whole file, at most <see cref="EntryAttachment.MaximumSize"/> bytes, saying why when it can't.</summary>

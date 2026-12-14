@@ -130,7 +130,7 @@ public sealed class WriteJsonTests : IDisposable
 
         var copied = Run(ExitCode.Success, "get", "Work/github");
 
-        Assert.Equal("password", copied.GetProperty("field").GetString());
+        Assert.Equal(("password", "secret", "value"), Field(copied));
         Assert.True(copied.GetProperty("copied").GetBoolean());
         Assert.False(copied.TryGetProperty("value", out _), $"a copied value must not be printed; stdout was {_cli.Out}");
         Assert.Equal("gh-secret", onClipboard);
@@ -141,8 +141,15 @@ public sealed class WriteJsonTests : IDisposable
         var revealed = Run(ExitCode.Success, "get", "Work/github", "--field", "KEY", "--reveal");
 
         Assert.Equal("Work/github", revealed.GetProperty("item").GetString());
-        Assert.Equal("KEY", revealed.GetProperty("field").GetString());
+        Assert.Equal(("KEY", "secret", "value"), Field(revealed));
         Assert.Equal("field-secret", revealed.GetProperty("value").GetString());
+    }
+
+    /// <summary>A field a <c>--json</c> names is <c>{name, type, release}</c>.</summary>
+    private static (string?, string?, string?) Field(JsonElement result)
+    {
+        var field = result.GetProperty("field");
+        return (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString());
     }
 
     [Fact]

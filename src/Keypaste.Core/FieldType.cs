@@ -274,6 +274,17 @@ public static class FieldTypes
         _ => "nothing",
     };
 
+    /// <summary>A release form as the CLI's JSON, the bridge's listings, the approver wire and a share link name it.</summary>
+    /// <param name="release">The release form.</param>
+    /// <returns><c>value</c>, <c>current-code</c>, <c>use-unseen</c> or <c>never</c>.</returns>
+    public static string ReleaseToken(ReleaseForm release) => release switch
+    {
+        ReleaseForm.Value => "value",
+        ReleaseForm.CurrentCode => "current-code",
+        ReleaseForm.UseUnseen => "use-unseen",
+        _ => "never",
+    };
+
     /// <summary>How much less a release form gives than another: the value least strict, nothing most.</summary>
     /// <param name="release">The release form.</param>
     /// <returns>0 for the value up to 3 for nothing.</returns>
@@ -351,6 +362,33 @@ public static class FieldTypes
 
         // A field one-time codes are read from by name keeps its setup key whatever type another program stored for it.
         return Totp.TotpSpec.IsSeedField(field) && Strictness(Of(held).Release) < Strictness(ReleaseForm.CurrentCode) ? FieldType.OneTimeCode : held;
+    }
+
+    /// <summary>Why a value does not fit the type given to a new field, naming no value: a Date that is not one, a Checkbox that is neither, a one-time code keypaste cannot compute.</summary>
+    /// <param name="type">The type given.</param>
+    /// <param name="field">The field's name, which a one-time code's settings may be read under.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The words completing "the value …", or null when it fits.</returns>
+    public static string? Unfit(FieldType type, string field, string value)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(value);
+
+        switch (type)
+        {
+            case FieldType.Date when !TryReadDate(value, out _):
+                return $"is not a date written {DateFormat}";
+            case FieldType.Checkbox when !value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase):
+                return "is not true or false";
+            case FieldType.OneTimeCode:
+                using (var spec = Totp.TotpSpec.FromField(value, field, out var unread))
+                {
+                    return spec is null ? $"is not a one-time code's setup key{(unread is { Length: > 0 } ? $": {unread}" : string.Empty)}" : null;
+                }
+
+            default:
+                return null;
+        }
     }
 
     /// <summary>Whether a <see cref="FieldType.Checkbox"/> field's value is checked.</summary>

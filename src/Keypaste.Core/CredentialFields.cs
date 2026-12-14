@@ -28,6 +28,12 @@ public static class CredentialFields
     /// <summary>What a credential request may name, completing a sentence such as "the field must be …".</summary>
     public const string RequestRule = "password, username, url, notes, totp or the name of one of the item's custom fields";
 
+    /// <summary>The one-time code seed fields no agent may name, by whole name: <c>otp</c>, <c>TOTP Seed</c> and <c>TOTP Settings</c>.</summary>
+    public static IReadOnlyList<string> SeedFieldNames => TotpSpec.KeePassXcFields;
+
+    /// <summary>The prefixes of the one-time code seed fields no agent may name: KeePass 2's <c>TimeOtp-</c> and <c>HmacOtp-</c>.</summary>
+    public static IReadOnlyList<string> SeedFieldPrefixes => TotpSpec.SeedFieldPrefixes;
+
     /// <summary>The longest custom field name an agent may ask for.</summary>
     public const int MaximumFieldLength = 128;
 

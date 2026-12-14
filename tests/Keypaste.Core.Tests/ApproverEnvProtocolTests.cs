@@ -163,7 +163,7 @@ public sealed class ApproverEnvProtocolTests
         var request = new EnvRequest("billing", ["npm", "start"], "/d") { Vault = "/v", Session = "s" };
 
         Assert.Equal(
-            """{"v":2,"kind":"env-profile","vault":"/v","session":"s","project":"billing","command":["npm","start"],"directory":"/d","profile":"dev"}""",
+            """{"v":3,"kind":"env-profile","vault":"/v","session":"s","project":"billing","command":["npm","start"],"directory":"/d","profile":"dev"}""",
             Encoding.UTF8.GetString(ApproverProtocol.Encode(request)));
     }
 

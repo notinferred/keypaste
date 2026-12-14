@@ -434,7 +434,7 @@ internal sealed partial class KeePassInterop
                 .Order(StringComparer.Ordinal),
         ];
 
-        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]);
+        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]) { Types = types };
     }
 
     private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin)

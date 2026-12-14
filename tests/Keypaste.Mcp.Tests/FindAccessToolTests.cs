@@ -91,7 +91,7 @@ public sealed class FindAccessToolTests
         var handle = EntryHandle.For(_stripe);
         var webhook = EntryHandle.For(new EntryName("env/dev", "STRIPE_WEBHOOK"));
         Assert.Equal(
-            $"{handle}  env/dev/STRIPE_KEY  login  https://dashboard.stripe.com:443  user=dan  fields: password, STRIPE_KEY  projects: billing  links: {webhook} env/dev/STRIPE_WEBHOOK (same site stripe.com, project billing)",
+            $"{handle}  env/dev/STRIPE_KEY  login  https://dashboard.stripe.com:443  user=dan  fields: password (secret), STRIPE_KEY (secret)  projects: billing  links: {webhook} env/dev/STRIPE_WEBHOOK (same site stripe.com, project billing)",
             Assert.Single(Between(TextOf(result))));
         Assert.Equal(handle, Assert.Single(Rows(result)).GetProperty("handle").GetString());
 

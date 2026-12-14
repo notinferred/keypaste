@@ -8,7 +8,7 @@ using Keypaste.Desktop.Terms;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>One field a share link held, as the receive sheet lists it: copied by a press, a protected one masked until revealed.</summary>
+/// <summary>One field a share link held, as the receive sheet lists it: copied by a press, one whose type starts hidden masked until revealed.</summary>
 /// <remarks>
 /// Unlike an item's row it holds its value, since nothing else does: the share is spent and no vault has it. The sheet's
 /// <see cref="ReceiveShareViewModel.Dispose"/> drops every row, so the value lives as long as the sheet is open.
@@ -32,9 +32,9 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
             "notes" => Resources.Strings.Notes,
             _ => EntryNameSanitizer.Sanitize(field.Name).Text,
         };
-        IsProtected = field.Protected;
+        StartsHidden = field.StartsHidden;
         _standard = field.IsStandard;
-        Shown = field.Protected ? string.Empty : DisplayTextSanitizer.Sanitize(field.Value).Text;
+        Shown = field.StartsHidden ? string.Empty : DisplayTextSanitizer.Sanitize(field.Value).Text;
         CopyCommand = new AsyncRelayCommand(() => _field is { } held ? _clipboard.CopyAsync(held.Value, Label) : Task.CompletedTask);
     }
 
@@ -47,10 +47,10 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
     /// <summary>The field's name inside a sentence: a standard one in lower case, a custom one as it is.</summary>
     internal string Spoken => _standard ? Label.ToLower(System.Globalization.CultureInfo.CurrentCulture) : Label;
 
-    /// <summary>Whether the sender's item kept it protected, so it is masked here and kept protected when added.</summary>
-    internal bool IsProtected { get; }
+    /// <summary>Whether its type starts hidden, such as a Secret or a Note, so it is masked here until revealed.</summary>
+    internal bool StartsHidden { get; }
 
-    /// <summary>A plain value as drawn, its control characters made visible; empty for a protected one, which <see cref="Reveal"/> draws.</summary>
+    /// <summary>A value shown in the clear as drawn, its control characters made visible; empty for one that starts hidden, which <see cref="Reveal"/> draws.</summary>
     internal string Shown { get; private set; }
 
     /// <summary>Copies the value, which the clipboard clears as every copy does.</summary>

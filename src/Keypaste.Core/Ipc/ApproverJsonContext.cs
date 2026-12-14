@@ -95,10 +95,20 @@ internal sealed class NameRow(ListedEntry entry)
 {
     public string Group => entry.Name.GroupPath;
     public string Title => entry.Name.Title;
-    public IReadOnlyList<string> Fields => entry.Fields;
+    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(entry);
     public IReadOnlyList<string> Tags => entry.Tags;
 
     public static IEnumerable<NameRow> Of(IEnumerable<ListedEntry> entries) => entries.Select(entry => new NameRow(entry));
+}
+
+/// <summary>One field a listing names, as <c>{name, type, release}</c>: its type's token and what that type lets leave.</summary>
+internal sealed class ListedFieldRow(string name, FieldType type)
+{
+    public string Name => name;
+    public string Type => FieldTypes.Token(type);
+    public string Release => FieldTypes.ReleaseToken(FieldTypes.Of(type).Release);
+
+    public static IEnumerable<ListedFieldRow> Of(ListedEntry entry) => entry.Fields.Select(field => new ListedFieldRow(field, entry.TypeOf(field)));
 }
 
 internal sealed class FindRequestFrame(FindRequest request)
@@ -144,7 +154,7 @@ internal sealed class FoundRow(FoundAccess found)
     public int Kind => (int)found.Entry.Kind;
     public string? Origin => found.Entry.Origin?.ToString();
     public string? Username => found.Entry.Username;
-    public IReadOnlyList<string> Fields => found.Entry.Listing.Fields;
+    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(found.Entry.Listing);
     public IReadOnlyList<string> Tags => found.Entry.Listing.Tags;
     public IEnumerable<LinkRow> Links => found.Links.Select(link => new LinkRow(link));
 
@@ -479,8 +489,7 @@ internal sealed class EditRequestFrame(EditRequest request)
         ? new RecipeFrame(rotate.Recipe)
         : SecretOf(_edit)?.Recipe is { } recipe ? new RecipeFrame(recipe) : null;
 
-    public IEnumerable<FieldFrame>? Fields => (_edit as SetFields)?.Fields.Select(write => new FieldFrame(write.Name, write.Value ?? string.Empty));
-    public bool? Plain => _edit is SetFields fields ? fields.Plain : null;
+    public IEnumerable<FieldFrame>? Fields => (_edit as SetFields)?.Fields.Select(write => new FieldFrame(write));
 
     public string? Project => _edit switch
     {
@@ -575,10 +584,13 @@ internal sealed class RecipeFrame(SecretRecipe recipe)
     public bool? Number => IsWords && recipe.Words.AddNumber ? true : null;
 }
 
-internal sealed class FieldFrame(string name, string value)
+/// <summary>One field a terminal sets: its name, its value, and for a new field the type it takes, marked when keypaste guessed it.</summary>
+internal sealed class FieldFrame(FieldWrite write)
 {
-    public string Name => name;
-    public string Value => value;
+    public string Name => write.Name;
+    public string Value => write.Value ?? string.Empty;
+    public string? Type => write.Type is { } type ? FieldTypes.Token(type) : null;
+    public bool? Guessed => write.Type is not null && write.TypeGuessed ? true : null;
 }
 
 internal sealed class EditReplyFrame(EditReply reply, bool withKeys)
@@ -956,5 +968,5 @@ internal sealed class SharedFieldFrame(ShareField shared)
 {
     public string Name => shared.Name;
     public string Value => shared.Value;
-    public bool? Protected => shared.Protected ? true : null;
+    public string Type => FieldTypes.Token(shared.Type);
 }

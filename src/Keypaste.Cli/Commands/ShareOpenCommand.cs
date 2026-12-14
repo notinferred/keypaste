@@ -329,7 +329,8 @@ internal static class ShareOpenCommand
                 json.WriteString("shared_by", opened.SharedBy);
                 json.WriteString("name", field.Name);
                 json.WriteString("value", field.Value);
-                json.WriteBoolean("protected", field.Protected);
+                json.WriteString("type", FieldTypes.Token(field.Type));
+                json.WriteString("release", FieldTypes.ReleaseToken(FieldTypes.Of(field.Type).Release));
             });
             return ExitCode.Success;
         }

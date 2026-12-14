@@ -432,7 +432,7 @@ internal static class AgentsCommand
                 json.WriteString("kind", "type");
                 json.WriteString("type", decided.Target.Token);
                 json.WriteString("rule", Word(decided.Rule));
-                json.WriteString("release", Release(decided.Release));
+                json.WriteString("release", FieldTypes.ReleaseToken(decided.Release));
                 json.WriteEndObject();
             }
 
@@ -504,15 +504,6 @@ internal static class AgentsCommand
             json.WriteString(key, value);
         }
     }
-
-    /// <summary>A release form as <c>--json</c> names it.</summary>
-    private static string Release(ReleaseForm release) => release switch
-    {
-        ReleaseForm.Value => "value",
-        ReleaseForm.CurrentCode => "current-code",
-        ReleaseForm.UseUnseen => "use-unseen",
-        _ => "never",
-    };
 
     private static string Word(AccessRule rule) => rule switch
     {

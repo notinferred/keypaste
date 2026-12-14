@@ -40,7 +40,7 @@ public sealed class ShowVerbTests : IDisposable
         vault.AddEntry(new VaultEntry { GroupPath = "api", Title = "Bare", Password = "bare-password" });
 
         var stripe = new EntryName("api", "Stripe");
-        Assert.True(vault.SetFields(stripe, [new FieldWrite("STRIPE_SECRET_KEY", _secret), new FieldWrite("Region", _region, Protect: false)]));
+        Assert.True(vault.SetFields(stripe, [new FieldWrite("Region", _region, Type: FieldType.Text), new FieldWrite("STRIPE_SECRET_KEY", _secret, Type: FieldType.Secret)]));
         Assert.True(vault.AddTag(stripe, "env:billing"));
         vault.Save();
 
@@ -73,8 +73,8 @@ public sealed class ShowVerbTests : IDisposable
                 Row("password", "********"),
                 Row("URL", "********"),
                 Row("notes", "********"),
-                Row("Region", "********", "plain"),
-                Row("STRIPE_SECRET_KEY", "********", "protected")),
+                Row("Region", "********", "text"),
+                Row("STRIPE_SECRET_KEY", "********", "secret")),
             _harness.Out);
         Assert.Contains("--reveal prints them", _harness.Err, StringComparison.Ordinal);
 
@@ -98,8 +98,8 @@ public sealed class ShowVerbTests : IDisposable
                 Row("URL", _url),
                 Row("notes", "first note line"),
                 new string(' ', 2 + "STRIPE_SECRET_KEY".Length + 2) + "second note line",
-                Row("Region", _region, "plain"),
-                Row("STRIPE_SECRET_KEY", _secret, "protected")),
+                Row("Region", _region, "text"),
+                Row("STRIPE_SECRET_KEY", _secret, "secret")),
             _harness.Out);
         Assert.DoesNotContain("not what the vault holds", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("--reveal prints them", _harness.Err, StringComparison.Ordinal);
@@ -133,8 +133,10 @@ public sealed class ShowVerbTests : IDisposable
             fields.Select(field => field.GetProperty("name").GetString()));
         Assert.All(fields.Take(4), field => Assert.True(field.GetProperty("standard").GetBoolean()));
         Assert.False(fields[4].GetProperty("standard").GetBoolean());
-        Assert.False(fields[4].GetProperty("protected").GetBoolean());
-        Assert.True(fields[5].GetProperty("protected").GetBoolean());
+        Assert.Equal(
+            [("text", "value"), ("secret", "value"), ("url", "value"), ("note", "value"), ("text", "value"), ("secret", "value")],
+            fields.Select(field => (field.GetProperty("type").GetString(), field.GetProperty("release").GetString())));
+        Assert.All(fields, field => Assert.False(field.TryGetProperty("protected", out _)));
         Assert.False(fields[5].GetProperty("readonly").GetBoolean());
         Assert.All(fields, field => Assert.False(field.TryGetProperty("value", out _)));
 
@@ -186,7 +188,7 @@ public sealed class ShowVerbTests : IDisposable
 
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.AssertExit(ExitCode.Success, Run("show", "api/Stripe", "--reveal"));
-        Assert.Contains(Row("DATABASE_URL", stored, "protected"), _harness.Out, StringComparison.Ordinal);
+        Assert.Contains(Row("DATABASE_URL", stored, "secret"), _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(filled, _harness.Out, StringComparison.Ordinal);
     }
 
@@ -221,7 +223,7 @@ public sealed class ShowVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--vault", path));
         Assert.Contains("  otp  ", _harness.Out, StringComparison.Ordinal);
-        Assert.Contains("********  protected, read-only", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("********  one-time code, read-only", _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("otpauth://", _harness.Out, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();

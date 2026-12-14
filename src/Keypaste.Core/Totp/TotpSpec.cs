@@ -205,6 +205,9 @@ public sealed class TotpSpec : IDisposable
     /// <summary>The fields KeePassXC 2.8 clears when it sets or removes an item's TOTP: <c>otp</c>, <c>TOTP Seed</c> and <c>TOTP Settings</c>.</summary>
     internal static IReadOnlyList<string> KeePassXcFields { get; } = [OtpField, _legacySeed, _legacySettings];
 
+    /// <summary>The prefixes <see cref="IsSeedField"/> matches seed fields by: KeePass 2's <c>TimeOtp-</c> and <c>HmacOtp-</c>.</summary>
+    internal static IReadOnlyList<string> SeedFieldPrefixes { get; } = [_keePass2Prefix, _keePass2HotpPrefix];
+
     /// <summary>Whether an item may have a TOTP, judged by which of its seed fields hold anything, so no value is read.</summary>
     /// <param name="holds">Whether the item's custom field of this name holds anything.</param>
     /// <returns>

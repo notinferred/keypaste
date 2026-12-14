@@ -22,7 +22,7 @@ public sealed class ShareOpeningTests : IDisposable
     private void PlantCustomFields()
     {
         using var vault = _fixture.Open();
-        Assert.True(vault.SetFields(ShareFixture.Chase, [new FieldWrite("Recovery codes", "1111 2222", Protect: true), new FieldWrite("Branch", "Main St", Protect: false)]));
+        Assert.True(vault.SetFields(ShareFixture.Chase, [new FieldWrite("Recovery codes", "1111 2222", Type: FieldType.Secret), new FieldWrite("Branch", "Main St", Type: FieldType.Text)]));
         vault.Save();
         vault.SetTotp(ShareFixture.Chase, "JBSWY3DPEHPK3PXP");
         vault.Save();
@@ -37,7 +37,7 @@ public sealed class ShareOpeningTests : IDisposable
     }
 
     [Fact]
-    public async Task The_whole_item_carries_every_field_with_its_protection_but_no_one_time_code()
+    public async Task The_whole_item_carries_every_field_with_its_type_but_no_one_time_code()
     {
         PlantCustomFields();
         var link = await ShareAsync(ShareService.WholeItem);
@@ -48,9 +48,11 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.Equal(ShareOpenEnd.Opened, opened.End);
         Assert.Equal("Chase", opened.Payload!.Title);
         Assert.Equal(
-            ["username", "password", "url", "Branch", "Recovery codes"],
+            ["username", "password", "url", "Recovery codes", "Branch"],
             opened.Payload.Fields.Select(field => field.Name));
-        Assert.Equal([false, true, false, false, true], opened.Payload.Fields.Select(field => field.Protected));
+        Assert.Equal(
+            [FieldType.Text, FieldType.Secret, FieldType.Url, FieldType.Secret, FieldType.Text],
+            opened.Payload.Fields.Select(field => field.Type));
         Assert.DoesNotContain(opened.Payload.Fields, field => field.Name == "otp");
         Assert.Equal(0, opened.ViewsLeft);
         Assert.Contains("item", _fixture.AuditText(), StringComparison.Ordinal);
@@ -320,7 +322,7 @@ public sealed class ShareOpeningTests : IDisposable
     public void Add_to_an_items_field_replaces_it_and_keeps_the_old_value_in_history()
     {
         using var vault = _fixture.Open();
-        var field = new ShareField("password", "new-from-the-share", Protected: true);
+        var field = new ShareField("password", "new-from-the-share", FieldType.Secret);
 
         Assert.True(ShareReceipt.Replaces(vault, ShareFixture.Chase, field));
         Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, field));
@@ -329,8 +331,8 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.True(vault.RestoreRevision(ShareFixture.Chase, 0));
         Assert.Equal(ShareFixture.ChasePassword, vault.Find(ShareFixture.Chase)!.Password);
 
-        Assert.False(ShareReceipt.Replaces(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", true)));
-        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", true)));
+        Assert.False(ShareReceipt.Replaces(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
+        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
         Assert.Equal("k", vault.ReadField(ShareFixture.Chase, "API_KEY"));
     }
 

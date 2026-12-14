@@ -238,7 +238,7 @@ public sealed class ShareIdentityTests : IDisposable
     [Fact]
     public void An_item_added_from_a_share_is_tagged_and_its_notes_say_who_shared_it_and_when()
     {
-        var payload = new SharePayload("Chase", [new ShareField("password", "p", Protected: true), new ShareField("notes", "PIN is on the card.  ")], new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
+        var payload = new SharePayload("Chase", [new ShareField("password", "p", FieldType.Secret), new ShareField("notes", "PIN is on the card.  ", FieldType.Note)], new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
         using var vault = _fixture.Open();
 
         var received = ShareReceipt.AddItem(vault, payload, ShareReceipt.FreeTitle(vault, payload.Title), "alice@example.com");
@@ -251,7 +251,7 @@ public sealed class ShareIdentityTests : IDisposable
     [Fact]
     public void An_item_from_an_unknown_sender_says_only_when_it_was_shared()
     {
-        var payload = new SharePayload("Wi-Fi", [new ShareField("password", "p", Protected: true)], new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
+        var payload = new SharePayload("Wi-Fi", [new ShareField("password", "p", FieldType.Secret)], new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
         using var vault = _fixture.Open();
 
         var received = ShareReceipt.AddItem(vault, payload, "Wi-Fi", sharedBy: null);

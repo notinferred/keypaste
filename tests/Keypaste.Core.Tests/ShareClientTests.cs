@@ -18,7 +18,7 @@ public sealed class ShareClientTests : IDisposable
     public void Dispose() => _server.Dispose();
 
     private static string Envelope() => ShareCrypto.Seal(
-        new SharePayload("t", [new ShareField("password", "the-value")], DateTimeOffset.UnixEpoch),
+        new SharePayload("t", [new ShareField("password", "the-value", FieldType.Secret)], DateTimeOffset.UnixEpoch),
         ReadOnlySpan<char>.Empty).Envelope;
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ShareClientTests : IDisposable
     public async Task TheKeyNeverAppearsInAnyRequest()
     {
         var sealedShare = ShareCrypto.Seal(
-            new SharePayload("t", [new ShareField("password", "the-value")], DateTimeOffset.UnixEpoch),
+            new SharePayload("t", [new ShareField("password", "the-value", FieldType.Secret)], DateTimeOffset.UnixEpoch),
             "a passphrase");
         const string token = "revoke-token";
 

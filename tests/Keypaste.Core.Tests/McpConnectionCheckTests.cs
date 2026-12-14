@@ -238,8 +238,8 @@ public sealed class McpConnectionCheckTests
                 {
                     ["vault"] = "open",
                     ["entries"] = new JsonArray(
-                        new JsonObject { ["handle"] = "k1_first", ["group"] = "env/ci", ["name"] = "DEPLOY_KEY", ["fields"] = new JsonArray("username", "password"), ["tags"] = new JsonArray(), ["altered"] = false },
-                        new JsonObject { ["handle"] = "k1_second", ["group"] = "env/ci", ["name"] = "OTHER", ["fields"] = new JsonArray("OTHER_TOKEN"), ["tags"] = new JsonArray("env:ci"), ["altered"] = false },
+                        new JsonObject { ["handle"] = "k1_first", ["group"] = "env/ci", ["name"] = "DEPLOY_KEY", ["fields"] = new JsonArray(Field("username", "text"), Field("password", "secret")), ["tags"] = new JsonArray(), ["altered"] = false },
+                        new JsonObject { ["handle"] = "k1_second", ["group"] = "env/ci", ["name"] = "OTHER", ["fields"] = new JsonArray(Field("OTHER_TOKEN", "secret")), ["tags"] = new JsonArray("env:ci"), ["altered"] = false },
                         new JsonObject { ["handle"] = "k1_empty", ["group"] = "env/ci", ["name"] = "EMPTY", ["fields"] = new JsonArray(), ["tags"] = new JsonArray("env:ci"), ["altered"] = false }),
                 },
             },
@@ -250,6 +250,8 @@ public sealed class McpConnectionCheckTests
                 ["structuredContent"] = new JsonObject { ["field"] = "password", ["value"] = _secret, ["expires_in_seconds"] = 60 },
             },
         };
+
+        private static JsonObject Field(string name, string type) => new() { ["name"] = name, ["type"] = type, ["release"] = "value" };
 
         private static JsonObject Refusal(string text) => new()
         {
