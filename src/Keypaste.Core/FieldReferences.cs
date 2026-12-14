@@ -1,18 +1,123 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 
 namespace Keypaste.Core;
 
-/// <summary>The items a value's KeePass field references name by UUID, <c>{REF:&lt;field&gt;@I:&lt;32 hex&gt;}</c>, which keypaste never fills in or follows.</summary>
-/// <remarks>Any other search a reference makes, by title, username or text, names no one item, so it links nothing.</remarks>
-internal static class FieldReferences
+/// <summary>Where a field's whole-value reference leads: an item, by its UUID or its name, and one of its fields.</summary>
+/// <param name="Item">The item's UUID as upper-case hex, or null for a reference by name.</param>
+/// <param name="Name">The item's name, for a reference by name; null for one by UUID.</param>
+/// <param name="Field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+public sealed record ReferenceTarget(string? Item, EntryName? Name, string Field);
+
+/// <summary>
+/// A field whose whole value is a reference: KeePass's <c>{REF:&lt;field&gt;@I:&lt;UUID&gt;}</c> to a standard field, or keypaste's
+/// <c>kp:///</c> item reference to a custom one, which KeePass apps show as text.
+/// </summary>
+/// <remarks>
+/// keypaste writes a reference by UUID, KeePassXC's form, which both KeePass apps match exactly. A reference by title or text names no one
+/// item in both apps alike, so it is read as a reference keypaste does not follow. KeePass's <c>O</c> only searches, so it is never a wanted field.
+/// </remarks>
+public static partial class FieldReferences
 {
+    /// <summary>The longest chain of references followed, KeePassXC's own limit.</summary>
+    public const int MaximumDepth = 10;
+
     private const string _opening = "{REF:";
-    private const string _wantedFields = "TUPANIOtupanio";
+    private const string _wantedFields = "TUPANItupani";
     private const int _uuidLength = 32;
 
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdefABCDEF");
 
-    /// <summary>Adds the UUID, as upper-case hex, of every item a value references by UUID.</summary>
+    /// <summary>Whether a value is, as a whole, a reference: any <c>{REF:…}</c> KeePass reads, or a <c>kp://</c> reference.</summary>
+    /// <param name="value">The value as stored.</param>
+    /// <returns>True for a reference, followable or not; a value that holds one among other text is not one.</returns>
+    public static bool IsReference(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return KeePassPattern().IsMatch(value) || (value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && KpReferences.TryParseAny(value, anyField: true, out _, out _));
+    }
+
+    /// <summary>Where a whole-value reference leads, when keypaste follows it.</summary>
+    /// <param name="value">The value as stored.</param>
+    /// <param name="target">The target, when this returns true.</param>
+    /// <returns>
+    /// True for a <c>{REF:&lt;T|U|P|A|N&gt;@I:&lt;UUID&gt;}</c> and for a <c>kp:///</c> item reference; false for any other value, a
+    /// reference that searches by title or text and a reference to a project's variable included.
+    /// </returns>
+    public static bool TryTarget(string value, [NotNullWhen(true)] out ReferenceTarget? target)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        target = null;
+
+        if (ByUuid().Match(value) is { Success: true } match)
+        {
+            var field = match.Groups[1].Value[0] switch
+            {
+                'T' or 't' => "title",
+                'U' or 'u' => "username",
+                'P' or 'p' => "password",
+                'A' or 'a' => "url",
+                _ => "notes",
+            };
+
+            target = new ReferenceTarget(UpperHex(match.Groups[2].Value), null, field);
+            return true;
+        }
+
+        if (value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && KpReferences.TryParseAny(value, anyField: true, out var parsed, out _) && parsed is EntryReference entry)
+        {
+            target = new ReferenceTarget(entry.Item, entry.Item is null ? entry.Entry : null, entry.Field);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The value a Reference field keeps to name another item's field: KeePass's <c>{REF:…@I:…}</c> for a standard field, and a
+    /// <c>kp:///</c> item reference with the item's UUID for a custom one.
+    /// </summary>
+    /// <param name="item">The item, with the UUID it has.</param>
+    /// <param name="field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <returns>The reference.</returns>
+    /// <exception cref="ArgumentException">The item carries no UUID, or the field is neither a standard field nor one a reference names.</exception>
+    public static string To(EntryName item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (item.Uuid is not { Length: _uuidLength } uuid || uuid.AsSpan().ContainsAnyExcept(_hex))
+        {
+            throw new ArgumentException("a reference names its item by UUID", nameof(item));
+        }
+
+        var wanted = field switch
+        {
+            "title" => 'T',
+            "username" => 'U',
+            "password" => 'P',
+            "url" => 'A',
+            "notes" => 'N',
+            _ => (char?)null,
+        };
+
+        if (wanted is { } code)
+        {
+            return $"{_opening}{code}@I:{UpperHex(uuid)}}}";
+        }
+
+        if (!CredentialFields.IsAgentCustom(field))
+        {
+            throw new ArgumentException($"'{field}' is not a field a reference names", nameof(field));
+        }
+
+        return KpReferences.For(item, field, UpperHex(uuid));
+    }
+
+    /// <summary>Adds the UUID, as upper-case hex, of every item a value's KeePass field references name by UUID, anywhere in the value.</summary>
     /// <param name="value">The value, read where it is held and cleared by the caller.</param>
     /// <param name="uuids">Where each UUID is added.</param>
     internal static void Collect(ReadOnlySpan<char> value, ISet<string> uuids)
@@ -34,9 +139,19 @@ internal static class FieldReferences
         }
     }
 
+    /// <summary>Hex digits as upper-case hex, as an item's UUID prints.</summary>
+    internal static string UpperHex(string hex) => Convert.ToHexString(Convert.FromHexString(hex));
+
     private static int Next(ReadOnlySpan<char> value, int start)
     {
         var next = value[(start + 1)..].IndexOf(_opening, StringComparison.OrdinalIgnoreCase);
         return next < 0 ? -1 : start + 1 + next;
     }
+
+    // KeePassXC's own pattern for a field reference, here the whole value; KeePass 2 also reads I as a wanted field.
+    [GeneratedRegex(@"^\{REF:[TUPANI]@[TUPANIO]:[^}]+\}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex KeePassPattern();
+
+    [GeneratedRegex(@"^\{REF:([TUPAN])@I:([0-9A-F]{32})\}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ByUuid();
 }

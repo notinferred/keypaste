@@ -404,7 +404,10 @@ public static class EnvReferenceResolution
             return (null, "is in a group keypaste keeps for itself", null, []);
         }
 
-        var matches = entries.Where(entry => entry.Name == reference.Entry).ToList();
+        // A reference with the item's UUID finds that item whatever its name is now.
+        var matches = entries
+            .Where(entry => reference.Item is { } item ? string.Equals(entry.Uuid, item, StringComparison.OrdinalIgnoreCase) : entry.Name == reference.Entry)
+            .ToList();
 
         if (matches.Count != 1)
         {
@@ -412,6 +415,13 @@ public static class EnvReferenceResolution
         }
 
         var found = matches[0];
+        var named = found.Name with { Uuid = found.Uuid };
+
+        // A UUID can name an item the reference's path does not, so the item found is checked too.
+        if (ReservedGroups.IsReserved(named.GroupPath))
+        {
+            return (null, "is in a group keypaste keeps for itself", null, []);
+        }
 
         if (found.ExpiredAt(now) is { } expires)
         {
@@ -424,7 +434,7 @@ public static class EnvReferenceResolution
         if (CredentialFields.IsCustom(reference.Field))
         {
             // Read under the same saved-state check, so a file changed since the entries were read releases nothing.
-            var state = vault.ReadSavedField(reference.Entry, reference.Field, out var custom);
+            var state = vault.ReadSavedField(named, reference.Field, out var custom);
 
             if (state != SavedRead.Current)
             {
@@ -447,7 +457,7 @@ public static class EnvReferenceResolution
 
         if (KeePassPlaceholders.Holds(value))
         {
-            if (vault.ReadSavedFill(reference.Entry, value, out var fill) != SavedRead.Current || fill is null)
+            if (vault.ReadSavedFill(named, value, out var fill) != SavedRead.Current || fill is null)
             {
                 return (null, _stale, null, []);
             }

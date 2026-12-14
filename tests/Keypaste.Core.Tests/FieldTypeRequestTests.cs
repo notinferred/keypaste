@@ -82,7 +82,7 @@ public sealed class FieldTypeRequestTests : IDisposable
                 new FieldWrite("DEPLOY_KEY", "SENTINEL-TYPED-PRIVATE-KEY", Protect: true, FieldType.PrivateKey),
                 new FieldWrite("SIGN_IN", "SENTINEL-TYPED-PASSKEY", Protect: true, FieldType.Passkey),
                 new FieldWrite("BUNDLE", "SENTINEL-TYPED-FILE", Protect: true, FieldType.File),
-                new FieldWrite("LINKED", "SENTINEL-TYPED-REFERENCE", Protect: true, FieldType.Reference),
+                new FieldWrite("LINKED", "{REF:P@I:00000000000000000000000000000000}", Protect: true, FieldType.Reference),
             ],
                 []);
             created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Hand made" });
@@ -248,11 +248,11 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, value), (named.Method, named.Value));
     }
 
-    /// <summary>A File or a Reference has no release of its own yet, so neither leaves as stored, whatever the answer (law 7).</summary>
+    /// <summary>A File has no release of its own yet, and a Reference to no item leads nowhere, so neither leaves as stored, whatever the answer (law 7).</summary>
     [Theory]
     [InlineData("BUNDLE")]
     [InlineData("LINKED")]
-    public async Task A_file_or_reference_field_is_refused_until_its_release_is_built(string field)
+    public async Task A_file_or_a_reference_to_nothing_is_refused(string field)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -260,6 +260,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.DoesNotContain("SENTINEL-TYPED", _log.Text(), StringComparison.Ordinal);
+        Assert.DoesNotContain("{REF:", reply.Value ?? string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>Allow is taken only with the person's confirmation: without it the category is still asked, and no other way sets it.</summary>

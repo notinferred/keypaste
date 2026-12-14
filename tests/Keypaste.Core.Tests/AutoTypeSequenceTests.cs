@@ -483,7 +483,8 @@ public sealed class AutoTypeSequenceTests
             name => Standard(entry, name) ?? custom.GetValueOrDefault(name),
             value => KeePassPlaceholders.Fill(value, () => fields),
             (out string? refusal) => TotpSpec.Read(custom, out refusal),
-            name => FieldTypes.OfStandard(name) ?? FieldType.Text);
+            name => FieldTypes.OfStandard(name) ?? FieldType.Text,
+            _ => null);
     }
 
     private static string? Standard(VaultEntry entry, string field) => field switch

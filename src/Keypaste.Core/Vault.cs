@@ -1345,6 +1345,7 @@ public sealed class Vault : IDisposable
                 return null;
             }
 
+            var now = clock.GetUtcNow();
             var item = new AutoTypeItem(
                 field => _interop.HasField(name, field),
                 field => _interop.ReadStoredField(name, field),
@@ -1354,9 +1355,10 @@ public sealed class Vault : IDisposable
                     refusal = null;
                     return _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields ? TotpSpec.Read(fields, out refusal) : null;
                 },
-                field => FieldTypes.OfStandard(field) ?? (string.Equals(field, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, field)));
+                field => FieldTypes.OfStandard(field) ?? (string.Equals(field, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, field)),
+                field => _interop.FollowReference(name, AutoTypePlan.Requested(field)) is { } followed ? Through(followed, now) : null);
 
-            return AutoTypePlan.Resolve(settings, windowTitle, clock.GetUtcNow(), item, WindowPattern.Timeout);
+            return AutoTypePlan.Resolve(settings, windowTitle, now, item, WindowPattern.Timeout);
         }
     }
 
@@ -2557,14 +2559,97 @@ public sealed class Vault : IDisposable
 
             if (_interop.ReadLiveByUuid(uuid) is { } found)
             {
+                var name = EntryName.Of(found.Entry) with { Uuid = found.Entry.Uuid };
                 login = new SavedLogin(
                     found.Entry,
-                    Filled(found.Entry.Username, () => found.Fields)!,
-                    Filled(found.Entry.Password, () => found.Fields)!);
+                    LoginPart(name, "username", found.Entry.Username, found.Fields),
+                    LoginPart(name, "password", found.Entry.Password, found.Fields));
             }
 
             return SavedRead.Current;
         }
+    }
+
+    /// <summary>A login's username or password as it leaves for a browser: its source's, under the source's type, when its whole value is a reference.</summary>
+    private PlaceholderFill LoginPart(EntryName name, string field, string value, PlaceholderFields fields) =>
+        FieldReferences.IsReference(value) && _interop.FollowReference(name, field) is { } followed
+            ? Through(followed, DateTimeOffset.UtcNow)
+            : Filled(value, () => fields)!;
+
+    /// <summary><see cref="FollowReference"/>, but only while this vault holds exactly what its file holds.</summary>
+    /// <param name="name">The item holding the field.</param>
+    /// <param name="field">The field as a request names it: <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <param name="followed">When the answer is <see cref="SavedRead.Current"/>, where its reference led, or null when it holds none; otherwise null.</param>
+    /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal SavedRead ReadSavedReference(EntryName name, string field, out FollowedReference? followed)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        followed = null;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var read = Compare();
+            if (read != SavedRead.Current)
+            {
+                return read;
+            }
+
+            followed = _interop.FollowReference(name, field);
+            return SavedRead.Current;
+        }
+    }
+
+    /// <summary>
+    /// Where a field whose whole value is a reference leads, KeePass's <c>{REF:…@I:…}</c> or keypaste's <c>kp:///</c> item reference,
+    /// followed through any references its source holds, at most <see cref="FieldReferences.MaximumDepth"/>.
+    /// </summary>
+    /// <param name="name">The item holding the field.</param>
+    /// <param name="field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <returns>The source and its field, or why it leads nowhere; null when there is no such item or field, or it holds no reference.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public FollowedReference? FollowReference(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.FollowReference(name, field);
+        }
+    }
+
+    /// <summary>The type that decides a reference's source field: its own, and for a custom field the stricter of that and this computer's record of it.</summary>
+    /// <param name="followed">A reference that reached its source.</param>
+    /// <returns>The type.</returns>
+    internal FieldType SourceType(FollowedReference followed) =>
+        followed.Source is { } source && !CredentialFields.IsStandard(followed.Field) && !string.Equals(followed.Field, "title", StringComparison.Ordinal)
+            ? Types.Effective(source.Uuid, followed.Field, followed.Type)
+            : followed.Type;
+
+    /// <summary>
+    /// What a reference gives on a path no agent rule decides, such as browser fill or auto-type: its source's value as the source's type
+    /// releases it, the source's own placeholders filled in; or why nothing.
+    /// </summary>
+    private PlaceholderFill Through(FollowedReference followed, DateTimeOffset now)
+    {
+        if (followed.Refusal is { } refusal)
+        {
+            return PlaceholderFill.Refused(refusal);
+        }
+
+        if (!FieldRelease.TryGive(SourceType(followed), followed.Field, followed.Value, now, out var given, out var why))
+        {
+            return PlaceholderFill.Refused($"is a reference to {followed.Shown}, which {why}");
+        }
+
+        return Filled(given, () => followed.Fields)!;
     }
 
     private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read)

@@ -274,6 +274,51 @@ public sealed class FieldsTests
             reopened.Fields(item));
     }
 
+    /// <summary>
+    /// KeePassXC resolves the <c>{REF:}</c> keypaste writes and keeps it, and the <c>kp:///</c> reference to a custom field, as written
+    /// through its own edit; keypaste follows both, and a <c>{REF:}</c> KeePassXC wrote, to the source's value.
+    /// </summary>
+    [Fact]
+    public void KeePassXC_resolves_and_keeps_the_references_keypaste_writes_and_keypaste_follows_one_KeePassXC_wrote()
+    {
+        using var file = new KeePassXcVault();
+        var demo = new EntryName("api", "demo");
+        string reference;
+        string custom;
+        string uuid;
+
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "api", Title = "Stripe", Username = "acct_1", Password = "sk-live-1" });
+            Assert.True(vault.SetFields(_stripe, [new FieldWrite("Secret key", "sk-custom-1")]));
+            uuid = vault.EntryUuid(_stripe)!;
+            reference = FieldReferences.To(_stripe with { Uuid = uuid }, "password");
+            custom = FieldReferences.To(_stripe with { Uuid = uuid }, "Secret key");
+            vault.CreateEntry(new VaultEntry { GroupPath = "api", Title = "demo", Password = reference }, [new FieldWrite("STRIPE_KEY", custom, Protect: false, Type: FieldType.Reference)], []);
+            vault.Save();
+        }
+
+        Assert.Equal($"{{REF:P@I:{uuid}}}", reference);
+        Assert.Equal(["sk-live-1"], KeePassXcCli.Show(file.Path_, "api/demo", "Password"));
+
+        KeePassXcCli.Run("edit", file.Path_, "api/demo", "--notes", "edited in KeePassXC");
+        KeePassXcCli.Run("add", file.Path_, "api/written", "-u", $"{{REF:U@I:{uuid}}}");
+
+        var kept = KeePassXcCli.Export(file.Path_).Descendants("Entry").Single(entry => entry.Parent?.Name == "Group" && KeePassXcVault.StringValue(entry, "Title") == "demo");
+        Assert.Equal(reference, KeePassXcVault.StringValue(kept, "Password"));
+        Assert.Equal(custom, KeePassXcVault.StringValue(kept, "STRIPE_KEY"));
+
+        using var reopened = file.Open();
+        Assert.Equal("edited in KeePassXC", reopened.Find(demo)!.Notes);
+        Assert.Equal(FieldType.Reference, Assert.Single(reopened.Fields(demo)!).Type);
+        Assert.Equal(SavedRead.Current, reopened.ReadSavedLogin(reopened.EntryUuid(demo)!, out var login));
+        Assert.Equal("sk-live-1", login!.Password.Value);
+        Assert.Equal(SavedRead.Current, reopened.ReadSavedLogin(reopened.EntryUuid(new EntryName("api", "written"))!, out var written));
+        Assert.Equal("acct_1", written!.Username.Value);
+        var followed = reopened.FollowReference(demo, "STRIPE_KEY")!;
+        Assert.Equal(("api/Stripe", "Secret key", "sk-custom-1"), (EntryName.Shown(followed.Source!), followed.Field, followed.Value));
+    }
+
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();

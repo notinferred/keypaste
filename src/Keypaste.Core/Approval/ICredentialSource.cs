@@ -51,6 +51,24 @@ public interface ICredentialSource
     /// <returns>The stricter of it and the recorded type.</returns>
     FieldType EffectiveType(EntryName name, string field, FieldType type) => type;
 
+    /// <summary>
+    /// Where a field whose whole value is a reference leads, read from the saved file without reading the source's value out: the item and
+    /// field whose type and rule then decide the request, or why it leads nowhere.
+    /// </summary>
+    /// <param name="name">The entry holding the field.</param>
+    /// <param name="field">The field as a request names it.</param>
+    /// <param name="source">The source, when the field holds a reference that reached one; otherwise null.</param>
+    /// <param name="refusal">Why a reference the field holds leads nowhere keypaste releases, completing a sentence about the field; otherwise null.</param>
+    /// <param name="failure">Why the vault could not be read, when this returns false.</param>
+    /// <returns>False only when the vault could not be read, which refuses the request.</returns>
+    bool TryFollow(EntryName name, string field, out ReferenceSource? source, out string? refusal, out CredentialFailure failure)
+    {
+        source = null;
+        refusal = null;
+        failure = CredentialFailure.None;
+        return true;
+    }
+
     /// <summary>The name of the entry with a UUID, for a row or a confirmation to show.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>Its name, or null when no live entry has it.</returns>
