@@ -168,6 +168,23 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    /// <remarks>With no vault unlocked, or no single such entry, at least a Secret.</remarks>
+    public FieldType EffectiveType(EntryName name, string field, FieldType type)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault() is { } vault ? vault.Types.Effective(vault.EntryUuid(name), field, type) : FieldTypes.Stricter(type, FieldType.Secret);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return FieldTypes.Stricter(type, FieldType.Secret);
+        }
+    }
+
+    /// <inheritdoc/>
     public bool TryResolve(
         string entryArgument,
         [NotNullWhen(true)] out EntryName? name,

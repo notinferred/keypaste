@@ -1232,6 +1232,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         ShowHeldChange();
+
+        if (form.TypesUnrecorded is { } unrecorded)
+        {
+            Toast?.Invoke(unrecorded, ToastTone.Warning);
+        }
+
         handBack?.Invoke();
     }
 

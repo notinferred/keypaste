@@ -476,7 +476,7 @@ public sealed class AutoTypeSequenceTests
     /// <summary>An item read as the vault reads one: standard fields always present, custom fields by exact name.</summary>
     private static AutoTypeItem Item(VaultEntry entry, Dictionary<string, string> custom)
     {
-        var fields = PlaceholderFields.Of(entry, custom, custom.Keys);
+        var fields = PlaceholderFields.Of(entry, custom, custom.Keys, new Dictionary<string, FieldType>(StringComparer.Ordinal));
 
         return new AutoTypeItem(
             name => Standard(entry, name) is not null || custom.ContainsKey(name),

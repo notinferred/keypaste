@@ -278,7 +278,8 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
                 loosens,
                 choice.Rule == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
                 Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere,
-                rules => rules.Setting(scope, choice.Rule, confirmed: true),
+                // Made only while it still allows what the person confirmed, since the rules may have changed meanwhile.
+                rules => rules.Setting(scope, choice.Rule, confirmed: string.Equals(rules.AllowConfirmation(scope, choice.Rule), loosens, StringComparison.Ordinal)),
                 choice.Rule == AccessRule.Allow ? $"Every agent gets {shown} without asking. Each release is recorded in the log." : $"You're asked before an agent gets {shown}.");
             return;
         }

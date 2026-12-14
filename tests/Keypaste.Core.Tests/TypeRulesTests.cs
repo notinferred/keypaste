@@ -115,6 +115,75 @@ public sealed class TypeRulesTests
         Assert.Equal((AccessRule.Allow, false), (confirmedHere.Rule, confirmedHere.Unconfirmed));
     }
 
+    /// <summary>
+    /// A one-time code confirmed here and retyped Secret elsewhere, under a rule allowing one-time codes, is asked and gives only its current
+    /// code: the stricter answer and the stricter release form are taken apart, so the setup key never leaves on one Allow.
+    /// </summary>
+    [Fact]
+    public void A_one_time_code_retyped_secret_elsewhere_is_asked_and_gives_only_its_current_code()
+    {
+        var rules = AgentRules.Defaults
+            .Setting(Rule(FieldType.OneTimeCode, null, null, false), AccessRule.Allow, confirmed: true)
+            .Confirming(new ConfirmedType(_item, "GITHUB_2FA", FieldType.OneTimeCode));
+
+        var decided = rules.Decide(_agent, _item, "GITHUB_2FA", FieldType.Secret, []);
+
+        Assert.Equal((AccessRule.Ask, ReleaseForm.CurrentCode, true), (decided.Rule, decided.Release, decided.Unconfirmed));
+    }
+
+    /// <summary>A Secret confirmed here and retyped One-time code elsewhere, with Secrets allowed, is asked as a one-time code is and gives only its current code.</summary>
+    [Fact]
+    public void A_secret_retyped_one_time_code_elsewhere_takes_the_stricter_answer_and_form()
+    {
+        var rules = AgentRules.Defaults
+            .Setting(Rule(FieldType.Secret, null, null, false), AccessRule.Allow, confirmed: true)
+            .Confirming(new ConfirmedType(_item, "TOKEN", FieldType.Secret));
+
+        var decided = rules.Decide(_agent, _item, "TOKEN", FieldType.OneTimeCode, []);
+
+        Assert.Equal((AccessRule.Ask, ReleaseForm.CurrentCode), (decided.Rule, decided.Release));
+    }
+
+    /// <summary>A type seen stricter than Text is recorded, a looser one later is decided as the recorded one, and a confirmation here replaces it.</summary>
+    [Fact]
+    public void A_type_seen_once_keeps_its_rule_when_a_looser_one_is_written_later()
+    {
+        var key = AgentRules.RecordKey(_item, "DEPLOY_KEY");
+        var seen = AgentRules.Defaults.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [key] = FieldType.PrivateKey, [AgentRules.RecordKey(_item, "REGION")] = FieldType.Text });
+
+        Assert.Equal(FieldType.PrivateKey, seen.ConfirmedFor(_item, "DEPLOY_KEY"));
+        Assert.Null(seen.ConfirmedFor(_item, "REGION"));
+        Assert.Equal(AccessRule.Block, seen.Decide(_agent, _item, "DEPLOY_KEY", FieldType.Text, []).Rule);
+        Assert.Equal(FieldType.PrivateKey, seen.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [key] = FieldType.Secret }).ConfirmedFor(_item, "DEPLOY_KEY"));
+        Assert.Equal(FieldType.Secret, seen.Confirming(new ConfirmedType(_item, "DEPLOY_KEY", FieldType.Secret)).ConfirmedFor(_item, "DEPLOY_KEY"));
+    }
+
+    /// <summary>Records that cannot all be kept are never dropped: the rules say so, and every field they do not record counts as at least a Secret.</summary>
+    [Fact]
+    public void Records_past_the_limit_fail_strict()
+    {
+        var many = Enumerable.Range(0, AgentRules.MaximumRecords).ToDictionary(index => index.ToString("x16", System.Globalization.CultureInfo.InvariantCulture), _ => FieldType.Secret, StringComparer.Ordinal);
+        var full = AgentRules.Defaults.Seeing(many).Confirming(new ConfirmedType(_item, "REGION", FieldType.Text));
+
+        Assert.True(full.RecordsFull);
+        Assert.Equal(AgentRules.MaximumRecords, full.Records.Count);
+        Assert.Equal(AccessRule.Ask, full.Decide(_agent, _item, "REGION", FieldType.Text, []).Rule);
+    }
+
+    /// <summary>On a path no agent rule decides, a field counts as the stricter of its stored type and the one recorded, and it is seen as it goes.</summary>
+    [Fact]
+    public void The_ledger_decides_by_the_stricter_type_and_sees_each_field()
+    {
+        var ledger = new TypeLedger();
+        ledger.Load(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_item, "DEPLOY_KEY")] = FieldType.PrivateKey }, full: false);
+
+        Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "DEPLOY_KEY", FieldType.Text));
+        Assert.Equal(FieldType.OneTimeCode, ledger.Effective(_item, "GITHUB_2FA", FieldType.OneTimeCode));
+        Assert.Equal(FieldType.OneTimeCode, ledger.Effective(_item, "GITHUB_2FA", FieldType.Text));
+        Assert.Equal(FieldType.Text, ledger.Effective(_item, "REGION", FieldType.Text));
+        Assert.Equal([AgentRules.RecordKey(_item, "GITHUB_2FA")], ledger.Seen.Keys);
+    }
+
     /// <summary>A field's type comes from its name, its item's kind and what it stores, never looser than any of them says.</summary>
     [Fact]
     public void A_fields_type_is_never_looser_than_its_name_kind_or_protection()

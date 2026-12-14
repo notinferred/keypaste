@@ -478,6 +478,30 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Empty(rules.LoosenedWithout("cursor"));
     }
 
+    /// <summary>
+    /// A field's type is seen when the rules are first read, held in memory without a save, and written under the seal by the next change;
+    /// a looser type written after that is decided as the one seen.
+    /// </summary>
+    [Fact]
+    public void A_type_seen_at_the_first_read_is_sealed_by_the_next_change()
+    {
+        var name = new EntryName("work", "deploy");
+        _vault.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [new FieldWrite("DEPLOY_KEY", "SENTINEL-SEEN-KEY", Protect: true, FieldType.PrivateKey)], []);
+        _vault.Save();
+        var item = _vault.EntryUuid(name)!;
+
+        Assert.True(_rules.TryRead(out var seen, out _));
+        Assert.Equal(FieldType.PrivateKey, seen.ConfirmedFor(item, "DEPLOY_KEY"));
+        Assert.False(File.Exists(_file.Path));
+
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.Contains("[[types]]", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+        Assert.True(_file.TryRead(out var written, out _));
+        Assert.Equal(FieldType.PrivateKey, written.ConfirmedFor(item, "DEPLOY_KEY"));
+        Assert.Equal(AccessRule.Block, written.Decide(_agent, item, "DEPLOY_KEY", FieldType.Text, []).Rule);
+        Assert.Equal(FieldType.PrivateKey, _vault.TypeOfCustom(name, "DEPLOY_KEY"));
+    }
+
     /// <summary>Two vaults open in one home each seal and read their own rules, so neither's change resets the other's.</summary>
     [Fact]
     public void Two_vaults_in_one_home_each_keep_their_own_rules()

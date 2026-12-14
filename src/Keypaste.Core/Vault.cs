@@ -47,6 +47,19 @@ public sealed class Vault : IDisposable
     /// <summary>The key this unlock's base digests content with, zeroed on disposal.</summary>
     private readonly byte[] _baseKey = RandomNumberGenerator.GetBytes(32);
 
+    /// <summary>The field types this computer knows this vault's fields by, which every path that reads a field's type decides by.</summary>
+    internal TypeLedger Types { get; }
+
+    /// <summary>Looks at every live field's type once, so this computer records each it has not seen (<see cref="TypeLedger"/>).</summary>
+    internal void SeeEveryType()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _interop.SeeEveryType();
+        }
+    }
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
@@ -60,6 +73,8 @@ public sealed class Vault : IDisposable
     {
         _interop = interop;
         _interop.Clock = clock;
+        Types = copyOf?.Types ?? new TypeLedger();
+        _interop.Effective = Types.Effective;
         _claim = claim;
         Path = path;
         _stamp = stamp;
@@ -1200,9 +1215,9 @@ public sealed class Vault : IDisposable
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        var kind = Find(name)?.Kind ?? ItemKind.None;
+        var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
-        return FieldTypes.OfRequest(field, kind, held?.Type, held?.IsProtected ?? true);
+        return Types.Effective(entry?.Uuid, field, FieldTypes.OfRequest(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
     }
 
     /// <summary>One custom field's value.</summary>
@@ -1260,8 +1275,10 @@ public sealed class Vault : IDisposable
                 return spec;
             }
 
-            // An item that keeps its one-time code in a field typed One-time code, under any name, gives that field's.
-            return _interop.ReadFields(name)?.FirstOrDefault(field => field.Type == FieldType.OneTimeCode && !TotpSpec.IsSourceField(field.Name)) is { } typed
+            // An item that keeps its one-time code in a field typed One-time code, under any name, gives that field's, unless this computer knows it as a stricter type.
+            var uuid = _interop.EntryUuid(name);
+            return _interop.ReadFields(name)?.FirstOrDefault(field => field.Type == FieldType.OneTimeCode && !TotpSpec.IsSourceField(field.Name)
+                    && Types.Effective(uuid, field.Name, FieldType.OneTimeCode) == FieldType.OneTimeCode) is { } typed
                 ? ReadFieldTotp(name, typed.Name, out refusal)
                 : null;
         }

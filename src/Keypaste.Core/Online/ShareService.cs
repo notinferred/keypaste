@@ -521,7 +521,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                     break;
                 default:
                     var held = custom.FirstOrDefault(kept => kept.Name == named);
-                    var type = FieldTypes.OfRequest(named, entry.Kind, held?.Type, held?.IsProtected ?? true);
+                    var type = vault.TypeOfCustom(name, named);
 
                     // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
                     if (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value)

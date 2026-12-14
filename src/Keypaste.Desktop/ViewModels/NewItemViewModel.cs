@@ -1363,6 +1363,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     /// <summary>Creates the item in the vault <see cref="SaveIn"/> names, with one core call and one save.</summary>
     /// <returns>The item's name, or null when it was refused and <see cref="Error"/> says why; nothing is written then.</returns>
+    /// <summary>Why the field types the item was made with could not be recorded on this computer, or null once they were.</summary>
+    internal string? TypesUnrecorded { get; private set; }
+
     internal async Task<EntryName?> CreateAsync()
     {
         var title = Title.Trim();
@@ -1520,11 +1523,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         var created = new EntryName(groupPath, title);
         List<(string Field, FieldType Type)> typed = [.. fields.Where(field => field.Type is not null && !field.TypeGuessed).Select(field => (field.Name, field.Type!.Value))];
 
-        if (typed.Count > 0)
-        {
-            await session.WritingAsync(() => session.ConfirmTypes(created, typed)).ConfigureAwait(true);
-        }
-
+        TypesUnrecorded = typed.Count > 0 ? await session.WritingAsync(() => session.ConfirmTypes(created, typed)).ConfigureAwait(true) : null;
         return created;
     }
 

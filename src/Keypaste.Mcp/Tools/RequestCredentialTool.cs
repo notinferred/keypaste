@@ -118,6 +118,8 @@ internal sealed class RequestCredentialTool(
             }
         }
 
+        // This line is written only when no owner recorded the call: a refusal before the vault was reached, so no field's type was read.
+        // An owner's own line names the type and what it gives.
         var record = RequestRecords.Credential(
             client,
             entry,

@@ -2254,10 +2254,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var renamed = write.Value?.Name is { } after && after.Title != Title ? after : null;
         List<(string Field, FieldType Type)> typed = [.. edit.Fields.Where(field => field.To is not null && field.Type is not null && !field.TypeGuessed).Select(field => (field.To!, field.Type!.Value))];
 
+        string? typesUnrecorded = null;
+
         if (typed.Count > 0)
         {
             var saved = renamed ?? Name;
-            await _session.WritingAsync(() => _session.ConfirmTypes(saved, typed)).ConfigureAwait(true);
+            typesUnrecorded = await _session.WritingAsync(() => _session.ConfirmTypes(saved, typed)).ConfigureAwait(true);
         }
 
         EndEdit();
@@ -2278,7 +2280,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // The edit it just made is a revision now, and a list read before it would name the wrong
         // one at every index.
         History.Refresh();
-        Report(null);
+        Report(typesUnrecorded);
 
         // The list shows the title, the username and the URL too, so it reads them again, holding a renamed item where the person is.
         if (renamed is not null)

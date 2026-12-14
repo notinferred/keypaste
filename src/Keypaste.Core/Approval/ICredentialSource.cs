@@ -44,6 +44,13 @@ public interface ICredentialSource
     /// <returns>The stored type, or null when it keeps none or cannot be read, which counts as a Secret.</returns>
     FieldType? StoredType(EntryName name, string field) => null;
 
+    /// <summary>The type that decides a custom field on a path no agent rule decides: never looser than this computer recorded for it.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="type">Its type by its name, kind and stored type.</param>
+    /// <returns>The stricter of it and the recorded type.</returns>
+    FieldType EffectiveType(EntryName name, string field, FieldType type) => type;
+
     /// <summary>The name of the entry with a UUID, for a row or a confirmation to show.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>Its name, or null when no live entry has it.</returns>

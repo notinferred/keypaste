@@ -1370,7 +1370,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply.Entries,
                 request.Exposure,
                 reply.Session,
-                VaultNamed(request.Vault)));
+                VaultNamed(request.Vault),
+                reply.Typed));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {
@@ -1473,6 +1474,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 .ToList()
             : [];
         var typedNames = new HashSet<string>(typed.Select(value => value.Key), StringComparer.Ordinal);
+        string? typedLine = null;
 
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
@@ -1505,6 +1507,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
             var decisions = entries.Select(entry => (entry.Field, Decided: _inner.Decide(rules, request.ClientLabel, entry.Name, entry.Field))).ToList();
+            typedLine = string.Join("; ", decisions.Select(entry => $"{entry.Field} {entry.Decided.Named}").Distinct(StringComparer.Ordinal));
 
             if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
             {
@@ -1618,18 +1621,19 @@ public sealed partial class SessionAuthority : IApproverHandler
                 : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it")
             {
                 Entries = shown,
+                Typed = typedLine,
             };
         }
 
         if (refused is not null)
         {
-            return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown);
+            return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Typed = typedLine };
         }
 
         var reason = resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal;
         var outcomeMethod = resolved.Outcome == EnvOutcome.Declined ? answer.ToAuditMethod() : MethodOf(resolved.Outcome);
 
-        return new RunReply(resolved, outcomeMethod, reason) { Entries = shown };
+        return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Typed = typedLine };
     }
 
     /// <summary>A run reply refused before anything was released.</summary>

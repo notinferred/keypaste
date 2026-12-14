@@ -327,6 +327,9 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(
             [("env/dev/STRIPE_KEY", "password"), ("personal/bank", "username"), ("personal/bank", "password")],
             lines.Select(line => (line.GetProperty("args").GetProperty("entry").GetString(), line.GetProperty("args").GetProperty("field").GetString())));
+        Assert.Equal(
+            ["[secret: the value]", "[text: the value]", "[secret: the value]"],
+            lines.Select(line => line.GetProperty("reason").GetString()![line.GetProperty("reason").GetString()!.LastIndexOf('[')..]));
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
         Assert.Equal(3, owner.Authority.Released.Count);
     }

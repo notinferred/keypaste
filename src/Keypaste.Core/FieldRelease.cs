@@ -91,14 +91,31 @@ public static class FieldRelease
             return release;
         }
 
-        var identity = Home.VaultIdentity.Of(Home.KeypasteHome.Resolve(keypasteHome), vaultPath);
-        var rules = new Agents.SealedAgentRules(
-            Agents.AgentRulesFile.For(keypasteHome, identity),
-            () => vault,
-            _ => new Agents.AgentSave(Agents.AgentSaveOutcome.Refused, "a terminal writes no rules"));
+        var rules = Terminal(vault, keypasteHome, vaultPath);
 
         return rules.TryRead(out var read, out _) && rules.Ignored is null && read.Decide(null, null, string.Empty, type, []) is { Target.NamedOnly: true, Rule: not Agents.AccessRule.Block } loosened
             ? loosened.Release
             : release;
     }
+
+    /// <summary>
+    /// Reads, for a terminal that opened the vault itself, the field types this computer recorded, so its runs, exports, placeholders and
+    /// reads decide a field by the stricter of the type stored and the type recorded; a terminal writes no record.
+    /// </summary>
+    /// <param name="vault">The vault the terminal opened.</param>
+    /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
+    /// <param name="vaultPath">The vault's file.</param>
+    public static void ReadRecordedTypes(Vault vault, string? keypasteHome, string vaultPath)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(vaultPath);
+
+        _ = Terminal(vault, keypasteHome, vaultPath).TryRead(out _, out _);
+    }
+
+    private static Agents.SealedAgentRules Terminal(Vault vault, string? keypasteHome, string vaultPath) =>
+        new(
+            Agents.AgentRulesFile.For(keypasteHome, Home.VaultIdentity.Of(Home.KeypasteHome.Resolve(keypasteHome), vaultPath)),
+            () => vault,
+            _ => new Agents.AgentSave(Agents.AgentSaveOutcome.Refused, "a terminal writes no rules"));
 }
