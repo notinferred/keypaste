@@ -39,7 +39,7 @@ internal sealed partial class WaitingRow : ObservableObject
     internal bool IsTerminal => !IsAgent && !IsBrowser;
 
     /// <summary>What a screen reader says of the row on the unlock card, where the agent mark or terminal icon says who asked.</summary>
-    internal string CardSpoken => string.Format(CultureInfo.CurrentCulture, IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked, TimeLeft);
+    internal string CardSpoken => Resources.UseText.Waits(IsAgent ? Resources.Strings.AgentWaitsValue : IsBrowser ? Resources.Strings.BrowserWaitsValue : Resources.Strings.TerminalWaitsValue, Requester, Asked, TimeLeft);
 
     /// <summary>The request's token, which keeps a row in place while its time drains.</summary>
     internal string Token { get; }

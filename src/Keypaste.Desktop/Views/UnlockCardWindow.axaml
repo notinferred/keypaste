@@ -7,7 +7,7 @@
                     x:Class="Keypaste.Desktop.Views.UnlockCardWindow"
                     x:DataType="vm:UnlockViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
-                    Title="keypaste: unlock"
+                    Title="{x:Static res:Strings.UnlockCardTitle}"
                     Width="328"
                     SizeToContent="Height"
                     CanResize="False"
