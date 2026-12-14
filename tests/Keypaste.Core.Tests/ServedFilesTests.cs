@@ -53,7 +53,12 @@ public sealed class ServedFilesTests
 
             Assert.StartsWith($"/proc/{Environment.ProcessId}/fd/", path, StringComparison.Ordinal);
             Assert.Equal(UnixFileMode.UserRead, File.GetUnixFileMode(path));
-            Assert.Equal(_content.Length, new FileInfo(path).Length);
+            // Opened, since the path itself is a link whose own length is its target's name.
+            using (var opened = File.OpenHandle(path))
+            {
+                Assert.Equal(_content.Length, RandomAccess.GetLength(opened));
+            }
+
             Assert.StartsWith("/memfd:", new FileInfo(path).LinkTarget, StringComparison.Ordinal);
             Assert.ThrowsAny<Exception>(() =>
             {
