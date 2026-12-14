@@ -1801,6 +1801,22 @@ internal sealed partial class App : Application, IDisposable
                 unlock.Sleep();
             }
         };
+        card.OpensWindow += (_, _) =>
+        {
+            var session = owned ? LockedListed(unlock.SelectedPath ?? string.Empty)?.Session : null;
+            CloseUnlockCard();
+
+            if (session is null)
+            {
+                // The unlock screen's own form, woken as the person's press of Unlock wakes it: the window comes forward and asks the quick unlock.
+                unlock.WakeCommand.Execute(null);
+            }
+            else
+            {
+                OpenWindow();
+                _shell?.ShowLockedVault(session);
+            }
+        };
         _unlockCard = card;
         card.Show();
         card.Activate();

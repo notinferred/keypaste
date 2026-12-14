@@ -68,6 +68,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         AddHandler(PointerPressedEvent, (_, e) => e.Handled |= (!IsArmed || !HasBeenInFront) && IsOnButton(e.Source), RoutingStrategies.Tunnel);
 
         this.FindControl<Button>("CardDismiss")!.Click += (_, _) => Close();
+        this.FindControl<Button>("CardOpenKeypaste")!.Click += (_, _) => OpensWindow?.Invoke(this, EventArgs.Empty);
         DataContextChanged += (_, _) => Follow(DataContext as UnlockViewModel);
         Closed += (_, _) =>
         {
@@ -78,6 +79,9 @@ internal sealed partial class UnlockCardWindow : PromptWindow
 
     internal UnlockCardWindow(UnlockViewModel form, TimeProvider clock)
         : this(clock) => DataContext = form;
+
+    /// <summary>Raised once the person presses Open keypaste, for a vault that needs what only the window's form gives.</summary>
+    internal event EventHandler? OpensWindow;
 
     /// <summary>Whether every request the card was for left unanswered, so it says "Expired, nothing was given" until dismissed.</summary>
     internal bool IsExpired { get; private set; }
