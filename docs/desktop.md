@@ -69,11 +69,11 @@ If keypaste isn't running, the request opens it first:
 - Your browser's unlock click opens it too, awake, as you clicked there.
 - It opens at most once every 30 seconds for each kind of request and vault. If it doesn't open, the request is refused.
 
-- The first request after a lock puts up the unlock card, in the corner of the screen where keypaste's icon is: top right under the menu bar on a Mac and the top bar on Linux, bottom right above the tray on Windows. keypaste's window stays where it is. The card lists the requests with their time left and takes the master password; it takes no key for its first second, so typing you had under way goes nowhere. Return unlocks, and Touch ID or Windows Hello asks only when you press its button. Esc closes the card, and the requests keep waiting on the unlock screen. A closed card comes back at most once every 30 seconds. No notification is posted.
+- The first request after a lock puts up the unlock card, in the corner of the screen where keypaste's icon is: top right under the menu bar on a Mac and the top bar on Linux, bottom right above the tray on Windows. keypaste's window stays where it is. The card lists the requests with their time left and takes the master password; it takes no key for its first second, so typing you had under way goes nowhere. Return unlocks, and Touch ID or Windows Hello asks only when you press its button. Esc closes the card, and the requests keep waiting on the unlock screen. If the last request runs out of time, the card says "Expired, nothing was given" until you dismiss it. A closed card comes back at most once every 30 seconds. No notification is posted.
 - On the unlock screen itself, the password field, Touch ID and Windows Hello sleep until you press Unlock. Unlock then asks Touch ID or Windows Hello at once, with keypaste in front.
 - A request from your browser wakes them at once, since you clicked there.
 - After the unlock, each request goes on as usual and asks you where it would.
-- With another vault unlocked, keypaste doesn't switch what you see. The locked vault's own form lists its rows and sleeps the same way.
+- With another vault unlocked, the card comes up the same way for the locked vault, and keypaste doesn't switch what you see. The locked vault's own form lists its rows and sleeps the same way.
 
 ### Use keypaste in a terminal
 

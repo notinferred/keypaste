@@ -550,6 +550,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether any request waits for the selected vault's unlock.</summary>
     internal bool HasWaiting => Waiting.Count > 0;
 
+    /// <summary>Whether the form's vault is open, as it is once its waiting rows leave because it unlocked rather than because they expired.</summary>
+    internal bool IsVaultUnlocked => _session.IsUnlocked;
+
     private IReadOnlyList<UnlockWait> _waitingEverywhere = [];
     private DateTimeOffset _waitingAt;
 
