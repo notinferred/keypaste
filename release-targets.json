@@ -78,7 +78,7 @@
             "docs/install.md"
           ],
           "install_runner": "macos-15",
-          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md",
+          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
         },
         {
@@ -94,7 +94,7 @@
             "docs/install.md"
           ],
           "install_runner": "windows-2025",
-          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md",
+          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
         }
       ]

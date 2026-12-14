@@ -60,7 +60,7 @@ if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -Des
 ```
 <!-- /install:windows -->
 
-Windows 10 1809 or later. The floor follows [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); no run backs this floor. Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`.
+Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`.
 
 ## Loading a folder's variables into your terminal
 

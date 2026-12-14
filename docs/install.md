@@ -103,7 +103,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command
 
 ## Windows
 
-x64. Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor.
+x64. Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. On Windows 10 Home and Pro, which Microsoft no longer supports, keypaste works but runs on a system [.NET 11 does not list or test](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
 
 ```powershell
 scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
