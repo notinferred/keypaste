@@ -374,7 +374,7 @@ public sealed class ApproverHandlerTests
     public async Task ASearch_HidesUsernames_WhenSettingsHideThem()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults with { ShowsUsername = false };
+        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Text, AccessRule.Ask);
 
         var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
 
@@ -576,8 +576,8 @@ public sealed class ApproverHandlerTests
         using var fixture = new ApproverFixture();
         var stripe = new EntryName("env/dev", "STRIPE_KEY");
         fixture.Rules.Rules = AgentRules.Defaults
-            .Allowing(FieldCategory.Password, confirmed: true)
-            .Remembering(new RememberedAnswer(ApproverFixture.Agent, fixture.Source.ItemId(stripe)!, "password", CategoryRule.Allow), confirmed: true);
+            .Allowing(FieldType.Secret)
+            .Remembering(new RememberedAnswer(ApproverFixture.Agent, fixture.Source.ItemId(stripe)!, "password", AccessRule.Allow), confirmed: true);
         fixture.Source.Protected.Add(stripe);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -597,7 +597,7 @@ public sealed class ApproverHandlerTests
     public async Task AProtectedEnvironment_UnderBlock_IsRefusedUnasked()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.With(ApproverFixture.Agent, FieldCategory.Password, CategoryRule.Block);
+        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Secret, AccessRule.Block, ApproverFixture.Agent);
         fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
 
         var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
@@ -677,7 +677,7 @@ public sealed class ApproverHandlerTests
     public async Task AnAutomaticValueThatCannotBeFilledIn_IsRefusedAsUnfillable_AndCoolsItsFieldDown()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Password, confirmed: true);
+        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
         fixture.Source.Unfilled = _unfilled;
 
         var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);

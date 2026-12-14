@@ -16,7 +16,7 @@ public sealed partial class ApproverHandler
     /// <remarks>
     /// The order is the single request's, for every field: resolve, re-check what the agent may see, check each item is the anchor or
     /// one <see cref="AccessIndex.LinksOf"/> links to it among the items the exposure admits, refuse the whole set for any field a
-    /// category blocks or a refusal holds back, then ask, whatever the rules allow, and read last. No rule releases a set (SECURITY.md law 2).
+    /// type's rule blocks or a refusal holds back, then ask, whatever the rules allow, and read last. No rule releases a set (SECURITY.md law 2).
     /// </remarks>
     public async ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken)
     {
@@ -71,19 +71,21 @@ public sealed partial class ApproverHandler
             return unlinked;
         }
 
-        var agent = AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : null;
+        var agent = Named(request.ClientLabel);
+        List<DecidedRule> decisions = [];
 
         foreach (var (entry, field) in asked)
         {
-            var category = Category(entry, field);
-            var decided = rules.Decide(agent, _source.ItemId(entry), field, category);
+            var decided = Decide(rules, agent, entry, field);
 
-            if (decided.Rule == CategoryRule.Block)
+            if (decided.Rule == AccessRule.Block)
             {
-                var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(category, decided.Level)}";
+                var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(decided)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
                 return SetRefused(AuditMethod.Blocked, blocked, shown);
             }
+
+            decisions.Add(decided);
         }
 
         List<string> cooldownKeys = [.. asked.Select(field => ApprovalGate.FieldKey(EntryHandle.For(field.Entry), field.Field)).Distinct(StringComparer.Ordinal)];
@@ -94,7 +96,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), shown);
         }
 
-        var prompt = SetPrompt.For(request.ClientName, request.ClientLabel, asked, request.Reason);
+        var prompt = SetPrompt.For(request.ClientName, request.ClientLabel, asked, request.Reason) with { Typed = [.. decisions.Select(decided => decided.Named)] };
         var answer = await _gate.AskAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var client = prompt.Label ?? prompt.Client;
 
@@ -109,7 +111,7 @@ public sealed partial class ApproverHandler
             return ForSet(withdrawn, shown);
         }
 
-        return Released(asked, cooldownKeys, shown, client);
+        return Released(asked, decisions, cooldownKeys, shown, client);
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
@@ -128,7 +130,7 @@ public sealed partial class ApproverHandler
     /// </summary>
     private SetReply? Unlinked(EntryExposure exposure, AgentRules rules, List<(EntryName Entry, string Field)> asked, List<string> shown)
     {
-        if (!_lister.TryIndex(exposure, rules.ShowsUsername, rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(exposure, rules.Shows(null, FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
         {
             return IsStale(failure)
                 ? SetRefused(AuditMethod.VaultChanged, Stale(failure, "a set"), shown)
@@ -159,7 +161,7 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Reads every field once the person allowed the set, refusing the whole set if any one cannot be read or the reply cannot carry them all.</summary>
-    private SetReply Released(List<(EntryName Entry, string Field)> asked, List<string> cooldownKeys, List<string> shown, string client)
+    private SetReply Released(List<(EntryName Entry, string Field)> asked, List<DecidedRule> decisions, List<string> cooldownKeys, List<string> shown, string client)
     {
         List<ReleasedField> read = [];
 
@@ -172,7 +174,12 @@ public sealed partial class ApproverHandler
                 var (entry, field) = asked[index];
                 var key = ApprovalGate.FieldKey(EntryHandle.For(entry), field);
 
-                if (!_source.TryRead(entry, field, out var released, out var failure, out var unfilled))
+                if (Retyped(entry, field, decisions[index], shown[index]) is { } retyped)
+                {
+                    return ForSet(retyped, shown);
+                }
+
+                if (!_source.TryRead(entry, field, decisions[index].Release, out var released, out var failure, out var unfilled))
                 {
                     return ForSet(Unread(failure, key, field, unfilled, shown[index], client), shown);
                 }

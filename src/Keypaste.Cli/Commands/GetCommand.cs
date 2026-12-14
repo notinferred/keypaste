@@ -3,6 +3,7 @@ using System.Globalization;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -117,7 +118,7 @@ internal static class GetCommand
             path,
             line,
             context,
-            vault => Read(context, vault, entryPath, field, totp),
+            vault => Read(context, vault, path, entryPath, field, totp),
             secret =>
             {
                 if (reveal && json)
@@ -156,7 +157,7 @@ internal static class GetCommand
             });
     }
 
-    private static (int Exit, string? Secret) Read(CliContext context, Vault vault, string entryPath, string? field, bool totp)
+    private static (int Exit, string? Secret) Read(CliContext context, Vault vault, string vaultPath, string entryPath, string? field, bool totp)
     {
         var entry = vault.Find(entryPath);
         if (entry is null)
@@ -170,6 +171,25 @@ internal static class GetCommand
         if (totp)
         {
             return ReadTotp(context, vault, name, entryPath);
+        }
+
+        // A custom field gives what its type releases: a one-time code its current code, and a type that never leaves nothing.
+        if (field is not (null or "password" or "username" or "url" or "notes"))
+        {
+            var type = vault.TypeOfCustom(name, field);
+
+            var release = FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type);
+
+            if (release is ReleaseForm.Never or ReleaseForm.UseUnseen || type is FieldType.File or FieldType.Reference)
+            {
+                context.Stderr.WriteLine($"keypaste get: the field '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' {FieldRelease.Refusal(type)}");
+                return (ExitCode.UsageError, null);
+            }
+
+            if (release == ReleaseForm.CurrentCode)
+            {
+                return ReadFieldCode(context, vault, name, entryPath, field);
+            }
         }
 
         var stored = field switch
@@ -278,6 +298,18 @@ internal static class GetCommand
             context.Stderr.WriteLine("      Delete it when you are done; keypaste cannot take it back.");
             return ExitCode.Success;
         });
+    }
+
+    private static (int Exit, string? Code) ReadFieldCode(CliContext context, Vault vault, EntryName name, string entryPath, string field)
+    {
+        using var spec = vault.ReadFieldTotp(name, field, out var refusal);
+        if (spec is null)
+        {
+            context.Stderr.WriteLine($"keypaste get: the one-time code in '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' cannot be computed{(refusal is null ? string.Empty : $": {refusal}")}");
+            return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
+        }
+
+        return (ExitCode.Success, spec.Code(context.Clock).Value);
     }
 
     private static (int Exit, string? Code) ReadTotp(CliContext context, Vault vault, EntryName name, string entryPath)

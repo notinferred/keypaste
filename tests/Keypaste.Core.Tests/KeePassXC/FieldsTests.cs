@@ -116,8 +116,8 @@ public sealed class FieldsTests
 
     /// <summary>A card's or an identity's tag, which sets its protected fields' agent category, and its kind's icon are KeePassXC's own.</summary>
     [Theory]
-    [InlineData(ItemKind.Card, Keypaste.Core.Agents.FieldCategories.CardTag, "Number", 66)]
-    [InlineData(ItemKind.Identity, Keypaste.Core.Agents.FieldCategories.IdentityTag, "Passport number", 9)]
+    [InlineData(ItemKind.Card, ItemKinds.CardTag, "Number", 66)]
+    [InlineData(ItemKind.Identity, ItemKinds.IdentityTag, "Passport number", 9)]
     public void KeePassXC_reads_a_cards_and_an_identitys_tag_icon_and_protected_field(ItemKind kind, string tag, string field, int icon)
     {
         using var file = new KeePassXcVault();

@@ -10,7 +10,7 @@ namespace Keypaste.Mcp.Tools;
 
 /// <summary>
 /// The tool an agent uses to ask for one field of one entry, or, as <c>request_attachment</c>, one of its attachments
-/// by name. Its category's rule decides, and a person when that rule is Ask.
+/// by name. Its field's type and the person's rules decide, and a person when the rule is Ask.
 /// </summary>
 /// <remarks>
 /// <para>

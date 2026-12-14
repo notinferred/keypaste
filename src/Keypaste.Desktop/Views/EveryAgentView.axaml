@@ -22,13 +22,6 @@
       <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CanSee}" />
       <Border Classes="group">
         <ctl:GroupedRows>
-          <ctl:FieldRow Label="{x:Static res:Strings.Usernames}">
-            <ToggleSwitch Name="ShowUsernames"
-                          HorizontalAlignment="Left"
-                          AutomationProperties.Name="{x:Static res:Strings.AgentsSeeUsernames}"
-                          ToolTip.Tip="{x:Static res:Strings.AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL}"
-                          IsChecked="{Binding ShowsUsername}" />
-          </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.HostsAndReferences}">
             <ToggleSwitch Name="ShowHostsAndReferences"
                           HorizontalAlignment="Left"

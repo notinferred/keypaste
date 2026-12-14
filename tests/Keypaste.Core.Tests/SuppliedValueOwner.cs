@@ -28,9 +28,9 @@ internal sealed class SuppliedValueOwner : IDisposable
         Log = new OwnerLog(_directory);
         Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
         Rules.Rules = AgentRules.Defaults
-            .Allowing(FieldCategory.Password, confirmed: true)
-            .Allowing(FieldCategory.CustomField, confirmed: true)
-            .Allowing(FieldCategory.ProjectVariable, confirmed: true);
+            .Allowing(FieldType.Secret)
+            .Allowing(FieldType.Secret)
+            .Allowing(FieldType.Secret);
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,

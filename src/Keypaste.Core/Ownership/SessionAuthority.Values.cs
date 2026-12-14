@@ -108,14 +108,15 @@ public sealed partial class SessionAuthority
         ValueSurvey survey;
         IReadOnlyList<ValueSuggestion> suggestions;
 
-        // Offered as an approved read of it would be: what this bridge may see, never a category blocked for this agent, never a
-        // protected stage's item, which is asked every time and never offered elsewhere.
+        // Offered as an approved read of it would be: what this bridge may see, never a type blocked for this agent or released as anything
+        // but its value, never a protected stage's item, which is asked every time and never offered elsewhere.
         bool MayOffer(EntryName item, string field)
         {
             var tags = vault.Tags(item) ?? [];
             return !EnvProfileNames.RequiresLiveApproval(tags)
                 && EntryExposure.Permits(exposure.Reach(item, tags), field)
-                && rules.Decide(request.ClientLabel, vault.EntryUuid(item), field, _inner.Category(item, field)).Rule != CategoryRule.Block;
+                && _inner.Decide(rules, request.ClientLabel, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
+                && FieldRelease.Reaches(decided.Type);
         }
 
         try
@@ -172,10 +173,8 @@ public sealed partial class SessionAuthority
         var label = request.ClientLabel;
         var asker = ApprovalGate.Asker(label, connectionId);
         var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
-        var category = request.ForProject ? FieldCategory.ProjectVariable
-            : string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal) ? FieldCategory.Password
-            : FieldCategory.CustomField;
-        var rule = rules.Decide(label, null, survey.Variable, category).Rule;
+        // A value the vault does not hold has no type yet, so it is decided as a Secret, never looser.
+        var rule = rules.Decide(label, null, survey.Variable, FieldType.Secret, request.ForProject ? [survey.Project] : []).Rule;
         var plan = ValueRequestRules.Plan(
             ValueRequester.Agent,
             !request.ForProject,
@@ -296,7 +295,7 @@ public sealed partial class SessionAuthority
 
             var where = $"{survey.Project}/{survey.Stage}";
             var deniedKey = ValueRequestRules.DeniedKey(deniedBy, where, survey.Variable);
-            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, CategoryRule.Ask, runs: true, values.DeniedAt(deniedKey, lifetime.Id));
+            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, AccessRule.Ask, runs: true, values.DeniedAt(deniedKey, lifetime.Id));
 
             bool Record(ValueReply reply, string? origin) =>
                 _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key));

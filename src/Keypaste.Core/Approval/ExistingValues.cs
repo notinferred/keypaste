@@ -102,9 +102,17 @@ public static class ExistingValues
                 continue;
             }
 
+            // Only a value released as stored is suggested: never a one-time code, whose code ends, nor a type that never leaves.
+            bool GivesValue(string field) =>
+                string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
+                || (fields.FirstOrDefault(held => string.Equals(held.Name, field, StringComparison.Ordinal)) is var held
+                    && FieldTypes.OfRequest(field, entry.Kind, held?.Type, held?.IsProtected ?? true) is var type
+                    && FieldRelease.Reaches(type)
+                    && FieldTypes.Of(type).Release == ReleaseForm.Value);
+
             void Offer(int rank, string field, string login)
             {
-                if (IsOffered(field) && mayOffer(name, field))
+                if (IsOffered(field) && GivesValue(field) && mayOffer(name, field))
                 {
                     found.Add((rank, order, new ValueSuggestion(
                         item,
@@ -141,8 +149,8 @@ public static class ExistingValues
     }
 
     /// <summary>
-    /// Whether a field may be offered at all: one an agent may name, never a TOTP seed nor a passkey's field, which no release hands over as
-    /// stored, and never the request word <c>totp</c> or an attachment.
+    /// Whether a field may be offered at all by its name: one an agent may name, never a TOTP seed nor a passkey's field, never the request
+    /// word <c>totp</c> or an attachment; its type decides the rest.
     /// </summary>
     /// <param name="field">The field's name.</param>
     /// <returns>True for the password or a custom field an agent may be given.</returns>
@@ -150,9 +158,7 @@ public static class ExistingValues
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        // KeePass's HOTP seeds (HmacOtp-Secret and its encodings) are seeds too, though no TOTP reader takes them.
         return CredentialFields.IsRequestable(field)
-            && !field.StartsWith("HmacOtp-", StringComparison.Ordinal)
             && !CredentialFields.IsPasskey(field)
             && !string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal)
             && !string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal);
@@ -189,7 +195,9 @@ public static class ExistingValues
             return null;
         }
 
-        if (!source.TryRead(name, chosen.Field, out var value, out var failure, out _))
+        var release = FieldTypes.Of(FieldTypes.OfRequest(chosen.Field, source.Kind(name), source.StoredType(name, chosen.Field), source.IsProtected(name, chosen.Field))).Release;
+
+        if (!source.TryRead(name, chosen.Field, release, out var value, out var failure, out _))
         {
             refusal = $"its field could not be read: {failure}";
             return null;

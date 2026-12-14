@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Desktop.Controls;
@@ -29,8 +30,8 @@ public sealed class AgentRulesMenuTests
         Assert.Equal("When Claude Code asks", Avalonia.Automation.AutomationProperties.GetName(asks));
         Assert.Contains(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When Claude Code asks", IsEffectivelyVisible: true });
         Assert.DoesNotContain(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When it asks", IsEffectivelyVisible: true });
-        Assert.Equal(["Ask every time (default)", "Ask every time", "Block"], Words(agents, asks));
-        Assert.Equal("Ask every time (default)", Chosen(asks));
+        Assert.Equal(["Each category's default", "Ask every time", "Block"], Words(agents, asks));
+        Assert.Equal("Each category's default", Chosen(asks));
         Assert.False(PerKind(agents).IsExpanded);
         Assert.Empty(Visible(agents, "KindAsks"));
 
@@ -40,13 +41,21 @@ public sealed class AgentRulesMenuTests
         Assert.Equal("Block", Chosen(Single(agents, "AgentAsks")));
         Assert.Equal(["Block"], Checked(agents, Single(agents, "AgentAsks")));
         var rules = Sealed(agents);
-        Assert.All(FieldCategories.Ruled, category => Assert.Equal(CategoryRule.Block, rules.RuleFor(_agent, category)));
+        Assert.All(RuledType.All, category => Assert.Equal(AccessRule.Block, rules.RuleFor(category, _agent)));
 
-        Choose(agents, Single(agents, "AgentAsks"), "Ask every time (default)");
+        Choose(agents, Single(agents, "AgentAsks"), "Ask every time");
 
         rules = Sealed(agents);
-        Assert.All(FieldCategories.Ruled, category => Assert.Null(rules.RuleFor(_agent, category)));
-        Assert.False(PerKind(agents).IsExpanded);
+        Assert.Equal(AccessRule.Ask, rules.RuleFor(new RuledType(FieldType.Secret), _agent));
+        Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.PrivateKey), _agent));
+
+        // Text values are Allow by default, so following the defaults again is confirmed first.
+        Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
+        Assert.StartsWith("Claude Code will receive every text, URL, email", ConfirmationText(agents), StringComparison.Ordinal);
+        Press(agents, "AgentConfirmAllow");
+
+        rules = Sealed(agents);
+        Assert.All(RuledType.All, category => Assert.Null(rules.RuleFor(category, _agent)));
     });
 
     /// <summary>
@@ -58,9 +67,9 @@ public sealed class AgentRulesMenuTests
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
         Change(agents, _agent, rules => rules
-            .With(_agent, FieldCategory.Password, CategoryRule.Block)
-            .With(_agent, FieldCategory.Notes, CategoryRule.Ask)
-            .Allowing(_agent, FieldCategory.CustomField, confirmed: true));
+            .Ruling(FieldType.Secret, AccessRule.Block, _agent)
+            .Ruling(FieldType.Note, AccessRule.Ask, _agent)
+            .Allowing(FieldType.File, _agent));
         var file = RulesPath(agents);
         var written = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
 
@@ -69,10 +78,10 @@ public sealed class AgentRulesMenuTests
         Assert.Equal("Varies by kind", Chosen(Single(agents, "AgentAsks")));
         Assert.True(PerKind(agents).IsExpanded);
         var kinds = Visible(agents, "KindAsks").ToDictionary(menu => Avalonia.Automation.AutomationProperties.GetName(menu)!, Chosen);
-        Assert.Equal(FieldCategories.Ruled.Count, kinds.Count);
-        Assert.Equal("Block", kinds["Passwords"]);
+        Assert.Equal(RuledType.All.Count, kinds.Count);
+        Assert.Equal("Block", kinds["Secrets"]);
         Assert.Equal("Ask every time", kinds["Notes"]);
-        Assert.Equal("Allow without asking", kinds["Custom fields"]);
+        Assert.Equal("Allow without asking", kinds["Files"]);
         Assert.Equal("Ask every time (default)", kinds["One-time codes"]);
 
         agents.Model.Refresh();
@@ -88,7 +97,7 @@ public sealed class AgentRulesMenuTests
     public Task No_choice_releases_a_kind_unasked_without_the_persons_confirmation() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
-        Change(agents, "every agent", rules => rules.Allowing(FieldCategory.Notes, confirmed: true));
+        Change(agents, "every agent", rules => rules.Allowing(FieldType.Note));
         Open(agents);
 
         foreach (var menu in Visible(agents, "AgentAsks").Concat(Menus(agents)).Select(Avalonia.Automation.AutomationProperties.GetName).ToList())
@@ -116,10 +125,10 @@ public sealed class AgentRulesMenuTests
 
         Reset(agents);
         Choose(agents, Menu(agents, "Notes"), "Allow without asking (default)");
-        Assert.Contains("every notes value without asking", ConfirmationText(agents), StringComparison.Ordinal);
+        Assert.Contains("every note value without asking", ConfirmationText(agents), StringComparison.Ordinal);
         Press(agents, "AgentConfirmAllow");
-        Assert.Null(Sealed(agents).RuleFor(_agent, FieldCategory.Notes));
-        Assert.Contains(FieldCategory.Notes, Released(Sealed(agents)));
+        Assert.Null(Sealed(agents).RuleFor(new RuledType(FieldType.Note), _agent));
+        Assert.Contains(new RuledType(FieldType.Note), Released(Sealed(agents)));
     });
 
     /// <summary>A default that becomes Allow while the person is asked to follow the defaults is asked about again, not released on the first answer.</summary>
@@ -127,30 +136,30 @@ public sealed class AgentRulesMenuTests
     public Task Following_the_defaults_asks_again_when_a_default_changed_meanwhile() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
-        Change(agents, "every agent", rules => rules.Allowing(FieldCategory.Notes, confirmed: true));
+        Change(agents, "every agent", rules => rules.Allowing(FieldType.Note));
         Open(agents);
         Reset(agents);
-        Change(agents, _agent, rules => rules.With(_agent, FieldCategory.Password, CategoryRule.Ask));
+        Change(agents, _agent, rules => rules.Ruling(FieldType.Secret, AccessRule.Ask, _agent));
         agents.Model.Selected!.Settings!.Refresh();
         agents.Settle();
 
         Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
-        Assert.Equal("Claude Code will receive every notes value without asking, as the defaults give every agent.", ConfirmationText(agents));
+        Assert.Equal("Claude Code will receive every note value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
-        Change(agents, "every agent", rules => rules.Allowing(FieldCategory.Password, confirmed: true));
+        Change(agents, "every agent", rules => rules.Allowing(FieldType.Secret));
         Press(agents, "AgentConfirmAllow");
 
-        Assert.Equal(CategoryRule.Ask, Sealed(agents).RuleFor(_agent, FieldCategory.Password));
-        Assert.Equal("Claude Code will receive every password and notes value without asking, as the defaults give every agent.", ConfirmationText(agents));
+        Assert.Equal(AccessRule.Ask, Sealed(agents).RuleFor(new RuledType(FieldType.Secret), _agent));
+        Assert.Equal("Claude Code will receive every secret and note value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
         Press(agents, "AgentConfirmAllow");
-        Assert.All(FieldCategories.Ruled, category => Assert.Null(Sealed(agents).RuleFor(_agent, category)));
+        Assert.All(RuledType.All, category => Assert.Null(Sealed(agents).RuleFor(category, _agent)));
     });
 
     /// <summary>Notes held Block for the agent while every agent's default for them is Allow; passwords follow the default.</summary>
     private static void Reset(AgentsFirstLevelTests.Agents agents)
     {
-        Change(agents, _agent, rules => FieldCategories.Ruled.Aggregate(rules, (each, category) => each.With(_agent, category, null)).With(_agent, FieldCategory.Notes, CategoryRule.Block));
+        Change(agents, _agent, rules => RuledType.All.Aggregate(rules, (each, category) => each.Setting(new TypeRule(category, _agent, ThisVault: false, Project: null, AccessRule.Ask), null, confirmed: true)).Ruling(FieldType.Note, AccessRule.Block, _agent));
         agents.Model.Selected!.Settings!.Refresh();
         agents.Settle();
     }
@@ -176,8 +185,8 @@ public sealed class AgentRulesMenuTests
     }
 
     /// <summary>The kinds the agent receives without being asked.</summary>
-    private static HashSet<FieldCategory> Released(AgentRules rules) =>
-        [.. FieldCategories.Ruled.Where(category => rules.Decide(_agent, null, "field", category).Rule == CategoryRule.Allow)];
+    private static HashSet<RuledType> Released(AgentRules rules) =>
+        [.. RuledType.All.Where(type => rules.ForTarget(type, _agent).Rule == AccessRule.Allow)];
 
     private static string RulesPath(AgentsFirstLevelTests.Agents agents) =>
         AgentRulesFile.For(agents.Fixture.Home, VaultIdentity.Of(agents.Fixture.Home, agents.Fixture.Path_)).Path;

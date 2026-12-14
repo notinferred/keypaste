@@ -33,82 +33,80 @@ public sealed class KindChangesTests : IDisposable
         _vaultPath = Path.Combine(_directory, "vault.kdbx");
 
         using var vault = ClaimedVault.Create(_vaultPath, _master);
-        vault.AddEntry(new VaultEntry { Title = _card.Title, GroupPath = _card.GroupPath });
-        Assert.True(vault.AddTag(_card, FieldCategories.CardTag));
-        Assert.True(vault.SetFields(_card, [new FieldWrite("Number", _number)]));
+        // Stored as Text, as another program may type it: the card's kind fixes its number Secret, and a Login's would follow what is stored.
+        vault.CreateEntry(new VaultEntry { Title = _card.Title, GroupPath = _card.GroupPath }, [new FieldWrite("Number", _number, Protect: false, FieldType.Text)], [ItemKinds.CardTag]);
         vault.Save();
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    /// <summary>A tagged card made a Login while custom fields are Allow and card values Ask is asked first; cancelling changes nothing, and nothing reaches the log.</summary>
+    /// <summary>A tagged card made a Login, which lets its number's stored Text type decide, is asked first; cancelling changes nothing, and nothing reaches the log.</summary>
     [Fact]
     public void A_change_giving_agents_a_card_number_unasked_waits_for_the_person()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
-        AllowCustomFields(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
 
         Assert.True(detail.IsConfirmingKindChange);
-        Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from card values to custom fields", StringComparison.Ordinal) && line.Contains("every agent: Ask becomes Allow", StringComparison.Ordinal));
+        Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from secrets to text values", StringComparison.Ordinal) && line.Contains("every agent: Ask becomes Allow", StringComparison.Ordinal));
         Assert.DoesNotContain(detail.KindChangeLines, line => line.Contains(_number, StringComparison.Ordinal));
-        Assert.Equal((ItemKind.Card, FieldCategory.Card), Decided(context));
+        Assert.Equal((ItemKind.Card, FieldType.Secret), Decided(context));
 
         detail.CancelKindChangeCommand.Execute(null);
 
         Assert.False(detail.IsConfirmingKindChange);
-        Assert.Equal((ItemKind.Card, FieldCategory.Card), Decided(context));
-        Assert.Equal([FieldCategories.CardTag], context.Vault.Tags(_card));
+        Assert.Equal((ItemKind.Card, FieldType.Secret), Decided(context));
+        Assert.Equal([ItemKinds.CardTag], context.Vault.Tags(_card));
         Assert.Empty(KindLines());
     }
 
-    /// <summary>Once confirmed, the item is a Login keeping its kind, its card tag gone, its number a custom field an agent's Allow releases, and the change is in the log.</summary>
+    /// <summary>Once confirmed, the item is a Login keeping its kind, its card tag gone, its number Text, released by default, and the change is in the log.</summary>
     [Fact]
     public void A_confirmed_change_is_written_recorded_and_drops_the_card_tag()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
-        AllowCustomFields(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
         detail.ConfirmKindChangeCommand.Press();
 
         Assert.False(detail.IsConfirmingKindChange);
-        Assert.Equal((ItemKind.Login, FieldCategory.CustomField), Decided(context));
-        Assert.Equal(CategoryRule.Allow, context.Session.ReadAgentRules(context.Vault).Decide(TempVault.Agent, null, "Number", FieldCategory.CustomField).Rule);
+        Assert.Equal((ItemKind.Login, FieldType.Text), Decided(context));
+        Assert.Equal(AccessRule.Allow, context.Session.ReadAgentRules(context.Vault).Decide(TempVault.Agent, null, "Number", FieldType.Text, []).Rule);
         Assert.Empty(context.Vault.Tags(_card)!);
         var line = Assert.Single(KindLines());
         Assert.Equal(("prompt", "Visa"), (line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("entry").GetString()));
-        Assert.Contains("Number from card values to custom fields", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Contains("Number from secrets to text values", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_number, line.GetRawText(), StringComparison.Ordinal);
     }
 
-    /// <summary>Under the default rules, card values and custom fields are both Ask, so the change gives agents nothing more: it is made at once and still recorded.</summary>
+    /// <summary>With text asked like secrets, the change gives agents nothing more: it is made at once and still recorded.</summary>
     [Fact]
     public void A_change_giving_agents_nothing_more_is_made_at_once_and_recorded()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
+        AskAboutText(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
 
         Assert.False(detail.IsConfirmingKindChange);
-        Assert.Equal((ItemKind.Login, FieldCategory.CustomField), Decided(context));
+        Assert.Equal((ItemKind.Login, FieldType.Text), Decided(context));
         Assert.Equal("narrowing", Assert.Single(KindLines()).GetProperty("method").GetString());
     }
 
     private static TemplateChoice Login => TemplateChoice.Kept.Single(choice => choice.Kind == ItemKind.Login);
 
-    /// <summary>The item's kind and its Number's category, as an agent's request is decided.</summary>
-    private static (ItemKind, FieldCategory) Decided(UnlockedScreens context)
+    /// <summary>The item's kind and its Number's type, as an agent's request is decided.</summary>
+    private static (ItemKind, FieldType) Decided(UnlockedScreens context)
     {
         var source = new VaultCredentialSource(() => context.Vault);
-        return (source.Kind(_card), FieldCategories.Of("Number", source.Tags(_card), source.Kind(_card), source.IsProtected(_card, "Number")));
+        return (source.Kind(_card), FieldTypes.OfRequest("Number", source.Kind(_card), source.StoredType(_card, "Number"), source.IsProtected(_card, "Number")));
     }
 
-    private void AllowCustomFields(UnlockedScreens context)
+    private void AskAboutText(UnlockedScreens context)
     {
         var vault = context.Vault;
         var rules = new SealedAgentRules(
@@ -122,7 +120,7 @@ public sealed class KindChangesTests : IDisposable
             },
             AgentRulesFile.Shared(_home));
 
-        Assert.True(rules.TryChange(held => held.Allowing(FieldCategory.CustomField, confirmed: true), out var problem), problem);
+        Assert.True(rules.TryChange(held => held.Ruling(FieldType.Text, AccessRule.Ask), out var problem), problem);
     }
 
     private List<JsonElement> KindLines()

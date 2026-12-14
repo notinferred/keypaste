@@ -309,7 +309,7 @@ internal sealed class BitwardenJsonReader : IExportReader
         // The tag 1Password's import writes too, which makes the item's protected fields card or identity values for agents.
         if (type.Number is _card or _identity)
         {
-            tags.Add(type.Number == _card ? Agents.FieldCategories.CardTag : Agents.FieldCategories.IdentityTag);
+            tags.Add(type.Number == _card ? ItemKinds.CardTag : ItemKinds.IdentityTag);
         }
 
         return new ExportItem

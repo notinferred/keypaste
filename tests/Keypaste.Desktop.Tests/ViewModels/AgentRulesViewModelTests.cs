@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -35,17 +36,17 @@ public sealed class AgentRulesViewModelTests : IDisposable
     {
         using var model = new AgentRulesViewModel(_authority);
 
-        model.ChooseCommand.Press(Choice(model, FieldCategory.Password, CategoryRule.Allow));
+        model.ChooseCommand.Press(Choice(model, FieldType.Secret, AccessRule.Allow));
 
         Assert.True(model.IsConfirming);
-        Assert.Equal("Every agent will receive every password value without asking.", model.ConfirmText);
-        Assert.Equal(CategoryRule.Ask, Held(FieldCategory.Password));
+        Assert.Equal("Every agent will receive every secret value without asking (the value).", model.ConfirmText);
+        Assert.Equal(AccessRule.Ask, Held(FieldType.Secret));
 
         model.ConfirmGrantCommand.Press();
 
         Assert.False(model.IsConfirming);
-        Assert.Equal(CategoryRule.Allow, Held(FieldCategory.Password));
-        Assert.True(Choice(model, FieldCategory.Password, CategoryRule.Allow).IsChosen);
+        Assert.Equal(AccessRule.Allow, Held(FieldType.Secret));
+        Assert.True(Choice(model, FieldType.Secret, AccessRule.Allow).IsChosen);
     }
 
     [Fact]
@@ -69,61 +70,40 @@ public sealed class AgentRulesViewModelTests : IDisposable
     {
         using var model = new AgentRulesViewModel(_authority);
 
-        model.ChooseCommand.Press(Choice(model, FieldCategory.Notes, CategoryRule.Allow));
+        model.ChooseCommand.Press(Choice(model, FieldType.Note, AccessRule.Allow));
         model.CancelGrantCommand.Press();
 
         Assert.False(model.IsConfirming);
-        Assert.Equal(CategoryRule.Ask, Held(FieldCategory.Notes));
+        Assert.Equal(AccessRule.Ask, Held(FieldType.Note));
     }
 
     [Fact]
-    public void Block_and_turning_the_username_switch_off_take_effect_at_once()
+    public void Block_takes_effect_at_once()
     {
         using var model = new AgentRulesViewModel(_authority);
 
-        model.ChooseCommand.Press(Choice(model, FieldCategory.Attachment, CategoryRule.Block));
-        model.ShowsUsername = false;
+        model.ChooseCommand.Press(Choice(model, FieldType.File, AccessRule.Block));
 
         Assert.False(model.IsConfirming);
-        Assert.Equal((CategoryRule.Block, false), (Held(FieldCategory.Attachment), Rules().ShowsUsername));
+        Assert.Equal(AccessRule.Block, Held(FieldType.File));
         Assert.False(model.IsIgnored);
     }
 
+    /// <summary>A private key leaves only under a rule naming it, which the person confirms here, named for what it gives.</summary>
     [Fact]
-    public void Turning_usernames_on_holds_only_once_the_person_confirms_what_agents_will_see()
+    public void Loosening_a_type_never_released_holds_only_once_confirmed()
     {
         using var model = new AgentRulesViewModel(_authority);
-        model.ShowsUsername = false;
-        var redrawn = Redrawn(model);
 
-        model.ShowsUsername = true;
+        model.ChooseCommand.Press(Choice(model, FieldType.PrivateKey, AccessRule.Ask));
 
         Assert.True(model.IsConfirming);
-        Assert.Equal("Every agent will see each item's username in its searches and receive it without asking. What an agent sees reaches its AI tool's provider.", model.ConfirmText);
-        Assert.Equal("Show usernames", model.ConfirmAction);
-        Assert.Contains(nameof(AgentRulesViewModel.ShowsUsername), redrawn);
-        Assert.False(model.ShowsUsername);
-        Assert.False(Rules().ShowsUsername);
+        Assert.Contains("private keys themselves", model.ConfirmText, StringComparison.Ordinal);
+        Assert.Equal(AccessRule.Block, Held(FieldType.PrivateKey));
 
         model.ConfirmGrantCommand.Press();
 
-        Assert.False(model.IsConfirming);
-        Assert.True(model.ShowsUsername);
-        Assert.True(Rules().ShowsUsername);
-    }
-
-    [Fact]
-    public void Cancel_leaves_usernames_hidden()
-    {
-        using var model = new AgentRulesViewModel(_authority);
-        model.ShowsUsername = false;
-
-        model.ShowsUsername = true;
-        model.CancelGrantCommand.Press();
-
-        Assert.False(model.IsConfirming);
-        Assert.False(model.ShowsUsername);
-        Assert.False(Rules().ShowsUsername);
+        Assert.Equal(AccessRule.Ask, Held(FieldType.PrivateKey));
     }
 
     [Fact]
@@ -217,10 +197,10 @@ public sealed class AgentRulesViewModelTests : IDisposable
 
         Assert.True(model.IsIgnored);
         Assert.StartsWith("Agent rules were changed outside keypaste", model.Ignored, StringComparison.Ordinal);
-        Assert.True(Choice(model, FieldCategory.Password, CategoryRule.Ask).IsChosen);
+        Assert.True(Choice(model, FieldType.Secret, AccessRule.Ask).IsChosen);
     }
 
-    private CategoryRule Held(FieldCategory category) => Rules().RuleFor(category);
+    private AccessRule Held(FieldType type) => Rules().ForTarget(new RuledType(type)).Rule;
 
     private AgentRules Rules()
     {
@@ -236,6 +216,6 @@ public sealed class AgentRulesViewModelTests : IDisposable
         return changed;
     }
 
-    private static CategoryChoice Choice(AgentRulesViewModel model, FieldCategory category, CategoryRule rule) =>
-        model.Rows.Single(row => row.Category == category).Choices.Single(choice => choice.Rule == rule);
+    private static CategoryChoice Choice(AgentRulesViewModel model, FieldType type, AccessRule rule) =>
+        model.Rows.Single(row => row.Category == new RuledType(type)).Choices.Single(choice => choice.Rule == rule);
 }

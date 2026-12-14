@@ -3,18 +3,18 @@ using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>One of a category's three rules on Agents › Every agent; the one that holds is raised.</summary>
-/// <param name="Category">The category it sets.</param>
+/// <summary>One of a type's three rules for Every agent on Agents › Every agent; the one that holds is raised.</summary>
+/// <param name="Category">The type it sets.</param>
 /// <param name="Rule">The rule.</param>
 /// <param name="Words">What the segment says.</param>
 /// <param name="IsChosen">Whether it holds now.</param>
-internal sealed record CategoryChoice(FieldCategory Category, CategoryRule Rule, string Words, bool IsChosen);
+internal sealed record CategoryChoice(RuledType Category, AccessRule Rule, string Words, bool IsChosen);
 
-/// <summary>One category's row: its name and its three rules.</summary>
-/// <param name="Category">The category.</param>
+/// <summary>One type's row: its name and its three rules.</summary>
+/// <param name="Category">The type.</param>
 /// <param name="Name">Its name as the row shows it.</param>
 /// <param name="Choices">Ask, Allow and Block.</param>
-internal sealed record CategoryRow(FieldCategory Category, string Name, IReadOnlyList<CategoryChoice> Choices);
+internal sealed record CategoryRow(RuledType Category, string Name, IReadOnlyList<CategoryChoice> Choices);
 
 /// <summary>One choice of how long a new Always allow lasts.</summary>
 /// <param name="Lasts">How long it lasts.</param>
@@ -24,7 +24,7 @@ internal sealed record LastsChoice(AlwaysAllowLasts Lasts, string Words, bool Is
 
 /// <summary>
 /// Agents › Every agent: the rules every agent follows on this computer until the person adds an exception on its page: the username and
-/// the hosts and references switches, each category's rule, whether agents may run commands, and how long a new Always allow lasts.
+/// the hosts and references switches, each type's rule, whether agents may run commands, and how long a new Always allow lasts.
 /// </summary>
 /// <remarks>
 /// Each change goes through the authority that answers agents, which seals it with the vault's key and records it. Allow and
@@ -39,7 +39,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     private readonly Action<Action> _post;
     private IReadOnlyList<CategoryRow> _rows = [];
     private IReadOnlyList<LastsChoice> _lastsChoices = [];
-    private bool _showsUsername = true;
+    private AgentRules? _held;
     private bool _showsLinkedHosts;
     private bool _runsCommands;
     private Confirmation? _confirming;
@@ -61,7 +61,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         Read();
     }
 
-    /// <summary>Each ruled category's row, in the order Every agent lists them.</summary>
+    /// <summary>Each ruled type's row, in the order Every agent lists them.</summary>
     internal IReadOnlyList<CategoryRow> Rows
     {
         get => _rows;
@@ -76,30 +76,6 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     }
 
     internal IRelayCommand<LastsChoice> ChooseLastsCommand { get; }
-
-    /// <summary>Whether agents see an item's username without asking; turning it off hides the username alone.</summary>
-    internal bool ShowsUsername
-    {
-        get => _showsUsername || _drawnOn == nameof(ShowsUsername);
-        set
-        {
-            if (value == _showsUsername)
-            {
-                return;
-            }
-
-            if (value)
-            {
-                Ask(
-                    nameof(ShowsUsername),
-                    new Confirmation(Strings.EveryAgentWillSeeEachItemsUsername, Strings.ShowUsernamesToAgents, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { ShowsUsername = true }, "Agents see usernames again."));
-                return;
-            }
-
-            Confirming = null;
-            Change(rules => rules with { ShowsUsername = false }, "Agents are asked before they get a username.");
-        }
-    }
 
     /// <summary>Whether a search shows agents the host in an item's Host field and which items its fields reference.</summary>
     internal bool ShowsLinkedHosts
@@ -226,11 +202,11 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
         Problem = string.Empty;
         Ignored = ignored is null ? string.Empty : $"{char.ToUpperInvariant(ignored[0])}{ignored[1..]}. Until then every value is asked about and no agent may run commands.";
-        SetProperty(ref _showsUsername, rules.ShowsUsername, nameof(ShowsUsername));
+        _held = rules;
         SetProperty(ref _showsLinkedHosts, rules.ShowsLinkedHosts, nameof(ShowsLinkedHosts));
         SetProperty(ref _runsCommands, rules.EveryAgentRuns, nameof(RunsCommands));
 
-        List<CategoryRow> rows = [.. FieldCategories.Ruled.Select(category => Row(category, rules.RuleFor(category)))];
+        List<CategoryRow> rows = [.. RuledType.All.Select(type => Row(type, rules.ForTarget(type).Rule))];
 
         // Kept when unchanged, so a refresh rebuilds no segment and the keyboard stays where it was.
         if (rows.Count != Rows.Count || !rows.Zip(Rows).All(pair => pair.First.Choices.SequenceEqual(pair.Second.Choices)))
@@ -269,17 +245,17 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
                 : "A new Always allow lasts until you remove it on the agent's page. Answers already given stay as they were given.");
     }
 
-    private static CategoryRow Row(FieldCategory category, CategoryRule held)
+    private static CategoryRow Row(RuledType category, AccessRule held)
     {
-        var shown = FieldCategories.Shown(category);
+        var shown = category.Shown;
 
         return new CategoryRow(
             category,
             char.ToUpperInvariant(shown[0]) + shown[1..],
             [
-                new CategoryChoice(category, CategoryRule.Ask, Strings.Ask, held == CategoryRule.Ask),
-                new CategoryChoice(category, CategoryRule.Allow, Strings.Allow, held == CategoryRule.Allow),
-                new CategoryChoice(category, CategoryRule.Block, Strings.Block, held == CategoryRule.Block),
+                new CategoryChoice(category, AccessRule.Ask, Strings.Ask, held == AccessRule.Ask),
+                new CategoryChoice(category, AccessRule.Allow, Strings.Allow, held == AccessRule.Allow),
+                new CategoryChoice(category, AccessRule.Block, Strings.Block, held == AccessRule.Block),
             ]);
     }
 
@@ -291,24 +267,31 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        if (choice.Rule == CategoryRule.Allow)
+        var scope = new TypeRule(choice.Category, Agent: null, ThisVault: false, Project: null, choice.Rule);
+        var shown = choice.Category.Shown;
+
+        // A rule that gives more than what decides now, an Allow or a Block made Ask, is confirmed first, naming what it allows.
+        if (_held?.AllowConfirmation(scope, choice.Rule) is { Length: > 0 } loosens)
         {
-            var shown = FieldCategories.Shown(choice.Category);
             Message = string.Empty;
             Confirming = new Confirmation(
-                AgentRules.AllowConfirmation(choice.Category),
-                $"Allow {shown}",
+                loosens,
+                choice.Rule == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
                 Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere,
-                rules => rules.Allowing(choice.Category, confirmed: true),
-                $"Every agent gets {shown} without asking. Each release is recorded in the log.");
+                rules => rules.Setting(scope, choice.Rule, confirmed: true),
+                choice.Rule == AccessRule.Allow ? $"Every agent gets {shown} without asking. Each release is recorded in the log." : $"You're asked before an agent gets {shown}.");
             return;
         }
 
         Confirming = null;
-        var asked = FieldCategories.Shown(choice.Category);
         Change(
-            rules => rules.With(choice.Category, choice.Rule),
-            choice.Rule == CategoryRule.Block ? $"Agents are refused {asked} without you being asked." : $"You're asked before an agent gets {asked}.");
+            rules => rules.Setting(scope, choice.Rule, confirmed: false),
+            choice.Rule switch
+            {
+                AccessRule.Block => $"Agents are refused {shown} without you being asked.",
+                AccessRule.Allow => $"Every agent gets {shown} without asking. Each release is recorded in the log.",
+                _ => $"You're asked before an agent gets {shown}.",
+            });
     }
 
     /// <summary>Puts a switch's turning on to the person, leaving the switch drawn off until they confirm it.</summary>

@@ -18,6 +18,7 @@
   <ItemGroup>
     <!-- A project's variables written as env set writes them, for fixtures. -->
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TypeRuleTesting.cs" Link="TypeRuleTesting.cs" />
     <Compile Include="../Keypaste.Core.Tests/Reporter.cs" Link="Reporter.cs" />
     <!-- The owner's own log, which these tests read beside the bridge's. -->
     <Compile Include="../Keypaste.Core.Tests/OwnerLog.cs" Link="OwnerLog.cs" />

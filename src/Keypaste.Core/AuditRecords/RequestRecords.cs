@@ -158,6 +158,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
     /// <param name="item">The UUID, as hex, of the one item the owner decided about, which tells it from another of its name; null when it reached none.</param>
+    /// <param name="typed">The field's type and what a release gives, as <see cref="Agents.DecidedRule.Named"/> says it, added to the reason; null when the request reached no field.</param>
     /// <returns>The record to append.</returns>
     public static AuditRecord Credential(
         AuditClient client,
@@ -171,7 +172,8 @@ public static class RequestRecords
         IReadOnlyList<string> exposure,
         string? session,
         string? vault,
-        string? item = null)
+        string? item = null,
+        string? typed = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(field);
@@ -199,7 +201,7 @@ public static class RequestRecords
             Args = args,
             Decision = decision,
             Method = method,
-            Reason = reason,
+            Reason = typed is { Length: > 0 } ? $"{reason} [{typed}]" : reason,
             Exposure = exposure,
             Session = session,
             Vault = vault,
@@ -564,7 +566,7 @@ public static class RequestRecords
         };
     }
 
-    /// <summary>The line for a person's change of an item's kind that moved fields between categories of agents' rules.</summary>
+    /// <summary>The line for a person's change of an item's kind that moved fields from one fixed type to another.</summary>
     /// <param name="client">Where it was made: the app.</param>
     /// <param name="item">The item, by its path.</param>
     /// <param name="to">The kind it was changed to.</param>
@@ -573,13 +575,13 @@ public static class RequestRecords
     /// <param name="session">The unlocked session, or null.</param>
     /// <param name="vault">The vault's identity key, or null.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord KindChange(AuditClient client, EntryName item, ItemKind to, IReadOnlyList<Agents.CategoryMove> moves, bool confirmed, string? session, string? vault)
+    public static AuditRecord KindChange(AuditClient client, EntryName item, ItemKind to, IReadOnlyList<Agents.TypeMove> moves, bool confirmed, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(moves);
 
-        var moved = string.Join("; ", moves.Select(move => $"{string.Join(", ", move.Fields)} from {Agents.FieldCategories.Shown(move.From)} to {Agents.FieldCategories.Shown(move.To)}"));
+        var moved = string.Join("; ", moves.Select(move => $"{string.Join(", ", move.Fields)} from {FieldTypes.Words(move.From)} to {FieldTypes.Words(move.To)}"));
 
         return new AuditRecord
         {

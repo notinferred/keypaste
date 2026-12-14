@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
@@ -201,8 +200,8 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     /// <summary>The tag a card or an identity starts with, which makes an agent's request for one of its protected fields a card or identity value.</summary>
     internal string? Tag => Template switch
     {
-        ItemTemplate.Card => FieldCategories.CardTag,
-        ItemTemplate.Identity => FieldCategories.IdentityTag,
+        ItemTemplate.Card => ItemKinds.CardTag,
+        ItemTemplate.Identity => ItemKinds.IdentityTag,
         _ => null,
     };
 
@@ -1518,7 +1517,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         Error = null;
-        return new EntryName(groupPath, title);
+        var created = new EntryName(groupPath, title);
+        List<(string Field, FieldType Type)> typed = [.. fields.Where(field => field.Type is not null && !field.TypeGuessed).Select(field => (field.Name, field.Type!.Value))];
+
+        if (typed.Count > 0)
+        {
+            await session.WritingAsync(() => session.ConfirmTypes(created, typed)).ConfigureAwait(true);
+        }
+
+        return created;
     }
 
     /// <summary>Removes a draft tag before the item exists.</summary>

@@ -7,18 +7,12 @@ namespace Keypaste.Core.Agents;
 /// <param name="Run">Whether its <c>run</c> tool may ask to start a command, each run still asked; null while it follows Every agent.</param>
 public sealed record KnownAgent(string Name, bool? Run);
 
-/// <summary>One agent's own rule for a category, in place of the one Every agent sets.</summary>
-/// <param name="Agent">The agent's name.</param>
-/// <param name="Category">One of <see cref="FieldCategories.Ruled"/>.</param>
-/// <param name="Rule">Its rule for that agent.</param>
-public sealed record AgentCategoryRule(string Agent, FieldCategory Category, CategoryRule Rule);
-
 /// <summary>A person's Always allow or Always block for one agent and one item's field, kept once they chose it.</summary>
 /// <param name="Agent">The agent's name.</param>
 /// <param name="Item">The item's UUID as hex.</param>
 /// <param name="Field">What a request names within the item: the field, or <c>attachment:</c> and the attachment's name.</param>
 /// <param name="Rule">Allow or Block.</param>
-public sealed record RememberedAnswer(string Agent, string Item, string Field, CategoryRule Rule);
+public sealed record RememberedAnswer(string Agent, string Item, string Field, AccessRule Rule);
 
 /// <summary>The item a person picked with Always allow when more than one answered to a name, released to that agent for that name and field without asking.</summary>
 /// <param name="Agent">The agent's name.</param>
@@ -37,33 +31,65 @@ public enum AlwaysAllowLasts
     UntilRemoved = 1,
 }
 
+
 /// <summary>Which answer decided a request, from the most specific.</summary>
 public enum RuleLevel
 {
-    /// <summary>What Every agent sets, or a category's fixed rule.</summary>
-    Settings = 0,
+    /// <summary>The type's default, which no rule the person set changes.</summary>
+    Default = 0,
 
-    /// <summary>The agent's own rule for the category.</summary>
-    Agent = 1,
+    /// <summary>A rule the person set, <see cref="DecidedRule.By"/>.</summary>
+    Rule = 1,
 
     /// <summary>A person's remembered answer for this agent and this item's field.</summary>
     Item = 2,
 }
 
-/// <summary>The rule a request is decided by and where it was set.</summary>
-/// <param name="Rule">The rule.</param>
+/// <summary>How a request is decided, by what, and what a release of it carries.</summary>
+/// <param name="Rule">Ask, Allow or Block.</param>
 /// <param name="Level">Which answer set it.</param>
-public readonly record struct DecidedRule(CategoryRule Rule, RuleLevel Level);
+/// <param name="Target">What the deciding rule names: the field's type, or a one-time code's setup key.</param>
+/// <param name="Release">What a release carries, whatever the answer.</param>
+public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, RuledType Target, ReleaseForm Release)
+{
+    /// <summary>The rule that decided it at <see cref="RuleLevel.Rule"/>, otherwise null.</summary>
+    public TypeRule? By { get; init; }
+
+    /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores.</summary>
+    public bool Unconfirmed { get; init; }
+
+    /// <summary>The field's type as the request was decided for it, before any confirmed type, so a read can tell it changed since.</summary>
+    public FieldType Type { get; init; } = Target.Type;
+
+    /// <summary>The field's type and what a release gives, as a prompt and a log line name them, such as <c>one-time code: current code only</c>.</summary>
+    public string Named => $"{Target.One}: {FieldTypes.Gives(Release)}";
+
+    /// <summary>Whether this decision gives less than another: a stricter rule, or the same rule with less released.</summary>
+    /// <param name="other">The other decision.</param>
+    /// <returns>True when this one is stricter.</returns>
+    public bool IsStricterThan(DecidedRule other) =>
+        Strictness(Rule) != Strictness(other.Rule)
+            ? Strictness(Rule) > Strictness(other.Rule)
+            : FieldTypes.Strictness(Release) > FieldTypes.Strictness(other.Release);
+
+    internal static int Strictness(AccessRule rule) => rule switch
+    {
+        AccessRule.Allow => 0,
+        AccessRule.Ask => 1,
+        _ => 2,
+    };
+}
 
 /// <summary>
-/// What agents get on this computer: Every agent's rules, which are whether usernames, and hosts and references, are shown, each category's
-/// rule and whether agents may run commands; each agent's own exceptions to them; and the answers a person told keypaste to remember, kept in
-/// <c>agents.toml</c> under the keypaste home and never in a vault, so a synced or edited vault releases nothing more.
+/// What agents get on this computer from one vault: the person's rules by field type, agent, vault and project; whether agents may run
+/// commands, and see hosts and references; the answers a person told keypaste to remember; and the field types this computer's app
+/// confirmed. Kept in <c>agents.toml</c> under the keypaste home and never in a vault, so a synced or edited vault releases nothing more.
 /// </summary>
 /// <remarks>
-/// Every category is Ask until the person sets it. An Allow, for every agent or for one, and every remembered answer are
-/// taken only with the person's confirmation, as is letting every agent run commands. A passkey's fields are Blocked whatever is set.
-/// The most specific answer decides: an item's field, then the agent's own rule, then Every agent.
+/// A request is decided by its field's type (<see cref="FieldTypes.OfRequest"/>): the most specific rule that covers it, otherwise the
+/// type's default, and the type's release form always applies. A rule that gives more than what decides now, and every remembered
+/// answer, is taken only with the person's confirmation in the app. A setup key, a Private key and a Passkey are loosened only by a rule
+/// naming them; a rule for every type and a remembered Allow leave them blocked.
 /// </remarks>
 public sealed record AgentRules
 {
@@ -73,14 +99,16 @@ public sealed record AgentRules
     /// <summary>The most remembered answers and picks the file keeps, together.</summary>
     public const int MaximumRemembered = 128;
 
-    private Dictionary<FieldCategory, CategoryRule> Rules { get; init; } = [];
+    /// <summary>The most rules the file keeps.</summary>
+    public const int MaximumRules = 256;
+
+    /// <summary>The most confirmed field types the file keeps.</summary>
+    public const int MaximumConfirmed = 512;
+
     private readonly IReadOnlyList<KnownAgent> _agents = [];
 
-    /// <summary>The username shown, hosts and references hidden, every category asked, no agent running commands.</summary>
+    /// <summary>Every type at its default, hosts and references hidden, no agent running commands.</summary>
     public static AgentRules Defaults { get; } = new();
-
-    /// <summary>Whether agents see each item's username without asking; its title, group, tags and URL they always see.</summary>
-    public bool ShowsUsername { get; init; } = true;
 
     /// <summary>Whether every agent may ask to run commands, each run still asked, unless its own switch says otherwise; an unnamed bridge never may.</summary>
     public bool EveryAgentRuns { get; init; }
@@ -95,7 +123,7 @@ public sealed record AgentRules
     public AlwaysAllowLasts AlwaysAllowLasts { get; init; }
 
     /// <summary>Whether the rules keep an Always allow or a pick until removed, as every one an install upgraded from 1.0.0 kept.</summary>
-    public bool KeepsAnAlwaysAllow => Answers.Any(answer => answer.Rule == CategoryRule.Allow) || Picks.Count > 0;
+    public bool KeepsAnAlwaysAllow => Answers.Any(answer => answer.Rule == AccessRule.Allow) || Picks.Count > 0;
 
     /// <summary>The agents this computer knows, by name.</summary>
     /// <exception cref="ArgumentException">Two share a name, or there are more than <see cref="MaximumAgents"/>.</exception>
@@ -115,8 +143,11 @@ public sealed record AgentRules
         }
     }
 
-    /// <summary>Each agent's own rules, every agent among <see cref="Agents"/>.</summary>
-    public IReadOnlyList<AgentCategoryRule> AgentCategories { get; private init; } = [];
+    /// <summary>The rules the person set, each scope once.</summary>
+    public IReadOnlyList<TypeRule> Rules { get; private init; } = [];
+
+    /// <summary>The field types this computer's app confirmed, each item's field once.</summary>
+    public IReadOnlyList<ConfirmedType> Confirmed { get; private init; } = [];
 
     /// <summary>The Always allow and Always block answers kept, in the order they were given.</summary>
     public IReadOnlyList<RememberedAnswer> Answers { get; private init; } = [];
@@ -140,91 +171,152 @@ public sealed record AgentRules
     /// <returns>Its picks.</returns>
     public IEnumerable<RememberedPick> PicksOf(string agent) => Picks.Where(pick => Same(pick.Agent, agent));
 
-    /// <summary>The rule Every agent sets for a category.</summary>
-    /// <param name="category">The category.</param>
-    /// <returns>Block for a passkey, Allow for a URL, the username by <see cref="ShowsUsername"/>, otherwise what is set, Ask by default.</returns>
-    public CategoryRule RuleFor(FieldCategory category) => category switch
-    {
-        FieldCategory.Passkey => CategoryRule.Block,
-        FieldCategory.Url => CategoryRule.Allow,
-        FieldCategory.Username => ShowsUsername ? CategoryRule.Allow : CategoryRule.Ask,
-        _ => Rules.TryGetValue(category, out var rule) ? rule : CategoryRule.Ask,
-    };
-
-    /// <summary>An agent's own rule for a category, or null when Every agent decides it.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <param name="category">The category.</param>
+    /// <summary>The rule set for exactly one scope, or null when none is.</summary>
+    /// <param name="type">The target, or null for every type.</param>
+    /// <param name="agent">The agent's name, or null for Every agent.</param>
+    /// <param name="project">The project, or null for every item.</param>
+    /// <param name="thisVault">Whether the rule holds for this vault alone.</param>
     /// <returns>The rule, or null.</returns>
-    public CategoryRule? RuleFor(string agent, FieldCategory category) =>
-        AgentCategories.FirstOrDefault(own => Same(own.Agent, agent) && own.Category == category)?.Rule;
+    public AccessRule? RuleFor(RuledType? type, string? agent, string? project = null, bool thisVault = false) =>
+        Rules.FirstOrDefault(rule => rule.SameScope(new TypeRule(type, agent, thisVault, project, AccessRule.Ask)))?.Rule;
 
-    /// <summary>The rule one request is decided by, from the most specific answer that holds.</summary>
-    /// <param name="agent">The bridge's raw label, or null; an unnamed agent is decided by Every agent alone.</param>
+    /// <summary>The type this computer's app confirmed for an item's field, or null.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>The type, or null.</returns>
+    public FieldType? ConfirmedFor(string item, string field) =>
+        Confirmed.FirstOrDefault(confirmed => SameItem(confirmed.Item, item) && Same(confirmed.Field, field))?.Type;
+
+    /// <summary>The rule one request is decided by, and what its release carries.</summary>
+    /// <param name="agent">The bridge's raw label, or null; an unnamed agent is decided by rules for Every agent alone.</param>
     /// <param name="item">The item's UUID as hex, or null when it cannot be read.</param>
     /// <param name="field">What the request names within the item, as <see cref="RememberedAnswer.Field"/>.</param>
-    /// <param name="category">The field's category.</param>
-    /// <returns>Block for a passkey; otherwise the item's remembered answer, then the agent's rule, then Every agent's.</returns>
-    public DecidedRule Decide(string? agent, string? item, string field, FieldCategory category)
+    /// <param name="type">The type that decides the field, from <see cref="FieldTypes.OfRequest"/>.</param>
+    /// <param name="projects">The projects the item's tags put it in.</param>
+    /// <returns>
+    /// For the field's type, and for the type this computer's app confirmed for it when that one is stricter: the item's remembered answer,
+    /// then the most specific rule covering it, then the type's default; a one-time code's setup key first, which gives the stored value
+    /// only when something other than Block decides it, and otherwise the current code as its own target decides.
+    /// </returns>
+    public DecidedRule Decide(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
     {
         ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(projects);
 
-        if (category == FieldCategory.Passkey || !AgentNames.IsNamed(agent))
+        var named = AgentNames.IsNamed(agent) ? agent : null;
+        var decided = DecideType(named, item, field, type, projects);
+
+        if (item is not null && ConfirmedFor(item, field) is { } confirmed && confirmed != type)
         {
-            return new DecidedRule(RuleFor(category), RuleLevel.Settings);
+            var held = DecideType(named, item, field, confirmed, projects);
+
+            if (held.IsStricterThan(decided))
+            {
+                return held with { Unconfirmed = true, Type = type };
+            }
         }
 
-        if (item is not null && Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && SameItem(answer.Item, item) && Same(answer.Field, field)) is { } remembered)
-        {
-            return new DecidedRule(remembered.Rule, RuleLevel.Item);
-        }
-
-        return FieldCategories.Ruled.Contains(category) && RuleFor(agent, category) is { } own
-            ? new DecidedRule(own, RuleLevel.Agent)
-            : new DecidedRule(RuleFor(category), RuleLevel.Settings);
+        return decided;
     }
 
     /// <summary>
     /// The rule a remembered pick's item is released under: Allow, as the pick answers the question an Ask would put, unless what decides
-    /// the item's field now blocks it: a passkey, the item's own answer, the agent's rule or Every agent.
+    /// the item's field now blocks it: its type, the item's own answer or a rule.
     /// </summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="item">The picked item's UUID as hex.</param>
     /// <param name="field">What the request names within the item.</param>
-    /// <param name="category">The field's category now.</param>
+    /// <param name="type">The field's type now.</param>
+    /// <param name="projects">The projects the item's tags put it in.</param>
     /// <returns>Block when the field is blocked now, the item's remembered answer, otherwise Allow.</returns>
-    public CategoryRule DecidePicked(string agent, string item, string field, FieldCategory category) =>
-        Decide(agent, item, field, category) switch
+    public AccessRule DecidePicked(string agent, string item, string field, FieldType type, IReadOnlyList<string> projects) =>
+        Decide(agent, item, field, type, projects) switch
         {
-            { Rule: CategoryRule.Block } => CategoryRule.Block,
+            { Rule: AccessRule.Block } => AccessRule.Block,
             { Level: RuleLevel.Item } remembered => remembered.Rule,
-            _ => CategoryRule.Allow,
+            _ => AccessRule.Allow,
         };
+
+    /// <summary>What rules alone decide for one target, with no item's remembered answer or confirmed type, as a rules page lists it.</summary>
+    /// <param name="target">The type, or a one-time code's setup key.</param>
+    /// <param name="agent">The agent's name, or null for Every agent.</param>
+    /// <param name="projects">The projects weighed, none for an item in no project.</param>
+    /// <returns>The decision.</returns>
+    public DecidedRule ForTarget(RuledType target, string? agent = null, IReadOnlyList<string>? projects = null) =>
+        DecideTarget(AgentNames.IsNamed(agent) ? agent : null, null, string.Empty, target, projects ?? []);
+
+    /// <summary>Whether an agent sees a type's values without asking wherever no project's rule says otherwise, as a search shows usernames.</summary>
+    /// <param name="agent">The bridge's raw label, or null.</param>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether it is allowed.</returns>
+    public bool Shows(string? agent, FieldType type) => Decide(agent, null, string.Empty, type, []).Rule == AccessRule.Allow;
+
+    private DecidedRule DecideType(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
+    {
+        if (type == FieldType.OneTimeCode)
+        {
+            var setupKey = DecideTarget(agent, item, field, new RuledType(type, SetupKey: true), projects);
+
+            if (setupKey.Rule != AccessRule.Block)
+            {
+                return setupKey;
+            }
+        }
+
+        return DecideTarget(agent, item, field, new RuledType(type), projects);
+    }
+
+    private DecidedRule DecideTarget(string? agent, string? item, string field, RuledType target, IReadOnlyList<string> projects)
+    {
+        if (agent is not null && item is not null
+            && Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && SameItem(answer.Item, item) && Same(answer.Field, field)) is { } remembered
+            && (remembered.Rule == AccessRule.Block || !target.NamedOnly))
+        {
+            return new DecidedRule(remembered.Rule, RuleLevel.Item, target, target.Release);
+        }
+
+        var rule = Rules
+            .Where(held => Covers(held, agent, target, projects))
+            .OrderByDescending(held => held.Specificity)
+            .FirstOrDefault();
+
+        return rule is null
+            ? new DecidedRule(target.Default, RuleLevel.Default, target, target.Release)
+            : new DecidedRule(rule.Rule, RuleLevel.Rule, target, target.Release) { By = rule };
+    }
+
+    /// <summary>Whether a rule covers a request: its type or every type, which never loosens a target only a named rule loosens; its agent or every agent; its project or every item.</summary>
+    private static bool Covers(TypeRule rule, string? agent, RuledType target, IReadOnlyList<string> projects) =>
+        (rule.Type is { } type ? type == target : !target.NamedOnly || rule.Rule == AccessRule.Block)
+        && (rule.Agent is null || (agent is not null && Same(rule.Agent, agent)))
+        && (rule.Project is null || projects.Contains(rule.Project, StringComparer.Ordinal));
 
     /// <summary>Everything that can decide one item's field for any agent, so a change to the rules can tell whether that field's decision moved.</summary>
     /// <param name="item">The item's UUID as hex, or null.</param>
     /// <param name="field">What a request names within the item.</param>
-    /// <param name="category">The field's category.</param>
+    /// <param name="type">The field's type, whose rules and rules for every type weigh; null weighs every rule.</param>
     /// <returns>A text equal for two rules exactly when they decide the field alike.</returns>
-    internal string Governing(string? item, string field, FieldCategory category) => string.Join(
+    internal string Governing(string? item, string field, FieldType? type) => string.Join(
         '\n',
-        RuleFor(category).ToString(),
-        string.Join(',', AgentCategories.Where(own => own.Category == category).Select(own => $"{own.Agent}={own.Rule}").Order(StringComparer.Ordinal)),
+        string.Join(',', Rules.Where(rule => type is null || rule.Type is null || rule.Type.Value.Type == type).Select(Written).Order(StringComparer.Ordinal)),
         string.Join(',', Answers.Where(answer => item is not null && SameItem(answer.Item, item) && Same(answer.Field, field)).Select(answer => $"{answer.Agent}={answer.Rule}")),
-        string.Join(',', Picks.Where(pick => Same(pick.Field, field)).Select(pick => $"{pick.Agent}:{pick.Name}={pick.Item}")));
+        string.Join(',', Picks.Where(pick => Same(pick.Field, field)).Select(pick => $"{pick.Agent}:{pick.Name}={pick.Item}")),
+        item is not null && ConfirmedFor(item, field) is { } confirmed ? FieldTypes.Token(confirmed) : string.Empty);
 
     /// <summary>Every rule that can decide a request of one agent, every agent's included, so a change to any of them can be told.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <returns>A text equal for two rules exactly when they hold the same rules for that agent; how long an Always allow lasts is left out.</returns>
     internal string GoverningAgent(string agent) => string.Join(
         '\n',
-        ShowsUsername.ToString(),
         ShowsLinkedHosts.ToString(),
         _agents.Any(known => Same(known.Name, agent)).ToString(),
-        string.Join(',', FieldCategories.Ruled.Select(category => RuleFor(category).ToString())),
+        string.Join(',', Rules.Where(rule => rule.Agent is null || Same(rule.Agent, agent)).Select(Written).Order(StringComparer.Ordinal)),
         Runs(agent).ToString(),
-        string.Join(',', AgentCategories.Where(own => Same(own.Agent, agent)).Select(own => $"{own.Category}={own.Rule}").Order(StringComparer.Ordinal)),
         string.Join(',', Answers.Where(answer => Same(answer.Agent, agent)).Select(answer => $"{answer.Item}:{answer.Field}={answer.Rule}")),
-        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")));
+        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")),
+        string.Join(',', Confirmed.Select(confirmed => $"{confirmed.Item}:{confirmed.Field}={FieldTypes.Token(confirmed.Type)}")));
+
+    private static string Written(TypeRule rule) => $"{rule.Type?.Token}|{rule.Agent}|{rule.ThisVault}|{rule.Project}={rule.Rule}";
 
     /// <summary>The item a person always picks for an agent's request naming more than one, or null.</summary>
     /// <param name="agent">The bridge's raw label, or null.</param>
@@ -236,63 +328,100 @@ public sealed record AgentRules
             ? Picks.FirstOrDefault(pick => Same(pick.Agent, agent) && Same(pick.Name, name) && Same(pick.Field, field))?.Item
             : null;
 
-    /// <summary>These rules with one category set to Ask or Block for every agent.</summary>
-    /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="rule">Ask or Block; Allow needs <see cref="Allowing(FieldCategory, bool)"/>.</param>
-    /// <returns>The new rules.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The category is not ruled, or the rule is Allow.</exception>
-    public AgentRules With(FieldCategory category, CategoryRule rule)
+    /// <summary>
+    /// These rules with one scope's rule set, or removed when <paramref name="rule"/> is null, once the person confirmed in the app
+    /// what it gives (<see cref="LoosenedBy(TypeRule, AccessRule?)"/>); a change that gives nothing more needs no confirmation.
+    /// </summary>
+    /// <param name="scope">The scope; its <see cref="TypeRule.Rule"/> is ignored.</param>
+    /// <param name="rule">The rule, or null to remove the scope's rule.</param>
+    /// <param name="confirmed">Whether the person confirmed it in the app.</param>
+    /// <returns>The new rules, or these when it gives more and was not confirmed.</returns>
+    /// <exception cref="ArgumentException">The scope names an agent that is not one, or nothing more can be kept.</exception>
+    public AgentRules Setting(TypeRule scope, AccessRule? rule, bool confirmed)
     {
-        Unconfirmed(rule);
-        return Set(category, rule);
+        ArgumentNullException.ThrowIfNull(scope);
+        return confirmed || Loosening(scope, rule, unaskedOnly: true).Count == 0 ? Set(scope, rule) : this;
     }
 
-    /// <summary>These rules with one category set to Allow for every agent, once the person confirmed <see cref="AllowConfirmation(FieldCategory)"/>.</summary>
-    /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="confirmed">Whether the person confirmed it; without that nothing changes.</param>
-    /// <returns>The new rules, or these when it was not confirmed.</returns>
-    public AgentRules Allowing(FieldCategory category, bool confirmed) => confirmed ? Set(category, CategoryRule.Allow) : this;
-
-    /// <summary>What the person confirms before every agent may ask to run commands.</summary>
-    public const string RunConfirmation = "Every agent will be able to ask to run commands with a project's values in their environment. Each run is still asked.";
-
-    /// <summary>What the person confirms before a category is set to Allow for every agent.</summary>
-    /// <param name="category">The category.</param>
-    /// <returns>The sentence.</returns>
-    public static string AllowConfirmation(FieldCategory category) =>
-        $"Every agent will receive every {FieldCategories.One(category)} value without asking.";
-
-    /// <summary>These rules with an agent's own rule for a category set to Ask or Block, or removed so Every agent decides it.</summary>
-    /// <param name="agent">A named agent's label, added if it is new.</param>
-    /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="rule">Ask, Block, or null for what Every agent sets; Allow needs <see cref="Allowing(string, FieldCategory, bool)"/>.</param>
+    /// <summary>
+    /// These rules with one scope's rule changed from a terminal, a file or an agent, which prove no person agreed, so never to what releases
+    /// a value without asking that is asked or blocked now, nor to what lets a setup key, a Private key or a Passkey leave at all.
+    /// </summary>
+    /// <param name="scope">The scope; its <see cref="TypeRule.Rule"/> is ignored.</param>
+    /// <param name="rule">The rule, or null to remove the scope's rule.</param>
     /// <returns>The new rules.</returns>
-    /// <exception cref="ArgumentException">The name is not one agent's.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The category is not ruled, or the rule is Allow.</exception>
-    public AgentRules With(string agent, FieldCategory category, CategoryRule? rule)
+    /// <exception cref="ArgumentException">The change would give more, or the scope names an agent that is not one.</exception>
+    public AgentRules Narrowing(TypeRule scope, AccessRule? rule)
     {
-        if (rule is { } set)
+        ArgumentNullException.ThrowIfNull(scope);
+
+        return Loosening(scope, rule, unaskedOnly: true) is { Count: > 0 } loosened
+            ? throw new ArgumentException($"that would give more ({loosened[0]}), which only the app sets, once you confirm it")
+            : Set(scope, rule);
+    }
+
+    /// <summary>
+    /// What the person confirms in the app before a rule holds that releases a value without asking that is asked or blocked now, or lets a
+    /// setup key, a Private key or a Passkey leave at all, naming what it allows.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    /// <param name="rule">The rule, or null to remove the scope's rule.</param>
+    /// <returns>The sentence, or empty when the change gives nothing more.</returns>
+    public string AllowConfirmation(TypeRule scope, AccessRule? rule)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        var loosened = Loosening(scope, rule, unaskedOnly: true);
+        return loosened.Count == 0 ? string.Empty : $"{string.Join("; ", loosened)}.";
+    }
+
+    /// <summary>
+    /// What a rule for one scope would give that what decides now does not, in keypaste's words, one line per type: empty when it narrows
+    /// or changes nothing. Every agent this computer knows and every project a rule names is weighed, with and without the project.
+    /// </summary>
+    /// <param name="scope">The scope; its <see cref="TypeRule.Rule"/> is ignored.</param>
+    /// <param name="rule">The rule, or null to remove the scope's rule.</param>
+    /// <returns>The lines, holding no secret value.</returns>
+    public IReadOnlyList<string> LoosenedBy(TypeRule scope, AccessRule? rule) => Loosening(scope, rule, unaskedOnly: false);
+
+    /// <summary>The lines of <see cref="LoosenedBy(TypeRule, AccessRule?)"/>, or only those that release unasked or let a never-released target leave.</summary>
+    private List<string> Loosening(TypeRule scope, AccessRule? rule, bool unaskedOnly)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        var after = Set(scope, rule, checkRoom: false);
+        IEnumerable<string?> agents = scope.Agent is { } one ? [one] : [null, .. _agents.Select(agent => agent.Name), .. Rules.Select(held => held.Agent).OfType<string>()];
+        IEnumerable<string?> projects = scope.Project is { } project ? [project] : [null, .. Rules.Select(held => held.Project).OfType<string>()];
+        List<string> lines = [];
+
+        foreach (var target in scope.Type is { } named ? [named] : RuledType.All)
         {
-            Unconfirmed(set);
+            var found = agents.Distinct(StringComparer.Ordinal).SelectMany(agent => projects.Distinct(StringComparer.Ordinal).Select(project => (Agent: agent, Projects: project is null ? Array.Empty<string>() : [project])))
+                .Select(context => (context.Agent, Before: Settled(this, context.Agent, target, context.Projects), After: Settled(after, context.Agent, target, context.Projects)))
+                .Where(context => context.Before.IsStricterThan(context.After)
+                    && (!unaskedOnly
+                        || (context.After.Rule == AccessRule.Allow && context.Before.Rule != AccessRule.Allow)
+                        || (target.NamedOnly && context.Before.Rule == AccessRule.Block)))
+                .Take(1)
+                .ToList();
+
+            if (found is [var gives])
+            {
+                var who = gives.Agent ?? "Every agent";
+                lines.Add(target.NamedOnly
+                    ? $"{who} will be able to get {target.Shown} themselves ({Word(gives.After.Rule)})"
+                    : gives.After.Rule == AccessRule.Allow
+                        ? $"{who} will receive every {target.One} value without asking ({FieldTypes.Gives(target.Release)})"
+                        : $"{target.Shown}: {Word(gives.Before.Rule)} becomes {Word(gives.After.Rule)} for {who}");
+            }
         }
 
-        return SetFor(agent, category, rule);
+        return lines;
     }
 
-    /// <summary>These rules with an agent's own rule for a category set to Allow, once the person confirmed <see cref="AllowConfirmation(string, FieldCategory)"/>.</summary>
-    /// <param name="agent">A named agent's label, added if it is new.</param>
-    /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="confirmed">Whether the person confirmed it; without that nothing changes.</param>
-    /// <returns>The new rules, or these when it was not confirmed.</returns>
-    public AgentRules Allowing(string agent, FieldCategory category, bool confirmed) =>
-        confirmed ? SetFor(agent, category, CategoryRule.Allow) : this;
-
-    /// <summary>What the person confirms before a category is set to Allow for one agent.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <param name="category">The category.</param>
-    /// <returns>The sentence.</returns>
-    public static string AllowConfirmation(string agent, FieldCategory category) =>
-        $"{agent} will receive every {FieldCategories.One(category)} value without asking.";
+    /// <summary>What rules alone decide for one target, with no remembered answer or confirmed type.</summary>
+    private static DecidedRule Settled(AgentRules rules, string? agent, RuledType target, IReadOnlyList<string> projects) =>
+        rules.DecideTarget(agent, null, string.Empty, target, projects);
 
     /// <summary>These rules remembering a person's Always allow or Always block, once they chose it, in place of any earlier one for that agent and field.</summary>
     /// <param name="answer">The answer, its rule Allow or Block.</param>
@@ -304,7 +433,7 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(answer);
 
-        if (!AgentNames.IsNamed(answer.Agent) || !IsItem(answer.Item) || answer.Field.Length == 0 || answer.Rule == CategoryRule.Ask)
+        if (!AgentNames.IsNamed(answer.Agent) || !IsItem(answer.Item) || answer.Field.Length == 0 || answer.Rule == AccessRule.Ask)
         {
             throw new ArgumentException("a remembered answer names an agent, an item and a field, and allows or blocks", nameof(answer));
         }
@@ -346,6 +475,23 @@ public sealed record AgentRules
         return this with { Picks = [.. kept, pick with { Item = pick.Item.ToLowerInvariant() }] };
     }
 
+    /// <summary>These rules recording a field's type as this computer's app set or confirmed it, in place of any earlier one for that field.</summary>
+    /// <param name="confirmed">The item's field and its type.</param>
+    /// <returns>The new rules; the oldest record is let go when <see cref="MaximumConfirmed"/> are kept, which only makes that field's type count as stored.</returns>
+    /// <exception cref="ArgumentException">The record names no item or field.</exception>
+    public AgentRules Confirming(ConfirmedType confirmed)
+    {
+        ArgumentNullException.ThrowIfNull(confirmed);
+
+        if (!IsItem(confirmed.Item) || confirmed.Field.Length == 0 || !Enum.IsDefined(confirmed.Type))
+        {
+            throw new ArgumentException("a confirmed type names an item, a field and a type", nameof(confirmed));
+        }
+
+        List<ConfirmedType> kept = [.. Confirmed.Where(held => !(SameItem(held.Item, confirmed.Item) && Same(held.Field, confirmed.Field)))];
+        return this with { Confirmed = [.. kept.Skip(Math.Max(0, kept.Count - MaximumConfirmed + 1)), confirmed with { Item = confirmed.Item.ToLowerInvariant() }] };
+    }
+
     /// <summary>These rules without the remembered answer for an agent, item and field, so the next request is decided as if it were never given.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>The new rules.</returns>
@@ -383,26 +529,6 @@ public sealed record AgentRules
     }
 
     /// <summary>
-    /// These rules with an agent's own rule for a category changed from a terminal, which proves no person agreed, so only to
-    /// what releases nothing more unasked: Ask, Block, or what Every agent sets unless that is an Allow the agent did not have.
-    /// </summary>
-    /// <param name="agent">A named agent's label, added if it is new.</param>
-    /// <param name="category">One of <see cref="FieldCategories.Ruled"/>.</param>
-    /// <param name="rule">Ask, Block, or null for what Every agent sets.</param>
-    /// <returns>The new rules.</returns>
-    /// <exception cref="ArgumentException">The change would release more without asking, or the name is not one agent's.</exception>
-    public AgentRules Narrowing(string agent, FieldCategory category, CategoryRule? rule)
-    {
-        if (rule == CategoryRule.Allow || (rule is null && RuleFor(category) == CategoryRule.Allow && RuleFor(agent, category) != CategoryRule.Allow))
-        {
-            throw new ArgumentException(
-                $"that would give {agent} {FieldCategories.Shown(category)} without asking, which only the app's agent page sets, once you confirm it");
-        }
-
-        return With(agent, category, rule);
-    }
-
-    /// <summary>
     /// These rules without the Always allow or the pick a terminal names by its key; an Always block is removed only on the
     /// agent's page, since a terminal proves no person agreed to what removing it may release.
     /// </summary>
@@ -417,7 +543,7 @@ public sealed record AgentRules
 
         if (Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && Same(KeyOf(answer), key)) is { } answer)
         {
-            return answer.Rule == CategoryRule.Block
+            return answer.Rule == AccessRule.Block
                 ? throw new ArgumentException($"{key} is an Always block, which is removed on {agent}'s page in the app, since removing it may release more")
                 : Forgetting(answer);
         }
@@ -428,6 +554,9 @@ public sealed record AgentRules
     }
 
     private static string Key(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
+
+    /// <summary>What the person confirms before every agent may ask to run commands.</summary>
+    public const string RunConfirmation = "Every agent will be able to ask to run commands with a project's values in their environment. Each run is still asked.";
 
     /// <summary>Whether an agent may ask to run commands.</summary>
     /// <param name="label">The bridge's raw label, or null.</param>
@@ -457,38 +586,43 @@ public sealed record AgentRules
     public AgentRules Without(string name) => this with
     {
         Agents = [.. _agents.Where(agent => !Same(agent.Name, name))],
-        AgentCategories = [.. AgentCategories.Where(own => !Same(own.Agent, name))],
+        Rules = [.. Rules.Where(rule => rule.Agent is null || !Same(rule.Agent, name))],
         Answers = [.. Answers.Where(answer => !Same(answer.Agent, name))],
         Picks = [.. Picks.Where(pick => !Same(pick.Agent, name))],
     };
 
     /// <summary>
-    /// What removing an agent would loosen, in keypaste's words: each of its own rules stricter than Every agent's, each Always block
-    /// kept for it, and its own run off while Every agent's is on. Empty when removing it gives it nothing more.
+    /// What removing an agent would loosen, in keypaste's words: each type its own rules decide more strictly than what would decide
+    /// without them, each Always block kept for it, and its own run off while Every agent's is on. Empty when removing it gives it nothing more.
     /// </summary>
     /// <param name="name">Its label.</param>
     /// <returns>One line per loosening, holding no secret value.</returns>
     public IReadOnlyList<string> LoosenedWithout(string name)
     {
-        var categories = AgentCategories
-            .Where(own => Same(own.Agent, name) && Strictness(own.Rule) > Strictness(RuleFor(own.Category)))
-            .Select(own => $"{FieldCategories.Shown(own.Category)}: its own {Word(own.Rule)} becomes Every agent's {Word(RuleFor(own.Category))}");
+        var without = Without(name);
+        IEnumerable<string?> projects = [null, .. Rules.Select(rule => rule.Project).OfType<string>().Distinct(StringComparer.Ordinal)];
+        var types = RuledType.All
+            .SelectMany(target => projects
+                .Select(project => (Before: Settled(this, name, target, project is null ? [] : [project]), After: Settled(without, name, target, project is null ? [] : [project])))
+                .Where(pair => pair.Before.IsStricterThan(pair.After))
+                .Take(1))
+            .Select(pair => $"{pair.Before.Target.Shown}: its own {Word(pair.Before.Rule)} becomes {Word(pair.After.Rule)}");
         var blocks = Answers
-            .Where(answer => Same(answer.Agent, name) && answer.Rule == CategoryRule.Block)
+            .Where(answer => Same(answer.Agent, name) && answer.Rule == AccessRule.Block)
             .Select(answer => $"its Always block on {EntryNameSanitizer.Sanitize(answer.Field).Text} of item {answer.Item} is forgotten");
         var run = RunFor(name) == false && EveryAgentRuns ? ["run commands: its own off becomes Every agent's on, each run still asked"] : Array.Empty<string>();
 
-        return [.. categories, .. blocks, .. run];
+        return [.. types, .. blocks, .. run];
     }
 
     /// <summary>
-    /// What a change from <c>keypaste agents</c> would loosen, in keypaste's words: a run turned on, a rule for a kind of value made
-    /// less strict than the one that decides it now, or an agent removed as <see cref="LoosenedWithout"/> says. Empty when the change
-    /// narrows or leaves what agents get as it is, and for a change the rules refuse anyway, which gives nothing.
+    /// What a change from <c>keypaste agents</c> would loosen, in keypaste's words: a run turned on, a rule for a type made less strict than
+    /// the one that decides it now, or an agent removed as <see cref="LoosenedWithout"/> says. Empty when the change narrows or leaves what
+    /// agents get as it is.
     /// </summary>
     /// <param name="change">What changes.</param>
     /// <param name="agent">The agent's name, or empty for Every agent.</param>
-    /// <param name="target">A set's <c>category=rule</c>, otherwise ignored.</param>
+    /// <param name="target">A set's <c>type=rule</c>, otherwise ignored.</param>
     /// <returns>One line per loosening, holding no secret value.</returns>
     public IReadOnlyList<string> LoosenedBy(RulesChangeKind change, string agent, string target)
     {
@@ -505,62 +639,40 @@ public sealed record AgentRules
                 null when EveryAgentRuns => ["run commands: its own on, which holds even if Every agent's goes off, each run still asked"],
                 null => ["run commands: Every agent's off becomes its own on, each run still asked"],
             },
-            RulesChangeKind.Set when AgentRuleTarget.TryParse(target, out var category, out var rule) => LoosenedBySetting(agent, category, rule),
+            // One that releases unasked, or lets a never-released target leave, Narrowing refuses whatever the person says.
+            RulesChangeKind.Set when AgentRuleTarget.TryParse(target, out var type, out var rule)
+                && new TypeRule(type, agent.Length == 0 ? null : agent, ThisVault: false, Project: null, AccessRule.Ask) is var scope
+                && Loosening(scope, rule, unaskedOnly: true).Count == 0 => LoosenedBy(scope, rule),
             RulesChangeKind.Remove => LoosenedWithout(agent),
             _ => [],
         };
     }
 
-    private IReadOnlyList<string> LoosenedBySetting(string agent, FieldCategory category, CategoryRule? rule)
+    private static string Word(AccessRule rule) => rule switch
     {
-        var own = RuleFor(agent, category);
-        var before = own ?? RuleFor(category);
-        var after = rule ?? RuleFor(category);
-
-        // An Allow reached from a terminal is either the rule already deciding it or refused by Narrowing, so it loosens nothing here.
-        if (after == CategoryRule.Allow || Strictness(after) >= Strictness(before))
-        {
-            return [];
-        }
-
-        var was = own is null ? $"Every agent's {Word(before)}" : $"its own {Word(before)}";
-        var becomes = rule is null ? $"Every agent's {Word(after)}" : $"its own {Word(after)}";
-        return [$"{FieldCategories.Shown(category)}: {was} becomes {becomes}"];
-    }
-
-    private static int Strictness(CategoryRule rule) => rule switch
-    {
-        CategoryRule.Allow => 0,
-        CategoryRule.Ask => 1,
-        _ => 2,
-    };
-
-    private static string Word(CategoryRule rule) => rule switch
-    {
-        CategoryRule.Allow => "Allow",
-        CategoryRule.Block => "Block",
+        AccessRule.Allow => "Allow",
+        AccessRule.Block => "Block",
         _ => "Ask",
     };
 
     /// <inheritdoc/>
     public bool Equals(AgentRules? other) =>
         other is not null
-        && ShowsUsername == other.ShowsUsername
         && ShowsLinkedHosts == other.ShowsLinkedHosts
         && EveryAgentRuns == other.EveryAgentRuns
         && AlwaysAllowLasts == other.AlwaysAllowLasts
-        && FieldCategories.Ruled.All(category => RuleFor(category) == other.RuleFor(category))
         && _agents.SequenceEqual(other._agents)
-        && AgentCategories.ToHashSet().SetEquals(other.AgentCategories)
+        && Rules.ToHashSet().SetEquals(other.Rules)
+        && Confirmed.ToHashSet().SetEquals(other.Confirmed)
         && Answers.SequenceEqual(other.Answers)
         && Picks.SequenceEqual(other.Picks);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(ShowsUsername, ShowsLinkedHosts, EveryAgentRuns, AlwaysAllowLasts, _agents.Count, Answers.Count, Picks.Count);
+    public override int GetHashCode() => HashCode.Combine(ShowsLinkedHosts, EveryAgentRuns, AlwaysAllowLasts, _agents.Count, Rules.Count, Answers.Count, Picks.Count);
 
     /// <summary>These rules as a file holds them, its sections read in turn, nothing confirmed by a person.</summary>
-    internal AgentRules Read(IReadOnlyList<AgentCategoryRule> agentCategories, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>
-        this with { AgentCategories = [.. agentCategories], Answers = [.. answers], Picks = [.. picks] };
+    internal AgentRules Read(IReadOnlyList<TypeRule> rules, IReadOnlyList<ConfirmedType> confirmed, IReadOnlyList<RememberedAnswer> answers, IReadOnlyList<RememberedPick> picks) =>
+        this with { Rules = [.. rules], Confirmed = [.. confirmed], Answers = [.. answers], Picks = [.. picks] };
 
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 
@@ -568,22 +680,6 @@ public sealed record AgentRules
 
     /// <summary>Whether a value is an item's UUID as hex.</summary>
     internal static bool IsItem(string item) => item.Length == 32 && item.All(char.IsAsciiHexDigit);
-
-    private static void Unconfirmed(CategoryRule rule)
-    {
-        if (rule is not (CategoryRule.Ask or CategoryRule.Block))
-        {
-            throw new ArgumentOutOfRangeException(nameof(rule), rule, "Allow is set only with the person's confirmation");
-        }
-    }
-
-    private static void Ruled(FieldCategory category)
-    {
-        if (!FieldCategories.Ruled.Contains(category))
-        {
-            throw new ArgumentOutOfRangeException(nameof(category), category, "Every agent sets no rule for this category");
-        }
-    }
 
     private static void Room(int count)
     {
@@ -604,18 +700,27 @@ public sealed record AgentRules
         return _agents.Any(agent => Same(agent.Name, name)) ? this : this with { Agents = [.. _agents, new KnownAgent(name, Run: null)] };
     }
 
-    private AgentRules Set(FieldCategory category, CategoryRule rule)
+    private AgentRules Set(TypeRule scope, AccessRule? rule, bool checkRoom = true)
     {
-        Ruled(category);
-        return this with { Rules = new Dictionary<FieldCategory, CategoryRule>(Rules) { [category] = rule } };
-    }
+        var known = scope.Agent is { } agent ? Known(agent) : this;
 
-    private AgentRules SetFor(string agent, FieldCategory category, CategoryRule? rule)
-    {
-        Ruled(category);
-        var known = Known(agent);
-        List<AgentCategoryRule> kept = [.. known.AgentCategories.Where(own => !(Same(own.Agent, agent) && own.Category == category))];
+        if (scope.Project is { Length: 0 })
+        {
+            throw new ArgumentException("a rule's project has a name", nameof(scope));
+        }
 
-        return known with { AgentCategories = rule is { } set ? [.. kept, new AgentCategoryRule(agent, category, set)] : kept };
+        List<TypeRule> kept = [.. known.Rules.Where(held => !held.SameScope(scope))];
+
+        if (rule is { } set)
+        {
+            if (checkRoom && kept.Count >= MaximumRules)
+            {
+                throw new InvalidOperationException($"keypaste keeps at most {MaximumRules} rules");
+            }
+
+            kept.Add(scope with { Rule = set });
+        }
+
+        return known with { Rules = kept };
     }
 }

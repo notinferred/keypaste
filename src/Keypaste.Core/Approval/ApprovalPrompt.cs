@@ -118,6 +118,9 @@ public sealed record ApprovalPrompt
     /// <summary>The UUID of the one item asked about, as hex, or null when the prompt is a picker or the UUID could not be read.</summary>
     public string? Item { get; init; }
 
+    /// <summary>The field's type and what a release of it gives, such as <c>one-time code: current code only</c>; empty when none is known.</summary>
+    public string Typed { get; init; } = string.Empty;
+
     /// <summary>The UUIDs of the items the prompt asks about: the one item, or each candidate on a picker.</summary>
     public IEnumerable<string> AskedItems => Item is { } item ? [item] : Candidates.Select(candidate => candidate.Item);
 

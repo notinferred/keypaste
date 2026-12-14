@@ -416,7 +416,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AnAllowedRelease_IsRecordedAsAllowed()
     {
         using var automatic = new ApproverFixture();
-        automatic.Rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Password, confirmed: true);
+        automatic.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
         await using var owner = StartOwner(automatic);
         await using var client = await AttachedAsync(owner);
 
@@ -427,7 +427,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal(0, automatic.Channel.Asked);
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("allowed", line.GetProperty("method").GetString());
-        Assert.Equal("released without asking: the person allows passwords for every agent", line.GetProperty("reason").GetString());
+        Assert.Equal("released without asking: the person allows secrets for every agent [secret: the value]", line.GetProperty("reason").GetString());
         Assert.NotNull(line.GetProperty("args").GetProperty("reason_sha256").GetString());
         Assert.DoesNotContain(ApproverFixture.Sentinel, _log.Text(), StringComparison.Ordinal);
     }
@@ -524,7 +524,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AReleaseTheOwnerCannotRecord_IsRefusedWithNothingInIt()
     {
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = Sees.Allowing(FieldCategory.Password, confirmed: true);
+        policed.Rules.Rules = Sees.Allowing(FieldType.Secret);
         policed.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner(policed);
         await using var client = await AttachedAsync(owner);

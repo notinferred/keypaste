@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Keypaste.Core.Agents;
 
 namespace Keypaste.Core;
 
@@ -43,7 +42,7 @@ public enum ItemKind
 }
 
 /// <summary>
-/// The one rule that gives an item its kind, which the app's places, search, smart groups, agents' searches and their rules' categories all read:
+/// The one rule that gives an item its kind, which the app's places, search, smart groups, agents' searches and the fixed types of its fields all read:
 /// the kind the entry keeps, or, where it keeps none, the one its tags, icon and fields give.
 /// </summary>
 public static class ItemKinds
@@ -53,6 +52,12 @@ public static class ItemKinds
 
     /// <summary>What keypaste 1.0.0 kept and agents received for <see cref="ItemKind.Project"/>, still read as it.</summary>
     public const string FormerProjectName = "environment";
+
+    /// <summary>The tag that makes an item without a kept kind a card, as 1Password's import and keypaste's Bitwarden import write it; matched in any case.</summary>
+    public const string CardTag = "Credit Card";
+
+    /// <summary>The tag that makes an item without a kept kind an identity, as 1Password's import and keypaste's Bitwarden import write it; matched in any case.</summary>
+    public const string IdentityTag = "Identity";
 
     /// <summary>A kind as the file keeps it and agents read it: <c>login</c>, <c>api_key</c>, <c>secure_note</c> and so on, and <c>none</c>.</summary>
     /// <param name="kind">The kind.</param>
@@ -83,8 +88,8 @@ public static class ItemKinds
     /// <param name="hasPassword">Whether its password holds something.</param>
     /// <param name="hasNotes">Whether its notes hold something.</param>
     /// <returns>
-    /// A kept kind <see cref="TryParse"/> reads, other than <c>none</c>, which is no kind to keep. Without one: a <see cref="FieldCategories.CardTag"/> tag makes a card and an
-    /// <see cref="FieldCategories.IdentityTag"/> tag an identity, in any case; then the icon's kind; then a username or URL makes a login, notes with no
+    /// A kept kind <see cref="TryParse"/> reads, other than <c>none</c>, which is no kind to keep. Without one: a <see cref="ItemKinds.CardTag"/> tag makes a card and an
+    /// <see cref="ItemKinds.IdentityTag"/> tag an identity, in any case; then the icon's kind; then a username or URL makes a login, notes with no
     /// password a note, and anything else tagged into a project a project item; otherwise none. A kept <c>none</c>, or a name this rule does not know, is read as if absent.
     /// </returns>
     internal static ItemKind Of(string? kept, IEnumerable<string> tags, ItemKind drawn, bool hasUsernameOrUrl, bool hasPassword, bool hasNotes)
@@ -98,8 +103,8 @@ public static class ItemKinds
 
         List<string> held = [.. tags];
 
-        return held.Contains(FieldCategories.CardTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Card
-            : held.Contains(FieldCategories.IdentityTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Identity
+        return held.Contains(ItemKinds.CardTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Card
+            : held.Contains(ItemKinds.IdentityTag, StringComparer.OrdinalIgnoreCase) ? ItemKind.Identity
             : drawn != ItemKind.None ? drawn
             : hasUsernameOrUrl ? ItemKind.Login
             : hasNotes && !hasPassword ? ItemKind.SecureNote

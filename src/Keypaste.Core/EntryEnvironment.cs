@@ -14,7 +14,7 @@ namespace Keypaste.Core;
 /// computer's rules or because one of the entry's own tags names a protected environment, which is asked every time.
 /// Null when the vault's rules file in <see cref="KeypasteHome.AgentsDirectory"/> could not be read, which refuses every agent request until it reads again.
 /// </param>
-/// <remarks>The rule is one for every project and live approval goes by the entry's tags, so every environment of one entry says the same.</remarks>
+/// <remarks>Each of the entry's variables is decided by its type and the rules for Every agent in that project; live approval goes by the entry's tags.</remarks>
 public sealed record EntryEnvironment(string Project, string Environment, bool? ApprovalRequired)
 {
     /// <summary>
@@ -54,14 +54,20 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
             return [];
         }
 
-        bool? required = rules.TryRead(out var read, out _)
-            ? read.RuleFor(FieldCategory.ProjectVariable) != CategoryRule.Allow || EnvProfileNames.RequiresLiveApproval(tags)
-            : null;
+        var read = rules.TryRead(out var held, out _) ? held : null;
+        var item = vault.EntryUuid(entry);
+        var kind = vault.Find(entry)?.Kind ?? ItemKind.None;
+        var fields = (vault.Fields(entry) ?? []).Where(field => EnvConvention.IsEnvNamedField(field.Name)).ToList();
+        var live = EnvProfileNames.RequiresLiveApproval(tags);
+
+        bool? Required(string project) => read is null
+            ? null
+            : live || fields.Any(field => read.Decide(null, item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected), [project]).Rule != AccessRule.Allow);
 
         var snapshot = vault.ReadEnvSnapshot();
         var now = clock.GetUtcNow();
 
-        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, required)
+        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, Required(place.Project))
         {
             Problems = OwnProblems(snapshot, entry, place.Project, place.Environment, now),
         })];

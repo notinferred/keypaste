@@ -1,6 +1,8 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
+using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Cli.Tests;
@@ -31,10 +33,10 @@ public sealed class AgentsVerbTests : IDisposable
     {
         var acme = Path.Combine(Path.GetDirectoryName(_harness.VaultPath)!, "acme.kdbx");
 
-        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", acme));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "note=block", "--vault", acme));
 
         Assert.True(RulesOf(acme).TryRead(out var work, out var problem), problem);
-        Assert.Equal(CategoryRule.Block, work.RuleFor("claude-code", FieldCategory.Notes));
+        Assert.Equal(AccessRule.Block, work.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         Assert.False(File.Exists(Rules.Path));
     }
 
@@ -49,14 +51,15 @@ public sealed class AgentsVerbTests : IDisposable
     }
 
     [Fact]
-    public void With_no_file_it_lists_every_category_asked_and_writes_nothing()
+    public void With_no_file_it_lists_every_type_at_its_default_and_writes_nothing()
     {
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
 
-        Assert.Contains("passwords", _harness.Out, StringComparison.Ordinal);
-        Assert.Contains("passkeys", _harness.Out, StringComparison.Ordinal);
-        Assert.Contains("block", _harness.Out, StringComparison.Ordinal);
-        Assert.DoesNotContain("allow", _harness.Out, StringComparison.Ordinal);
+        Assert.Matches(@"text\s+allow\s+the value", _harness.Out);
+        Assert.Matches(@"secret\s+ask\s+the value", _harness.Out);
+        Assert.Matches(@"otp\s+ask\s+current code only", _harness.Out);
+        Assert.Matches(@"setup-key\s+block", _harness.Out);
+        Assert.Matches(@"private-key\s+block", _harness.Out);
         Assert.False(File.Exists(Rules.Path));
     }
 
@@ -89,19 +92,19 @@ public sealed class AgentsVerbTests : IDisposable
     public async Task Set_that_loosens_goes_on_only_once_the_person_allows_it(bool allows)
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
-        var rules = AgentRules.Defaults.With("claude-code", FieldCategory.Notes, CategoryRule.Block);
+        var rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block, "claude-code");
         owner.Settings.Rules = rules;
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
-        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "set", "claude-code", "notes=ask", "--vault", _harness.VaultPath));
+        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "set", "claude-code", "note=ask", "--vault", _harness.VaultPath));
 
         var asked = Assert.Single(owner.Asked.Changes);
-        Assert.Equal(("claude-code", "keypaste agents set notes=ask"), (asked.Item, asked.Command));
-        Assert.Equal(["notes: its own Block becomes its own Ask"], asked.Changes);
+        Assert.Equal(("claude-code", "keypaste agents set note=ask"), (asked.Item, asked.Command));
+        Assert.Equal(["notes: Block becomes Ask for claude-code"], asked.Changes);
         Assert.Contains("will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(allows ? CategoryRule.Ask : CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Notes));
+        Assert.Equal(allows ? AccessRule.Ask : AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         var line = Assert.Single(File.ReadAllLines(KeypasteHome.AuditPath(Home)), line => line.Contains("\"claude-code\"", StringComparison.Ordinal));
         Assert.Contains(allows ? "\"method\":\"prompt\"" : "\"decision\":\"denied\"", line, StringComparison.Ordinal);
     }
@@ -112,10 +115,10 @@ public sealed class AgentsVerbTests : IDisposable
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
 
-        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "notes=block", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "note=block", "--vault", _harness.VaultPath));
 
         Assert.Empty(owner.Asked.Changes);
-        Assert.Equal(CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Notes));
+        Assert.Equal(AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         Assert.Contains("\"method\":\"rules-changed\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
     }
 
@@ -124,10 +127,10 @@ public sealed class AgentsVerbTests : IDisposable
     public void Set_that_loosens_is_refused_with_nothing_holding_the_vault()
     {
         Directory.CreateDirectory(Home);
-        Assert.True(Rules.TryWrite(AgentRules.Defaults.With("claude-code", FieldCategory.Notes, CategoryRule.Block), seal: null, out var problem), problem);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block, "claude-code"), seal: null, out var problem), problem);
         var before = File.ReadAllText(Rules.Path);
 
-        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "notes=ask"));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "note=ask"));
 
         Assert.Contains("holds only once you allow it in the keypaste app", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(Rules.Path));
@@ -226,19 +229,20 @@ public sealed class AgentsVerbTests : IDisposable
     [Fact]
     public void The_list_shows_an_agents_own_rules_and_kept_answers_by_their_keys()
     {
-        var answer = new RememberedAnswer("claude-code", "0123456789abcdef0123456789abcdef", "password", CategoryRule.Allow);
+        var answer = new RememberedAnswer("claude-code", "0123456789abcdef0123456789abcdef", "password", AccessRule.Allow);
         var pick = new RememberedPick("claude-code", "services/Mail", "password", "fedcba9876543210fedcba9876543210");
         Directory.CreateDirectory(Home);
-        Assert.True(Rules.TryWrite(AgentRules.Defaults.With("claude-code", FieldCategory.Notes, CategoryRule.Block).Remembering(answer, confirmed: true).Remembering(pick, confirmed: true), seal: null, out var problem), problem);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block, "claude-code").Remembering(answer, confirmed: true).Remembering(pick, confirmed: true), seal: null, out var problem), problem);
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         var text = _harness.Out;
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "--json"));
 
-        Assert.Contains("ITS OWN RULE", text, StringComparison.Ordinal);
+        Assert.Matches(@"note\s+claude-code\s+every\s+every\s+block", text);
         Assert.Contains($"{AgentRules.KeyOf(answer)}  always allows password of item 0123456789abcdef0123456789abcdef", text, StringComparison.Ordinal);
         Assert.Contains($"{AgentRules.KeyOf(pick)}  always picks item fedcba9876543210fedcba9876543210 for password of services/Mail", text, StringComparison.Ordinal);
-        Assert.Contains("\"kind\":\"agent-rule\",\"agent\":\"claude-code\",\"value\":\"notes\",\"rule\":\"block\"", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("\"kind\":\"rule\",\"type\":\"note\",\"agent\":\"claude-code\",\"project\":null,\"this_vault\":false,\"rule\":\"block\"", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("{\"kind\":\"type\",\"type\":\"otp\",\"rule\":\"ask\",\"release\":\"current-code\"}", _harness.Out, StringComparison.Ordinal);
         Assert.Contains($"\"key\":\"{AgentRules.KeyOf(pick)}\"", _harness.Out, StringComparison.Ordinal);
     }
 
@@ -247,22 +251,23 @@ public sealed class AgentsVerbTests : IDisposable
     public async Task Set_and_forget_go_to_the_process_holding_the_vault_and_give_less_only()
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
-        var answer = new RememberedAnswer("claude-code", "0123456789abcdef0123456789abcdef", "password", CategoryRule.Allow);
-        owner.Settings.Rules = AgentRules.Defaults.Allowing(FieldCategory.Totp, confirmed: true).Remembering(answer, confirmed: true);
+        var answer = new RememberedAnswer("claude-code", "0123456789abcdef0123456789abcdef", "password", AccessRule.Allow);
+        owner.Settings.Rules = AgentRules.Defaults.Allowing(FieldType.OneTimeCode).Remembering(answer, confirmed: true);
 
-        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "totp=block", "--vault", _harness.VaultPath));
-        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "totp=every", "--vault", _harness.VaultPath));
-        Assert.Contains("only the app's agent page sets", _harness.Err, StringComparison.Ordinal);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "otp=block", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "otp=every", "--vault", _harness.VaultPath));
+        Assert.Contains("only the app sets", _harness.Err, StringComparison.Ordinal);
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "forget", "claude-code", AgentRules.KeyOf(answer), "--vault", _harness.VaultPath));
 
-        Assert.Equal(CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Totp));
+        Assert.Equal(AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.OneTimeCode), "claude-code"));
         Assert.Empty(owner.Settings.Rules.Answers);
         Assert.Contains("sealed by the keypaste app", _harness.Err, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("set", "password=allow")]
-    [InlineData("set", "passkey=block")]
+    [InlineData("set", "notes=block")]
+    [InlineData("set", "private-key=ask")]
     [InlineData("set", "password")]
     [InlineData("forget", "0123456789ab")]
     public void A_set_or_forget_that_cannot_be_made_from_a_terminal_writes_nothing(string verb, string value)
@@ -282,7 +287,7 @@ public sealed class AgentsVerbTests : IDisposable
     public async Task Remove_that_loosens_goes_on_only_once_the_person_allows_it(bool allows)
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
-        var rules = AgentRules.Defaults.Allowing(FieldCategory.Notes, confirmed: true).With("claude-code", FieldCategory.Notes, CategoryRule.Block);
+        var rules = AgentRules.Defaults.Allowing(FieldType.Note).Ruling(FieldType.Note, AccessRule.Block, "claude-code");
         owner.Settings.Rules = rules;
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
@@ -292,9 +297,9 @@ public sealed class AgentsVerbTests : IDisposable
 
         var asked = Assert.Single(owner.Asked.Changes);
         Assert.Equal(("claude-code", "keypaste agents rm"), (asked.Item, asked.Command));
-        Assert.Contains("notes: its own Block becomes Every agent's Allow", asked.Changes);
+        Assert.Contains("notes: its own Block becomes Allow", asked.Changes);
         Assert.Contains("will ask you to allow this change", _harness.Err, StringComparison.Ordinal);
-        Assert.Equal(allows ? null : CategoryRule.Block, owner.Settings.Rules.RuleFor("claude-code", FieldCategory.Notes));
+        Assert.Equal(allows ? null : AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         Assert.Equal(!allows, owner.Settings.Rules.Agents.Any(agent => agent.Name == "claude-code"));
         var line = Assert.Single(File.ReadAllLines(KeypasteHome.AuditPath(Home)), line => line.Contains("\"claude-code\"", StringComparison.Ordinal));
         Assert.Contains(allows ? "\"method\":\"prompt\"" : "\"decision\":\"denied\"", line, StringComparison.Ordinal);
@@ -305,7 +310,7 @@ public sealed class AgentsVerbTests : IDisposable
     public async Task Remove_that_loosens_nothing_is_made_without_asking()
     {
         await using var owner = SessionOwner.Start(_harness, records: true);
-        var rules = AgentRules.Defaults.WithRun("claude-code", run: true).With("claude-code", FieldCategory.Notes, CategoryRule.Ask);
+        var rules = AgentRules.Defaults.WithRun("claude-code", run: true).Ruling(FieldType.Note, AccessRule.Ask, "claude-code");
         owner.Settings.Rules = rules;
         Directory.CreateDirectory(Home);
         Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
@@ -341,11 +346,11 @@ public sealed class AgentsVerbTests : IDisposable
     [Theory]
     [InlineData("set", "claude-code")]
     [InlineData("set", "claude-code", "--run", "maybe")]
-    [InlineData("set", "claude-code", "notes=block", "--run", "on")]
+    [InlineData("set", "claude-code", "note=block", "--run", "on")]
     [InlineData("set", "*", "--run", "on")]
     [InlineData("set", "--run", "on")]
     [InlineData("set", "--every")]
-    [InlineData("set", "--every", "notes=block")]
+    [InlineData("set", "--every", "note=block")]
     [InlineData("set", "claude-code", "--every", "--run", "on")]
     [InlineData("--run", "on")]
     [InlineData("rm")]

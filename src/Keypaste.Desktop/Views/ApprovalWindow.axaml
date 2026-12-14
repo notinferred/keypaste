@@ -59,6 +59,8 @@
             <TextBlock Classes="claim-line size-13" Text="Protected &#x00B7; asked every time" />
           </StackPanel>
 
+          <TextBlock Name="TypedLine" Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding Typed}" IsVisible="{Binding HasTyped}" />
+
           <StackPanel Name="TypedForLine" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTypedFor}">
             <ctl:KpIcon Classes="claim-muted" Icon="lock" Size="14" VerticalAlignment="Center" />
             <TextBlock Classes="claim-line size-13" TextWrapping="Wrap" Text="{Binding TypedForLine}" />

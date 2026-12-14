@@ -79,7 +79,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
     [Fact]
     public async Task Answers_kept_before_the_upgrade_stay_and_release_after_a_lock_and_a_restart()
     {
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, _owner.GithubId, "password", CategoryRule.Allow), confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, _owner.GithubId, "password", AccessRule.Allow), confirmed: true);
 
         var before = await _owner.RequestAsync("work/github", "password");
         _owner.Lifetime.End();
@@ -96,7 +96,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
     public async Task The_first_prompt_after_the_upgrade_says_the_button_now_lasts_until_lock_and_no_later_one_does()
     {
         var bob = new EntryName("work", "gitlab");
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", CategoryRule.Allow), confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", AccessRule.Allow), confirmed: true);
         _channel.Answer = ApprovalAnswer.Denied;
 
         await _owner.RequestAsync("work/github", "password");
@@ -113,7 +113,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
     [Fact]
     public async Task A_prompt_nobody_answered_leaves_the_upgrade_notice_for_the_next()
     {
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", CategoryRule.Allow), confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", AccessRule.Allow), confirmed: true);
         _channel.Answer = ApprovalAnswer.TimedOut;
 
         await _owner.RequestAsync("work/github", "password");
@@ -179,7 +179,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await _owner.RequestAsync("work/github", "password");
 
-        _owner.Authority.ChangeRules(_agent, rules => rules.With(_agent, FieldCategory.Notes, CategoryRule.Block), "keypaste app", out _);
+        _owner.Authority.ChangeRules(_agent, rules => rules.Ruling(FieldType.Note, AccessRule.Block, _agent), "keypaste app", out _);
         var endedAtChange = Ended().GetProperty("reason").GetString();
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var next = await _owner.RequestAsync("work/github", "password");
@@ -197,7 +197,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await _owner.RequestAsync("work/github", "password");
 
-        _owner.Authority.ChangeRules("every agent", rules => rules.With(FieldCategory.Notes, CategoryRule.Block), "keypaste app", out _);
+        _owner.Authority.ChangeRules("every agent", rules => rules.Ruling(FieldType.Note, AccessRule.Block), "keypaste app", out _);
 
         Assert.Equal(UntilLockedAnswers.EndedByRuleChange, Ended().GetProperty("reason").GetString());
     }
@@ -237,9 +237,9 @@ public sealed class UntilLockedAnswerTests : IDisposable
     [Theory]
     [InlineData(AlwaysAllowLasts.UntilLocked)]
     [InlineData(AlwaysAllowLasts.UntilRemoved)]
-    public async Task A_pick_is_not_followed_to_an_item_edited_into_a_Blocked_category(AlwaysAllowLasts lasts)
+    public async Task A_pick_is_not_followed_to_an_item_edited_into_a_project_its_rule_blocks(AlwaysAllowLasts lasts)
     {
-        _rules.Rules = AgentRules.Defaults.With(_agent, FieldCategory.ProjectVariable, CategoryRule.Block) with { AlwaysAllowLasts = lasts };
+        _rules.Rules = AgentRules.Defaults.Setting(new TypeRule(null, _agent, ThisVault: false, "acme-api", AccessRule.Block), AccessRule.Block, confirmed: false) with { AlwaysAllowLasts = lasts };
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
         var picked = await _owner.RequestAsync("services/Mail", "DEPLOY_TOKEN");
@@ -260,7 +260,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await _owner.RequestAsync("work/github", "password");
 
-        _rules.Rules = _rules.Rules with { ShowsUsername = false };
+        _rules.Rules = _rules.Rules.Ruling(FieldType.Text, AccessRule.Ask);
         _channel.Answer = ApprovalAnswer.Denied;
         var next = await _owner.RequestAsync("work/github", "password");
 
@@ -324,8 +324,8 @@ public sealed class UntilLockedAnswerTests : IDisposable
 
         // Set beside the owner, as a sealed file read afresh would hold it, so the answer is not ended first.
         _rules.Rules = _rules.Rules
-            .Forgetting(new RememberedAnswer(_agent, _owner.GithubId, "password", CategoryRule.Allow))
-            .Remembering(new RememberedAnswer(_agent, _owner.GithubId, "password", CategoryRule.Block), confirmed: true);
+            .Forgetting(new RememberedAnswer(_agent, _owner.GithubId, "password", AccessRule.Allow))
+            .Remembering(new RememberedAnswer(_agent, _owner.GithubId, "password", AccessRule.Block), confirmed: true);
         var refused = await _owner.RequestAsync("work/github", "password");
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (refused.Decision, refused.Method, refused.Value));

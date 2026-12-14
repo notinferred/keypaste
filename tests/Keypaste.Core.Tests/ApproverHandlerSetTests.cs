@@ -54,7 +54,7 @@ public sealed class ApproverHandlerSetTests
     public async Task EveryFieldAllowed_StillAsksThePerson()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Password, confirmed: true);
+        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
 
         var refused = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
@@ -67,7 +67,7 @@ public sealed class ApproverHandlerSetTests
     public async Task ASetHoldingAProtectedEnvironment_IsAskedUnderAnAllow()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Password, confirmed: true);
+        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
         fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -117,7 +117,7 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        fixture.Rules.Rules = AgentRules.Defaults.With(FieldCategory.Notes, CategoryRule.Block);
+        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block);
 
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
 
@@ -220,7 +220,7 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Source.Added.Add(Item("ops", "db", "https://db.example.org", username: "deploy"));
         fixture.Source.Added.Add(Item("ops", "cache", "https://cache.example.net", username: "deploy"));
-        fixture.Rules.Rules = AgentRules.Defaults with { ShowsUsername = false };
+        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Text, AccessRule.Ask);
         var set = Set(new("ops/db", "password"), new("ops/cache", "password"));
 
         var hidden = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);

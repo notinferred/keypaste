@@ -41,6 +41,9 @@ public sealed record SetPrompt
     /// <summary>Each field asked for, the anchor's first.</summary>
     public required IReadOnlyList<SetPromptField> Fields { get; init; }
 
+    /// <summary>Each field's type and what a release of it gives, in <see cref="Fields"/>' order; empty when none is known.</summary>
+    public IReadOnlyList<string> Typed { get; init; } = [];
+
     /// <summary>The item of each field, in <see cref="Fields"/> order.</summary>
     public IEnumerable<string> NamedEntries => Fields.Select(asked => asked.Entry);
 

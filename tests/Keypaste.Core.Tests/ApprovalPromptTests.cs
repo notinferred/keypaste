@@ -52,7 +52,8 @@ public sealed class ApprovalPromptTests
     /// default, no duration and no position a reason could choose. <c>Item</c> is the one item's UUID, read from the vault.
     /// <c>ItemTitle</c> is the item's own title, sanitized as <c>Entry</c> is; <c>Protected</c> is read from the item's tags and
     /// only takes Always allow away, as <c>TypedFor</c>, read from the item's own mark, does; <c>Identity</c> is what the operating system said of the connection, never the request's
-    /// text. None holds a default, a duration or a position.
+    /// text. <c>Typed</c> is the field's type and release form, read from the vault and decided by the rules, never the request's text.
+    /// None holds a default, a duration or a position.
     /// </remarks>
     [Fact]
     public void ThePromptHasNoMember_AReasonCouldUseToChangeTheDefaultOrTheDeadline()
@@ -81,6 +82,7 @@ public sealed class ApprovalPromptTests
                 "ReasonWasAltered",
                 "ReasonWasTruncated",
                 "SaysLastsChanged",
+                "Typed",
                 "TypedFor",
             ],
             members.Order(StringComparer.Ordinal));

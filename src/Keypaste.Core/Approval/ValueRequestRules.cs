@@ -143,11 +143,11 @@ public static class ValueRequestRules
     /// <param name="runs">Whether this agent may run commands, which Use once needs; true for a run or the hook.</param>
     /// <param name="deniedAt">When the person denied this name for this requester in this unlock, or null.</param>
     /// <returns>The plan.</returns>
-    public static ValuePlan Plan(ValueRequester requester, bool forField, string stage, ValueHolding holding, CategoryRule rule, bool runs, DateTimeOffset? deniedAt)
+    public static ValuePlan Plan(ValueRequester requester, bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs, DateTimeOffset? deniedAt)
     {
         ArgumentNullException.ThrowIfNull(stage);
 
-        if (rule == CategoryRule.Block)
+        if (rule == AccessRule.Block)
         {
             return new ValuePlan(ValueStep.Refuse, UseOnceOffer.Offered, AuditMethod.Blocked, $"{(forField ? "custom fields" : "project variables")} are blocked for this agent");
         }

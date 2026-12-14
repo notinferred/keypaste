@@ -723,8 +723,8 @@ internal sealed partial class KeePassInterop
     private static List<string> StaleKindTags(PwEntry entry, ItemKind kind) =>
     [
         .. TagsOf(entry).Where(tag =>
-            (kind != ItemKind.Card && string.Equals(tag, Agents.FieldCategories.CardTag, StringComparison.OrdinalIgnoreCase))
-            || (kind != ItemKind.Identity && string.Equals(tag, Agents.FieldCategories.IdentityTag, StringComparison.OrdinalIgnoreCase))),
+            (kind != ItemKind.Card && string.Equals(tag, ItemKinds.CardTag, StringComparison.OrdinalIgnoreCase))
+            || (kind != ItemKind.Identity && string.Equals(tag, ItemKinds.IdentityTag, StringComparison.OrdinalIgnoreCase))),
     ];
 
     /// <summary>

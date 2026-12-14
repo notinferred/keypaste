@@ -100,8 +100,8 @@ internal static class ToolText
         why your task needs it. Do not retry run. This call was recorded in the audit log.
         """;
 
-    /// <summary>Why a request was refused because the person blocks its field's category for agents.</summary>
-    /// <remarks>Names no category, as <see cref="ReleasedUnasked"/> names none, so a refusal maps nothing of the person's rules (T-4).</remarks>
+    /// <summary>Why a request was refused because the person's rules block its field's type for agents.</summary>
+    /// <remarks>Names no type, as <see cref="ReleasedUnasked"/> names none, so a refusal maps nothing of the person's rules (T-4).</remarks>
     internal const string Blocked = """
         keypaste: DENIED. The person does not let agents have this kind of value, so keypaste refused it
         without asking them. Do not retry: no answer changes until they change their rules in keypaste.

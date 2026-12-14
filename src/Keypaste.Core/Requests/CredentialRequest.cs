@@ -109,6 +109,9 @@ public sealed record CredentialReply
     /// <summary>Whether this answers a request for an attachment, whose reply may carry <see cref="EntryAttachment.MaximumSize"/> bytes; never sent.</summary>
     internal bool ForAttachment { get; init; }
 
+    /// <summary>The field's type and what a release of it gives, such as <c>one-time code: current code only</c>, for the audit line; never sent.</summary>
+    internal string? Typed { get; init; }
+
     /// <summary>A description with the credential left out.</summary>
     /// <returns>The decision and method, and never the value.</returns>
     public override string ToString() =>

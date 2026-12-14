@@ -49,7 +49,7 @@ public sealed class TypedOneTimeCodeReleaseTests : IDisposable
     {
         var source = new VaultCredentialSource(() => _vault, new ManualClock(_at09));
 
-        var read = source.TryRead(_github, _field, out var released, out var failure, out _);
+        var read = source.TryReadTyped(_github, _field, out var released, out var failure, out _);
 
         using (released)
         {
@@ -76,7 +76,7 @@ public sealed class TypedOneTimeCodeReleaseTests : IDisposable
     [Fact]
     public async Task Custom_fields_allowed_release_the_current_code_unasked_never_the_setup_key()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true));
+        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.OneTimeCode));
 
         var reply = await approver.Handler.RequestAsync(Request(), "conn-1", Token);
 

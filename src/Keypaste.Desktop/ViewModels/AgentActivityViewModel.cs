@@ -491,7 +491,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         Status = Describe(
             status,
             status is AuthorityStatus.Serving && rules is not null
-                ? [.. FieldCategories.Ruled.Where(category => rules.RuleFor(category) == CategoryRule.Allow).Select(FieldCategories.Shown)]
+                ? [.. RuledType.All.Where(type => rules.ForTarget(type).Rule == AccessRule.Allow).Select(type => type.Shown)]
                 : []);
         AuditRefusal = status is AuthorityStatus.Serving && _authority?.LastAuditFailure is { } failure
             ? _authority.LastAuditFailureIsWrite ? Unwritten(failure) : Unrecorded(failure)
@@ -501,7 +501,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>What every agent sees of an item without asking, as the defaults set it.</summary>
     private static string Seen(AgentRules rules)
     {
-        var seen = rules.ShowsUsername ? Resources.Strings.CanSeeUsernames : Resources.Strings.CanSeeUsernamesOnRequest;
+        var seen = rules.Shows(null, Core.FieldType.Text) ? Resources.Strings.CanSeeUsernames : Resources.Strings.CanSeeUsernamesOnRequest;
         return rules.ShowsLinkedHosts ? $"{seen} {Resources.Strings.CanSeeHostsAndReferences}" : seen;
     }
 

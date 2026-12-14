@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -121,7 +120,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Whether a tag only says what the item is, a card's or an identity's, which no chip shows but every write keeps.</summary>
     internal static bool IsKindTag(string tag) =>
-        string.Equals(tag, FieldCategories.CardTag, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, FieldCategories.IdentityTag, StringComparison.OrdinalIgnoreCase);
+        string.Equals(tag, ItemKinds.CardTag, StringComparison.OrdinalIgnoreCase) || string.Equals(tag, ItemKinds.IdentityTag, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The database server this item is one user of, with every user on it; null for any other item or one with no plain host.</summary>
     [ObservableProperty]

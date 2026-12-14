@@ -497,7 +497,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 request.Exposure,
                 reply.Session,
                 VaultNamed(request.Vault),
-                reply.Item));
+                reply.Item,
+                reply.Typed));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -618,7 +619,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <inheritdoc/>
     /// <remarks>
     /// Recorded under <c>keypaste agents</c>, naming the agent, or Every agent. A terminal proves no person agreed, so a change that
-    /// would loosen what an agent gets (<see cref="AgentRules.LoosenedBy"/>), such as a run turned on, a Block made Ask, or removing an
+    /// would loosen what an agent gets (<see cref="AgentRules.LoosenedBy(RulesChangeKind, string, string)"/>), such as a run turned on, a Block made Ask, or removing an
     /// agent whose own rules are stricter than Every agent's, is put to the person first, listing what loosens, as a terminal's edit
     /// is; a refusal changes nothing and is recorded. One that narrows or changes nothing is made unasked, and a set or a forget that
     /// would release more unasked is refused. What it writes is sealed with the vault's key.
@@ -1503,14 +1504,18 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
-            var blocked = entries
-                .Select(entry => (Category: _inner.Category(entry.Name, entry.Field), Item: _inner.ItemId(entry.Name), entry.Field))
-                .Select(entry => (entry.Category, Decided: rules.Decide(request.ClientLabel, entry.Item, entry.Field, entry.Category)))
-                .FirstOrDefault(entry => entry.Decided.Rule == CategoryRule.Block);
+            var decisions = entries.Select(entry => (entry.Field, Decided: _inner.Decide(rules, request.ClientLabel, entry.Name, entry.Field))).ToList();
 
-            if (blocked.Decided.Rule == CategoryRule.Block)
+            if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
             {
-                (refused, refusedMethod) = ($"a variable of the set is in a blocked category: {ApproverHandler.Blocked(blocked.Category, blocked.Decided.Level)}", AuditMethod.Blocked);
+                (refused, refusedMethod) = ($"a variable of the set is blocked: {ApproverHandler.Blocked(blocked.Decided)}", AuditMethod.Blocked);
+                return false;
+            }
+
+            // A run receives a value or a current code; a type with no release of its own yet never reaches one.
+            if (decisions.FirstOrDefault(entry => !FieldRelease.Reaches(entry.Decided.Type)) is { Field: { } unreleased } held)
+            {
+                (refused, refusedMethod) = ($"{unreleased} is a {FieldTypes.Word(held.Decided.Type)}, which a run does not receive yet", AuditMethod.Blocked);
                 return false;
             }
 

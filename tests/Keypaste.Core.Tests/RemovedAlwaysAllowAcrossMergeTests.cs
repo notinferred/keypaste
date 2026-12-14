@@ -89,7 +89,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
     private async Task<RememberedAnswer> RemoveAnAlwaysAllowAfterSnapshotAsync()
     {
         var rules = Rules(_vault);
-        var answer = new RememberedAnswer(_agent, _vault.EntryUuid(new EntryName("work", "github"))!, "password", CategoryRule.Allow);
+        var answer = new RememberedAnswer(_agent, _vault.EntryUuid(new EntryName("work", "github"))!, "password", AccessRule.Allow);
         Assert.True(rules.TryChange(held => held.Remembering(answer, confirmed: true), out var problem), problem);
 
         var released = await RequestAsync(_vault, rules);

@@ -14,13 +14,13 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// <c>keypaste agents</c>: lists the rules Every agent follows on this computer, then each agent's own exceptions and the answers
-/// kept for it; <c>set</c> turns an agent's run on or off, sets its own rule for a kind of value, or turns Every agent's run on or
+/// kept for it; <c>set</c> turns an agent's run on or off, sets its own rule for a field type, or turns Every agent's run on or
 /// off; <c>forget</c> forgets a kept Always allow or pick; <c>rm</c> forgets an agent.
 /// </summary>
 /// <remarks>
 /// The rules live in the vault's file under the keypaste home, sealed with a key the vault holds, so a change goes to the
 /// process holding the vault, which makes and seals it. A terminal proves no person agreed, so a change that would loosen what an
-/// agent gets (<see cref="AgentRules.LoosenedBy"/>), such as a run turned on, a Block made Ask, or removing an agent whose own rules
+/// agent gets (<see cref="AgentRules.LoosenedBy(Keypaste.Core.Requests.RulesChangeKind, string, string)"/>), such as a run turned on, a Block made Ask, or removing an agent whose own rules
 /// are stricter than Every agent's, is made only once the person allows it there, and a set or a forget never releases more unasked
 /// (<see cref="AgentRules.Narrowing"/>, <see cref="AgentRules.ForgettingKey"/>). With nothing holding the vault only a change
 /// that gives less can be made, and it is written unsealed, which leaves every agent at the defaults until the owner sets the rules again.
@@ -35,7 +35,7 @@ internal static class AgentsCommand
     private static readonly Option<bool> _every = Syntax.Flag("--every", "only the rules every agent follows");
     private static readonly Option<bool> _everySet = Syntax.Flag("--every", "change Every agent's run, which the app asks you to confirm before it takes effect");
     private static readonly Argument<string?> _agentNamed = Syntax.Optional("agent", "the agent, as `keypaste agents` lists it");
-    private static readonly Argument<string?> _rule = Syntax.Optional("rule", $"<value>={AgentRuleTarget.Rules}: its own rule for password, custom, variable, totp, notes or attachment");
+    private static readonly Argument<string?> _rule = Syntax.Optional("rule", $"<type>={AgentRuleTarget.Rules}: its own rule for a type, such as secret, note, otp or setup-key");
     private static readonly Argument<string> _agent = Syntax.Operand("agent", "the agent, as `keypaste agents` lists it");
     private static readonly Argument<string> _key = Syntax.Operand("key", "the key `keypaste agents` lists beside the answer");
     private static readonly Option<string> _run = Syntax.Value("--run", "on|off", "whether it may ask to run commands, each run asked");
@@ -45,13 +45,13 @@ internal static class AgentsCommand
         "list the rules agents follow, and change them\n\n"
             + "lists the rules every agent's request to the vault is decided by on this computer, kept for each vault: first what "
             + "Every agent gets, then each agent's own exceptions and what is always allowed or blocked for it. set turns an "
-            + "agent's run on or off, or sets its rule for a kind of value to ask, block or what Every agent sets; forget forgets an "
+            + "agent's run on or off, or sets its rule for a field type to ask, block or every, which removes it so a broader rule or the type's default decides; forget forgets an "
             + "Always allow or pick; rm forgets an agent. each run is still asked; an Allow, and removing an Always block, are made "
             + "in the app, and a change that would give an agent more, such as turning a run on or a block to ask, is confirmed there.",
         List)
     {
         new CliVerb("ls", "list Every agent's rules, then each agent's", List) { _every, CliOptions.Json, CliOptions.Vault },
-        new CliVerb("set", "turn an agent's run on or off or set its rule for a kind of value, or turn Every agent's run on or off", Set)
+        new CliVerb("set", "turn an agent's run on or off or set its rule for a field type, or turn Every agent's run on or off", Set)
         {
             _agentNamed, _rule, _everySet, _run, CliOptions.Vault, CliOptions.Approver,
         },
@@ -75,7 +75,7 @@ internal static class AgentsCommand
         {
             if (line.GetValue(_agentNamed) is not null || run is null)
             {
-                return Usage(context, verb, "--every takes --run on or off and no agent; Every agent's rules for each kind of value are set in the app");
+                return Usage(context, verb, "--every takes --run on or off and no agent; Every agent's rules for each type are set in the app");
             }
 
             return Change(line, context, verb, string.Empty, run == "on" ? RulesChangeKind.EveryRunOn : RulesChangeKind.EveryRunOff, string.Empty);
@@ -93,7 +93,7 @@ internal static class AgentsCommand
 
         if (rule is not null && !AgentRuleTarget.TryParse(rule, out _, out _))
         {
-            return Usage(context, verb, $"a rule is a kind of value and {AgentRuleTarget.Rules}, such as password=block");
+            return Usage(context, verb, $"a rule is a type and {AgentRuleTarget.Rules}, such as secret=block; types: {string.Join(", ", RuledType.All.Select(type => type.Token))}");
         }
 
         return rule is not null
@@ -334,15 +334,24 @@ internal static class AgentsCommand
         Table(
             writer,
             style,
-            ["VALUE", "EVERY AGENT"],
+            ["TYPE", "EVERY AGENT", "GIVES"],
             [
-                [FieldCategories.Shown(FieldCategory.Url), "shown"],
-                [FieldCategories.Shown(FieldCategory.Username), rules.ShowsUsername ? "shown" : "hidden"],
-                ["hosts and references", rules.ShowsLinkedHosts ? "shown" : "hidden"],
-                .. FieldCategories.Ruled.Select(category => new[] { FieldCategories.Shown(category), Word(rules.RuleFor(category)) }),
-                [FieldCategories.Shown(FieldCategory.Passkey), Word(CategoryRule.Block)],
-                ["run commands", OnOff(rules.EveryAgentRuns)],
+                .. RuledType.All.Select(type => Everyone(rules, type)).Select(decided => new[] { decided.Target.Token, Word(decided.Rule), FieldTypes.Gives(decided.Release) }),
+                ["hosts and references", rules.ShowsLinkedHosts ? "shown" : "hidden", string.Empty],
+                ["run commands", OnOff(rules.EveryAgentRuns), string.Empty],
             ]);
+
+        List<TypeRule> set = [.. rules.Rules.Where(rule => !every || rule.Agent is null)];
+
+        if (set.Count > 0)
+        {
+            writer.WriteLine();
+            Table(
+                writer,
+                style,
+                ["TYPE", "AGENT", "PROJECT", "VAULT", "RULE"],
+                [.. set.Select(rule => new[] { rule.Type?.Token ?? "every type", rule.Agent is { } named ? Shown(named) : "every agent", rule.Project ?? "every", rule.ThisVault ? "this" : "every", Word(rule.Rule) })]);
+        }
 
         if (every)
         {
@@ -351,16 +360,6 @@ internal static class AgentsCommand
 
         writer.WriteLine();
         Table(writer, style, ["AGENT", "RUN"], [.. rules.Agents.Select(agent => new[] { Shown(agent.Name), RunShown(rules, agent) })]);
-
-        if (rules.AgentCategories.Count > 0)
-        {
-            writer.WriteLine();
-            Table(
-                writer,
-                style,
-                ["AGENT", "VALUE", "ITS OWN RULE"],
-                [.. rules.AgentCategories.Select(own => new[] { Shown(own.Agent), FieldCategories.Key(own.Category), Word(own.Rule) })]);
-        }
 
         if (rules.KeepsAnyAnswer)
         {
@@ -373,7 +372,7 @@ internal static class AgentsCommand
                     .. rules.Answers.Select(answer => new[]
                     {
                         Shown(answer.Agent), AgentRules.KeyOf(answer),
-                        $"{(answer.Rule == CategoryRule.Allow ? "always allows" : "always blocks")} {Field(answer.Field)} of item {answer.Item}",
+                        $"{(answer.Rule == AccessRule.Allow ? "always allows" : "always blocks")} {Field(answer.Field)} of item {answer.Item}",
                     }),
                     .. rules.Picks.Select(pick => new[]
                     {
@@ -383,6 +382,9 @@ internal static class AgentsCommand
                 ]);
         }
     }
+
+    /// <summary>What decides a type for every agent outside any project: a rule the person set, otherwise the type's default.</summary>
+    private static DecidedRule Everyone(AgentRules rules, RuledType type) => rules.ForTarget(type);
 
     /// <summary>An agent's run as the list shows it: its own switch, or Every agent's marked as followed.</summary>
     private static string RunShown(AgentRules rules, KnownAgent agent) =>
@@ -420,21 +422,17 @@ internal static class AgentsCommand
             json.WriteStartArray();
 
             json.WriteStartObject();
-            json.WriteString("kind", "username");
-            json.WriteString("rule", rules.ShowsUsername ? "shown" : "hidden");
-            json.WriteEndObject();
-
-            json.WriteStartObject();
             json.WriteString("kind", "hosts-and-references");
             json.WriteString("rule", rules.ShowsLinkedHosts ? "shown" : "hidden");
             json.WriteEndObject();
 
-            foreach (var category in FieldCategories.Ruled.Append(FieldCategory.Passkey))
+            foreach (var decided in RuledType.All.Select(type => Everyone(rules, type)))
             {
                 json.WriteStartObject();
-                json.WriteString("kind", "category");
-                json.WriteString("category", FieldCategories.Shown(category));
-                json.WriteString("rule", Word(rules.RuleFor(category)));
+                json.WriteString("kind", "type");
+                json.WriteString("type", decided.Target.Token);
+                json.WriteString("rule", Word(decided.Rule));
+                json.WriteString("release", Release(decided.Release));
                 json.WriteEndObject();
             }
 
@@ -453,13 +451,15 @@ internal static class AgentsCommand
                 json.WriteEndObject();
             }
 
-            foreach (var own in every ? [] : rules.AgentCategories)
+            foreach (var rule in rules.Rules.Where(rule => !every || rule.Agent is null))
             {
                 json.WriteStartObject();
-                json.WriteString("kind", "agent-rule");
-                json.WriteString("agent", own.Agent);
-                json.WriteString("value", FieldCategories.Key(own.Category));
-                json.WriteString("rule", Word(own.Rule));
+                json.WriteString("kind", "rule");
+                WriteOrNull(json, "type", rule.Type?.Token);
+                WriteOrNull(json, "agent", rule.Agent);
+                WriteOrNull(json, "project", rule.Project);
+                json.WriteBoolean("this_vault", rule.ThisVault);
+                json.WriteString("rule", Word(rule.Rule));
                 json.WriteEndObject();
             }
 
@@ -493,10 +493,31 @@ internal static class AgentsCommand
         writer.WriteLine(Encoding.UTF8.GetString(buffer.ToArray()));
     }
 
-    private static string Word(CategoryRule rule) => rule switch
+    private static void WriteOrNull(Utf8JsonWriter json, string key, string? value)
     {
-        CategoryRule.Allow => "allow",
-        CategoryRule.Block => "block",
+        if (value is null)
+        {
+            json.WriteNull(key);
+        }
+        else
+        {
+            json.WriteString(key, value);
+        }
+    }
+
+    /// <summary>A release form as <c>--json</c> names it.</summary>
+    private static string Release(ReleaseForm release) => release switch
+    {
+        ReleaseForm.Value => "value",
+        ReleaseForm.CurrentCode => "current-code",
+        ReleaseForm.UseUnseen => "use-unseen",
+        _ => "never",
+    };
+
+    private static string Word(AccessRule rule) => rule switch
+    {
+        AccessRule.Allow => "allow",
+        AccessRule.Block => "block",
         _ => "ask",
     };
 

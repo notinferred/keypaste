@@ -1,0 +1,169 @@
+using Keypaste.Core.Agents;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// Rules by type: a rule names a type or every type, an agent or Every agent, and optionally this vault and a project; the most specific
+/// rule decides, release forms always apply, a loosening is made only with the person's confirmation in the app, and a type confirmed in
+/// this computer's app keeps the stricter rule when the vault stores a looser one.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class TypeRulesTests
+{
+    private const string _agent = "claude-code";
+    private const string _item = "0123456789abcdef0123456789abcdef";
+
+    [Fact]
+    public void Each_types_default_and_release_form_hold_with_no_rule()
+    {
+        var rules = AgentRules.Defaults;
+
+        Assert.All([FieldType.Text, FieldType.Url, FieldType.Email, FieldType.Date, FieldType.Checkbox], type => Assert.Equal((AccessRule.Allow, ReleaseForm.Value), Decided(rules, type)));
+        Assert.All([FieldType.Secret, FieldType.Note, FieldType.File, FieldType.Certificate], type => Assert.Equal((AccessRule.Ask, ReleaseForm.Value), Decided(rules, type)));
+        Assert.Equal((AccessRule.Ask, ReleaseForm.CurrentCode), Decided(rules, FieldType.OneTimeCode));
+        Assert.All([FieldType.PrivateKey, FieldType.Passkey], type => Assert.Equal(AccessRule.Block, Decided(rules, type).Rule));
+        Assert.Equal(AccessRule.Block, rules.ForTarget(new RuledType(FieldType.OneTimeCode, SetupKey: true)).Rule);
+    }
+
+    /// <summary>The most specific rule decides: an agent's over Every agent's, a project's over none, this vault's over every vault's, a type's over every type's.</summary>
+    [Fact]
+    public void The_most_specific_rule_decides_across_scopes()
+    {
+        var rules = AgentRules.Defaults
+            .Setting(Rule(null, null, null, false), AccessRule.Block, confirmed: true)
+            .Setting(Rule(FieldType.Secret, null, null, false), AccessRule.Allow, confirmed: true)
+            .Setting(Rule(FieldType.Secret, null, null, true), AccessRule.Ask, confirmed: true)
+            .Setting(Rule(null, null, "acme", false), AccessRule.Allow, confirmed: true)
+            .Setting(Rule(FieldType.Secret, _agent, null, false), AccessRule.Block, confirmed: true)
+            .Setting(Rule(null, _agent, "acme", false), AccessRule.Allow, confirmed: true);
+
+        Assert.Equal(AccessRule.Ask, rules.Decide("cursor", null, "TOKEN", FieldType.Secret, []).Rule);
+        Assert.Equal(AccessRule.Block, rules.Decide("cursor", null, "NOTE", FieldType.Note, []).Rule);
+        Assert.Equal(AccessRule.Allow, rules.Decide("cursor", null, "NOTE", FieldType.Note, ["acme"]).Rule);
+        Assert.Equal(AccessRule.Block, rules.Decide(_agent, null, "TOKEN", FieldType.Secret, []).Rule);
+        Assert.Equal(AccessRule.Allow, rules.Decide(_agent, null, "TOKEN", FieldType.Secret, ["acme"]).Rule);
+        Assert.Equal(AccessRule.Allow, rules.Decide(null, null, "TOKEN", FieldType.Secret, ["acme"]).Rule);
+        Assert.Equal(RuleLevel.Rule, rules.Decide(_agent, null, "TOKEN", FieldType.Secret, ["acme"]).Level);
+    }
+
+    /// <summary>An unnamed bridge is decided by rules for Every agent alone, never by an agent's own.</summary>
+    [Fact]
+    public void An_unnamed_bridge_follows_every_agents_rules()
+    {
+        var rules = AgentRules.Defaults.Setting(Rule(FieldType.Secret, _agent, null, false), AccessRule.Allow, confirmed: true);
+
+        Assert.Equal(AccessRule.Ask, rules.Decide(null, null, "TOKEN", FieldType.Secret, []).Rule);
+        Assert.Equal(AccessRule.Allow, rules.Decide(_agent, null, "TOKEN", FieldType.Secret, []).Rule);
+    }
+
+    /// <summary>A rule for every type, and a remembered Allow, never release a setup key, a Private key or a Passkey; only a rule naming one does.</summary>
+    [Fact]
+    public void Only_a_rule_naming_a_never_released_type_loosens_it()
+    {
+        var everyType = AgentRules.Defaults.Setting(Rule(null, _agent, null, false), AccessRule.Allow, confirmed: true)
+            .Remembering(new RememberedAnswer(_agent, _item, "KEY", AccessRule.Allow), confirmed: true);
+        var named = AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.OneTimeCode, SetupKey: true), _agent, false, null, AccessRule.Ask), AccessRule.Allow, confirmed: true);
+
+        Assert.Equal(AccessRule.Block, everyType.Decide(_agent, _item, "KEY", FieldType.PrivateKey, []).Rule);
+        Assert.Equal((AccessRule.Allow, ReleaseForm.CurrentCode), Pair(everyType.Decide(_agent, _item, "OTP", FieldType.OneTimeCode, [])));
+        Assert.Equal((AccessRule.Allow, ReleaseForm.Value), Pair(named.Decide(_agent, null, "OTP", FieldType.OneTimeCode, [])));
+        Assert.True(named.Decide(_agent, null, "OTP", FieldType.OneTimeCode, []).Target.SetupKey);
+    }
+
+    /// <summary>A rule that releases unasked, or lets a never-released type leave, holds only once the person confirmed it, and never from a terminal.</summary>
+    [Theory]
+    [InlineData(FieldType.Secret, AccessRule.Allow)]
+    [InlineData(FieldType.Note, AccessRule.Allow)]
+    [InlineData(FieldType.PrivateKey, AccessRule.Ask)]
+    [InlineData(FieldType.Passkey, AccessRule.Allow)]
+    public void A_loosening_needs_the_persons_confirmation(FieldType type, AccessRule rule)
+    {
+        var scope = Rule(type, _agent, null, false);
+
+        Assert.Same(AgentRules.Defaults, AgentRules.Defaults.Setting(scope, rule, confirmed: false));
+        Assert.Throws<ArgumentException>(() => AgentRules.Defaults.Narrowing(scope, rule));
+        Assert.NotEmpty(AgentRules.Defaults.AllowConfirmation(scope, rule));
+        Assert.Equal(rule, AgentRules.Defaults.Setting(scope, rule, confirmed: true).RuleFor(new RuledType(type), _agent));
+    }
+
+    /// <summary>A rule that gives nothing more unasked, a Block or an Ask of an asked type, a terminal makes without asking.</summary>
+    [Fact]
+    public void A_narrowing_needs_no_confirmation()
+    {
+        var blocked = AgentRules.Defaults.Narrowing(Rule(FieldType.Text, _agent, null, false), AccessRule.Block);
+
+        Assert.Equal(AccessRule.Block, blocked.Decide(_agent, null, "REGION", FieldType.Text, []).Rule);
+        Assert.Empty(AgentRules.Defaults.AllowConfirmation(Rule(FieldType.Secret, null, "acme", false), AccessRule.Block));
+    }
+
+    /// <summary>
+    /// A type this computer's app confirmed keeps its rule when the vault stores a looser one, as another KeePass app or a synced copy may
+    /// write, until the person confirms the new type here (founder, 2026-12-14: "Confirm on this computer (Rec.)").
+    /// </summary>
+    [Fact]
+    public void A_looser_type_written_elsewhere_keeps_the_confirmed_types_rule()
+    {
+        var rules = AgentRules.Defaults.Confirming(new ConfirmedType(_item, "API_TOKEN", FieldType.Secret));
+
+        var loosened = rules.Decide(_agent, _item, "API_TOKEN", FieldType.Text, []);
+        var tightened = rules.Decide(_agent, _item, "API_TOKEN", FieldType.PrivateKey, []);
+        var confirmedHere = rules.Confirming(new ConfirmedType(_item, "API_TOKEN", FieldType.Text)).Decide(_agent, _item, "API_TOKEN", FieldType.Text, []);
+
+        Assert.Equal((AccessRule.Ask, true, FieldType.Text), (loosened.Rule, loosened.Unconfirmed, loosened.Type));
+        Assert.Equal(AccessRule.Block, tightened.Rule);
+        Assert.Equal((AccessRule.Allow, false), (confirmedHere.Rule, confirmedHere.Unconfirmed));
+    }
+
+    /// <summary>A field's type comes from its name, its item's kind and what it stores, never looser than any of them says.</summary>
+    [Fact]
+    public void A_fields_type_is_never_looser_than_its_name_kind_or_protection()
+    {
+        Assert.Equal(FieldType.Secret, FieldTypes.OfRequest("password", ItemKind.None, null, false));
+        Assert.Equal(FieldType.Text, FieldTypes.OfRequest("username", ItemKind.None, null, false));
+        Assert.Equal(FieldType.OneTimeCode, FieldTypes.OfRequest("totp", ItemKind.None, null, false));
+        Assert.Equal(FieldType.File, FieldTypes.OfRequest("attachment", ItemKind.None, null, false));
+        Assert.Equal(FieldType.Secret, FieldTypes.OfRequest("API_TOKEN", ItemKind.None, null, false));
+        Assert.Equal(FieldType.Secret, FieldTypes.OfRequest("API_TOKEN", ItemKind.None, FieldType.Text, isProtected: true));
+        Assert.Equal(FieldType.OneTimeCode, FieldTypes.OfRequest("otp", ItemKind.None, FieldType.Text, isProtected: false));
+        Assert.Equal(FieldType.OneTimeCode, FieldTypes.OfRequest("HmacOtp-Secret", ItemKind.None, null, false));
+        Assert.Equal(FieldType.Passkey, FieldTypes.OfRequest("KPEX_PASSKEY_PRIVATE_KEY_PEM", ItemKind.None, FieldType.Secret, false));
+        Assert.Equal(FieldType.Secret, FieldTypes.OfRequest(KindFieldNames.Number, ItemKind.Card, FieldType.Text, false));
+        Assert.Equal(FieldType.PrivateKey, FieldTypes.OfRequest("DEPLOY", ItemKind.None, FieldType.PrivateKey, true));
+    }
+
+    /// <summary>Rules by type, confirmed types and the scopes they name read back from <c>agents.toml</c> as themselves.</summary>
+    [Fact]
+    public void Rules_by_type_and_confirmed_types_read_back_as_themselves()
+    {
+        var directory = Directory.CreateTempSubdirectory("keypaste-type-rules-").FullName;
+
+        try
+        {
+            var file = new AgentRulesFile(Path.Combine(directory, "agents.toml"), Path.Combine(directory, "agents.id"));
+            var written = AgentRules.Defaults
+                .Setting(Rule(null, _agent, "acme", true), AccessRule.Allow, confirmed: true)
+                .Setting(new TypeRule(new RuledType(FieldType.OneTimeCode, SetupKey: true), null, false, null, AccessRule.Ask), AccessRule.Ask, confirmed: true)
+                .Setting(Rule(FieldType.Text, null, null, false), AccessRule.Ask, confirmed: true)
+                .Confirming(new ConfirmedType(_item, "API_TOKEN", FieldType.Secret));
+
+            Assert.True(file.TryWrite(written, seal: null, out var problem), problem);
+            Assert.True(file.TryRead(out var read, out problem), problem);
+
+            Assert.Equal(written, read);
+            Assert.Equal(FieldType.Secret, read.ConfirmedFor(_item.ToUpperInvariant(), "API_TOKEN"));
+            Assert.Contains("[[rule]]\ntype = \"setup-key\"\nrule = \"ask\"\n", File.ReadAllText(file.Path), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static TypeRule Rule(FieldType? type, string? agent, string? project, bool thisVault) =>
+        new(type is { } named ? new RuledType(named) : null, agent, thisVault, project, AccessRule.Ask);
+
+    private static (AccessRule Rule, ReleaseForm Release) Decided(AgentRules rules, FieldType type) => Pair(rules.Decide(_agent, null, "FIELD", type, []));
+
+    private static (AccessRule Rule, ReleaseForm Release) Pair(DecidedRule decided) => (decided.Rule, decided.Release);
+}

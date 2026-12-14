@@ -236,17 +236,17 @@ public sealed class MergeTests
         var older = Path.Combine(file.Directory_, "older.kdbx");
         await using var app = HeldByTheApp.Start(file);
 
-        Assert.True(app.Narrow(FieldCategory.CustomField, CategoryRule.Ask, out var said), said);
+        Assert.True(app.Narrow(FieldType.Secret, AccessRule.Ask, out var said), said);
         File.Copy(file.Path_, older);
         Edit(older, "work/github", "-u", "kpxc-user");
-        Assert.True(app.Narrow(FieldCategory.Password, CategoryRule.Block, out said), said);
+        Assert.True(app.Narrow(FieldType.Secret, AccessRule.Block, out said), said);
 
         File.Move(older, file.Path_, overwrite: true);
         var merged = app.Merge();
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.True(app.Rules.TryRead(out var rules, out var problem), problem);
-        Assert.Equal(CategoryRule.Block, rules.RuleFor(ApproverFixture.Agent, FieldCategory.Password));
+        Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.Secret), ApproverFixture.Agent));
         var blocked = await app.RequestAsync(_stripe);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (blocked!.Decision, blocked.Method));
 
@@ -410,9 +410,9 @@ public sealed class MergeTests
 
         internal static HeldByTheApp Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a category, as <c>keypaste agents set</c> asks the app to.</summary>
-        internal bool Narrow(FieldCategory category, CategoryRule rule, out string said) =>
-            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(ApproverFixture.Agent, category, rule), RequestRecords.RulesClient, out said).Changed;
+        /// <summary>Narrows the agent's rule for a type, as <c>keypaste agents set</c> asks the app to.</summary>
+        internal bool Narrow(FieldType type, AccessRule rule, out string said) =>
+            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(new TypeRule(new RuledType(type), ApproverFixture.Agent, ThisVault: false, Project: null, AccessRule.Ask), rule), RequestRecords.RulesClient, out said).Changed;
 
         /// <summary>Merges the file another program saved, as the app's watch does once it sees the file changed.</summary>
         internal VaultMergeSave Merge()

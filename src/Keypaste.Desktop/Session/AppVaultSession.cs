@@ -380,13 +380,46 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 Core.Agents.AgentRulesFile.Shared(_home))
             : Core.Agents.IAgentRules.Defaults;
 
-    /// <summary>Records in the home's audit log a kind change that moved fields between categories of agents' rules.</summary>
+    /// <summary>
+    /// Records, under the seal of this computer's agent rules, the type the person set in this app for each of an item's fields, so a looser
+    /// type another program or a synced copy writes there later keeps the stricter rule until the person confirms it here.
+    /// </summary>
+    /// <param name="name">The item, as saved.</param>
+    /// <param name="typed">Each field's name and the type the person gave it.</param>
+    /// <returns>Whether every type is recorded; nothing to record counts as recorded.</returns>
+    internal bool ConfirmTypes(EntryName name, IReadOnlyList<(string Field, FieldType Type)> typed)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(typed);
+
+        if (typed.Count == 0)
+        {
+            return true;
+        }
+
+        using var read = Read();
+
+        if (read.Vault is not { } vault || Identity is not { } identity || vault.EntryUuid(name) is not { } item)
+        {
+            return false;
+        }
+
+        var rules = new Core.Agents.SealedAgentRules(
+            Core.Agents.AgentRulesFile.For(_home, identity),
+            () => vault,
+            edit => SessionHost.Saved(Write(edit, changed => changed)),
+            Core.Agents.AgentRulesFile.Shared(_home));
+
+        return rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out _);
+    }
+
+    /// <summary>Records in the home's audit log a kind change that moved fields from one fixed type to another.</summary>
     /// <param name="name">The item.</param>
     /// <param name="to">The kind it now has.</param>
     /// <param name="moves">The fields it moved.</param>
     /// <param name="confirmed">Whether the person confirmed a prompt naming the moves agents' rules release more freely.</param>
     /// <returns>Whether the line was written.</returns>
-    internal bool RecordKindChange(EntryName name, ItemKind to, IReadOnlyList<Core.Agents.CategoryMove> moves, bool confirmed)
+    internal bool RecordKindChange(EntryName name, ItemKind to, IReadOnlyList<Core.Agents.TypeMove> moves, bool confirmed)
     {
         using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
 
