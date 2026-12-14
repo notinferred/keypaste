@@ -611,7 +611,7 @@ public static class EnvResolution
         return [.. tagged.SelectMany(entry => entry.VariableFields(project)
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key))
             .Concat(files
-                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64, entry, CredentialFields.AttachmentSubject(file.Name)) { IsFile = true, Size = file.Size })
+                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64 ?? string.Empty, entry, CredentialFields.AttachmentSubject(file.Name)) { IsFile = true, Size = file.Size })
                 : []))];
     }
 
@@ -788,6 +788,12 @@ public static class EnvResolution
         if (member.Size > EntryAttachment.MaximumSize)
         {
             return PlaceholderFill.Refused("is a file larger than 5 MiB, the most keypaste serves to a run");
+        }
+
+        // Read for no release, so judged by its size alone; nothing serves an empty value (ServedFiles).
+        if (member.Value.Length == 0)
+        {
+            return PlaceholderFill.Filled(string.Empty, []);
         }
 
         var bytes = Convert.FromBase64String(member.Value);

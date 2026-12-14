@@ -58,12 +58,17 @@ public static class EnvLaunch
         // Served until the child exits, then every pipe, folder and descriptor is removed.
         using (served)
         {
-            return launcher.Run(new ChildStart(
+            var result = launcher.Run(new ChildStart(
                 target.FileName,
                 target.Arguments,
                 EnvironmentMerge.Build(parent, served.Over(resolved.Variables)),
                 target.WorkingDirectory,
                 target.CommandLine));
+
+            // A file that stopped being served while the child ran fails the run, rather than passing for one that had it (law 7).
+            return served.Failure is { } failure && result.Outcome == ChildOutcome.Exited
+                ? new ChildResult(ChildOutcome.Failed, result.ExitCode, $"{failure}, so the command may have run without it")
+                : result;
         }
     }
 }

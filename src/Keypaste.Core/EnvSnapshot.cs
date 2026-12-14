@@ -56,8 +56,8 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public IReadOnlyList<string> LaidOutFields { get; init; } = [];
 
     /// <summary>
-    /// Its attachments that may be File variables, named as <see cref="Fields"/> are, in ordinal order of name, each with its content as
-    /// base64, read only when a project tag names the entry; one over <see cref="EntryAttachment.MaximumSize"/> is held by its size alone.
+    /// Its attachments that may be File variables, named as <see cref="Fields"/> are, in ordinal order of name, read only when a project tag
+    /// names the entry: each one's content as base64 only for a release, and otherwise, or over <see cref="EntryAttachment.MaximumSize"/>, its size alone.
     /// </summary>
     public IReadOnlyList<EnvAttachment> Files { get; init; } = [];
 
@@ -139,8 +139,8 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
 /// <summary>One attachment of a project's item as project resolution reads it.</summary>
 /// <param name="Name">The attachment's name, which is its variable's.</param>
 /// <param name="Size">Its length in bytes.</param>
-/// <param name="Base64">Its content as base64; empty when it is empty or over <see cref="EntryAttachment.MaximumSize"/>.</param>
-internal sealed record EnvAttachment(string Name, long Size, string Base64)
+/// <param name="Base64">Its content as base64; null when it is empty, over <see cref="EntryAttachment.MaximumSize"/>, or read for no release.</param>
+internal sealed record EnvAttachment(string Name, long Size, string? Base64)
 {
     /// <summary>Its name only, so a log line or a debugger never shows its content.</summary>
     /// <returns>The name.</returns>

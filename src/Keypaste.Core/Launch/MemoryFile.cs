@@ -21,6 +21,7 @@ namespace Keypaste.Core.Launch;
 [SupportedOSPlatform("linux")]
 internal sealed class MemoryFile : IServedFile
 {
+    private const uint _closeOnExec = 0x1;
     private const uint _allowSealing = 0x2;
     private const int _addSeals = 1033;
     private const int _sealSeal = 0x1;
@@ -36,8 +37,8 @@ internal sealed class MemoryFile : IServedFile
     /// <exception cref="IOException">The memfd could not be made, written, set read-only or sealed.</exception>
     internal MemoryFile(byte[] content)
     {
-        // Close-on-exec stays off, so the child inherits the descriptor; the path through this process serves a tool that closes what it inherited.
-        var descriptor = MemfdCreate("keypaste-file\0"u8.ToArray(), _allowSealing);
+        // Close-on-exec, so no child inherits it, another run's or a background one's; the path through this process reaches it.
+        var descriptor = MemfdCreate("keypaste-file\0"u8.ToArray(), _closeOnExec | _allowSealing);
 
         if (descriptor < 0)
         {

@@ -64,6 +64,15 @@ public sealed class FileVariableTests : IDisposable
         Assert.Equal(_content, Convert.FromBase64String(resolved.VariableOf("SIGNING_KEY")!.Value));
     }
 
+    /// <summary>A file's content is read only for a release: a listing's or a matrix's read of the vault takes its name and size alone.</summary>
+    [Fact]
+    public void Only_a_release_reads_a_files_content()
+    {
+        var file = _vault.ReadEnvSnapshot().Entries.Single(entry => entry.Name == _item).Files.Single(attachment => attachment.Name == "DEPLOY_KEY");
+
+        Assert.Equal((_content.Length, null), (file.Size, file.Base64));
+    }
+
     /// <summary>What a run prints is scrubbed of a file's content as text, as it is of every other value.</summary>
     [Fact]
     public void A_files_content_as_text_is_scrubbed_from_a_runs_output()
