@@ -9,8 +9,7 @@ namespace Keypaste.Core;
 /// </summary>
 /// <remarks>
 /// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, a
-/// File nothing until its own release is built, and a Reference nothing here, since only an agent's request, browser fill and auto-type follow
-/// one to its source. A setup key, a Private key or a Passkey leaves as stored only to an agent
+/// File nothing until its own release is built, and a Reference its source's value under the source's type, never its own text. A setup key, a Private key or a Passkey leaves as stored only to an agent
 /// under a rule naming it that the person confirmed in the app.
 /// </remarks>
 public static class FieldRelease
@@ -68,7 +67,7 @@ public static class FieldRelease
     public static string Refusal(FieldType type) => type switch
     {
         FieldType.File => $"is a {FieldTypes.Word(type)}, which keypaste does not release this way yet",
-        FieldType.Reference => "is a reference, which keypaste follows only for an agent's request, browser fill and auto-type",
+        FieldType.Reference => "is a reference keypaste could not follow to a value",
         _ => $"is a {FieldTypes.Word(type)}, which keypaste never releases as stored",
     };
 
@@ -98,6 +97,43 @@ public static class FieldRelease
         return rules.TryRead(out var read, out _) && rules.Ignored is null && read.Decide(null, null, string.Empty, type, []) is { Target.NamedOnly: true, Rule: not Agents.AccessRule.Block } loosened
             ? loosened.Release
             : release;
+    }
+
+    /// <summary>
+    /// What a field whose whole value is a reference gives the person's own terminal: its source's value as <see cref="ForTerminal(Vault, string?, string, FieldType)"/>
+    /// releases the source's type, the source's own placeholders filled in, or a one-time code's current code; never the reference's text.
+    /// </summary>
+    /// <param name="vault">The vault the terminal opened.</param>
+    /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
+    /// <param name="vaultPath">The vault's file.</param>
+    /// <param name="followed">Where the reference led.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <param name="refusal">Why it gives nothing, completing a sentence that names the referring field, otherwise empty.</param>
+    /// <returns>What it gives, or null.</returns>
+    public static string? ForTerminal(Vault vault, string? keypasteHome, string vaultPath, FollowedReference followed, DateTimeOffset now, out string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(followed);
+
+        if (followed.Refusal is { } why)
+        {
+            refusal = why;
+            return null;
+        }
+
+        var type = followed.Type;
+        var release = ForTerminal(vault, keypasteHome, vaultPath, type);
+
+        // A setup key, a Private key or a Passkey a confirmed rule loosens leaves as stored, as it does when asked for directly.
+        if (release == ReleaseForm.Value && FieldTypes.Of(type).Release != ReleaseForm.Value)
+        {
+            refusal = string.Empty;
+            return followed.Value;
+        }
+
+        var fill = EnvResolution.Through(followed, now);
+        refusal = fill.Refusal ?? string.Empty;
+        return fill.Value;
     }
 
     /// <summary>

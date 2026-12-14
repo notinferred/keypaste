@@ -26,6 +26,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     private static readonly EntryName _stripe = new("work", "Stripe");
     private static readonly EntryName _demo = new("work", "demo");
+    private static readonly EntryName _variables = new("work", "acme-api variables");
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-reference-").FullName;
     private readonly ManualClock _clock = new();
@@ -63,6 +64,18 @@ public sealed class ReferenceReleaseTests : IDisposable
                 ],
                 []);
             var demo = _demo with { Uuid = created.EntryUuid(_demo) };
+
+            // A project's variables, each linking to a field of Stripe, so nothing is copied.
+            created.CreateEntry(
+                new VaultEntry { GroupPath = _variables.GroupPath, Title = _variables.Title, Password = FieldReferences.To(stripe, "password") },
+                [
+                    new FieldWrite("STRIPE_KEY", FieldReferences.To(stripe, "Secret key"), Protect: false, FieldType.Reference),
+                    new FieldWrite("STRIPE_CODE", FieldReferences.To(stripe, "GITHUB_2FA"), Protect: false, FieldType.Reference),
+                    new FieldWrite("SIGNING_KEY", FieldReferences.To(stripe, "DEPLOY_KEY"), Protect: false, FieldType.Reference),
+                    new FieldWrite("DEPLOY_URL", "https://{S:STRIPE_KEY}@deploy.example", Protect: false, FieldType.Secret),
+                    new FieldWrite("DATABASE_URL", "postgres://u:{PASSWORD}@db", Protect: false, FieldType.Secret),
+                ],
+                ["env:acme-api:dev"]);
 
             // Untyped, as another KeePass app writes them: the value alone makes a reference.
             Assert.True(created.SetFields(_demo,
@@ -251,6 +264,113 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.True(found.Outcome == EnvOutcome.Resolved, string.Join("; ", found.Problems.Select(problem => problem.Reason)));
         Assert.Equal(_password, Assert.Single(found.Variables).Value);
         Assert.Contains(gone.Problems, problem => problem.Key == "GONE" && problem.Reason.Contains("names no item", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_run_injects_a_variables_source_a_one_time_codes_current_code_and_never_a_private_key()
+    {
+        var all = EnvResolution.Resolve(_vault, "acme-api", "dev", _clock);
+        var picked = EnvResolution.Resolve(_vault, "acme-api", "dev", ["STRIPE_KEY", "STRIPE_CODE"], _clock);
+        var listed = EnvResolution.ListFilled(_vault, "acme-api", "dev", _clock, out var refused);
+
+        Assert.True(picked.Outcome == EnvOutcome.Resolved, string.Join("; ", picked.Problems.Select(problem => problem.Reason)));
+        Assert.Equal(_secretKey, picked.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
+        Assert.Matches("^[0-9]{6}$", picked.Variables.Single(variable => variable.Key == "STRIPE_CODE").Value);
+        Assert.Equal(EnvOutcome.Unusable, all.Outcome);
+        Assert.Contains(all.Problems, problem => problem.Key == "SIGNING_KEY" && problem.Reason.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", StringComparison.Ordinal));
+        Assert.Equal(["DATABASE_URL", "DEPLOY_URL", "SIGNING_KEY"], refused.Select(problem => problem.Key).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(listed.Variables, variable => variable.Value.Contains(_setupKey, StringComparison.Ordinal) || variable.Value.Contains(_privateKey, StringComparison.Ordinal) || variable.Value.Contains("{REF:", StringComparison.Ordinal) || variable.Value.StartsWith("kp://", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_kp_reference_and_a_placeholder_naming_a_reference_give_its_source()
+    {
+        var found = Resolve("A=kp:///work/acme-api%20variables#STRIPE_KEY\nB=kp:///work/acme-api%20variables#STRIPE_CODE\n");
+        var key = Resolve("C=kp:///work/acme-api%20variables#SIGNING_KEY\n");
+
+        Assert.True(found.Outcome == EnvOutcome.Resolved, string.Join("; ", found.Problems.Select(problem => problem.Reason)));
+        Assert.Equal(_secretKey, found.Variables.Single(variable => variable.Key == "A").Value);
+        Assert.Matches("^[0-9]{6}$", found.Variables.Single(variable => variable.Key == "B").Value);
+        Assert.Contains(key.Problems, problem => problem.Key == "C" && problem.Reason.Contains("private key", StringComparison.Ordinal));
+        Assert.Equal(_secretKey, _vault.FillPlaceholders(_variables, "{S:STRIPE_KEY}")!.Value);
+        Assert.Null(_vault.FillPlaceholders(_variables, "{S:SIGNING_KEY}")!.Value);
+        Assert.Null(_vault.FillPlaceholders(_demo, "{S:MISSING}")!.Value);
+    }
+
+    /// <summary>
+    /// A placeholder inside a value never reaches another item through a reference on an agent's or a run's path, which is decided by the
+    /// item it names: the value is refused, whatever the bridge reaches, and only the person's own copy follows it.
+    /// </summary>
+    [Theory]
+    [InlineData("DEPLOY_URL")]
+    [InlineData("DATABASE_URL")]
+    public async Task A_placeholder_reaching_another_item_through_a_reference_is_refused_to_agents_and_runs(string field)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+
+        var reply = await RequestAsync("work/acme-api variables", field, ["work/acme-api variables"]);
+        var run = await RunAsync([field]);
+        var resolved = EnvResolution.Resolve(_vault, "acme-api", "dev", [field], _clock);
+
+        Assert.Null(reply.Value);
+        Assert.Empty(run.Set.Variables);
+        Assert.Equal(EnvOutcome.Unusable, resolved.Outcome);
+        Assert.DoesNotContain(_secretKey, _log.Text(), StringComparison.Ordinal);
+        Assert.DoesNotContain(_password, _log.Text(), StringComparison.Ordinal);
+        Assert.Equal("https://" + _secretKey + "@deploy.example", _vault.FillPlaceholders(_variables, "https://{S:STRIPE_KEY}@deploy.example")!.Value);
+    }
+
+    [Fact]
+    public async Task An_agents_run_is_decided_by_each_source_and_its_line_names_both_fields()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+
+        var run = await RunAsync(["STRIPE_KEY", "STRIPE_CODE"]);
+        var signing = await RunAsync(["SIGNING_KEY"]);
+
+        Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
+        Assert.Equal(_secretKey, run.Set.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
+        var reason = _log.Lines().Single(line => line.GetProperty("decision").GetString() == "granted").GetProperty("reason").GetString();
+        Assert.Contains("STRIPE_KEY → work/Stripe › Secret key secret: the value", reason, StringComparison.Ordinal);
+        Assert.Contains("STRIPE_CODE → work/Stripe › GITHUB_2FA one-time code: current code only", reason, StringComparison.Ordinal);
+        Assert.Equal(["work/Stripe › Secret key", "work/Stripe › GITHUB_2FA"], _channel.LastRunPrompt!.Variables.Select(variable => variable.Source));
+        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", signing.Reason, StringComparison.Ordinal);
+        Assert.Empty(signing.Set.Variables);
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)
+    {
+        var connection = $"conn-{Guid.NewGuid():N}";
+        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
+
+        return await _authority.ReleaseRunAsync(
+            new RunRequest
+            {
+                Program = OperatingSystem.IsWindows() ? @"C:\tools\npm.exe" : "/usr/bin/npm",
+                Command = ["npm", "run", "deploy"],
+                Directory = _directory,
+                Project = "acme-api",
+                Keys = keys,
+                Reason = "deploy the app",
+                Exposure = ["**"],
+                ClientName = "Claude Code",
+                ClientLabel = _agent,
+                Vault = VaultPath,
+                Session = attached.Session!,
+            },
+            connection,
+            Token);
+    }
+
+    [Fact]
+    public void A_share_seals_a_references_source_and_refuses_one_that_never_leaves_as_stored()
+    {
+        Assert.Null(Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "STRIPE_KEY"));
+        Assert.Contains("reference to work/Stripe › GITHUB_2FA, which is a one-time code", Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "STRIPE_CODE"), StringComparison.Ordinal);
+        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "SIGNING_KEY"), StringComparison.Ordinal);
     }
 
     private EnvResolved Resolve(string text)

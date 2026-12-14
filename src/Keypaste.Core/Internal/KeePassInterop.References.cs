@@ -20,12 +20,42 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (Locate(name) is not { } start || ValueOf(start.Entry, field) is not { } value || !FieldReferences.IsReference(value))
+        return Locate(name) is { } start && ValueOf(start.Entry, field) is { } value && FieldReferences.IsReference(value)
+            ? Follow(start.Entry, field, value)
+            : null;
+    }
+
+    /// <summary>Each of an entry's fields whose whole value is a reference, by the name a placeholder gives it (<c>Password</c>, a custom field's own), followed.</summary>
+    private Dictionary<string, FollowedReference> FollowedOf(PwEntry entry)
+    {
+        Dictionary<string, FollowedReference> followed = new(StringComparer.Ordinal);
+
+        foreach (var held in entry.Strings)
         {
-            return null;
+            if (held.Value.Length > 0 && Uncached(held.Value) is var value && FieldReferences.IsReference(value) && Requested(held.Key) is { } field)
+            {
+                followed[held.Key] = Follow(entry, field, value);
+            }
         }
 
-        HashSet<string> visited = new(StringComparer.Ordinal) { Visit(start.Entry, field) };
+        return followed;
+    }
+
+    /// <summary>A field's name as a request names it: a standard field in lower case, a custom field as it is; null for a standard name in another case.</summary>
+    private static string? Requested(string key) => key switch
+    {
+        PwDefs.TitleField => "title",
+        PwDefs.UserNameField => "username",
+        PwDefs.PasswordField => "password",
+        PwDefs.UrlField => "url",
+        PwDefs.NotesField => "notes",
+        _ when FieldNameRules.IsStandard(key) => null,
+        _ => key,
+    };
+
+    private FollowedReference Follow(PwEntry start, string field, string value)
+    {
+        HashSet<string> visited = new(StringComparer.Ordinal) { Visit(start, field) };
 
         for (var depth = 0; depth < FieldReferences.MaximumDepth; depth++)
         {
@@ -79,9 +109,7 @@ internal sealed partial class KeePassInterop
                 {
                     "title" => FieldType.Text,
                     _ when CredentialFields.IsStandard(target.Field) => FieldTypes.OfRequest(target.Field, read.Kind, null, isProtected: false),
-                    _ => FieldsOf(source.Entry).FirstOrDefault(custom => string.Equals(custom.Name, target.Field, StringComparison.Ordinal)) is { } custom
-                        ? FieldTypes.OfRequest(target.Field, read.Kind, custom.Type, custom.IsProtected)
-                        : FieldType.Secret,
+                    _ => TypesOf(source.Entry).TryGetValue(target.Field, out var custom) ? custom : FieldType.Secret,
                 };
 
                 return FollowedReference.To(
@@ -89,7 +117,7 @@ internal sealed partial class KeePassInterop
                     target.Field,
                     held,
                     type,
-                    PlaceholderFieldsOf(source.Entry, groupPath));
+                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false));
             }
 
             value = held;

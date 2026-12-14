@@ -88,6 +88,19 @@ public sealed class DesktopRunApprovalTests
             window.Close();
         });
 
+    /// <summary>A variable whose value is a reference names the field it leads to, which decides it, beside its own item and field.</summary>
+    [Fact]
+    public void A_referenced_variable_names_its_source()
+    {
+        var model = new RunApprovalViewModel(Run("claude-code", "/work", "deploy") with
+        {
+            Variables = [new("STRIPE_KEY", "env/billing/.env", "STRIPE_KEY") { Source = "work/Stripe › Secret key" }],
+        });
+
+        Assert.Equal("env/billing/.env · STRIPE_KEY → work/Stripe › Secret key", Assert.Single(model.Variables).Source);
+        Assert.Contains("STRIPE_KEY from env/billing/.env · STRIPE_KEY → work/Stripe › Secret key", model.Sources, StringComparison.Ordinal);
+    }
+
     private static RunPrompt Run(string client, string directory, string command) => new()
     {
         Client = client,

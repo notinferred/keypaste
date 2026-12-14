@@ -293,10 +293,11 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
     /// <inheritdoc/>
     public override bool IsComplete => Fields.All(write => write.Value is not null);
 
-    /// <summary>Whether a field set from text may take this type: any but a File, which is an attachment, a Passkey, which has no value to type, and a Reference.</summary>
+    /// <summary>Whether a field set from text may take this type: any but a File, which is an attachment, and a Passkey, which has no value to type.</summary>
     /// <param name="type">The type.</param>
     /// <returns>Whether <c>--type</c> may name it.</returns>
-    public static bool Takes(FieldType type) => type is not (FieldType.File or FieldType.Passkey or FieldType.Reference);
+    /// <remarks>A Reference's text must be a whole reference (<see cref="FieldReferences.IsReference"/>), which <see cref="TryValidate"/> checks.</remarks>
+    public static bool Takes(FieldType type) => type is not (FieldType.File or FieldType.Passkey);
 
     /// <inheritdoc/>
     public override bool TryValidate(out string reason)
@@ -336,6 +337,13 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
             if (field.Type is { } type && !Takes(type))
             {
                 reason = $"a {FieldTypes.Word(type)} is not set as a field's text";
+                return false;
+            }
+
+            // A Reference holds only a whole reference, so its text is never released as a value in its place.
+            if (field.Type == FieldType.Reference && field.Value is { } value && !FieldReferences.IsReference(value))
+            {
+                reason = $"--field '{field.Name}' is typed reference, so its value is a whole {{REF:<T|U|P|A|N>@I:<UUID>}} or kp:///<group>/<title>?id=<UUID>#<field>";
                 return false;
             }
         }

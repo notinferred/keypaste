@@ -200,7 +200,8 @@ internal sealed partial class KeePassInterop
             return null;
         }
 
-        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath));
+        // Only browser fill reads an item this way, at the person's own pick, so a placeholder may fill in a reference's source.
+        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true));
     }
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>
@@ -475,6 +476,7 @@ internal sealed partial class KeePassInterop
                 PlainFields = plain,
                 LaidOutFields = laidOut,
                 FieldTypes = TypesOf(entry),
+                References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
             });
         }
 

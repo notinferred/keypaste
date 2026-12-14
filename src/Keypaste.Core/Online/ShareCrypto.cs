@@ -43,8 +43,15 @@ public sealed record ShareField(string Name, string Value, FieldType Type)
     /// <param name="value">Its value.</param>
     /// <param name="declared">The type the link declares.</param>
     /// <returns>The field, typed.</returns>
-    public static ShareField Declared(string name, string value, FieldType declared) =>
-        new(name, value, FieldTypes.Stricter(declared, Untyped(name, value, FieldWrite.ProtectsNew(declared)).Type));
+    /// <remarks>A declared Reference holds only while the value is a whole reference, as a stored one does; otherwise the guess decides.</remarks>
+    public static ShareField Declared(string name, string value, FieldType declared)
+    {
+        var guessed = Untyped(name, value, FieldWrite.ProtectsNew(declared)).Type;
+
+        return declared == FieldType.Reference && !FieldReferences.IsReference(value)
+            ? new(name, value, guessed)
+            : new(name, value, FieldTypes.Stricter(declared, guessed));
+    }
 
     /// <summary>
     /// A field from a link sealed before fields carried their type: a standard field's fixed type, else the type guessed from its name, value

@@ -35,6 +35,14 @@ public sealed class GetTypedFieldVerbTests : IDisposable
                 new FieldWrite("REGION", "eu-west-1", Protect: false, FieldType.Text),
             ],
             []);
+        var github = new EntryName(string.Empty, "GitHub") { Uuid = vault.EntryUuid(new EntryName(string.Empty, "GitHub")) };
+        vault.CreateEntry(
+            new VaultEntry { GroupPath = string.Empty, Title = "Linked", Password = FieldReferences.To(github, "password") },
+            [
+                new FieldWrite("LINKED_CODE", FieldReferences.To(github, "GITHUB_2FA"), Protect: false, FieldType.Reference),
+                new FieldWrite("LINKED_KEY", FieldReferences.To(github, "DEPLOY_KEY"), Protect: false, FieldType.Reference),
+            ],
+            []);
         vault.Save();
 
         _harness.Prompt.PromptsSeen.Clear();
@@ -101,6 +109,50 @@ public sealed class GetTypedFieldVerbTests : IDisposable
             ],
             document.RootElement.GetProperty("fields").EnumerateArray().Select(field =>
                 (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString())));
+    }
+
+    [Theory]
+    [InlineData("password", "github-password")]
+    [InlineData("LINKED_CODE", _code)]
+    public void Get_follows_a_reference_to_its_sources_value_as_the_source_releases_it(string field, string expected)
+    {
+        _harness.AssertExit(ExitCode.Success, Run("get", "Linked", "--field", field, "--reveal"));
+
+        Assert.Equal(expected + Environment.NewLine, _harness.Out);
+        Assert.DoesNotContain(_setupKey, _harness.Out + _harness.Err, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Get_json_names_a_reference_with_the_release_its_source_gave()
+    {
+        _harness.AssertExit(ExitCode.Success, Run("get", "Linked", "--field", "LINKED_CODE", "--reveal", "--json"));
+
+        using var document = JsonDocument.Parse(_harness.Out);
+        var field = document.RootElement.GetProperty("field");
+        Assert.Equal(("LINKED_CODE", "reference", "current-code"), (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString()));
+        Assert.Equal(_code, document.RootElement.GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public void Get_and_show_refuse_a_reference_to_a_private_key_and_never_print_the_reference()
+    {
+        _harness.AssertExit(ExitCode.UsageError, Run("get", "Linked", "--field", "LINKED_KEY", "--reveal"));
+
+        Assert.Empty(_harness.Out);
+        Assert.Contains("reference to GitHub › DEPLOY_KEY, which is a private key", _harness.Err, StringComparison.Ordinal);
+
+        _harness.AssertExit(ExitCode.Success, Run("show", "Linked", "--reveal", "--json"));
+
+        using var document = JsonDocument.Parse(_harness.Out);
+        Assert.Equal(
+            [("password", "reference", "value"), ("LINKED_CODE", "reference", "current-code"), ("LINKED_KEY", "reference", "never")],
+            document.RootElement.GetProperty("fields").EnumerateArray().Select(field =>
+                (field.GetProperty("name").GetString(), field.GetProperty("type").GetString(), field.GetProperty("release").GetString())));
+        Assert.Contains(_code, _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("github-password", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(_privateKey, _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("kp://", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("{REF:", _harness.Out, StringComparison.Ordinal);
     }
 
     private int Run(params string[] args)

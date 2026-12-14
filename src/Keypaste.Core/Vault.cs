@@ -1349,7 +1349,7 @@ public sealed class Vault : IDisposable
             var item = new AutoTypeItem(
                 field => _interop.HasField(name, field),
                 field => _interop.ReadStoredField(name, field),
-                value => Filled(value, () => _interop.ReadPlaceholderFields(name))!,
+                value => Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true))!,
                 (out string? refusal) =>
                 {
                     refusal = null;
@@ -1503,7 +1503,8 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return Filled(value, () => _interop.ReadPlaceholderFields(name));
+            // The person's own copy, open or terminal read: a placeholder may fill in a reference's source.
+            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true));
         }
     }
 
@@ -2625,32 +2626,8 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The type that decides a reference's source field: its own, and for a custom field the stricter of that and this computer's record of it.</summary>
-    /// <param name="followed">A reference that reached its source.</param>
-    /// <returns>The type.</returns>
-    internal FieldType SourceType(FollowedReference followed) =>
-        followed.Source is { } source && !CredentialFields.IsStandard(followed.Field) && !string.Equals(followed.Field, "title", StringComparison.Ordinal)
-            ? Types.Effective(source.Uuid, followed.Field, followed.Type)
-            : followed.Type;
-
-    /// <summary>
-    /// What a reference gives on a path no agent rule decides, such as browser fill or auto-type: its source's value as the source's type
-    /// releases it, the source's own placeholders filled in; or why nothing.
-    /// </summary>
-    private PlaceholderFill Through(FollowedReference followed, DateTimeOffset now)
-    {
-        if (followed.Refusal is { } refusal)
-        {
-            return PlaceholderFill.Refused(refusal);
-        }
-
-        if (!FieldRelease.TryGive(SourceType(followed), followed.Field, followed.Value, now, out var given, out var why))
-        {
-            return PlaceholderFill.Refused($"is a reference to {followed.Shown}, which {why}");
-        }
-
-        return Filled(given, () => followed.Fields)!;
-    }
+    /// <summary>What a reference gives on a path no agent rule decides, such as browser fill or auto-type (<see cref="EnvResolution.Through"/>).</summary>
+    private static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now) => EnvResolution.Through(followed, now);
 
     private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read)
     {

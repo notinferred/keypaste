@@ -149,9 +149,9 @@ public static partial class FieldReferences
     }
 
     // KeePassXC's own pattern for a field reference, here the whole value; KeePass 2 also reads I as a wanted field.
-    [GeneratedRegex(@"^\{REF:[TUPANI]@[TUPANIO]:[^}]+\}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\{REF:[TUPANI]@[TUPANIO]:[^}]+\}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex KeePassPattern();
 
-    [GeneratedRegex(@"^\{REF:([TUPAN])@I:([0-9A-F]{32})\}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\{REF:([TUPAN])@I:([0-9A-F]{32})\}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ByUuid();
 }

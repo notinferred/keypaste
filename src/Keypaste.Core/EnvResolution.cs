@@ -711,6 +711,11 @@ public static class EnvResolution
     /// <summary>A member's value as it leaves: its placeholders filled in, then as its type releases it, a one-time code as its current code.</summary>
     private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
     {
+        if (member.Entry.References.GetValueOrDefault(member.Field) is { } followed)
+        {
+            return Through(followed, now);
+        }
+
         var type = member.Entry.TypeOf(member.Field);
 
         if (!FieldRelease.Reaches(type))
@@ -728,6 +733,30 @@ public static class EnvResolution
         return FieldRelease.TryGive(type, member.Field, value, now, out var given, out var refusal)
             ? PlaceholderFill.Filled(given, [given])
             : PlaceholderFill.Refused(refusal);
+    }
+
+    /// <summary>
+    /// What a value whose whole text is a reference gives on a path no agent rule decides: its source's value as the source's type releases
+    /// it, a one-time code its current code, the source's own placeholders filled in; or why nothing, never the reference's text.
+    /// </summary>
+    /// <param name="followed">Where the reference led.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <returns>The value, or the refusal.</returns>
+    internal static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now)
+    {
+        if (followed.Refusal is { } refusal)
+        {
+            return PlaceholderFill.Refused(refusal);
+        }
+
+        if (!FieldRelease.TryGive(followed.Type, followed.Field, followed.Value, now, out var given, out var why))
+        {
+            return PlaceholderFill.Refused($"is a reference to {followed.Shown}, which {why}");
+        }
+
+        return FieldTypes.Of(followed.Type).Release == ReleaseForm.CurrentCode
+            ? PlaceholderFill.Filled(given, [given])
+            : KeePassPlaceholders.Fill(given, () => followed.Fields!);
     }
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>

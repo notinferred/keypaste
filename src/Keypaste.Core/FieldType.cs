@@ -380,6 +380,8 @@ public static class FieldTypes
                 return $"is not a date written {DateFormat}";
             case FieldType.Checkbox when !value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) && !value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase):
                 return "is not true or false";
+            case FieldType.Reference when !FieldReferences.IsReference(value):
+                return "is not a whole reference: {REF:<T|U|P|A|N>@I:<UUID>} or kp:///<group>/<title>?id=<UUID>#<field>";
             case FieldType.OneTimeCode:
                 using (var spec = Totp.TotpSpec.FromField(value, field, out var unread))
                 {

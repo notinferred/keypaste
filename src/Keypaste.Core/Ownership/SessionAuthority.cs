@@ -1506,7 +1506,32 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
-            var decisions = entries.Select(entry => (entry.Field, Decided: _inner.Decide(rules, request.ClientLabel, entry.Name, entry.Field))).ToList();
+            // A variable whose value is a reference is decided as its source, which the bridge must reach too, and its line names both fields.
+            List<(string Field, DecidedRule Decided)> decisions = [];
+            List<string?> referred = [];
+
+            foreach (var (name, field) in entries)
+            {
+                _inner.Follow(name, field, out var source, out var broken);
+
+                if (broken is not null)
+                {
+                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} {broken}", AuditMethod.Unfillable);
+                    return false;
+                }
+
+                if (source is not null && !EntryExposure.Permits(exposure.Reach(source.Item, _inner.Tags(source.Item)), source.Field))
+                {
+                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach through this bridge", AuditMethod.OutOfScope);
+                    return false;
+                }
+
+                referred.Add(source?.Shown);
+                decisions.Add(source is null
+                    ? (field, _inner.Decide(rules, request.ClientLabel, name, field))
+                    : ($"{field} → {source.Shown}", _inner.Decide(rules, request.ClientLabel, source.Item, source.Field)));
+            }
+
             typedLine = string.Join("; ", decisions.Select(entry => $"{entry.Field} {entry.Decided.Named}").Distinct(StringComparer.Ordinal));
 
             if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
@@ -1537,7 +1562,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 preview.Project,
                 preview.Profile,
                 [
-                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field)),
+                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field) { Source = referred[i] }),
                     .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => new RunPromptVariable(value.Key, RunPromptVariable.TypedForThisRun, value.Key)),
                 ]);
 
