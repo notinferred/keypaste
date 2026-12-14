@@ -9,7 +9,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 ### Changed
 
 - **.NET 11:** keypaste is built with .NET 11. On x64, the command and the desktop app now need a processor with the x86-64-v2 instruction set, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on an older one they don't start. Arm computers are unaffected. Building from source needs the .NET 11 SDK that `global.json` pins.
-- **macOS 15 or later:** keypaste 1.0.3 needs macOS 15 or later, because .NET 11 supports only macOS 15 and later ([.NET 11's supported systems](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md)).
+- **macOS 15 or later:** keypaste 1.1.0 needs macOS 15 or later, because .NET 11 supports only macOS 15 and later ([.NET 11's supported systems](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md)).
 
 ### Fixed
 
