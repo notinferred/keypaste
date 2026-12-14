@@ -135,7 +135,7 @@ public sealed partial class SessionLifecycleTests
     }
 
     [Fact]
-    public void An_agents_listing_waits_on_the_locked_apps_unlock_screen_which_comes_forward_once_asleep_and_goes_on_after_the_unlock_T7()
+    public void An_agents_listing_waits_on_the_locked_apps_unlock_card_with_the_window_hidden_and_goes_on_after_the_unlock_T7()
     {
         const string before = "the keypaste app does not have this vault open";
         using var workspace = Seeded();
@@ -163,13 +163,13 @@ public sealed partial class SessionLifecycleTests
         {
             var listing = bridge.Send("list_entry_names");
             app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
-            app.WaitForOutput("^window shown");
+            app.WaitForOutput("^card shown");
+            Assert.DoesNotContain(app.Output, line => line == "window shown");
             Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
 
-            app.Send("press unlock");
-            app.WaitForOutput("^unlock asleep password-focused=False");
             app.Send($"unlock {chosen}");
             app.WaitForOutput("^screen shell");
+            app.WaitForOutput("^card closed");
 
             Assert.False(McpBridge.IsError(bridge.Reply(listing)), "the listing did not go on after the unlock");
             Assert.Equal(0, bridge.Close());

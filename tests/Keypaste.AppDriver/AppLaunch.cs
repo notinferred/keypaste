@@ -121,6 +121,10 @@ internal static class AppLaunch
             }
         };
 
+        // The unlock card is a window of its own, so its opening is reported apart from the main window's visibility.
+        Window.WindowOpenedEvent.AddClassHandler<UnlockCardWindow>((_, _) => Console.Out.WriteLine("card shown"));
+        Window.WindowClosedEvent.AddClassHandler<UnlockCardWindow>((_, _) => Console.Out.WriteLine("card closed"));
+
         if (app.WaitingList is { } waiting)
         {
             waiting.Joined += (_, request) => Console.Out.WriteLine($"waiting row requester={request.Requester} asked={request.Asked}");
