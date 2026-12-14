@@ -27,13 +27,24 @@ public sealed record ShareField(string Name, string Value, FieldType Type)
     /// <summary>Whether a field written from it is protected, as a new field of its type is.</summary>
     public bool Protected => FieldWrite.ProtectsNew(Type);
 
-    /// <summary>Whether its value is masked until the person shows it.</summary>
-    public bool StartsHidden => FieldTypes.Of(Type).StartsHidden;
+    /// <summary>Whether its value is masked until the person shows it: every type but those a person can be shown.</summary>
+    public bool Masked => FieldWrite.ProtectsNew(Type);
 
     /// <summary>The fixed type of a field shared under a standard name: the username Text, the password Secret, the URL URL and the notes Note.</summary>
     /// <param name="name">One of <see cref="Standard"/>.</param>
     /// <returns>Its type.</returns>
     public static FieldType StandardType(string name) => FieldTypes.OfRequest(name, ItemKind.None, stored: null, isProtected: false);
+
+    /// <summary>
+    /// A field from a link that declares its type: the stricter of the sender's type and the type this computer gives it, a standard field's
+    /// fixed type or the guesser's, so a type chosen elsewhere never loosens what keypaste would keep here.
+    /// </summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="value">Its value.</param>
+    /// <param name="declared">The type the link declares.</param>
+    /// <returns>The field, typed.</returns>
+    public static ShareField Declared(string name, string value, FieldType declared) =>
+        new(name, value, FieldTypes.Stricter(declared, Untyped(name, value, FieldWrite.ProtectsNew(declared)).Type));
 
     /// <summary>
     /// A field from a link sealed before fields carried their type: a standard field's fixed type, else the type guessed from its name, value
@@ -457,7 +468,7 @@ public static class ShareCrypto
                         return false;
                     }
 
-                    read.Add(new ShareField(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
+                    read.Add(ShareField.Declared(name.GetString()!, value.GetString()!, FieldTypes.TryParse(token.GetString(), out var type) ? type : FieldType.Secret));
                     continue;
                 }
 

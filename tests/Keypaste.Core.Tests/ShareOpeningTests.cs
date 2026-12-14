@@ -51,7 +51,7 @@ public sealed class ShareOpeningTests : IDisposable
             ["username", "password", "url", "Recovery codes", "Branch"],
             opened.Payload.Fields.Select(field => field.Name));
         Assert.Equal(
-            [FieldType.Text, FieldType.Secret, FieldType.Url, FieldType.Secret, FieldType.Text],
+            [FieldType.Text, FieldType.Secret, FieldType.Url, FieldType.Secret, FieldType.Secret],
             opened.Payload.Fields.Select(field => field.Type));
         Assert.DoesNotContain(opened.Payload.Fields, field => field.Name == "otp");
         Assert.Equal(0, opened.ViewsLeft);
@@ -315,7 +315,8 @@ public sealed class ShareOpeningTests : IDisposable
         Assert.Equal(("sam@acme.dev", ShareFixture.ChasePassword, "https://chase.com/"), (made.Username, made.Password, made.Url));
         Assert.Equal("1111 2222", vault.ReadField(received.Name, "Recovery codes"));
         Assert.True(vault.Fields(received.Name)!.Single(field => field.Name == "Recovery codes").IsProtected);
-        Assert.False(vault.Fields(received.Name)!.Single(field => field.Name == "Branch").IsProtected);
+        // The sender's Text is looser than what keypaste guesses for Branch here, so it arrives as a Secret until confirmed.
+        Assert.True(vault.Fields(received.Name)!.Single(field => field.Name == "Branch").IsProtected);
     }
 
     [Fact]

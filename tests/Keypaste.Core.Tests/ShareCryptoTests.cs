@@ -215,10 +215,8 @@ public sealed class ShareCryptoTests
         {
             var version = sample.GetProperty("payload_version").GetInt32();
             var expected = sample.GetProperty("payload");
-            var payload = new SharePayload(
-                expected.GetProperty("title").GetString()!,
-                [.. expected.GetProperty("fields").EnumerateArray().Select(f => Field(version, f))],
-                DateTimeOffset.Parse(expected.GetProperty("created").GetString()!, System.Globalization.CultureInfo.InvariantCulture));
+            var created = DateTimeOffset.Parse(expected.GetProperty("created").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+            var payload = new SharePayload(expected.GetProperty("title").GetString()!, [.. expected.GetProperty("fields").EnumerateArray().Select(f => Field(version, f))], created);
             var passphrase = sample.GetProperty("passphrase").GetString()!;
             var envelope = sample.GetProperty("envelope").GetString()!;
             var key = sample.GetProperty("key").GetString()!;
@@ -226,7 +224,7 @@ public sealed class ShareCryptoTests
             if (version == ShareCrypto.PayloadVersion)
             {
                 var resealed = ShareCrypto.Seal(
-                    payload,
+                    new SharePayload(payload.Title, [.. expected.GetProperty("fields").EnumerateArray().Select(Sealed)], created),
                     passphrase,
                     Base64Url.DecodeFromChars(key),
                     Base64Url.DecodeFromChars(sample.GetProperty("iv").GetString()!),
@@ -243,6 +241,11 @@ public sealed class ShareCryptoTests
             Assert.Equal(payload.Fields, opened.Fields);
         }
 
+        static FieldType TypeOf(JsonElement field) =>
+            FieldTypes.TryParse(field.GetProperty("type").GetString(), out var type) ? type : throw new InvalidDataException("an unknown type in the vector");
+
+        static ShareField Sealed(JsonElement field) => new(field.GetProperty("name").GetString()!, field.GetProperty("value").GetString()!, TypeOf(field));
+
         static ShareField Field(int version, JsonElement field)
         {
             var name = field.GetProperty("name").GetString()!;
@@ -252,10 +255,48 @@ public sealed class ShareCryptoTests
             {
                 1 => ShareField.Untyped(name, value, isProtected: name == "password"),
                 2 => ShareField.Untyped(name, value, field.GetProperty("protected").GetBoolean()),
-                _ => new ShareField(name, value, FieldTypes.TryParse(field.GetProperty("type").GetString(), out var type) ? type : throw new InvalidDataException("an unknown type in the vector")),
+                _ => ShareField.Declared(name, value, TypeOf(field)),
             };
         }
     }
+
+    /// <summary>A type the link declares never loosens what keypaste would keep here: a token declared Text opens as a Secret, and a stricter declared type is kept.</summary>
+    [Fact]
+    public void A_declared_type_opens_no_looser_than_keypastes_own()
+    {
+        var sealedShare = ShareCrypto.Seal(
+            new SharePayload(
+                "t",
+                [
+                    new ShareField("API", "sk-proj-0123456789abcdefghij", FieldType.Text),
+                    new ShareField("password", "p", FieldType.Text),
+                    new ShareField("GITHUB_2FA", "JBSWY3DPEHPK3PXP", FieldType.Text),
+                    new ShareField("Renews", "2027-01-31", FieldType.Date),
+                    new ShareField("Region", "us-east-1", FieldType.Note),
+                ],
+                DateTimeOffset.UnixEpoch),
+            string.Empty);
+
+        Assert.True(ShareCrypto.TryOpen(sealedShare.Envelope, sealedShare.Key, string.Empty, out var opened, out var error), error);
+        Assert.Equal(
+            [FieldType.Secret, FieldType.Secret, FieldType.OneTimeCode, FieldType.Date, FieldType.Note],
+            opened.Fields.Select(field => field.Type));
+    }
+
+    /// <summary>A received field is masked unless its type is one a person can be shown, so a one-time code's setup key never shows in the clear.</summary>
+    [Theory]
+    [InlineData(FieldType.Text, false)]
+    [InlineData(FieldType.Url, false)]
+    [InlineData(FieldType.Email, false)]
+    [InlineData(FieldType.Date, false)]
+    [InlineData(FieldType.Checkbox, false)]
+    [InlineData(FieldType.Secret, true)]
+    [InlineData(FieldType.OneTimeCode, true)]
+    [InlineData(FieldType.Passkey, true)]
+    [InlineData(FieldType.File, true)]
+    [InlineData(FieldType.Reference, true)]
+    public void A_received_field_is_masked_unless_a_person_can_be_shown_its_type(FieldType type, bool masked) =>
+        Assert.Equal(masked, new ShareField("F", "v", type).Masked);
 
     /// <summary>A link sealed before fields had types opens with each guessed safe-first: the standard fields fixed, a protected custom field a secret, a plain one by its shape.</summary>
     [Fact]

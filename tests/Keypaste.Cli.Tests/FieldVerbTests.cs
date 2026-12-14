@@ -75,11 +75,11 @@ public sealed class FieldVerbTests : IDisposable
     {
         _harness.Prompt.Enqueue(_master, _plain);
         _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region", "--type", "text"));
-        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }], Fields());
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text, IsTypeGuessed = true }], Fields());
 
         _harness.Prompt.Enqueue(_master, "us");
         _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", "Region"));
-        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }], Fields());
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text, IsTypeGuessed = true }], Fields());
         Assert.Equal("us", Value("Region"));
     }
 
@@ -96,6 +96,20 @@ public sealed class FieldVerbTests : IDisposable
         _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", field));
 
         Assert.Equal([new EntryField(field, isProtected, false) { Type = type, IsTypeGuessed = true }], Fields());
+    }
+
+    /// <summary>A type named on the command line that is looser than keypaste's guess stays a guess until confirmed in the app; one as strict or stricter is kept as given.</summary>
+    [Theory]
+    [InlineData("API_TOKEN", "sk-proj-0123456789abcdefghij", "text", FieldType.Text, false, true)]
+    [InlineData("SUPPORT_EMAIL", "help@acme.dev", "email", FieldType.Email, false, false)]
+    [InlineData("SUPPORT_EMAIL", "help@acme.dev", "secret", FieldType.Secret, true, false)]
+    public void Set_type_looser_than_the_guess_stays_a_guess(string field, string value, string token, FieldType type, bool isProtected, bool guessed)
+    {
+        _harness.Prompt.Enqueue(_master, value);
+
+        _harness.AssertExit(ExitCode.Success, Run("set", "api/Stripe", "--field", field, "--type", token));
+
+        Assert.Equal([new EntryField(field, isProtected, false) { Type = type, IsTypeGuessed = guessed }], Fields());
     }
 
     /// <summary>A value that does not fit the type named is refused, naming no value, and nothing is written.</summary>

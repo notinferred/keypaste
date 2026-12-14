@@ -157,14 +157,14 @@
                     <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
                     <ctl:FieldRow Classes="item-field" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
-                                         Masked="{Binding StartsHidden}"
+                                         Masked="{Binding IsMasked}"
                                          Command="{Binding CopyCommand}"
                                          Subject="{Binding Label}"
                                          CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                         <Panel>
-                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !StartsHidden}" Text="{Binding Shown}" />
+                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
-                                             IsVisible="{Binding StartsHidden}"
+                                             IsVisible="{Binding IsMasked}"
                                              Source="{Binding}"
                                              MaskedLength="{Binding MaskedLength}"
                                              AutomationProperties.Name="{Binding Label}"
