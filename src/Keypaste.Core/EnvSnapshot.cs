@@ -55,6 +55,12 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <remarks>A field renamed in another app keeps its old name here, which tells a renamed field from one that was already there.</remarks>
     public IReadOnlyList<string> LaidOutFields { get; init; } = [];
 
+    /// <summary>
+    /// Its attachments that may be File variables, named as <see cref="Fields"/> are, in ordinal order of name, each with its content as
+    /// base64, read only when a project tag names the entry; one over <see cref="EntryAttachment.MaximumSize"/> is held by its size alone.
+    /// </summary>
+    public IReadOnlyList<EnvAttachment> Files { get; init; } = [];
+
     /// <summary>Its unprotected <see cref="KnownPlainFields"/> with their values, read only when a project tag names the entry: no variable, only what a placeholder may fill in from.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
 
@@ -100,6 +106,12 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public IEnumerable<KeyValuePair<string, string>> VariableFields(string project) =>
         Fields.Where(field => EnvConvention.IsVariableField(field.Key, GroupNames, project));
 
+    /// <summary>Its attachments that are File variables of a project, named as <see cref="VariableFields"/> are, in <see cref="Files"/> order.</summary>
+    /// <param name="project">The project.</param>
+    /// <returns>Each such attachment with its content.</returns>
+    public IEnumerable<EnvAttachment> VariableFiles(string project) =>
+        Files.Where(file => EnvConvention.IsVariableField(file.Name, GroupNames, project));
+
     /// <summary>When it expired, or null when it has not by <paramref name="now"/>.</summary>
     /// <param name="now">What expiry is judged against.</param>
     /// <returns>Its expiry time, when that is at or before now.</returns>
@@ -122,6 +134,17 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
             .OrderBy(membership => membership.Project, StringComparer.Ordinal)
             .ThenBy(membership => membership.Environment, StringComparer.Ordinal),
     ];
+}
+
+/// <summary>One attachment of a project's item as project resolution reads it.</summary>
+/// <param name="Name">The attachment's name, which is its variable's.</param>
+/// <param name="Size">Its length in bytes.</param>
+/// <param name="Base64">Its content as base64; empty when it is empty or over <see cref="EntryAttachment.MaximumSize"/>.</param>
+internal sealed record EnvAttachment(string Name, long Size, string Base64)
+{
+    /// <summary>Its name only, so a log line or a debugger never shows its content.</summary>
+    /// <returns>The name.</returns>
+    public override string ToString() => Name;
 }
 
 /// <summary>Every live entry and group path of a vault, read together, for resolving projects.</summary>

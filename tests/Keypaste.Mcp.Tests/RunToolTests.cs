@@ -117,6 +117,31 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(TextOf(result));
     }
 
+    /// <summary>
+    /// A File variable reaches the child as a path it reads whole on each open, served from memory and gone once the run ends, and what
+    /// the child prints of its content comes back as the variable's marker (SECURITY.md law 4).
+    /// </summary>
+    [Fact]
+    public async Task AFileVariable_IsServedAtAPath_ReadTwice_AndScrubbed()
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, files: [("DEPLOY_KEY", System.Text.Encoding.UTF8.GetBytes("key-" + _core))]);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var run = Run("--cat-twice", "DEPLOY_KEY");
+        run["keys"] = new[] { "DEPLOY_KEY" };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.False(result.IsError, TextOf(result));
+        var stdout = Structured(result).GetProperty("stdout").GetString()!.ReplaceLineEndings("\n");
+        Assert.Contains("[keypaste:DEPLOY_KEY]\nsame=yes\n", stdout, StringComparison.Ordinal);
+        var path = stdout.Split('\n').Single(line => line.StartsWith("path=", StringComparison.Ordinal))["path=".Length..];
+        Assert.DoesNotContain(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("key-" + _core)), stdout, StringComparison.Ordinal);
+        Assert.False(OperatingSystem.IsWindows() ? Directory.GetFiles(@"\\.\pipe\").Contains(path, StringComparer.OrdinalIgnoreCase) : Path.Exists(path));
+        AssertNoValue(TextOf(result));
+        AssertNoValue(owner.Log.Text());
+    }
+
     [Fact]
     public async Task ExitCodeAndBothStreams_ComeBack()
     {
@@ -492,7 +517,7 @@ public sealed class RunToolTests : IDisposable
         private int _asked;
         private int _runs;
 
-        private Owner(RunToolTests test, ApprovalAnswer answer, AgentRules rules, IReadOnlyList<(string Key, string Value)> variables)
+        private Owner(RunToolTests test, ApprovalAnswer answer, AgentRules rules, IReadOnlyList<(string Key, string Value)> variables, IReadOnlyList<(string Name, byte[] Content)> files)
         {
             _answer = answer;
             Log = new OwnerLog(Path.Combine(test._directory, "home"));
@@ -508,6 +533,11 @@ public sealed class RunToolTests : IDisposable
             _vault.AddEntry(new VaultEntry { GroupPath = token.GroupPath, Title = token.Title, Password = "tok-" + _core });
             _vault.SetFields(token, [new FieldWrite("TOKEN", "tok-" + _core)]);
             _vault.AddTag(token, "env:acme-api");
+
+            foreach (var (name, content) in files)
+            {
+                Assert.True(_vault.AddAttachment(token, name, new MemoryStream(content), out _));
+            }
             _vault.AddEntry(new VaultEntry { GroupPath = "personal", Title = "bank", Password = "bank-" + _core });
             _vault.Save();
 
@@ -535,8 +565,13 @@ public sealed class RunToolTests : IDisposable
         internal int Runs => Volatile.Read(ref _runs);
 
         /// <summary>Starts an owner of the test's vault, whose <c>acme-api</c> also holds <paramref name="variables"/> as <c>env set</c> writes them.</summary>
-        internal static Owner Start(RunToolTests test, ApprovalAnswer answer, AgentRules? rules = null, IReadOnlyList<(string Key, string Value)>? variables = null) =>
-            new(test, answer, rules ?? TestSession.Sees, variables ?? []);
+        internal static Owner Start(
+            RunToolTests test,
+            ApprovalAnswer answer,
+            AgentRules? rules = null,
+            IReadOnlyList<(string Key, string Value)>? variables = null,
+            IReadOnlyList<(string Name, byte[] Content)>? files = null) =>
+            new(test, answer, rules ?? TestSession.Sees, variables ?? [], files ?? []);
 
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
         {

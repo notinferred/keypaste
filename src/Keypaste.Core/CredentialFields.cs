@@ -19,6 +19,21 @@ public static class CredentialFields
     /// <remarks>Lower-case, so no custom field that leaves by name can be called this.</remarks>
     public const string Attachment = "attachment";
 
+    /// <summary>How a remembered answer, a cooldown or a run's source names one attachment within its item: <c>attachment:</c> and its name.</summary>
+    /// <param name="name">The attachment's name.</param>
+    /// <returns>Such as <c>attachment:SSH_KEY</c>.</returns>
+    public static string AttachmentSubject(string name) => Attachment + ":" + name;
+
+    /// <summary>The attachment a subject <see cref="AttachmentSubject"/> wrote names, or null for a field.</summary>
+    /// <param name="subject">A field's name or an attachment's subject.</param>
+    /// <returns>The attachment's name, or null.</returns>
+    public static string? AttachmentOf(string subject)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+
+        return subject.StartsWith(Attachment + ":", StringComparison.Ordinal) ? subject[(Attachment.Length + 1)..] : null;
+    }
+
     /// <summary>The standard releasable field names, lower-case, in the order the schema lists them.</summary>
     public static IReadOnlyList<string> All { get; } = ["password", "username", "url", "notes"];
 

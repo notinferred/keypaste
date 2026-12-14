@@ -81,6 +81,11 @@ public static class ShellExport
             {
                 refusals.Add(new ShellRefusal(variable.Key, why));
             }
+            else if (variable.IsFile)
+            {
+                // A file is served from memory only while a run lasts, and a shell has no end keypaste waits on (law 4).
+                refusals.Add(new ShellRefusal(variable.Key, "is a file, which keypaste serves only while one command runs"));
+            }
             else if (variable.Value.Contains('\0', StringComparison.Ordinal))
             {
                 refusals.Add(new ShellRefusal(variable.Key, "holds a NUL character, which no environment variable can"));

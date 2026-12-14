@@ -23,6 +23,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
     private const string _prod = "SENTINEL-RUN-PROD";
     private const string _github = "SENTINEL-RUN-GITHUB";
     private const string _label = "claude-code";
+    private static readonly EntryName _deploy = new("env/acme-files", "deploy");
+    private static readonly byte[] _deployKey = "SENTINEL-RUN-FILE"u8.ToArray();
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-run-").FullName;
@@ -43,6 +45,9 @@ public sealed class SessionAuthorityRunTests : IDisposable
             ProjectVariables.Set(created, "billing", "TOKEN", "billing-token");
             created.AddEntry(new VaultEntry { GroupPath = "personal", Title = "github", Username = _github, Password = "gh-password" });
             created.AddEntry(new VaultEntry { GroupPath = ".keypaste/tokens", Title = "t1", Password = "verifier" });
+            created.AddEntry(new VaultEntry { GroupPath = _deploy.GroupPath, Title = _deploy.Title });
+            Assert.True(created.AddAttachment(_deploy, "DEPLOY_KEY", new MemoryStream(_deployKey), out _));
+            Assert.True(created.AddTag(_deploy, "env:acme-files"));
 
             foreach (var i in Enumerable.Range(0, 33))
             {
@@ -92,7 +97,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Directory = _directory,
         Project = project,
         Reason = "run the pending migration",
-        Exposure = ["env/acme-api/**", "env/big/**", "env/hijack/**", "env/wide/**", "personal/**", ".keypaste/**"],
+        Exposure = ["env/acme-api/**", "env/acme-files/**", "env/big/**", "env/hijack/**", "env/wide/**", "personal/**", ".keypaste/**"],
         ClientName = "claude-code-cli",
         ClientVersion = "1.0",
         ClientLabel = _label,
@@ -133,6 +138,28 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(["env/acme-api/.env"], reply.Entries);
         Assert.Equal(AuditMethod.Prompt, reply.Method);
         Assert.Equal("session-one", reply.Session);
+    }
+
+    /// <summary>An agent's run gets a File variable marked to be served, asked by the rule for files, and none under a Block for files.</summary>
+    [Fact]
+    public async Task AFileVariable_IsReleasedMarkedAsAFile_AndNotUnderABlockForFiles()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        var asked = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
+        _fixture.Rules.Rules = Runs.Ruling(FieldType.File, AccessRule.Block);
+        var blocked = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
+
+        Assert.NotNull(asked);
+        Assert.Equal(EnvOutcome.Resolved, asked.Set.Outcome);
+        var file = Assert.Single(asked.Set.Variables);
+        Assert.Equal(("DEPLOY_KEY", true), (file.Key, file.IsFile));
+        Assert.Equal(_deployKey, Convert.FromBase64String(file.Value));
+        AssertNothingReleased(blocked);
+        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal(1, _fixture.Channel.Asked);
     }
 
     [Fact]

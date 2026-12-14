@@ -12,6 +12,9 @@ namespace Keypaste.Core.Launch;
 public sealed class DetachedProcessLauncher : IProcessLauncher
 {
     /// <inheritdoc/>
+    public bool WaitsForExit => false;
+
+    /// <inheritdoc/>
     public ChildResult Run(ChildStart start)
     {
         var info = new ProcessStartInfo

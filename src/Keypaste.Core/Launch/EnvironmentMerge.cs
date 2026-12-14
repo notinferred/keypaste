@@ -61,14 +61,20 @@ public static class EnvironmentMerge
 
     /// <summary>Merges <paramref name="variables"/> over <paramref name="parent"/>.</summary>
     /// <param name="parent">The environment the child would otherwise inherit.</param>
-    /// <param name="variables">A set <see cref="EnvResolution"/> released whole.</param>
+    /// <param name="variables">A set <see cref="EnvResolution"/> released whole, each File variable already the path it is served at (<see cref="ServedFiles.Over"/>).</param>
     /// <returns>The child's complete environment.</returns>
+    /// <exception cref="ArgumentException">A File variable still holds its content, which never goes into an environment (law 4).</exception>
     public static IReadOnlyDictionary<string, string> Build(
         IReadOnlyDictionary<string, string> parent,
         IReadOnlyList<EnvVariable> variables)
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(variables);
+
+        if (variables.FirstOrDefault(variable => variable.IsFile) is { } unserved)
+        {
+            throw new ArgumentException($"the file variable {unserved.Key} is not served", nameof(variables));
+        }
 
         var result = new Dictionary<string, string>(parent, Comparer);
 

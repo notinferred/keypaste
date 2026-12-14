@@ -17,7 +17,8 @@ public sealed record LaunchTarget(
 /// </summary>
 /// <remarks>
 /// Only a set <see cref="EnvResolution"/> released whole gets here, and its values go into the
-/// child's environment and nowhere else: not its arguments, not a file (SECURITY.md law 4).
+/// child's environment and nowhere else: not its arguments, not a file (SECURITY.md law 4). A File
+/// variable's content is served from memory while the child runs, and the variable holds its path.
 /// </remarks>
 public static class EnvLaunch
 {
@@ -44,11 +45,25 @@ public static class EnvLaunch
             throw new ArgumentException($"'{resolved.Project}' was not released: {resolved.Refusal}", nameof(resolved));
         }
 
-        return launcher.Run(new ChildStart(
-            target.FileName,
-            target.Arguments,
-            EnvironmentMerge.Build(parent, resolved.Variables),
-            target.WorkingDirectory,
-            target.CommandLine));
+        if (ServedFiles.AnyIn(resolved.Variables) && !launcher.WaitsForExit)
+        {
+            return new ChildResult(ChildOutcome.Failed, 0, "a file variable is served only to a run keypaste waits on, such as keypaste run");
+        }
+
+        if (!ServedFiles.TryServe(resolved.Variables, out var served, out var error))
+        {
+            return new ChildResult(ChildOutcome.Failed, 0, error);
+        }
+
+        // Served until the child exits, then every pipe, folder and descriptor is removed.
+        using (served)
+        {
+            return launcher.Run(new ChildStart(
+                target.FileName,
+                target.Arguments,
+                EnvironmentMerge.Build(parent, served.Over(resolved.Variables)),
+                target.WorkingDirectory,
+                target.CommandLine));
+        }
     }
 }

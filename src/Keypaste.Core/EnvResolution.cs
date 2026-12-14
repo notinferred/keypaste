@@ -335,9 +335,15 @@ public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> V
 /// <param name="Key">The variable's name, which is its field's.</param>
 /// <param name="Value">Its value.</param>
 /// <param name="Entry">The entry holding it.</param>
-/// <param name="Field">The field holding it (<see cref="EnvSource.Field"/>).</param>
+/// <param name="Field">The field holding it (<see cref="EnvSource.Field"/>), or for a File variable its attachment's subject (<see cref="CredentialFields.AttachmentSubject"/>).</param>
 internal sealed record EnvMember(string Key, string Value, EnvEntry Entry, string Field)
 {
+    /// <summary>Whether it is a File variable, whose value is its content as base64.</summary>
+    public bool IsFile { get; init; }
+
+    /// <summary>A File variable's length in bytes.</summary>
+    public long Size { get; init; }
+
     /// <summary>Where it lives, without its value.</summary>
     public EnvSource Source => new(Key, Entry.Name, Field);
 
@@ -440,7 +446,7 @@ public static class EnvResolution
     /// <returns>The set, or why it cannot be released.</returns>
     internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled)
     {
-        var members = Members(snapshot, project, profile, out var exists);
+        var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
 
         if (!exists)
@@ -517,7 +523,7 @@ public static class EnvResolution
 
         return EnvResolved.Released(
             project,
-            [.. members.Select(member => new EnvVariable(member.Key, member.Value))],
+            [.. members.Select(member => new EnvVariable(member.Key, member.Value) { IsFile = member.IsFile })],
             profile,
             [.. members.Select(member => member.Source)],
             EnvProfileNames.IsProtected(profile) || members.Any(member => member.Entry.RequiresLiveApproval),
@@ -593,8 +599,9 @@ public static class EnvResolution
     /// <param name="project">The project name.</param>
     /// <param name="profile">The environment's name.</param>
     /// <param name="exists">Whether an entry is tagged into it, even with no variables.</param>
+    /// <param name="files">Whether its File variables are members too, after each entry's fields: only a run is served them.</param>
     /// <returns>Each tagged entry's variable fields, in the vault's order.</returns>
-    internal static List<EnvMember> Members(EnvSnapshot snapshot, string project, string profile, out bool exists)
+    internal static List<EnvMember> Members(EnvSnapshot snapshot, string project, string profile, out bool exists, bool files = false)
     {
         var tagged = snapshot.Entries
             .Where(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, profile))
@@ -602,7 +609,10 @@ public static class EnvResolution
 
         exists = tagged.Count > 0;
         return [.. tagged.SelectMany(entry => entry.VariableFields(project)
-            .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key)))];
+            .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key))
+            .Concat(files
+                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64, entry, CredentialFields.AttachmentSubject(file.Name)) { IsFile = true, Size = file.Size })
+                : []))];
     }
 
     /// <summary>
@@ -711,6 +721,11 @@ public static class EnvResolution
     /// <summary>A member's value as it leaves: its placeholders filled in, then as its type releases it, a one-time code as its current code.</summary>
     private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
     {
+        if (member.IsFile)
+        {
+            return FileFill(member);
+        }
+
         if (member.Entry.References.GetValueOrDefault(member.Field) is { } followed)
         {
             return Through(followed, now);
@@ -758,6 +773,41 @@ public static class EnvResolution
             ? PlaceholderFill.Filled(given, [given])
             : KeePassPlaceholders.Fill(given, () => followed.Fields!);
     }
+
+    /// <summary>
+    /// A File variable as it leaves for a run: its content as base64, which the run serves from memory, and the content as text where it
+    /// reads as text, so what the run prints is scrubbed of it.
+    /// </summary>
+    private static PlaceholderFill FileFill(EnvMember member)
+    {
+        if (member.Size == 0)
+        {
+            return PlaceholderFill.Refused("is an empty file");
+        }
+
+        if (member.Size > EntryAttachment.MaximumSize)
+        {
+            return PlaceholderFill.Refused("is a file larger than 5 MiB, the most keypaste serves to a run");
+        }
+
+        var bytes = Convert.FromBase64String(member.Value);
+
+        try
+        {
+            var text = _strictText.GetString(bytes).Trim();
+            return PlaceholderFill.Filled(member.Value, text.Length > 0 ? [text] : []);
+        }
+        catch (DecoderFallbackException)
+        {
+            return PlaceholderFill.Filled(member.Value, []);
+        }
+        finally
+        {
+            Array.Clear(bytes);
+        }
+    }
+
+    private static readonly UTF8Encoding _strictText = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
     private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) => new(member.Key, $"{fill.Refusal} ({Where([member])})");

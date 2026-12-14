@@ -248,17 +248,28 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             return ToolResults.Refuse(ToolText.RunMismatched);
         }
 
-        var environment = EnvironmentMerge.Build(
-            inherited
-                .Where(pair => !pair.Key.StartsWith("KEYPASTE_", StringComparison.OrdinalIgnoreCase))
-                .ToDictionary(pair => pair.Key, pair => pair.Value, EnvironmentMerge.Comparer),
-            reply.Set.Variables);
+        // A file variable is served from memory until the command ends, and a file that cannot be served starts nothing (law 7).
+        if (!ServedFiles.TryServe(reply.Set.Variables, out var served, out var unserved))
+        {
+            return ToolResults.Refuse(ToolText.RunNotStarted(program, unserved));
+        }
 
-        var result = await CapturedLaunch.RunAsync(
-            new ChildStart(program, [.. call.Command.Skip(1)], environment, directory),
-            CaptureLimits.Default,
-            TimeSpan.FromSeconds(call.TimeoutSeconds),
-            cancellationToken).ConfigureAwait(false);
+        CapturedResult result;
+
+        using (served)
+        {
+            var environment = EnvironmentMerge.Build(
+                inherited
+                    .Where(pair => !pair.Key.StartsWith("KEYPASTE_", StringComparison.OrdinalIgnoreCase))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value, EnvironmentMerge.Comparer),
+                served.Over(reply.Set.Variables));
+
+            result = await CapturedLaunch.RunAsync(
+                new ChildStart(program, [.. call.Command.Skip(1)], environment, directory),
+                CaptureLimits.Default,
+                TimeSpan.FromSeconds(call.TimeoutSeconds),
+                cancellationToken).ConfigureAwait(false);
+        }
 
         if (result.Outcome != ChildOutcome.Exited)
         {
