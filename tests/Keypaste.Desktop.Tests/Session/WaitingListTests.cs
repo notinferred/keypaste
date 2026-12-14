@@ -1,6 +1,8 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
@@ -16,9 +18,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// Waiting to unlock in the app (S-0008a): a request to a locked vault joins its unlock screen's list, the first after a lock brings
-/// the window forward asleep, a hidden window comes back at most every 30 seconds, and no agent's or terminal's request makes a
-/// password prompt appear or asks Touch ID or Windows Hello (THREATS.md T-7).
+/// Waiting to unlock in the app: a request to a locked vault joins its unlock screen's list, the first after a lock puts up the unlock
+/// card, which takes keys only a second after it takes focus, a hidden window comes back at most every 30 seconds, and no agent's or
+/// terminal's request asks Touch ID or Windows Hello (THREATS.md T-7).
 /// </summary>
 /// <remarks>Each wait is for a positive signal: the request's own reply, the list's rows, or a count the app raised; never a fixed time.</remarks>
 [Trait("Level", "UI")]
@@ -123,7 +125,7 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task An_agents_request_brings_the_locked_app_forward_asleep_asking_nothing_until_Unlock_is_pressed_T7() =>
+    public Task An_agents_request_to_the_locked_app_puts_up_a_card_whose_password_field_takes_keys_after_a_second_while_the_window_stays_hidden_T7() =>
         HeadlessSession.On(async () =>
         {
             using var home = new TempHome();
@@ -131,7 +133,8 @@ public sealed class WaitingListTests
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications() };
+            var clock = new ManualClock();
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
             app.Launch(lifetime, background: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             Assert.True(Screen(app).Offer(vault.Path_));
@@ -139,24 +142,29 @@ public sealed class WaitingListTests
 
             var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
             Assert.True(token is not null, refusal);
-            await Until(() => app.Main.IsVisible);
+            var card = await CardAsync(lifetime, app);
 
             var screen = Screen(app);
-            Assert.True(screen.IsAsleep, "an agent's request left the password field awake");
-            Assert.False(screen.CanTypePassword);
-            Assert.False(screen.AsksQuickUnlockAtOnce);
+            Assert.False(app.Main.IsVisible, "an agent's request brought keypaste's window forward");
             Assert.False(screen.Busy, "an agent's request asked Touch ID or Windows Hello");
             Assert.Equal(vault.Path_, screen.SelectedPath);
             await Until(() => screen.Waiting.Count == 1);
 
-            screen.WakeCommand.Execute(null);
-            Assert.False(screen.IsAsleep);
-            Assert.True(screen.CanTypePassword);
-            app.Main.Close();
+            WindowInput.Type(card, "early");
+            Assert.Equal(0, screen.MaskedLength);
+
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Until(() =>
+            {
+                WindowInput.Type(card, "s");
+                return screen.MaskedLength > 0;
+            });
+            card.Close();
+            app.Main!.Close();
         });
 
     [Fact]
-    public Task A_start_by_a_request_that_found_keypaste_closed_opens_at_its_vaults_unlock_without_the_keyboard_its_field_asleep_T7() =>
+    public Task A_start_by_a_request_that_found_keypaste_closed_puts_up_the_card_at_its_vaults_unlock_and_leaves_the_window_hidden_T7() =>
         HeadlessSession.On(async () =>
         {
             using var home = new TempHome();
@@ -170,17 +178,99 @@ public sealed class WaitingListTests
             app.Launch(lifetime, forRequest: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
-            await Until(() => app.Main!.IsVisible);
+            var card = await CardAsync(lifetime, app);
 
             var screen = Screen(app);
-            Assert.True(screen.IsAsleep, "a start by a request left the password field awake");
-            Assert.False(screen.CanTypePassword);
             Assert.False(screen.Busy, "a start by a request asked Touch ID or Windows Hello");
             Assert.Equal(vault.Path_, screen.SelectedPath);
-            Assert.False(app.Main!.IsActive, "a start by a request took the keyboard");
+            Assert.False(app.Main!.IsVisible, "a start by a request showed keypaste's window");
             Assert.Same(app.Main, lifetime.MainWindow);
-            app.Main.Close();
+            card.Close();
+            app.Main!.Close();
         });
+
+    [Fact]
+    public Task The_master_password_typed_in_the_card_unlocks_the_vault_lets_the_request_go_on_and_closes_the_card() =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var vault = new TempVault();
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var clock = new ManualClock();
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
+            app.Launch(lifetime, background: true);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            Assert.True(Screen(app).Offer(vault.Path_));
+
+            var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
+            Assert.True(token is not null, refusal);
+            var card = await CardAsync(lifetime, app);
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Until(() => app.UnlockCard?.IsArmed == true);
+
+            WindowInput.Type(card, TempVault.Password);
+            WindowInput.Enter(card);
+
+            await Until(() => app.Main!.FindControl<ContentControl>("Root")!.Content is ShellView);
+            Assert.False(card.IsVisible, "the card stayed up after its vault opened");
+            Assert.Null(app.UnlockCard);
+            Assert.False(app.Main!.IsVisible, "unlocking in the card brought keypaste's window forward");
+            app.Main!.Close();
+        });
+
+    [Fact]
+    public Task The_card_closes_once_its_last_request_expires_and_the_request_reads_gone() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+
+            clock.Advance(WaitingToUnlock.Expiry);
+
+            await Until(() => !card.IsVisible);
+            Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(NameOf(home, vault), token!, Token));
+        });
+
+    [Fact]
+    public Task Escape_closes_the_card_only_once_it_has_armed() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            card.Activate();
+
+            WindowInput.Escape(card);
+            Assert.True(card.IsVisible, "Escape in the card's first second closed it");
+
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            await Until(() => card.IsArmed);
+
+            // The press alone: the card is gone before its key comes up.
+            card.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            await Until(() => !card.IsVisible);
+        });
+
+    [Theory]
+    [InlineData(false, 1.0, 1608, 0)]
+    [InlineData(true, 1.0, 1608, 796)]
+    [InlineData(true, 2.0, 1296, 512)]
+    public void The_card_sits_8_px_in_from_the_icons_corner_under_the_menu_bar_or_above_the_tray(bool windows, double scaling, int x, int y)
+    {
+        // A 1920 × 1080 working area from the top left, and a window of 328 × 300 at scale 1, its 24 px shadow band included.
+        var size = new Avalonia.PixelSize((int)(328 * scaling), (int)(300 * scaling));
+
+        var at = UnlockCardWindow.PositionIn(new Avalonia.PixelRect(0, 0, 1920, 1080), size, scaling, UnlockCardWindow.CornerFor(windows));
+
+        Assert.Equal(new Avalonia.PixelPoint(x, y), at);
+    }
 
     private static Task WithList(Func<WaitingList, WaitingToUnlock, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>
@@ -214,6 +304,13 @@ public sealed class WaitingListTests
     }
 
     private static string NameOf(TempHome home, string vault) => NameOf(home.Path, vault);
+
+    // The card is any window but keypaste's own that comes up and takes the keyboard.
+    private static async Task<Window> CardAsync(ClassicDesktopStyleApplicationLifetime lifetime, App app)
+    {
+        await Until(() => lifetime.Windows.Any(window => !ReferenceEquals(window, app.Main) && window.IsVisible && window.IsActive));
+        return lifetime.Windows.First(window => !ReferenceEquals(window, app.Main) && window.IsVisible && window.IsActive);
+    }
 
     private static string NameOf(string home, string vault) => LockedAppEndpoint.NameFor(VaultIdentity.Of(home, vault));
 

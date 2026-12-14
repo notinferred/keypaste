@@ -4,6 +4,12 @@ What changed in each keypaste release, newest first. Downloads are at `https://d
 
 Each version groups its changes the same way: **Security**, **New**, **Improved**, **Changed**, **Removed** and **Fixed**. Changed and Removed hold what may need you to do something, such as update a script.
 
+## Unreleased
+
+### Fixed
+
+- **Waiting to unlock:** When an agent or `keypaste run` asks for a locked vault while every vault is locked, keypaste's unlock card now comes up in the corner of the screen where its icon is, top right on a Mac and Linux and bottom right on Windows, and keypaste's window stays where it is. Type the master password there and press Return. The card takes no keys for its first second, so typing you had under way goes nowhere; before, the window came forward without the keyboard, and typing went to the app in front. Touch ID or Windows Hello asks only when you press its button. Esc closes the card, and the request keeps waiting on the unlock screen.
+
 ## 1.0.2
 
 ### Security

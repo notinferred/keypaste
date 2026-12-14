@@ -814,6 +814,7 @@ public static class Strings
     public static string RestoreValue => Manager.GetString("RestoreValue", CultureInfo.CurrentUICulture)!;
     public static string RestoreWindowSize => Manager.GetString("RestoreWindowSize", CultureInfo.CurrentUICulture)!;
     public static string Result => Manager.GetString("Result", CultureInfo.CurrentUICulture)!;
+    public static string ReturnUnlocksEscCloses => Manager.GetString("ReturnUnlocksEscCloses", CultureInfo.CurrentUICulture)!;
     public static string Reveal => Manager.GetString("Reveal", CultureInfo.CurrentUICulture)!;
     public static string ReviewAgain => Manager.GetString("ReviewAgain", CultureInfo.CurrentUICulture)!;
     public static string ReviewAndMerge => Manager.GetString("ReviewAndMerge", CultureInfo.CurrentUICulture)!;
@@ -1102,6 +1103,7 @@ public static class Strings
     public static string Unlock => Manager.GetString("Unlock", CultureInfo.CurrentUICulture)!;
     public static string UnlockToFinishSigningIn => Manager.GetString("UnlockToFinishSigningIn", CultureInfo.CurrentUICulture)!;
     public static string UnlockToOpenTheShareLink => Manager.GetString("UnlockToOpenTheShareLink", CultureInfo.CurrentUICulture)!;
+    public static string UnlockValue => Manager.GetString("UnlockValue", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithAKeyFileToo => Manager.GetString("UnlockWithAKeyFileToo", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithAYubiKeyToo => Manager.GetString("UnlockWithAYubiKeyToo", CultureInfo.CurrentUICulture)!;
     public static string UnlockWithTouchId => Manager.GetString("UnlockWithTouchId", CultureInfo.CurrentUICulture)!;

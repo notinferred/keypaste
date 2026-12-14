@@ -1,0 +1,168 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels"
+                    xmlns:views="using:Keypaste.Desktop.Views"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    x:Class="Keypaste.Desktop.Views.UnlockCardWindow"
+                    x:DataType="vm:UnlockViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: unlock"
+                    Width="328"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    ShowInTaskbar="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="Manual">
+
+  <!-- The design's unlock card (DESIGN.md browser-card, touch-button, browser-field; DX-059), in its own values until the app's theme takes them. -->
+  <Window.Resources>
+    <SolidColorBrush x:Key="CardSurface" Color="#0b111c" />
+    <SolidColorBrush x:Key="CardRing" Color="#17FFFFFF" />
+    <SolidColorBrush x:Key="CardInk" Color="#eef2f8" />
+    <SolidColorBrush x:Key="CardMuted" Color="#8a93a3" />
+    <SolidColorBrush x:Key="CardDim" Color="#5d6675" />
+    <SolidColorBrush x:Key="CardAccent" Color="#4b93ff" />
+    <SolidColorBrush x:Key="CardDanger" Color="#f7857d" />
+    <SolidColorBrush x:Key="CardFill" Color="#0FFFFFFF" />
+  </Window.Resources>
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
+    <Style Selector="Border.unlock-card">
+      <Setter Property="Background" Value="{StaticResource CardSurface}" />
+      <Setter Property="BorderBrush" Value="{StaticResource CardRing}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16,16,16,14" />
+      <Setter Property="Margin" Value="24" />
+      <Setter Property="BoxShadow" Value="0 24 60 0 #99000000" />
+    </Style>
+    <Style Selector=".opaque Border.unlock-card">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+    <Style Selector="Border.unlock-card TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource CardInk}" />
+    </Style>
+    <Style Selector="Border.unlock-card TextBlock.card-muted">
+      <Setter Property="Foreground" Value="{StaticResource CardMuted}" />
+    </Style>
+    <Style Selector="Border.unlock-card TextBlock.card-foot">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{StaticResource CardDim}" />
+    </Style>
+    <Style Selector="Border.unlock-card TextBlock.card-message.error">
+      <Setter Property="Foreground" Value="{StaticResource CardDanger}" />
+    </Style>
+    <!-- The field's underline: accent while it takes keys, danger once a password is refused. -->
+    <Style Selector="Border.card-field">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="BorderThickness" Value="0,0,0,1.5" />
+      <Setter Property="BorderBrush" Value="{StaticResource CardRing}" />
+    </Style>
+    <Style Selector="Border.card-field:focus-within">
+      <Setter Property="BorderBrush" Value="{StaticResource CardAccent}" />
+    </Style>
+    <Style Selector="Border.card-field.refused">
+      <Setter Property="BorderBrush" Value="{StaticResource CardDanger}" />
+    </Style>
+    <Style Selector="Button.card-button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.card-button /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CardFill}" />
+      <Setter Property="Foreground" Value="{StaticResource CardInk}" />
+    </Style>
+    <Style Selector="Button.card-button.primary /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CardAccent}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.card-button.primary TextBlock">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <!-- Arming: for its first second the card takes no key and its buttons wait, faded, so typing already under way answers nothing. -->
+    <Style Selector="Border.unlock-card.arming Border.card-field, Border.unlock-card.arming UniformGrid.card-answers">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="ProgressBar.card-time">
+      <Setter Property="Height" Value="2" />
+      <Setter Property="MinHeight" Value="2" />
+      <Setter Property="Minimum" Value="0" />
+      <Setter Property="Maximum" Value="100" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+      <Setter Property="Foreground" Value="{StaticResource CardMuted}" />
+      <Setter Property="Background" Value="{StaticResource CardFill}" />
+    </Style>
+  </Window.Styles>
+
+  <!-- A locked vault's unlock, asked for by an agent or a terminal and seen from another app (DX-059): the requests waiting with their
+       time left, the master password, Unlock, and Touch ID or Windows Hello on a press. The password goes into keypaste only (THREATS.md T-7). -->
+  <Border Name="Card" Classes="unlock-card">
+    <StackPanel Spacing="10">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ctl:KpIcon Icon="lock" Size="16" Foreground="{StaticResource CardMuted}" VerticalAlignment="Center" />
+        <TextBlock Name="CardTitle" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="240"
+                   AutomationProperties.HeadingLevel="1" Text="{Binding Heading, StringFormat={x:Static res:Strings.UnlockValue}}" />
+      </StackPanel>
+
+      <ItemsControl Name="CardRows" ItemsSource="{Binding Waiting}" AutomationProperties.Name="{x:Static res:Strings.WaitingToUnlock}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:WaitingRow">
+            <StackPanel Margin="0,2" AutomationProperties.Name="{Binding Spoken}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock FontSize="12.5" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                  <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Asked}" />
+                </TextBlock>
+                <TextBlock Grid.Column="1" Classes="card-muted mono" FontSize="12" Text="{Binding TimeLeft}" />
+              </Grid>
+              <ProgressBar Classes="card-time" Value="{Binding Left}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Classes="card-field" Classes.refused="{Binding IsPasswordRefused}">
+        <ctl:MaskedInput Name="Password"
+                         Classes="size-14"
+                         Classes.busy="{Binding Busy}"
+                         AllowsPaste="True"
+                         MaskedLength="{Binding MaskedLength}"
+                         RevealSource="{Binding MasterRevealed}"
+                         IsEnabled="{Binding CanTypePassword}"
+                         VerticalAlignment="Center"
+                         AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
+      </Border>
+      <TextBlock Name="CardMessage" Classes="card-message" Classes.error="{Binding IsError}" FontSize="12.5" TextWrapping="Wrap"
+                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
+
+      <UniformGrid Classes="card-answers" Rows="1">
+        <!-- Touch ID or Windows Hello asks only at the person's press here, never at a request's (THREATS.md T-7). -->
+        <Button Name="CardQuickUnlock" Classes="card-button primary" Margin="0,0,8,0" IsVisible="{Binding OffersQuickUnlock}" Command="{Binding ResumeCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:KpIcon Icon="fingerprint" Size="16" Foreground="White" />
+            <TextBlock Text="{Binding QuickUnlockName}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="CardUnlock" Classes="card-button" Classes.primary="{Binding !OffersQuickUnlock}"
+                Command="{Binding UnlockCommand}" AutomationProperties.Name="{x:Static res:Strings.Unlock}">
+          <Panel>
+            <TextBlock Text="{x:Static res:Strings.Unlock}" IsVisible="{Binding !Busy}" />
+            <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
+          </Panel>
+        </Button>
+      </UniformGrid>
+
+      <TextBlock Classes="card-foot" Text="{x:Static res:Strings.ReturnUnlocksEscCloses}" />
+    </StackPanel>
+  </Border>
+</views:PromptWindow>
