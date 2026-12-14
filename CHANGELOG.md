@@ -12,6 +12,8 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ### Changed
 
+- **Automatic updates off by default:** The desktop app no longer installs an update when you quit it unless you turn on Settings › General › Install updates automatically. It still checks for updates and shows a notice with Update now when it finds one.
+
 - **Field types:** The Hidden and Multi-line field types are now called Secret and Note. A new field starts Secret unless it is one of the fields keypaste's templates write for values that are not secret, such as Host; a name without a secret word no longer makes it Text.
 
 - **.NET 11:** keypaste is built with .NET 11. On x64, the command and the desktop app now need a processor with the x86-64-v2 instruction set, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on an older one they don't start. Arm computers are unaffected. Building from source needs the .NET 11 SDK that `global.json` pins.

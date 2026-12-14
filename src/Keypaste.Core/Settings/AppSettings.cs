@@ -255,9 +255,9 @@ public sealed record AppSettings
     /// <remarks>In its own section, <c>[[updates]]</c>, written only once turned off, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
     public bool CheckForUpdates { get; init; } = true;
 
-    /// <summary>Whether the desktop app installs a verified update at a quit 48 hours after this computer found it; on until turned off.</summary>
-    /// <remarks>In <c>[[updates]]</c>, written only once turned off.</remarks>
-    public bool InstallUpdatesAutomatically { get; init; } = true;
+    /// <summary>Whether the desktop app installs a verified update at a quit 48 hours after this computer found it; off until turned on, so only Update now installs.</summary>
+    /// <remarks>In <c>[[updates]]</c>, written only once turned on.</remarks>
+    public bool InstallUpdatesAutomatically { get; init; }
 
     /// <summary>The release this computer last found offered and when it first did, which starts its 48 hours; null until one is found.</summary>
     /// <remarks>In <c>[[updates]]</c>; kept here, not in a vault, since it is this computer's.</remarks>
@@ -678,10 +678,10 @@ public sealed record AppSettings
                 }
             }
 
-            if (updates is not null || !settings.CheckForUpdates || !settings.InstallUpdatesAutomatically || settings.UpdateFound is not null || settings.UpdateInstalled is not null)
+            if (updates is not null || !settings.CheckForUpdates || settings.InstallUpdatesAutomatically || settings.UpdateFound is not null || settings.UpdateInstalled is not null)
             {
                 writer.BlankLine().Table(UpdatesSectionName).Number(CheckForUpdatesKey, settings.CheckForUpdates ? 1 : 0, "0 stops the desktop app asking dl.keypaste.com for a new version");
-                writer.Number(InstallUpdatesKey, settings.InstallUpdatesAutomatically ? 1 : 0, "0 stops the desktop app installing an update at a quit without Update now");
+                writer.Number(InstallUpdatesKey, settings.InstallUpdatesAutomatically ? 1 : 0, "1 lets the desktop app install an update at a quit without Update now");
 
                 if (settings.UpdateFound is { } found && writer.CanWrite(UpdateFoundKey, found.Version))
                 {

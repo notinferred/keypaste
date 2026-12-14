@@ -152,6 +152,7 @@ public sealed class QuitIntoUpdateTests
         {
             var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home.Path : null, McpClientMachine.CurrentPlatform);
             Preferences = new DesktopPreferences(_home.Path);
+            Preferences.Update(Preferences.Current with { InstallUpdatesAutomatically = true });
             Preferences.KeepUpdateRecords(new FoundRelease("1.0.1", Clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(Lifetime);
