@@ -445,7 +445,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
             var lines = _log!.Lines();
             Assert.Equal(["unfillable", "cooldown"], lines.Select(line => line.GetProperty("method").GetString()));
             Assert.Equal(
-                "the item's DATABASE_URL holds the KeePass placeholder {S:Recovery codes}, which names a field keypaste never releases",
+                "the item's DATABASE_URL holds the KeePass placeholder {S:Recovery codes}, which names a field keypaste never releases [secret: the value]",
                 lines[0].GetProperty("reason").GetString());
 
             foreach (var sentinel in _everySentinel)

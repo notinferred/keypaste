@@ -58,13 +58,11 @@ public static class Strings
     public static string AgentSettingsLabel => Manager.GetString("AgentSettingsLabel", CultureInfo.CurrentUICulture)!;
     public static string AgentWaitsValue => Manager.GetString("AgentWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string Agents => Manager.GetString("Agents", CultureInfo.CurrentUICulture)!;
-    public static string AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL => Manager.GetString("AgentsAlwaysSeeAnItemsTitleGroupTagsAndURL", CultureInfo.CurrentUICulture)!;
     public static string AgentsAndTheCliUseItWhenNoVaultIsNamed => Manager.GetString("AgentsAndTheCliUseItWhenNoVaultIsNamed", CultureInfo.CurrentUICulture)!;
     public static string AgentsAreAskedEveryTimeForAProtectedStage => Manager.GetString("AgentsAreAskedEveryTimeForAProtectedStage", CultureInfo.CurrentUICulture)!;
     public static string AgentsCantReachThisVaultSoItsConnectionsCantChange => Manager.GetString("AgentsCantReachThisVaultSoItsConnectionsCantChange", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeAnItemsHostFieldAndWhichItemsItReferences => Manager.GetString("AgentsSeeAnItemsHostFieldAndWhichItemsItReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeHostsAndReferences => Manager.GetString("AgentsSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
-    public static string AgentsSeeUsernames => Manager.GetString("AgentsSeeUsernames", CultureInfo.CurrentUICulture)!;
     public static string AgentsWithTheSameNameShareRules => Manager.GetString("AgentsWithTheSameNameShareRules", CultureInfo.CurrentUICulture)!;
     public static string Agree => Manager.GetString("Agree", CultureInfo.CurrentUICulture)!;
     public static string AgreeingMakesTheShareLink => Manager.GetString("AgreeingMakesTheShareLink", CultureInfo.CurrentUICulture)!;
@@ -307,7 +305,6 @@ public static class Strings
     public static string EnterFullScreen => Manager.GetString("EnterFullScreen", CultureInfo.CurrentUICulture)!;
     public static string EveryAgent => Manager.GetString("EveryAgent", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentFollowsTheseRules => Manager.GetString("EveryAgentFollowsTheseRules", CultureInfo.CurrentUICulture)!;
-    public static string EveryAgentWillSeeEachItemsUsername => Manager.GetString("EveryAgentWillSeeEachItemsUsername", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentsSearchesWillShowHostsAndReferences => Manager.GetString("EveryAgentsSearchesWillShowHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string Example => Manager.GetString("Example", CultureInfo.CurrentUICulture)!;
     public static string ExampleItemTitle => Manager.GetString("ExampleItemTitle", CultureInfo.CurrentUICulture)!;
@@ -947,7 +944,6 @@ public static class Strings
     public static string ShowTheMenu => Manager.GetString("ShowTheMenu", CultureInfo.CurrentUICulture)!;
     public static string ShowThePrompt => Manager.GetString("ShowThePrompt", CultureInfo.CurrentUICulture)!;
     public static string ShowThePromptFromValue => Manager.GetString("ShowThePromptFromValue", CultureInfo.CurrentUICulture)!;
-    public static string ShowUsernamesToAgents => Manager.GetString("ShowUsernamesToAgents", CultureInfo.CurrentUICulture)!;
     public static string ShowValue => Manager.GetString("ShowValue", CultureInfo.CurrentUICulture)!;
     public static string SignInCode => Manager.GetString("SignInCode", CultureInfo.CurrentUICulture)!;
     public static string SignInLinkExpired => Manager.GetString("SignInLinkExpired", CultureInfo.CurrentUICulture)!;
@@ -1160,7 +1156,6 @@ public static class Strings
     public static string User => Manager.GetString("User", CultureInfo.CurrentUICulture)!;
     public static string Username => Manager.GetString("Username", CultureInfo.CurrentUICulture)!;
     public static string UsernameContains => Manager.GetString("UsernameContains", CultureInfo.CurrentUICulture)!;
-    public static string Usernames => Manager.GetString("Usernames", CultureInfo.CurrentUICulture)!;
     public static string UsersOnThisServer => Manager.GetString("UsersOnThisServer", CultureInfo.CurrentUICulture)!;
     public static string UsesNotSaved => Manager.GetString("UsesNotSaved", CultureInfo.CurrentUICulture)!;
     public static string Value => Manager.GetString("Value", CultureInfo.CurrentUICulture)!;
