@@ -1678,7 +1678,7 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card (DX-059)
+    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card
     /// comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so the master password goes
     /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
     /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of

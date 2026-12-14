@@ -16,12 +16,12 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed partial class DesignScaleTests
 {
     private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 56];
-    // 1.5 is the agent mark's corner (DESIGN.md agent mark: "8 px square rotated 45°, radius 1.5").
+    // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp.
     private static readonly HashSet<double> _radii = [0, 1.5, 4, 6, 7, 8, 10, 12, 14];
     private static readonly HashSet<double> _icons = [14, 16, 20, 26];
 
-    // Display, heading, list header and dialog title, a mask, body and mono, label, helper line and mono, table header, and a card's
-    // footer (DESIGN.md browser-foot: "11.5 px dim").
+    // Display, heading, list header and dialog title, a mask, body and mono, label, helper line and mono, table header, and a floating
+    // card's 11.5 px footer line, a half step quieter than the helper line.
     private static readonly HashSet<double> _typeSizes = [54, 20, 15, 14, 13, 12, 11.5, 11];
 
     private static readonly HashSet<string> _spacingProperties = ["Margin", "Padding", "Spacing", "RowSpacing", "ColumnSpacing", "ItemSpacing", "LineSpacing"];

@@ -18,7 +18,7 @@
                     Topmost="True"
                     WindowStartupLocation="Manual">
 
-  <!-- The design's unlock card (DESIGN.md browser-card, touch-button, browser-field; DX-059), on the app's theme tokens; in Dark they take DESIGN's values (UnlockCardWindow.FollowTheme). -->
+  <!-- The unlock card draws with the app's theme tokens, so it follows light and high contrast; in Dark it holds its own darker card values over them (UnlockCardWindow.FollowTheme). -->
 
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
@@ -98,7 +98,7 @@
     <Style Selector="ProgressBar.card-time.agent">
       <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
     </Style>
-    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; its corner DESIGN's 1.5 px. -->
+    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; a 1.5 px corner keeps it a sharp diamond at that size. -->
     <Style Selector="Border.agent-mark">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
@@ -110,7 +110,7 @@
     </Style>
   </Window.Styles>
 
-  <!-- A locked vault's unlock, asked for by an agent or a terminal and seen from another app (DX-059): the requests waiting with their
+  <!-- A locked vault's unlock, asked for by an agent or a terminal and seen from another app: the requests waiting with their
        time left, the master password, Unlock, and Touch ID or Windows Hello on a press. The password goes into keypaste only (THREATS.md T-7). -->
   <Border Name="Card" Classes="unlock-card">
     <StackPanel Spacing="10">
