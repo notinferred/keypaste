@@ -26,6 +26,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["SourceSnapshot.cs"] = "an imported export, removed once imported",
         ["ProcessTemporaryDirectory.cs"] = "the system's temporary folder",
         ["TerminalRequests.cs"] = "the system's temporary folder",
+        ["FifoFile.cs"] = "a run's FIFO folder in the system's temporary folder",
         ["McpConfigFile.cs"] = "an AI tool's configuration",
         ["BrowserHosts.cs"] = "a browser's native host manifest",
         ["LoginItem.cs"] = "the system's open-at-login entry",
