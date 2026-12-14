@@ -25,7 +25,7 @@ readonly URL="https://github.com/P-H-C/phc-winner-argon2/archive/refs/tags/$VERS
 # Upstream's Makefile's library sources, beside opt.c or ref.c.
 readonly SOURCES='src/argon2.c src/core.c src/blake2/blake2b.c src/thread.c src/encoding.c'
 # release-targets.json's floor for osx-arm64.
-readonly MACOS_FLOOR='14.0'
+readonly MACOS_FLOOR='15.0'
 
 die() { echo "::error::$*" >&2; exit 1; }
 

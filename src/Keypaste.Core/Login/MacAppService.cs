@@ -37,7 +37,7 @@ public interface IMacAppService
 }
 
 /// <summary><c>SMAppService.mainApp</c> from ServiceManagement, called through the Objective-C runtime.</summary>
-/// <remarks>macOS 13 added it; the app needs macOS 14. Only a signed app bundle can register.</remarks>
+/// <remarks>macOS 13 added it; the app needs macOS 15. Only a signed app bundle can register.</remarks>
 public sealed class MainAppService : IMacAppService
 {
     private const string _objc = "/usr/lib/libobjc.A.dylib";

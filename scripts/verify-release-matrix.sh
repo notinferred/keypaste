@@ -1539,14 +1539,14 @@ sed_inplace() {
 }
 
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
-printf '\nmacOS 15 or later is required.\n' >> "$FAKE/docs/install.md"
+printf '\nmacOS 16 or later is required.\n' >> "$FAKE/docs/install.md"
 expect_repo_refusal "doc-claims-a-floor-nothing-holds" "no target in the definition holds that floor" \
   "$FAKE/release-targets.json" "$FAKE"
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
 
 # A page that stops mentioning a floor and a page that never had one look identical to a check that
 # only reads what is written. These two are why the presence rule is required rather than conditional.
-sed_inplace '/^\*\*macOS 14 or later\.\*\*/d' "$FAKE/docs/install.md"
+sed_inplace '/^\*\*macOS 15 or later\.\*\*/d' "$FAKE/docs/install.md"
 expect_repo_refusal "doc-drops-a-floor" "no longer states its floor" \
   "$FAKE/release-targets.json" "$FAKE"
 cp "$BASELINE_INSTALL" "$FAKE/docs/install.md"
