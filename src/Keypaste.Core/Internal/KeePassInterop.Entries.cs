@@ -82,7 +82,7 @@ internal sealed partial class KeePassInterop
 
         if (fields.Any(write => write.Type is not null))
         {
-            StoreLayout(pwEntry, fields.Select(write => (write.Name, write.Type)));
+            StoreLayout(pwEntry, fields.Select(LayoutOf));
         }
 
         foreach (string tag in tags)

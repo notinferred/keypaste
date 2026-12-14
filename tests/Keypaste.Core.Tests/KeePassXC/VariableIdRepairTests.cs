@@ -128,7 +128,7 @@ public sealed class VariableIdRepairTests
         Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, _stripe.GroupPath, out _));
         vault.CreateEntry(
             new VaultEntry { GroupPath = _stripe.GroupPath, Title = _stripe.Title, Password = "login" },
-            [new FieldWrite("STRIPE_KEY", "stripe-value", Type: FieldType.Hidden), new FieldWrite("STRIPE_WEBHOOK", "webhook-value", Type: FieldType.Hidden)],
+            [new FieldWrite("STRIPE_KEY", "stripe-value", Type: FieldType.Secret), new FieldWrite("STRIPE_WEBHOOK", "webhook-value", Type: FieldType.Secret)],
             [$"env:{_project}"]);
         record = ProjectRecords.Ensure(vault, _project).Record!;
         vault.Save();

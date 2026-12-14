@@ -347,7 +347,7 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "extras");
         form.AddFieldCommand.Execute(NewItemField.CustomField);
         form.AddFieldCommand.Execute(NewItemField.ProtectedField);
-        form.CustomFields[0].Name = "Region";
+        form.CustomFields[0].Name = "Host";
         form.CustomFields[0].Value = "eu";
         form.CustomFields[1].Name = "RECOVERY_CODE";
         Type(form.CustomFields[1].Secret, "1234");
@@ -355,8 +355,8 @@ public sealed class NewItemTests : IDisposable
 
         var item = Reopened(new EntryName(string.Empty, "extras"));
         // Each named field keeps its type, and the item keeps the order they were added in.
-        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }, new EntryField("RECOVERY_CODE", true, false) { Type = FieldType.Hidden }], item.Fields);
-        Assert.Equal("eu", item.Read("Region"));
+        Assert.Equal([new EntryField("Host", false, false) { Type = FieldType.Text }, new EntryField("RECOVERY_CODE", true, false) { Type = FieldType.Secret }], item.Fields);
+        Assert.Equal("eu", item.Read("Host"));
         Assert.Equal("1234", item.Read("RECOVERY_CODE"));
     }
 
@@ -368,7 +368,7 @@ public sealed class NewItemTests : IDisposable
         form.AddFieldCommand.Execute(NewItemField.CustomField);
         form.CustomFields[0].Name = "Region";
         form.CustomFields[0].Value = "eu-west-1";
-        form.CustomFields[0].TypeChoice = FieldTypeChoice.Of(FieldType.Hidden);
+        form.CustomFields[0].TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
         form.CustomFields[1].Name = "DEPLOY_TOKEN";
         Type(form.CustomFields[1].Secret, "tok-1234");
         form.CustomFields[1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
@@ -377,7 +377,7 @@ public sealed class NewItemTests : IDisposable
         var item = Reopened(new EntryName(string.Empty, "retyped"));
         Assert.Equal("eu-west-1", item.Read("Region"));
         Assert.Equal("tok-1234", item.Read("DEPLOY_TOKEN"));
-        Assert.Contains(new EntryField("Region", true, false) { Type = FieldType.Hidden }, item.Fields);
+        Assert.Contains(new EntryField("Region", true, false) { Type = FieldType.Secret }, item.Fields);
     }
 
     [Fact]
@@ -647,7 +647,7 @@ public sealed class NewItemTests : IDisposable
 
         var item = Reopened(new EntryName(string.Empty, "mine"));
         Assert.Equal([tag], item.Tags);
-        Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Hidden }], item.Fields);
+        Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Secret }], item.Fields);
         Assert.Equal("4111", item.Read(field));
         Assert.Equal(category, FieldCategories.Of(field, item.Tags, item.Entry.Kind, isProtected: true));
     }

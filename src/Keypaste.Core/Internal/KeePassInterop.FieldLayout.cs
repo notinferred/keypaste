@@ -8,44 +8,48 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
-    // An entry's custom data listing its custom fields in order with their types, as [{"name":"Region","type":"text","fingerprint":"…"}], which KeePassXC keeps and ignores.
+    // An entry's custom data listing its custom fields in order with their types, as [{"name":"Region","type":"text","fingerprint":"…","guessed":true}], which KeePassXC keeps and ignores.
     private const string _fieldLayout = "keypaste.fields";
 
     /// <summary>One field as the stored layout names it, read as written.</summary>
-    private readonly record struct StoredField(string Name, string? Type, string? Fingerprint);
+    private readonly record struct StoredField(string Name, string? Type, string? Fingerprint, bool Guessed);
+
+    /// <summary>One field's place in a layout: its name, the type it keeps or null, and whether that type is a guess.</summary>
+    private readonly record struct LayoutField(string Name, FieldType? Type, bool Guessed);
 
     /// <summary>An entry's or a revision's custom fields by name, flag and stored type: those its stored layout names first, in that order, then the rest in ordinal order of name.</summary>
     private static List<EntryField> FieldsOf(PwEntry entry)
     {
-        List<(string Name, FieldType? Type)> stored = StoredLayout(entry);
+        List<LayoutField> stored = StoredLayout(entry);
         HashSet<string> named = new(stored.Select(field => field.Name), StringComparer.Ordinal);
 
         return
         [
-            .. stored.Select(field => FieldOf(entry, field.Name, field.Type)),
+            .. stored.Select(field => FieldOf(entry, field)),
             .. entry.Strings
                 .Select(field => field.Key)
                 .Where(key => !PwDefs.IsStandardField(key) && !named.Contains(key))
                 .Order(StringComparer.Ordinal)
-                .Select(key => FieldOf(entry, key, null)),
+                .Select(key => FieldOf(entry, new LayoutField(key, null, false))),
         ];
     }
 
-    private static EntryField FieldOf(PwEntry entry, string name, FieldType? type) =>
-        new(name, entry.Strings.Get(name)!.IsProtected, !FieldNameRules.IsWritable(name, out _)) { Type = type };
+    private static EntryField FieldOf(PwEntry entry, LayoutField field) =>
+        new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed };
 
     /// <summary>
-    /// The stored layout's fields the entry holds, each once, in stored order. A plain type holds only while the field keeps
-    /// the value keypaste typed, since another program may since have put a secret there; anything malformed is skipped.
+    /// The stored layout's fields the entry holds, each once, in stored order. A type shown in the clear holds only while the
+    /// field keeps the value keypaste typed, since another program may since have put a secret there; any other type holds
+    /// whatever the value becomes. A token keypaste does not know counts as a guessed Secret; anything malformed is skipped.
     /// </summary>
-    private static List<(string Name, FieldType? Type)> StoredLayout(PwEntry entry) =>
+    private static List<LayoutField> StoredLayout(PwEntry entry) =>
     [
         .. (ReadStored(entry) ?? [])
             .Where(field => IsHeld(entry, field.Name))
-            .Select(field => (field.Name, FieldTypes.TryParse(field.Type, out FieldType type)
-                && (FieldTypes.IsSecret(type) || string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
-                    ? type
-                    : (FieldType?)null)),
+            .Select(field => field.Type is { } token && FieldTypes.Read(token) is var (type, unknown)
+                && (!FieldTypes.Of(type).IsFingerprinted || string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
+                    ? new LayoutField(field.Name, type, unknown || field.Guessed)
+                    : new LayoutField(field.Name, null, false)),
     ];
 
     /// <summary>The stored layout's fields as written, each name once, or null when there is none or it is not a list.</summary>
@@ -72,7 +76,7 @@ internal sealed partial class KeePassInterop
             {
                 if (field.ValueKind == JsonValueKind.Object && Text(field, "name") is { } name && seen.Add(name))
                 {
-                    fields.Add(new StoredField(name, Text(field, "type"), Text(field, "fingerprint")));
+                    fields.Add(new StoredField(name, Text(field, "type"), Text(field, "fingerprint"), field.TryGetProperty("guessed", out JsonElement guessed) && guessed.ValueKind == JsonValueKind.True));
                 }
             }
 
@@ -90,18 +94,19 @@ internal sealed partial class KeePassInterop
     private static bool IsHeld(PwEntry entry, string name) => !PwDefs.IsStandardField(name) && entry.Strings.Exists(name);
 
     /// <summary>
-    /// Stores the layout of the entry's custom fields, those it holds, each once, with a fingerprint of each plain-typed value as
-    /// it is now; with no type and the fields in ordinal order there is nothing to keep, so the entry keeps no layout.
+    /// Stores the layout of the entry's custom fields, those it holds, each once, with a fingerprint of each value typed as one
+    /// shown in the clear as it is now; with no type and the fields in ordinal order there is nothing to keep, so the entry
+    /// keeps no layout.
     /// </summary>
-    private static void StoreLayout(PwEntry entry, IEnumerable<(string Name, FieldType? Type)> layout)
+    private static void StoreLayout(PwEntry entry, IEnumerable<LayoutField> layout)
     {
         HashSet<string> seen = new(StringComparer.Ordinal);
-        List<(string Name, FieldType? Type)> held = [.. layout.Where(field => IsHeld(entry, field.Name) && seen.Add(field.Name))];
+        List<LayoutField> held = [.. layout.Where(field => IsHeld(entry, field.Name) && seen.Add(field.Name))];
         held.AddRange(entry.Strings
             .Select(field => field.Key)
             .Where(key => !PwDefs.IsStandardField(key) && !seen.Contains(key))
             .Order(StringComparer.Ordinal)
-            .Select(key => (key, (FieldType?)null)));
+            .Select(key => new LayoutField(key, null, false)));
 
         if (held.All(field => field.Type is null) && held.Select(field => field.Name).SequenceEqual(held.Select(field => field.Name).Order(StringComparer.Ordinal), StringComparer.Ordinal))
         {
@@ -110,8 +115,8 @@ internal sealed partial class KeePassInterop
         }
 
         WriteStored(entry, held.Select(field => field.Type is { } type
-            ? new StoredField(field.Name, FieldTypes.Name(type), FieldTypes.IsSecret(type) ? null : FingerprintOf(entry, field.Name))
-            : new StoredField(field.Name, null, null)));
+            ? new StoredField(field.Name, FieldTypes.Token(type), FieldTypes.Of(type).IsFingerprinted ? FingerprintOf(entry, field.Name) : null, field.Guessed)
+            : new StoredField(field.Name, null, null, false)));
     }
 
     /// <summary>Drops the fields the entry no longer holds from its stored layout, keeping every other one as written, so a fingerprint is never refreshed here.</summary>
@@ -156,6 +161,11 @@ internal sealed partial class KeePassInterop
                     writer.WriteString("fingerprint", field.Fingerprint);
                 }
 
+                if (field.Guessed)
+                {
+                    writer.WriteBoolean("guessed", true);
+                }
+
                 writer.WriteEndObject();
             }
 
@@ -165,7 +175,7 @@ internal sealed partial class KeePassInterop
         entry.CustomData.Set(_fieldLayout, Encoding.UTF8.GetString(buffer.WrittenSpan));
     }
 
-    // Sixteen bytes tell a changed value apart; only a plain-typed value, which the app shows anyway, is fingerprinted, inside the encrypted file.
+    // Sixteen bytes tell a changed value apart; only a value typed as one shown in the clear, which the app shows anyway, is fingerprinted, inside the encrypted file.
     private static string FingerprintOf(PwEntry entry, string name)
     {
         byte[] value = entry.Strings.Get(name)!.ReadUtf8();
@@ -184,23 +194,25 @@ internal sealed partial class KeePassInterop
 
     /// <summary>The layout an edit leaves: renames keep their place and type unless the edit names one, removals leave, new fields go last, then the edit's order.</summary>
     /// <remarks>An entry with no stored layout and an edit giving no order stays in ordinal order of name.</remarks>
-    private static List<(string Name, FieldType? Type)> LayoutAfter(PwEntry entry, IReadOnlyList<EntryField> before, ItemEdit edit)
+    private static List<LayoutField> LayoutAfter(PwEntry entry, IReadOnlyList<EntryField> before, ItemEdit edit)
     {
-        List<(string Name, FieldType? Type)> after = [];
+        List<LayoutField> after = [];
 
         foreach (EntryField field in before)
         {
             if (edit.Fields.FirstOrDefault(change => string.Equals(change.From, field.Name, StringComparison.Ordinal)) is not { } change)
             {
-                after.Add((field.Name, field.Type));
+                after.Add(LayoutOf(field));
             }
             else if (change.To is { } to)
             {
-                after.Add((to, change.Type ?? field.Type));
+                after.Add(change.Type is { } type ? new LayoutField(to, type, change.TypeGuessed) : LayoutOf(field) with { Name = to });
             }
         }
 
-        after.AddRange(edit.Fields.Where(change => change.From is null && change.To is not null).Select(change => (change.To!, change.Type)));
+        after.AddRange(edit.Fields
+            .Where(change => change.From is null && change.To is not null)
+            .Select(change => new LayoutField(change.To!, change.Type, change.Type is not null && change.TypeGuessed)));
 
         if (edit.Order is null && StoredLayout(entry).Count == 0)
         {
@@ -212,7 +224,7 @@ internal sealed partial class KeePassInterop
             return after;
         }
 
-        List<(string Name, FieldType? Type)> ordered = [];
+        List<LayoutField> ordered = [];
 
         foreach (string? name in edit.Order)
         {
@@ -228,6 +240,10 @@ internal sealed partial class KeePassInterop
         return [.. ordered, .. after];
     }
 
-    private static bool SameLayout(IReadOnlyList<EntryField> before, List<(string Name, FieldType? Type)> after) =>
-        before.Select(field => (field.Name, field.Type)).SequenceEqual(after);
+    private static bool SameLayout(IReadOnlyList<EntryField> before, List<LayoutField> after) =>
+        before.Select(LayoutOf).SequenceEqual(after);
+
+    private static LayoutField LayoutOf(EntryField field) => new(field.Name, field.Type, field.IsTypeGuessed);
+
+    private static LayoutField LayoutOf(FieldWrite write) => new(write.Name, write.Type, write.Type is not null && write.TypeGuessed);
 }

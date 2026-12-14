@@ -120,7 +120,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(revisions + 2, Revisions());
         // Each added field keeps its type, and the item's order once it has one puts a new field last.
         Assert.Equal(
-            [new EntryField("PIN", true, false), new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Hidden }, new EntryField("otp", true, true), new EntryField("Region", false, false) { Type = FieldType.Text }],
+            [new EntryField("PIN", true, false), new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Secret }, new EntryField("otp", true, true), new EntryField("Region", false, false) { Type = FieldType.Text }],
             Fields());
         Assert.Equal(_secret, Read("STRIPE_SECRET_KEY"));
         Assert.Equal(["PIN", "STRIPE_SECRET_KEY", "otp", "Region"], detail.Fields.Select(field => field.Name));
@@ -529,7 +529,7 @@ public sealed class EntryFieldsTests : IDisposable
         detail.BeginAddFieldCommand.Press();
         var added = detail.EditedFields[^1];
         added.Name = name;
-        added.TypeChoice = FieldTypeChoice.Of(protect ? FieldType.Hidden : FieldType.Text);
+        added.TypeChoice = FieldTypeChoice.Of(protect ? FieldType.Secret : FieldType.Text);
 
         foreach (var c in value)
         {

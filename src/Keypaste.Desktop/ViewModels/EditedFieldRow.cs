@@ -60,11 +60,11 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Name = field?.Name ?? preset?.Name ?? string.Empty;
         IsReadOnly = field?.IsReadOnly ?? false;
         var shownAs = field is not null ? FieldTypes.ShownAs(field, kind)
-            : preset is not null ? (preset.IsProtected ? FieldType.Hidden : FieldType.Text)
-            : FieldTypes.ForNewField(Name);
-        _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Multiline : shownAs;
+            : preset is not null ? (preset.IsProtected ? FieldType.Secret : FieldType.Text)
+            : FieldTypeGuesser.Guess(Name, string.Empty, isProtected: false);
+        _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
         Type = _openedType;
-        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldTypes.IsSecret(_openedType);
+        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldTypeChoice.Masks(_openedType);
         IsProtected = _openedProtected;
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
@@ -118,7 +118,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     {
         if (!_opening && IsNamed && !IsReadOnly)
         {
-            IsProtected = FieldTypes.IsSecret(value);
+            IsProtected = FieldTypeChoice.Masks(value);
         }
     }
 
@@ -137,7 +137,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     }
 
     /// <summary>Whether its value is a masked input that keeps the value unless typed over.</summary>
-    internal bool TakesSecret => FieldTypes.IsSecret(Type);
+    internal bool TakesSecret => FieldTypeChoice.Masks(Type);
 
     /// <summary>Whether its value is typed as text, on one line or on several.</summary>
     internal bool TakesText => TakesLine || TakesLines;
@@ -146,7 +146,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email;
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
-    internal bool TakesLines => Type == FieldType.Multiline;
+    internal bool TakesLines => Type == FieldType.Note;
 
     internal bool TakesDate => Type == FieldType.Date;
 
@@ -181,7 +181,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     {
         if (!_opening && IsNew && IsNamed && !_typeChosen)
         {
-            Type = FieldTypes.ForNewField(value.Trim());
+            Type = FieldTypeGuesser.Guess(value.Trim(), string.Empty, isProtected: false);
         }
     }
 
@@ -321,11 +321,11 @@ internal sealed record FieldTypeChoice(FieldType Type)
     internal static IReadOnlyList<FieldTypeChoice> All { get; } =
     [
         new(FieldType.Text),
-        new(FieldType.Hidden),
+        new(FieldType.Secret),
         new(FieldType.Url),
         new(FieldType.Email),
         new(FieldType.Date),
-        new(FieldType.Multiline),
+        new(FieldType.Note),
         new(FieldType.OneTimeCode),
         new(FieldType.Checkbox),
     ];
@@ -333,17 +333,21 @@ internal sealed record FieldTypeChoice(FieldType Type)
     internal string Label => Type switch
     {
         FieldType.Text => Resources.Strings.FieldTypeText,
-        FieldType.Hidden => Resources.Strings.FieldTypeHidden,
+        FieldType.Secret => Resources.Strings.FieldTypeSecret,
         FieldType.Url => Resources.Strings.FieldTypeUrl,
         FieldType.Email => Resources.Strings.FieldTypeEmail,
         FieldType.Date => Resources.Strings.FieldTypeDate,
-        FieldType.Multiline => Resources.Strings.FieldTypeMultiline,
+        FieldType.Note => Resources.Strings.FieldTypeNote,
         FieldType.OneTimeCode => Resources.Strings.FieldTypeOneTimeCode,
         FieldType.Checkbox => Resources.Strings.FieldTypeCheckbox,
         _ => Type.ToString(),
     };
 
-    internal static FieldTypeChoice Of(FieldType type) => All.First(choice => choice.Type == type);
+    internal static FieldTypeChoice Of(FieldType type) => All.FirstOrDefault(choice => choice.Type == type) ?? new(type);
+
+    /// <summary>Whether a field of this type is drawn masked, with an input that keeps its value unless typed over.</summary>
+    /// <remarks>A Note's row here shows its lines in the clear, as the multi-line rows before it did.</remarks>
+    internal static bool Masks(FieldType type) => type is FieldType.Secret or FieldType.OneTimeCode;
 
     /// <inheritdoc/>
     public override string ToString() => Label;
