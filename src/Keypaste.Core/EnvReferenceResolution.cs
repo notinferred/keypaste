@@ -94,6 +94,7 @@ public static class EnvReferenceResolution
             string? why;
             EnvSource? source = null;
             IReadOnlyList<string> parts = [];
+            var isFile = false;
 
             if (refusal is not null)
             {
@@ -112,6 +113,7 @@ public static class EnvReferenceResolution
 
                     (value, why) = Pick(set, env);
                     parts = [.. set.FillsOf(env.Key)];
+                    isFile = set.VariableOf(env.Key)?.IsFile ?? false;
 
                     if (why is not null && set.IsMissing(env.Key))
                     {
@@ -162,7 +164,7 @@ public static class EnvReferenceResolution
             }
             else
             {
-                variables.Add(new EnvVariable(line.Name, value!));
+                variables.Add(new EnvVariable(line.Name, value!) { IsFile = isFile });
                 fills.AddRange(parts.Select(part => new EnvVariable(line.Name, part)));
 
                 if (source is not null)
