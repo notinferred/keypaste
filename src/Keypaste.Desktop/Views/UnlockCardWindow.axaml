@@ -18,25 +18,13 @@
                     Topmost="True"
                     WindowStartupLocation="Manual">
 
-  <!-- The design's unlock card (DESIGN.md browser-card, touch-button, browser-field; DX-059), in its own values until the app's theme takes them. -->
-  <Window.Resources>
-    <SolidColorBrush x:Key="CardSurface" Color="#0b111c" />
-    <SolidColorBrush x:Key="CardRing" Color="#17FFFFFF" />
-    <SolidColorBrush x:Key="CardInk" Color="#e6ebf3" />
-    <SolidColorBrush x:Key="CardMuted" Color="#8a96a8" />
-    <SolidColorBrush x:Key="CardDim" Color="#5d6878" />
-    <SolidColorBrush x:Key="CardAccent" Color="#4b93ff" />
-    <SolidColorBrush x:Key="CardDanger" Color="#ff9b9b" />
-    <SolidColorBrush x:Key="CardFill" Color="#0DFFFFFF" />
-    <SolidColorBrush x:Key="CardAgent" Color="#b4a6ff" />
-    <SolidColorBrush x:Key="CardAgentLine" Color="#38B4A6FF" />
-  </Window.Resources>
+  <!-- The design's unlock card (DESIGN.md browser-card, touch-button, browser-field; DX-059), on the app's theme tokens; in Dark they take DESIGN's values (UnlockCardWindow.FollowTheme). -->
 
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
     <Style Selector="Border.unlock-card">
-      <Setter Property="Background" Value="{StaticResource CardSurface}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardRing}" />
+      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="16,16,16,14" />
@@ -45,7 +33,7 @@
     </Style>
     <!-- An agent waits: the card takes the agent ring, as an agent's approval card does. -->
     <Style Selector="Border.unlock-card.agent">
-      <Setter Property="BorderBrush" Value="{StaticResource CardAgentLine}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardAgentLine}" />
     </Style>
     <Style Selector=".opaque Border.unlock-card">
       <Setter Property="Margin" Value="0" />
@@ -53,16 +41,16 @@
       <Setter Property="BoxShadow" Value="none" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource CardInk}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-muted">
-      <Setter Property="Foreground" Value="{StaticResource CardMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-foot">
-      <Setter Property="Foreground" Value="{StaticResource CardDim}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-message.error">
-      <Setter Property="Foreground" Value="{StaticResource CardDanger}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     </Style>
     <!-- The field at rest is its dots alone; the accent underline shows only while it takes keys, the danger one once a password is refused. -->
     <Style Selector="Border.card-field">
@@ -71,10 +59,10 @@
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Border.card-field:focus-within">
-      <Setter Property="BorderBrush" Value="{StaticResource CardAccent}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="Border.card-field.refused">
-      <Setter Property="BorderBrush" Value="{StaticResource CardDanger}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
     </Style>
     <Style Selector="Button.card-button">
       <Setter Property="Height" Value="32" />
@@ -84,15 +72,15 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.card-button /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource CardFill}" />
-      <Setter Property="Foreground" Value="{StaticResource CardInk}" />
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
     </Style>
     <Style Selector="Button.card-button.primary /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource CardAccent}" />
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
     </Style>
     <Style Selector="Button.card-button.primary TextBlock">
-      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
     </Style>
     <!-- Arming: for its first second the card takes no key and its buttons wait, faded, so typing already under way answers nothing. -->
     <Style Selector="Border.unlock-card.arming Border.card-field, Border.unlock-card.arming UniformGrid.card-answers">
@@ -104,18 +92,18 @@
       <Setter Property="Minimum" Value="0" />
       <Setter Property="Maximum" Value="100" />
       <Setter Property="Margin" Value="0,4,0,0" />
-      <Setter Property="Foreground" Value="{StaticResource CardMuted}" />
-      <Setter Property="Background" Value="{StaticResource CardFill}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
     </Style>
     <Style Selector="ProgressBar.card-time.agent">
-      <Setter Property="Foreground" Value="{StaticResource CardAgent}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
     </Style>
-    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; its corner on the app's radius list. -->
+    <!-- The agent mark: an 8 px square turned 45°, in the agent colour, with words for screen readers on its row; its corner DESIGN's 1.5 px. -->
     <Style Selector="Border.agent-mark">
       <Setter Property="Width" Value="8" />
       <Setter Property="Height" Value="8" />
-      <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="Background" Value="{StaticResource CardAgent}" />
+      <Setter Property="CornerRadius" Value="1.5" />
+      <Setter Property="Background" Value="{DynamicResource KpInfo}" />
       <Setter Property="RenderTransform" Value="rotate(45deg)" />
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="4,0" />
@@ -127,7 +115,7 @@
   <Border Name="Card" Classes="unlock-card">
     <StackPanel Spacing="10">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <ctl:KpIcon Icon="lock" Size="16" Foreground="{StaticResource CardMuted}" VerticalAlignment="Center" />
+        <ctl:KpIcon Icon="lock" Size="16" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
         <TextBlock Name="CardTitle" Classes="size-13" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="240"
                    AutomationProperties.HeadingLevel="1" Text="{Binding Heading, StringFormat={x:Static res:Strings.UnlockValue}}" />
       </StackPanel>
@@ -139,11 +127,11 @@
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Center">
                   <Border Classes="agent-mark" IsVisible="{Binding IsAgent}" />
-                  <ctl:KpIcon Icon="terminal" Size="14" Foreground="{StaticResource CardMuted}" IsVisible="{Binding IsTerminal}" />
-                  <ctl:KpIcon Icon="globe" Size="14" Foreground="{StaticResource CardMuted}" IsVisible="{Binding IsBrowser}" />
+                  <ctl:KpIcon Icon="terminal" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsTerminal}" />
+                  <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsBrowser}" />
                 </Panel>
                 <TextBlock Grid.Column="1" Classes="size-13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
-                  <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Asked}" /><Run Text="{Binding Elsewhere, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{StaticResource CardMuted}" />
+                  <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Asked}" /><Run Text="{Binding Elsewhere, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextMuted}" />
                 </TextBlock>
                 <TextBlock Grid.Column="2" Classes="card-muted mono size-12" Text="{Binding TimeLeft}" />
               </Grid>
@@ -173,7 +161,7 @@
         <!-- Touch ID or Windows Hello asks only at the person's press here, never at a request's (THREATS.md T-7). -->
         <Button Name="CardQuickUnlock" Classes="card-button primary" Margin="0,0,8,0" IsVisible="{Binding OffersQuickUnlock}" Command="{Binding ResumeCommand}">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <ctl:KpIcon Icon="fingerprint" Size="16" Foreground="White" />
+            <ctl:KpIcon Icon="fingerprint" Size="16" Foreground="{DynamicResource KpOnAccent}" />
             <TextBlock Text="{Binding QuickUnlockName}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
@@ -188,7 +176,7 @@
 
       <!-- A YubiKey, or a key file other than the remembered one, is given only on the window's form, which this opens awake as the person's press of Unlock does. -->
       <Button Name="CardOpenKeypaste" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding NeedsTheWindow}" Content="{x:Static res:Strings.OpenKeypaste}" />
-      <TextBlock Classes="card-foot size-11" Text="{x:Static res:Strings.ReturnUnlocksEscCloses}" />
+      <TextBlock Classes="card-foot size-11-5" Text="{x:Static res:Strings.ReturnUnlocksEscCloses}" />
       </StackPanel>
 
       <!-- Every request left unanswered: the card stays to say so until the person dismisses it, as the card family's Expired does. -->

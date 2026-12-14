@@ -7,6 +7,10 @@
   <Style Selector=":is(Control).size-11">
     <Setter Property="TextElement.FontSize" Value="11" />
   </Style>
+  <!-- A card's footer, as DESIGN.md's browser-foot draws it. -->
+  <Style Selector=":is(Control).size-11-5">
+    <Setter Property="TextElement.FontSize" Value="11.5" />
+  </Style>
   <Style Selector=":is(Control).size-12">
     <Setter Property="TextElement.FontSize" Value="12" />
   </Style>

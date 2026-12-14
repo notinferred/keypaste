@@ -458,6 +458,23 @@ public sealed class WaitingListTests
             card.Close();
         });
 
+    [Fact]
+    public Task The_card_takes_DESIGNs_values_in_Dark_and_the_apps_theme_otherwise() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            var card = new UnlockCardWindow(screen, clock) { RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark };
+            card.Show();
+            var ground = card.FindControl<Border>("Card")!;
+            await Until(() => ground.Background is Avalonia.Media.ISolidColorBrush { Color: var dark } && dark == Avalonia.Media.Color.Parse("#0b111c"));
+
+            card.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+
+            await Until(() => ground.Background is Avalonia.Media.ISolidColorBrush { Color: var light } && light == Avalonia.Media.Colors.White);
+            card.Close();
+        });
+
     [Theory]
     [InlineData(false, 1.0, 1608, 0)]
     [InlineData(true, 1.0, 1608, 796)]
