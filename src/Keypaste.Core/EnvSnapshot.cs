@@ -59,7 +59,11 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
 
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
+    /// <remarks>A placeholder never fills in a reference's source here: a run is decided by the items its variables name, so a value reaching another item through a placeholder is refused.</remarks>
     internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, FieldTypes, PlainFields);
+
+    /// <summary>Each of its fields whose whole value is a reference, by name, followed to its source; read only when a project tag names the entry.</summary>
+    internal IReadOnlyDictionary<string, FollowedReference> References { get; init; } = new Dictionary<string, FollowedReference>(StringComparer.Ordinal);
 
     /// <summary>The type that decides each of its custom fields (<see cref="Keypaste.Core.FieldTypes.OfRequest"/>), read without reading a value.</summary>
     public IReadOnlyDictionary<string, FieldType> FieldTypes { get; init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);

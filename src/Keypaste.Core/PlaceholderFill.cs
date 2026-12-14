@@ -77,13 +77,18 @@ internal sealed class PlaceholderFields
     /// The type that decides each custom field, a field it does not name counting as Secret; a field released as anything but its value,
     /// such as a one-time code or a private key, is named and never filled in, so a placeholder naming it is refused.
     /// </param>
+    /// <param name="references">
+    /// Each field whose whole value is a reference, by the name a placeholder gives it, followed to its source; a reference it does not
+    /// hold fills in nothing.
+    /// </param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
         IEnumerable<KeyValuePair<string, string>> fields,
         IEnumerable<string> names,
         IReadOnlyDictionary<string, FieldType> types,
-        IEnumerable<KeyValuePair<string, string>>? plainFields = null)
+        IEnumerable<KeyValuePair<string, string>>? plainFields = null,
+        IReadOnlyDictionary<string, FollowedReference>? references = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -103,7 +108,7 @@ internal sealed class PlaceholderFields
         bool GivesValue(string name) =>
             (types.TryGetValue(name, out var type) ? type : FieldType.Secret) is var held && FieldRelease.Reaches(held) && FieldTypes.Of(held).Release == ReleaseForm.Value;
 
-        foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key) && GivesValue(field.Key)))
+        foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key) && (GivesValue(field.Key) || FieldReferences.IsReference(field.Value))))
         {
             values[name] = value;
         }
@@ -116,7 +121,28 @@ internal sealed class PlaceholderFields
             plain.Add(name);
         }
 
-        return new PlaceholderFields(values, [.. values.Keys, .. names], plain);
+        // A field whose whole value is a reference fills in its source's value, only where the source's type gives it as stored and it holds
+        // no placeholder of the source's own; otherwise it fills in nothing, so its text never stands in for a value.
+        List<string> unfollowed = [];
+
+        foreach (var name in values.Keys.Where(name => FieldReferences.IsReference(values[name])).ToList())
+        {
+            if (references?.GetValueOrDefault(name) is { Source: not null } followed
+                && FieldRelease.Reaches(followed.Type)
+                && FieldTypes.Of(followed.Type).Release == ReleaseForm.Value
+                && !KeePassPlaceholders.Holds(followed.Value))
+            {
+                values[name] = followed.Value;
+                plain.Remove(name);
+            }
+            else
+            {
+                values.Remove(name);
+                unfollowed.Add(name);
+            }
+        }
+
+        return new PlaceholderFields(values, [.. values.Keys, .. unfollowed, .. names], plain);
     }
 
     /// <summary>An item's fields known by name only, each read as empty, for judging a value before it is written by the rule <see cref="Of"/> fills it by.</summary>

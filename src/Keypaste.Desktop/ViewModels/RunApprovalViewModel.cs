@@ -31,7 +31,8 @@ internal sealed class RunApprovalViewModel : PromptViewModel
         [
             .. prompt.Variables.Select(variable => new RunVariableRow(
                 variable.Name,
-                string.Equals(variable.Field, "password", StringComparison.Ordinal) ? variable.Entry : $"{variable.Entry} · {variable.Field}",
+                (string.Equals(variable.Field, "password", StringComparison.Ordinal) ? variable.Entry : $"{variable.Entry} · {variable.Field}")
+                    + (variable.Source is { } source ? $" → {source}" : string.Empty),
                 variable.ChangesHowProgramsStart)),
         ];
         Sources = string.Join(", ", Variables.Select(variable => $"{variable.Name} from {variable.Source}"));

@@ -298,6 +298,14 @@ public sealed class ShareCryptoTests
     public void A_received_field_is_masked_unless_a_person_can_be_shown_its_type(FieldType type, bool masked) =>
         Assert.Equal(masked, new ShareField("F", "v", type).Masked);
 
+    /// <summary>A link that declares a Reference keeps it only for a whole reference; a plain value is guessed, so a sender can't mislabel a secret.</summary>
+    [Fact]
+    public void A_declared_reference_holds_only_for_a_whole_reference()
+    {
+        Assert.Equal(FieldType.Reference, ShareField.Declared("LINK", "{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}", FieldType.Reference).Type);
+        Assert.Equal(FieldType.Secret, ShareField.Declared("LINK", "sk-live-1", FieldType.Reference).Type);
+    }
+
     /// <summary>A link sealed before fields had types opens with each guessed safe-first: the standard fields fixed, a protected custom field a secret, a plain one by its shape.</summary>
     [Fact]
     public void A_version_2_link_opens_with_its_fields_guessed_safe_first()

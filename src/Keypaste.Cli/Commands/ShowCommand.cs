@@ -96,6 +96,19 @@ internal static class ShowCommand
             return new ShownField(field, label, null, type, field == CredentialFields.Totp ? ReleaseForm.CurrentCode : Release(type), value);
         }
 
+        // A field that is a reference is shown as one, with what its source's type gives this terminal, and only its source's value.
+        ShownField? Referred(string field, string label, EntryField? custom)
+        {
+            if (vault.FollowReference(name, field) is not { } followed)
+            {
+                return null;
+            }
+
+            var release = followed.Refusal is null ? Release(followed.Type) : ReleaseForm.Never;
+            var value = reveal ? FieldRelease.ForTerminal(vault, home, vaultPath, followed, context.Clock.GetUtcNow(), out _) : null;
+            return new ShownField(field, label, custom, FieldType.Reference, value is null && reveal ? ReleaseForm.Never : release, value);
+        }
+
         ShownField Custom(EntryField field)
         {
             var type = vault.TypeOfCustom(name, field.Name);
@@ -107,9 +120,9 @@ internal static class ShowCommand
         [
             .. standard
                 .Where(field => field.Value.Length > 0)
-                .Select(field => Standard(field.Name, field.Label, reveal ? field.Value : null)),
+                .Select(field => (FieldReferences.IsReference(field.Value) ? Referred(field.Name, field.Label, null) : null) ?? Standard(field.Name, field.Label, reveal ? field.Value : null)),
             .. vault.MayHoldTotp(name) ? [Standard(CredentialFields.Totp, CredentialFields.Totp, null)] : Array.Empty<ShownField>(),
-            .. (vault.Fields(name) ?? []).Select(Custom),
+            .. (vault.Fields(name) ?? []).Select(field => Referred(field.Name, field.Name, field) ?? Custom(field)),
         ];
     }
 

@@ -76,7 +76,7 @@ public sealed class EnvDotEnvCopyTests : IDisposable
 
         Assert.Null(copy.Text);
         Assert.Contains("LINKED", copy.Refusal, StringComparison.Ordinal);
-        Assert.Contains("does not fill in", copy.Refusal, StringComparison.Ordinal);
+        Assert.Contains("is a reference keypaste doesn't follow", copy.Refusal, StringComparison.Ordinal);
     }
 
     [Fact]

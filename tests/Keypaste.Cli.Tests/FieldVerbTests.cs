@@ -103,6 +103,7 @@ public sealed class FieldVerbTests : IDisposable
     [InlineData("API_TOKEN", "sk-proj-0123456789abcdefghij", "text", FieldType.Text, false, true)]
     [InlineData("SUPPORT_EMAIL", "help@acme.dev", "email", FieldType.Email, false, false)]
     [InlineData("SUPPORT_EMAIL", "help@acme.dev", "secret", FieldType.Secret, true, false)]
+    [InlineData("STRIPE_KEY", "{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}", "reference", FieldType.Reference, true, false)]
     public void Set_type_looser_than_the_guess_stays_a_guess(string field, string value, string token, FieldType type, bool isProtected, bool guessed)
     {
         _harness.Prompt.Enqueue(_master, value);
@@ -117,6 +118,7 @@ public sealed class FieldVerbTests : IDisposable
     [InlineData("date", "next tuesday", "is not a date written yyyy-MM-dd")]
     [InlineData("checkbox", "maybe", "is not true or false")]
     [InlineData("otp", "not a setup key!", "is not a one-time code's setup key")]
+    [InlineData("reference", "sk-pasted-value", "is not a whole reference")]
     public void Set_type_refuses_a_value_that_does_not_fit(string type, string value, string said)
     {
         _harness.Prompt.Enqueue(_master, value);

@@ -32,8 +32,8 @@ public sealed class FollowedReference
     /// <summary>The source's value as stored, never itself a reference; empty with a refusal.</summary>
     internal string Value { get; }
 
-    /// <summary>The type its name, its item's kind, its protection and the type it keeps give the source's field (<see cref="FieldTypes.OfRequest"/>), before this computer's records.</summary>
-    internal FieldType Type { get; }
+    /// <summary>The type that decides the source's field: its name, its item's kind, its protection and the type it keeps (<see cref="FieldTypes.OfRequest"/>), never looser than this computer recorded.</summary>
+    public FieldType Type { get; }
 
     /// <summary>The source item's fields its own placeholders fill in from.</summary>
     internal PlaceholderFields? Fields { get; }

@@ -220,6 +220,23 @@ public sealed partial class ApproverHandler
         return rules.Decide(agent, _source.ItemId(name), subject ?? field, TypeOf(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
     }
 
+    /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
+    /// <param name="name">The entry holding the field.</param>
+    /// <param name="field">The field as a request names it.</param>
+    /// <param name="source">The source, when the field holds a reference that reached one; otherwise null.</param>
+    /// <param name="refusal">Why it leads nowhere keypaste releases, or why the vault could not be read, completing a sentence about the field; otherwise null.</param>
+    public void Follow(EntryName name, string field, out ReferenceSource? source, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (!_source.TryFollow(name, field, out source, out refusal, out var failure))
+        {
+            source = null;
+            refusal = $"could not be read: {Explain(failure)}";
+        }
+    }
+
     /// <summary>Which entry names may be shown to an agent: those its bridge's exposure reaches.</summary>
     /// <param name="request">The exposure the bridge is configured with, and its label.</param>
     /// <param name="connectionId">Who is asking.</param>

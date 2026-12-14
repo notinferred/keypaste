@@ -362,11 +362,13 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        // A reference is followed before anything is decided, so a read of one here was decided on the wrong field; its text never leaves as a value (law 7).
+        // A request for one field follows a reference before deciding it, as its source. A linked set's members and a value prompt's
+        // suggestions are decided and shown by the field the person sees, so a reference read here was decided on the wrong field and is
+        // refused rather than released under the referring field's rule; its text never leaves as a value (law 7).
         if (type is FieldType.Reference || FieldReferences.IsReference(stored))
         {
             failure = CredentialFailure.Unfilled;
-            unfilled = "is a reference, which keypaste follows only when an agent asks for that field alone";
+            unfilled = "is a reference, which keypaste follows only when an agent asks for that field alone or a run reads it";
             return false;
         }
 

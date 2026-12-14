@@ -193,6 +193,22 @@ internal static class GetCommand
             return Code(ReadTotp(context, vault, name, entryPath));
         }
 
+        // A field that is a reference gives its source's value as the source's type releases it to this terminal, never its own text.
+        if (vault.FollowReference(name, field ?? "password") is { } followed)
+        {
+            var home = context.Environment.Get(KeypasteHome.EnvironmentVariable);
+            var given = FieldRelease.ForTerminal(vault, home, vaultPath, followed, context.Clock.GetUtcNow(), out var refusal);
+
+            if (given is null)
+            {
+                context.Stderr.WriteLine($"keypaste get: the field '{EditLines.Named(field ?? "password")}' of '{EditLines.Shown(entryPath)}' {refusal}");
+                return (ExitCode.UsageError, null);
+            }
+
+            var gave = FieldRelease.ForTerminal(vault, home, vaultPath, followed.Type) == ReleaseForm.CurrentCode ? ReleaseForm.CurrentCode : ReleaseForm.Value;
+            return (ExitCode.Success, new Given(given, FieldType.Reference, gave));
+        }
+
         var type = FieldTypes.OfRequest(field ?? "password", entry.Kind, stored: null, isProtected: false);
 
         // A custom field gives what its type releases: a one-time code its current code, and a type that never leaves nothing.

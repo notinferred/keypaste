@@ -448,6 +448,21 @@ public static class EnvReferenceResolution
             value = found.StandardValue(reference.Field);
         }
 
+        // A field that is itself a reference gives its source's value, under the source's type, never its own text.
+        if (FieldReferences.IsReference(value))
+        {
+            if (vault.FollowReference(named, reference.Field) is not { } followed)
+            {
+                return (null, _stale, null, []);
+            }
+
+            var through = EnvResolution.Through(followed, now);
+
+            return through.Value is not { } given ? (null, through.Refusal, null, [])
+                : given.Length == 0 ? (null, $"has an empty {reference.Field}", null, [])
+                : (given, null, found, through.Parts);
+        }
+
         if (!FieldRelease.Reaches(type))
         {
             return (null, FieldRelease.Refusal(type), null, []);

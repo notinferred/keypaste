@@ -11,6 +11,9 @@ public sealed record RunPromptVariable(string Name, string Entry, string Field)
     /// <summary>What a run's prompt shows in place of an item for a value the person typed with Use once, which no item holds.</summary>
     public const string TypedForThisRun = "typed by you, for this run only";
 
+    /// <summary>The field the variable's reference leads to, which decides it, such as <c>work/Stripe › Secret key</c>; null for a variable holding its own value.</summary>
+    public string? Source { get; init; }
+
     /// <summary>Whether the name changes how programs start, which the prompt warns about.</summary>
     public bool ChangesHowProgramsStart => RunRequestRules.ChangesHowProgramsStart(Name);
 }

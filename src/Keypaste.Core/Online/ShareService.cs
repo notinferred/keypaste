@@ -523,7 +523,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                     var type = vault.TypeOfCustom(name, named);
 
                     // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
-                    if (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value)
+                    if (type != FieldType.Reference && (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value))
                     {
                         if (field == WholeItem)
                         {
@@ -549,6 +549,37 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         foreach (var (shown, stored, type) in chosen)
         {
             var value = stored;
+
+            // A reference seals its source's value, which only a type shared as stored gives; never its own text.
+            if (FieldReferences.IsReference(stored))
+            {
+                if (vault.FollowReference(name, shown) is not { } followed)
+                {
+                    return null;
+                }
+
+                if (followed.Source is not null && FieldTypes.Of(followed.Type).Release != ReleaseForm.Value)
+                {
+                    unfilled = (shown, $"is a reference to {followed.Shown}, which {(followed.Type == FieldType.OneTimeCode ? "is a one-time code, whose current code ends long before a link is opened" : FieldRelease.Refusal(followed.Type))}");
+                    return null;
+                }
+
+                var through = EnvResolution.Through(followed, DateTimeOffset.UtcNow);
+
+                if (through.Value is not { } given)
+                {
+                    unfilled = (shown, through.Refusal ?? string.Empty);
+                    return null;
+                }
+
+                if (given.Length > 0)
+                {
+                    // The link declares the type its value has: the source's, never looser than the field's own.
+                    fields.Add(new ShareField(shown, given, type == FieldType.Reference ? followed.Type : FieldTypes.Stricter(type, followed.Type)));
+                }
+
+                continue;
+            }
 
             if (KeePassPlaceholders.Holds(stored))
             {
