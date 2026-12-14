@@ -22,7 +22,7 @@ public sealed class ValueRequestRulesTests
     {
         foreach (var holding in Enum.GetValues<ValueHolding>())
         {
-            var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", holding, CategoryRule.Block, runs: true, deniedAt: null);
+            var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", holding, AccessRule.Block, runs: true, deniedAt: null);
 
             Assert.Equal((ValueStep.Refuse, AuditMethod.Blocked), (plan.Step, plan.Method));
         }
@@ -31,7 +31,7 @@ public sealed class ValueRequestRulesTests
     [Fact]
     public void A_name_denied_in_this_unlock_is_refused_unasked_naming_when_until_the_vault_locks()
     {
-        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", ValueHolding.Missing, CategoryRule.Ask, runs: true, _deniedAt);
+        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", ValueHolding.Missing, AccessRule.Ask, runs: true, _deniedAt);
 
         Assert.Equal((ValueStep.Refuse, AuditMethod.NameDenied), (plan.Step, plan.Method));
         Assert.Contains(ValueRequestRules.DeniedUntilLock, plan.Refusal, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class ValueRequestRulesTests
     [Fact]
     public void A_held_value_is_released_as_a_request_for_its_field()
     {
-        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", ValueHolding.Held, CategoryRule.Ask, runs: false, deniedAt: null);
+        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, "dev", ValueHolding.Held, AccessRule.Ask, runs: false, deniedAt: null);
 
         Assert.Equal(ValueStep.Release, plan.Step);
     }
@@ -53,7 +53,7 @@ public sealed class ValueRequestRulesTests
     [InlineData("prod-eu", ValueStep.AskValue)]
     public void Another_stage_s_value_is_offered_only_to_a_stage_that_is_not_protected(string stage, ValueStep expected)
     {
-        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, stage, ValueHolding.HeldInOtherStage, CategoryRule.Ask, runs: true, deniedAt: null);
+        var plan = ValueRequestRules.Plan(ValueRequester.Agent, false, stage, ValueHolding.HeldInOtherStage, AccessRule.Ask, runs: true, deniedAt: null);
 
         Assert.Equal(expected, plan.Step);
     }
@@ -66,7 +66,7 @@ public sealed class ValueRequestRulesTests
     [InlineData(ValueRequester.Hook, false, false, UseOnceOffer.Offered)]
     public void Use_once_is_offered_only_where_there_is_a_command_for_the_value(ValueRequester requester, bool forField, bool runs, UseOnceOffer expected)
     {
-        var plan = ValueRequestRules.Plan(requester, forField, forField ? string.Empty : "dev", ValueHolding.Missing, CategoryRule.Ask, runs, deniedAt: null);
+        var plan = ValueRequestRules.Plan(requester, forField, forField ? string.Empty : "dev", ValueHolding.Missing, AccessRule.Ask, runs, deniedAt: null);
 
         Assert.Equal((ValueStep.AskValue, expected), (plan.Step, plan.UseOnce));
     }

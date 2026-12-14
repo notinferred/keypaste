@@ -83,7 +83,7 @@ public enum ReleaseForm
 /// <param name="StartsHidden">Whether its value is masked until the person shows it.</param>
 /// <param name="DefaultRule">How an agent's request for it is answered until the person sets a rule.</param>
 /// <param name="Release">What a release of it carries.</param>
-public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenuGroup Group, bool StartsHidden, CategoryRule DefaultRule, ReleaseForm Release)
+public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenuGroup Group, bool StartsHidden, AccessRule DefaultRule, ReleaseForm Release)
 {
     /// <summary>
     /// Whether the type holds only while the field keeps the value keypaste typed: true for a type shown in the clear, since
@@ -97,23 +97,23 @@ public static class FieldTypes
 {
     private static readonly FieldTypeDescriptor[] _all =
     [
-        new(FieldType.Text, "text", FieldMenuGroup.CanBeShown, StartsHidden: false, CategoryRule.Allow, ReleaseForm.Value),
-        new(FieldType.Url, "url", FieldMenuGroup.CanBeShown, StartsHidden: false, CategoryRule.Allow, ReleaseForm.Value),
-        new(FieldType.Email, "email", FieldMenuGroup.CanBeShown, StartsHidden: false, CategoryRule.Allow, ReleaseForm.Value),
-        new(FieldType.Date, "date", FieldMenuGroup.CanBeShown, StartsHidden: false, CategoryRule.Allow, ReleaseForm.Value),
-        new(FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, StartsHidden: false, CategoryRule.Allow, ReleaseForm.Value),
-        new(FieldType.Secret, "secret", FieldMenuGroup.Asked, StartsHidden: true, CategoryRule.Ask, ReleaseForm.Value),
-        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: true, CategoryRule.Ask, ReleaseForm.Value),
-        new(FieldType.File, "file", FieldMenuGroup.Asked, StartsHidden: false, CategoryRule.Ask, ReleaseForm.Value),
-        new(FieldType.Certificate, "certificate", FieldMenuGroup.Asked, StartsHidden: true, CategoryRule.Ask, ReleaseForm.Value),
+        new(FieldType.Text, "text", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
+        new(FieldType.Url, "url", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
+        new(FieldType.Email, "email", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
+        new(FieldType.Date, "date", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
+        new(FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
+        new(FieldType.Secret, "secret", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
+        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
+        new(FieldType.File, "file", FieldMenuGroup.Asked, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
+        new(FieldType.Certificate, "certificate", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
 
         // The current code is asked; the setup key itself leaves only under a rule the person loosens in the app.
-        new(FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, StartsHidden: false, CategoryRule.Ask, ReleaseForm.CurrentCode),
-        new(FieldType.PrivateKey, "private-key", FieldMenuGroup.Special, StartsHidden: true, CategoryRule.Block, ReleaseForm.Never),
-        new(FieldType.Passkey, "passkey", FieldMenuGroup.Special, StartsHidden: false, CategoryRule.Block, ReleaseForm.Never),
+        new(FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, StartsHidden: false, AccessRule.Ask, ReleaseForm.CurrentCode),
+        new(FieldType.PrivateKey, "private-key", FieldMenuGroup.Special, StartsHidden: true, AccessRule.Block, ReleaseForm.Never),
+        new(FieldType.Passkey, "passkey", FieldMenuGroup.Special, StartsHidden: false, AccessRule.Block, ReleaseForm.Never),
 
         // Its source's type and rule decide what leaves; asked until a request resolves the source.
-        new(FieldType.Reference, "reference", FieldMenuGroup.Special, StartsHidden: false, CategoryRule.Ask, ReleaseForm.Value),
+        new(FieldType.Reference, "reference", FieldMenuGroup.Special, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
     ];
 
     /// <summary>How a <see cref="FieldType.Date"/> field's value is written.</summary>
@@ -230,6 +230,107 @@ public static class FieldTypes
             },
             _ => null,
         };
+    }
+
+    /// <summary>A type's name in the singular, lower-case but for URL, as a prompt, a refusal or a log line names it.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Such as <c>secret</c> or <c>one-time code</c>.</returns>
+    public static string Word(FieldType type) => type switch
+    {
+        FieldType.Text => "text",
+        FieldType.Secret => "secret",
+        FieldType.Url => "URL",
+        FieldType.Email => "email",
+        FieldType.Date => "date",
+        FieldType.Note => "note",
+        FieldType.OneTimeCode => "one-time code",
+        FieldType.Checkbox => "checkbox",
+        FieldType.File => "file",
+        FieldType.Passkey => "passkey",
+        FieldType.PrivateKey => "private key",
+        FieldType.Certificate => "certificate",
+        FieldType.Reference => "reference",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Not a field type."),
+    };
+
+    /// <summary>A type's name in the plural, as a rule's sentence names it.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Such as <c>secrets</c> or <c>text values</c>.</returns>
+    public static string Words(FieldType type) => type switch
+    {
+        FieldType.Text => "text values",
+        FieldType.Checkbox => "checkboxes",
+        _ => Word(type) + "s",
+    };
+
+    /// <summary>What a release form gives, as a prompt and a log line say it after the type, such as <c>one-time code: current code only</c>.</summary>
+    /// <param name="release">The release form.</param>
+    /// <returns>The words.</returns>
+    public static string Gives(ReleaseForm release) => release switch
+    {
+        ReleaseForm.Value => "the value",
+        ReleaseForm.CurrentCode => "current code only",
+        ReleaseForm.UseUnseen => "used without being seen",
+        _ => "nothing",
+    };
+
+    /// <summary>How much less a release form gives than another: the value least strict, nothing most.</summary>
+    /// <param name="release">The release form.</param>
+    /// <returns>0 for the value up to 3 for nothing.</returns>
+    public static int Strictness(ReleaseForm release) => release switch
+    {
+        ReleaseForm.Value => 0,
+        ReleaseForm.CurrentCode => 1,
+        ReleaseForm.UseUnseen => 2,
+        _ => 3,
+    };
+
+    /// <summary>
+    /// The type that decides a request for one field of an item, never looser than what the field's name or protection says: a standard
+    /// field's or a card's or an identity's own field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c> and for a field
+    /// one-time codes are read from by name, <see cref="FieldType.File"/> for an attachment, <see cref="FieldType.Passkey"/> for a
+    /// passkey's field, otherwise the stored type, <see cref="FieldType.Secret"/> for a protected field stored as a type shown in the
+    /// clear and for a field with no type.
+    /// </summary>
+    /// <param name="field">The field as a request names it: <c>password</c>, <c>username</c>, <c>url</c>, <c>notes</c>, <c>totp</c>, <c>attachment</c> or a custom field.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <param name="stored">The type the custom field keeps, or null.</param>
+    /// <param name="isProtected">Whether the custom field is protected.</param>
+    /// <returns>The type.</returns>
+    public static FieldType OfRequest(string field, ItemKind kind, FieldType? stored, bool isProtected)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        switch (field)
+        {
+            case "password":
+                return FieldType.Secret;
+            case "username":
+                return FieldType.Text;
+            case "url":
+                return FieldType.Url;
+            case "notes":
+                return FieldType.Note;
+            case CredentialFields.Totp:
+                return FieldType.OneTimeCode;
+            case CredentialFields.Attachment:
+                return FieldType.File;
+        }
+
+        if (CredentialFields.IsPasskey(field))
+        {
+            return FieldType.Passkey;
+        }
+
+        if (OfKindField(kind, field) is { } fixedType)
+        {
+            return fixedType;
+        }
+
+        var held = stored is { } typed && !(isProtected && Of(typed).Group == FieldMenuGroup.CanBeShown) ? typed : FieldType.Secret;
+
+        // A field one-time codes are read from by name keeps its setup key whatever type another program stored for it.
+        return Totp.TotpSpec.IsSeedField(field) && Strictness(Of(held).Release) < Strictness(ReleaseForm.CurrentCode) ? FieldType.OneTimeCode : held;
     }
 
     /// <summary>Whether a <see cref="FieldType.Checkbox"/> field's value is checked.</summary>

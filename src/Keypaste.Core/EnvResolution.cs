@@ -481,7 +481,7 @@ public static class EnvResolution
         for (var i = 0; i < members.Count; i++)
         {
             var member = members[i];
-            var fill = Fill(member);
+            var fill = Fill(member, now);
 
             if (fill.Value is { } value)
             {
@@ -572,7 +572,7 @@ public static class EnvResolution
                 continue;
             }
 
-            var fill = Fill(member);
+            var fill = Fill(member, now);
 
             if (fill.Value is { } value)
             {
@@ -708,7 +708,27 @@ public static class EnvResolution
     }
 
     /// <summary>A member's value with its own entry's placeholders filled in, or why it cannot leave.</summary>
-    private static PlaceholderFill Fill(EnvMember member) => KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders);
+    /// <summary>A member's value as it leaves: its placeholders filled in, then as its type releases it, a one-time code as its current code.</summary>
+    private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
+    {
+        var type = member.Entry.TypeOf(member.Field);
+
+        if (!FieldRelease.Reaches(type))
+        {
+            return PlaceholderFill.Refused(FieldRelease.Refusal(type));
+        }
+
+        var fill = KeePassPlaceholders.Fill(member.Value, () => member.Entry.Placeholders);
+
+        if (fill.Value is not { } value || FieldTypes.Of(type).Release == ReleaseForm.Value)
+        {
+            return fill;
+        }
+
+        return FieldRelease.TryGive(type, member.Field, value, now, out var given, out var refusal)
+            ? PlaceholderFill.Filled(given, [given])
+            : PlaceholderFill.Refused(refusal);
+    }
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
     private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) => new(member.Key, $"{fill.Refusal} ({Where([member])})");

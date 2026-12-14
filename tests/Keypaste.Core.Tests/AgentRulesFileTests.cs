@@ -18,19 +18,22 @@ public sealed class AgentRulesFileTests : IDisposable
     {
         Assert.True(File.TryRead(out var rules, out var problem), problem);
 
-        Assert.True(rules.ShowsUsername);
         Assert.False(rules.ShowsLinkedHosts);
-        Assert.All(FieldCategories.Ruled, category => Assert.Equal(CategoryRule.Ask, rules.RuleFor(category)));
-        Assert.Equal(CategoryRule.Block, rules.RuleFor(FieldCategory.Passkey));
+        Assert.Empty(rules.Rules);
+        Assert.All(RuledType.All, type => Assert.Equal(type.Default, rules.ForTarget(type).Rule));
+        Assert.Equal(AccessRule.Allow, rules.ForTarget(new RuledType(FieldType.Text)).Rule);
+        Assert.Equal(AccessRule.Ask, rules.ForTarget(new RuledType(FieldType.Secret)).Rule);
+        Assert.Equal(AccessRule.Block, rules.ForTarget(new RuledType(FieldType.Passkey)).Rule);
+        Assert.Equal(AccessRule.Block, rules.ForTarget(new RuledType(FieldType.OneTimeCode, SetupKey: true)).Rule);
         Assert.False(rules.Runs("claude-code"));
     }
 
     [Fact]
     public void What_is_written_reads_back_as_itself()
     {
-        var written = (AgentRules.Defaults with { ShowsUsername = false, ShowsLinkedHosts = true })
-            .Allowing(FieldCategory.ProjectVariable, confirmed: true)
-            .With(FieldCategory.Notes, CategoryRule.Block)
+        var written = (AgentRules.Defaults with { ShowsLinkedHosts = true })
+            .Allowing(FieldType.Secret)
+            .Ruling(FieldType.Note, AccessRule.Block)
             .WithRun("claude-code", run: true)
             .WithRun("cursor", run: false);
 
@@ -43,7 +46,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.True(read.Runs("claude-code"));
         Assert.False(read.Runs("cursor"));
         Assert.True(read.ShowsLinkedHosts);
-        Assert.Equal(CategoryRule.Allow, read.RuleFor(FieldCategory.ProjectVariable));
+        Assert.Equal(AccessRule.Allow, read.ForTarget(new RuledType(FieldType.Secret)).Rule);
     }
 
     /// <summary>How long an Always allow lasts is never written to the file, which any program can write, so the file renders as keypaste 1.0.0's does.</summary>
@@ -64,10 +67,10 @@ public sealed class AgentRulesFileTests : IDisposable
     {
         const string item = "0123456789abcdef0123456789abcdef";
         var written = AgentRules.Defaults
-            .With("claude-code", FieldCategory.Password, CategoryRule.Block)
-            .Allowing("claude-code", FieldCategory.Notes, confirmed: true)
-            .Remembering(new RememberedAnswer("claude-code", item, "password", CategoryRule.Allow), confirmed: true)
-            .Remembering(new RememberedAnswer("cursor", item, "attachment:deploy key.pem", CategoryRule.Block), confirmed: true)
+            .Ruling(FieldType.Secret, AccessRule.Block, "claude-code")
+            .Allowing(FieldType.Note, "claude-code")
+            .Remembering(new RememberedAnswer("claude-code", item, "password", AccessRule.Allow), confirmed: true)
+            .Remembering(new RememberedAnswer("cursor", item, "attachment:deploy key.pem", AccessRule.Block), confirmed: true)
             .Remembering(new RememberedPick("claude-code", "services/Mail", "password", item.ToUpperInvariant()), confirmed: true);
 
         Assert.True(File.TryWrite(written, seal: null, out var problem), problem);
@@ -75,8 +78,8 @@ public sealed class AgentRulesFileTests : IDisposable
 
         Assert.Equal(written, read);
         Assert.Equal(AgentRulesFile.Canonical(written), AgentRulesFile.Canonical(read));
-        Assert.Equal(CategoryRule.Block, read.RuleFor("claude-code", FieldCategory.Password));
-        Assert.Null(read.RuleFor("cursor", FieldCategory.Password));
+        Assert.Equal(AccessRule.Block, read.RuleFor(new RuledType(FieldType.Secret), "claude-code"));
+        Assert.Null(read.RuleFor(new RuledType(FieldType.Secret), "cursor"));
         Assert.Equal(item, read.PickFor("claude-code", "services/Mail", "password"));
         Assert.Null(read.PickFor("cursor", "services/Mail", "password"));
     }
@@ -152,7 +155,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal((true, false, true, true), (read.Runs("claude-code"), read.Runs("cursor"), read.Runs("codex"), read.Runs("gemini-cli")));
         Assert.Equal((null, false, true), (read.RunFor("claude-code"), read.RunFor("cursor"), read.RunFor("codex")));
         Assert.False(read.Runs(null));
-        Assert.Contains("[[rules]]\nusername = \"shown\"\nrun = \"on\"\n", text, StringComparison.Ordinal);
+        Assert.Contains("[[rules]]\nrun = \"on\"\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"claude-code\"\n\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"cursor\"\nrun = \"off\"\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("run = \"", AgentRulesFile.Canonical(AgentRules.Defaults.WithRun("claude-code", run: null)), StringComparison.Ordinal);
@@ -166,8 +169,7 @@ public sealed class AgentRulesFileTests : IDisposable
     [Fact]
     public void A_file_keypaste_100_wrote_reads_as_the_same_rules_and_is_covered_as_it_was_written()
     {
-        var categories = string.Concat(FieldCategories.Ruled.Select(category =>
-            $"{FieldCategories.Key(category)} = \"{(category == FieldCategory.Notes ? "block" : "ask")}\"\n"));
+        const string categories = "password = \"ask\"\ncustom = \"ask\"\nvariable = \"ask\"\ncard = \"ask\"\nidentity = \"ask\"\ntotp = \"ask\"\nnotes = \"block\"\nattachment = \"ask\"\n";
         var written = "[[rules]]\nusername = \"hidden\"\n" + categories
             + "\n[[agent]]\nname = \"claude-code\"\nrun = 1  # 1 lets it ask to run commands, each run asked\n"
             + "\n[[agent]]\nname = \"cursor\"\nrun = 0  # 1 lets it ask to run commands, each run asked\npassword = \"block\"\n";
@@ -180,9 +182,10 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.False(read.Rules.EveryAgentRuns);
         Assert.Equal((true, (bool?)null), (read.Rules.RunFor("claude-code"), read.Rules.RunFor("cursor")));
         Assert.Equal((true, false, false), (read.Rules.Runs("claude-code"), read.Rules.Runs("cursor"), read.Rules.Runs("gemini-cli")));
-        Assert.Equal(CategoryRule.Block, read.Rules.RuleFor("cursor", FieldCategory.Password));
-        Assert.Equal(CategoryRule.Block, read.Rules.RuleFor(FieldCategory.Notes));
-        Assert.False(read.Rules.ShowsUsername);
+        // Its rules by category are not read: every type starts at its default until the upgrade's notice (founder, 2026-12-14: "Reset to new defaults").
+        Assert.Empty(read.Rules.Rules);
+        Assert.Equal(AccessRule.Ask, read.Rules.ForTarget(new RuledType(FieldType.Note)).Rule);
+        Assert.DoesNotContain("password", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
         Assert.DoesNotContain("run = 0", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
         Assert.Contains("run = \"on\"", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
     }

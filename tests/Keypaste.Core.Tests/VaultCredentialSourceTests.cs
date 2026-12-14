@@ -93,7 +93,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
 
     private ReleasedField ReadField(string entryArgument, string field)
     {
-        Assert.True(Source().TryRead(Resolve(entryArgument), field, out var value, out var failure, out _), failure.ToString());
+        Assert.True(Source().TryRead(Resolve(entryArgument), field, ReleaseForm.Value, out var value, out var failure, out _), failure.ToString());
         Assert.NotNull(value);
         return value;
     }
@@ -208,7 +208,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
         Assert.Null(name);
         Assert.Equal(CredentialFailure.VaultLocked, resolveFailure);
 
-        var released = Locked().TryRead(new EntryName("env/dev", "STRIPE_KEY"), "password", out var value, out var readFailure, out _);
+        var released = Locked().TryReadTyped(new EntryName("env/dev", "STRIPE_KEY"), "password", out var value, out var readFailure, out _);
 
         // The using is what satisfies CA2000. It is also the honest shape: the assertion is that
         // nothing came back, and if that ever fails, whatever did come back still has to be zeroed.
@@ -250,7 +250,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     [InlineData("otp")]
     public void AFieldKeypasteDoesNotRelease_IsRefused(string field)
     {
-        var released = Source().TryRead(new EntryName("env/dev", "STRIPE_KEY"), field, out var value, out var failure, out _);
+        var released = Source().TryReadTyped(new EntryName("env/dev", "STRIPE_KEY"), field, out var value, out var failure, out _);
 
         using (value)
         {
@@ -267,7 +267,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     [Fact]
     public void AnEmptyField_IsRefusedRatherThanReleased()
     {
-        var released = Source().TryRead(new EntryName("env/dev", "BLANK"), "password", out var value, out var failure, out _);
+        var released = Source().TryReadTyped(new EntryName("env/dev", "BLANK"), "password", out var value, out var failure, out _);
 
         using (value)
         {
@@ -288,7 +288,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
         _vault.Save();
 
         Assert.Equal("https://only.example", Read("env/dev/ONLY_URL", "url"), StringComparer.Ordinal);
-        Assert.False(Source().TryRead(new EntryName("env/dev", "ONLY_URL"), "password", out _, out var failure, out _));
+        Assert.False(Source().TryReadTyped(new EntryName("env/dev", "ONLY_URL"), "password", out _, out var failure, out _));
         Assert.Equal(CredentialFailure.Empty, failure);
     }
 
@@ -304,7 +304,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     {
         PlantDatabase("postgres://{username}:{s:DB_PASSWORD}@db");
 
-        Assert.True(Source().TryRead(_database, field, out var released, out var failure, out var unfilled), failure.ToString());
+        Assert.True(Source().TryRead(_database, field, ReleaseForm.Value, out var released, out var failure, out var unfilled), failure.ToString());
 
         using (released)
         {
@@ -328,7 +328,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     {
         PlantDatabase(password);
 
-        var released = Source().TryRead(_database, "password", out var value, out var failure, out var unfilled);
+        var released = Source().TryRead(_database, "password", ReleaseForm.Value, out var value, out var failure, out var unfilled);
 
         using (value)
         {
@@ -350,7 +350,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     {
         PlantDatabase("{URL}");
 
-        var released = Source().TryRead(_database, "password", out var value, out var failure, out var unfilled);
+        var released = Source().TryRead(_database, "password", ReleaseForm.Value, out var value, out var failure, out var unfilled);
 
         using (value)
         {
@@ -368,7 +368,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
         var calls = 0;
         var source = new VaultCredentialSource(() => ++calls == 1 ? _vault : null);
 
-        var released = source.TryRead(_database, "password", out var value, out var failure, out _);
+        var released = source.TryRead(_database, "password", ReleaseForm.Value, out var value, out var failure, out _);
 
         using (value)
         {
@@ -379,7 +379,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
         }
 
         calls = 0;
-        Assert.True(source.TryRead(new EntryName("env/dev", "STRIPE_KEY"), "password", out value, out failure, out _), failure.ToString());
+        Assert.True(source.TryRead(new EntryName("env/dev", "STRIPE_KEY"), "password", ReleaseForm.Value, out value, out failure, out _), failure.ToString());
 
         using (value)
         {
@@ -391,7 +391,7 @@ public sealed class VaultCredentialSourceTests : IDisposable
     [Fact]
     public void ReadingAnEntryThatIsNoLongerThere_IsNotFound()
     {
-        var released = Source().TryRead(new EntryName("env/dev", "VANISHED"), "password", out var value, out var failure, out _);
+        var released = Source().TryReadTyped(new EntryName("env/dev", "VANISHED"), "password", out var value, out var failure, out _);
 
         using (value)
         {

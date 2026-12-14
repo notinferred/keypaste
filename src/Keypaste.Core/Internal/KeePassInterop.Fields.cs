@@ -630,6 +630,7 @@ internal sealed partial class KeePassInterop
             Read(entry, groupPath),
             names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
             names,
-            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))));
+            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
+            TypesOf(entry));
     }
 }

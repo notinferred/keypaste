@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
@@ -625,9 +624,9 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Card", "Credit Card", "Number", FieldCategory.Card)]
-    [InlineData("Identity", "Identity", "Passport number", FieldCategory.Identity)]
-    public void A_card_or_identity_writes_the_tag_that_makes_its_protected_fields_its_agent_category(string template, string tag, string field, FieldCategory category)
+    [InlineData("Card", "Credit Card", "Number")]
+    [InlineData("Identity", "Identity", "Passport number")]
+    public void A_card_or_identity_writes_the_tag_that_gives_its_fields_their_types(string template, string tag, string field)
     {
         var form = NewItemForm.Open(_entries, "mine", Enum.Parse<ItemTemplate>(template));
 
@@ -649,7 +648,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([tag], item.Tags);
         Assert.Equal([new EntryField(field, true, false) { Type = form.PresetCustomFields.Any(custom => custom.Name == field) ? null : FieldType.Secret }], item.Fields);
         Assert.Equal("4111", item.Read(field));
-        Assert.Equal(category, FieldCategories.Of(field, item.Tags, item.Entry.Kind, isProtected: true));
+        Assert.Equal(FieldType.Secret, FieldTypes.OfRequest(field, item.Entry.Kind, item.Fields[0].Type, isProtected: true));
     }
 
     [Fact]

@@ -66,23 +66,16 @@ public sealed class EveryAgentPageTests
 
     /// <summary>
     /// Clicking a switch that needs a confirmation leaves it drawn off while the confirmation waits, and Cancel leaves it off, as the
-    /// stored rule is, for the run, usernames and hosts switches alike.
+    /// stored rule is, for the run and hosts switches alike.
     /// </summary>
     [Theory]
     [InlineData("RunCommands")]
     [InlineData("ShowHostsAndReferences")]
-    [InlineData("ShowUsernames")]
     public Task A_switch_clicked_on_and_cancelled_is_drawn_off(string name) => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
         agents.Model.OpenEveryAgentCommand.Press();
         agents.Settle();
-
-        if (name == "ShowUsernames")
-        {
-            agents.Model.EveryAgent!.ShowsUsername = false;
-            agents.Settle();
-        }
 
         var before = Rules(agents);
         var toggle = Shown<ToggleSwitch>(agents.Window, name);

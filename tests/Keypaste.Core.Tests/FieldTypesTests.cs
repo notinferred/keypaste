@@ -8,27 +8,27 @@ namespace Keypaste.Core.Tests;
 public sealed class FieldTypesTests
 {
     /// <summary>Each type's descriptor, as PRODUCT's Field types and the founder's picks of 2026-12-14 set them.</summary>
-    public static TheoryData<FieldType, string, FieldMenuGroup, bool, CategoryRule, ReleaseForm> Descriptors => new()
+    public static TheoryData<FieldType, string, FieldMenuGroup, bool, AccessRule, ReleaseForm> Descriptors => new()
     {
-        { FieldType.Text, "text", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
-        { FieldType.Url, "url", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
-        { FieldType.Email, "email", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
-        { FieldType.Date, "date", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
-        { FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, false, CategoryRule.Allow, ReleaseForm.Value },
-        { FieldType.Secret, "secret", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
-        { FieldType.Note, "note", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
-        { FieldType.File, "file", FieldMenuGroup.Asked, false, CategoryRule.Ask, ReleaseForm.Value },
-        { FieldType.Certificate, "certificate", FieldMenuGroup.Asked, true, CategoryRule.Ask, ReleaseForm.Value },
-        { FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, false, CategoryRule.Ask, ReleaseForm.CurrentCode },
-        { FieldType.PrivateKey, "private-key", FieldMenuGroup.Special, true, CategoryRule.Block, ReleaseForm.Never },
-        { FieldType.Passkey, "passkey", FieldMenuGroup.Special, false, CategoryRule.Block, ReleaseForm.Never },
-        { FieldType.Reference, "reference", FieldMenuGroup.Special, false, CategoryRule.Ask, ReleaseForm.Value },
+        { FieldType.Text, "text", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
+        { FieldType.Url, "url", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
+        { FieldType.Email, "email", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
+        { FieldType.Date, "date", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
+        { FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
+        { FieldType.Secret, "secret", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.Note, "note", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.File, "file", FieldMenuGroup.Asked, false, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.Certificate, "certificate", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, false, AccessRule.Ask, ReleaseForm.CurrentCode },
+        { FieldType.PrivateKey, "private-key", FieldMenuGroup.Special, true, AccessRule.Block, ReleaseForm.Never },
+        { FieldType.Passkey, "passkey", FieldMenuGroup.Special, false, AccessRule.Block, ReleaseForm.Never },
+        { FieldType.Reference, "reference", FieldMenuGroup.Special, false, AccessRule.Ask, ReleaseForm.Value },
     };
 
     [Theory]
     [MemberData(nameof(Descriptors))]
     public void Each_type_has_its_token_group_starts_hidden_default_rule_and_release_form(
-        FieldType type, string token, FieldMenuGroup group, bool startsHidden, CategoryRule rule, ReleaseForm release)
+        FieldType type, string token, FieldMenuGroup group, bool startsHidden, AccessRule rule, ReleaseForm release)
     {
         Assert.Equal(new FieldTypeDescriptor(type, token, group, startsHidden, rule, release), FieldTypes.Of(type));
         Assert.Equal(token, FieldTypes.Token(type));

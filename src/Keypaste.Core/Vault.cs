@@ -1190,6 +1190,21 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name, matched exactly.</param>
+    /// <returns>Its type by <see cref="FieldTypes.OfRequest"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public FieldType TypeOfCustom(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var kind = Find(name)?.Kind ?? ItemKind.None;
+        var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
+        return FieldTypes.OfRequest(field, kind, held?.Type, held?.IsProtected ?? true);
+    }
+
     /// <summary>One custom field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>
@@ -1215,7 +1230,10 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The item's TOTP, read in KeePassXC's order from its <c>TOTP Settings</c> and <c>TOTP Seed</c>, its <c>otp</c> field or KeePass 2's <c>TimeOtp-*</c> fields.</summary>
+    /// <summary>
+    /// The item's TOTP, read in KeePassXC's order from its <c>TOTP Settings</c> and <c>TOTP Seed</c>, its <c>otp</c> field or KeePass 2's
+    /// <c>TimeOtp-*</c> fields, and otherwise from its first field typed <see cref="FieldType.OneTimeCode"/>.
+    /// </summary>
     /// <param name="name">The entry.</param>
     /// <param name="refusal">Why the item's TOTP cannot be computed, naming a field and never a value; null otherwise.</param>
     /// <returns>
@@ -1233,8 +1251,18 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields
+            var spec = _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields
                 ? TotpSpec.Read(fields, out refusal)
+                : null;
+
+            if (spec is not null || refusal is not null)
+            {
+                return spec;
+            }
+
+            // An item that keeps its one-time code in a field typed One-time code, under any name, gives that field's.
+            return _interop.ReadFields(name)?.FirstOrDefault(field => field.Type == FieldType.OneTimeCode && !TotpSpec.IsSourceField(field.Name)) is { } typed
+                ? ReadFieldTotp(name, typed.Name, out refusal)
                 : null;
         }
     }
@@ -1308,7 +1336,8 @@ public sealed class Vault : IDisposable
                 {
                     refusal = null;
                     return _interop.ReadCustomFields(name, TotpSpec.IsSourceField) is { } fields ? TotpSpec.Read(fields, out refusal) : null;
-                });
+                },
+                field => FieldTypes.OfStandard(field) ?? (string.Equals(field, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, field)));
 
             return AutoTypePlan.Resolve(settings, windowTitle, clock.GetUtcNow(), item, WindowPattern.Timeout);
         }
@@ -2293,7 +2322,7 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Every live entry outside keypaste's own groups as a search names it, but only while this vault holds exactly what its file holds.</summary>
-    /// <param name="showsUsername">Whether Settings shows agents each item's username (<see cref="Agents.AgentRules.ShowsUsername"/>); when not, no username is read.</param>
+    /// <param name="showsUsername">Whether the rules let the agent see text values, which a username is, without asking (<see cref="Agents.AgentRules.Shows"/>); when not, no username is read.</param>
     /// <param name="showsLinkedHosts">Whether Settings shows agents hosts and references (<see cref="Agents.AgentRules.ShowsLinkedHosts"/>); when not, no host field or reference is read.</param>
     /// <param name="index">The entries when the answer is <see cref="SavedRead.Current"/>, otherwise null.</param>
     /// <returns>Whether the vault matches its file, and if not, why, as <see cref="ReadSaved(out IReadOnlyList{VaultEntry}?)"/> judges it.</returns>

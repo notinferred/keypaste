@@ -227,7 +227,9 @@ public sealed class ShowVerbTests : IDisposable
         _harness.Stdout.GetStringBuilder().Clear();
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, _harness.Run("show", "Banking/Checking", "--reveal", "--vault", path));
-        Assert.Contains("otpauth://", _harness.Out, StringComparison.Ordinal);
+
+        // KeePassXC's otp is a One-time code by its name: revealed as its current code, its setup key seen only in the app (founder, 2026-12-14: "Current code only (Rec.)").
+        Assert.DoesNotContain("otpauth://", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]

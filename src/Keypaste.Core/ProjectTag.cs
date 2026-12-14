@@ -37,6 +37,16 @@ public sealed record ProjectTag(string Tag, ProjectTagKind Kind, string? Project
     /// <summary>What every project tag starts with.</summary>
     public const string Prefix = "env:";
 
+    /// <summary>The projects an item's tags put it in, each once.</summary>
+    /// <param name="tags">The item's own tags.</param>
+    /// <returns>The projects' names, in tag order.</returns>
+    public static IReadOnlyList<string> ProjectsOf(IEnumerable<string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        return [.. tags.Select(Read).Where(read => read.Kind == ProjectTagKind.Member && read.Project is not null).Select(read => read.Project!).Distinct(StringComparer.Ordinal)];
+    }
+
     /// <summary>Reads one tag.</summary>
     /// <param name="tag">The tag as the entry holds it.</param>
     /// <returns>What it says about projects.</returns>

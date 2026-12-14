@@ -94,9 +94,9 @@ public sealed class SecretHygieneTests : IAsyncLifetime
     /// </summary>
     private static AgentRules Sees { get; } = AgentRules.Defaults.WithRun(McpHarness.ClientLabel, run: true);
 
-    /// <summary>What the second approver's rules hold for every agent: every category allowed, so nobody is asked.</summary>
+    /// <summary>What the second approver's rules hold for every agent: every type allowed, so nobody is asked.</summary>
     private static AgentRules AllowsEverything { get; } =
-        FieldCategories.Ruled.Aggregate(Sees, (rules, category) => rules.Allowing(category, confirmed: true));
+        Sees.Setting(new TypeRule(null, null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Allow, confirmed: true);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

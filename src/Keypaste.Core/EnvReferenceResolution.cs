@@ -419,6 +419,7 @@ public static class EnvReferenceResolution
         }
 
         string value;
+        var type = CredentialFields.IsCustom(reference.Field) ? found.TypeOf(reference.Field) : FieldTypes.OfRequest(reference.Field, ItemKind.None, null, isProtected: false);
 
         if (CredentialFields.IsCustom(reference.Field))
         {
@@ -437,6 +438,11 @@ public static class EnvReferenceResolution
             value = found.StandardValue(reference.Field);
         }
 
+        if (!FieldRelease.Reaches(type))
+        {
+            return (null, FieldRelease.Refusal(type), null, []);
+        }
+
         IReadOnlyList<string> parts = [];
 
         if (KeePassPlaceholders.Holds(value))
@@ -453,6 +459,16 @@ public static class EnvReferenceResolution
 
             value = filled;
             parts = fill.Parts;
+        }
+
+        if (value.Length > 0 && FieldTypes.Of(type).Release == ReleaseForm.CurrentCode)
+        {
+            if (!FieldRelease.TryGive(type, reference.Field, value, now, out var code, out var refusal))
+            {
+                return (null, refusal, null, []);
+            }
+
+            (value, parts) = (code, [code]);
         }
 
         return value.Length == 0 ? (null, $"has an empty {reference.Field}", null, []) : (value, null, matches[0], parts);

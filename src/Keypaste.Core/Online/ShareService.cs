@@ -520,12 +520,27 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                     chosen.Add((named, entry.Notes, false));
                     break;
                 default:
+                    var held = custom.FirstOrDefault(kept => kept.Name == named);
+                    var type = FieldTypes.OfRequest(named, entry.Kind, held?.Type, held?.IsProtected ?? true);
+
+                    // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
+                    if (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value)
+                    {
+                        if (field == WholeItem)
+                        {
+                            continue;
+                        }
+
+                        unfilled = (named, type == FieldType.OneTimeCode ? "is a one-time code, whose current code ends long before a link is opened" : FieldRelease.Refusal(type));
+                        return null;
+                    }
+
                     if (vault.ReadSavedField(name, named, out var value) != SavedRead.Current)
                     {
                         return null;
                     }
 
-                    chosen.Add((named, value ?? string.Empty, custom.FirstOrDefault(held => held.Name == named)?.IsProtected ?? true));
+                    chosen.Add((named, value ?? string.Empty, held?.IsProtected ?? true));
                     break;
             }
         }

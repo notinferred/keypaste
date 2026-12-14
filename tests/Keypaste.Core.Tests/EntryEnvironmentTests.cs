@@ -11,7 +11,7 @@ public sealed class EntryEnvironmentTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-entry-environment-tests-").FullName;
     private readonly ManualClock _clock = new();
-    private readonly FakeAgentRules _allowing = new() { Rules = AgentRules.Defaults.Allowing(FieldCategory.ProjectVariable, confirmed: true) };
+    private readonly FakeAgentRules _allowing = new() { Rules = AgentRules.Defaults.Allowing(FieldType.Secret) };
     private readonly Vault _vault;
 
     public EntryEnvironmentTests()

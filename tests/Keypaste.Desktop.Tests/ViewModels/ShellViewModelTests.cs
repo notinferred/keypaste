@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
@@ -205,7 +204,7 @@ public sealed class ShellViewModelTests : IDisposable
         }
 
         vault.AddEntry(new VaultEntry { Title = "me", Password = "id-secret", GroupPath = "Work" });
-        Assert.True(vault.AddTag(new EntryName("Work", "me"), FieldCategories.IdentityTag));
+        Assert.True(vault.AddTag(new EntryName("Work", "me"), ItemKinds.IdentityTag));
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 

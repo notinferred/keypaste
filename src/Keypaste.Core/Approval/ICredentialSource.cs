@@ -38,6 +38,12 @@ public interface ICredentialSource
     /// <returns>False when it is not, or cannot be read, so the field stays a custom field.</returns>
     bool IsProtected(EntryName name, string field) => false;
 
+    /// <summary>The type a custom field of an entry keeps, read without reading its value.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>The stored type, or null when it keeps none or cannot be read, which counts as a Secret.</returns>
+    FieldType? StoredType(EntryName name, string field) => null;
+
     /// <summary>The name of the entry with a UUID, for a row or a confirmation to show.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>Its name, or null when no live entry has it.</returns>
@@ -81,6 +87,10 @@ public interface ICredentialSource
     /// Which field, exactly as the tool schema spells it, or <see cref="CredentialFields.Totp"/> for the code, which is
     /// released with how long it stays current and never with its seed.
     /// </param>
+    /// <param name="release">
+    /// What the rules decided a release carries: the value; the current code computed from the field's setup key; or nothing, which is
+    /// refused. A custom field typed File or Reference is refused until those types have a release of their own.
+    /// </param>
     /// <param name="value">The released field, when one could be read.</param>
     /// <param name="failure">Why not, when none could.</param>
     /// <param name="unfilled">
@@ -97,6 +107,7 @@ public interface ICredentialSource
     bool TryRead(
         EntryName name,
         string field,
+        ReleaseForm release,
         [NotNullWhen(true)] out ReleasedField? value,
         out CredentialFailure failure,
         out string unfilled);

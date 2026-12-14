@@ -18,6 +18,7 @@
   <!-- Compiled in rather than copied, so one statement of who publishes this project is checked in every front end's own suite. -->
   <ItemGroup>
     <Compile Include="../Keypaste.Core.Tests/PublisherMetadata.cs" Link="PublisherMetadata.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TypeRuleTesting.cs" Link="TypeRuleTesting.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
     <!-- A project's variables written as env set writes them, for fixtures. -->

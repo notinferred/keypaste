@@ -42,8 +42,11 @@ public sealed class UntilLockedAnswers
     /// <summary>Why an answer ended when the person forgot it.</summary>
     public const string EndedByForget = "the person forgot it on the agent's page";
 
+    /// <summary>Why an answer ended when its field's type changed.</summary>
+    public const string EndedByTypeChange = "the field's type changed, which ends an Always allow given for its earlier type";
+
     private readonly Lock _gate = new();
-    private readonly Dictionary<UntilLockedAnswer, (string Governing, string Shown)> _held = [];
+    private readonly Dictionary<UntilLockedAnswer, (string Governing, string Shown, FieldType? Type)> _held = [];
     private SessionLifetime? _unlock;
     private bool _served;
 
@@ -103,8 +106,9 @@ public sealed class UntilLockedAnswers
     /// <param name="answer">The answer.</param>
     /// <param name="governing">What <see cref="AgentRules.GoverningAgent"/> said for its agent when the person gave it.</param>
     /// <param name="shown">The item as the prompt showed it.</param>
+    /// <param name="type">The field's type when the person gave it, or null; a request under another type ends it.</param>
     /// <returns>Whether it is held; false when there is no room, or the unlock it was given in has ended, so every answer held is one whose end is reported.</returns>
-    public bool Keep(UntilLockedAnswer answer, string governing, string shown)
+    public bool Keep(UntilLockedAnswer answer, string governing, string shown, FieldType? type = null)
     {
         ArgumentNullException.ThrowIfNull(answer);
         ArgumentNullException.ThrowIfNull(governing);
@@ -119,7 +123,7 @@ public sealed class UntilLockedAnswers
                 return false;
             }
 
-            _held[held] = (governing, shown);
+            _held[held] = (governing, shown, type);
             return true;
         }
     }
@@ -127,13 +131,15 @@ public sealed class UntilLockedAnswers
     /// <summary>The answer that releases an agent's request unasked under the rules that hold now, ending it first when they moved.</summary>
     /// <param name="answer">The answer a request would be released under.</param>
     /// <param name="rules">The rules now.</param>
+    /// <param name="type">The field's type now, or null to leave the type unweighed; another type than the one it was given under ends it.</param>
     /// <returns>Whether it holds.</returns>
-    public bool Holds(UntilLockedAnswer answer, AgentRules rules)
+    public bool Holds(UntilLockedAnswer answer, AgentRules rules, FieldType? type = null)
     {
         ArgumentNullException.ThrowIfNull(answer);
         ArgumentNullException.ThrowIfNull(rules);
 
         var key = answer with { Item = answer.Item.ToLowerInvariant() };
+        UntilLockedEnding? retyped = null;
 
         lock (_gate)
         {
@@ -142,10 +148,20 @@ public sealed class UntilLockedAnswers
                 return false;
             }
 
-            if (string.Equals(held.Governing, rules.GoverningAgent(answer.Agent), StringComparison.Ordinal))
+            if (type is not null && held.Type is not null && type != held.Type)
+            {
+                retyped = Take(other => other == key, EndedByTypeChange);
+            }
+            else if (string.Equals(held.Governing, rules.GoverningAgent(answer.Agent), StringComparison.Ordinal))
             {
                 return true;
             }
+        }
+
+        if (retyped is not null)
+        {
+            Report(retyped);
+            return false;
         }
 
         EndMoved(rules);

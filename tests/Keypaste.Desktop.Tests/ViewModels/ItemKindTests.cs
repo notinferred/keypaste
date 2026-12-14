@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels;
@@ -45,7 +44,7 @@ public sealed class ItemKindTests : IDisposable
         vault.CreateEntry(
             new VaultEntry { Title = _card.Title, GroupPath = string.Empty, Kind = ItemKind.Card },
             [new FieldWrite("Security code", "123", Protect: true), new FieldWrite("Number", _secret, Protect: true), new FieldWrite("Cardholder name", "M Okafor", Protect: false), new FieldWrite("Expiration date", "09/29", Protect: false), new FieldWrite("Region", _plainSecret, Protect: false)],
-            [FieldCategories.CardTag, "travel"]);
+            [ItemKinds.CardTag, "travel"]);
         vault.CreateEntry(new VaultEntry { Title = _wifi.Title, GroupPath = string.Empty, Password = "router-pw", Kind = ItemKind.Wifi }, [new FieldWrite("Network name", "acme-guest", Protect: false)], []);
         vault.CreateEntry(new VaultEntry { Title = _login.Title, GroupPath = string.Empty, Username = "maya", Password = "gh-pw", Url = "https://github.com", Kind = ItemKind.Login }, [new FieldWrite("Email", "maya@acme.dev", Protect: false)], []);
         vault.CreateEntry(
@@ -199,7 +198,7 @@ public sealed class ItemKindTests : IDisposable
         detail.DraftNotes = "renewed";
         detail.SaveCommand.Press();
 
-        Assert.Contains(FieldCategories.CardTag, context.Vault.Tags(_card)!);
+        Assert.Contains(ItemKinds.CardTag, context.Vault.Tags(_card)!);
         Assert.Equal(EntryKind.Card, detail.Kind);
     }
 

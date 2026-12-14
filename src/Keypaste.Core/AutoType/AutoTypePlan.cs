@@ -32,6 +32,9 @@ public sealed class AutoTypePlan : IDisposable
     private List<AutoTypeStep> _steps = [];
     private TotpSpec? _totp;
 
+    // The setup keys of fields typed One-time code that a {S:…} types the current code of.
+    private readonly List<TotpSpec> _typedCodes = [];
+
     private AutoTypePlan(string? sequence, AutoTypeChoice? choice, bool expired, string? refusal)
     {
         Sequence = sequence;
@@ -78,6 +81,8 @@ public sealed class AutoTypePlan : IDisposable
     {
         _totp?.Dispose();
         _totp = null;
+        _typedCodes.ForEach(spec => spec.Dispose());
+        _typedCodes.Clear();
         _steps = [];
     }
 
@@ -150,7 +155,8 @@ public sealed class AutoTypePlan : IDisposable
     /// <summary>A field's stored value filled in as its placeholders fill it, typed when it holds anything; or why the sequence is refused.</summary>
     /// <remarks>
     /// A <c>{S:…}</c> reaches a standard field or any custom field, as a copy does, but neither a name
-    /// holding a brace nor a field a TOTP is read from, whose code only <c>{TOTP}</c> types.
+    /// holding a brace nor a field a TOTP is read from, whose code only <c>{TOTP}</c> types. A field's type decides what is typed:
+    /// a one-time code's current code, and nothing of a field whose type never leaves as stored.
     /// </remarks>
     private string? AddField(FieldToken token, AutoTypeItem item)
     {
@@ -161,6 +167,38 @@ public sealed class AutoTypePlan : IDisposable
             return Refused(_sequenceHolds + AutoTypeSequence.Shown(token.Written) + (named && item.Has(token.Field)
                 ? ", which names a field keypaste never types"
                 : ", which names no field of its item"));
+        }
+
+        var type = item.TypeOf(token.Field);
+
+        if (!FieldRelease.Reaches(type))
+        {
+            return Refused($"{Subject(token.Field)} a {FieldTypes.Word(type)}, which keypaste never types");
+        }
+
+        if (FieldTypes.Of(type).Release == ReleaseForm.CurrentCode)
+        {
+            TotpSpec? spec = null;
+
+            try
+            {
+                spec = TotpSpec.FromField(stored, token.Field, out var unread);
+
+                if (spec is null)
+                {
+                    return Refused($"{Subject(token.Field)} a one-time code keypaste can't compute", unread is null ? string.Empty : " " + unread);
+                }
+
+                // The plan owns it from here and zeroes it when disposed.
+                _typedCodes.Add(spec);
+                var code = new AutoTypeCode(spec);
+                spec = null;
+                return Add(code, 1);
+            }
+            finally
+            {
+                spec?.Dispose();
+            }
         }
 
         var filled = item.Fill(stored);
@@ -217,11 +255,13 @@ public sealed class AutoTypePlan : IDisposable
 /// <param name="read">A field's stored value, standard or custom, matched exactly; null when the item has none of that name.</param>
 /// <param name="fill">Fills a value of the item in as a placeholder fills one.</param>
 /// <param name="totp">Reads the item's TOTP.</param>
+/// <param name="type">The type that decides a field, standard or custom.</param>
 internal sealed class AutoTypeItem(
     Func<string, bool> has,
     Func<string, string?> read,
     Func<string, PlaceholderFill> fill,
-    TotpReader totp)
+    TotpReader totp,
+    Func<string, FieldType> type)
 {
     internal bool Has(string field) => has(field);
 
@@ -230,6 +270,8 @@ internal sealed class AutoTypeItem(
     internal PlaceholderFill Fill(string value) => fill(value);
 
     internal TotpSpec? ReadTotp(out string? refusal) => totp(out refusal);
+
+    internal FieldType TypeOf(string field) => type(field);
 }
 
 /// <summary>Reads an item's TOTP as <see cref="Vault.ReadTotp"/> does.</summary>

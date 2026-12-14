@@ -44,7 +44,7 @@ public sealed class NeverReleasedTypesTests : IDisposable
     [InlineData("WEBAUTHN")]
     public void The_source_refuses_the_field(string field)
     {
-        var read = new VaultCredentialSource(() => _vault).TryRead(_server, field, out var released, out var failure, out _);
+        var read = new VaultCredentialSource(() => _vault).TryReadTyped(_server, field, out var released, out var failure, out _);
 
         using (released)
         {
@@ -59,7 +59,7 @@ public sealed class NeverReleasedTypesTests : IDisposable
     [InlineData("WEBAUTHN")]
     public async Task An_approved_request_and_custom_fields_allowed_release_nothing(string field)
     {
-        foreach (var rules in new[] { AgentRules.Defaults, AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true) })
+        foreach (var rules in new[] { AgentRules.Defaults, AgentRules.Defaults.Allowing(FieldType.Secret) })
         {
             var channel = new FakeChannel { Answer = ApprovalAnswer.ApprovedOnce };
             using var gate = new ApprovalGate(channel, new ManualClock(), ApprovalLimits.Default);

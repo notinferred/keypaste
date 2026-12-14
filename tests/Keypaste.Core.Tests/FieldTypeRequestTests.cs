@@ -10,12 +10,12 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// Field categories on the request path: a real vault, the owner's own authority and log, and only the person faked.
-/// Each value is decided by its field's category under this computer's rules, every agent alike, and each decision is
-/// recorded as it was made.
+/// Field types on the request path: a real vault, the owner's own authority and log, and only the person faked.
+/// Each value is decided by its field's type under this computer's rules, its release form always applies, and each decision is
+/// recorded as it was made, naming the type.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class FieldCategoryRequestTests : IDisposable
+public sealed class FieldTypeRequestTests : IDisposable
 {
     private const string _agent = "claude-code";
     private const string _password = "SENTINEL-CATEGORY-PASSWORD";
@@ -26,10 +26,11 @@ public sealed class FieldCategoryRequestTests : IDisposable
     private const string _database = "postgres://SENTINEL-CATEGORY-DB@db/app";
     private const string _codes = "SENTINEL-CATEGORY-RECOVERY-CODES";
     private const string _key = "deploy.pem";
+    private const string _setupKey = "JBSWY3DPEHPK3PXP";
     private static readonly byte[] _keyBytes = [.. "SENTINEL-CATEGORY-ATTACHMENT"u8];
     private static readonly EntryName _github = new("work", "github");
 
-    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-field-category-").FullName;
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-field-type-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
     private readonly FakeAgentRules _rules = new();
@@ -39,7 +40,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
 
-    public FieldCategoryRequestTests()
+    public FieldTypeRequestTests()
     {
         using (var created = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword))
         {
@@ -61,11 +62,29 @@ public sealed class FieldCategoryRequestTests : IDisposable
             Assert.True(created.AddAttachment(_github, _key, new MemoryStream(_keyBytes), out _));
 
             created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Visa" });
-            Assert.True(created.AddTag(new EntryName("cards", "Visa"), FieldCategories.CardTag));
+            Assert.True(created.AddTag(new EntryName("cards", "Visa"), ItemKinds.CardTag));
             Assert.True(created.SetFields(new EntryName("cards", "Visa"), [new FieldWrite("Number", "SENTINEL-CARD-NUMBER"), new FieldWrite("Brand", "Visa", Protect: false)]));
             created.AddEntry(new VaultEntry { GroupPath = "ids", Title = "Me" });
             Assert.True(created.AddTag(new EntryName("ids", "Me"), "identity"));
             Assert.True(created.SetFields(new EntryName("ids", "Me"), [new FieldWrite("Social Security number", "SENTINEL-SSN")]));
+            created.CreateEntry(
+                new VaultEntry { GroupPath = "work", Title = "every type" },
+            [
+                new FieldWrite("TEXT", "plain text", Protect: false, FieldType.Text),
+                new FieldWrite("SITE", "https://example.com", Protect: false, FieldType.Url),
+                new FieldWrite("MAIL", "me@example.com", Protect: false, FieldType.Email),
+                new FieldWrite("SINCE", "2026-12-14", Protect: false, FieldType.Date),
+                new FieldWrite("ENABLED", "true", Protect: false, FieldType.Checkbox),
+                new FieldWrite("SECRET", "SENTINEL-TYPED-SECRET", Protect: true, FieldType.Secret),
+                new FieldWrite("NOTE", "SENTINEL-TYPED-NOTE", Protect: true, FieldType.Note),
+                new FieldWrite("CERT", "SENTINEL-TYPED-CERT", Protect: true, FieldType.Certificate),
+                new FieldWrite("GITHUB_2FA", _setupKey, Protect: true, FieldType.OneTimeCode),
+                new FieldWrite("DEPLOY_KEY", "SENTINEL-TYPED-PRIVATE-KEY", Protect: true, FieldType.PrivateKey),
+                new FieldWrite("SIGN_IN", "SENTINEL-TYPED-PASSKEY", Protect: true, FieldType.Passkey),
+                new FieldWrite("BUNDLE", "SENTINEL-TYPED-FILE", Protect: true, FieldType.File),
+                new FieldWrite("LINKED", "SENTINEL-TYPED-REFERENCE", Protect: true, FieldType.Reference),
+            ],
+                []);
             created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Hand made" });
             Assert.True(created.SetFields(new EntryName("cards", "Hand made"), [new FieldWrite("Number", "SENTINEL-HAND-NUMBER")]));
             created.AddEntry(new VaultEntry { GroupPath = "cards", Title = "Drawn" });
@@ -106,24 +125,27 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    /// <summary>Each value the categories decide, as a request names it.</summary>
-    public static TheoryData<FieldCategory, string, string> Values => new()
+    /// <summary>Each asked value, by the type that decides it, as a request names it.</summary>
+    public static TheoryData<FieldType, string, string> Values => new()
     {
-        { FieldCategory.Password, "work/github", "password" },
-        { FieldCategory.CustomField, "work/github", "API_TOKEN" },
-        { FieldCategory.CustomField, "work/github", "REGION_NAME" },
-        { FieldCategory.ProjectVariable, "env/acme-api/.env", "DATABASE_URL" },
-        { FieldCategory.Card, "cards/Visa", "Number" },
-        { FieldCategory.Identity, "ids/Me", "Social Security number" },
-        { FieldCategory.Totp, "work/github", "totp" },
-        { FieldCategory.Notes, "work/github", "notes" },
+        { FieldType.Secret, "work/github", "password" },
+        { FieldType.Secret, "work/github", "API_TOKEN" },
+        { FieldType.Secret, "work/github", "REGION_NAME" },
+        { FieldType.Secret, "env/acme-api/.env", "DATABASE_URL" },
+        { FieldType.Secret, "cards/Visa", "Number" },
+        { FieldType.Secret, "ids/Me", "Social Security number" },
+        { FieldType.OneTimeCode, "work/github", "totp" },
+        { FieldType.Note, "work/github", "notes" },
+        { FieldType.Note, "work/every type", "NOTE" },
+        { FieldType.Certificate, "work/every type", "CERT" },
+        { FieldType.OneTimeCode, "work/every type", "GITHUB_2FA" },
     };
 
     [Theory]
     [MemberData(nameof(Values))]
-    public async Task Each_category_is_asked_by_default_and_the_persons_answer_is_released_and_logged(FieldCategory category, string entry, string field)
+    public async Task Each_asked_type_is_asked_by_default_and_the_persons_answer_is_released_and_logged_with_its_type(FieldType type, string entry, string field)
     {
-        Assert.Equal(category, Category(entry, field));
+        Assert.Equal(type, TypeOf(entry, field));
 
         _channel.Answer = ApprovalAnswer.Denied;
         var denied = await RequestAsync(entry, field);
@@ -136,13 +158,16 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.NotNull(allowed.Value);
         Assert.Equal(2, _channel.Asked);
         Assert.Equal([("denied", "prompt"), ("granted", "prompt")], Lines());
+        var named = $"{FieldTypes.Word(type)}: {FieldTypes.Gives(FieldTypes.Of(type).Release)}";
+        Assert.Equal(named, _channel.LastPrompt!.Typed);
+        Assert.All(_log.Lines(), line => Assert.EndsWith($"[{named}]", line.GetProperty("reason").GetString(), StringComparison.Ordinal));
     }
 
     [Theory]
     [MemberData(nameof(Values))]
-    public async Task Each_category_set_to_Allow_is_released_unasked_and_logged_as_allowed(FieldCategory category, string entry, string field)
+    public async Task Each_asked_type_set_to_Allow_is_released_unasked_and_logged_as_allowed(FieldType type, string entry, string field)
     {
-        _rules.Rules = AgentRules.Defaults.Allowing(category, confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(type), AccessRule.Allow, confirmed: true);
 
         var reply = await RequestAsync(entry, field);
 
@@ -150,14 +175,14 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.NotNull(reply.Value);
         Assert.Equal(0, _channel.Asked);
         Assert.Equal([("granted", "allowed")], Lines());
-        Assert.Equal($"released without asking: the person allows {FieldCategories.Shown(category)} for every agent", Assert.Single(_log.Lines()).GetProperty("reason").GetString());
+        Assert.StartsWith($"released without asking: the person allows {FieldTypes.Words(type)} for every agent", Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Theory]
     [MemberData(nameof(Values))]
-    public async Task Each_category_set_to_Block_is_refused_unasked_and_logged_as_blocked(FieldCategory category, string entry, string field)
+    public async Task Each_asked_type_set_to_Block_is_refused_unasked_and_logged_as_blocked(FieldType type, string entry, string field)
     {
-        _rules.Rules = AgentRules.Defaults.With(category, CategoryRule.Block);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(type), AccessRule.Block, confirmed: false);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await RequestAsync(entry, field);
@@ -167,16 +192,86 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal([("denied", "blocked")], Lines());
     }
 
+    /// <summary>Each type a person can be shown is released by default without asking, and logged (SECURITY law 2).</summary>
+    [Theory]
+    [InlineData("TEXT", "plain text")]
+    [InlineData("SITE", "https://example.com")]
+    [InlineData("MAIL", "me@example.com")]
+    [InlineData("SINCE", "2026-12-14")]
+    [InlineData("ENABLED", "true")]
+    public async Task Each_shown_type_is_released_unasked_by_default_and_logged(string field, string value)
+    {
+        var reply = await RequestAsync("work/every type", field);
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(0, _channel.Asked);
+        Assert.EndsWith(": the value]", Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A field typed One-time code under any name gives its current code, never its setup key, however it is answered.</summary>
+    [Fact]
+    public async Task A_typed_one_time_code_gives_its_current_code_whatever_the_answer()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var asked = await RequestAsync("work/every type", "GITHUB_2FA");
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.OneTimeCode), AccessRule.Allow, confirmed: true);
+        var allowed = await RequestAsync("work/every type", "GITHUB_2FA");
+
+        Assert.All([asked, allowed], reply => Assert.Matches("^[0-9]{6}$", reply.Value!));
+        Assert.DoesNotContain(_setupKey, _log.Text(), StringComparison.Ordinal);
+        Assert.Equal("one-time code: current code only", _channel.LastPrompt!.Typed);
+    }
+
+    /// <summary>
+    /// A setup key, a Private key and a Passkey are Blocked by default; a rule for every type never loosens them, and only a rule naming
+    /// one, confirmed in the app, releases its value (founder, 2026-12-14: "Releases the value (Rec.)").
+    /// </summary>
+    [Theory]
+    [InlineData("DEPLOY_KEY", FieldType.PrivateKey, "SENTINEL-TYPED-PRIVATE-KEY")]
+    [InlineData("SIGN_IN", FieldType.Passkey, "SENTINEL-TYPED-PASSKEY")]
+    [InlineData("GITHUB_2FA", FieldType.OneTimeCode, _setupKey)]
+    public async Task A_type_never_released_leaves_only_under_a_rule_naming_it(string field, FieldType type, string value)
+    {
+        var target = new RuledType(type, SetupKey: type == FieldType.OneTimeCode);
+        var scope = new TypeRule(target, null, ThisVault: false, Project: null, AccessRule.Allow);
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        _rules.Rules = AgentRules.Defaults.Setting(new TypeRule(null, null, false, null, AccessRule.Allow), AccessRule.Allow, confirmed: true);
+        var everyType = await RequestAsync("work/every type", field);
+        Assert.Throws<ArgumentException>(() => AgentRules.Defaults.Narrowing(scope, AccessRule.Allow));
+        Assert.Same(AgentRules.Defaults, AgentRules.Defaults.Setting(scope, AccessRule.Allow, confirmed: false));
+        Assert.Contains("themselves", AgentRules.Defaults.AllowConfirmation(scope, AccessRule.Allow), StringComparison.Ordinal);
+        _rules.Rules = AgentRules.Defaults.Setting(scope, AccessRule.Allow, confirmed: true);
+        var named = await RequestAsync("work/every type", field);
+
+        Assert.NotEqual(value, everyType.Value);
+        Assert.Equal((AuditMethod.Allowed, value), (named.Method, named.Value));
+    }
+
+    /// <summary>A File or a Reference has no release of its own yet, so neither leaves as stored, whatever the answer (law 7).</summary>
+    [Theory]
+    [InlineData("BUNDLE")]
+    [InlineData("LINKED")]
+    public async Task A_file_or_reference_field_is_refused_until_its_release_is_built(string field)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var reply = await RequestAsync("work/every type", field);
+
+        Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
+        Assert.DoesNotContain("SENTINEL-TYPED", _log.Text(), StringComparison.Ordinal);
+    }
+
     /// <summary>Allow is taken only with the person's confirmation: without it the category is still asked, and no other way sets it.</summary>
     [Fact]
     public async Task Allow_holds_only_once_the_person_confirmed_it()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AgentRules.Defaults.With(FieldCategory.Password, CategoryRule.Allow));
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Password, confirmed: false);
+        Assert.Throws<ArgumentException>(() => AgentRules.Defaults.Narrowing(Every(FieldType.Secret), AccessRule.Allow));
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: false);
 
         var unconfirmed = await RequestAsync("work/github", "password");
         _clock.Advance(TimeSpan.FromMinutes(2));
-        _rules.Rules = _rules.Rules.Allowing(FieldCategory.Password, confirmed: true);
+        _rules.Rules = _rules.Rules.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true);
         var confirmed = await RequestAsync("work/github", "password");
 
         Assert.Equal(AuditMethod.Prompt, unconfirmed.Method);
@@ -185,17 +280,17 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal(1, _channel.Asked);
     }
 
-    /// <summary>A custom field of any name, spaces or lower case included, is asked about as a custom field and released under its Allow.</summary>
+    /// <summary>An untyped custom field of any name, spaces or lower case included, is asked about as a Secret and released under its Allow.</summary>
     [Theory]
     [InlineData("Recovery codes", _codes)]
     [InlineData("api key", _token)]
     public async Task A_custom_field_of_any_name_is_asked_and_released_on_Allow(string field, string value)
     {
-        Assert.Equal(FieldCategory.CustomField, Category("work/github", field));
+        Assert.Equal(FieldType.Secret, TypeOf("work/github", field));
         _channel.Answer = ApprovalAnswer.Denied;
 
         var asked = await RequestAsync("work/github", field);
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true);
         _clock.Advance(TimeSpan.FromMinutes(2));
         var allowed = await RequestAsync("work/github", field);
 
@@ -209,7 +304,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     [Fact]
     public async Task A_TOTP_seed_field_is_refused_unasked_under_every_rule()
     {
-        _rules.Rules = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
+        _rules.Rules = AllowingEveryType();
 
         var reply = await RequestAsync("work/github", "TimeOtp-Secret");
 
@@ -229,7 +324,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     [InlineData("HmacOtp-Counter")]
     public async Task A_HOTP_seed_field_is_refused_unasked_under_every_rule(string field)
     {
-        _rules.Rules = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
+        _rules.Rules = AllowingEveryType();
 
         var reply = await RequestAsync("work/github", field);
 
@@ -256,14 +351,14 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.DoesNotContain(searched.Entry.Listing.Fields, field => field.StartsWith("HmacOtp-", StringComparison.Ordinal));
     }
 
-    /// <summary>An item's username reaches agents unasked until Settings hides it, and the switch hides nothing else.</summary>
+    /// <summary>An item's username is Text, released unasked until a rule asks about text, which leaves its URL alone.</summary>
     [Fact]
-    public async Task A_username_is_released_unasked_unless_Settings_hides_it()
+    public async Task A_username_is_released_unasked_unless_a_rule_asks_about_text()
     {
-        Assert.Equal(FieldCategory.Username, Category("work/github", "username"));
+        Assert.Equal(FieldType.Text, TypeOf("work/github", "username"));
 
         var shown = await RequestAsync("work/github", "username");
-        _rules.Rules = AgentRules.Defaults with { ShowsUsername = false };
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.Text), AccessRule.Ask, confirmed: false);
         var hidden = await RequestAsync("work/github", "username");
         var url = await RequestAsync("work/github", "url");
 
@@ -273,25 +368,26 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal(1, _channel.Asked);
     }
 
-    /// <summary>An item's URL reaches agents unasked under every rule.</summary>
+    /// <summary>An item's URL reaches agents unasked by default, and a Block for every type refuses it.</summary>
     [Fact]
-    public async Task A_URL_is_released_unasked_under_every_rule()
+    public async Task A_URL_is_released_unasked_by_default_and_refused_under_a_Block()
     {
-        Assert.Equal(FieldCategory.Url, Category("work/github", "url"));
-        var blockingEverything = FieldCategories.Ruled.Aggregate(AgentRules.Defaults with { ShowsUsername = false }, (rules, category) => rules.With(category, CategoryRule.Block));
-        _rules.Rules = blockingEverything;
+        Assert.Equal(FieldType.Url, TypeOf("work/github", "url"));
 
-        var reply = await RequestAsync("work/github", "url");
+        var shown = await RequestAsync("work/github", "url");
+        _rules.Rules = AgentRules.Defaults.Setting(new TypeRule(null, null, false, null, AccessRule.Block), AccessRule.Block, confirmed: false);
+        var blocked = await RequestAsync("work/github", "url");
 
-        Assert.Equal((AuditMethod.Allowed, "released without asking: agents see an item's URL"), (reply.Method, Assert.Single(_log.Lines()).GetProperty("reason").GetString()));
+        Assert.Equal("released without asking: agents get URLs without asking unless the person sets a rule [URL: the value]", _log.Lines().First().GetProperty("reason").GetString());
+        Assert.Equal((AuditMethod.Allowed, AuditMethod.Blocked), (shown.Method, blocked.Method));
         Assert.Equal(0, _channel.Asked);
     }
 
-    /// <summary>Listing works whatever the username switch says: hiding usernames hides values, not which items there are.</summary>
+    /// <summary>Listing works whatever text's rule says: asking about usernames hides values, not which items there are.</summary>
     [Fact]
-    public async Task Listing_works_with_usernames_hidden()
+    public async Task Listing_works_with_text_asked()
     {
-        _rules.Rules = AgentRules.Defaults with { ShowsUsername = false };
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.Text), AccessRule.Ask, confirmed: false);
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
 
@@ -310,7 +406,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         await RequestAsync("work/github", "notes");
         var handler = Handler(_vault);
 
-        Assert.True(handler.TryChangeRules(rules => rules.Allowing(FieldCategory.Password, confirmed: true), out var problem), problem);
+        Assert.True(handler.TryChangeRules(rules => rules.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true), out var problem), problem);
         var password = await RequestAsync("work/github", "password", handler: handler);
         var notes = await RequestAsync("work/github", "notes", handler: handler);
 
@@ -330,7 +426,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal($"attachment {_key}", _channel.LastPrompt!.Field);
         var line = Assert.Single(_log.Lines());
         Assert.Equal("attachment", line.GetProperty("args").GetProperty("field").GetString());
-        Assert.EndsWith($"; attachment {_key}", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith($"; attachment {_key} [file: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -338,9 +434,9 @@ public sealed class FieldCategoryRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Attachment, confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
         var allowed = await RequestAttachmentAsync("work/github", _key);
-        _rules.Rules = AgentRules.Defaults.With(FieldCategory.Attachment, CategoryRule.Block);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), AccessRule.Block, confirmed: false);
         var blocked = await RequestAttachmentAsync("work/github", _key);
 
         Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (allowed.Method, allowed.Value));
@@ -367,7 +463,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         Assert.Equal(1, interop.SetAttachment(_github, "large.bin", large, large.Length, out _));
         Assert.Equal(1, interop.SetAttachment(_github, "most.bin", large, EntryAttachment.MaximumSize, out _));
         _vault.Save();
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Attachment, confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
 
         var over = await RequestAttachmentAsync("work/github", "large.bin");
         var most = await RequestAttachmentAsync("work/github", "most.bin");
@@ -405,26 +501,24 @@ public sealed class FieldCategoryRequestTests : IDisposable
     }
 
     /// <summary>
-    /// A passkey's private key signs in wherever it is registered, so no rule, detail switch or answer releases it: its
-    /// category is Blocked under every rule, and a request naming one is refused before anybody is asked.
+    /// A passkey's field, by KeePassXC's name, is a Passkey whatever type is stored for it: Blocked by default, and never loosened by a rule
+    /// for every type, so a request naming one is refused before anybody is asked.
     /// </summary>
     [Fact]
-    public async Task A_passkey_field_is_refused_under_every_rule()
+    public async Task A_passkey_field_is_refused_unless_a_rule_names_passkeys()
     {
-        Assert.Equal(FieldCategory.Passkey, FieldCategories.Of("KPEX_PASSKEY_PRIVATE_KEY_PEM", ["env:acme-api"], ItemKind.None));
+        Assert.Equal(FieldType.Passkey, FieldTypes.OfRequest("KPEX_PASSKEY_PRIVATE_KEY_PEM", ItemKind.None, FieldType.Text, isProtected: false));
 
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var allowingEverything = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
         List<CredentialReply> replies = [];
 
-        foreach (var rules in new[] { AgentRules.Defaults, allowingEverything, AgentRules.Defaults with { ShowsUsername = false } })
+        foreach (var rules in new[] { AgentRules.Defaults, AllowingEveryType() })
         {
             _rules.Rules = rules;
             replies.Add(await RequestAsync("work/github", "KPEX_PASSKEY_PRIVATE_KEY_PEM"));
         }
 
         Assert.All(replies, reply => Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value)));
-        Assert.All([AgentRules.Defaults, allowingEverything, AgentRules.Defaults with { ShowsUsername = false }], rules => Assert.Equal(CategoryRule.Block, rules.RuleFor(FieldCategory.Passkey)));
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -438,7 +532,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
         _lifetime.End();
         var withdrawn = await asked.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Notes, confirmed: true);
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.Note), AccessRule.Allow, confirmed: true);
         var afterwards = await RequestAsync("work/github", "notes", attach: false);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.VaultLocked, null), (withdrawn.Decision, withdrawn.Method, withdrawn.Value));
@@ -478,7 +572,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     public async Task A_run_is_asked_under_every_rule_once_run_is_on()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var allowingEverything = FieldCategories.Ruled.Aggregate(AgentRules.Defaults, (rules, category) => rules.Allowing(category, confirmed: true));
+        var allowingEverything = AllowingEveryType();
 
         _rules.Rules = allowingEverything;
         var off = await RunAsync();
@@ -495,7 +589,7 @@ public sealed class FieldCategoryRequestTests : IDisposable
     public async Task A_run_whose_set_holds_a_Blocked_field_is_refused_unasked()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).With(FieldCategory.ProjectVariable, CategoryRule.Block);
+        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).Setting(Every(FieldType.Secret), AccessRule.Block, confirmed: false);
 
         var reply = await RunAsync();
 
@@ -505,42 +599,25 @@ public sealed class FieldCategoryRequestTests : IDisposable
     }
 
     /// <summary>
-    /// A card's or an identity's kind makes only its item's protected fields theirs: its plain fields, and a hand-made
-    /// card of no kind, stay custom fields, so an unrecognised card releases nothing more.
+    /// A card's own fields have fixed types by its kind: its number a Secret, asked, and its brand Text, released unasked; a hand-made card of
+    /// no kind keeps an untyped number, which counts as a Secret too, so nothing reads looser.
     /// </summary>
     [Fact]
-    public async Task Only_a_tagged_items_protected_fields_are_card_or_identity_values()
+    public async Task A_cards_own_fields_are_typed_by_its_kind()
     {
-        Assert.Equal(FieldCategory.CustomField, Category("cards/Visa", "Brand"));
-        Assert.Equal(FieldCategory.CustomField, Category("cards/Hand made", "Number"));
-        Assert.Equal(FieldCategory.ProjectVariable, FieldCategories.Of("Number", ["env:acme-api", FieldCategories.CardTag], ItemKind.Card, isProtected: true));
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Card, confirmed: true);
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        var tagged = await RequestAsync("cards/Visa", "Number");
-        var handMade = await RequestAsync("cards/Hand made", "Number");
-
-        Assert.Equal(("SENTINEL-CARD-NUMBER", AuditMethod.Allowed), (tagged.Value, tagged.Method));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (handMade.Decision, handMade.Method, handMade.Value));
-        Assert.Equal(1, _channel.Asked);
-    }
-
-    /// <summary>
-    /// A card its icon makes one, with no tag naming it, is a card value to an agent's rule, as it is a card in the app: the item's kind
-    /// decides, by the one rule every reader shares.
-    /// </summary>
-    [Fact]
-    public async Task A_card_its_icon_makes_one_without_the_tag_is_decided_as_a_card_value()
-    {
+        Assert.Equal(FieldType.Text, TypeOf("cards/Visa", "Brand"));
+        Assert.Equal(FieldType.Secret, TypeOf("cards/Visa", "Number"));
+        Assert.Equal(FieldType.Secret, TypeOf("cards/Hand made", "Number"));
         Assert.Equal(ItemKind.Card, _vault.Find(new EntryName("cards", "Drawn"))!.Kind);
-        Assert.Equal(FieldCategory.Card, Category("cards/Drawn", "Number"));
-        _rules.Rules = AgentRules.Defaults.Allowing(FieldCategory.Card, confirmed: true);
+        Assert.Equal(FieldType.Secret, TypeOf("cards/Drawn", "Number"));
         _channel.Answer = ApprovalAnswer.Denied;
 
-        var reply = await RequestAsync("cards/Drawn", "Number");
+        var brand = await RequestAsync("cards/Visa", "Brand");
+        var number = await RequestAsync("cards/Visa", "Number");
 
-        Assert.Equal(("SENTINEL-DRAWN-NUMBER", AuditMethod.Allowed), (reply.Value, reply.Method));
-        Assert.Equal(0, _channel.Asked);
+        Assert.Equal(("Visa", AuditMethod.Allowed), (brand.Value, brand.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (number.Decision, number.Method));
+        Assert.Equal(1, _channel.Asked);
     }
 
     /// <summary>Rules that cannot be read refuse every agent request before anybody is asked.</summary>
@@ -572,11 +649,15 @@ public sealed class FieldCategoryRequestTests : IDisposable
             clock: _clock);
     }
 
-    private FieldCategory Category(string entry, string field)
+    private FieldType TypeOf(string entry, string field)
     {
         var name = EntryName.Parse(entry);
-        return new ApproverHandler(new VaultCredentialSource(() => _vault), new VaultEntryNameLister(() => _vault), _gate, _rules).Category(name, field);
+        return new ApproverHandler(new VaultCredentialSource(() => _vault), new VaultEntryNameLister(() => _vault), _gate, _rules).TypeOf(name, field);
     }
+
+    private static TypeRule Every(FieldType type) => new(new RuledType(type), null, ThisVault: false, Project: null, AccessRule.Ask);
+
+    private static AgentRules AllowingEveryType() => AgentRules.Defaults.Setting(new TypeRule(null, null, false, null, AccessRule.Ask), AccessRule.Allow, confirmed: true);
 
     private ValueTask<CredentialReply> RequestAttachmentAsync(string entry, string attachment) =>
         RequestAsync(entry, CredentialFields.Attachment, attachment: attachment);

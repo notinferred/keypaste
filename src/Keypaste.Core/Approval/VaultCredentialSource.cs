@@ -152,6 +152,22 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    public FieldType? StoredType(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.Fields(name)?.FirstOrDefault(held => string.Equals(held.Name, field, StringComparison.Ordinal))?.Type;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
     public bool TryResolve(
         string entryArgument,
         [NotNullWhen(true)] out EntryName? name,
@@ -237,6 +253,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     public bool TryRead(
         EntryName name,
         string field,
+        ReleaseForm release,
         [NotNullWhen(true)] out ReleasedField? value,
         out CredentialFailure failure,
         out string unfilled)
@@ -274,6 +291,13 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
+        if (release is ReleaseForm.Never or ReleaseForm.UseUnseen)
+        {
+            // Nothing of it leaves, whatever the answer (law 7).
+            failure = CredentialFailure.NoSuchField;
+            return false;
+        }
+
         if (string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal))
         {
             return TryCompute(name, out value, out failure);
@@ -284,14 +308,16 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        switch (type is { } typed ? FieldTypes.Of(typed).Release : ReleaseForm.Value)
+        // Neither has a release of its own yet, so neither leaves as stored (law 7).
+        if (type is FieldType.File or FieldType.Reference)
         {
-            case ReleaseForm.CurrentCode:
-                return TryCompute(field, stored, out value, out failure);
-            case ReleaseForm.Never or ReleaseForm.UseUnseen:
-                // Such as a private key or a passkey: nothing of it leaves, whatever the answer (law 7).
-                failure = CredentialFailure.NoSuchField;
-                return false;
+            failure = CredentialFailure.NoSuchField;
+            return false;
+        }
+
+        if (release == ReleaseForm.CurrentCode)
+        {
+            return TryCompute(field, stored, out value, out failure);
         }
 
         if (!TryFill(name, stored, out var text, out failure, out unfilled))

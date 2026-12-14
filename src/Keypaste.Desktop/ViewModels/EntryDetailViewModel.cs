@@ -1918,7 +1918,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private async Task WriteKindAsync(TemplateChoice choice, bool confirmed)
     {
-        IReadOnlyList<CategoryMove> moves = [];
+        IReadOnlyList<TypeMove> moves = [];
 
         var kind = choice.Kind;
 
@@ -1934,7 +1934,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Reload();
             KindChanged?.Invoke(Name);
 
-            // A change that moved fields between agents' categories is recorded, naming the fields and never a value.
+            // A change that moved fields from one fixed type to another is recorded, naming the fields and never a value.
             if (moves.Count > 0 && !_session.RecordKindChange(Name, choice.Kind, moves, confirmed))
             {
                 Report("The kind changed, but keypaste couldn't record it in its audit log.");
@@ -2252,6 +2252,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var renamed = write.Value?.Name is { } after && after.Title != Title ? after : null;
+        List<(string Field, FieldType Type)> typed = [.. edit.Fields.Where(field => field.To is not null && field.Type is not null && !field.TypeGuessed).Select(field => (field.To!, field.Type!.Value))];
+
+        if (typed.Count > 0)
+        {
+            var saved = renamed ?? Name;
+            await _session.WritingAsync(() => _session.ConfirmTypes(saved, typed)).ConfigureAwait(true);
+        }
+
         EndEdit();
 
         if (renamed is not null)

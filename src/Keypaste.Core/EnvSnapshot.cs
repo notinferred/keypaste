@@ -59,7 +59,15 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     public IReadOnlyList<KeyValuePair<string, string>> PlainFields { get; init; } = [];
 
     /// <summary>What a placeholder in one of its values may fill in from.</summary>
-    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, PlainFields);
+    internal PlaceholderFields Placeholders => PlaceholderFields.Of(Entry, Fields, FieldNames, PlainFields, FieldTypes);
+
+    /// <summary>The type that decides each of its custom fields (<see cref="Keypaste.Core.FieldTypes.OfRequest"/>), read without reading a value.</summary>
+    public IReadOnlyDictionary<string, FieldType> FieldTypes { get; init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
+
+    /// <summary>The type that decides one of its custom fields: <see cref="FieldType.Secret"/> for one with none known.</summary>
+    /// <param name="field">The field's name.</param>
+    /// <returns>The type.</returns>
+    public FieldType TypeOf(string field) => FieldTypes.TryGetValue(field, out var type) ? type : FieldType.Secret;
 
     /// <summary>Whether one of its own tags puts it in a project's environment.</summary>
     /// <param name="project">The project.</param>

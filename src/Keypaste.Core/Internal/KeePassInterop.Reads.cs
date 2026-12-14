@@ -395,15 +395,24 @@ internal sealed partial class KeePassInterop
         return [.. uuids.Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>The type that decides each of an entry's custom fields, read without reading a value.</summary>
+    private static Dictionary<string, FieldType> TypesOf(PwEntry entry)
+    {
+        var kind = KindOf(entry);
+        return FieldsOf(entry).ToDictionary(field => field.Name, field => FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected), StringComparer.Ordinal);
+    }
+
     private static ListedEntry Listed(PwEntry entry, EntryName name)
     {
-        // Emptiness is read from the length KeePassLib keeps, so no value is decrypted.
+        var types = TypesOf(entry);
+
+        // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a field whose type never leaves is never offered.
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),
             .. Totp.TotpSpec.MayHold(source => entry.Strings.Get(source) is { IsEmpty: false }) ? [CredentialFields.Totp] : Array.Empty<string>(),
             .. entry.Strings.Select(field => field.Key)
-                .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key))
+                .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
                 .Order(StringComparer.Ordinal),
         ];
 
@@ -441,7 +450,14 @@ internal sealed partial class KeePassInterop
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
             }
 
-            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields) { GroupNames = NamesOf(group), FieldNames = names, PlainFields = plain, LaidOutFields = laidOut });
+            found.Add(new EnvEntry(Read(entry, groupPath), tags, fields)
+            {
+                GroupNames = NamesOf(group),
+                FieldNames = names,
+                PlainFields = plain,
+                LaidOutFields = laidOut,
+                FieldTypes = TypesOf(entry),
+            });
         }
 
         foreach (PwGroup child in group.Groups)

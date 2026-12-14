@@ -119,7 +119,9 @@ public sealed class GetTotpVerbTests : IDisposable
         _harness.AssertExit(ExitCode.Success, Run("show", "web/Bank", "--reveal"));
 
         Assert.Contains("  totp      ********" + Environment.NewLine, _harness.Out, StringComparison.Ordinal);
-        Assert.DoesNotContain(_code, _harness.Out, StringComparison.Ordinal);
+
+        // The otp field itself is a One-time code by its name, so revealing it gives its current code, never its setup key.
+        Assert.DoesNotContain(_seed, _harness.Out, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("keypaste get web/Bank totp", _harness.Err, StringComparison.Ordinal);
 
         _harness.Stdout.GetStringBuilder().Clear();

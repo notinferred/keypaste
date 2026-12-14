@@ -107,7 +107,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesTheField_WithNobodyAsked()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true));
+        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
         approver.Channel.Answer = ApprovalAnswer.Denied;
 
         var released = await approver.Handler.RequestAsync(Request("OPENAI_API_KEY"), "conn-1", Token);
@@ -121,7 +121,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesACustomFieldOfAnyName()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true));
+        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("Recovery codes"), "conn-1", Token);
 
@@ -147,19 +147,19 @@ public sealed class CustomFieldReleaseTests : IDisposable
     {
         var source = new VaultCredentialSource(() => _vault);
 
-        Assert.True(source.TryRead(_openAi, "OPENAI_API_KEY", out var released, out var failure, out _), failure.ToString());
+        Assert.True(source.TryRead(_openAi, "OPENAI_API_KEY", ReleaseForm.Value, out var released, out var failure, out _), failure.ToString());
         using (released)
         {
             Assert.Equal(_apiKey, released.Value.ToString());
         }
 
-        Assert.True(source.TryRead(_openAi, "Recovery codes", out released, out failure, out _), failure.ToString());
+        Assert.True(source.TryRead(_openAi, "Recovery codes", ReleaseForm.Value, out released, out failure, out _), failure.ToString());
         using (released)
         {
             Assert.Equal(_recovery, released.Value.ToString());
         }
 
-        Assert.False(source.TryRead(_openAi, "MISSING_KEY", out _, out failure, out _));
+        Assert.False(source.TryRead(_openAi, "MISSING_KEY", ReleaseForm.Value, out _, out failure, out _));
         Assert.Equal(CredentialFailure.Empty, failure);
     }
 
@@ -180,7 +180,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
             return _vault;
         });
 
-        var read = source.TryRead(_openAi, "OPENAI_API_KEY", out var released, out var failure, out _);
+        var read = source.TryRead(_openAi, "OPENAI_API_KEY", ReleaseForm.Value, out var released, out var failure, out _);
         using (released)
         {
             Assert.False(read);
@@ -214,7 +214,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     public async Task AnAllowedRelease_IsFilledIn()
     {
         Plant("DATABASE_URL", _databaseUrl);
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldCategory.CustomField, confirmed: true));
+        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("DATABASE_URL"), "conn-1", Token);
 
@@ -268,7 +268,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
             return _vault;
         });
 
-        var read = source.TryRead(_openAi, "DATABASE_URL", out var released, out var failure, out var unfilled);
+        var read = source.TryRead(_openAi, "DATABASE_URL", ReleaseForm.Value, out var released, out var failure, out var unfilled);
         using (released)
         {
             Assert.False(read);

@@ -28,6 +28,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
         Field = prompt.Field;
         Protected = prompt.Protected;
         TypedForLine = TypedForText(prompt.TypedFor);
+        Typed = prompt.Typed;
         Reason = prompt.Reason;
         Scrubbed = ScrubbedText(prompt);
         Truncation = TruncationText(prompt);
@@ -111,6 +112,11 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>That the person typed this value for this agent, which is why it is asked every time; or empty.</summary>
     internal string TypedForLine { get; }
+
+    /// <summary>The field's type and what a release of it gives, such as <c>one-time code: current code only</c>; empty when none is known.</summary>
+    internal string Typed { get; }
+
+    internal bool HasTyped => Typed.Length > 0;
 
     internal bool HasTypedFor => TypedForLine.Length > 0;
 

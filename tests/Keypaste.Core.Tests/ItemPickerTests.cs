@@ -112,7 +112,7 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal("services/Mail", line.GetProperty("args").GetProperty("entry").GetString());
         Assert.Equal(Uuid(username), line.GetProperty("args").GetProperty("item").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
-        Assert.Equal("a person picked this item and approved this one request", line.GetProperty("reason").GetString());
+        Assert.Equal("a person picked this item and approved this one request [secret: the value]", line.GetProperty("reason").GetString());
         Assert.Equal(Uuid(username), Assert.Single(_authority.Released).Item);
         Assert.DoesNotContain("-password", _log.Text(), StringComparison.Ordinal);
     }
@@ -159,7 +159,7 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal(0, _fixture.Channel.PickersAsked);
         Assert.Empty(_fixture.Channel.LastPrompt!.Candidates);
         Assert.Equal("carol-password", reply.Value);
-        Assert.Equal("a person approved this one request", line.GetProperty("reason").GetString());
+        Assert.Equal("a person approved this one request [secret: the value]", line.GetProperty("reason").GetString());
         Assert.Equal(Uuid("carol"), line.GetProperty("args").GetProperty("item").GetString());
     }
 

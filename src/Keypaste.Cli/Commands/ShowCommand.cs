@@ -2,6 +2,7 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -52,7 +53,7 @@ internal static class ShowCommand
 
             var name = EntryName.Of(entry);
             var tags = vault.Tags(name) ?? [];
-            var fields = Fields(vault, entry, reveal);
+            var fields = Fields(vault, entry, reveal, path, context);
             var attachments = vault.Attachments(name) ?? [];
 
             if (json)
@@ -73,7 +74,7 @@ internal static class ShowCommand
     /// A custom field's value is read only when it will be printed. One KeePassXC made under a standard
     /// name in another case, such as <c>password</c>, has no value core reads, so it stays masked.
     /// </remarks>
-    private static List<ShownField> Fields(Vault vault, VaultEntry entry, bool reveal)
+    private static List<ShownField> Fields(Vault vault, VaultEntry entry, bool reveal, string vaultPath, CliContext context)
     {
         (string Name, string Label, string Value)[] standard =
         [
@@ -96,8 +97,28 @@ internal static class ShowCommand
                     field.Name,
                     field.Name,
                     field,
-                    reveal && !FieldNameRules.IsStandard(field.Name) ? vault.ReadField(name, field.Name) : null)),
+                    reveal && !FieldNameRules.IsStandard(field.Name) ? Revealed(vault, name, field.Name, vaultPath, context) : null)),
         ];
+    }
+
+    /// <summary>A custom field as its type releases it: its value, a one-time code's current code, or nothing for a type that never leaves.</summary>
+    private static string? Revealed(Vault vault, EntryName name, string field, string vaultPath, CliContext context)
+    {
+        var type = vault.TypeOfCustom(name, field);
+
+        switch (FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type))
+        {
+            case ReleaseForm.CurrentCode:
+                using (var spec = vault.ReadFieldTotp(name, field, out _))
+                {
+                    return spec?.Code(context.Clock).Value;
+                }
+
+            case ReleaseForm.Value when type is not (FieldType.File or FieldType.Reference):
+                return vault.ReadField(name, field);
+            default:
+                return null;
+        }
     }
 
     private static void WriteJson(CliContext context, VaultEntry entry, IReadOnlyList<string> tags, List<ShownField> fields, IReadOnlyList<EntryAttachment> attachments)

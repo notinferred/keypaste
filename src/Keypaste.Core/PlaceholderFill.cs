@@ -28,6 +28,9 @@ public sealed class PlaceholderFill
 
     internal static PlaceholderFill Refused(PlaceholderRefusal refusal) => new(null, refusal.Reason, []);
 
+    /// <summary>A value that cannot leave for a reason of its own, completing a sentence about the value.</summary>
+    internal static PlaceholderFill Refused(string reason) => new(null, reason, []);
+
     /// <summary>The refusal, or <c>filled</c>.</summary>
     /// <returns>Never the value.</returns>
     public override string ToString() => Refusal ?? "filled";
@@ -70,12 +73,17 @@ internal sealed class PlaceholderFields
     /// Its unprotected custom fields with their values, which only the caller can tell; only those <see cref="KnownPlainFields"/>
     /// names are kept, so a field whose protection is not known never fills in as a plain one.
     /// </param>
+    /// <param name="types">
+    /// The type that decides each custom field; a field released as anything but its value, such as a one-time code or a private key, is
+    /// named and never filled in, so a placeholder naming it is refused. Null when no field has a type.
+    /// </param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
         IEnumerable<KeyValuePair<string, string>> fields,
         IEnumerable<string> names,
-        IEnumerable<KeyValuePair<string, string>>? plainFields = null)
+        IEnumerable<KeyValuePair<string, string>>? plainFields = null,
+        IReadOnlyDictionary<string, FieldType>? types = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -90,14 +98,17 @@ internal sealed class PlaceholderFields
             ["Notes"] = entry.Notes,
         };
 
-        foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key)))
+        bool GivesValue(string name) =>
+            types is null || (types.TryGetValue(name, out var type) ? FieldRelease.Reaches(type) && FieldTypes.Of(type).Release == ReleaseForm.Value : true);
+
+        foreach (var (name, value) in fields.Where(field => CredentialFields.IsCustom(field.Key) && GivesValue(field.Key)))
         {
             values[name] = value;
         }
 
         HashSet<string> plain = new(StringComparer.Ordinal);
 
-        foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false, entry.Kind)))
+        foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false, entry.Kind) && GivesValue(field.Key)))
         {
             values[name] = value;
             plain.Add(name);

@@ -1,0 +1,104 @@
+using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Totp;
+
+namespace Keypaste.Core;
+
+/// <summary>
+/// What a field's type lets leave the vault on a path no agent rule decides: a run's environment, a <c>{S:}</c> placeholder, a <c>kp://</c>
+/// reference, auto-type, a share, a project's export or <c>.env</c> copy, and the person's own terminal.
+/// </summary>
+/// <remarks>
+/// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, and
+/// a File or a Reference nothing until their own release is built. A setup key, a Private key or a Passkey leaves as stored only to an agent
+/// under a rule naming it that the person confirmed in the app.
+/// </remarks>
+public static class FieldRelease
+{
+    /// <summary>Whether a field of this type can leave on such a path at all.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <returns>True for a type released as its value or as a current code; false for a Private key, a Passkey, a File and a Reference.</returns>
+    public static bool Reaches(FieldType type) =>
+        type is not (FieldType.File or FieldType.Reference) && FieldTypes.Of(type).Release is ReleaseForm.Value or ReleaseForm.CurrentCode;
+
+    /// <summary>What a field gives on such a path: its value, or the current code computed from its setup key.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="field">The field's name, which a setup key's settings may be read under.</param>
+    /// <param name="stored">The value as stored.</param>
+    /// <param name="now">The moment a current code is computed for.</param>
+    /// <param name="given">What it gives, when it gives anything.</param>
+    /// <param name="refusal">Why it gives nothing, otherwise empty, naming no value.</param>
+    /// <returns>Whether it gives anything.</returns>
+    public static bool TryGive(FieldType type, string field, string stored, DateTimeOffset now, [NotNullWhen(true)] out string? given, out string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(stored);
+
+        given = null;
+
+        if (!Reaches(type))
+        {
+            refusal = Refusal(type);
+            return false;
+        }
+
+        if (FieldTypes.Of(type).Release == ReleaseForm.Value)
+        {
+            given = stored;
+            refusal = string.Empty;
+            return true;
+        }
+
+        using var spec = TotpSpec.FromField(stored, field, out var unread);
+
+        if (spec is null)
+        {
+            refusal = $"is a one-time code keypaste cannot compute{(unread is { Length: > 0 } ? $": {unread}" : string.Empty)}";
+            return false;
+        }
+
+        given = spec.Code(now).Value;
+        refusal = string.Empty;
+        return true;
+    }
+
+    /// <summary>Why a field of a type that never leaves on such a path gave nothing, completing a sentence that names the field.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <returns>Such as <c>is a private key, which keypaste never releases as stored</c>.</returns>
+    public static string Refusal(FieldType type) => type switch
+    {
+        FieldType.File or FieldType.Reference => $"is a {FieldTypes.Word(type)}, which keypaste does not release this way yet",
+        _ => $"is a {FieldTypes.Word(type)}, which keypaste never releases as stored",
+    };
+
+    /// <summary>
+    /// What a field of this type gives the person's own terminal, which opened the vault itself: its type's release form, or its value where
+    /// a rule for Every agent naming the type, which only the app sets with a confirmation, gives more than nothing.
+    /// </summary>
+    /// <param name="vault">The vault the terminal opened.</param>
+    /// <param name="keypasteHome">The <c>KEYPASTE_HOME</c> override, or null.</param>
+    /// <param name="vaultPath">The vault's file.</param>
+    /// <param name="type">The field's type.</param>
+    /// <returns>The release form; a rule file that cannot be read or whose seal does not hold loosens nothing (law 7).</returns>
+    public static ReleaseForm ForTerminal(Vault vault, string? keypasteHome, string vaultPath, FieldType type)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(vaultPath);
+
+        var release = FieldTypes.Of(type).Release;
+
+        if (release == ReleaseForm.Value)
+        {
+            return release;
+        }
+
+        var identity = Home.VaultIdentity.Of(Home.KeypasteHome.Resolve(keypasteHome), vaultPath);
+        var rules = new Agents.SealedAgentRules(
+            Agents.AgentRulesFile.For(keypasteHome, identity),
+            () => vault,
+            _ => new Agents.AgentSave(Agents.AgentSaveOutcome.Refused, "a terminal writes no rules"));
+
+        return rules.TryRead(out var read, out _) && rules.Ignored is null && read.Decide(null, null, string.Empty, type, []) is { Target.NamedOnly: true, Rule: not Agents.AccessRule.Block } loosened
+            ? loosened.Release
+            : release;
+    }
+}

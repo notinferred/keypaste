@@ -99,7 +99,7 @@ public sealed class TotpReleaseTests : IDisposable
     [Fact]
     public async Task An_allowed_TOTP_category_releases_the_code_unasked_for_its_seconds()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldCategory.Totp, confirmed: true));
+        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.OneTimeCode));
 
         var reply = await approver.Handler.RequestAsync(Request(_github), "conn-1", Token);
 
@@ -129,7 +129,7 @@ public sealed class TotpReleaseTests : IDisposable
         Assert.Null(reply.Value);
         Assert.Equal(0, approver.Channel.Asked);
 
-        var read = source.TryRead(_github, field, out var value, out var failure, out _);
+        var read = source.TryRead(_github, field, ReleaseForm.Value, out var value, out var failure, out _);
 
         using (value)
         {
@@ -159,7 +159,7 @@ public sealed class TotpReleaseTests : IDisposable
         var source = new VaultCredentialSource(() => _vault, new ManualClock(_at09));
         Assert.True(_vault.SetFields(_github, [new FieldWrite("TimeOtp-Length", "6")]));
 
-        var before = source.TryRead(_github, CredentialFields.Totp, out var unsaved, out var failure, out _);
+        var before = source.TryRead(_github, CredentialFields.Totp, ReleaseForm.Value, out var unsaved, out var failure, out _);
 
         using (unsaved)
         {
@@ -170,7 +170,7 @@ public sealed class TotpReleaseTests : IDisposable
 
         _vault.Save();
 
-        var after = source.TryRead(_github, CredentialFields.Totp, out var released, out failure, out _);
+        var after = source.TryRead(_github, CredentialFields.Totp, ReleaseForm.Value, out var released, out failure, out _);
 
         using (released)
         {

@@ -16,15 +16,15 @@ internal sealed partial class RuleChoice : ObservableObject
 {
     /// <param name="kind">The kind it sets, or null for every kind at once.</param>
     /// <param name="rule">The agent's own rule, or null for the default Every agent sets.</param>
-    internal RuleChoice(FieldCategory? kind, CategoryRule? rule)
+    internal RuleChoice(RuledType? kind, AccessRule? rule)
     {
         Kind = kind;
         Rule = rule;
     }
 
-    internal FieldCategory? Kind { get; }
+    internal RuledType? Kind { get; }
 
-    internal CategoryRule? Rule { get; }
+    internal AccessRule? Rule { get; }
 
     /// <summary>What the menu says.</summary>
     [ObservableProperty]
@@ -35,17 +35,17 @@ internal sealed partial class RuleChoice : ObservableObject
     internal partial bool IsChosen { get; set; }
 }
 
-/// <summary>One kind's menu under Per category…, kept across reads so the keyboard stays on its button.</summary>
+/// <summary>One type's menu under Per type…, kept across reads so the keyboard stays on its button.</summary>
 internal sealed partial class KindRule : ObservableObject
 {
-    internal KindRule(FieldCategory category, string name)
+    internal KindRule(RuledType category, string name)
     {
         Category = category;
         Name = name;
-        Choices = [new(category, null), new(category, CategoryRule.Ask), new(category, CategoryRule.Allow), new(category, CategoryRule.Block)];
+        Choices = [new(category, null), new(category, AccessRule.Ask), new(category, AccessRule.Allow), new(category, AccessRule.Block)];
     }
 
-    internal FieldCategory Category { get; }
+    internal RuledType Category { get; }
 
     /// <summary>The kind as its row names it.</summary>
     internal string Name { get; }
@@ -135,7 +135,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     /// <summary>The When it asks menu: the default, marked, Ask every time and Block, the one that holds checked.</summary>
-    internal IReadOnlyList<RuleChoice> AskChoices { get; } = [new(null, null), new(null, CategoryRule.Ask), new(null, CategoryRule.Block)];
+    internal IReadOnlyList<RuleChoice> AskChoices { get; } = [new(null, null), new(null, AccessRule.Ask), new(null, AccessRule.Block)];
 
     /// <summary>What the When it asks button says: the entry that holds, every kind's own Allow, or Varies by kind.</summary>
     [ObservableProperty]
@@ -302,7 +302,7 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         Remembered =
         [
             .. rules.AnswersOf(Agent).Select(answer => new RememberedRow(
-                $"{(answer.Rule == CategoryRule.Allow ? "Always allowed" : "Always blocked")}: {Item(answer.Item)}, {Field(answer.Field)}",
+                $"{(answer.Rule == AccessRule.Allow ? "Always allowed" : "Always blocked")}: {Item(answer.Item)}, {Field(answer.Field)}",
                 held => held.Forgetting(answer))),
             .. rules.PicksOf(Agent).Select(pick => new RememberedRow(
                 $"Always picked: {Item(pick.Item)}, {Field(pick.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
@@ -326,11 +326,11 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     /// <summary>Shows what is kept for each kind in its own menu, and in the one menu what they share.</summary>
     private void ShowAsks(AgentRules rules)
     {
-        var held = FieldCategories.Ruled.Select(category => (Category: category, Default: rules.RuleFor(category), Own: rules.RuleFor(Agent, category))).ToList();
+        var held = RuledType.All.Select(category => (Category: category, Default: rules.ForTarget(category).Rule, Own: rules.RuleFor(category, Agent))).ToList();
 
         if (Kinds.Count != held.Count)
         {
-            Kinds = [.. held.Select(kind => new KindRule(kind.Category, Capitalized(FieldCategories.Shown(kind.Category))))];
+            Kinds = [.. held.Select(kind => new KindRule(kind.Category, Capitalized(kind.Category.Shown)))];
         }
 
         foreach (var (kind, row) in held.Zip(Kinds))
@@ -363,12 +363,12 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         }
     }
 
-    private static string Marked(CategoryRule every) => UseText.Default(Words(every));
+    private static string Marked(AccessRule every) => UseText.Default(Words(every));
 
-    private static string Words(CategoryRule rule) => rule switch
+    private static string Words(AccessRule rule) => rule switch
     {
-        CategoryRule.Allow => Strings.AllowWithoutAsking,
-        CategoryRule.Block => Strings.Block,
+        AccessRule.Allow => Strings.AllowWithoutAsking,
+        AccessRule.Block => Strings.Block,
         _ => Strings.AskEveryTime,
     };
 
@@ -416,9 +416,9 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             return;
         }
 
-        IReadOnlyList<FieldCategory> kinds = choice.Kind is { } kind ? [kind] : FieldCategories.Ruled;
+        IReadOnlyList<RuledType> kinds = choice.Kind is { } kind ? [kind] : RuledType.All;
 
-        if (kinds.All(category => rules.RuleFor(Agent, category) == choice.Rule))
+        if (kinds.All(category => rules.RuleFor(category, Agent) == choice.Rule))
         {
             Confirming = null;
         }
@@ -433,19 +433,20 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Sets every kind at once: to the default, asking first where that releases a kind unasked, or to Ask or Block.</summary>
-    private void ChooseForEveryKind(AgentRules rules, CategoryRule? chosen)
+    private void ChooseForEveryKind(AgentRules rules, AccessRule? chosen)
     {
         if (chosen is { } rule)
         {
             Confirming = null;
             Change(
-                held => FieldCategories.Ruled.Aggregate(held, (each, category) => each.With(Agent, category, rule)),
-                rule == CategoryRule.Block ? $"{Shown} is refused every kind of value without you being asked." : $"You're asked before {Shown} gets any value.");
+                // A type only a rule naming it loosens, such as a private key, stays as it is: its own menu asks first.
+                held => RuledType.All.Aggregate(held, (each, category) => each.AllowConfirmation(Own(category), rule).Length == 0 ? each.Setting(Own(category), rule, confirmed: true) : each),
+                rule == AccessRule.Block ? $"{Shown} is refused every kind of value without you being asked." : $"You're asked before {Shown} gets any value.");
             return;
         }
 
-        var released = FieldCategories.Ruled.Where(category => ReleasesMore(rules, category)).ToList();
-        Func<AgentRules, AgentRules> toDefaults = held => FieldCategories.Ruled.Aggregate(held, (each, category) => each.With(Agent, category, null));
+        var released = RuledType.All.Where(category => ReleasesMore(rules, category)).ToList();
+        Func<AgentRules, AgentRules> toDefaults = held => RuledType.All.Aggregate(held, (each, category) => each.Setting(Own(category), null, confirmed: true));
         var made = $"{Shown} follows Every agent.";
 
         if (released.Count == 0)
@@ -457,27 +458,28 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         Message = string.Empty;
         Confirming = new Pending(
-            $"{Shown} will receive every {Joined(released.Select(FieldCategories.One))} value without asking, as the defaults give every agent.",
+            $"{Shown} will receive every {Joined(released.Select(type => type.One))} value without asking, as the defaults give every agent.",
             Strings.UseTheDefaults,
             toDefaults,
             $"{made} Each release is recorded in the log.",
-            FieldCategories.Ruled,
+            RuledType.All,
             released);
     }
 
     /// <summary>Sets one kind: Allow, and the default where it is Allow, ask first; Ask and Block are made at once.</summary>
-    private void ChooseForKind(AgentRules rules, FieldCategory category, CategoryRule? chosen)
+    private void ChooseForKind(AgentRules rules, RuledType category, AccessRule? chosen)
     {
-        var shown = FieldCategories.Shown(category);
+        var shown = category.Shown;
 
-        if (chosen == CategoryRule.Allow)
+        // An Allow, or an Ask that lets a type only a named rule loosens leave at all, is confirmed first, naming what it allows.
+        if (chosen is { } loosening && rules.AllowConfirmation(Own(category), loosening) is { Length: > 0 } allows)
         {
             Message = string.Empty;
             Confirming = new Pending(
-                AgentRules.AllowConfirmation(Shown, category),
-                $"Allow {shown}",
-                held => held.Allowing(Agent, category, confirmed: true),
-                $"{Shown} gets {shown} without asking. Each release is recorded in the log.");
+                allows,
+                loosening == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
+                held => held.Setting(Own(category), loosening, confirmed: true),
+                loosening == AccessRule.Allow ? $"{Shown} gets {shown} without asking. Each release is recorded in the log." : $"You're asked before {Shown} gets {shown}.");
             return;
         }
 
@@ -485,9 +487,9 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         {
             Message = string.Empty;
             Confirming = new Pending(
-                AgentRules.AllowConfirmation(Shown, category),
+                rules.AllowConfirmation(Own(category), null),
                 Strings.UseTheDefault,
-                held => held.With(Agent, category, null),
+                held => held.Setting(Own(category), null, confirmed: true),
                 $"{Shown} gets {shown} without asking, as the default says. Each release is recorded in the log.",
                 [category],
                 [category]);
@@ -496,18 +498,20 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         Confirming = null;
         Change(
-            held => held.With(Agent, category, chosen),
+            held => held.Setting(Own(category), chosen, confirmed: true),
             chosen switch
             {
-                CategoryRule.Block => $"{Shown} is refused {shown} without you being asked.",
-                CategoryRule.Ask => $"You're asked before {Shown} gets {shown}.",
+                AccessRule.Block => $"{Shown} is refused {shown} without you being asked.",
+                AccessRule.Ask => $"You're asked before {Shown} gets {shown}.",
                 _ => $"{Shown} gets {shown} as the default says.",
             });
     }
 
     /// <summary>Whether following the default would release this kind to the agent unasked when its own rule does not.</summary>
-    private bool ReleasesMore(AgentRules rules, FieldCategory category) =>
-        rules.RuleFor(category) == CategoryRule.Allow && rules.RuleFor(Agent, category) is { } own && own != CategoryRule.Allow;
+    private bool ReleasesMore(AgentRules rules, RuledType category) => rules.LoosenedBy(Own(category), null).Count > 0;
+
+    /// <summary>This agent's own rule for a type, in every project and every vault.</summary>
+    private TypeRule Own(RuledType type) => new(type, Agent, ThisVault: false, Project: null, AccessRule.Ask);
 
     private static string Joined(IEnumerable<string> kinds)
     {
@@ -569,5 +573,5 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     /// <param name="Made">What the message says once it holds.</param>
     /// <param name="Following">The kinds it sets to follow the default, or null for an Allow.</param>
     /// <param name="Released">Which of them the default then released unasked, as <paramref name="Text"/> names them.</param>
-    private sealed record Pending(string Text, string Action, Func<AgentRules, AgentRules> Change, string Made, IReadOnlyList<FieldCategory>? Following = null, IReadOnlyList<FieldCategory>? Released = null);
+    private sealed record Pending(string Text, string Action, Func<AgentRules, AgentRules> Change, string Made, IReadOnlyList<RuledType>? Following = null, IReadOnlyList<RuledType>? Released = null);
 }
