@@ -51,6 +51,19 @@ public sealed class FileVariableTests : IDisposable
         Assert.Equal("attachment:DEPLOY_KEY", resolved.SourceOf("DEPLOY_KEY")!.Field);
     }
 
+    /// <summary>A reference file's line naming a File variable gives a File variable under the line's own name, never its content as text.</summary>
+    [Fact]
+    public void A_reference_to_a_file_variable_is_a_file_variable()
+    {
+        Assert.True(EnvReferenceFile.TryParse("SIGNING_KEY=kp://acme/dev/DEPLOY_KEY\nAREA=kp://acme/dev/REGION\n"u8.ToArray(), out var document));
+
+        var resolved = EnvReferenceResolution.Resolve(_vault, document, _clock);
+
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal([("SIGNING_KEY", true), ("AREA", false)], resolved.Variables.Select(variable => (variable.Key, variable.IsFile)));
+        Assert.Equal(_content, Convert.FromBase64String(resolved.VariableOf("SIGNING_KEY")!.Value));
+    }
+
     /// <summary>What a run prints is scrubbed of a file's content as text, as it is of every other value.</summary>
     [Fact]
     public void A_files_content_as_text_is_scrubbed_from_a_runs_output()
