@@ -42,7 +42,7 @@ SUPERSAMPLE = 4
 SURFACE = (0xF5, 0xF5, 0xF7)
 TEXT = "#515154"
 ARROW = "#86868B"
-# The desktop draws words in the interface face, Helvetica Neue on macOS (docs/DESIGN.md's type).
+# The desktop draws words in the interface face, Helvetica Neue on macOS, so the installer window matches the app.
 FONT = "/System/Library/Fonts/HelveticaNeue.ttc"
 
 
