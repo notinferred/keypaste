@@ -174,7 +174,7 @@
                                    AutomationProperties.Name="{Binding DisplayName}" />
                 <!-- A one-time code shows its current code, large, with its time left as a bar and in seconds; its setup key never shows here. -->
                 <StackPanel x:Name="FieldCode" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsCode}" VerticalAlignment="Center">
-                  <TextBlock Classes="mono" FontSize="18" Text="{Binding Code.Code, FallbackValue=''}" VerticalAlignment="Center" />
+                  <TextBlock Classes="mono size-20" DataContext="{Binding Code}" x:DataType="vm:EntryTotpRow" Text="{Binding Code}" VerticalAlignment="Center" />
                   <ProgressBar Classes="thin" Width="70" MinWidth="0" Minimum="0" Maximum="1" Value="{Binding Code.Left, FallbackValue=0}" VerticalAlignment="Center" />
                   <TextBlock Classes="mono muted size-12" Text="{Binding Code.Countdown, FallbackValue=''}" ToolTip.Tip="{x:Static res:Strings.SecondsUntilTheNextCode}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -192,7 +192,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip" IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <ctl:KpIcon Icon="lock" Size="12" VerticalAlignment="Center" />
+                    <ctl:KpIcon Icon="lock" Size="14" VerticalAlignment="Center" />
                     <TextBlock Classes="mono" Text="{Binding Key.KeyType, FallbackValue=''}" />
                   </StackPanel>
                 </Border>
@@ -205,7 +205,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip" IsVisible="{Binding HasCertificateFacts}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <ctl:KpIcon Icon="shield-check" Size="12" VerticalAlignment="Center" />
+                    <ctl:KpIcon Icon="shield-check" Size="14" VerticalAlignment="Center" />
                     <TextBlock Text="X.509" />
                   </StackPanel>
                 </Border>
@@ -218,7 +218,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <ctl:KpIcon Icon="user" Size="12" VerticalAlignment="Center" />
+                    <ctl:KpIcon Icon="user" Size="14" VerticalAlignment="Center" />
                     <TextBlock Text="{x:Static res:Strings.FieldTypePasskey}" />
                   </StackPanel>
                 </Border>
@@ -251,9 +251,9 @@
               <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CertificateIssuer}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Row="2" Classes="muted" Text="{x:Static res:Strings.Expires}" VerticalAlignment="Center" />
               <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
-                <ctl:KpIcon Icon="alert-triangle" Size="13" Foreground="{DynamicResource KpWarn}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpWarn}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
                 <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Classes="muted size-12" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Classes="caption" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
               </Grid>
               <TextBlock Grid.Row="3" Classes="muted" Text="{x:Static res:Strings.Names}" VerticalAlignment="Center" />
               <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" Text="{Binding CertificateNames}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -262,13 +262,13 @@
 
           <!-- What agents get from a Special type, in one line under its row. -->
           <StackPanel x:Name="AgentsGetLine" Orientation="Horizontal" Spacing="6" Margin="8,0,0,4" IsVisible="{Binding HasAgentsGet}">
-            <ctl:KpIcon Icon="info" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
             <TextBlock Classes="caption" Text="{Binding AgentsGet}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </StackPanel>
 
           <!-- A type loosened outside this app waits here, the stricter type still deciding for agents, until the person confirms it. -->
           <Grid x:Name="HeldType" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="8,2,0,6" IsVisible="{Binding IsHeld}">
-            <ctl:KpIcon Icon="alert-triangle" Size="12" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Classes="caption warn" Text="{Binding HeldText}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding HeldText}" />
             <Button x:Name="ConfirmHeldType" Grid.Column="2" Classes="sm" Content="{Binding ConfirmTypeText}" Command="{Binding ConfirmTypeCommand}" />
           </Grid>
@@ -392,14 +392,14 @@
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                               <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Grid.Column="2" Classes="muted size-12" Text="{Binding TypeName}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
                             </Grid>
                           </Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,6,10,4">
-                      <ctl:KpIcon Icon="info" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
                       <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
@@ -414,11 +414,11 @@
                 <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" VerticalAlignment="Center" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
                         ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
-                  <StackPanel Orientation="Horizontal" Spacing="5">
-                    <ctl:KpIcon Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
-                    <TextBlock Classes="size-12" Text="{x:Static res:Strings.Guessed}" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" />
-                    <TextBlock Classes="size-12" Text="{Binding TypeName}" VerticalAlignment="Center" />
-                    <ctl:KpIcon Icon="chevron-down" Size="12" VerticalAlignment="Center" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+                    <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
                   </StackPanel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
@@ -1077,7 +1077,7 @@
                       <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
                           <TextBlock Classes="mono" FontWeight="SemiBold" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="1" Classes="muted size-12" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
                         </Grid>
                         <Border Classes="group">
                           <ctl:GroupedRows>
@@ -1085,10 +1085,10 @@
                               <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
                                       AutomationProperties.Name="{Binding TypeName}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <ctl:KpIcon Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+                                  <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
                                   <TextBlock Classes="guessed" Text="{x:Static res:Strings.Guessed}" Foreground="{DynamicResource KpAccentText}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
                                   <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
-                                  <ctl:KpIcon Icon="chevron-down" Size="12" VerticalAlignment="Center" />
+                                  <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Button.Flyout>
                                   <Flyout Placement="BottomEdgeAlignedLeft">
@@ -1153,13 +1153,13 @@
                       <StackPanel Spacing="2">
                         <ctl:CopyableValue x:Name="CopyTotp" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
                           <StackPanel x:Name="CurrentTotp" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <TextBlock Classes="mono" FontSize="18" Text="{Binding Totp.Code, FallbackValue=''}" VerticalAlignment="Center" />
+                            <TextBlock Classes="mono size-20" DataContext="{Binding Totp}" x:DataType="vm:EntryTotpRow" Text="{Binding Code}" VerticalAlignment="Center" />
                             <ProgressBar Classes="thin" Width="70" MinWidth="0" Minimum="0" Maximum="1" Value="{Binding Totp.Left, FallbackValue=0}" VerticalAlignment="Center" />
                             <TextBlock x:Name="TotpCountdown" Classes="mono muted size-12" Text="{Binding Totp.Countdown, FallbackValue=''}" ToolTip.Tip="{x:Static res:Strings.SecondsUntilTheNextCode}" VerticalAlignment="Center" />
                           </StackPanel>
                         </ctl:CopyableValue>
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,4">
-                          <ctl:KpIcon Icon="info" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                          <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
                           <TextBlock Classes="caption" Text="{Binding TotpAgentsGet}" VerticalAlignment="Center" />
                         </StackPanel>
                       </StackPanel>
@@ -1687,7 +1687,7 @@
                         <Border x:Name="SetupCodeCheck" Classes="group" Width="420" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
                           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="14,8">
                             <TextBlock Text="{x:Static res:Strings.CurrentCode}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="mono" FontSize="18" Text="{Binding SetupCode}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="mono size-20" DataContext="{Binding SetupCheck}" x:DataType="vm:ShownCode" Text="{Binding Code}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="2" Classes="mono muted size-12" Text="{Binding SetupCodeLeft}" VerticalAlignment="Center" />
                           </Grid>
                         </Border>
