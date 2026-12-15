@@ -172,6 +172,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (authority is not null)
         {
             authority.TerminalEdited += OnTerminalEdited;
+            authority.RulesChanged += OnRulesChanged;
         }
 
         if (authority is not null && _session.Identity is { } identity)
@@ -2300,6 +2301,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// Says a change you allowed from a terminal is saved, and shows it on the screen open now, unless
     /// you are editing the item there, whose form is left as it is.
     /// </summary>
+    /// <summary>A rule changed in this app may give agents a guessed field without asking, or stop giving one, so Security checks again.</summary>
+    private void OnRulesChanged(object? sender, EventArgs e) => Post(() => Recommendations.Check());
+
     private void OnTerminalEdited(object? sender, EditDone done) => Post(() =>
     {
         if (_disposed)
@@ -2447,6 +2451,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (Authority is not null)
         {
             Authority.TerminalEdited -= OnTerminalEdited;
+            Authority.RulesChanged -= OnRulesChanged;
         }
 
         Recommendations.Dispose();

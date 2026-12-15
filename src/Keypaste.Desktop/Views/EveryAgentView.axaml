@@ -8,7 +8,7 @@
              x:DataType="vm:AgentRulesViewModel">
 
   <!-- Agents › Every agent: what every agent can see, gets when it asks and may run, unless its own page or a more specific rule says
-       otherwise. A change that gives agents more waits on DESIGN's Confirmation form, whose action is the accent button. -->
+       otherwise. A change that gives agents more waits on DESIGN's Confirmation form, a sheet over the Agents screen. -->
   <StackPanel Name="AgentRulesCard" Classes="sections">
     <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -186,10 +186,6 @@
       </Border>
       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}" />
 
-      <Border Name="GrantConfirmation" Classes="group padded" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
-              BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="1">
-        <views:LooseningFormView DataContext="{Binding Form}" />
-      </Border>
       <TextBlock Name="AgentRulesMessage" Classes="caption" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
     </StackPanel>
   </StackPanel>

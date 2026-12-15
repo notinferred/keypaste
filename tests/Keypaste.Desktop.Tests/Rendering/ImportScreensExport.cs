@@ -117,12 +117,7 @@ public sealed class ImportScreensExport
         form.SwitchTemplateCommand.Execute(ItemTemplate.Server);
         WindowInput.Drain();
 
-        foreach (var (shown, name) in new[] { (CarryOverShown.Quietly, "quiet"), (CarryOverShown.Marked, "marked"), (CarryOverShown.Noted, "noted") })
-        {
-            form.CarryOverShown = shown;
-            WindowInput.Drain();
-            ScreenDrawing.Save(window, output, $"newitem-kind-{name}");
-        }
+        ScreenDrawing.Save(window, output, "newitem-kind-noted");
 
         entries.CancelAddCommand.Press();
         WindowInput.Drain();

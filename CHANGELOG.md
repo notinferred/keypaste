@@ -20,7 +20,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 ### Improved
 
-- **Confirming what a rule gives:** A change in the app that gives agents more, on Every agent or an agent's page, now asks in one form: the action, exactly what it allows, the type, agent, vault and project it covers, then Cancel and a button named for the action. A rule naming a setup key, a Private key or a Passkey says it releases the raw value.
+- **Confirming what a rule gives:** A change in the app that gives agents more, on Every agent or an agent's page, now asks in one sheet over the screen: the action, exactly what it allows, the type, agent, vault and project it covers, then Cancel and a button named for the action. A rule naming a setup key, a Private key or a Passkey says it releases the raw value.
 - **Attach to a new item:** `keypaste set <item> --attach <file>` creates the item holding the file when it isn't there yet, instead of refusing; before, it took a `keypaste set` for a password first.
 - **Change a new item's kind:** In New item, clicking the item's icon switches its kind and the fields it starts with. What you filled in stays: a field the new kind also has keeps its value there, and any other becomes a custom field of its type, a hidden one still hidden. A line under the title names what was kept from the kind before.
 - **A database's connection string:** New item keeps a pasted connection string whole, as a Secret field named Connection string, beside the host, port, user, password and database it fills in; before, only the fields were kept. One keypaste can't read is kept as pasted too.

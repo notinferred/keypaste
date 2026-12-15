@@ -213,19 +213,6 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     public override string ToString() => Label;
 }
 
-/// <summary>How New item shows the fields a change of kind carried over, one of three drawn for the founder to choose from (F-3); the others go once one is chosen.</summary>
-internal enum CarryOverShown
-{
-    /// <summary>Carried fields sit among the rest with nothing said.</summary>
-    Quietly,
-
-    /// <summary>Each custom field carried over is marked "carried over" beside its name.</summary>
-    Marked,
-
-    /// <summary>One line under the title names what was kept from the kind before.</summary>
-    Noted,
-}
-
 /// <summary>An open vault a new item can be saved in, as the Save in pop-up names it.</summary>
 internal sealed record SaveInChoice(AppVaultSession Session, string Account, string Vault)
 {
@@ -312,10 +299,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>Whether a change of kind brought it from the kind before, whose own field it was.</summary>
     internal bool IsCarried { get; init; }
-
-    /// <summary>Whether its row says "carried over", as <see cref="CarryOverShown.Marked"/> draws it.</summary>
-    [ObservableProperty]
-    internal partial bool ShowsCarried { get; set; }
 
     /// <summary>
     /// A field of the person's own, of <paramref name="type"/>, carrying a template's field the next kind does not have: its name, its type and its
@@ -725,27 +708,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>What the item's icon is called, such as "Change kind: Login".</summary>
     internal string ChangeKindSpoken => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, SelectedTemplate?.Label ?? string.Empty);
 
-    /// <summary>How the fields a switch carried over are shown, until the founder picks one of the three (F-3).</summary>
-    internal CarryOverShown CarryOverShown
-    {
-        get => _carryOverShown;
-        set
-        {
-            if (SetProperty(ref _carryOverShown, value))
-            {
-                ShowCarried();
-            }
-        }
-    }
-
-    private CarryOverShown _carryOverShown = CarryOverShown.Noted;
-
     private List<string> _carried = [];
 
     private string _carriedFrom = string.Empty;
 
-    /// <summary>The line under the title naming what a switch kept from the kind before, such as "Kept from Login: Website, One-time code."; empty when nothing was or it isn't shown this way.</summary>
-    internal string CarriedOver => _carryOverShown == CarryOverShown.Noted && _carried.Count > 0
+    /// <summary>
+    /// The line under the title naming what a switch kept from the kind before, such as "Kept from Login: Website, One-time code."; empty when
+    /// nothing was (founder, 2026-12-14: "Noted (Rec.)").
+    /// </summary>
+    internal string CarriedOver => _carried.Count > 0
         ? string.Format(CultureInfo.CurrentCulture, Strings.KeptFromXY, _carriedFrom, string.Join(", ", _carried))
         : string.Empty;
 
@@ -943,14 +914,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         FieldsChanged();
     }
 
-    /// <summary>Shows what a switch carried over as <see cref="CarryOverShown"/> says.</summary>
+    /// <summary>Says what a switch carried over, in the line under the title.</summary>
     private void ShowCarried()
     {
-        foreach (var field in CustomFields)
-        {
-            field.ShowsCarried = field.IsCarried && _carryOverShown == CarryOverShown.Marked;
-        }
-
         OnPropertyChanged(nameof(CarriedOver));
         OnPropertyChanged(nameof(HasCarriedOver));
     }

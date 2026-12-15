@@ -883,9 +883,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Contains(form.PresetCustomFields, field => field.Name == NewItemViewModel.PortField);
         Assert.Contains(form.SwitchTemplates, option => option.Template == ItemTemplate.Database && option.Icon == "check");
 
-        form.CarryOverShown = CarryOverShown.Quietly;
-        Assert.False(form.HasCarriedOver);
-        form.CarryOverShown = CarryOverShown.Noted;
+        Assert.True(form.HasCarriedOver);
 
         _entries.ConfirmAddCommand.Press();
 
@@ -928,10 +926,6 @@ public sealed class NewItemTests : IDisposable
         Assert.DoesNotContain(form.CustomFields, field => field.Value.Contains("conn-pw", StringComparison.Ordinal) || field.Value.Contains(options, StringComparison.Ordinal));
         Assert.StartsWith("Kept from Database: ", form.CarriedOver, StringComparison.Ordinal);
 
-        form.CarryOverShown = CarryOverShown.Marked;
-        Assert.True(connection.ShowsCarried);
-        Assert.DoesNotContain(form.AddedCustomFields, field => !field.IsCarried && field.ShowsCarried);
-        form.CarryOverShown = CarryOverShown.Noted;
 
         _entries.ConfirmAddCommand.Press();
 

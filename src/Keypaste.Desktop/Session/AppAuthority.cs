@@ -210,7 +210,20 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <returns>Whether it was made, and keypaste's words.</returns>
-    internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) => _host.ChangeRules(agent, change);
+    internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change)
+    {
+        var reply = _host.ChangeRules(agent, change);
+
+        if (reply.Changed)
+        {
+            RulesChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return reply;
+    }
+
+    /// <summary>Raised, on the thread that made it, once this app changed the agent rules, so what depends on them is read again.</summary>
+    internal event EventHandler? RulesChanged;
 
     /// <summary>The pairings this computer holds for the unlocked vaults, with when each was last proven.</summary>
     internal IReadOnlyList<Core.Ownership.PairingRow> Pairings() => _host.Pairings();
