@@ -254,9 +254,10 @@ public sealed class EntryTotpTests : IDisposable
     [Fact]
     public void A_setup_core_refuses_says_why_keeps_the_form_open_and_writes_nothing()
     {
-        var before = File.ReadAllBytes(_vaultPath);
         using var context = New();
         var detail = context.Open(_plain);
+        // Read once the unlock has typed the fixture's fields, which it saves, so only what the form does is compared.
+        var before = File.ReadAllBytes(_vaultPath);
 
         detail.BeginSetTotpCommand.Press();
         Typed(detail, "otpauth://hotp/Plain?secret=GEZDGNBVGY3TQOJQ&counter=1");
@@ -365,9 +366,10 @@ public sealed class EntryTotpTests : IDisposable
     [Fact]
     public void A_one_time_code_pasted_as_the_setup_is_refused_as_one_and_writes_nothing()
     {
-        var before = File.ReadAllBytes(_vaultPath);
         using var context = New();
         var detail = context.Open(_plain);
+        // Read once the unlock has typed the fixture's fields, which it saves, so only what the form does is compared.
+        var before = File.ReadAllBytes(_vaultPath);
 
         detail.BeginSetTotpCommand.Press();
         Typed(detail, "234567");
@@ -382,9 +384,10 @@ public sealed class EntryTotpTests : IDisposable
     [Fact]
     public void A_one_time_code_typed_into_a_one_time_code_field_is_refused_and_the_edit_is_not_saved()
     {
-        var before = File.ReadAllBytes(_vaultPath);
         using var context = New();
         var detail = context.Open(_plain);
+        // Read once the unlock has typed the fixture's fields, which it saves, so only what the form does is compared.
+        var before = File.ReadAllBytes(_vaultPath);
 
         detail.BeginAddFieldCommand.Press();
         var row = detail.EditedFields[^1];

@@ -361,7 +361,12 @@
         </ctl:FieldRow.LabelContent>
         <StackPanel>
           <ctl:FieldCell Classes.input="{Binding TakesCell}" IsEnabled="{Binding IsWritable}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <!-- The value keeps two thirds of a narrow cell to be typed in; the chip takes the rest, up to its own width, its words cut. -->
+            <Grid ColumnSpacing="6">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="*" MaxWidth="160" />
+              </Grid.ColumnDefinitions>
             <Panel>
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
@@ -430,13 +435,13 @@
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
                 <!-- Its type, shown only while the row is edited: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses. -->
-                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" VerticalAlignment="Center" Height="24" MinHeight="0" Padding="6,0" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
+                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" HorizontalAlignment="Right" VerticalAlignment="Center" Height="24" MinHeight="0" Padding="6,0" ClipToBounds="True" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
                         ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" />
-                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
                   </StackPanel>
                   <Button.Flyout>
