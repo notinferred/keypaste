@@ -27,7 +27,7 @@
 
       <StackPanel Spacing="4" HorizontalAlignment="Center">
         <TextBlock Classes="prompt-title size-15" Text="keypaste" HorizontalAlignment="Center" />
-        <TextBlock Name="VersionText" Classes="mono" HorizontalAlignment="Center" Foreground="{DynamicResource KpTextSecondary}" />
+        <TextBlock Name="VersionText" Classes="mono" HorizontalAlignment="Center" Foreground="{DynamicResource KpText2}" />
       </StackPanel>
 
       <StackPanel Spacing="2" HorizontalAlignment="Center">

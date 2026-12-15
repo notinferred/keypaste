@@ -11,7 +11,7 @@
     <!-- Each stage is a form, drawn as Items draws its own. -->
     <Style Selector="Border.form">
       <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
       <Setter Property="Padding" Value="16" />

@@ -22,7 +22,7 @@ public sealed class CliLinkSettingsTests
     {
         using var home = new TempHome();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var screen = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path), _ => { });
+        using var screen = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path));
 
         Assert.False(screen.CliLinkSupported);
         Assert.False(screen.OffersCliLink);
@@ -83,7 +83,7 @@ public sealed class CliLinkSettingsTests
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         using var linked = Screen(home, session, FakeCliLink.At(CliLinkState.ThisCopy));
         using var earlier = Screen(home, session, FakeCliLink.At(CliLinkState.Absent, earlierCopy: "/opt/homebrew/bin/keypaste"));
-        using var installed = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path), _ => { });
+        using var installed = new SettingsViewModel(session, home.Path, new DesktopPreferences(home.Path));
 
         foreach (var screen in new[] { linked, earlier, installed })
         {
@@ -346,5 +346,5 @@ public sealed class CliLinkSettingsTests
     }
 
     private static SettingsViewModel Screen(TempHome home, AppVaultSession session, FakeCliLink link) =>
-        new(session, home.Path, new DesktopPreferences(home.Path), _ => { }) { CliLink = link };
+        new(session, home.Path, new DesktopPreferences(home.Path)) { CliLink = link };
 }

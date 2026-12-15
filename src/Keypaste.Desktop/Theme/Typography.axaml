@@ -6,32 +6,32 @@
        uppercase label such as a table header is written in capitals. -->
 
   <Style Selector="Window">
-    <Setter Property="Background" Value="{DynamicResource KpBgApp}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpWindow}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="13" />
   </Style>
 
   <Style Selector=":is(TextBlock).display">
     <Setter Property="FontSize" Value="54" />
-    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="-1.08" />
   </Style>
 
   <Style Selector=":is(TextBlock).h1">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
     <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="-0.2" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- What a list shows, "All items" or a group, and New item's title: under an item's title at 20, which outranks it. -->
   <Style Selector=":is(TextBlock).list-title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
     <Setter Property="FontSize" Value="15" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- A dialog's, a card's or an inline form's heading: "Always allowed", "Rename or move". -->
@@ -39,7 +39,7 @@
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- What the window says to a screen reader, drawn nowhere: Announcer changes it. -->
@@ -63,7 +63,7 @@
   <Style Selector=":is(TextBlock).subtitle">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="LineHeight" Value="18" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
@@ -76,21 +76,21 @@
   <Style Selector=":is(TextBlock).label">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
   <!-- A form's heading that names its one field is that field's label, in the heading's face. -->
   <Style Selector=":is(TextBlock).dialog-title.label">
     <Setter Property="FontSize" Value="15" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- A helper line under a field: its label's size at a lighter weight, so it never reads above its label. -->
   <Style Selector=":is(TextBlock).caption">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="LineHeight" Value="16" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
@@ -99,7 +99,7 @@
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="0.44" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
   <!-- Anything machine-readable: keys, values, refs, paths, commands, tokens, timestamps. -->
@@ -114,7 +114,7 @@
   <Style Selector=":is(TextBlock).title">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
     <Setter Property="FontSize" Value="20" />
-    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="LetterSpacing" Value="-0.2" />
   </Style>
   <Style Selector=":is(TextBlock).row-title">
@@ -123,19 +123,19 @@
   </Style>
 
   <Style Selector=":is(TextBlock).primary">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector=":is(TextBlock).secondary">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector=":is(TextBlock).muted">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector=":is(TextBlock).accent">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
   <Style Selector=":is(TextBlock).ok">
-    <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
   <Style Selector=":is(TextBlock).danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

@@ -2,29 +2,29 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- The icon and the wordmark, drawn from Theme/BrandOutlines.axaml: the ink in KpMarkInk, the dot
-       system blue in KpMarkDot. They are never set side by side. -->
+  <!-- The icon and the wordmark, drawn from Theme/BrandOutlines.axaml: the ink in KpInk, the dot
+       system blue in KpAccent. They are never set side by side. -->
   <ControlTheme x:Key="{x:Type ctl:BrandMark}" TargetType="ctl:BrandMark">
     <Setter Property="InkGeometry" Value="{DynamicResource KpGlyphInkGeometry}" />
     <Setter Property="DotGeometry" Value="{DynamicResource KpGlyphDotGeometry}" />
-    <Setter Property="InkBrush" Value="{DynamicResource KpMarkInk}" />
-    <Setter Property="DotBrush" Value="{DynamicResource KpMarkDot}" />
+    <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
+    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
 
     <!-- One-colour use: the dot takes the ink. -->
     <Style Selector="^.mono">
-      <Setter Property="DotBrush" Value="{DynamicResource KpMarkInk}" />
+      <Setter Property="DotBrush" Value="{DynamicResource KpInk}" />
     </Style>
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type ctl:BrandWordmark}" TargetType="ctl:BrandWordmark">
     <Setter Property="InkGeometry" Value="{DynamicResource KpWordmarkInkGeometry}" />
     <Setter Property="DotGeometry" Value="{DynamicResource KpWordmarkDotGeometry}" />
-    <Setter Property="InkBrush" Value="{DynamicResource KpMarkInk}" />
-    <Setter Property="DotBrush" Value="{DynamicResource KpMarkDot}" />
+    <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
+    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
 
     <Style Selector="^.mono">
-      <Setter Property="DotBrush" Value="{DynamicResource KpMarkInk}" />
+      <Setter Property="DotBrush" Value="{DynamicResource KpInk}" />
     </Style>
   </ControlTheme>
 

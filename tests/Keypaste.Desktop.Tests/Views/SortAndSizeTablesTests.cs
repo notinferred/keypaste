@@ -294,7 +294,7 @@ public sealed class SortAndSizeTablesTests
             Assert.IsAssignableFrom<ISolidColorBrush>(shell.Window.FindResource(shell.Window.ActualThemeVariant, key)).Color;
         Color Drawn() => Assert.IsAssignableFrom<ISolidColorBrush>(line.Background).Color;
 
-        Assert.Equal(Resource("KpBorderSubtle"), Drawn());
+        Assert.Equal(Resource("KpLine"), Drawn());
 
         shell.Window.MouseMove(InWindow(Head(shell, TableStates.Time), shell.Window).Center);
         shell.Frame();

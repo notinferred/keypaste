@@ -50,7 +50,7 @@ public sealed class UnlockFormTests
 
         var heading = Named<TextBlock>(window, "UnlockHeading");
         Assert.Equal(20, heading.FontSize);
-        Assert.Equal(FontWeight.Bold, heading.FontWeight);
+        Assert.Equal(FontWeight.SemiBold, heading.FontWeight);
 
         var password = Named<MaskedInput>(window, "Password");
         var unlock = Named<Button>(window, "Unlock");

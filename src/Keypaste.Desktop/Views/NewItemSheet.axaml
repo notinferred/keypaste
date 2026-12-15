@@ -102,7 +102,7 @@
                      Button.template-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                      Button.template-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="Button.template-tile Border.tile-face">
       <Setter Property="Margin" Value="4" />
@@ -110,25 +110,25 @@
       <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
     </Style>
     <Style Selector="Button.template-tile:pointerover Border.tile-face">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
     <Style Selector="Button.template-tile:pressed Border.tile-face">
-      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
     </Style>
     <Style Selector="Button.template-tile Border.tile-ring">
       <Setter Property="IsVisible" Value="False" />
       <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="Button.template-tile:focus-visible Border.tile-ring">
       <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="Button.template-tile Border.template-icon">
-      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+      <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     </Style>
     <Style Selector="Button.template-tile ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
   </UserControl.Styles>
 
@@ -149,7 +149,7 @@
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
           <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">
-            <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+            <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpMuted}" />
             <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static res:Strings.FillsInYourBrowser}" />
           </StackPanel>
           <!-- A refusal, such as a title another item has, says what to do next where Save is. -->
@@ -189,7 +189,7 @@
           <!-- The templates, when the way in named none: the sheet's title, then the common kinds as large tiles in one row and the rest in two even rows,
                each opening its form here; the arrow keys move between them. -->
           <StackPanel x:Name="TemplateSheet" Spacing="12" IsVisible="{Binding IsChoosingTemplate, FallbackValue=False}">
-            <TextBlock Classes="title size-20" FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" Text="{x:Static res:Strings.NewItem}" />
+            <TextBlock Classes="title size-20" FontWeight="SemiBold" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" Text="{x:Static res:Strings.NewItem}" />
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <!-- 465px splits evenly into five tiles a row; the common kinds fill the first row and the other five the second, so every row ends at the same edge. -->
               <StackPanel x:Name="TemplateTiles" Width="465" Spacing="4" XYFocus.NavigationModes="Keyboard">
@@ -209,7 +209,7 @@
                           <Border Classes="tile-ring" />
                           <Border Classes="tile-face" Padding="4,12">
                             <StackPanel Spacing="8">
-                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTile}" HorizontalAlignment="Center">
+                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTable}" HorizontalAlignment="Center">
                                 <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
                               </Border>
                               <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
@@ -236,7 +236,7 @@
                           <Border Classes="tile-ring" />
                           <Border Classes="tile-face" Padding="4,12">
                             <StackPanel Spacing="8">
-                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTile}" HorizontalAlignment="Center">
+                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTable}" HorizontalAlignment="Center">
                                 <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
                               </Border>
                               <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
@@ -262,8 +262,8 @@
                     <Button x:Name="NewItemTile" Classes="ghost kind-tile" Width="64" Height="64" Padding="0" HorizontalAlignment="Center"
                             ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
                       <Panel>
-                        <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
-                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpRingSurface}" StrokeThickness="1" StrokeDashArray="3,3" />
+                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Panel>
                       <Button.Flyout>
                         <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
@@ -553,8 +553,8 @@
                                         Command="{Binding RemoveCommand}">
                                   <ctl:KpIcon Icon="x" Size="14" />
                                 </Button>
-                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
-                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsProtected}" />
+                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsMalformed}" />
                                 <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
                             </Border>

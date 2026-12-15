@@ -62,20 +62,10 @@ public sealed class StartupSettingsTests
         Assert.Equal(VaultLockReason.Idle, reason);
     });
 
-    [Fact]
-    public Task A_saved_theme_is_painted_without_opening_Settings() => Started(fixture =>
-    {
-        Save(fixture, AppSettings.Default with { Theme = AppTheme.Dark });
-
-        using var session = Compose(fixture, new ManualClock(AppClock.Start));
-
-        Assert.Equal(ThemeVariant.Dark, Current.RequestedThemeVariant);
-    });
-
     /// <summary>
     /// The whole round trip in one place: save preferences, throw the session away, compose a new
-    /// one from the file alone, and the effective timeout, the displayed choice and the applied
-    /// theme all agree without anyone visiting Settings again.
+    /// one from the file alone, and the effective timeout and the displayed choice agree without
+    /// anyone visiting Settings again.
     /// </summary>
     [Fact]
     public Task A_fresh_session_needs_no_second_visit_to_Settings() => Started(fixture =>
@@ -84,19 +74,16 @@ public sealed class StartupSettingsTests
 
         using (var opening = Compose(chosen, new ManualClock(AppClock.Start)))
         {
-            var screen = new SettingsViewModel(opening, fixture.Home, chosen, Current.ApplyTheme);
+            var screen = new SettingsViewModel(opening, fixture.Home, chosen);
             screen.Idle = screen.IdleChoices.Single(c => c.Seconds == 3600);
-            screen.Theme = AppTheme.Light;
         }
 
         var restarted = new DesktopPreferences(fixture.Home);
         using var session = Compose(restarted, new ManualClock(AppClock.Start));
-        var after = new SettingsViewModel(session, fixture.Home, restarted, _ => { });
+        var after = new SettingsViewModel(session, fixture.Home, restarted);
 
         Assert.Equal(TimeSpan.FromHours(1), session.IdleTimeout);
         Assert.Equal(3600, after.Idle.Seconds);
-        Assert.Equal(ThemeVariant.Light, Current.RequestedThemeVariant);
-        Assert.Equal(AppTheme.Light, after.Theme);
     });
 
     /// <summary>
@@ -155,25 +142,11 @@ public sealed class StartupSettingsTests
 
     /// <summary>
     /// Runs <paramref name="body"/> on the headless session's UI thread with its own temporary
-    /// home and the system's light or dark setting ignored, and puts both back afterwards: the
-    /// application is one object for the whole assembly, and a test that left it changed would
-    /// change what another test renders in.
+    /// home.
     /// </summary>
     private static Task Started(Action<TempVault> body) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        var app = (App)Current;
-        var reported = app.SystemReportsLightOrDark;
-        app.SystemReportsLightOrDark = false;
-
-        try
-        {
-            body(fixture);
-        }
-        finally
-        {
-            app.SystemReportsLightOrDark = reported;
-            app.ApplyTheme(AppTheme.System);
-        }
+        body(fixture);
     });
 }

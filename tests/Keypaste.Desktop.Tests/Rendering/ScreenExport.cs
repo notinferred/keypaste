@@ -9,11 +9,12 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <code>
 /// KEYPASTE_SCREENS_OUT=/tmp/screens bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.ScreenExport
 /// </code>
-/// (PowerShell: <c>$env:KEYPASTE_SCREENS_OUT="$env:TEMP\screens"</c> first.) It writes every screen
-/// four times, into <c>dark</c>, <c>light</c>, <c>high-contrast-dark</c> and <c>high-contrast-light</c>
-/// folders, with the system set to each and no theme chosen, as the app starts, and fails a frame holding more than one accent element. Dark and light
-/// are also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders add <c>s-</c> frames on small screens,
-/// and in pseudo-locales into a folder each. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
+/// (PowerShell: <c>$env:KEYPASTE_SCREENS_OUT="$env:TEMP\screens"</c> first.) It writes every screen into a <c>dark</c> and a
+/// <c>high-contrast-dark</c> folder, with the system's contrast preference set to each, as the app starts, and fails a frame holding
+/// more than one accent element. Dark is also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders
+/// add <c>s-</c> frames on small screens, and in pseudo-locales into a folder each. <c>design</c> holds the frames of the design's
+/// shots under the shots' names (<see cref="DesignShots"/>), a window drawn at the design's reference 1280 by 800, for
+/// <c>scripts/compare-screens.py</c>. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
 /// </summary>
 // One collection with ScreenRenderer, since both set the walk state ScreenDrawing.Save reads.
 [Collection(nameof(ScreenDrawing))]
@@ -25,59 +26,90 @@ public sealed class ScreenExport
     /// <summary>Makes the palette's folder and sets the system to it; skips the test unless a folder is named.</summary>
     private static string Prepare(string palette, int percent = 100)
     {
-        var root = Environment.GetEnvironmentVariable(_variable);
-        Assert.SkipWhen(string.IsNullOrEmpty(root), $"{_variable} is not set");
+        var root = Root();
         InterfaceZoom.Set(percent);
-        var output = percent == 100 ? Path.Combine(root!, palette) : Path.Combine(root!, $"zoom-{percent}", palette);
+        var output = percent == 100 ? Path.Combine(root, palette) : Path.Combine(root, $"zoom-{percent}", palette);
         Directory.CreateDirectory(output);
-        PlatformTheme.Set(
-            palette.EndsWith("light", StringComparison.Ordinal) ? Avalonia.Platform.PlatformThemeVariant.Light : Avalonia.Platform.PlatformThemeVariant.Dark,
-            palette.StartsWith("high-contrast", StringComparison.Ordinal) ? Avalonia.Platform.ColorContrastPreference.High : Avalonia.Platform.ColorContrastPreference.NoPreference);
+        SetSystem(palette);
         return output;
     }
 
+    private static string Root()
+    {
+        var root = Environment.GetEnvironmentVariable(_variable);
+        Assert.SkipWhen(string.IsNullOrEmpty(root), $"{_variable} is not set");
+        return root!;
+    }
+
+    private static void SetSystem(string palette) =>
+        PlatformTheme.Set(
+            Avalonia.Platform.PlatformThemeVariant.Dark,
+            palette == "high-contrast-dark" ? Avalonia.Platform.ColorContrastPreference.High : Avalonia.Platform.ColorContrastPreference.NoPreference);
+
     [Theory]
     [InlineData("dark")]
-    [InlineData("light")]
     [InlineData("high-contrast-dark")]
-    [InlineData("high-contrast-light")]
     public Task Every_screen_is_drawn_to_a_file(string palette) => HeadlessSession.On(() => ScreenDrawing.DrawEveryScreen(Prepare(palette)));
 
     [Theory]
-    [InlineData(150, "dark")]
-    [InlineData(150, "light")]
-    [InlineData(200, "dark")]
-    [InlineData(200, "light")]
-    public Task Every_screen_is_drawn_to_a_file_at_each_zoom(int percent, string palette) => HeadlessSession.On(async () =>
+    [InlineData(150)]
+    [InlineData(200)]
+    public Task Every_screen_is_drawn_to_a_file_at_each_zoom(int percent) => HeadlessSession.On(async () =>
     {
-        var output = Prepare(palette, percent);
+        var output = Prepare("dark", percent);
         ScreenDrawing.DrawEveryScreen(output);
         await ScreenDrawing.DrawAgents(output);
     });
 
     /// <summary>The whole app in a language that does not exist: right to left, and every word half as long again.</summary>
     [Theory]
-    [InlineData("rtl", 100, "dark")]
-    [InlineData("rtl", 100, "light")]
-    [InlineData("rtl", 200, "dark")]
-    [InlineData("rtl", 200, "light")]
-    [InlineData("long", 100, "dark")]
-    [InlineData("long", 100, "light")]
-    [InlineData("long", 200, "dark")]
-    [InlineData("long", 200, "light")]
-    [InlineData("en-US", 100, "dark")]
-    [InlineData("en-US", 100, "light")]
-    [InlineData("de-DE", 100, "dark")]
-    public Task Every_screen_is_drawn_in_a_pseudo_locale(string locale, int percent, string palette) => HeadlessSession.On(() =>
+    [InlineData("rtl", 100)]
+    [InlineData("rtl", 200)]
+    [InlineData("long", 100)]
+    [InlineData("long", 200)]
+    [InlineData("en-US", 100)]
+    [InlineData("de-DE", 100)]
+    public Task Every_screen_is_drawn_in_a_pseudo_locale(string locale, int percent) => HeadlessSession.On(() =>
     {
         using var pseudo = PseudoLocale.Named(locale);
-        ScreenDrawing.DrawEveryScreen(Directory.CreateDirectory(Path.Combine(Prepare(palette, percent), locale)).FullName);
+        ScreenDrawing.DrawEveryScreen(Directory.CreateDirectory(Path.Combine(Prepare("dark", percent), locale)).FullName);
     });
 
     [Theory]
     [InlineData("dark")]
-    [InlineData("light")]
     [InlineData("high-contrast-dark")]
-    [InlineData("high-contrast-light")]
     public Task The_agents_screen_is_drawn_with_grants_clients_and_tokens(string palette) => HeadlessSession.On(() => ScreenDrawing.DrawAgents(Prepare(palette)));
+
+    /// <summary>Each design shot the app draws, under the shot's name, so a comparison pairs it with the design by name alone.</summary>
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("high-contrast-dark")]
+    public Task The_design_shots_are_drawn_under_their_names(string palette) => HeadlessSession.On(async () =>
+    {
+        var output = Directory.CreateDirectory(Path.Combine(Root(), "design", palette)).FullName;
+        var frames = Directory.CreateTempSubdirectory("keypaste-design-frames-").FullName;
+
+        try
+        {
+            InterfaceZoom.Set(100);
+            SetSystem(palette);
+            ScreenDrawing.DrawEveryScreen(frames);
+            await ScreenDrawing.DrawAgents(frames);
+            FieldScreensExport.DrawFieldRows(frames);
+            await RuleScreensExport.Draw(frames);
+            ImportScreensExport.Draw(frames);
+
+            var missing = DesignShots.Frames.Where(shot => !File.Exists(Path.Combine(frames, shot.Value + ".png"))).Select(shot => $"{shot.Key}: {shot.Value}").ToList();
+            Assert.True(missing.Count == 0, "frames the design's shots name that the renderer no longer draws:\n" + string.Join('\n', missing));
+
+            foreach (var (shot, frame) in DesignShots.Frames)
+            {
+                File.Copy(Path.Combine(frames, frame + ".png"), Path.Combine(output, shot + ".png"), overwrite: true);
+            }
+        }
+        finally
+        {
+            Directory.Delete(frames, recursive: true);
+        }
+    });
 }

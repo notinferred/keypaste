@@ -15,14 +15,59 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "Rules")]
 public sealed partial class DesignScaleTests
 {
-    private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 40, 56];
-    // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp.
-    private static readonly HashSet<double> _radii = [0, 1.5, 4, 6, 7, 8, 10, 12, 14];
+    // 18, 22, 30, 36 and 84 are the design's item header, section gap, item pane and sheet offsets, and 60 its shadow's blur, the room a menu keeps for it.
+    private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
+    // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
+    private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
     private static readonly HashSet<double> _icons = [14, 16, 20, 26];
 
-    // Display, heading, list header and dialog title, a mask, body and mono, label, helper line and mono, table header, and a floating
-    // card's 11.5 px footer line, a half step quieter than the helper line.
-    private static readonly HashSet<double> _typeSizes = [54, 20, 15, 14, 13, 12, 11.5, 11];
+    // Display, title, sheet title, list header and dialog title, list title, body, mono and meta, small, label, table header, and the
+    // later tag.
+    private static readonly HashSet<double> _typeSizes = [54, 20, 16, 15, 14, 13, 12.5, 12, 11.5, 11, 10];
+
+    /// <summary>The design's sizes, each as its token holds it.</summary>
+    private static readonly Dictionary<string, double> _designSizes = new()
+    {
+        ["KpWindowWidth"] = 1280,
+        ["KpWindowHeight"] = 800,
+        ["KpSideWidth"] = 244,
+        ["KpListWidth"] = 320,
+        ["KpItemPaneMinWidth"] = 520,
+        ["KpRailWidth"] = 56,
+        ["KpNarrowShrink"] = 1280,
+        ["KpNarrowRail"] = 1100,
+        ["KpNarrowStack"] = 860,
+        ["KpColumnWidth"] = 400,
+        ["KpBarHeight"] = 44,
+        ["KpNavHeight"] = 28,
+        ["KpRowHeight"] = 30,
+        ["KpFieldHeight"] = 38,
+        ["KpButtonHeight"] = 30,
+        ["KpStripHeight"] = 34,
+        ["KpMenuHeight"] = 28,
+        ["KpTileSize"] = 36,
+        ["KpTileIconSize"] = 18,
+        ["KpIconSize"] = 16,
+        ["KpIconSizeHover"] = 14,
+        ["KpIconSizeChevron"] = 12,
+        ["KpIconStroke"] = 1.6,
+        ["KpNameColumnWidth"] = 220,
+        ["KpSearchWidth"] = 360,
+        ["KpSheetWidth"] = 520,
+        ["KpCardWidth"] = 380,
+        ["KpRowPad"] = 12,
+        ["KpBarPad"] = 16,
+        ["KpItemPad"] = 36,
+        ["KpSideHeadPad"] = 16,
+        ["KpRowMargin"] = 6,
+        ["KpSectionGap"] = 22,
+        ["KpFontSizeTitle"] = 20,
+        ["KpFontSizeBody"] = 13,
+        ["KpFontSizeMono"] = 12.5,
+        ["KpFontSizeMeta"] = 12.5,
+        ["KpFontSizeSmall"] = 12,
+        ["KpFontSizeLabel"] = 11.5,
+    };
 
     private static readonly HashSet<string> _spacingProperties = ["Margin", "Padding", "Spacing", "RowSpacing", "ColumnSpacing", "ItemSpacing", "LineSpacing"];
 
@@ -102,12 +147,21 @@ public sealed partial class DesignScaleTests
         Assert.Empty(
             from file in Files()
             from element in XDocument.Load(file).Descendants()
-            where element.Name.LocalName == "Double"
+            where element.Name.LocalName == "Double" && Path.GetFileName(file) != "Tokens.axaml"
             let key = element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value
             where !_chromeSizes.ContainsKey(key)
             let allowed = key.Contains("FontSize", StringComparison.Ordinal) ? _typeSizes : key.StartsWith("KpGap", StringComparison.Ordinal) || key.StartsWith("KpSpace", StringComparison.Ordinal) ? _spacing : []
             where !Number(element.Value).All(allowed.Contains)
             select $"{Path.GetFileName(file)}: {key} {element.Value}");
+
+    [Fact]
+    public void The_tokens_hold_the_design_sizes()
+    {
+        var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens.axaml")).Descendants().Where(element => element.Name.LocalName == "Double")
+            .ToDictionary(element => element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value, element => double.Parse(element.Value, CultureInfo.InvariantCulture));
+
+        Assert.All(_designSizes, size => Assert.True(tokens.TryGetValue(size.Key, out var held) && held == size.Value, $"{size.Key} is {(tokens.TryGetValue(size.Key, out var was) ? was.ToString(CultureInfo.InvariantCulture) : "missing")}, not {size.Value}"));
+    }
 
     [Fact]
     public void Icons_are_the_four_sizes() =>

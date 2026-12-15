@@ -36,7 +36,7 @@
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                <TextBlock Classes="mono" Text="$" Foreground="{DynamicResource KpTextMuted}" />
+                <TextBlock Classes="mono" Text="$" Foreground="{DynamicResource KpMuted}" />
                 <TextBlock Grid.Column="1" Name="CommandText" Classes="mono" Text="{Binding Command}" TextWrapping="Wrap" />
               </Grid>
               <StackPanel Spacing="6">
@@ -63,7 +63,7 @@
               </StackPanel>
               <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="6">
                 <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="14" VerticalAlignment="Top" />
-                <TextBlock Grid.Column="1" Name="DirectoryText" Classes="mono" Text="{Binding Directory}" MaxWidth="240" TextWrapping="Wrap" Foreground="{DynamicResource KpTextMuted}" />
+                <TextBlock Grid.Column="1" Name="DirectoryText" Classes="mono" Text="{Binding Directory}" MaxWidth="240" TextWrapping="Wrap" Foreground="{DynamicResource KpMuted}" />
                 <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="&#x00B7;" VerticalAlignment="Top" />
                 <TextBlock Grid.Column="3" Name="ProfileText" Classes="claim-agent size-13" Text="{Binding Profile}" VerticalAlignment="Top" />
               </Grid>

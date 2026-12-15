@@ -49,7 +49,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="change size-13" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" Foreground="{DynamicResource KpTextPrimary}" />
+                  <TextBlock Classes="change size-13" Text="{Binding}" TextWrapping="Wrap" LineHeight="19" Foreground="{DynamicResource KpInk}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

@@ -33,7 +33,7 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.claim-choices > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
   </Window.Styles>
 
@@ -111,7 +111,7 @@
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,4">
                     <StackPanel Spacing="2" VerticalAlignment="Center">
                       <TextBlock Classes="size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                        <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextSecondary}" />
+                        <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpText2}" />
                       </TextBlock>
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4" IsVisible="{Binding HasNote}">
                         <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="14" VerticalAlignment="Top" />

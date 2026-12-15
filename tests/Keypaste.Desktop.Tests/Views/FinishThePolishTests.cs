@@ -8,7 +8,6 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
@@ -215,53 +214,35 @@ public sealed class FinishThePolishTests
     }
 
     [Fact]
-    public Task Appearance_shows_only_where_the_system_reports_no_light_or_dark() => HeadlessSession.On(() =>
+    public Task Settings_offers_no_theme_since_the_app_is_dark_only() => HeadlessSession.On(() =>
     {
-        using var hidden = new RenderedShell("keypaste-theme-hidden-");
-        hidden.Show<SettingsViewModel>(DestinationKind.Settings);
-        hidden.Frame();
-        Assert.DoesNotContain(hidden.Window.GetVisualDescendants().OfType<ListBox>(), box => box is { Name: "ThemeChoice", IsEffectivelyVisible: true });
-
-        using var offered = new RenderedShell("keypaste-theme-offered-", offersTheme: true);
-        offered.Show<SettingsViewModel>(DestinationKind.Settings);
-        offered.Frame();
-        Assert.True(offered.Named<ListBox>("ThemeChoice").IsEffectivelyVisible);
+        using var shell = new RenderedShell("keypaste-theme-none-");
+        shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        shell.Frame();
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<ListBox>(), box => box.Name == "ThemeChoice");
     });
 
     [Theory]
-    [InlineData("[[settings]]\ntheme = \"light\"\n", AppTheme.Light)]
-    [InlineData("[[settings]]\ntheme = \"dark\"\n", AppTheme.Dark)]
-    [InlineData("[[settings]]\ntheme = \"system\"\n", AppTheme.System)]
-    public Task A_kept_theme_still_reads_and_gives_way_to_a_system_that_reports(string line, AppTheme kept) => HeadlessSession.On(() =>
+    [InlineData("[[settings]]\ntheme = \"light\"\n")]
+    [InlineData("[[settings]]\ntheme = \"dark\"\n")]
+    [InlineData("[[settings]]\ntheme = \"system\"\n")]
+    public Task An_earlier_theme_choice_leaves_the_app_dark(string line) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         Directory.CreateDirectory(fixture.Home);
         File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), line);
-        var preferences = new DesktopPreferences(fixture.Home);
-        Assert.Equal(kept, preferences.Current.Theme);
-
         var app = Assert.IsType<App>(Application.Current);
-        var reported = app.SystemReportsLightOrDark;
 
         try
         {
-            app.SystemReportsLightOrDark = true;
-            using var session = app.Compose(preferences, new ManualClock(AppClock.Start));
+            using var session = app.Compose(new DesktopPreferences(fixture.Home), new ManualClock(AppClock.Start));
             PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Light);
-            Assert.Equal(Avalonia.Styling.ThemeVariant.Light, app.ActualThemeVariant);
-            PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
             Assert.Equal(Avalonia.Styling.ThemeVariant.Dark, app.ActualThemeVariant);
-
-            app.SystemReportsLightOrDark = false;
-            Assert.Equal(kept == AppTheme.Light ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark, app.ActualThemeVariant);
-
             Assert.Equal(line, File.ReadAllText(KeypasteHome.SettingsPath(fixture.Home)));
         }
         finally
         {
-            app.SystemReportsLightOrDark = reported;
             PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
-            app.ApplyTheme(AppTheme.System);
         }
     });
 

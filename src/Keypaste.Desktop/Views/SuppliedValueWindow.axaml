@@ -45,7 +45,7 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
               <ctl:RevealedValue x:Name="RevealedText" DataContext="{Binding Revealed}" x:DataType="vm:PromptValueReveal"
                                  Source="{Binding}" MaskedLength="{Binding MaskedLength}"
-                                 FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center"
+                                 FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
                                  AutomationProperties.Name="The value the agent sent" />
               <ctl:RevealButton Grid.Column="1" Name="Reveal" Classes="icon ghost sm" VerticalAlignment="Center"
                                 Target="{Binding #RevealedText}" Subject="the value the agent sent" />

@@ -9,7 +9,7 @@
 
   <UserControl.Styles>
     <Style Selector="ListBox.choice">
-      <Setter Property="Background" Value="{DynamicResource KpBgApp}" />
+      <Setter Property="Background" Value="{DynamicResource KpWindow}" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="ItemsPanel">
         <ItemsPanelTemplate>
@@ -141,7 +141,7 @@
         <StackPanel Margin="4,4,12,4" Spacing="12">
 
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <ctl:KpIcon Grid.Column="0" Icon="link" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpTextMuted}" />
+            <ctl:KpIcon Grid.Column="0" Icon="link" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
             <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.ShareALink}" VerticalAlignment="Center" />
             <Button Grid.Column="2"
                     Name="CloseShare"
@@ -199,7 +199,7 @@
                                      FontFamily="{DynamicResource KpMono}"
                                      WrapsShownValue="True"
                                      VerticalAlignment="Center"
-                                     Foreground="{DynamicResource KpTextPrimary}" />
+                                     Foreground="{DynamicResource KpInk}" />
                   <ctl:RevealButton x:Name="RevealSharedPassphrase"
                                     Grid.Column="1"
                                     Classes="icon ghost sm"

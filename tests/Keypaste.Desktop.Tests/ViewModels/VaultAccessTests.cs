@@ -578,7 +578,7 @@ public sealed class VaultAccessTests : IDisposable
     }
 
     private SettingsViewModel Settings(AppVaultSession session) =>
-        new(session, _home, new DesktopPreferences(_home), _ => { }, _picker);
+        new(session, _home, new DesktopPreferences(_home), _picker);
 
     private RecentVault Remembered() =>
         RecentVaults.Load(KeypasteHome.RecentPath(_home)).Single(vault => vault.Path == _vaultPath);

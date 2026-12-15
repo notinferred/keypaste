@@ -12,7 +12,7 @@
 
   <UserControl.Styles>
     <Style Selector="ContentPresenter:nth-child(n+2) > Border.remembered">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
   </UserControl.Styles>

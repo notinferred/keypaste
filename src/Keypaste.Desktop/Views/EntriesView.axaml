@@ -21,7 +21,7 @@
     <!-- A row's trail, an outlined badge in the muted text's colour, so it reads as where the item is rather than as its words. -->
     <Style Selector="Border.trail">
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="4,0" />
     </Style>
@@ -34,17 +34,17 @@
 
     <!-- A row's kind icon is muted until its row is selected. -->
     <Style Selector="ListBoxItem ctl|KpIcon.kind">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="ListBoxItem:selected ctl|KpIcon.kind">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
 
     <!-- Items' rows are square-edged and run edge to edge, split by hairlines, as Outlook lists mail. -->
     <Style Selector="ListBox.items > ListBoxItem">
       <Setter Property="Margin" Value="0" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     </Style>
     <Style Selector="ListBox.items > ListBoxItem.under-site">
       <Setter Property="Padding" Value="32,6,12,6" />
@@ -78,10 +78,10 @@
     </Style>
     <Style Selector="Button.section-fold /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="Button.section-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.site-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
 
     <Style Selector="ToggleButton.tree">
@@ -94,15 +94,15 @@
     </Style>
     <Style Selector="ToggleButton.tree /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="ToggleButton.tree:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="ToggleButton.tree:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
 
     <!-- The small button inside a value field: a revision's Reveal. -->
@@ -115,7 +115,7 @@
 
     <Style Selector="Border.form">
       <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
       <Setter Property="Padding" Value="16" />
@@ -129,7 +129,7 @@
 
     <Style Selector="ToggleButton.tree:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
 
     <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
@@ -139,8 +139,8 @@
 
     <!-- A note is one ink step up; amber stays for the action inside it. -->
     <Style Selector="Border.note">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
       <Setter Property="Padding" Value="12,8" />
     </Style>
     <Style Selector="Border.note.problem">
@@ -246,7 +246,7 @@
             <!-- A reference: its source as Item › Field, in the warning tone once the source is gone; Go to field opens the source. -->
             <ctl:FieldCell Classes="words" IsVisible="{Binding IsReference}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                 <TextBlock x:Name="ReferenceSource" Classes="value" Classes.warn="{Binding ReferenceMissing}" Text="{Binding ReferenceText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <ctl:FieldCell.Actions>
@@ -281,7 +281,7 @@
 
           <!-- What agents get from a Special type, in one line under its row. -->
           <StackPanel x:Name="AgentsGetLine" Orientation="Horizontal" Spacing="6" Margin="8,0,0,4" IsVisible="{Binding HasAgentsGet}">
-            <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
             <TextBlock Classes="caption" Text="{Binding AgentsGet}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </StackPanel>
 
@@ -395,7 +395,7 @@
                                   AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <!-- A linked value shows where it leads, "Item › Field", with Unlink; typing @ in a value opens the picker below (DX-023, DX-038). -->
               <StackPanel x:Name="EditedFieldLinked" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLinked}" VerticalAlignment="Center" Margin="8,0">
-                <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Linked}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <Button x:Name="EditedFieldUnlink" Classes="link" Content="{x:Static res:Strings.Unlink}" Command="{Binding UnlinkCommand}" VerticalAlignment="Center" />
               </StackPanel>
@@ -404,7 +404,7 @@
                      Placement="BottomEdgeAlignedLeft"
                      IsOpen="{Binding IsPicking, Mode=OneWay}"
                      ShouldUseOverlayLayer="True">
-                <Border Classes="popover" Width="420" Padding="6" CornerRadius="12" Background="{DynamicResource KpBgPopover}" BorderBrush="{DynamicResource KpBorderDefault}" BorderThickness="1"
+                <Border Classes="popover" Width="420" Padding="6" CornerRadius="12" Background="{DynamicResource KpSurface}" BorderBrush="{DynamicResource KpRingSurface}" BorderThickness="1"
                         AutomationProperties.Name="{x:Static res:Strings.LinkToAField}">
                   <StackPanel Spacing="2">
                     <ItemsControl ItemsSource="{Binding PickOptions}">
@@ -414,7 +414,7 @@
                                   Command="{Binding $parent[ItemsControl].((vm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Shown}">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                              <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                              <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                               <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
                             </Grid>
@@ -423,7 +423,7 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,6,10,4">
-                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                       <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
@@ -440,10 +440,10 @@
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
                   <!-- A dock panel, not a stack: a stack gives its words all the width they ask for, so they would never trim and the chip would cut them. -->
                   <DockPanel>
-                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,6,0" Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
+                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,6,0" Icon="eye-off" Size="14" Foreground="{DynamicResource KpMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
                     <ctl:KpIcon DockPanel.Dock="Right" Margin="6,0,0,0" Icon="chevron-down" Size="14" VerticalAlignment="Center" />
                     <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
@@ -504,7 +504,7 @@
     <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}" Margin="0,8,0,0">
 
       <!-- The list: its header with the title and the group and sort menu, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
-      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
+      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="12,8,12,8" Spacing="8">
             <!-- The place's title, how many items it lists and the vault it is in, muted, on one line with the menu that groups and sorts, as Outlook names a folder and its account. -->
@@ -712,7 +712,7 @@
           <DataTemplate DataType="vm:EntryDetailViewModel">
             <DockPanel>
               <!-- The pane's toolbar, a bar of its own over the item: Favorite, Share, Edit and ⋯, quiet, so an open item holds no filled accent; drawn above the rows so its menu can lie over them. -->
-              <Border x:Name="ItemToolbarBar" DockPanel.Dock="Top" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,0,1">
+              <Border x:Name="ItemToolbarBar" DockPanel.Dock="Top" ZIndex="1" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,0,1">
               <Panel Margin="16,8">
               <!-- While the item is edited in place, the toolbar holds the edit's Cancel and Save, Save its one filled button. -->
               <StackPanel x:Name="EditToolbar" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding IsEditing}">
@@ -987,8 +987,8 @@
                                             Command="{Binding RemoveCommand}">
                                       <ctl:KpIcon Icon="x" Size="14" />
                                     </Button>
-                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
-                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsProtected}" />
+                                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsMalformed}" />
                                     <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
                                   </DockPanel>
                                 </Border>
@@ -1134,7 +1134,7 @@
                          ShouldUseOverlayLayer="True"
                          Closed="OnTypeAndRulesClosed">
                     <Border x:Name="TypeAndRules" Classes="popover" Width="460" Padding="16,14" CornerRadius="12"
-                            Background="{DynamicResource KpBgPopover}" BorderBrush="{DynamicResource KpBorderDefault}" BorderThickness="1"
+                            Background="{DynamicResource KpSurface}" BorderBrush="{DynamicResource KpRingSurface}" BorderThickness="1"
                             DataContext="{Binding TypeAndRules}" x:DataType="vm:TypeAndRulesViewModel"
                             AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
                             ctl:FormKeys.Cancel="{Binding CloseCommand}">
@@ -1149,7 +1149,7 @@
                               <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
                                       AutomationProperties.Name="{Binding TypeName}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+                                  <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
                                   <TextBlock Classes="guessed" Text="{x:Static res:Strings.Guessed}" Foreground="{DynamicResource KpAccentText}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
                                   <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
                                   <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
@@ -1224,7 +1224,7 @@
                           </StackPanel>
                         </ctl:CopyableValue>
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0,0,4">
-                          <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                          <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                           <TextBlock Classes="caption" Text="{Binding TotpAgentsGet}" VerticalAlignment="Center" />
                         </StackPanel>
                       </StackPanel>
@@ -1299,7 +1299,7 @@
                       <StackPanel Spacing="8" Margin="14,12">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                           <Panel VerticalAlignment="Center">
-                            <ctl:KpIcon Icon="shield-check" Size="16" Foreground="{DynamicResource KpOk}" IsVisible="{Binding Security.IsStrong, FallbackValue={x:False}}" />
+                            <ctl:KpIcon Icon="shield-check" Size="16" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding Security.IsStrong, FallbackValue={x:False}}" />
                             <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" IsVisible="{Binding !Security.IsStrong, FallbackValue={x:False}}" />
                           </Panel>
                           <TextBlock x:Name="SecurityTitle" Grid.Column="1" Classes="row-title" Text="{Binding Security.Title, FallbackValue={x:Null}}" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -1409,8 +1409,8 @@
                           <DataTemplate x:DataType="vm:EntryTagChip">
                             <Border Classes="chip tag" Margin="0,2,8,2" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
                               <StackPanel Orientation="Horizontal">
-                                <ctl:KpIcon Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsProtected}" />
-                                <ctl:KpIcon Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding IsMalformed}" />
+                                <ctl:KpIcon Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsProtected}" />
+                                <ctl:KpIcon Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsMalformed}" />
                                 <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
                               </StackPanel>
                             </Border>
@@ -1494,7 +1494,7 @@
                                          Text="{Binding Status}"
                                          TextWrapping="Wrap"
                                          VerticalAlignment="Center" />
-                              <ctl:KpIcon DockPanel.Dock="Left" Icon="shield-check" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource KpTextSecondary}" IsVisible="{Binding Tag.IsProtected, FallbackValue={x:False}}" />
+                              <ctl:KpIcon DockPanel.Dock="Left" Icon="shield-check" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" IsVisible="{Binding Tag.IsProtected, FallbackValue={x:False}}" />
                               <TextBlock Classes="size-13"
                                          Text="{Binding Label}"
                                          ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}"
@@ -1524,7 +1524,7 @@
                                                    KeepsToEnd="True"
                                                    AutomationProperties.Name="{Binding Spoken}"
                                                    FontFamily="{DynamicResource KpMono}"
-                                                   Foreground="{DynamicResource KpTextPrimary}" />
+                                                   Foreground="{DynamicResource KpInk}" />
                                 <TextBlock Classes="caption" HorizontalAlignment="Right" Text="{Binding Caption}" />
                               </StackPanel>
                               <ctl:RevealButton Grid.Column="1" Classes="icon ghost sm" VerticalAlignment="Center" Target="{Binding #GeneratedPasswordValue}" Subject="{Binding Spoken}" />

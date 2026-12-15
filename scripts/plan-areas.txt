@@ -91,6 +91,7 @@ assets/*                                          docs
 scripts/demo/capture-demo.py                      docs
 scripts/demo/render-gif.py                        docs
 scripts/demo/fonts/*                              docs
+scripts/compare-screens.py                        docs
 scripts/export-screenshots.py                     docs
 scripts/generate-strings.py                       docs
 scripts/lucide-to-axaml.py                        docs

@@ -36,7 +36,7 @@
     <Style Selector="Border#Ring">
       <Setter Property="CornerRadius" Value="18" />
       <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Opacity" Value="0" />
       <Setter Property="Transitions">
@@ -77,7 +77,7 @@
       <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
     </Style>
     <Style Selector="TextBox#TitleSearch /template/ TextBlock#PART_Watermark, TextBox#TitleSearch:focus /template/ TextBlock#PART_Watermark">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
 
     <!-- The scope pill, in the accent: the bar's left end, its full height and its outer corners, naming where the search looks. -->
@@ -114,28 +114,28 @@
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.round:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
     <Style Selector="Button.round.on">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
     </Style>
     <Style Selector="Button#FilterButton.open /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
     </Style>
     <!-- → is always there in the text's colour, muted only while there is nothing to search or clear. -->
     <Style Selector="Button#Go">
       <Setter Property="Margin" Value="0,0,2,0" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="Button#Go:disabled /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
 
     <!-- The dropdown and the filter form: the menu's solid surface with a 1px edge and the overlay's shadow, square where they meet the bar. -->
@@ -144,7 +144,7 @@
       <Setter Property="CornerRadius" Value="0,0,12,12" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="{DynamicResource MenuFlyoutPresenterBorderBrush}" />
-      <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+      <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
       <Setter Property="Margin" Value="0,0,0,24" />
     </Style>
     <Style Selector="Border#Dropdown">
@@ -163,10 +163,10 @@
       <Setter Property="Height" Value="48" />
     </Style>
     <Style Selector="Border.suggestion:pointerover">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
     <Style Selector="Border.suggestion.active">
-      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
     </Style>
 
     <!-- The form's rows: the label at the left, wrapping in a long language, what it asks beside it, each a line to type on or a bare menu. -->
@@ -223,7 +223,7 @@
 
         <!-- At rest, only the icon and "Search", centred. -->
         <StackPanel Name="RestFace" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-          <ctl:KpIcon Icon="search" Size="16" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+          <ctl:KpIcon Icon="search" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
           <TextBlock Classes="size-13 muted" Text="{x:Static vm:SearchBarViewModel.Placeholder}" VerticalAlignment="Center" />
         </StackPanel>
 
@@ -257,7 +257,7 @@
             </Button.Flyout>
           </Button>
 
-          <ctl:KpIcon Name="FieldIcon" Grid.Column="1" Icon="search" Size="16" Margin="8,0,6,0" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <ctl:KpIcon Name="FieldIcon" Grid.Column="1" Icon="search" Size="16" Margin="8,0,6,0" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" IsHitTestVisible="False" />
 
           <TextBox Name="TitleSearch"
                    Grid.Column="2"
@@ -404,7 +404,7 @@
                   <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
                     <ctl:Monogram Title="{Binding Item.DisplayTitle}" Id="{Binding Item.Hue}" Mark="{Binding Item.Mark}" Size="24" IsVisible="{Binding HasTile}" VerticalAlignment="Center" />
                     <Panel Width="24" Height="24" IsVisible="{Binding !HasTile}" VerticalAlignment="Center">
-                      <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpTextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <ctl:KpIcon Icon="{Binding Icon}" Size="16" Foreground="{DynamicResource KpText2}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                       <ctl:MatchText Classes="size-13" Bolds="True" Whole="{Binding Text}" Spans="{Binding TextMarks}" TextTrimming="CharacterEllipsis" />

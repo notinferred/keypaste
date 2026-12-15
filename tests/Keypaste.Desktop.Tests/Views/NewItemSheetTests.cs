@@ -81,8 +81,8 @@ public sealed class NewItemSheetTests
         RenderedShell.Drain();
 
         Assert.Equal(resting, ground.Background);
-        Assert.NotEqual(Token(shell, "KpAccentTint"), ground.Background);
-        Assert.Equal(Token(shell, "KpTextPrimary"), tile.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
+        Assert.NotEqual(Token(shell, "KpSel"), ground.Background);
+        Assert.Equal(Token(shell, "KpInk"), tile.GetVisualDescendants().OfType<KpIcon>().Single().Foreground);
     });
 
     /// <summary>

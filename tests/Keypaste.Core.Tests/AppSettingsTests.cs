@@ -119,7 +119,6 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.Equal(AppSettings.Default, settings);
         Assert.Equal(1800, settings.IdleTimeoutSeconds);
-        Assert.Equal(AppTheme.System, settings.Theme);
         Assert.False(settings.LockWhenMinimized);
     }
 
@@ -129,7 +128,6 @@ public sealed class AppSettingsTests : IDisposable
         var written = AppSettings.Default with
         {
             IdleTimeoutSeconds = 900,
-            Theme = AppTheme.Dark,
             LockWhenMinimized = true,
         };
 
@@ -137,15 +135,15 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(written, AppSettings.Load(SettingsFile));
     }
 
-    [Theory]
-    [InlineData(AppTheme.System)]
-    [InlineData(AppTheme.Light)]
-    [InlineData(AppTheme.Dark)]
-    public void Every_theme_round_trips(AppTheme theme)
+    [Fact]
+    public void An_earlier_apps_theme_is_read_past_and_dropped_at_the_next_save()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { Theme = theme });
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\ntheme = \"light\"\n");
 
-        Assert.Equal(theme, AppSettings.Load(SettingsFile).Theme);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
+
+        Assert.Equal(900, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
+        Assert.DoesNotContain("theme", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -232,11 +230,11 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(SettingsFile, "[[share]]\nterms_line_shown = 1\n");
 
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Theme = AppTheme.Dark }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900 }));
 
         Assert.True(Toml.TryParse(File.ReadAllText(SettingsFile), TomlLimits.Paths, out var document, out var error), error);
         Assert.True(Assert.Single(document.Tables, table => string.Equals(table.Name, "share", StringComparison.Ordinal)).TryGet("terms_line_shown", out _));
-        Assert.Equal(AppTheme.Dark, AppSettings.Load(SettingsFile).Theme);
+        Assert.Equal(900, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
     }
 
     /// <summary>
@@ -280,7 +278,7 @@ public sealed class AppSettingsTests : IDisposable
 
         foreach (var (written, kept) in new[] { (90, 90), (7, AuditRetention.MinimumDays), (0, AuditRetention.Forever), (730, 730) })
         {
-            File.WriteAllText(SettingsFile, $"[[settings]]\ntheme = \"dark\"\n\n[[log]]\nkeep_days = {written}\nnote = \"kept\"\n");
+            File.WriteAllText(SettingsFile, $"[[settings]]\nidle_timeout_seconds = 900\n\n[[log]]\nkeep_days = {written}\nnote = \"kept\"\n");
 
             Assert.Equal(kept, AppSettings.Load(SettingsFile).KeepLogDays);
         }
@@ -312,7 +310,7 @@ public sealed class AppSettingsTests : IDisposable
 
         foreach (var (written, kept) in new[] { (7, 7), (0, 0), (30, 30), (1000, AppSettings.MaximumExpiryReminderDays) })
         {
-            File.WriteAllText(SettingsFile, $"[[settings]]\ntheme = \"dark\"\n\n[[recommendations]]\nexpiry_reminder_days = {written}\nnote = \"kept\"\n");
+            File.WriteAllText(SettingsFile, $"[[settings]]\nidle_timeout_seconds = 900\n\n[[recommendations]]\nexpiry_reminder_days = {written}\nnote = \"kept\"\n");
 
             Assert.Equal(kept, AppSettings.Load(SettingsFile).ExpiryReminderDays);
         }
@@ -320,7 +318,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { ExpiryReminderDays = 7 }));
         var text = File.ReadAllText(SettingsFile);
         Assert.Equal(7, AppSettings.Load(SettingsFile).ExpiryReminderDays);
-        Assert.Equal(AppTheme.Dark, AppSettings.Load(SettingsFile).Theme);
+        Assert.Equal(900, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
         Assert.Single(text.Split('\n'), line => line == "[[recommendations]]");
 
@@ -335,7 +333,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         Assert.True(AppSettings.Load(SettingsFile).CheckForUpdates);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[updates]]\ncheck_automatically = 0\nnote = \"kept\"\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[updates]]\ncheck_automatically = 0\nnote = \"kept\"\n");
         Assert.False(AppSettings.Load(SettingsFile).CheckForUpdates);
 
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { CheckForUpdates = true }));
@@ -398,10 +396,10 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[tour]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[tour]]\nseen = 1\nnote = \"kept\"\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[tour]]\nseen = 1\nnote = \"kept\"\n");
         Assert.True(AppSettings.Load(SettingsFile).TourSeen);
 
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Theme = AppTheme.Light }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
         var text = File.ReadAllText(SettingsFile);
         Assert.True(AppSettings.Load(SettingsFile).TourSeen, text);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
@@ -420,10 +418,10 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[terminal]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[terminal]]\nlink_answered = 1\nnote = \"kept\"\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[terminal]]\nlink_answered = 1\nnote = \"kept\"\n");
         Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered);
 
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Theme = AppTheme.Light }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
         var text = File.ReadAllText(SettingsFile);
         Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered, text);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
@@ -440,13 +438,13 @@ public sealed class AppSettingsTests : IDisposable
     {
         Assert.Null(AppSettings.Load(SettingsFile).SearchShortcut);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n\n[[shortcut]]\nsearch = \"ctrl+cmd+k\"\nnote = \"kept\"\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[shortcut]]\nsearch = \"ctrl+cmd+k\"\nnote = \"kept\"\n");
         Assert.Equal("ctrl+cmd+k", AppSettings.Load(SettingsFile).SearchShortcut);
 
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { SearchShortcut = "off" }));
         var text = File.ReadAllText(SettingsFile);
         Assert.Equal("off", AppSettings.Load(SettingsFile).SearchShortcut);
-        Assert.Equal(AppTheme.Dark, AppSettings.Load(SettingsFile).Theme);
+        Assert.Equal(900, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
         Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
         Assert.Single(text.Split('\n'), line => line == "[[shortcut]]");
 
@@ -502,17 +500,17 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(AppSettings.TryLoad(SettingsFile, out _, out var absent));
         Assert.Empty(absent);
 
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\nthis is not a pair at all\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nthis is not a pair at all\n");
 
         Assert.False(AppSettings.TryLoad(SettingsFile, out var settings, out var problem));
         Assert.StartsWith("line 3: ", problem, StringComparison.Ordinal);
         Assert.Equal(AppSettings.Default, settings);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { Theme = AppTheme.Dark });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900 });
 
         Assert.True(AppSettings.TryLoad(SettingsFile, out var read, out var none));
         Assert.Empty(none);
-        Assert.Equal(AppTheme.Dark, read.Theme);
+        Assert.Equal(900, read.IdleTimeoutSeconds);
     }
 
     [Fact]
@@ -559,18 +557,17 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     /// <summary>
-    /// A person who set only the theme meant to set only the theme. This is not the malformed
+    /// A person who set only the idle timeout meant to set only the idle timeout. This is not the malformed
     /// case, so the other two keys take their defaults on their own.
     /// </summary>
     [Fact]
     public void A_key_the_file_omits_takes_its_default()
     {
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n");
 
         var settings = AppSettings.Load(SettingsFile);
 
-        Assert.Equal(AppTheme.Dark, settings.Theme);
-        Assert.Equal(AppSettings.Default.IdleTimeoutSeconds, settings.IdleTimeoutSeconds);
+        Assert.Equal(900, settings.IdleTimeoutSeconds);
         Assert.False(settings.LockWhenMinimized);
     }
 
@@ -581,7 +578,7 @@ public sealed class AppSettingsTests : IDisposable
         var window = new WindowLayout(-1500, 40, 800, 600, WindowMode.FullScreen, true);
         var settings = AppSettings.Default with
         {
-            Theme = AppTheme.Dark,
+            IdleTimeoutSeconds = 900,
             StayInTray = true,
             Vault = Path.Combine(_directory, "chosen.kdbx"),
             SendCrashReports = false,
@@ -652,10 +649,10 @@ public sealed class AppSettingsTests : IDisposable
     [InlineData("1,2,800,999999999")]
     public void Bounds_that_make_no_window_read_as_none_and_a_save_leaves_them_as_they_were(string bounds)
     {
-        File.WriteAllText(SettingsFile, $"[[settings]]\ntheme = \"dark\"\n\n[[window]]\nbounds = \"{bounds}\"\nlater = 1\n");
+        File.WriteAllText(SettingsFile, $"[[settings]]\nidle_timeout_seconds = 900\n\n[[window]]\nbounds = \"{bounds}\"\nlater = 1\n");
 
         Assert.True(AppSettings.TryLoad(SettingsFile, out var read));
-        Assert.Equal(AppTheme.Dark, read.Theme);
+        Assert.Equal(900, read.IdleTimeoutSeconds);
         Assert.Null(read.Window);
 
         Assert.True(AppSettings.Save(SettingsFile, read));
@@ -739,14 +736,14 @@ public sealed class AppSettingsTests : IDisposable
     [Fact]
     public void A_key_and_a_section_this_version_does_not_read_survive_a_save_and_a_choice_of_vault()
     {
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\"\nlater_choice = \"kept\"\nlater_count = 3\n\n[[later]]\nnames = [\"a\", \"b\"]\n");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nlater_choice = \"kept\"\nlater_count = 3\n\n[[later]]\nnames = [\"a\", \"b\"]\n");
         var vault = Path.Combine(_directory, "chosen.kdbx");
 
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { Theme = AppTheme.Light }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_directory, vault, onlyIfNone: false));
 
         var settings = AppSettings.Load(SettingsFile);
-        Assert.Equal(AppTheme.Light, settings.Theme);
+        Assert.Equal(1200, settings.IdleTimeoutSeconds);
         Assert.Equal(vault, settings.Vault);
 
         Assert.True(Toml.TryParse(File.ReadAllText(SettingsFile), TomlLimits.Paths, out var document, out var error), error);
@@ -811,22 +808,6 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
-    public void An_unrecognised_theme_falls_back_to_the_system_one()
-    {
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"solarized\"\n");
-
-        Assert.Equal(AppTheme.System, AppSettings.Load(SettingsFile).Theme);
-    }
-
-    [Fact]
-    public void A_theme_written_in_capitals_is_still_read()
-    {
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"Dark\"\n");
-
-        Assert.Equal(AppTheme.Dark, AppSettings.Load(SettingsFile).Theme);
-    }
-
-    [Fact]
     public void Saving_creates_the_directory_if_it_is_missing()
     {
         var nested = Path.Combine(_directory, "nested", "app.toml");
@@ -844,10 +825,10 @@ public sealed class AppSettingsTests : IDisposable
     {
         var unrecordable = Path.Combine(_directory, "say \"hi\".kdbx");
 
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Theme = AppTheme.Dark, Vault = unrecordable }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900, Vault = unrecordable }));
 
         Assert.True(AppSettings.TryLoad(SettingsFile, out var read));
-        Assert.Equal(AppTheme.Dark, read.Theme);
+        Assert.Equal(900, read.IdleTimeoutSeconds);
         Assert.Null(read.Vault);
     }
 

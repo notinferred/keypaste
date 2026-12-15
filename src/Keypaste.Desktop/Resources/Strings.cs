@@ -1093,7 +1093,6 @@ public static class Strings
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;
     public static string TheXDefault => Manager.GetString("TheXDefault", CultureInfo.CurrentUICulture)!;
-    public static string Theme => Manager.GetString("Theme", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheApp => Manager.GetString("ThenDeleteTheApp", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheFilesYouUnpackedFromKeypastesArchive => Manager.GetString("ThenDeleteTheFilesYouUnpackedFromKeypastesArchive", CultureInfo.CurrentUICulture)!;
     public static string ThenDeleteTheKeypasteAppImage => Manager.GetString("ThenDeleteTheKeypasteAppImage", CultureInfo.CurrentUICulture)!;
@@ -1106,7 +1105,6 @@ public static class Strings
     public static string ThisCopyRunsFromAnotherDisk => Manager.GetString("ThisCopyRunsFromAnotherDisk", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyRunsFromTheDiskImage => Manager.GetString("ThisCopyRunsFromTheDiskImage", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyWasUnpackedFromAnArchive => Manager.GetString("ThisCopyWasUnpackedFromAnArchive", CultureInfo.CurrentUICulture)!;
-    public static string ThisDesktopReportsNoLightOrDark => Manager.GetString("ThisDesktopReportsNoLightOrDark", CultureInfo.CurrentUICulture)!;
     public static string ThisFolder => Manager.GetString("ThisFolder", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoOneTimeCode => Manager.GetString("ThisItemHasNoOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;

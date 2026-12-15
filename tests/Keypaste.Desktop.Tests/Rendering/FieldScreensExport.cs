@@ -51,7 +51,7 @@ public sealed class FieldScreensExport
     });
 
     /// <summary>An item holding one field of each type, at rest, with Type and rules open, and while edited.</summary>
-    private static void DrawFieldRows(string output)
+    internal static void DrawFieldRows(string output)
     {
         using var demo = new ScreenDrawing.DemoVault();
         AddEveryType(demo.Path, AppClock.Start.AddDays(20));

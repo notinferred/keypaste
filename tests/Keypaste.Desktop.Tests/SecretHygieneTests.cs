@@ -628,7 +628,7 @@ public sealed class SecretHygieneTests
 
         var clipboard = new FakeClipboard();
         using var shell = new ShellViewModel(
-            session, fixture.Home, authority: null, applyTheme: null,
+            session, fixture.Home, authority: null,
             clipboard: clipboard, clock: new ManualClock(AppClock.Start));
 
         shell.Current = Destinations.All[0];

@@ -13,7 +13,7 @@
     <Border Name="AgentRulesIgnored" Classes="group padded" IsVisible="{Binding IsIgnored}">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
         <ctl:KpIcon Icon="triangle-alert" Size="16" Foreground="{DynamicResource KpDanger}" VerticalAlignment="Top" />
-        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                    ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
       </Grid>
     </Border>
@@ -117,8 +117,8 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ScopedRuleRow">
               <Grid Margin="14,0" MinHeight="40" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                  <TextBlock Classes="size-13" Text="{Binding Scope}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Scope}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Words}" Foreground="{DynamicResource KpTextSecondary}" VerticalAlignment="Center" />
+                  <TextBlock Classes="size-13" Text="{Binding Scope}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Scope}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Words}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
                   <Button Grid.Column="2" Name="RemoveScopedRule" Classes="sm ghost" Content="{x:Static res:Strings.Remove}"
                           AutomationProperties.Name="{Binding Scope, StringFormat='Remove the rule for {0}'}"
                           Command="{Binding $parent[UserControl].((vm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />

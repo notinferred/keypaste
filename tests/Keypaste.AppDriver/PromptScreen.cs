@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Prompts;
+using Keypaste.Desktop.Theme;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 
@@ -57,7 +58,7 @@ internal sealed class PromptScreen : IDisposable
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<Desktop.App>()
             .UseSkia()
-            .WithInterFont()
+            .WithBundledFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 
     /// <summary>Writes an exception the app would report as a crash to standard error, where a test's failure can quote it.</summary>

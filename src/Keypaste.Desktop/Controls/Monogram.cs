@@ -24,6 +24,9 @@ internal sealed class Monogram : Control
     private const double _iconShare = 0.56;
     private const double _markContrast = 3;
 
+    // The window's colour: the ink a mark takes on a brand too light to carry white.
+    private static readonly Color _darkInk = Color.FromRgb(0x03, 0x06, 0x0C);
+
     internal static readonly StyledProperty<string?> TitleProperty =
         AvaloniaProperty.Register<Monogram, string?>(nameof(Title));
 
@@ -151,23 +154,23 @@ internal sealed class Monogram : Control
             return;
         }
 
-        var typeface = new Typeface((FontFamily)this.FindResource("KpSans")!, FontStyle.Normal, FontWeight.Bold);
+        var typeface = new Typeface((FontFamily)this.FindResource("KpSans")!, FontStyle.Normal, FontWeight.SemiBold);
         var text = new FormattedText(letters, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, Math.Round(Size * (letters.Length > 1 ? 0.37 : 0.43)), this.FindResource("KpOnMonogram") as IBrush);
         context.DrawText(text, new Point(tile.X + ((Size - text.Width) / 2), tile.Y + ((Size - text.Height) / 2)));
     }
 
     /// <summary>The ink a service's mark takes on its brand's colour, or null where neither white nor ink keeps 3:1 on it.</summary>
     internal static Color? InkOn(Color brand) =>
-        AccentPalette.Contrast(Colors.White, brand) >= _markContrast ? Colors.White
-        : AccentPalette.Contrast(AccentPalette.Ink, brand) >= _markContrast ? AccentPalette.Ink
+        ContrastRatio.Of(Colors.White, brand) >= _markContrast ? Colors.White
+        : ContrastRatio.Of(_darkInk, brand) >= _markContrast ? _darkInk
         : null;
 
     // The mark on its brand's colour where it reads there, otherwise on the neutral tile in the text's ink.
     private void DrawService(DrawingContext context, Rect tile, double radius, Geometry glyph, Color brand)
     {
         var ink = InkOn(brand);
-        IBrush? ground = ink is null ? this.FindResource("KpBgActive") as IBrush : new SolidColorBrush(brand);
-        IBrush? mark = ink is { } on ? new SolidColorBrush(on) : this.FindResource("KpTextPrimary") as IBrush;
+        IBrush? ground = ink is null ? this.FindResource("KpSel") as IBrush : new SolidColorBrush(brand);
+        IBrush? mark = ink is { } on ? new SolidColorBrush(on) : this.FindResource("KpInk") as IBrush;
         context.DrawRectangle(ground, null, new RoundedRect(tile, radius));
 
         var edge = Size * _markShare;

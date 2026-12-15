@@ -51,8 +51,8 @@
       <ControlTemplate>
         <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
-        <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpBorderSubtle}" IsVisible="False" />
-        <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpTextSecondary}" IsVisible="False" />
+        <Border Name="Rule" Height="1" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
+        <Ellipse Name="ChangedDot" Width="6" Height="6" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Fill="{DynamicResource KpText2}" IsVisible="False" />
         <Grid Name="Columns" ColumnDefinitions="130,*,Auto" RowDefinitions="Auto,Auto" Margin="0,6">
           <TextBlock Name="Label"
                      Classes="label"
@@ -102,7 +102,7 @@
   <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- A row named by a control, such as a custom field's name being typed, keeps its value where the label's row keeps it. -->
   <Style Selector="ctl|FieldRow:named /template/ TextBlock#Label">
@@ -159,13 +159,13 @@
   <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector=":is(TextBlock).section-heading">
     <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="Margin" Value="14,0,0,0" />
   </Style>
   <Style Selector="ctl|FieldRow.top-label /template/ TextBlock#Label">
@@ -189,7 +189,7 @@
                   BorderThickness="1"
                   BorderBrush="Transparent"
                   Background="Transparent"
-                  CornerRadius="{DynamicResource KpRadiusField}">
+                  CornerRadius="{DynamicResource KpRadiusSmall}">
             <ContentPresenter Name="Value"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -215,8 +215,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
   </Style>
   <Style Selector="ctl|FieldCell.input:focus-within /template/ Border#Cell">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
     <Setter Property="Opacity" Value="0.5" />
@@ -254,12 +254,12 @@
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="12" />
   </Style>
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
-    <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
 
   <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
@@ -281,7 +281,7 @@
   <Style Selector="Border.group Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="Border.group Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
                    Border.group ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
@@ -293,7 +293,7 @@
   <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="TextAlignment" Value="Left" />
   </Style>
@@ -305,7 +305,7 @@
     <Setter Property="KeepsMaskRoom" Value="True" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -334,13 +334,13 @@
   <Style Selector=":is(TextBlock).row-section">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Border.row-tile">
     <Setter Property="Width" Value="30" />
     <Setter Property="Height" Value="30" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTile}" />
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
 </Styles>

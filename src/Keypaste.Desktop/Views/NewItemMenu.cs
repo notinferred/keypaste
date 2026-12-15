@@ -20,7 +20,7 @@ internal static class NewItemMenu
         AvaloniaProperty.RegisterAttached<MenuFlyout, bool>("OffersTemplates", typeof(NewItemMenu));
 
     /// <summary>The room the raised menu's style keeps round it for its shadow, as its margin.</summary>
-    internal static readonly Thickness ShadowRoom = new(24, 16, 24, 32);
+    internal static readonly Thickness ShadowRoom = new(60, 36, 60, 84);
 
     /// <summary>How far under its split button the menu opens.</summary>
     private const double _gap = 4;

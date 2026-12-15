@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// <b>It names no Avalonia type, and must not.</b> The clipboard arrives as
 /// <see cref="IAppClipboard"/>, the tick arrives on a <see cref="TimeProvider"/> timer, and the hop
 /// to the UI thread arrives as an injected <c>Action&lt;Action&gt;</c> — the same shape
-/// <c>ShellViewModel</c> takes <c>applyTheme</c> in, and for the same reason. The whole
+/// <c>ShellViewModel</c> takes <c>post</c> in, and for the same reason. The whole
 /// countdown is then assertable with a fake clock and no display, which is where the security
 /// assertions live (CONTRIBUTING.md requires tests on the secret path).
 /// </para>

@@ -30,7 +30,7 @@ public sealed class StartupSettingsScreenTests
         var changes = 0;
         preferences.Changed += (_, _) => changes++;
 
-        using (var screen = new SettingsViewModel(session, fixture.Home, preferences, _ => { }))
+        using (var screen = new SettingsViewModel(session, fixture.Home, preferences))
         {
             screen.StayInTray = !preferences.StaysInTray;
         }
@@ -47,7 +47,7 @@ public sealed class StartupSettingsScreenTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var preferences = new DesktopPreferences(fixture.Home);
-        using var screen = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+        using var screen = new SettingsViewModel(session, fixture.Home, preferences);
 
         Assert.False(screen.MinimizeToTray);
         Assert.False(preferences.MinimizesToTray);
@@ -61,7 +61,7 @@ public sealed class StartupSettingsScreenTests
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var preferences = new DesktopPreferences(fixture.Home);
 
-        using (var screen = new SettingsViewModel(session, fixture.Home, preferences, _ => { }))
+        using (var screen = new SettingsViewModel(session, fixture.Home, preferences))
         {
             screen.StayInTray = true;
             screen.MinimizeToTray = true;
@@ -83,7 +83,7 @@ public sealed class StartupSettingsScreenTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var login = new FakeLoginItem();
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { }) { Login = login };
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login };
 
         Assert.True(screen.OpenAtLoginSupported);
         Assert.False(screen.OpenAtLogin);
@@ -105,7 +105,7 @@ public sealed class StartupSettingsScreenTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
         var login = new FakeLoginItem { Approves = false };
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { }) { Login = login };
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home)) { Login = login };
         Assert.False(screen.HasOpenAtLoginNote);
 
         screen.OpenAtLogin = true;
@@ -125,7 +125,7 @@ public sealed class StartupSettingsScreenTests
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { })
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home))
         {
             Login = new FakeLoginItem { Refuses = true },
         };
@@ -141,7 +141,7 @@ public sealed class StartupSettingsScreenTests
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { })
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home))
         {
             Login = new FakeLoginItem { RunsFromTemporaryLocation = true },
         };
@@ -157,7 +157,7 @@ public sealed class StartupSettingsScreenTests
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { });
+        using var screen = new SettingsViewModel(session, fixture.Home, new DesktopPreferences(fixture.Home));
 
         Assert.False(screen.OpenAtLoginSupported);
         screen.OpenAtLogin = true;

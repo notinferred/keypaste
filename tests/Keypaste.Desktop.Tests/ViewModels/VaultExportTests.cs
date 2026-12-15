@@ -152,5 +152,5 @@ public sealed class VaultExportTests
     }
 
     private static SettingsViewModel Screen(AppVaultSession session, TempVault fixture, FakeVaultFilePicker picker) =>
-        new(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { }, picker);
+        new(session, fixture.Home, new DesktopPreferences(fixture.Home), picker);
 }

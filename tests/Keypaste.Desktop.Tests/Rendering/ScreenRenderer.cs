@@ -25,7 +25,7 @@ public sealed class ScreenRenderer
             select (locale.Item1, locale.Item2, screen)];
 
     public static TheoryData<string, string> PromptsInEachPalette() =>
-        [.. from palette in new[] { "dark", "light" }
+        [.. from palette in new[] { "dark", "high-contrast-dark" }
             from prompt in ScreenDrawing.Prompts.Keys
             select (palette, prompt)];
 
@@ -58,8 +58,8 @@ public sealed class ScreenRenderer
         try
         {
             PlatformTheme.Set(
-                palette == "light" ? Avalonia.Platform.PlatformThemeVariant.Light : Avalonia.Platform.PlatformThemeVariant.Dark,
-                Avalonia.Platform.ColorContrastPreference.NoPreference);
+                Avalonia.Platform.PlatformThemeVariant.Dark,
+                palette == "high-contrast-dark" ? Avalonia.Platform.ColorContrastPreference.High : Avalonia.Platform.ColorContrastPreference.NoPreference);
             draw(english);
 
             using (PseudoLocale.RightToLeft())

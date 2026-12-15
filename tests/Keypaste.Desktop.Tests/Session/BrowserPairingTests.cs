@@ -211,7 +211,7 @@ public sealed partial class BrowserPairingTests
         await using var app = await PromptedApp.StartAsync();
         await PairAsync(app, "work laptop");
         using var browserFill = new BrowserFillViewModel(app.Authority);
-        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home), _ => { }) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
+        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home)) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
         var window = new Window { Content = new SettingsView { DataContext = settings } };
         window.Show();
         WindowInput.Drain();

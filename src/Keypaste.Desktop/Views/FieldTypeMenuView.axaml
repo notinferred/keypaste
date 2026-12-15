@@ -9,7 +9,7 @@
              x:DataType="vm:FieldTypeMenu">
   <UserControl.Styles>
     <Style Selector="TextBlock.group">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
       <Setter Property="Margin" Value="10,6,0,4" />
     </Style>
     <Style Selector="Button.type-option">
@@ -20,13 +20,13 @@
       <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Button.type-option.chosen /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
     </Style>
     <Style Selector="Button.type-option:disabled ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
     <Style Selector="Button.type-option:disabled TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
     <Style Selector="TextBlock.guessed">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
@@ -41,10 +41,10 @@
               AutomationProperties.Name="{Binding Spoken}"
               AutomationProperties.AutomationId="{Binding Type, StringFormat='FieldTypeOption:{0}'}">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-          <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+          <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="2" Classes="caption guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
-          <ctl:KpIcon Grid.Column="3" Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+          <ctl:KpIcon Grid.Column="3" Icon="eye-off" Size="14" Foreground="{DynamicResource KpMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
         </Grid>
       </Button>
     </DataTemplate>
@@ -61,7 +61,7 @@
       <TextBlock Classes="group size-11-5" Text="{x:Static res:Strings.Special}" />
       <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,10,0,0">
-        <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+        <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
         <TextBlock Classes="caption" Text="{x:Static res:Strings.StartsHidden}" VerticalAlignment="Center" />
       </StackPanel>
     </StackPanel>

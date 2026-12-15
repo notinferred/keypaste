@@ -206,7 +206,7 @@ public sealed class MinimizeLockTests
     private static App Current => (App)Application.Current!;
 
     private static SettingsViewModel Screen(Armed app, TempVault fixture) =>
-        new(app.Session, fixture.Home, app.Preferences, _ => { });
+        new(app.Session, fixture.Home, app.Preferences);
 
     private static void Save(TempVault fixture, AppSettings settings) =>
         AppSettings.Save(KeypasteHome.SettingsPath(fixture.Home), settings);
@@ -215,17 +215,7 @@ public sealed class MinimizeLockTests
     private static Task Started(Action<TempVault> body) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-
-        try
-        {
-            body(fixture);
-        }
-        finally
-        {
-            // The application object is one per assembly; a test that left a theme behind would be
-            // changing what another one renders in.
-            ((App)Current).ApplyTheme(Core.Settings.AppTheme.System);
-        }
+        body(fixture);
     });
 
     /// <summary>

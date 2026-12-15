@@ -13,6 +13,7 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Theme;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Infrastructure;
 
@@ -279,5 +280,5 @@ internal static class Program
         AppBuilder.Configure(app)
             .UsePlatformDetect()
             .With(new MacOSPlatformOptions { ShowInDock = showsInDock, DisableDefaultApplicationMenuItems = true })
-            .WithInterFont();
+            .WithBundledFonts();
 }

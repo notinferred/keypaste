@@ -63,7 +63,7 @@ public sealed class ChosenVaultTests : IDisposable
     [Fact]
     public void ChoosingAnother_ReplacesIt_AndKeepsEveryOtherPreference()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900, Theme = AppTheme.Dark, LockWhenMinimized = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900, LockWhenMinimized = true });
         ChosenVault.Choose(_home, Vault("a.kdbx"), onlyIfNone: true);
 
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_home, Vault("b.kdbx"), onlyIfNone: false));
@@ -71,7 +71,6 @@ public sealed class ChosenVaultTests : IDisposable
         var settings = AppSettings.Load(SettingsFile);
         Assert.Equal(Vault("b.kdbx"), settings.Vault);
         Assert.Equal(900, settings.IdleTimeoutSeconds);
-        Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.True(settings.LockWhenMinimized);
     }
 
@@ -79,7 +78,7 @@ public sealed class ChosenVaultTests : IDisposable
     public void AFileThatDoesNotParse_IsLeftExactlyAsItIs()
     {
         Directory.CreateDirectory(_home);
-        File.WriteAllText(SettingsFile, "[[settings]]\ntheme = \"dark\nvault = ");
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = \"900\nvault = ");
         var before = File.ReadAllBytes(SettingsFile);
 
         Assert.Equal(ChooseOutcome.Unreadable, ChosenVault.Choose(_home, Vault("a.kdbx"), onlyIfNone: false));

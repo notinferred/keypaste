@@ -47,7 +47,7 @@
                                AutomationProperties.Name="{Binding Title}" />
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <TextBlock Classes="size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                      <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextSecondary}" />
+                      <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Place, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpText2}" />
                     </TextBlock>
                     <TextBlock Classes="claim-muted size-11" Text="{Binding Changed}" IsVisible="{Binding HasChanged}" />
                     <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" CornerRadius="4" Padding="6,0"
@@ -57,7 +57,7 @@
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <ctl:RevealedValue x:Name="OptionValue" Source="{Binding Revealed}" MaskedLength="7" MaxWidth="140"
-                                       FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpTextSecondary}" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center"
                                        AutomationProperties.Name="{Binding Title, StringFormat='The value in {0}'}" />
                     <ctl:RevealButton Classes="icon ghost sm" VerticalAlignment="Center" Target="{Binding #OptionValue}" Subject="{Binding Title, StringFormat='the value in {0}'}" />
                   </StackPanel>

@@ -34,7 +34,12 @@ public sealed class ImportScreensExport
         Directory.CreateDirectory(output!);
         InterfaceZoom.Set(100);
         PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
+        Draw(output!);
+    });
 
+    /// <summary>Draws the import and New item frames into <paramref name="output"/>.</summary>
+    internal static void Draw(string output)
+    {
         using var demo = new ScreenDrawing.DemoVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
 
@@ -50,10 +55,10 @@ public sealed class ImportScreensExport
         window.Show();
         WindowInput.Drain();
 
-        DrawImport(window, shell, clipboard, output!);
-        DrawNewItem(window, shell, clipboard, output!);
+        DrawImport(window, shell, clipboard, output);
+        DrawNewItem(window, shell, clipboard, output);
         window.Close();
-    });
+    }
 
     /// <summary>A pasted .env: each line's chip, the type menu open on a guess, a type chosen, and Link to unticked.</summary>
     private static void DrawImport(Window window, ShellViewModel shell, FakeClipboard clipboard, string output)

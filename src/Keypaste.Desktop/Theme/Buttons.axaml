@@ -21,7 +21,7 @@
   -->
 
   <Style Selector="Button, ToggleButton, RepeatButton">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -67,7 +67,7 @@
   <!-- A disabled primary is greyed as macOS greys a default button. -->
   <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundDisabled}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Button.accent">
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -94,23 +94,23 @@
   <Style Selector="Button.ghost /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:checked /template/ ContentPresenter#PART_ContentPresenter,
                    Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="Button.ghost:disabled /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.ghost:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
   <!-- danger -->
@@ -128,7 +128,7 @@
   </Style>
   <Style Selector="Button.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
   <!-- icon -->
@@ -165,15 +165,15 @@
   <!-- A link is text, not a signal: the view's one accent element is its primary action or live signal. -->
   <Style Selector="Button.link /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- An item's History, as Mail draws a link in its header: the accent as text, 600. -->
   <Style Selector="Button.link.accent">
@@ -184,7 +184,7 @@
   </Style>
   <Style Selector="Button.link:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
   <!-- An Expander's header, which stays a ghost button whether it is open or not. -->
@@ -196,14 +196,14 @@
   <Style Selector="ToggleButton.disclosure /template/ ContentPresenter#PART_ContentPresenter,
                    ToggleButton.disclosure:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ToggleButton.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ToggleButton.disclosure:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
   <!-- The ⋯ button: plain until hovered, and raised while its menu is open. -->
@@ -216,15 +216,15 @@
   </Style>
   <Style Selector="Button.more /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.more:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.more:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- capsule: a toolbar's quiet pill, a step off the window as a group is, a step further under the pointer; never the accent. -->
@@ -241,18 +241,18 @@
   </Style>
   <Style Selector="Button.capsule /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.capsule:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.capsule:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.capsule:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
   </Style>
   <Style Selector="Button.capsule:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
   <!-- A wait is not a refusal: a busy button keeps the look it had, though its command is disabled while it runs. -->
@@ -273,14 +273,14 @@
   <Style Selector="Border.split">
     <Setter Property="Height" Value="28" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
-    <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
   </Style>
   <Style Selector="Border.split-line">
     <Setter Property="Width" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource KpBorderDefault}" />
+    <Setter Property="Background" Value="{DynamicResource KpRingSurface}" />
   </Style>
   <Style Selector="Button.split-face, Button.split-menu">
     <Setter Property="MinHeight" Value="0" />
@@ -292,7 +292,7 @@
     <Setter Property="CornerRadius" Value="14,0,0,14" />
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
-        <Border Margin="-4" BorderThickness="2" CornerRadius="18,4,4,18" BorderBrush="{DynamicResource KpFocusRing}" />
+        <Border Margin="-4" BorderThickness="2" CornerRadius="18,4,4,18" BorderBrush="{DynamicResource KpAccent}" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>
@@ -303,22 +303,22 @@
     <Setter Property="CornerRadius" Value="0,14,14,0" />
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
-        <Border Margin="-4" BorderThickness="2" CornerRadius="4,18,18,4" BorderBrush="{DynamicResource KpFocusRing}" />
+        <Border Margin="-4" BorderThickness="2" CornerRadius="4,18,18,4" BorderBrush="{DynamicResource KpAccent}" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>
   <Style Selector="Button.split-face /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.split-face:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="Button.split-face:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.split-menu:pressed /template/ ContentPresenter#PART_ContentPresenter,
                    Button.split-menu:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
 </Styles>

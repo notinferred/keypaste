@@ -25,7 +25,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
           <ctl:KpIcon Grid.Column="0" Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpDanger}" />
           <TextBlock Grid.Column="1" Text="{Binding EmptyPrompt}" TextWrapping="Wrap" Classes="size-13"
-                     VerticalAlignment="Center" Foreground="{DynamicResource KpTextPrimary}" />
+                     VerticalAlignment="Center" Foreground="{DynamicResource KpInk}" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelEmptyCommand}" />
             <Button Classes="danger" Content="{x:Static res:Strings.EmptyTrash}" Command="{Binding ConfirmEmptyCommand}" />
@@ -39,7 +39,7 @@
     <ctl:ListDetail x:Name="Split" ListWidth="280" ShowsDetail="{Binding HasSelection}">
 
       <!-- The list: its header with the title and the sort, then the two-line rows. A row carries no field value, because RecycledEntry has none. -->
-      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
+      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="16,0,12,0">
             <Grid Height="46" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
@@ -83,7 +83,7 @@
           </StackPanel>
 
           <!-- Every row at once, so it is offered only while there is something to empty. -->
-          <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KpBorderSubtle}" Padding="0,8,0,0" Margin="12,0,12,12" IsVisible="{Binding !IsEmpty}">
+          <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource KpLine}" Padding="0,8,0,0" Margin="12,0,12,12" IsVisible="{Binding !IsEmpty}">
             <Button Name="EmptyButton" Classes="ghost" HorizontalAlignment="Left" Command="{Binding EmptyCommand}" AutomationProperties.Name="{x:Static res:Strings.EmptyTrash}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ctl:KpIcon Icon="trash-2" Size="14" />

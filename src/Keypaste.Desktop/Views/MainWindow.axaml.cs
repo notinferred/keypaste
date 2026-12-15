@@ -127,7 +127,7 @@ internal sealed partial class MainWindow : Window
     internal void AskForVibrancy(bool reduceTransparency)
     {
         _reduceTransparency = reduceTransparency;
-        var highContrast = ActualThemeVariant == HighContrast.Dark || ActualThemeVariant == HighContrast.Light;
+        var highContrast = ActualThemeVariant == HighContrast.Dark;
         var wanted = OperatingSystem.IsMacOS() && !reduceTransparency && !highContrast;
         TransparencyLevelHint = wanted ? [WindowTransparencyLevel.AcrylicBlur] : [WindowTransparencyLevel.None];
         ShowVibrancy();
@@ -159,7 +159,7 @@ internal sealed partial class MainWindow : Window
         }
         else
         {
-            this[!BackgroundProperty] = this.GetResourceObservable("KpBgApp").ToBinding();
+            this[!BackgroundProperty] = this.GetResourceObservable("KpWindow").ToBinding();
         }
 
         (root.Content as ShellView)?.ShowVibrancy(vibrant);

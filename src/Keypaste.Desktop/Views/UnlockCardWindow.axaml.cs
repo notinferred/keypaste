@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -29,22 +28,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private const double _screenGap = 8;
     private const double _shadowBand = 24;
     private const string _arming = "arming";
-
-    // The card's dark values, a blue-black ground under cooler text than the app's grey Dark, held over the theme tokens in Dark alone; light and high contrast keep the app's.
-    private static readonly (string Key, Color Color)[] _designDark =
-    [
-        ("KpBgCard", Color.Parse("#0b111c")),
-        ("KpBorderSubtle", Color.Parse("#17FFFFFF")),
-        ("KpTextPrimary", Color.Parse("#e6ebf3")),
-        ("KpTextMuted", Color.Parse("#8a96a8")),
-        ("KpTextDisabled", Color.Parse("#5d6878")),
-        ("KpAccent", Color.Parse("#4b93ff")),
-        ("KpOnAccent", Colors.White),
-        ("KpDanger", Color.Parse("#ff9b9b")),
-        ("KpBgHover", Color.Parse("#0DFFFFFF")),
-        ("KpInfo", Color.Parse("#b4a6ff")),
-        ("CardAgentLine", Color.Parse("#38B4A6FF")),
-    ];
 
     private readonly TimeProvider _clock;
     private UnlockViewModel? _form;
@@ -71,8 +54,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         password.Pasting = () => _form?.PasteAsync() ?? Task.CompletedTask;
 
         Hold(true);
-        FollowTheme();
-        ActualThemeVariantChanged += (_, _) => FollowTheme();
         Opened += (_, _) => PlaceInCorner();
         Activated += (_, _) =>
         {
@@ -124,27 +105,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         var x = area.Right - size.Width + inset;
         var y = corner == CardCorner.BottomRight ? area.Bottom - size.Height + inset : area.Y;
         return new PixelPoint(Math.Max(area.X, x), Math.Max(area.Y, y));
-    }
-
-    // In Dark the card takes its own values; in any other theme, high contrast's dark included, the app's tokens, and the agent ring is the app's agent-like KpInfo.
-    private void FollowTheme()
-    {
-        var designs = ActualThemeVariant == ThemeVariant.Dark;
-
-        foreach (var (key, color) in _designDark)
-        {
-            Resources.Remove(key);
-
-            if (designs)
-            {
-                Resources[key] = new SolidColorBrush(color);
-            }
-        }
-
-        if (!designs && this.TryFindResource("KpInfo", ActualThemeVariant, out var info) && info is ISolidColorBrush agent)
-        {
-            Resources["CardAgentLine"] = new SolidColorBrush(agent.Color);
-        }
     }
 
     private MaskedInput PasswordField => this.FindControl<MaskedInput>("Password")!;

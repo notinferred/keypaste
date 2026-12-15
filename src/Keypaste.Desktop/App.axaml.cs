@@ -102,9 +102,9 @@ internal sealed partial class App : Application, IDisposable
     private Core.Settings.WindowLayout? _untouchedLayout;
     private const string _scrollBarsAutoHide = "KpScrollBarsAutoHide";
 
-    private Core.Settings.AppTheme _theme = Core.Settings.AppTheme.System;
-    private PlatformThemeVariant _platformTheme = PlatformThemeVariant.Dark;
-    private ColorContrastPreference _platformContrast = ColorContrastPreference.NoPreference;
+    private bool _platformAsksForContrast;
+    private bool _desktopAsksForContrast;
+    private IDisposable? _desktopContrast;
 
     public override void Initialize()
     {
@@ -172,7 +172,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (OperatingSystem.IsLinux())
         {
-            _ = AskTheDesktopAboutLightOrDarkAsync();
+            _ = FollowTheDesktopsContrastAsync();
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
@@ -1067,8 +1067,6 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
-        ApplyTheme(preferences.Current.Theme);
-
         return NewSession(preferences, clock);
     }
 
@@ -1545,7 +1543,6 @@ internal sealed partial class App : Application, IDisposable
             anchor.Session,
             Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable),
             anchor.Authority,
-            ApplyTheme,
             Clipboards(_window),
             TimeProvider.System,
             action => Dispatcher.UIThread.Post(action),
@@ -1556,7 +1553,6 @@ internal sealed partial class App : Application, IDisposable
             WebLaunchers(_window))
         {
             ShareTransport = ShareTransport,
-            OffersTheme = !SystemReportsLightOrDark,
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
@@ -1891,46 +1887,31 @@ internal sealed partial class App : Application, IDisposable
         return list;
     }
 
-    /// <summary>
-    /// Applies a theme choice where one counts. <c>System</c> paints in the operating system's light or
-    /// dark setting, and keeps doing so as it changes.
-    /// </summary>
-    /// <remarks>
-    /// System is the platform's current variant set explicitly, not <see cref="ThemeVariant.Default"/>:
-    /// once Light or Dark had been requested, Avalonia's Default left the app with no variant at all,
-    /// painting neither palette, until the platform next changed.
-    /// </remarks>
-    internal void ApplyTheme(Core.Settings.AppTheme theme)
+    /// <summary>Whether the platform, as Avalonia reports it, asks for more contrast.</summary>
+    internal bool PlatformAsksForContrast
     {
-        _theme = theme;
-        RequestedThemeVariant = ChosenVariant();
-    }
-
-    /// <summary>Whether the system reports light or dark, when it wins over <c>app.toml</c>'s theme, which is then kept unread. macOS and Windows always do; a Linux desktop says, once <see cref="SystemAppearance"/> has asked it.</summary>
-    internal bool SystemReportsLightOrDark
-    {
-        get;
+        get => _platformAsksForContrast;
         set
         {
-            field = value;
-            RequestedThemeVariant = ChosenVariant();
+            _platformAsksForContrast = value;
+            ApplyContrast();
         }
-    } = !OperatingSystem.IsLinux();
-
-    /// <summary>The system says light or dark wherever it reports one, and Settings only where it does not; only the system says high contrast, so a person who needs it keeps it under either.</summary>
-    private ThemeVariant ChosenVariant()
-    {
-        var dark = (SystemReportsLightOrDark ? Core.Settings.AppTheme.System : _theme) switch
-        {
-            Core.Settings.AppTheme.Light => false,
-            Core.Settings.AppTheme.Dark => true,
-            _ => _platformTheme == PlatformThemeVariant.Dark,
-        };
-
-        return _platformContrast == ColorContrastPreference.High
-            ? (dark ? HighContrast.Dark : HighContrast.Light)
-            : (dark ? ThemeVariant.Dark : ThemeVariant.Light);
     }
+
+    /// <summary>Whether a Linux desktop's settings portal asks for more contrast, which Avalonia does not report.</summary>
+    internal bool DesktopAsksForContrast
+    {
+        get => _desktopAsksForContrast;
+        set
+        {
+            _desktopAsksForContrast = value;
+            ApplyContrast();
+        }
+    }
+
+    /// <summary>The app is dark, in its high-contrast variant while the system asks for more contrast, whatever its light or dark setting.</summary>
+    private void ApplyContrast() =>
+        RequestedThemeVariant = _platformAsksForContrast || _desktopAsksForContrast ? HighContrast.Dark : ThemeVariant.Dark;
 
     /// <summary>Whether scroll bars hide until scrolled. The person may have changed the system's setting while away, so a window coming forward reads it again.</summary>
     internal bool ScrollBarsAutoHide
@@ -1944,57 +1925,22 @@ internal sealed partial class App : Application, IDisposable
         UiThread.Post(() => ScrollBarsAutoHide = autoHide);
     }
 
-    private async Task AskTheDesktopAboutLightOrDarkAsync()
+    // Avalonia reads no contrast setting from a Linux desktop, so the settings portal is asked and followed for the app's life.
+    private async Task FollowTheDesktopsContrastAsync()
     {
-        var reports = await SystemAppearance.LinuxReportsLightOrDarkAsync(Tmds.DBus.Protocol.DBusAddress.Session).ConfigureAwait(false);
-        UiThread.Post(() => SystemReportsLightOrDark = reports);
+        _desktopContrast = await SystemAppearance.FollowContrastAsync(
+            Tmds.DBus.Protocol.DBusAddress.Session,
+            higher => UiThread.Post(() => DesktopAsksForContrast = higher)).ConfigureAwait(false);
     }
 
-    /// <summary>Tracks the operating system's light or dark setting, followed unless Settings' choice counts, and its contrast preference and accent, always followed.</summary>
+    /// <summary>Follows the platform's contrast preference as it changes.</summary>
     private void FollowPlatformTheme()
     {
-        ApplyAccent(PlatformSettings?.GetColorValues().AccentColor1);
+        PlatformAsksForContrast = PlatformSettings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
 
-        if (PlatformSettings is not { } settings)
+        if (PlatformSettings is { } settings)
         {
-            return;
-        }
-
-        // What Avalonia has already resolved from the platform, when it has; its settings' own answer otherwise.
-        _platformTheme = ActualThemeVariant == ThemeVariant.Dark ? PlatformThemeVariant.Dark
-            : ActualThemeVariant == ThemeVariant.Light ? PlatformThemeVariant.Light
-            : settings.GetColorValues().ThemeVariant;
-        _platformContrast = settings.GetColorValues().ContrastPreference;
-        settings.ColorValuesChanged += (_, values) =>
-        {
-            _platformTheme = values.ThemeVariant;
-            _platformContrast = values.ContrastPreference;
-            ApplyAccent(values.AccentColor1);
-            RequestedThemeVariant = ChosenVariant();
-        };
-
-        if (_platformContrast == ColorContrastPreference.High)
-        {
-            RequestedThemeVariant = ChosenVariant();
-        }
-    }
-
-    /// <summary>Sets every accent resource, in each palette, from the system's accent, or system blue where it reports none.</summary>
-    internal void ApplyAccent(Color? system)
-    {
-        foreach (var (variant, accent) in AccentPalette.Resources(system, Resources))
-        {
-            if (Resources.ThemeDictionaries.TryGetValue(variant, out var held) && held is ResourceDictionary current)
-            {
-                foreach (var (key, value) in accent)
-                {
-                    current[key] = value;
-                }
-            }
-            else
-            {
-                Resources.ThemeDictionaries[variant] = accent;
-            }
+            settings.ColorValuesChanged += (_, values) => PlatformAsksForContrast = values.ContrastPreference == ColorContrastPreference.High;
         }
     }
 
@@ -2008,6 +1954,7 @@ internal sealed partial class App : Application, IDisposable
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
         _minimize?.Dispose();
+        _desktopContrast?.Dispose();
         _minimize = null;
         _minimizeToTray?.Dispose();
         _minimizeToTray = null;

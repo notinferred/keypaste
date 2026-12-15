@@ -19,13 +19,13 @@
                   Margin="-2"
                   BorderThickness="2"
                   CornerRadius="8"
-                  BorderBrush="{DynamicResource KpFieldGlowBrush}"
+                  BorderBrush="{DynamicResource KpAccent}"
                   IsVisible="False" />
           <Border Name="Frame"
                   Background="{DynamicResource TextControlBackground}"
                   BorderBrush="{DynamicResource KpBorderControl}"
                   BorderThickness="1"
-                  CornerRadius="{DynamicResource KpRadiusField}"
+                  CornerRadius="{DynamicResource KpRadiusSmall}"
                   Padding="{TemplateBinding Padding}">
             <Grid ColumnDefinitions="*,Auto">
               <Panel>
@@ -33,24 +33,24 @@
                            FontFamily="{DynamicResource KpSans}"
                            FontSize="13"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpTextMuted}"
+                           Foreground="{DynamicResource KpMuted}"
                            IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                 <!-- A long value, such as a generated passphrase, wraps onto more lines rather than drawing past the field. -->
                 <TextBlock Name="Dots"
                            Text="{TemplateBinding Display}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpTextPrimary}"
+                           Foreground="{DynamicResource KpInk}"
                            IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                 <ctl:DrawnText Text="{TemplateBinding Shown}"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource KpTextPrimary}"
+                               Foreground="{DynamicResource KpInk}"
                                IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
                 <ctl:RevealedValue Name="PART_Revealed"
                                    FontFamily="{TemplateBinding FontFamily}"
                                    FontSize="{TemplateBinding FontSize}"
-                                   Foreground="{DynamicResource KpTextPrimary}"
+                                   Foreground="{DynamicResource KpInk}"
                                    VerticalAlignment="Center"
                                    ClipToBounds="True"
                                    KeepsMaskRoom="True"
@@ -76,7 +76,7 @@
     <!-- A keyboard-first app whose focus is invisible is not keyboard-first. This is never
          removed, and that is a review rule rather than a preference. -->
     <Style Selector="^:focus /template/ Border#Frame">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="^:focus /template/ Border#FocusRing">
       <Setter Property="IsVisible" Value="True" />
@@ -114,7 +114,7 @@
           <ctl:KpIcon Icon="{TemplateBinding Icon}"
                       Size="20"
                       HorizontalAlignment="Center"
-                      Foreground="{DynamicResource KpTextMuted}"
+                      Foreground="{DynamicResource KpMuted}"
                       IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Name="PART_Text"
                      Text="{TemplateBinding Text}"
@@ -122,7 +122,7 @@
                      FontWeight="SemiBold"
                      TextAlignment="Center"
                      TextWrapping="Wrap"
-                     Foreground="{DynamicResource KpTextPrimary}" />
+                     Foreground="{DynamicResource KpInk}" />
           <TextBlock Name="PART_Helper"
                      Classes="caption"
                      ctl:MachineRuns.InText="True"
@@ -143,7 +143,7 @@
 
   <ControlTheme x:Key="KpCard" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
   </ControlTheme>

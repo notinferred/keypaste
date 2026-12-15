@@ -94,7 +94,7 @@
       <ScrollViewer Margin="-4,-4,-12,-4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="4,4,12,4" Spacing="12">
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <ctl:KpIcon Grid.Column="0" Icon="link" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpTextMuted}" />
+            <ctl:KpIcon Grid.Column="0" Icon="link" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
             <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.SharedWithYou}" VerticalAlignment="Center" />
             <Button Grid.Column="2" Name="CloseReceiveX" Classes="icon ghost sm"
                     ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.Close}"

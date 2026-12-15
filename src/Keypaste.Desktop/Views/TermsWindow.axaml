@@ -21,14 +21,14 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Margin" Value="0,8,0,0" />
       <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <!-- Selectable text takes a tab stop of its own by default, which would put every paragraph between the keyboard and Close. -->
     <Style Selector="SelectableTextBlock.terms-text">
       <Setter Property="IsTabStop" Value="False" />
       <Setter Property="LineHeight" Value="18.75" />
       <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
   </Window.Styles>
 

@@ -39,7 +39,7 @@ public sealed class RuleScreensExport
         await Draw(root!);
     });
 
-    private static async Task Draw(string output)
+    internal static async Task Draw(string output)
     {
         using var demo = new ScreenDrawing.DemoVault();
         var clock = new ManualClock(AppClock.Start);
