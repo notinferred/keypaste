@@ -86,7 +86,7 @@ public sealed class LostProjectTagCheckTests : IDisposable
         Assert.Empty(LostProjectTagCheck.Scan(vault));
     }
 
-    /// <summary>The edit that removes a tag also gives keypaste 1.0.0's agent mark its new name, which is no change beyond the tag.</summary>
+    /// <summary>The unlock's upgrade gives keypaste 1.0.0's agent mark its new name, which is no change beyond the tag a later edit removes.</summary>
     [Fact]
     public void A_tag_removed_alone_from_an_item_under_1_0_0s_agent_mark_is_not_found()
     {
@@ -99,6 +99,7 @@ public sealed class LostProjectTagCheckTests : IDisposable
 
         using (var vault = ClaimedVault.Open(VaultPath, _master))
         {
+            Upgrades.VaultUpgrade.Run(vault);
             Assert.True(vault.RemoveTags(_stripe, ["env:billing"]));
             vault.Save();
             Assert.Equal("claude-code", vault.AgentThatCreated(_stripe));

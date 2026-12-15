@@ -16,6 +16,30 @@ internal static class AgentRulesUpgrade
     /// <summary>The key of <c>[[rules]]</c> holding the file's format version.</summary>
     internal const string FormatKey = "format";
 
+    /// <summary>The section keypaste 1.0.0 kept a login a browser filled on a site in, its keys after it; read only for the seal over it.</summary>
+    internal const string FillTable = "fill";
+
+    /// <summary>The browser pairing a <c>[[fill]]</c> named.</summary>
+    internal const string FillPairingKey = "pairing";
+
+    /// <summary>When that pairing was made.</summary>
+    internal const string FillPairedKey = "paired";
+
+    /// <summary>The page's origin, as the first such files kept it.</summary>
+    internal const string FillOriginKey = "origin";
+
+    /// <summary>The site, as later such files kept it.</summary>
+    internal const string FillSiteKey = "site";
+
+    /// <summary>The comment keypaste 1.0.0 wrote beside each agent's run, a number, which a seal it wrote covers.</summary>
+    internal const string NumberedRunComment = "1 lets it ask to run commands, each run asked";
+
+    /// <summary>An agent's run as keypaste 1.0.0 wrote it: 1 for its own On, 0 for following Every agent, whose run it left off.</summary>
+    internal static int NumberedRun(bool? run) => run == true ? 1 : 0;
+
+    /// <summary>An agent's run read from the number keypaste 1.0.0 wrote: its own On for 1, following Every agent for 0.</summary>
+    internal static bool? RunOfNumber(int number) => number == 1 ? true : null;
+
     /// <summary>Whether a remembered answer an earlier build wrote survives the upgrade: only an Always block, which never released anything.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>True for a block.</returns>

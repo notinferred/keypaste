@@ -94,6 +94,15 @@ public sealed class Vault : IDisposable
 
         if (copyOf is not null)
         {
+            // A copy this vault opens to reload or merge its file holds what another program saved there, which may be what an earlier
+            // keypaste wrote: the one that may save is converted as the unlock converted this one, before its upkeep reads it.
+            if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
+            {
+                _pending = true;
+                _changes++;
+                _upgradesFormat = converted.FormatUpgraded;
+            }
+
             lock (copyOf._state)
             {
                 _onOpen = copyOf._onOpen;
@@ -205,17 +214,8 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var earlier = (_interop.FormatVersion ?? 0) < VaultFormat.Current;
-            var renamed = _interop.RenameRetiredTokens();
-            var kinds = _interop.RenameFormerKinds();
-            var typed = _interop.GuessUntypedFields();
-            var moved = _interop.SplitHomeItems(out var retired);
-            Projects.ProjectRecords.FollowSplit(_interop.ReadProjectRecords(), moved, _interop.WriteProjectRecord);
-            Projects.ImportRecords.FollowSplit(_interop.ReadImports(), moved, _interop.RewriteImport);
-            var references = _interop.FollowSplitReferences(moved);
-            _interop.WriteFormatVersion();
-
-            var changes = new VaultShapeChanges(earlier, renamed, typed, moved.Count, retired, references) { KindsRenamed = kinds, Moved = moved };
+            var changes = _interop.ConvertShapes();
+            var earlier = changes.FormatUpgraded;
 
             if (changes.Changed)
             {
@@ -502,7 +502,10 @@ public sealed class Vault : IDisposable
 
                 var outcome = file._interop.MergeFrom(_interop, _base, out report);
 
-                if (report is { TookFromOpenCopy: true })
+                // What the merge brought back from a copy an earlier keypaste saved is converted too.
+                var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
+
+                if (report is { TookFromOpenCopy: true } || converted)
                 {
                     file._pending = true;
                     file._changes++;

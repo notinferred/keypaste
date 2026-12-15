@@ -210,7 +210,6 @@ internal static class VaultSession
             try
             {
                 using var vault = Vault.Open(claim, path, master, keyfile);
-                ProjectUpkeep.Attach(vault);
 
                 if (!Upgraded(vault, context))
                 {
@@ -218,7 +217,14 @@ internal static class VaultSession
                     return false;
                 }
 
+                ProjectUpkeep.Attach(vault);
                 return true;
+            }
+            catch (VaultChangedOnDiskException)
+            {
+                context.Stderr.WriteLine($"keypaste: {Needs}, and another program saved it while keypaste was upgrading it, so nothing was changed. Run the command again.");
+                refused = ExitCode.Refused;
+                return false;
             }
             catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException && ex is not InvalidMasterPasswordException)
             {

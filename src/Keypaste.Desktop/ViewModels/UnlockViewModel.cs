@@ -365,13 +365,25 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     // The vault the person said Upgrade now for, which the next unlock upgrades without asking again.
     private string? _upgradeAllowed;
 
-    /// <summary>Upgrade now: unlocks the vault again with what was entered, upgrading it.</summary>
+    // How the unlock that asked runs again once the person says Upgrade now, and the password a restore's unlock keeps for it.
+    private Func<Task>? _upgradeAgain;
+    private SecretBuffer? _upgradeSecret;
+
+    /// <summary>Upgrade now: unlocks the vault again the way that asked, upgrading it.</summary>
     [RelayCommand]
     internal async Task UpgradeNowAsync()
     {
+        var again = _upgradeAgain;
+        _upgradeAgain = null;
         _upgradeAllowed = _selectedPath;
         UpgradeAsk = null;
-        await UnlockAsync().ConfigureAwait(true);
+
+        if (again is not null)
+        {
+            await again().ConfigureAwait(true);
+        }
+
+        ForgetUpgradeSecret();
     }
 
     /// <summary>Not now: the vault stays locked and unchanged.</summary>
@@ -379,7 +391,23 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal void NotNow()
     {
         UpgradeAsk = null;
+        _upgradeAgain = null;
+        _upgradeAllowed = null;
+        ForgetUpgradeSecret();
         ResetPassword();
+    }
+
+    /// <summary>Asks before the vault's first upgrade, and keeps how to unlock it again once the person says Upgrade now.</summary>
+    private void AskUpgrade(string path, Func<Task> again)
+    {
+        _upgradeAgain = again;
+        UpgradeAsk = Core.Upgrades.UpgradeNotice.Ask(path);
+    }
+
+    private void ForgetUpgradeSecret()
+    {
+        _upgradeSecret?.Dispose();
+        _upgradeSecret = null;
     }
 
     /// <summary>What the shell says when the first create or unlock chose this vault for agents and the CLI.</summary>
@@ -1126,10 +1154,23 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         var slot = HardwareKeySlot;
-        var outcome = await Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot)).ConfigureAwait(true);
+        var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
+        _upgradeAllowed = null;
+        var outcome = await Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks)).ConfigureAwait(true);
 
         CloseRestore();
         KeyfilePath = keyfile;
+
+        // A backup from before the upgrade is asked about as any first upgrade is, its checked password kept until the answer.
+        if (outcome == UnlockOutcome.NeedsUpgrade)
+        {
+            ForgetUpgradeSecret();
+            var kept = new SecretBuffer();
+            kept.Append(password.Value);
+            _upgradeSecret = kept;
+            AskUpgrade(path, () => OnRestoredAsync(report, kept, keyfile));
+            return;
+        }
 
         if (outcome != UnlockOutcome.Opened)
         {
@@ -1204,7 +1245,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
         try
         {
-            var outcome = await Task.Run(() => _session.TryResume(path)).ConfigureAwait(true);
+            var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
+            _upgradeAllowed = null;
+            var outcome = await Task.Run(() => _session.TryResume(path, asksBeforeUpgrade: asks)).ConfigureAwait(true);
+
+            if (outcome == UnlockOutcome.NeedsUpgrade)
+            {
+                AskUpgrade(path, ResumeAsync);
+                return;
+            }
 
             if (outcome == UnlockOutcome.Opened)
             {
@@ -1341,7 +1390,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
             if (outcome == UnlockOutcome.NeedsUpgrade)
             {
-                UpgradeAsk = Core.Upgrades.UpgradeNotice.Ask(path);
+                AskUpgrade(path, UnlockAsync);
                 return;
             }
 
@@ -1812,6 +1861,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         UnlockOutcome.NotFound => "That file isn't there any more. Choose it from where it is now.",
         UnlockOutcome.NotAKdbx => "That isn't a KeePass vault. Choose a .kdbx file.",
         UnlockOutcome.NewerFormat => Core.Upgrades.VaultFormatTooNewException.Text,
+        UnlockOutcome.UpgradeFileChanged =>
+            "Another program saved this vault while keypaste was upgrading it, so nothing was changed. Unlock it again.",
         UnlockOutcome.UpgradeFailed =>
             "This vault needs a one-time upgrade to keypaste's new format, and keypaste couldn't save it. Check that you can write the file and its folder, then try again.",
         _ => "That vault couldn't be opened. Check that you can read the file, then try again.",
@@ -2008,6 +2059,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _session.HolderLeft -= OnHolderLeft;
         Restore?.Dispose();
         Removal?.Dispose();
+        ForgetUpgradeSecret();
         _master.Dispose();
         _new.Dispose();
         _confirm.Dispose();

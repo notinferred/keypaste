@@ -24,9 +24,15 @@ internal static class HomeItems
             bare = title[..open];
         }
 
+        // A stage's name holds no space, so a title such as .env.prod (before 1.1.0) is no home item's.
         return string.Equals(bare, _title, StringComparison.Ordinal)
-            || (bare.StartsWith(_title + ".", StringComparison.Ordinal) && bare.Length > _title.Length + 1);
+            || (bare.StartsWith(_title + ".", StringComparison.Ordinal) && bare.Length > _title.Length + 1 && !bare.Contains(' ', StringComparison.Ordinal));
     }
+
+    /// <summary>The title a home item keeps in place, out of its stages, when the vault's Trash is off: no home item's title.</summary>
+    /// <param name="title">Its title now.</param>
+    /// <returns>Such as <c>.env (before 1.1.0)</c>.</returns>
+    internal static string Retired(string title) => $"{title} (before 1.1.0)";
 
     /// <summary>Whether a field of a home item was one of its project's variables: any name a shell can export, as those releases read it.</summary>
     /// <param name="name">The field's name.</param>

@@ -167,7 +167,8 @@ public sealed class VaultMergeTests : IDisposable
 
         using var merged = MergeKeeping(open, out _);
 
-        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }, new EntryField("KEY", true, false)], merged.Fields(_stripe));
+        // The merge's own upgrade typed the field the file left untyped.
+        Assert.Equal([new EntryField("Region", false, false) { Type = FieldType.Text }, new EntryField("KEY", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], merged.Fields(_stripe));
         Assert.Equal("theirs", merged.Find(new EntryName(_work, "github"))!.Password);
     }
 

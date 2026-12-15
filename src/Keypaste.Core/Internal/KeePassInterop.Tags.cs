@@ -157,7 +157,7 @@ internal sealed partial class KeePassInterop
         Retag(retagged, TagsOf(after));
 
         // A merge's mark on a version it kept, and an agent mark's rename at the next edit, are no change to the version.
-        foreach (string bookkeeping in (string[])[PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey, _agentCreated, _legacyAgentCreated])
+        foreach (string bookkeeping in (string[])[PwEntry.KeptVersionKey, PwEntry.LegacyKeptVersionKey, _agentCreated, Upgrades.RecordKeyUpgrade.FormerAgentCreated])
         {
             retagged.CustomData.Remove(bookkeeping);
             if (after.CustomData.Get(bookkeeping) is { } mark)

@@ -110,11 +110,9 @@ public sealed record AppSettings
     internal const string ShortcutSectionName = "shortcut";
     internal const string SearchShortcutKey = "search";
 
-    // Where a keypaste before the search bar kept the choice between quick search and the window; dropped on the next save.
-    internal const string RetiredSearchOpensKey = "opens";
+    internal const string RetiredSearchOpensKey = Upgrades.AppSettingsUpgrade.SearchOpensKey;
 
-    // Where a keypaste before memory-only recent searches kept them, item names in plain text; dropped on the next save.
-    internal const string RetiredSearchSectionName = "search";
+    internal const string RetiredSearchSectionName = Upgrades.AppSettingsUpgrade.SearchSectionName;
 
     internal const string AccountVaultPathKey = "path";
     internal const string KindsUsedSectionName = "new_item";

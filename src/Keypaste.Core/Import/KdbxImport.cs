@@ -105,7 +105,10 @@ public static class KdbxImport
         try
         {
             Encoding.UTF8.GetBytes(password, utf8);
+            // The source owns the open, and disposes it when it refuses a file a newer keypaste wrote.
+#pragma warning disable CA2000
             return new ImportSource(KeePassInterop.OpenReadOnly(probe.Path, utf8, keyfilePath, hardwareKey), probe);
+#pragma warning restore CA2000
         }
         finally
         {

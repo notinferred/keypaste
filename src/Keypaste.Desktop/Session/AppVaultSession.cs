@@ -803,7 +803,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </remarks>
     /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked; otherwise it is upgraded.</param>
     internal UnlockOutcome TryUnlock(
-        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = false)
+        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true)
     {
         try
         {
@@ -883,7 +883,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return Refused(ex, hardwareKey, claim);
         }
 
-        return Adopt(opened, claim, hardwareKey, asksBeforeUpgrade);
+        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, out var upgraded) ?? Adopt(opened, claim, hardwareKey, upgraded);
     }
 
     /// <summary>Gives back what an open that threw took, and says why it was refused.</summary>
@@ -926,7 +926,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// Parts that no longer open the file, because its key was changed, drop the copy. Blocks while the person answers.
     /// </para>
     /// </remarks>
-    internal UnlockOutcome TryResume(string path)
+    /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked.</param>
+    internal UnlockOutcome TryResume(string path, bool asksBeforeUpgrade = true)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -1000,7 +1001,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 #pragma warning restore CA2000
 
-        return Adopt(opened, claim, hardwareKey);
+        return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, out var upgraded) ?? Adopt(opened, claim, hardwareKey, upgraded);
     }
 
     /// <summary>
@@ -1320,33 +1321,49 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// place that disposes whatever it replaced. Two of these would be two chances to leak a vault
     /// that is still holding a master key.
     /// </remarks>
-    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade = false)
+    /// <summary>
+    /// Upgrades a vault just opened, before anything reads it, or leaves it locked: unasked before its first upgrade when
+    /// <paramref name="asksBeforeUpgrade"/>, or when the upgrade can't be saved. Null when it may be adopted.
+    /// </summary>
+    private UnlockOutcome? UpgradeFirst(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade, out Core.Upgrades.VaultUpgradeReport? upgraded)
     {
-        ProjectUpkeep.Attach(opened);
+        upgraded = null;
+        UnlockOutcome? refused = null;
 
         // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now.
         if (asksBeforeUpgrade && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
         {
+            refused = UnlockOutcome.NeedsUpgrade;
+        }
+        else
+        {
+            try
+            {
+                upgraded = Core.Upgrades.VaultUpgrade.Run(opened);
+            }
+            catch (VaultChangedOnDiskException)
+            {
+                refused = UnlockOutcome.UpgradeFileChanged;
+            }
+            catch (VaultException)
+            {
+                refused = UnlockOutcome.UpgradeFailed;
+            }
+        }
+
+        if (refused is not null)
+        {
             opened.Dispose();
             hardwareKey?.Dispose();
             Release(claim);
-            return UnlockOutcome.NeedsUpgrade;
         }
 
-        // Before anything else reads the vault, so every path reads only the current shapes.
-        Core.Upgrades.VaultUpgradeReport? upgraded;
+        return refused;
+    }
 
-        try
-        {
-            upgraded = Core.Upgrades.VaultUpgrade.Run(opened);
-        }
-        catch (VaultException)
-        {
-            opened.Dispose();
-            hardwareKey?.Dispose();
-            Release(claim);
-            return UnlockOutcome.UpgradeFailed;
-        }
+    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, Core.Upgrades.VaultUpgradeReport? upgraded = null)
+    {
+        ProjectUpkeep.Attach(opened);
 
         var rules = RulesOf(opened, claim.Vault);
         var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;

@@ -54,4 +54,7 @@ internal enum UnlockOutcome
 
     /// <summary>The vault needs its one-time upgrade, which the person was not yet asked about, so it was not opened.</summary>
     NeedsUpgrade = 12,
+
+    /// <summary>Another program saved the vault while keypaste was upgrading it, so nothing was changed and it was not opened.</summary>
+    UpgradeFileChanged = 13,
 }
