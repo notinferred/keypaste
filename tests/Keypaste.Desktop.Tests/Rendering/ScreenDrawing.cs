@@ -1079,10 +1079,10 @@ internal static class ScreenDrawing
         await using var claude = await AgentAsync(serving, demo.Path, new Core.Ipc.AttachClient("claude", "2.0", "claude-code"));
         // zed is a bridge set up by hand under a name no AI tool found here uses, so it is an agent row of its own.
         await using var zed = await AgentAsync(serving, demo.Path, new Core.Ipc.AttachClient("zed", "0.160", "zed"));
-        await AskAsync(claude, serving, demo.Path, "claude-code", "env/acme-api/.env", "DATABASE_URL");
-        await AskAsync(claude, serving, demo.Path, "claude-code", "env/acme-api/.env", "STRIPE_SECRET_KEY");
+        await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
+        await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "STRIPE_SECRET_KEY");
         clock.Advance(TimeSpan.FromMinutes(18));
-        await AskAsync(zed, serving, demo.Path, "zed", "env/acme-web/.env", "NEXT_PUBLIC_API");
+        await AskAsync(zed, serving, demo.Path, "zed", Allowing.HeldEntry, "NEXT_PUBLIC_API");
         var waiting = AskAsync(zed, serving, demo.Path, "zed", Allowing.HeldEntry, Allowing.HeldField);
         await WaitUntilAsync(() => authority.Activity.Waiting.Count == 1);
 
@@ -1264,6 +1264,8 @@ internal static class ScreenDrawing
         return client;
     }
 
+    private static string ItemPath(EntryName item) => item.GroupPath + "/" + item.Title;
+
     private static async Task AskAsync(Core.Ipc.ApproverClient client, AuthorityStatus.Serving serving, string vault, string label, string entry, string field)
     {
         var reply = await client.RequestAsync(
@@ -1285,7 +1287,7 @@ internal static class ScreenDrawing
     /// <summary>Allows every request but one, which it leaves waiting until the session ends.</summary>
     private sealed class Allowing : IApprovalChannel
     {
-        internal const string HeldEntry = "env/acme-web/.env";
+        internal static readonly string HeldEntry = ItemPath(ProjectVariables.Home("acme-web"));
         internal const string HeldField = "VERCEL_TOKEN";
 
         public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)

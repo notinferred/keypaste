@@ -169,7 +169,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>When the certificate expires and how far off that is, such as "2 Jan 2027 · in 20 days".</summary>
     internal string CertificateExpires => Certificate is { } facts
-        ? string.Format(CultureInfo.CurrentCulture, Strings.ExpiresOnXInY, facts.Expires.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture), UseText.InDays(DaysLeft))
+        ? UseText.ExpiresOn(facts.Expires.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture), UseText.InDays(DaysLeft))
         : string.Empty;
 
     /// <summary>Days until the certificate expires; negative once it has.</summary>
@@ -179,7 +179,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal bool ExpiresSoon => Certificate is not null && _owner.CertificateWarnDays > 0 && DaysLeft <= _owner.CertificateWarnDays;
 
     /// <summary>The window's words beside a soon expiry, such as "warns at 30 days".</summary>
-    internal string WarnWindow => string.Format(CultureInfo.CurrentCulture, Strings.WarnsAtXDays, _owner.CertificateWarnDays);
+    internal string WarnWindow => UseText.WarnsAt(_owner.CertificateWarnDays);
 
     internal bool IsPasskey => Type == FieldType.Passkey;
 
@@ -214,11 +214,11 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>What the row says while its looser type waits for the person.</summary>
     internal string HeldText => HeldAs is { } held
-        ? string.Format(CultureInfo.CurrentCulture, Strings.TypedXElsewhereAgentsGetItAsYUntilYouConfirm, FieldTypeWords.Name(Type), FieldTypeWords.Name(held))
+        ? UseText.TypedElsewhere(FieldTypeWords.Name(Type), FieldTypeWords.Name(held))
         : string.Empty;
 
     /// <summary>The confirming button's words, naming the type it confirms.</summary>
-    internal string ConfirmTypeText => string.Format(CultureInfo.CurrentCulture, Strings.ConfirmX, FieldTypeWords.Name(Type));
+    internal string ConfirmTypeText => UseText.ConfirmType(FieldTypeWords.Name(Type));
 
     /// <summary>Whether Copy is offered: on every type but those that release nothing as stored, a checkbox and a reference.</summary>
     internal bool Copies => Type is not (FieldType.PrivateKey or FieldType.Passkey or FieldType.Certificate or FieldType.Checkbox or FieldType.Reference);

@@ -111,7 +111,7 @@ internal static class FieldTypeWords
     {
         FieldType.OneTimeCode => Strings.AgentsGetOnlyTheCurrentCode,
         FieldType.PrivateKey or FieldType.Passkey => Strings.AgentsDontGetItsValueUnlessYouAllowItInKeypaste,
-        FieldType.Reference => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AgentsGetWhatXGives, source ?? Strings.ItsSourceField),
+        FieldType.Reference => UseText.AgentsGetWhatGives(source ?? Strings.ItsSourceField),
         _ => null,
     };
 }

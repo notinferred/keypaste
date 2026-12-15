@@ -706,7 +706,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         [.. TemplateChoice.All.Select(choice => new NewItemKindOption(choice.Label, choice.Template == _template ? "check" : choice.Icon, choice.Template, SwitchTemplateCommand))];
 
     /// <summary>What the item's icon is called, such as "Change kind: Login".</summary>
-    internal string ChangeKindSpoken => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, SelectedTemplate?.Label ?? string.Empty);
+    internal string ChangeKindSpoken => UseText.ChangeKind(SelectedTemplate?.Label ?? string.Empty);
 
     private List<string> _carried = [];
 
@@ -717,7 +717,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// nothing was (founder, 2026-12-14: "Noted (Rec.)").
     /// </summary>
     internal string CarriedOver => _carried.Count > 0
-        ? string.Format(CultureInfo.CurrentCulture, Strings.KeptFromXY, _carriedFrom, string.Join(", ", _carried))
+        ? UseText.KeptFrom(_carriedFrom, string.Join(", ", _carried))
         : string.Empty;
 
     internal bool HasCarriedOver => CarriedOver.Length > 0;

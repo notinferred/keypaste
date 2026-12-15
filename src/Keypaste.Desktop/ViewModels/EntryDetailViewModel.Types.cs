@@ -114,10 +114,7 @@ internal sealed partial class EntryDetailViewModel
             if (read.Vault is { } vault && _session.ReadAgentRules(vault).LoosestFor(target, ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag))) is { Decided.Rule: not AccessRule.Block } loosest)
             {
                 var who = loosest.Agent is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.EveryAgent;
-                return string.Format(
-                    System.Globalization.CultureInfo.CurrentCulture,
-                    type == FieldType.OneTimeCode ? Strings.XCanGetItsSetupKeyYouAllowedItInKeypaste : Strings.XCanGetItsValueYouAllowedItInKeypaste,
-                    who);
+                return type == FieldType.OneTimeCode ? UseText.CanGetItsSetupKey(who) : UseText.CanGetItsValue(who);
             }
         }
         catch (VaultException)
@@ -453,13 +450,13 @@ internal sealed partial class EntryDetailViewModel
         var statement = string.Join(" ", changes.Select(change => GetsAfter(rules, projects, change)));
         var first = changes[0];
         var title = changes.Count == 1
-            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.MakeXY, EntryNameSanitizer.Sanitize(first.Field).Text, FieldTypeWords.Name(first.To))
-            : string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.ChangeXFieldsTypes, changes.Count);
+            ? UseText.ChangeFieldType(EntryNameSanitizer.Sanitize(first.Field).Text, FieldTypeWords.Name(first.To))
+            : UseText.ChangeFieldsTypes(changes.Count);
         Loosening = new LooseningForm(
             title,
             statement,
             [.. changes.Select(change => new LooseningFact(EntryNameSanitizer.Sanitize(change.Field).Text, $"{FieldTypeWords.Name(change.From)} → {FieldTypeWords.Name(change.To)}"))],
-            changes.Count == 1 ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.MakeItX, FieldTypeWords.Name(first.To)) : Strings.ChangeTypes,
+            changes.Count == 1 ? UseText.MakeIt(FieldTypeWords.Name(first.To)) : Strings.ChangeTypes,
             Strings.ChangeTheTypeBackToGiveLess,
             new RelayCommand(() =>
             {
@@ -479,9 +476,9 @@ internal sealed partial class EntryDetailViewModel
 
         return decided.Rule switch
         {
-            AccessRule.Allow => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXYGetsZWithoutAsking, FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
-            AccessRule.Ask => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
-            _ => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXAgentsDontGetY, FieldTypeWords.Name(change.To), field),
+            AccessRule.Allow => UseText.AsTypeGetsWithoutAsking(FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
+            AccessRule.Ask => UseText.AsTypeIsAsked(FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
+            _ => UseText.AsTypeAgentsDontGet(FieldTypeWords.Name(change.To), field),
         };
     }
 

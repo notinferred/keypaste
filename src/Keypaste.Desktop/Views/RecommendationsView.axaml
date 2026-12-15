@@ -334,8 +334,8 @@
       <!-- Every item left out of the checks by its mark in the vault, in one place, each with Put back. -->
       <!-- Fields keypaste typed by a guess the person never confirmed, which a rule now releases to an agent without asking. -->
       <StackPanel Name="GuessedFieldsCard" Classes="section" IsVisible="{Binding HasGuessedFields}">
-        <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="Guessed types agents get without asking"
-                   ToolTip.Tip="keypaste guessed these fields' types from their names and values. Their type's rule gives them to agents without asking, so confirm each type or change it on the item." />
+        <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAsking}"
+                   ToolTip.Tip="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
         <Border Classes="group">
           <ItemsControl Name="GuessedFieldRows" ItemsSource="{Binding GuessedFields}">
             <ItemsControl.ItemsPanel>
@@ -363,7 +363,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="Open an item to change a field's type, such as to Secret, so agents are asked first." />
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenAnItemToChangeAFieldsType}" />
       </StackPanel>
 
       <StackPanel Name="LeftOutOfChecks" Classes="section" IsVisible="{Binding HasLeftOutItems}">
