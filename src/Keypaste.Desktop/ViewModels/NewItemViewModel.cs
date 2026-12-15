@@ -188,7 +188,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         return trail >= 0 ? (false, trail) : null;
     }
 
-    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a value the New form builds, a database's other settings or old connection string, which only a paste writes, and a name of the set the template does not offer.</summary>
+    /// <summary>Whether Edit offers a template's field the item lacks, empty: every one but a value the New form builds, a database's other settings or connection string, which only a paste writes, and a name of the set the template does not offer.</summary>
     internal static bool EditOffersEmpty(PresetField preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -472,8 +472,8 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 /// <remarks>
 /// A secret it takes, a password, an API key's value or a one-time code's setup, lives in a <see cref="SecretField"/> and is
 /// read once, when Save is pressed. A database's or a server's host is a plain custom field named
-/// <see cref="HostField"/>, since KeePass has no standard field for one. A pasted connection string only fills the fields:
-/// the string itself is not kept, since a copy of the password beside the fields goes stale on the first edit.
+/// <see cref="HostField"/>, since KeePass has no standard field for one. A pasted connection string fills the fields and is
+/// kept whole too, as a Secret, since it is what the person had.
 /// </remarks>
 internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 {
@@ -487,7 +487,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal const string OptionsField = KindFieldNames.Options;
 
-    /// <summary>The protected field a database item made before keypaste stopped keeping the pasted string held it in, which such an item keeps.</summary>
+    /// <summary>The Secret field a database keeps its connection string in, whole, as it was pasted or typed.</summary>
     internal const string ConnectionStringField = "Connection string";
 
     /// <summary>The plain field a database user's item says what the user is for in.</summary>
@@ -895,14 +895,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Fills the host, port, user, password, database and options from the connection string just pasted, adding back any of their
-    /// rows the person removed; a string it cannot read changes nothing and says so.
+    /// rows the person removed; the string stays whole in its row, and one it cannot read fills nothing and says so.
     /// </summary>
     private void FillFromConnectionString()
     {
         var parts = DatabaseConnection.TryParse(ConnectionString.Compose());
-
-        // The string is never kept, so it leaves the form once read, whether or not it filled anything.
-        ConnectionString.Clear();
 
         if (parts is null)
         {
@@ -1065,7 +1062,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Whether the database's Connection string row shows, where pasting a string fills the rows under it.</summary>
     internal bool ShowsConnectionString => _hasConnectionString;
 
-    /// <summary>A database's whole connection string, kept as a protected field since it holds the password.</summary>
+    /// <summary>A database's whole connection string, kept as a Secret since it holds the password.</summary>
     internal SecretField ConnectionString { get; }
 
     /// <summary>Why the string pasted filled nothing, or null; it names no part of the string.</summary>
@@ -1213,6 +1210,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         || CustomFields.Any(custom => custom.HoldsDraft && !_presetFields.Contains((custom.Name, custom.Value)))
         || KeyValue.HasValue
         || OneTimeCode.HasValue
+        || ConnectionString.HasValue
         || (Password.HasValue && !Password.IsGenerated)
             ? "this new item"
             : null;
@@ -1416,6 +1414,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         if (ShowsEngine && Engine is { } engine)
         {
             fields.Add(new FieldWrite(DatabaseEngines.EngineField, engine.Name, Protect: false));
+        }
+
+        if (ShowsConnectionString && ConnectionString.HasValue)
+        {
+            fields.Add(new FieldWrite(ConnectionStringField, ConnectionString.Compose(), Protect: true, FieldType.Secret));
         }
 
         // Its placeholders name the host, so it is written only once there is one to fill in.
