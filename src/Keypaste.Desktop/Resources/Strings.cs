@@ -67,6 +67,7 @@ public static class Strings
     public static string AgentsCantReachThisVaultSoItsConnectionsCantChange => Manager.GetString("AgentsCantReachThisVaultSoItsConnectionsCantChange", CultureInfo.CurrentUICulture)!;
     public static string AgentsDontGetItsValueUnlessYouAllowItInKeypaste => Manager.GetString("AgentsDontGetItsValueUnlessYouAllowItInKeypaste", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetOnlyTheCurrentCode => Manager.GetString("AgentsGetOnlyTheCurrentCode", CultureInfo.CurrentUICulture)!;
+    public static string AgentsGetWhatItsFieldGives => Manager.GetString("AgentsGetWhatItsFieldGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetWhatXGives => Manager.GetString("AgentsGetWhatXGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeAnItemsHostFieldAndWhichItemsItReferences => Manager.GetString("AgentsSeeAnItemsHostFieldAndWhichItemsItReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeHostsAndReferences => Manager.GetString("AgentsSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
@@ -580,6 +581,7 @@ public static class Strings
     public static string LinkKeypasteBeforeTheShellHook => Manager.GetString("LinkKeypasteBeforeTheShellHook", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommand => Manager.GetString("LinkTheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommandEllipsis => Manager.GetString("LinkTheKeypasteCommandEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string LinkToAField => Manager.GetString("LinkToAField", CultureInfo.CurrentUICulture)!;
     public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;
     public static string LinksYouMadeFromAnItemsMenuXfaa446 => Manager.GetString("LinksYouMadeFromAnItemsMenuXfaa446", CultureInfo.CurrentUICulture)!;
     public static string LocateEllipsis => Manager.GetString("LocateEllipsis", CultureInfo.CurrentUICulture)!;
@@ -1156,6 +1158,7 @@ public static class Strings
     public static string UninstallKeypaste => Manager.GetString("UninstallKeypaste", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypasteEllipsis => Manager.GetString("UninstallKeypasteEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UnknownWhileAgentsCantReachTheVault => Manager.GetString("UnknownWhileAgentsCantReachTheVault", CultureInfo.CurrentUICulture)!;
+    public static string Unlink => Manager.GetString("Unlink", CultureInfo.CurrentUICulture)!;
     public static string Unlock => Manager.GetString("Unlock", CultureInfo.CurrentUICulture)!;
     public static string UnlockCardTitle => Manager.GetString("UnlockCardTitle", CultureInfo.CurrentUICulture)!;
     public static string UnlockToFinishSigningIn => Manager.GetString("UnlockToFinishSigningIn", CultureInfo.CurrentUICulture)!;

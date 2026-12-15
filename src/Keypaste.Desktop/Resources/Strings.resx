@@ -1340,4 +1340,7 @@
   <data name="SetUpAOneTimeCode" xml:space="preserve"><value>Set up a one-time code</value></data>
   <data name="CopyPublicKey" xml:space="preserve"><value>Copy public key</value></data>
   <data name="PublicKey" xml:space="preserve"><value>Public key</value></data>
+  <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
+  <data name="LinkToAField" xml:space="preserve"><value>Link to a field</value></data>
+  <data name="AgentsGetWhatItsFieldGives" xml:space="preserve"><value>Agents get what its field gives, under that field's rule.</value></data>
 </root>

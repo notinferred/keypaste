@@ -113,7 +113,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType value)
@@ -191,6 +191,54 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether Generate is offered: on a masked value keypaste may write.</summary>
     internal bool CanGenerate => TakesSecret && !IsReadOnly;
 
+    /// <summary>Finds other items' fields for the picker typing <c>@</c> opens, by a query; null where no picker is offered.</summary>
+    internal Func<string, IReadOnlyList<FieldPick>>? Picks { get; init; }
+
+    /// <summary>The source a Reference points to, as "Item › Field", while the row is linked; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLinked), nameof(ShowsTextBox), nameof(IsPicking), nameof(PickOptions))]
+    internal partial string? Linked { get; private set; }
+
+    internal bool IsLinked => Linked is not null;
+
+    /// <summary>Whether its value is typed in its text box: a value taking text, while it is not linked to another field.</summary>
+    internal bool ShowsTextBox => TakesText && !IsLinked;
+
+    /// <summary>What follows <c>@</c> in the value, which searches other items' fields; null while the value starts otherwise.</summary>
+    private string? PickQuery => Picks is not null && IsNamed && !IsReadOnly && !IsLinked && Text.StartsWith('@', StringComparison.Ordinal) ? Text[1..].Trim() : null;
+
+    /// <summary>Whether the picker of other items' fields is open (DESIGN, DX-038).</summary>
+    internal bool IsPicking => PickQuery is not null;
+
+    /// <summary>The fields the picker offers for what was typed after <c>@</c>.</summary>
+    internal IReadOnlyList<FieldPick> PickOptions => PickQuery is { } query ? Picks!(query) : [];
+
+    /// <summary>Links the field to the picked one: its value becomes a reference, and its type Reference.</summary>
+    internal RelayCommand<FieldPick> ChoosePickCommand => _choosePick ??= new RelayCommand<FieldPick>(pick =>
+    {
+        _typeChosen = true;
+        Text = FieldReferences.To(pick!.Item, pick.Field);
+        Type = FieldType.Reference;
+        Linked = pick.Shown;
+        OnPropertyChanged(nameof(IsTypeGuessed));
+    });
+
+    private RelayCommand<FieldPick>? _choosePick;
+
+    /// <summary>Ends the link, leaving an empty value to type in its place.</summary>
+    internal RelayCommand UnlinkCommand => _unlink ??= new RelayCommand(() =>
+    {
+        Linked = null;
+        _typeChosen = true;
+        Type = FieldType.Text;
+        Text = string.Empty;
+    }, () => !IsReadOnly);
+
+    private RelayCommand? _unlink;
+
+    /// <summary>Shows a field that already holds a reference as its source, its value kept unless the person unlinks it.</summary>
+    internal void ShowLinked(string shown) => Linked = shown;
+
     /// <summary>The name being typed; a new field's type follows it until the person chooses one, so a name like a secret's starts hidden.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName))]
@@ -212,7 +260,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
             return;
         }
 
-        if (!_typeChosen)
+        if (!_typeChosen && !value.StartsWith('@', StringComparison.Ordinal))
         {
             Type = FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
         }
@@ -231,7 +279,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The value of a field whose row takes text, a date or a checkbox; ignored on a masked row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
     internal partial string Text { get; set; }
 
     /// <summary>The date a date field holds, or null; written as its text in <see cref="FieldTypes.DateFormat"/>.</summary>
@@ -385,4 +433,16 @@ internal sealed record FieldTypeChoice(FieldType Type)
 
     /// <inheritdoc/>
     public override string ToString() => Label;
+}
+
+/// <summary>One field of another item the <c>@</c> picker offers: the item, the field, its type, and how a link to it reads.</summary>
+/// <param name="Item">The item, with its UUID, which the reference names.</param>
+/// <param name="Field">The field as a reference names it: <c>username</c>, <c>password</c>, <c>url</c> or a custom field's name.</param>
+/// <param name="Shown">"Item › Field", as the row shows the link.</param>
+/// <param name="Type">The field's type.</param>
+internal sealed record FieldPick(EntryName Item, string Field, string Shown, FieldType Type)
+{
+    internal string Icon => FieldTypeWords.Icon(Type);
+
+    internal string TypeName => FieldTypeWords.Name(Type);
 }
