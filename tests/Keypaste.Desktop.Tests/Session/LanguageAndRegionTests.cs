@@ -298,22 +298,25 @@ public sealed partial class LanguageAndRegionTests
         using var bitmap = shell.Window.CaptureRenderedFrame();
         Assert.NotNull(bitmap);
         var (pixels, width, _) = AccentElements.Read(bitmap);
-        var row = shell.Window.GetVisualDescendants().OfType<ListBoxItem>().Last(item => item.IsSelected && item.IsEffectivelyVisible);
-        Assert.True(shell.Window.TryFindResource("KpSel", shell.Window.ActualThemeVariant, out var found));
-        var tint = Assert.IsAssignableFrom<ISolidColorBrush>(found).Color;
+        var rows = shell.Window.GetVisualDescendants().OfType<ListBoxItem>().Where(item => item.IsEffectivelyVisible).ToList();
+        var row = rows.Last(item => item.IsSelected);
+        var plain = rows.First(item => !item.IsSelected);
         var middle = (int)(row.Bounds.Height / 2);
 
-        bool IsTint(double x)
+        // The tint is translucent, so a tinted pixel is told by matching the row's other end and differing from an unselected row.
+        (int R, int G, int B) Pixel(ListBoxItem item, double x)
         {
-            var physical = row.TranslatePoint(new Point(x, middle), shell.Window)!.Value;
+            var physical = item.TranslatePoint(new Point(x, middle), shell.Window)!.Value;
             var scaling = shell.Window.RenderScaling;
             var pixel = 4 * (((int)(physical.Y * scaling) * width) + (int)(physical.X * scaling));
-
-            return Math.Abs(pixels[pixel + 2] - tint.R) + Math.Abs(pixels[pixel + 1] - tint.G) + Math.Abs(pixels[pixel] - tint.B) < 12;
+            return (pixels[pixel + 2], pixels[pixel + 1], pixels[pixel]);
         }
 
-        Assert.True(IsTint(2), "the row's start is its tint");
-        Assert.True(IsTint(row.Bounds.Width - 3), "and so is its end");
+        static int Distance((int R, int G, int B) a, (int R, int G, int B) b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
+
+        var start = Pixel(row, 2);
+        Assert.True(Distance(start, Pixel(plain, 2)) >= 12, "the row's start is its tint");
+        Assert.True(Distance(start, Pixel(row, row.Bounds.Width - 3)) < 12, "and so is its end");
     });
 
     [Theory]

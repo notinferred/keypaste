@@ -309,7 +309,7 @@
   </Style>
   <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
   <Style Selector="MenuFlyoutPresenter.raised">
-    <Setter Property="Margin" Value="24,16,24,32" />
+    <Setter Property="Margin" Value="60,36,60,84" />
     <Setter Property="MinWidth" Value="232" />
   </Style>
   <Style Selector="MenuFlyoutPresenter.raised /template/ Border">

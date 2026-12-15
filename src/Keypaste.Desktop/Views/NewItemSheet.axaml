@@ -118,7 +118,7 @@
     <Style Selector="Button.template-tile Border.tile-ring">
       <Setter Property="IsVisible" Value="False" />
       <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="CornerRadius" Value="16" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     </Style>
     <Style Selector="Button.template-tile:focus-visible Border.tile-ring">

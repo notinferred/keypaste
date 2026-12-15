@@ -680,7 +680,7 @@ public sealed class SearchBarTests
     });
 
     [Fact]
-    public Task A_search_lists_Top_results_then_All_results_marked_in_yellow_and_Save_search_makes_a_smart_group() => HeadlessSession.On(() =>
+    public Task A_search_lists_Top_results_then_All_results_marked_in_accent_text_and_Save_search_makes_a_smart_group() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-results-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -696,11 +696,12 @@ public sealed class SearchBarTests
         Assert.Equal(entries.Rows.Count, sections.Sum(section => section.Count));
         Assert.Equal(entries.Rows.Count, entries.ListedRows.OfType<EntryRow>().Distinct().Count());
 
-        // The mark is padded round its letters, so it reads in both themes, and a screen reader hears the line unmarked.
+        // The match is drawn in accent text with no ground, as the design marks it, and a screen reader hears the line unmarked.
         var marked = shell.Window.GetVisualDescendants().OfType<MatchText>().First(text => text.Whole == "workday");
         var run = Assert.IsType<Avalonia.Controls.Documents.Run>(marked.Inlines![1]);
         Assert.Equal(MatchText.Pad + "w" + MatchText.Pad, run.Text);
-        Assert.Contains(Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Background).Color.ToString(), new[] { "#ffffe066", "#ffe8c547" });
+        Assert.Equal(Avalonia.Media.Colors.Transparent, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Background).Color);
+        Assert.Equal(Avalonia.Media.Color.Parse("#8fb8ff"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Foreground).Color);
         Assert.Equal("workday", marked.ToString());
 
         // Each result names its folder in an outlined badge.
