@@ -82,6 +82,32 @@ internal static class AccentElements
     internal static IReadOnlyList<PixelRect> In(TopLevel window, Bitmap frame)
     {
         Assert.True(DrawsTextInGrayscale(window), "the frame was drawn with subpixel text, whose fringes read as accent");
+
+        // The banner behind the panes glows in the accent's blue and is no button, so the frame is read again without it.
+        var backdrops = window.GetVisualDescendants().OfType<WindowBackdrop>().Where(backdrop => backdrop.IsVisible).ToList();
+
+        if (backdrops.Count > 0)
+        {
+            backdrops.ForEach(backdrop => backdrop.IsVisible = false);
+
+            try
+            {
+                WindowInput.Drain();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+                WindowInput.Drain();
+                using var bare = window.CaptureRenderedFrame();
+                Assert.True(bare is not null, "the session drew no frame without the backdrop");
+                return In(window, bare);
+            }
+            finally
+            {
+                backdrops.ForEach(backdrop => backdrop.IsVisible = true);
+                WindowInput.Drain();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
+                WindowInput.Drain();
+            }
+        }
+
         var accent = Accent(window);
         var (pixels, width, height) = Read(frame);
         var scaling = window.RenderScaling;
