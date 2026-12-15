@@ -60,6 +60,14 @@
     <NativeLibrary Include="$(KeypasteSodiumArchive)" />
   </ItemGroup>
 
+  <!--
+    Under Xcode 15 and 16 NativeAOT links with ld_classic, whose chained fixups refuse the unaligned pointers in the
+    osx-x64 runtime pack's libSystem.Net.Security.Native.a; the older fixup format takes them.
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
+    <LinkerArg Include="-Wl,-no_fixup_chains" />
+  </ItemGroup>
+
   <Target Name="RequireLinkedLibsodium" BeforeTargets="PrepareForPublish" Condition="'$(PublishAot)' == 'true'">
     <Error Condition="!Exists('$(KeypasteSodiumArchive)')"
            Text="keypaste links libsodium, and $(KeypasteSodiumArchive) is missing: run scripts/build-libsodium.sh $(RuntimeIdentifier) first" />

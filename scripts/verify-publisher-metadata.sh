@@ -62,9 +62,10 @@ only_expected_copyrights() {
 
 windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; *) return 1 ;; esac; }
 
+# No stdin: on windows-11-arm, PowerShell given the step's stdin did not return until the job's timeout.
 version_resource() {
   powershell -NoProfile -NonInteractive -Command \
-    "\$ErrorActionPreference='Stop'; (Get-Item -LiteralPath '$1').VersionInfo.$2" | tr -d '\r'
+    "\$ErrorActionPreference='Stop'; (Get-Item -LiteralPath '$1').VersionInfo.$2" < /dev/null | tr -d '\r'
 }
 
 check_windows_resource() {

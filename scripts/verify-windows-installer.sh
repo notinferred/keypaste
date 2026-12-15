@@ -74,6 +74,7 @@ esac
 msi_win="$(cygpath -w "$msi")"
 
 # One PowerShell process reads every property, so a missing one prints <absent> rather than failing.
+# Each PowerShell here takes no stdin, which on windows-11-arm it waited on until the job's timeout.
 readings="$(powershell -NoProfile -NonInteractive -Command "
   \$ErrorActionPreference = 'Stop'
   \$i = New-Object -ComObject WindowsInstaller.Installer
@@ -116,7 +117,7 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenCondition=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallFinalize'\" 1 | ForEach-Object { 'InstallFinalizeSequence=' + \$_ }
-" | tr -d "$CR")"
+" < /dev/null | tr -d "$CR")"
 
 reading() {
   local line
@@ -191,7 +192,7 @@ trap 'rm -rf "$work"' EXIT
 powershell -NoProfile -NonInteractive -Command "
   \$p = Start-Process -FilePath msiexec.exe -Wait -PassThru -ArgumentList @('/a', '\"$msi_win\"', '/qn', 'TARGETDIR=\"$(cygpath -w "$work")\"', '/l*v', '\"$(cygpath -w "$work")\\extract.log\"')
   exit \$p.ExitCode
-" || die "msiexec /a could not extract $(basename "$msi"); see its log"
+" < /dev/null || die "msiexec /a could not extract $(basename "$msi"); see its log"
 
 host="$(find "$work" -type f -name keypaste-app.exe)"
 [ "$(printf '%s\n' "$host" | grep -c .)" = "1" ] || die "extraction holds no single keypaste-app.exe: [$host]"
