@@ -46,7 +46,7 @@ public sealed partial class BrowserPairingTests
         var pairing = link.PairAsync(Pair(app), Token).AsTask();
         var window = Assert.IsType<PairingWindow>(await app.PromptAsync());
 
-        Assert.Equal("Pair Chrome with keypaste?", Text(window, "TitleText"));
+        Assert.False(window.FindControl<TextBlock>("TitleText")!.IsVisible, "a pairing card showed a headline beside its code");
         Assert.Equal(PairingCode.Of(_key), Text(window, "CodeText"));
         Assert.Equal("Pair only if Chrome shows the same code.", Text(window, "CheckText"));
         Assert.Equal("keypaste's extension from the Chrome Web Store (kabnajpeogcbndlfgibmhiichfkgpdla)", Text(window, "IdentityText"));
@@ -255,7 +255,7 @@ public sealed partial class BrowserPairingTests
     });
 
     [Fact]
-    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_its_trust_until_Remove() => HeadlessSession.On(async () =>
+    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_it_until_Remove() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(seed: vault =>
             vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Shop sign-in", Username = "dana", Password = "sso-s3cret", Url = "https://login.sso.example" }));
@@ -268,7 +268,7 @@ public sealed partial class BrowserPairingTests
         var listing = link.ListAsync(List(app, "https://login.sso.example/frame") with { TopUrl = "https://www.shop.example/" }, Token).AsTask();
         var window = Assert.IsType<FrameTrustWindow>(await app.PromptAsync(app.Windows.Count + 1));
 
-        Assert.Equal("Trust sign-in from login.sso.example on www.shop.example?", Text(window, "TitleText"));
+        Assert.Equal("Allow sign-in from login.sso.example on www.shop.example?", Text(window, "QuestionText"));
         Assert.Equal(("login.sso.example", "www.shop.example", "laptop"), (Text(window, "FrameText"), Text(window, "TopText"), Text(window, "PairingText")));
         Assert.DoesNotMatch(Retired(), Text(window, "ExplanationText")!);
         AssertNothingFocused(window, "the prompt opened with a control focused");
@@ -282,14 +282,14 @@ public sealed partial class BrowserPairingTests
 
         var row = Assert.Single(browserFill.Frames);
         Assert.Equal("login.sso.example on www.shop.example", row.Name);
-        Assert.StartsWith("laptop · trusted ", row.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("laptop · allowed ", row.Summary, StringComparison.Ordinal);
 
         browserFill.AskRemoveFrameCommand.Press(row);
         Assert.True(row.IsConfirmingRemove);
         browserFill.RemoveFrameCommand.Press(row);
 
         Assert.Empty(browserFill.Frames);
-        Assert.StartsWith("keypaste no longer trusts sign-in from login.sso.example on www.shop.example.", browserFill.Message, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", browserFill.Message, StringComparison.Ordinal);
         Assert.Empty(app.Authority.FrameTrusts());
     });
 

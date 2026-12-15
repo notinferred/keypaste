@@ -21,7 +21,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// </para>
 /// <para>
 /// Where a prompt offers it, the lasting answer answers at once, as Allow once does, and keypaste keeps it for as long as
-/// Agents › Every agent says, which names its button: Allow until locked, or Always allow.
+/// Agents › Every agent says, which the line under the answers names; the button is always Always allow.
 /// </para>
 /// <para>
 /// A claim card answers Return with its primary, Allow once, only once the prompt is armed, and Escape with Deny. A
@@ -46,20 +46,17 @@ internal abstract partial class PromptViewModel : ObservableObject
     protected PromptViewModel(RequesterIdentity? requester)
     {
         Requester = requester;
-        AllowOnceCommand = new RelayCommand(() => Decide(ApprovalAnswer.ApprovedOnce), () => IsInFront && CanAllow && !IsAnswered);
+        AllowOnceCommand = new RelayCommand(() => Allow(ApprovalAnswer.ApprovedOnce), () => CanAllow && !IsAnswered);
         DenyCommand = new RelayCommand(() => Decide(ApprovalAnswer.Denied), () => !IsAnswered);
-        AlwaysAllowCommand = new RelayCommand(() => Decide(ApprovalAnswer.AlwaysAllowed), () => IsInFront && CanAllow && OffersAlways && !IsAnswered);
+        AlwaysAllowCommand = new RelayCommand(() => Allow(ApprovalAnswer.AlwaysAllowed), () => CanAllow && OffersAlways && !IsAnswered);
         OpenLastsSettingCommand = new RelayCommand(() => OpenLastsSetting?.Invoke());
+        PreviousCommand = new RelayCommand(() => StepLine?.Invoke(-1), () => HasPlace);
+        NextCommand = new RelayCommand(() => StepLine?.Invoke(1), () => HasPlace);
+        DismissCommand = new RelayCommand(() => Dismiss?.Invoke(), () => IsExpired);
     }
 
-    /// <summary>The lasting answer's button, named for how long it lasts.</summary>
-    /// <param name="lasts">What Agents › Every agent says.</param>
-    /// <returns>Allow until locked, or Always allow.</returns>
-    internal static string AlwaysLabelFor(Keypaste.Core.Agents.AlwaysAllowLasts lasts) =>
-        lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked ? "Allow until locked" : "Always allow";
-
     /// <summary>What the card says, once after an upgrade, about the lasting answer now ending at the lock.</summary>
-    internal const string LastsChangedText = "Allow until locked now lasts until the vault locks. Answers you kept before stay until you remove them.";
+    internal const string LastsChangedText = "Always allow now lasts until the vault locks. Answers you kept before stay until you remove them.";
 
     /// <summary>Who is asking, as Core read it, or null for a prompt with no requester line.</summary>
     internal RequesterIdentity? Requester { get; }
@@ -103,8 +100,18 @@ internal abstract partial class PromptViewModel : ObservableObject
         }
     }
 
-    /// <summary>Escape: Deny. Called on the UI thread.</summary>
-    internal void Escape() => DenyCommand.Execute(null);
+    /// <summary>Escape: Deny, or Dismiss on an expired card. Called on the UI thread.</summary>
+    internal void Escape()
+    {
+        if (IsExpired)
+        {
+            DismissCommand.Execute(null);
+        }
+        else
+        {
+            DenyCommand.Execute(null);
+        }
+    }
 
     /// <summary>Whether <paramref name="command"/> allows, so that a key reaches it only once the prompt is armed.</summary>
     internal virtual bool IsAllow(ICommand? command) => command is not null && (command == AllowOnceCommand || command == AlwaysAllowCommand);
@@ -123,7 +130,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether the prompt offers Always allow.</summary>
     internal virtual bool OffersAlways => false;
 
-    /// <summary>The lasting answer's button: Allow until locked, or Always allow.</summary>
+    /// <summary>The lasting answer's button, always Always allow.</summary>
     internal virtual string AlwaysLabel => "Always allow";
 
     /// <summary>Whether the card says the lasting answer now lasts until the vault locks, with the way to the setting.</summary>
@@ -199,23 +206,58 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The vault the request is for, which the card names beside its item, or null; set before the prompt shows.</summary>
     internal string? Vault { get; set; }
 
-    /// <summary>Which of the prompts waiting their turn this is, as <c>1 of 3</c>, or empty while it is the only one.</summary>
+    /// <summary>Which card of the waiting line this is, as <c>2 of 3</c>, or empty while it is the only one.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPlace))]
-    internal partial string Place { get; set; } = string.Empty;
+    internal partial string Place { get; private set; } = string.Empty;
 
-    /// <summary>Whether others wait behind this prompt, so its head says which it is.</summary>
+    /// <summary>Whether other cards wait in the line, so the head says which this is and offers the arrows.</summary>
     internal bool HasPlace => Place.Length > 0;
 
-    /// <summary>Whether others waited behind this prompt while it showed, so the next opens where it was.</summary>
-    internal bool HadOthersBehind { get; private set; }
-
-    /// <summary>Says which prompt this is when <paramref name="behind"/> others wait their turn after it.</summary>
-    internal void Behind(int behind)
+    /// <summary>Says which card of the line this is. Called on the UI thread.</summary>
+    /// <param name="place">Its place, from 1.</param>
+    /// <param name="count">How many cards the line holds, this one included.</param>
+    internal void InLine(int place, int count)
     {
-        HadOthersBehind |= behind > 0;
-        Place = behind > 0 ? string.Create(CultureInfo.InvariantCulture, $"1 of {behind + 1}") : string.Empty;
+        Place = count > 1 ? string.Create(CultureInfo.InvariantCulture, $"{place} of {count}") : string.Empty;
+        PreviousCommand.NotifyCanExecuteChanged();
+        NextCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>Steps the line to another card: -1 for the one before, 1 for the one after; set by the screen showing it.</summary>
+    internal Action<int>? StepLine { get; set; }
+
+    /// <summary>Shows the card before this one in the line.</summary>
+    internal RelayCommand PreviousCommand { get; }
+
+    /// <summary>Shows the card after this one in the line.</summary>
+    internal RelayCommand NextCommand { get; }
+
+    /// <summary>What an expired card says: the request ended and nothing was released.</summary>
+    internal const string ExpiredText = "Expired, nothing was given.";
+
+    /// <summary>Whether the request ended unanswered, its time run out or its asker gone, so the card says so and offers Dismiss.</summary>
+    [ObservableProperty]
+    internal partial bool IsExpired { get; private set; }
+
+    /// <summary>The expired card's quiet line: when it was asked and how long it waited, as <c>Asked 09:40 · no answer in 45 s</c>.</summary>
+    [ObservableProperty]
+    internal partial string ExpiredDetail { get; private set; } = string.Empty;
+
+    /// <summary>Says the request ended unanswered. Called on the UI thread, once the answer is decided.</summary>
+    /// <param name="detail">When it was asked and how long it waited.</param>
+    internal void Expire(string detail)
+    {
+        ExpiredDetail = detail;
+        IsExpired = true;
+        Refresh();
+    }
+
+    /// <summary>Takes an expired card off the line; set by the screen showing it.</summary>
+    internal Action? Dismiss { get; set; }
+
+    /// <summary>Takes the expired card away.</summary>
+    internal RelayCommand DismissCommand { get; }
 
     /// <summary>What a screen reader is told once as the prompt opens: what it asks and how long is left, which never ticks.</summary>
     [ObservableProperty]
@@ -271,6 +313,32 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);
 
+    /// <summary>Brings the card in front, set by its window, for an allow pressed while it is not.</summary>
+    internal Action? BringToFront { get; set; }
+
+    /// <summary>
+    /// Whether an allow pressed now may answer: only while the card is in front. Pressed while it is not, as a screen reader's
+    /// invoke can be, since its focus does not move the window's (THREATS.md T-11), it brings the card in front and answers nothing.
+    /// </summary>
+    protected bool InFrontToAllow()
+    {
+        if (IsInFront)
+        {
+            return true;
+        }
+
+        BringToFront?.Invoke();
+        return false;
+    }
+
+    private void Allow(ApprovalAnswer answer)
+    {
+        if (InFrontToAllow())
+        {
+            Decide(answer);
+        }
+    }
+
     /// <summary>Answers the prompt, unless something already has.</summary>
     /// <param name="answer">The answer.</param>
     protected void Decide(ApprovalAnswer answer)
@@ -288,6 +356,7 @@ internal abstract partial class PromptViewModel : ObservableObject
         AllowOnceCommand.NotifyCanExecuteChanged();
         DenyCommand.NotifyCanExecuteChanged();
         AlwaysAllowCommand.NotifyCanExecuteChanged();
+        DismissCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsArming));
         OnAllowsChanged();
     }

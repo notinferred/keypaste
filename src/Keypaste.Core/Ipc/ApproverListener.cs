@@ -57,7 +57,7 @@ public sealed class ApproverListener : IDisposable
     public const int MaxConnections = 64;
 
     /// <summary>How many instances wait for a connection at once: one for each lane a bridge may open together.</summary>
-    internal const int PendingInstances = WaitingRequests.MaximumPerAgent + 1;
+    internal const int PendingInstances = WaitingRequests.MaximumPerAsker + 1;
 
     private const string _connectionPrefixDefault = "conn-";
 
@@ -213,6 +213,7 @@ public sealed class ApproverListener : IDisposable
         var counted = new WriteCountingStream(pipe);
         var framer = new MessageFramer(counted);
         Task<byte[]?>? next = null;
+        var hearsPlaces = false;
 
         try
         {
@@ -229,9 +230,28 @@ public sealed class ApproverListener : IDisposable
                 var kind = ApproverProtocol.KindOf(frame);
                 byte[]? reply = null;
 
+                // A peer that says it reads places is told them for every request after its attachment; an older one never is.
+                if (kind == ApproverMessageKind.Attach)
+                {
+                    hearsPlaces = ApproverProtocol.HearsPlaces(frame);
+                }
+
                 try
                 {
-                    reply = await AnswerWhileWaitedForAsync(frame, kind, connectionId, next, cancellationToken).ConfigureAwait(false);
+                    var places = hearsPlaces ? new PlaceWriter(framer) : null;
+
+                    try
+                    {
+                        reply = await AnswerWhileWaitedForAsync(frame, kind, connectionId, next, places, cancellationToken).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        // No word on a place follows, or crosses, the reply.
+                        if (places is not null)
+                        {
+                            await places.CloseAsync().ConfigureAwait(false);
+                        }
+                    }
 
                     if (reply is null)
                     {
@@ -303,6 +323,7 @@ public sealed class ApproverListener : IDisposable
     /// <param name="kind">The request's kind.</param>
     /// <param name="connectionId">The connection it came on.</param>
     /// <param name="peer">The read of the peer's next frame, which ends early only if it hung up, withdrew the request or spoke out of turn.</param>
+    /// <param name="places">Tells the peer its request's place in the waiting line, or null for a peer that reads none.</param>
     /// <param name="cancellationToken">Cancelled when the listener stops.</param>
     /// <returns>The reply, or null when the request was unreadable or nobody is waiting for it.</returns>
     /// <remarks>
@@ -322,10 +343,12 @@ public sealed class ApproverListener : IDisposable
         ApproverMessageKind kind,
         string connectionId,
         Task<byte[]?> peer,
+        PlaceWriter? places,
         CancellationToken cancellationToken)
     {
         using var exchange = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Withdrawals.Add(exchange.Token);
+        LinePlaces.Told = places is null ? null : places.Tell;
         var answering = AnswerAsync(frame, kind, connectionId, exchange.Token).AsTask();
 
         if (await Task.WhenAny(answering, peer).ConfigureAwait(false) == peer
@@ -347,6 +370,53 @@ public sealed class ApproverListener : IDisposable
         }
 
         return await answering.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells the peer its request's place in the waiting line as it changes, ahead of the reply and never after it, so it
+    /// waits for the cards ahead of it (<see cref="LinePlaces"/>). A write that fails is the reply's problem, not this one's.
+    /// </summary>
+    internal sealed class PlaceWriter(MessageFramer framer)
+    {
+        private readonly Lock _lock = new();
+        private Task _writing = Task.CompletedTask;
+        private bool _closed;
+
+        /// <summary>Writes the place after any written before it, unless the reply has started. Safe from any thread.</summary>
+        internal void Tell(int place)
+        {
+            lock (_lock)
+            {
+                if (!_closed)
+                {
+                    _writing = WriteAfterAsync(_writing, place);
+                }
+            }
+        }
+
+        /// <summary>Lets no other place through, and waits for those already on their way.</summary>
+        internal Task CloseAsync()
+        {
+            lock (_lock)
+            {
+                _closed = true;
+                return _writing;
+            }
+        }
+
+        private async Task WriteAfterAsync(Task before, int place)
+        {
+            await before.ConfigureAwait(false);
+
+            try
+            {
+                await framer.WriteAsync(ApproverProtocol.EncodeWaiting(place), CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // A peer gone is found by the reply's write.
+            }
+        }
     }
 
     /// <summary>

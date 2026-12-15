@@ -65,6 +65,12 @@ public sealed class LoginChoiceViewModelTests
         Assert.True(choice.IsAllow(choice.SaveNewCommand));
         Assert.True(choice.IsAllow(choice.AllowOnceCommand));
         Assert.False(choice.IsAllow(choice.DenyCommand));
-        Assert.False(choice.SaveNewCommand.CanExecute(null));
+
+        // Pressed while the card is not in front, it only brings the card forward.
+        var broughtForward = 0;
+        choice.BringToFront = () => broughtForward++;
+        choice.SaveNewCommand.Execute(null);
+        Assert.Equal(1, broughtForward);
+        Assert.False(choice.IsAnswered);
     }
 }

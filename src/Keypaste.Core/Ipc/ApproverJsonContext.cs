@@ -40,6 +40,7 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(RunRequestFrame))]
 [JsonSerializable(typeof(RunReplyFrame))]
 [JsonSerializable(typeof(WithdrawFrame))]
+[JsonSerializable(typeof(WaitingFrame))]
 [JsonSerializable(typeof(EditRequestFrame))]
 [JsonSerializable(typeof(EditReplyFrame))]
 [JsonSerializable(typeof(ItemExistsRequestFrame))]
@@ -183,6 +184,10 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public string? ClientFolder => request.Client?.Folder;
     public IReadOnlyList<string>? Exposure => request.Exposure;
     public string? Browser => request.Browser;
+
+    // Every peer of this version reads the owner's word on a request's place before its reply; an older peer says nothing and is told nothing.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "The serializer writes instance members only.")]
+    public bool HearsPlaces => true;
 }
 
 internal sealed class AttachReplyFrame(AttachReply reply)
@@ -372,6 +377,13 @@ internal sealed class WithdrawFrame
 {
     public int V { get; } = ApproverWire.Version;
     public string Kind { get; } = ApproverWire.WithdrawKind;
+}
+
+internal sealed class WaitingFrame(int place)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.WaitingKind;
+    public int Place => place;
 }
 
 internal sealed class RulesChangeRequestFrame(RulesChangeRequest request)

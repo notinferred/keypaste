@@ -17,8 +17,14 @@ public sealed class ItemChangeViewModelTests
     public async Task Allow_needs_the_window_in_front_and_no_always_is_offered()
     {
         var prompt = new ItemChangeViewModel(Prompt(ItemChangeKind.MoveToTrash));
+        var broughtForward = 0;
+        prompt.BringToFront = () => broughtForward++;
 
-        Assert.False(prompt.AllowOnceCommand.CanExecute(null));
+        // Pressed while the card is not in front, as a screen reader can, Allow brings it forward and answers nothing.
+        prompt.AllowOnceCommand.Execute(null);
+        Assert.Equal(1, broughtForward);
+        Assert.False(prompt.IsAnswered);
+
         prompt.IsInFront = true;
         Assert.True(prompt.AllowOnceCommand.CanExecute(null));
         Assert.False(prompt.AlwaysAllowCommand.CanExecute(null));

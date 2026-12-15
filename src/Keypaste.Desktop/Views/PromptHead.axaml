@@ -5,22 +5,30 @@
              x:Class="Keypaste.Desktop.Views.PromptHead"
              x:DataType="vm:PromptViewModel">
 
-  <!-- Who is asking, as it names itself, and the app keypaste read that name in, before the agent says anything. One
-       line: an agent's name or app trims rather than pushing the question down. -->
-  <StackPanel Spacing="8">
-    <!-- The wordmark alone, never beside the icon, at the 64-wide floor a prompt's header allows. -->
-    <!-- Where several prompts wait their turn, which this is, "1 of 3", at the head's end (DESIGN Interaction 8). -->
-    <Grid ColumnDefinitions="*,Auto">
-      <ctl:BrandWordmark Height="13" HorizontalAlignment="Left" />
-      <TextBlock Name="Place" Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="{Binding Place}" IsVisible="{Binding HasPlace}" />
-    </Grid>
-    <StackPanel Name="Requester" Orientation="Horizontal" Spacing="6" Height="20" Background="Transparent"
+  <!-- The card's head, one line: the agent mark, or a terminal's or a browser's icon, and "<who> wants to <verb>", then the
+       app keypaste read the name in; at the right, where several cards wait, which this is, "2 of 3", and the arrows that step
+       through them. The name is the requester's own, so it trims rather than pushing the headline down (THREATS.md T-2, T-3). -->
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Height="20">
+    <DockPanel Name="Requester" Background="Transparent"
                 ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
-      <ctl:KpIcon Classes="claim-muted" Icon="{Binding RequesterIcon}" Size="14" VerticalAlignment="Center" />
-      <TextBlock Name="RequesterText" Classes="claim-line size-13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300">
-        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpInk}" /><Run Text="{Binding RequesterApp}" /><Run Text="{Binding RequesterPid}" />
+      <Panel DockPanel.Dock="Left" Width="14" Margin="0,0,8,0" VerticalAlignment="Center">
+        <Border Classes="agent-mark" IsVisible="{Binding AsksFromAgent}" HorizontalAlignment="Center" />
+        <ctl:KpIcon Classes="claim-muted" Icon="{Binding HeadIcon}" Size="14" IsVisible="{Binding !AsksFromAgent}" />
+      </Panel>
+      <TextBlock Name="HeadText" Classes="claim-head size-13" VerticalAlignment="Center" TextWrapping="NoWrap"
+                 TextTrimming="CharacterEllipsis">
+        <Run Text="{Binding Header}" /><Run Classes="claim-head-app" Text="{Binding RequesterApp}" /><Run Classes="claim-head-app" Text="{Binding RequesterPid}" />
       </TextBlock>
+    </DockPanel>
+    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" IsVisible="{Binding HasPlace}">
+      <TextBlock Name="Place" Classes="claim-place count size-12" VerticalAlignment="Center" Margin="0,0,4,0" Text="{Binding Place}" />
+      <Button Name="Previous" Classes="claim-step" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous request">
+        <ctl:KpIcon Icon="chevron-left" Size="14" />
+      </Button>
+      <Button Name="Next" Classes="claim-step" Command="{Binding NextCommand}" AutomationProperties.Name="Next request">
+        <ctl:KpIcon Icon="chevron-right" Size="14" />
+      </Button>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 
 </UserControl>

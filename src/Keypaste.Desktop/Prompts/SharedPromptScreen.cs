@@ -1,3 +1,4 @@
+using Avalonia;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
@@ -7,29 +8,97 @@ using Keypaste.Desktop.Views;
 namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
-/// The prompt on screen and the notice, which every open vault's channel shares, so a prompt brought forward or
-/// asked about is the one in front of the person, whichever vault asked.
+/// The cards every open vault's channel shares, one shown at a time: the waiting line's current card, which the person
+/// steps through with the arrows, so a card brought forward or asked about is the one in front of the person, whichever
+/// vault asked.
 /// </summary>
-/// <param name="clock">The clock the arming delay runs on.</param>
-/// <param name="turns">The one queue every open vault's requests wait their turn in, or null to count none behind the prompt on screen.</param>
-internal sealed class SharedPromptScreen(TimeProvider clock, PromptTurns? turns = null) : IPromptScreen
+/// <remarks>
+/// A card is shown where cards open on this system (<see cref="CardPlacement"/>), or where the person last moved one, and
+/// arms again each time it is shown, a switch in the line included (DESIGN, Arming). The others stay hidden, their requests'
+/// windows running from their turns as the line started them.
+/// </remarks>
+internal sealed class SharedPromptScreen : IPromptScreen
 {
-    private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    // How soon after a card shows keypaste's own window taking the focus is the system handing it back, not the person's choice.
+    private static readonly TimeSpan _focusBack = TimeSpan.FromSeconds(2);
 
-    // Read and written on the UI thread only.
-    internal WindowApprovalChannel.Showing? Showing { get; set; }
+    private readonly TimeProvider _clock;
+    private readonly List<WindowApprovalChannel.Showing> _cards = [];
 
-    // Requests asked on any thread whose prompts the UI thread has not yet taken up.
+    // Where the person moved the last card shown, so the next opens there; read and written on the UI thread only.
+    private PixelPoint? _moved;
+    private PixelPoint? _placed;
+    private long _shownAt;
+
+    // Requests asked on any thread whose cards the UI thread has not yet taken up.
     internal int Queued;
 
-    /// <summary>The one queue every open vault's requests wait their turn in, which the prompt on screen counts behind it; null counts none.</summary>
-    internal PromptTurns? Turns { get; } = turns;
+    /// <param name="clock">The clock the arming delay runs on.</param>
+    /// <param name="turns">The one line every open vault's requests wait their turn in, or null for cards shown as they come.</param>
+    internal SharedPromptScreen(TimeProvider clock, PromptTurns? turns = null)
+    {
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        Turns = turns;
 
-    // Where the last prompt was when it came down with others waiting, so the next opens there; read and written on the UI thread only.
-    internal Avalonia.PixelPoint? Left { get; set; }
+        if (turns is not null)
+        {
+            turns.Changed += (_, _) => UiThread.Post(Sync);
+        }
+    }
+
+    /// <summary>The one line every open vault's requests wait their turn in, or null for cards shown as they come.</summary>
+    internal PromptTurns? Turns { get; }
+
+    /// <summary>The card in front of the person, or null. Read and written on the UI thread only.</summary>
+    internal WindowApprovalChannel.Showing? Showing { get; private set; }
 
     /// <inheritdoc/>
     public bool IsAsking => Volatile.Read(ref Queued) > 0 || Showing is { Request.IsAnswered: false };
+
+    /// <summary>Takes up a card whose window is made, and shows it if it is the line's current one. Called on the UI thread.</summary>
+    internal void Add(WindowApprovalChannel.Showing card)
+    {
+        UiThread.VerifyAccess();
+        card.Request.StepLine = by => Turns?.Step(by);
+        card.Window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
+
+        // Placed again once its size is known, and as Details opens it taller, so a card on the bottom edge keeps its foot there.
+        card.Window.Resized += (_, _) =>
+        {
+            if (_moved is null && ReferenceEquals(Showing, card))
+            {
+                Place(card);
+            }
+        };
+
+        _cards.Add(card);
+        Sync();
+    }
+
+    /// <summary>Lets go of <paramref name="request"/>'s card as it comes down. Called on the UI thread.</summary>
+    internal void Forget(PromptViewModel request)
+    {
+        if (_cards.Find(card => ReferenceEquals(card.Request, request)) is not { } card)
+        {
+            return;
+        }
+
+        _cards.Remove(card);
+
+        if (ReferenceEquals(Showing, card))
+        {
+            Remember(card);
+            Showing = null;
+        }
+
+        // A card moved by the person sets where the next opens only while the line lasts.
+        if (_cards.Count == 0 && Volatile.Read(ref Queued) == 0 && Turns?.Current is null)
+        {
+            _moved = null;
+        }
+
+        Sync();
+    }
 
     /// <inheritdoc/>
     /// <remarks>The allows arm again <see cref="PromptViewModel.ArmingDelay"/> later.</remarks>
@@ -48,7 +117,7 @@ internal sealed class SharedPromptScreen(TimeProvider clock, PromptTurns? turns 
         return true;
     }
 
-    /// <summary>Arms the prompt a second from now, unless it has been disarmed since or has not got focus, when its activation arms it a second after that.</summary>
+    /// <summary>Arms the card a second from now, unless it has been disarmed since or has not got focus, when its activation arms it a second after that.</summary>
     internal async Task ArmAsync(PromptViewModel request, PromptWindow window, CancellationToken cancellationToken)
     {
         var arming = request.Arming;
@@ -69,5 +138,102 @@ internal sealed class SharedPromptScreen(TimeProvider clock, PromptTurns? turns 
                 request.Arm(arming);
             }
         });
+    }
+
+    // Shows the line's current card and hides the rest, each saying its place; a card with no place in a line shows as it comes.
+    private void Sync()
+    {
+        var current = Turns?.Current;
+        var front = _cards.Find(card => card.Entry is null || ReferenceEquals(card.Entry, current))
+            ?? (current is null ? _cards.FirstOrDefault() : null);
+
+        List<WindowApprovalChannel.Showing> gone = [];
+
+        foreach (var card in _cards)
+        {
+            if (card.Entry is { } entry && Turns is { } line)
+            {
+                var (place, count) = line.PlaceOf(entry);
+                card.Request.InLine(place, count);
+
+                // An expired card whose place a lock took away comes down.
+                if (place == 0 && card.Request.IsExpired)
+                {
+                    gone.Add(card);
+                }
+            }
+        }
+
+        if (gone.Count > 0)
+        {
+            foreach (var card in gone)
+            {
+                card.Request.Dismiss?.Invoke();
+            }
+
+            return;
+        }
+
+        if (Showing is { } shown && !ReferenceEquals(shown, front))
+        {
+            Remember(shown);
+            shown.Request.Disarm();
+            shown.Window.Hide();
+            Showing = null;
+        }
+
+        if (front is null || ReferenceEquals(Showing, front))
+        {
+            return;
+        }
+
+        Showing = front;
+        front.Request.Disarm();
+        Place(front);
+        front.Window.Show();
+        front.Window.Activate();
+        _ = ArmAsync(front.Request, front.Window, front.Withdrawn);
+        _shownAt = _clock.GetTimestamp();
+    }
+
+    /// <summary>
+    /// Gives the card just shown the focus back from keypaste's own window, still disarmed, when that window takes it as the
+    /// card appears, as it does when a Touch ID or Windows Hello sheet that unlocked the vault for the request closes.
+    /// Called on the UI thread as keypaste's window gains focus.
+    /// </summary>
+    /// <returns>Whether the card took the focus.</returns>
+    internal bool ReclaimFocus()
+    {
+        if (Showing is not { } card || card.Request.IsAnswered || card.Window.IsActive || _clock.GetElapsedTime(_shownAt) > _focusBack)
+        {
+            return false;
+        }
+
+        card.Request.Disarm();
+        card.Window.Activate();
+        return true;
+    }
+
+    private void Place(WindowApprovalChannel.Showing card)
+    {
+        if (_moved is { } moved)
+        {
+            card.Window.Position = moved;
+        }
+        else
+        {
+            CardPlacement.Place(card.Window);
+        }
+
+        _placed = card.Window.Position;
+    }
+
+    // A card the person dragged away from where it opened sets where the next opens.
+    private void Remember(WindowApprovalChannel.Showing card)
+    {
+        if (_placed is { } placed && card.Window.Position != placed)
+        {
+            _moved = card.Window.Position;
+        }
     }
 }

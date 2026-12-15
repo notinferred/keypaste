@@ -88,6 +88,9 @@ public enum ApproverMessageKind
 
     /// <summary>A terminal's receipt for a share link the owner handed it in an edit's reply, without which the owner ends the link.</summary>
     ShareReceived = 34,
+
+    /// <summary>The owner telling a peer, before its reply, how many cards are ahead of its request in the waiting line; no request has this kind.</summary>
+    Waiting = 35,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

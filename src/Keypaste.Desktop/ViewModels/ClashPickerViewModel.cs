@@ -124,4 +124,10 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override void OnAllowsChanged() => PickCommand.NotifyCanExecuteChanged();
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a value two items hold";
+
+    /// <inheritdoc/>
+    internal override string Headline => _prompt.Variable;
 }

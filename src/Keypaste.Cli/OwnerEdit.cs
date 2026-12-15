@@ -49,7 +49,7 @@ internal sealed record NewItemRead(EntryName Item, Func<CliContext, TerminalEdit
 /// </remarks>
 internal static class OwnerEdit
 {
-    /// <summary>How long a verb waits for the person: the longest window a prompt is up, and a little more.</summary>
+    /// <summary>How long a verb waits for the person: the longest window a prompt is up, and a little more, until the owner says the edit's place in the waiting line, which then sets the wait (<see cref="LineWaits.For"/>).</summary>
     internal static readonly TimeSpan AnswerBound = TimeSpan.FromSeconds(ApprovalLimits.MaximumWindowSeconds + 15);
 
     /// <summary>How long reaching the holder may take before the verb says it did not answer.</summary>
@@ -292,6 +292,7 @@ internal static class OwnerEdit
         context.Stderr.WriteLine($"asking {who} now; answer in its prompt window");
 
         using var answering = new CancellationTokenSource(AnswerBound);
+        LineWaits.Extend(answering);
         var reply = await client.EditAsync(request, answering.Token);
 
         // An older holder closes the request without a word when it cannot read the change, such as set --username before

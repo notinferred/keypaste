@@ -6,8 +6,9 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// At the gate, an agent's request that arrives while a prompt is open waits its turn and is prompted in
-/// order, leaves the queue once withdrawn, a lock emptying it, and no agent has more than its bound waiting.
+/// At the gate, a request that arrives while a card is up waits its turn in the one line and is asked in order, its
+/// window starting only on its turn; it leaves the line once withdrawn, a lock emptying it, and the line holds no more
+/// than its bounds.
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class WaitingTurnTests : IDisposable
@@ -129,14 +130,14 @@ public sealed class WaitingTurnTests : IDisposable
     }
 
     [Fact]
-    public async Task No_agent_has_more_than_its_bound_waiting_and_a_request_naming_none_never_waits()
+    public async Task No_asker_has_more_than_its_bound_in_the_line_and_a_request_naming_none_never_waits()
     {
         var first = Ask("FIRST");
         await _channel.ShownAsync(1);
         using var end = new CancellationTokenSource();
-        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(0, WaitingRequests.MaximumPerAgent).Select(index => Ask($"WAITING{index}", token: end.Token))];
+        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(1, WaitingRequests.MaximumPerAsker - 1).Select(index => Ask($"WAITING{index}", token: end.Token))];
         var other = Ask("OTHER", "agent\0cursor", end.Token);
-        await Queued(WaitingRequests.MaximumPerAgent + 1);
+        await Queued(WaitingRequests.MaximumPerAsker);
 
         Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY").WaitAsync(_wait, Token));
         Assert.Equal(ApprovalAnswer.Busy, await Ask("NAMELESS", asker: null).WaitAsync(_wait, Token));
@@ -146,6 +147,89 @@ public sealed class WaitingTurnTests : IDisposable
         await Task.WhenAll([.. waiting, other]).WaitAsync(_wait, Token);
         _channel.Answer(0, ApprovalAnswer.Denied);
         await first.WaitAsync(_wait, Token);
+    }
+
+    [Fact]
+    public async Task The_line_holds_at_most_its_bound_in_all_whoever_asks()
+    {
+        var first = Ask("FIRST", "agent\0a0");
+        await _channel.ShownAsync(1);
+        using var end = new CancellationTokenSource();
+        List<Task<ApprovalAnswer>> waiting = [.. Enumerable.Range(1, WaitingRequests.MaximumInLine - 1).Select(index => Ask($"WAITING{index}", $"agent\0a{index}", end.Token))];
+        await Queued(WaitingRequests.MaximumInLine - 1);
+
+        Assert.Equal(ApprovalAnswer.Busy, await Ask("ONE-TOO-MANY", "agent\0new").WaitAsync(_wait, Token));
+
+        await end.CancelAsync();
+        await Task.WhenAll(waiting).WaitAsync(_wait, Token);
+        _channel.Answer(0, ApprovalAnswer.Denied);
+        await first.WaitAsync(_wait, Token);
+    }
+
+    /// <summary>A request's window starts on its turn: time it spends waiting behind another card never counts against it.</summary>
+    [Fact]
+    public async Task A_waiting_request_gets_its_whole_window_once_its_turn_comes()
+    {
+        var first = Ask("FIRST");
+        await _channel.ShownAsync(1);
+        var second = Ask("SECOND", "agent\0cursor");
+        await Queued(1);
+
+        _clock.Advance(ApprovalLimits.Default.Window - TimeSpan.FromSeconds(1));
+        _channel.Answer(0, ApprovalAnswer.Denied);
+        await first.WaitAsync(_wait, Token);
+        await _channel.ShownAsync(2);
+
+        _clock.Advance(ApprovalLimits.Default.Window - TimeSpan.FromSeconds(1));
+        Assert.False(second.IsCompleted, "the waiting request's window ran while it waited");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(ApprovalAnswer.TimedOut, await second.WaitAsync(_wait, Token));
+    }
+
+    /// <summary>Stepping to a waiting card starts its turn, and its window, while the card stepped from keeps running its own.</summary>
+    [Fact]
+    public async Task Stepping_to_a_waiting_card_starts_its_turn()
+    {
+        var first = Ask("FIRST");
+        await _channel.ShownAsync(1);
+        var second = Ask("SECOND", "agent\0cursor");
+        await Queued(1);
+
+        Assert.True(_turns.Step(1));
+        await _channel.ShownAsync(2);
+        Assert.Equal((2, 2), _turns.PlaceOf(_turns.Current!));
+
+        _channel.Answer(1, ApprovalAnswer.ApprovedOnce);
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await second.WaitAsync(_wait, Token));
+        Assert.Equal((1, 1), _turns.PlaceOf(_turns.Current!));
+
+        _clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(ApprovalAnswer.TimedOut, await first.WaitAsync(_wait, Token));
+    }
+
+    /// <summary>A card held after its request ended stays shown, so the next waits, until it is dismissed.</summary>
+    [Fact]
+    public async Task A_held_card_stays_until_dismissed_and_then_the_next_takes_its_turn()
+    {
+        _channel.Holding = _turns;
+        var first = Ask("FIRST");
+        await _channel.ShownAsync(1);
+        var second = Ask("SECOND", "agent\0cursor");
+        await Queued(1);
+
+        _clock.Advance(ApprovalLimits.Default.Window);
+        Assert.Equal(ApprovalAnswer.TimedOut, await first.WaitAsync(_wait, Token));
+
+        var held = _turns.Current!;
+        Assert.True(held.IsHeld);
+        Assert.Equal((1, 2), _turns.PlaceOf(held));
+        Assert.Single(_channel.Shown);
+
+        _turns.Dismiss(held);
+        await _channel.ShownAsync(2);
+        _channel.Answer(1, ApprovalAnswer.Denied);
+        Assert.Equal(ApprovalAnswer.Denied, await second.WaitAsync(_wait, Token));
     }
 
     /// <summary>A request waiting behind the same one, which the person refuses, is held back by that refusal and not shown.</summary>
@@ -172,11 +256,24 @@ public sealed class WaitingTurnTests : IDisposable
 
         internal IReadOnlyList<string> Shown => [.. _shown];
 
+        /// <summary>The line to hold a card on once its request ends unanswered, as the desktop's cards are; null holds none.</summary>
+        internal PromptTurns? Holding { get; set; }
+
         public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
         {
             var answer = _answers.GetOrAdd(_shown.Count, _ => new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously));
+            var entry = PromptTurns.Asking;
             _shown.Enqueue(prompt.Entry);
-            return await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+            try
+            {
+                return await answer.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (Holding is { } line && entry is not null)
+            {
+                line.Hold(entry);
+                throw;
+            }
         }
 
         internal void Answer(int index, ApprovalAnswer answer) =>

@@ -3,7 +3,7 @@ using Avalonia.Markup.Xaml;
 
 namespace Keypaste.Desktop.Views;
 
-/// <summary>A claim card's header: keypaste's mark and name, then who is asking, as it names itself, and the app keypaste read that in.</summary>
+/// <summary>A card's head: who asks and what for, as it names itself, the app keypaste read that in, and the waiting line's place and arrows.</summary>
 internal sealed partial class PromptHead : UserControl
 {
     public PromptHead() => AvaloniaXamlLoader.Load(this);

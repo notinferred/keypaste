@@ -133,6 +133,9 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>Set to make the approver park on a request, so a timeout or a race is reachable.</summary>
     internal TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>The place in the waiting line a credential request is told before it parks, as the owner's line tells it, or null for none.</summary>
+    internal int? Place { get; set; }
+
     /// <summary>Whether requests should park on <see cref="Held"/> before being answered; one withdrawn meanwhile is answered as cancelled, as an owner answers it.</summary>
     internal bool Hold { get; set; }
 
@@ -310,6 +313,15 @@ internal sealed class FakeApprover : IAsyncDisposable
             CancellationToken cancellationToken)
         {
             approver.Received.Add(request);
+
+            if (approver.Place is { } place && LinePlaces.Told is { } placed)
+            {
+                placed(place);
+
+                // Time for the word to cross the pipe before the test moves the clock past the bound it replaces.
+                await Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None).ConfigureAwait(false);
+            }
+
             approver.Entered.TrySetResult();
 
             if (approver.DropOnce is { } drop)

@@ -69,6 +69,12 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
 
     /// <summary>What the person checks before allowing, on its own line.</summary>
     internal string Warning { get; } = "keypaste can't check the command. Allow only a run you started.";
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a project's values";
+
+    /// <inheritdoc/>
+    internal override string Headline => Named;
 }
 
 /// <summary>One variable of the set: its name, and the item its value lives in.</summary>

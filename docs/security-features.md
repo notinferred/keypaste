@@ -12,7 +12,9 @@ A request waits for your answer in keypaste's own window, which opens with nothi
 
 New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
 
-**Limits →** A sanitized reason can still persuade, and twenty items can mean twenty prompts: [T-2](../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason), [T-11](../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop), [T-14](../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner), [T-43](../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault), [T-57](../THREATS.md#t-57--an-agent-changes-an-item), [T-73](../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock).
+Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows; the shell hook never waits.
+
+**Limits →** A sanitized reason can still persuade, and twelve items can mean twelve cards in a row: [T-2](../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason), [T-11](../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop), [T-14](../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner), [T-43](../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault), [T-57](../THREATS.md#t-57--an-agent-changes-an-item), [T-73](../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock).
 
 ### Agent rules
 

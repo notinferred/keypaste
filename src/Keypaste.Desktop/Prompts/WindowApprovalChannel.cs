@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
@@ -48,6 +49,9 @@ internal sealed class WindowApprovalChannel(
     Action? openLastsSetting = null) : IApprovalChannel
 {
     private static readonly TimeSpan _tick = TimeSpan.FromSeconds(1);
+
+    // The gate's window opens a moment before the card's countdown does, so a card withdrawn this close to its end ran out.
+    private static readonly TimeSpan _expiryTolerance = TimeSpan.FromSeconds(1);
 
     private readonly TimeProvider _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly TimeSpan _answerWindow = answerWindow;
@@ -260,7 +264,10 @@ internal sealed class WindowApprovalChannel(
         PromptWindow? window = null;
         RaisedNotice? raised = null;
         var started = _clock.GetTimestamp();
+        var asked = _clock.GetLocalNow();
         var withdrawals = Withdrawals.Current;
+        var entry = PromptTurns.Asking;
+        var held = false;
 
         TimeSpan Remaining() => _answerWindow - _clock.GetElapsedTime(started);
 
@@ -271,42 +278,79 @@ internal sealed class WindowApprovalChannel(
 
             var shown = window;
             window = null;
-
-            if (ReferenceEquals(_screen.Showing?.Request, request))
-            {
-                _screen.Showing = null;
-            }
-
-            if (shown is not null)
-            {
-                _screen.Left = request.HadOthersBehind ? shown.Position : null;
-            }
-
+            _screen.Forget(request);
             shown?.Close();
         }
 
+        // An end nobody chose, its time run out or its asker gone, leaves the card up saying so until the person dismisses
+        // it; a lock or a reload takes it down with the vault.
+        void Expire()
+        {
+            if (window is null)
+            {
+                // Never shown: nothing to say expired, so nothing is held.
+                if (entry is not null && _screen.Turns is { } line)
+                {
+                    line.Dismiss(entry);
+                }
+
+                return;
+            }
+
+            if (request.IsExpired)
+            {
+                return;
+            }
+
+            held = true;
+            raised?.Remove();
+            raised = null;
+            var waited = (int)Math.Round(Math.Min(_clock.GetElapsedTime(started).TotalSeconds, _answerWindow.TotalSeconds));
+            request.Expire(string.Create(CultureInfo.InvariantCulture, $"Asked {asked:HH:mm} \u00b7 no answer in {waited} s"));
+            request.Dismiss = () =>
+            {
+                request.Dismiss = null;
+
+                if (entry is not null && _screen.Turns is { } line)
+                {
+                    line.Dismiss(entry);
+                }
+
+                TakeDown();
+            };
+        }
+
+        // The gate also withdraws a card the person answered, once it has the answer, which changes nothing here.
         using var withdrawal = cancellationToken.Register(() =>
         {
+            if (request.IsAnswered)
+            {
+                return;
+            }
+
+            // Expired: its time ran out, or whoever asked gave up. Any other withdrawal, a lock, a reload or a quit, is the owner's.
+            var expired = !Withdrawals.ByOwner
+                && (Remaining() <= _expiryTolerance || withdrawals.Any(token => token.IsCancellationRequested));
+
+            if (expired && entry is not null && _screen.Turns is { } line)
+            {
+                line.Hold(entry);
+            }
+
+            // Before the answer, so the card is held before anything waiting on the answer takes it down.
+            OnUiThread(expired ? Expire : TakeDown);
             request.Withdraw();
-            OnUiThread(TakeDown);
         });
 
         using var countdown = _clock.CreateTimer(
             _ => UiThread.Post(() => request.Tick(Remaining())), null, _tick, _tick);
-
-        void Recount(object? sender, EventArgs e) => UiThread.Post(() => request.Behind(_screen.Turns?.Waiting ?? 0));
-
-        if (_screen.Turns is { } turns)
-        {
-            turns.Changed += Recount;
-        }
 
         request.Vault = vault?.Invoke();
         Interlocked.Increment(ref _screen.Queued);
 
         UiThread.Post(() =>
         {
-            // From here the screen's Showing says so; nothing before it on this thread reads the count.
+            // From here the screen's cards say so; nothing before it on this thread reads the count.
             Interlocked.Decrement(ref _screen.Queued);
 
             // Withdrawn once requested: a token is marked before its callbacks run, so before the tokens linked below it are.
@@ -318,30 +362,19 @@ internal sealed class WindowApprovalChannel(
             try
             {
                 request.Tick(Remaining());
-                request.Behind(_screen.Turns?.Waiting ?? 0);
                 window = create();
 
-                // The next of several opens where the last one was, so the person's eyes and pointer stay put.
-                if (_screen.Left is { } left)
-                {
-                    window.WindowStartupLocation = WindowStartupLocation.Manual;
-                    window.Position = left;
-                    _screen.Left = null;
-                }
-
-                // Before the prompt shows, because showing it can give keypaste the focus that decides whether this is in the background.
+                // Before the card shows, because showing it can give keypaste the focus that decides whether this is in the background.
                 var earned = notices?.Earned() == true;
                 var shown = window;
-                shown.Show();
                 shown.Activated += (_, _) =>
                 {
                     request.Disarm();
                     _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
-                _screen.Showing = new Showing(request, shown, cancellationToken);
+                _screen.Add(new Showing(request, shown, entry, cancellationToken));
                 Shown?.Invoke(this, shown);
-                _ = _screen.ArmAsync(request, shown, cancellationToken);
 
                 if (earned)
                 {
@@ -350,7 +383,7 @@ internal sealed class WindowApprovalChannel(
             }
             catch (Exception ex)
             {
-                // A prompt that cannot be shown is a failure to ask, and a failure to ask is a no.
+                // A card that cannot be shown is a failure to ask, and a failure to ask is a no.
                 request.Fail();
                 TakeDown();
                 unexpected?.Invoke(ex, CrashSites.PromptSite);
@@ -363,12 +396,17 @@ internal sealed class WindowApprovalChannel(
         }
         finally
         {
-            if (_screen.Turns is { } waited)
+            // A held card stays until it is dismissed; any other comes down once answered.
+            if (!held)
             {
-                waited.Changed -= Recount;
+                OnUiThread(() =>
+                {
+                    if (!held)
+                    {
+                        TakeDown();
+                    }
+                });
             }
-
-            OnUiThread(TakeDown);
         }
     }
 
@@ -387,6 +425,6 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
-    /// <summary>The prompt on screen, its window, and the token that withdraws it.</summary>
-    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, CancellationToken Withdrawn);
+    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null when it has none.</summary>
+    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn);
 }

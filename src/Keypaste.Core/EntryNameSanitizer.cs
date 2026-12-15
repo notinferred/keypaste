@@ -119,12 +119,34 @@ public static class EntryNameSanitizer
         return new SanitizedName(text, WasAltered: !string.Equals(text, raw, StringComparison.Ordinal));
     }
 
+    /// <summary>Sanitizes what a request asked, shown only to the person: prose, keeping both path separators.</summary>
+    /// <param name="raw">The untrusted text, such as a command whose program is a Windows path.</param>
+    /// <param name="maximumLength">The longest result, in UTF-16 code units.</param>
+    /// <returns>The safe text, and whether anything changed.</returns>
+    /// <remarks>
+    /// A backslash is an escape only to a reader that parses, such as a model; a person reads <c>C:\tools\deploy.exe</c> as the
+    /// path it is, and a space in its place names another program. The other eight stay out.
+    /// </remarks>
+    public static SanitizedName SanitizeAskedForPerson(string raw, int maximumLength = MaximumLength)
+    {
+        ArgumentNullException.ThrowIfNull(raw);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumLength);
+
+        var text = Scrub(raw, maximumLength, allowPathSeparator: true, allowBackslash: true);
+        if (text.Length == 0)
+        {
+            text = Placeholder;
+        }
+
+        return new SanitizedName(text, WasAltered: !string.Equals(text, raw, StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// The scan itself, without the empty-name placeholder. Returns an empty string when nothing
     /// survived, which is what lets a group path drop a segment rather than spell
     /// <see cref="Placeholder"/> into the middle of itself.
     /// </summary>
-    private static string Scrub(string raw, int maximumLength, bool allowPathSeparator = false)
+    private static string Scrub(string raw, int maximumLength, bool allowPathSeparator = false, bool allowBackslash = false)
     {
         var builder = new StringBuilder(Math.Min(raw.Length, maximumLength));
         Span<char> utf16 = stackalloc char[2];
@@ -140,7 +162,7 @@ public static class EntryNameSanitizer
 
             units += rune.Utf16SequenceLength;
 
-            if (IsSafe(rune, allowPathSeparator))
+            if (IsSafe(rune, allowPathSeparator) || (allowBackslash && rune.Value == '\\'))
             {
                 var written = rune.EncodeToUtf16(utf16);
                 builder.Append(utf16[..written]);

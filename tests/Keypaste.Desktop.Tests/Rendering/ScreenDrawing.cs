@@ -2165,6 +2165,95 @@ internal static class ScreenDrawing
         arming.Close();
     }
 
+    /// <summary>The card family under the design's shot numbers: app 08, 301 to 306, 420 and the Windows and Linux cards (502, 504).</summary>
+    internal static void DrawCards(string output)
+    {
+        var newsletter = ApprovalPrompt.For("claude-code", new EntryName("keypaste-services", ".env.newsletter"), "DATABASE_URL", "Needed to run the newsletter migration.", "claude-code") with
+        {
+            Identity = new RequesterIdentity("Claude Code", null),
+            OffersAlways = true,
+        };
+        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "app-08");
+        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "502");
+        DrawWindow(new ApprovalWindow(new ApprovalViewModel(newsletter) { Vault = "Personal" }), output, "504");
+
+        DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "301-clash");
+        var pick = ApprovalPrompt.For("claude-code", new EntryName("Stripe", "Secret key"), "password", "Needed to create the test webhook for the newsletter.", "claude-code") with
+        {
+            Identity = new RequesterIdentity("Claude Code", null),
+            OffersAlways = true,
+            Candidates =
+            [
+                new ItemCandidate { Name = new EntryName("Stripe", "Secret key"), Item = new string('a', 32), Title = "Secret key", Group = "Stripe", Username = "acme", Url = "https://dashboard.stripe.com" },
+                new ItemCandidate { Name = new EntryName("Stripe", "Test key"), Item = new string('b', 32), Title = "Test key", Group = "Stripe", Username = "acme-test", Url = "https://dashboard.stripe.com" },
+            ],
+        };
+        var picker = new ItemPickViewModel(pick) { Vault = "Personal" };
+        picker.InLine(1, 2);
+        DrawWindow(new ItemPickWindow(picker), output, "301-pick");
+
+        var save = SavePrompt.For("claude-code", "claude-code", "keypaste-services/.env.newsletter", "NEWSLETTER_FROM", "The sender address changed; please store the new one.") with { Identity = new RequesterIdentity("Claude Code", null) };
+        using (var saving = new SaveValueViewModel(save, Keypaste.Desktop.Clipboard.NoClipboard.Instance, new ManualClock(AppClock.Start)) { Vault = "Personal" })
+        {
+            DrawWindow(new SaveValueWindow(saving), output, "302");
+        }
+
+        RunPrompt Run(string stage) => new()
+        {
+            Client = "claude-code",
+            Label = "claude-code",
+            Identity = new RequesterIdentity("Claude Code", null),
+            Reason = "Apply migration 0042 to the local database.",
+            ReasonWasTruncated = false,
+            ReasonWasAltered = false,
+            Program = "/usr/local/bin/npm",
+            Command = "npm run migrate",
+            Directory = "~/code/keypaste-services",
+            Project = "keypaste-services",
+            Profile = stage,
+            Variables = [new("DATABASE_URL", "env/keypaste-services/.env", "DATABASE_URL")],
+        };
+        DrawWindow(new RunApprovalWindow(new RunApprovalViewModel(Run("dev"))), output, "303");
+
+        DrawWindow(
+            new TerminalEditWindow(new TerminalEditViewModel(new TerminalEditPrompt
+            {
+                Command = "keypaste set",
+                Item = "NEWSLETTER_FROM",
+                Changes = ["Replaces the value of NEWSLETTER_FROM with the value the terminal sent; the old one stays in its history."],
+            })),
+            output,
+            "304-edit");
+        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY"];
+        var preview = new EnvPreview("keypaste-services", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/keypaste-services", ".env"), key))] };
+        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, "~/code/keypaste-services", "zsh (pid 4242)", "Terminal");
+        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "304-shell");
+
+        var allow = FolderAllowPrompt.For("~/code/keypaste-services", "keypaste-services", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
+        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "305");
+
+        var first = new ApprovalViewModel(newsletter) { Vault = "Personal" };
+        first.InLine(1, 3);
+        DrawWindow(new ApprovalWindow(first), output, "306-1-of-3");
+        var frame = new FrameTrustViewModel(new FrameTrustPrompt
+        {
+            Identity = Core.Browser.BrowserIdentity.ChromeWebStore,
+            Pairing = "Chrome on work laptop",
+            Top = "www.icloud.com",
+            Frame = "idmsa.apple.com",
+        });
+        frame.InLine(2, 3);
+        DrawWindow(new FrameTrustWindow(frame), output, "306-2-of-3");
+        var expired = new RunApprovalViewModel(Run("prod"));
+        expired.InLine(3, 3);
+        expired.Withdraw();
+        expired.Expire("Asked 09:40 \u00b7 no answer in 45 s");
+        DrawWindow(new RunApprovalWindow(expired), output, "306-3-of-3-expired");
+
+        var set = SetPrompt.For("claude-code", "claude-code", [(new EntryName("keypaste-services", "db"), "DATABASE_URL"), (new EntryName("keypaste-services", "db"), "DATABASE_PASSWORD"), (new EntryName("keypaste-services/ssh", "deploy"), "password")], "Run the migration against the staging database.") with { Identity = new RequesterIdentity("Claude Code", null) };
+        DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "420");
+    }
+
     /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
     private static void DrawValuePrompts(string output)
     {

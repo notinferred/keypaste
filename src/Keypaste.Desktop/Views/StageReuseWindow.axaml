@@ -7,7 +7,7 @@
                     x:DataType="vm:StageReuseViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: another stage holds this value"
-                    Width="508"
+                    Width="428"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -23,14 +23,15 @@
   <!-- Another stage's value, offered and never assumed: Enter another value is the primary and answers Return once armed; Use for
        the stage, a lasting choice, is a click alone at the left. Never shown for a protected stage (THREATS.md T-78). -->
 
-  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <StackPanel>
       <StackPanel Classes="claim-body">
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
         <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-title size-15" Text="{Binding Title}" TextWrapping="Wrap" />
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+          <TextBlock Name="QuestionText" Classes="claim-line size-13" Text="{Binding Title}" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
             <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
             <TextBlock Name="FactsText" Classes="claim-muted size-13" Text="{Binding Facts}" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -41,7 +42,8 @@
           <TextBlock Name="BoxText" Classes="mono size-13" Text="{Binding Box}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </Border>
 
-        <StackPanel Spacing="4" IsVisible="{Binding HasReason}">
+        <StackPanel  IsVisible="{Binding HasReason}">
+<Border Classes="claim-says"><StackPanel Spacing="4">
           <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
           <Border Classes="claim-quote">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -51,6 +53,7 @@
               </DockPanel>
             </ScrollViewer>
           </Border>
+</StackPanel></Border>
         </StackPanel>
 
         <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" TextWrapping="Wrap" />
@@ -72,18 +75,13 @@
             <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
           </Grid>
         </StackPanel>
-      </StackPanel>
-
-      <Border Classes="claim-rule" />
-
-      <DockPanel Classes="claim-foot">
-        <Button Name="Reuse" DockPanel.Dock="Left" Classes="claim" Content="{Binding ReuseLabel}" Command="{Binding ReuseCommand}" />
-        <StackPanel Classes="claim-answers">
-          <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
+        <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="claim primary" Content="Enter another value" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Reuse" Classes="claim" Content="{Binding ReuseLabel}" Command="{Binding ReuseCommand}" />
         </StackPanel>
-      </DockPanel>
-      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
+        <views:PromptFoot />
+      </StackPanel>
     </StackPanel>
   </Border>
 

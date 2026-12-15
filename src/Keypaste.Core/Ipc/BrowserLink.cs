@@ -234,15 +234,26 @@ public sealed class BrowserLink : IAsyncDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             await _framer.WriteAsync(request, cancellationToken).ConfigureAwait(false);
+            var heard = LinePlaces.Heard;
 
-            if (await _next.WaitAsync(cancellationToken).ConfigureAwait(false) is not { } reply)
+            while (true)
             {
-                _spent = true;
-                return null;
-            }
+                if (await _next.WaitAsync(cancellationToken).ConfigureAwait(false) is not { } reply)
+                {
+                    _spent = true;
+                    return null;
+                }
 
-            _next = ReadNext();
-            return reply;
+                _next = ReadNext();
+
+                // The owner's word on the request's place in the waiting line comes ahead of its reply.
+                if (!ApproverProtocol.TryDecodeWaiting(reply, out var place))
+                {
+                    return reply;
+                }
+
+                heard?.Invoke(place);
+            }
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
         {

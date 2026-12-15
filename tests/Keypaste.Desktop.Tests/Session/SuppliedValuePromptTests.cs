@@ -55,7 +55,7 @@ public sealed class SuppliedValuePromptTests
             var prompt = (SuppliedValueViewModel)window.DataContext!;
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
-            Assert.Equal("Save claude-code's value as STRIPE_KEY?", Text(window, "TitleText"));
+            Assert.Equal("STRIPE_KEY", Text(window, "TitleText"));
             Assert.Equal("Value from claude-code", Text(window, "ValueLabelText"));
             Assert.Equal("It will be marked \"supplied by claude-code; a model has seen it\". Rotate it at Stripe when you can. Save it only if you know where this key came from.", Text(window, "WarningText"));
             Assert.Equal("keypaste keeps it in Stripe for myapp · dev until you change it. Asked every time.", Text(window, "ConsequenceText"));

@@ -101,6 +101,8 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Tool: `request_value`, a value by what it is for; one keypaste doesn't hold typed in keypaste's prompt (Use once for the agent's next run within 2 minutes, Save as a field, Link to a project variable), another stage's value offered and never to a protected stage; values held under other names suggested, at most three, with Use this for that one request; `run` and the hook ask the same prompt, and `run` with no app asks in its terminal with hidden input and the same suggestions | 1.0.1 | The agent never receives a typed value, and its reply is the same whether or not a suggestion was found; a denied name refused unasked until the lock ([T-77], [T-78]) |
 | Terminal approver `keypaste agent`, with time-limited grants and `policy.toml` rules | `v0.3.0`; as `keypaste approve` 1.0.0; removed in 1.0.1 | The keypaste app alone answers agents; with it closed, an agent's request starts it and waits on its unlock screen, and is refused, with the agent told to ask the person to open keypaste, when only the command is installed or the app can't start |
 | Approvals: Deny, Allow once, and Allow until locked (Always allow where Agents › Every agent sets it) for a named agent's field, in the desktop app | 1.0.0 | Up to three waiting per agent, 45 seconds each ([T-36]) |
+| Cards in one frame under the menu bar or tray icon: who asks and what, the item, checked facts apart from the agent's words, Deny, the one-time answer and Always allow where offered in one row, a quiet line saying how long Always allow lasts, the timer and "Esc denies"; no card says "Trust" | Unreleased | Opens with nothing focused; the unlock card's field is the one exception ([T-2], [T-7]) |
+| One waiting line for agents, terminal edits, `keypaste run` and a browser's requests: at most 12, three per asker, "n of N" with arrows, each card's 45 seconds starting on its turn, a browser's request at the front, the shell hook never waiting; an expired card stays until dismissed; the bridge, CLI and browser relay wait as long as the requests ahead could take | Unreleased | [T-11] |
 | Moving 1.0.0's `projects.json`: at a vault's first unlock in the app, each folder it linked gets a sealed `.env.keypaste` (a new one, or its old file given a project line when that file names only the project) and is allowed on this computer; one summary lists folders sealed, folders that load `dev` now, folders left and why, and folders waiting for another vault; the emptied list stays as `projects.json.1.0.0` for one release | 1.0.1 | The CLI never moves them; a file naming another project, several projects or items, a link, or a missing folder is left as it is; a folder that loaded another stage loads `dev` ([T-31], [T-76]) |
 | Always allow lasts until the vault locks by default, in memory only, or until removed as Agents › Every agent chooses | 1.0.1 | Ends at that vault's lock, at quit and at any change to that agent's rules ([T-73]) |
 | Runs and terminal edits asked each time | 1.0.0 | No standing answer |
@@ -206,11 +208,13 @@ These tests run against source; `v0.3.0` passed its own release's gate. This is 
 
 **Not exercised:** a real YubiKey, ChaCha20, an Argon2 vault made by KeePassXC, custom icons.
 
+[T-2]: ../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason
 [T-3]: ../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client
 [T-4]: ../THREATS.md#t-4--over-exposure-of-the-listing-surface
 [T-5]: ../THREATS.md#t-5--audit-log-tampering
 [T-7]: ../THREATS.md#t-7--where-the-master-password-is-typed
 [T-9]: ../THREATS.md#t-9--exfiltration-and-telemetry
+[T-11]: ../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop
 [T-12]: ../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read
 [T-13]: ../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured
 [T-14]: ../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner

@@ -79,7 +79,7 @@ public sealed class ValuePromptTests
             var prompt = (ValuePromptViewModel)window.DataContext!;
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
-            Assert.Equal("claude-code wants to use STRIPE_KEY", Text(window, "TitleText"));
+            Assert.Equal("claude-code wants to use STRIPE_KEY", Text(window, "QuestionText"));
             Assert.Equal(0, prompt.Value.MaskedLength);
             Assert.Equal("claude-code isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes.", Text(window, "NeverText"));
             Assert.False(window.FindControl<StackPanel>("Suggestions")!.IsEffectivelyVisible);
@@ -203,11 +203,11 @@ public sealed class ValuePromptTests
             await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "TitleText"));
+            Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "QuestionText"));
             Assert.Equal("$ npm run seed", Text(window, "BoxText"));
             Assert.Equal("in ~/code/myapp", Text(window, "BoxFolderText"));
-            var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RequesterText");
-            Assert.Equal("keypaste run \u00b7 Terminal \u00b7 pid 4182", string.Concat(requester.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
+            var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");
+            Assert.Equal("keypaste run wants a value \u00b7 Terminal \u00b7 pid 4182", string.Concat(requester.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
             Assert.True(window.FindControl<Button>("LinkStep")!.IsVisible);
             Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
             Assert.Equal("Only this command gets it.", Text(window, "NeverText"));
@@ -227,7 +227,7 @@ public sealed class ValuePromptTests
             await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("Load STRIPE_KEY into this terminal?", Text(window, "TitleText"));
+            Assert.Equal("Load STRIPE_KEY into this terminal?", Text(window, "QuestionText"));
             Assert.Equal("Use in this terminal", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.Equal("Only this terminal gets it.", Text(window, "NeverText"));
             Assert.StartsWith("Use in this terminal: it stays until the terminal leaves the folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
@@ -275,7 +275,7 @@ public sealed class ValuePromptTests
             await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
-            Assert.Equal("STRIPE_KEY for prod needs its own value", Text(window, "TitleText"));
+            Assert.Equal("STRIPE_KEY for prod needs its own value", Text(window, "QuestionText"));
             Assert.Equal("Protected · asked every time. A value saved for another stage is never offered for prod.", Text(window, "ProtectedText"));
             Click(window, "Deny");
         });
@@ -292,7 +292,7 @@ public sealed class ValuePromptTests
             var offer = (StageReuseViewModel)window.DataContext!;
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
-            Assert.Equal("STRIPE_KEY is saved for dev. Use the same value for staging?", Text(window, "TitleText"));
+            Assert.Equal("STRIPE_KEY is saved for dev. Use the same value for staging?", Text(window, "QuestionText"));
             Assert.Equal("Use for staging", window.FindControl<Button>("Reuse")!.Content);
             offer.Arm();
             Key(window, PhysicalKey.Enter);

@@ -45,7 +45,8 @@ internal sealed class Relay : IAsyncDisposable
     private static readonly TimeSpan _statusConnectTimeout = TimeSpan.FromMilliseconds(50);
     // How often a request held for an unlock looks for an unlocked vault.
     private static readonly TimeSpan _unlockPoll = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((2 * ApprovalLimits.MaximumWindowSeconds) + 15);
+    // A browser's request goes to the front of the waiting line, so at first it waits for the card on screen and its own; the owner's word on its place moves the bound as the line does.
+    private static readonly TimeSpan _answerBound = LineWaits.For(1);
     private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
 
     private readonly RelayOptions _options;
@@ -1054,6 +1055,7 @@ internal sealed class Relay : IAsyncDisposable
 
         using var bound = new CancellationTokenSource(_answerBound, _options.Clock);
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop, bound.Token);
+        LineWaits.Extend(bound);
 
         var reply = await exchange(link, bounded.Token).ConfigureAwait(false);
 

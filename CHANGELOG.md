@@ -13,6 +13,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **One-time code setup keys:** In keypaste 1.0.1 and 1.0.2, a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gave its setup key, from which every later code can be made, wherever its value was read: to an agent that asked for it, to any agent unasked under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`. Every path now gives only its current code. If an agent could reach such a field, set the one-time code up again at its site ([SECURITY](SECURITY.md#supported-versions)).
 - **Field types on every path:** A field's type now decides what leaves keypaste wherever a value is read: agents' requests, listings and suggestions, `keypaste run` and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, share links, a project's export and `.env` copy, and `keypaste get` and `show --reveal`. A one-time code gives only its current code, and a Private key or a Passkey gives nothing unless a rule naming it, confirmed in the app, allows it. A File reaches only a run or an agent that asks for it. A field with no type counts as Secret.
 
+- **One waiting line for every card:** Every request that asks you, an agent's, a terminal edit's, `keypaste run --session`'s or a paired browser's, now waits its turn in one line of at most twelve, three from each asker, and the rest are refused as busy, so a looping client holds at most three places. A request's 45 seconds start when its card first shows, so time spent waiting never counts against it. A browser's request goes ahead of those still waiting, and the shell hook never waits. A card that runs out of time, or whose asker gives up, stays saying "Expired, nothing was given" until you dismiss it, so the next card never appears under a click aimed at it. A card's window title no longer names a vault, since other programs can read window titles; the card itself still does.
+
 ### New
 
 - **New field types:** Private key, Certificate, Passkey, File and Reference join Text, Secret, URL, Email, Date, Note, One-time code and Checkbox. A field without a type, such as one another program added or an import brought, gets a type keypaste guesses from its name and value, safe-first, marked as a guess until you confirm it in the app.
@@ -43,6 +45,11 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Checking a one-time code before saving it:** Setting up an item's one-time code shows the code the key gives now, so you can enter it on the site before saving; the key stays hidden once saved.
 - **Typing a pasted `.env`:** The app's review of a paste shows each line's type as a chip reading "guessed Secret" until you choose another from the type menu, and the type you choose is the one written, no longer marked guessed. Link to starts ticked where another item's field holds the value, and makes the line a Reference.
 
+- **Cards where keypaste's icon is:** A card opens under keypaste's menu bar icon on a Mac, above the tray at the bottom right on Windows, and at the top right under the top bar on Linux, over the app in front, and keypaste's window stays where it is. Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them.
+
+- **Cards in their new design:** Every card that asks you has one frame: who asks and what, such as "Claude Code wants a secret", the item in monospace, what keypaste checked apart from the agent's words, which are marked not verified, then the answers in one row, Deny, the card's own one-time answer, such as Allow once, Run once, Save or Change, and Always allow where it is offered, one quiet line saying how long Always allow lasts, the timer, and "Esc denies". No card says "Trust".
+- **The tray menu:** The menu bar or tray icon's menu shows whether a vault is unlocked, then Open keypaste, Generate password, Lock, Settings… and Quit keypaste, with their shortcuts. Search… is in the Dock menu on a Mac and behind the search shortcut everywhere.
+
 ### Changed
 
 - **`keypaste unlock-methods`:** `keypaste access` is now `keypaste unlock-methods`, the dictionary's word for what unlocks a vault. `access` keeps working through 1.x with the same output and `--json`, and prints a one-line notice naming the new command first; change scripts to the new name before 2.0.
@@ -69,6 +76,11 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **.NET 11:** keypaste is built with .NET 11. On x64, the command and the desktop app now need a processor with the x86-64-v2 instruction set, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on an older one they don't start. Arm computers are unaffected. Building from source needs the .NET 11 SDK that `global.json` pins.
 - **macOS 15 or later:** keypaste 1.1.0 needs macOS 15 or later, because .NET 11 supports only macOS 15 and later ([.NET 11's supported systems](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md)).
 
+- **Waiting requests:** A terminal's edit, `keypaste run --session` and a browser's questions wait their turn behind the card on screen instead of being refused as busy. Each asker holds at most three places in the line, the card on screen included, where an agent had three waiting besides it. The agent's bridge, `keypaste run`, the `keypaste` edits and the browser relay wait as long as the cards ahead of a request could take, so a request far back in the line isn't given up on at 235 seconds; a bridge or command from an earlier version keeps its old wait.
+
+- **Always allow, by one name:** The lasting answer's button is always named Always allow, and a line under the answers says how long it lasts, until the vault locks or until you remove it, as Agents › Every agent sets; it was named Allow until locked by default.
+- **Allowed sign-in frames:** A sign-in form another site shows in a page is now allowed, not trusted: its card asks "Allow sign-in from … on …?" with Allow, and Settings lists Allowed sign-in frames with Stop allowing.
+
 ### Removed
 
 - **The toolbar and All Accounts:** The toolbar over the list is gone: New, Lock and Generate password are in the title bar and its New menu, and Delete, Move to folder, Favorite and Share in the open item's own buttons and ⋯ menu. All Accounts, which listed every open vault's items together, is gone; the search's All vaults scope finds across vaults, and the vault menu switches between them.
@@ -81,6 +93,11 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **`keypaste update` names the update command:** When a copy installed by Scoop, Homebrew, apt or dnf is up to date, the text output now names the command that updates it, as its help says; before, only `--json` gave it.
 - **Key file warning:** The note that a vault's key file isn't one keypaste or KeePassXC made now prints in the warning colour, says the vault opens only while that file stays as it is, and names `keypaste unlock-methods --new-keyfile` to switch; before, it read like an error on every command.
 - **Waiting to unlock:** When an agent or `keypaste run` asks for a locked vault, keypaste's unlock card now comes up in the corner of the screen where its icon is, top right on a Mac and Linux and bottom right on Windows, and keypaste's window stays where it is. Type the master password there and press Return. The card takes no keys for its first second, so typing you had under way goes nowhere; before, the window came forward without the keyboard, and typing went to the app in front. Touch ID or Windows Hello asks only when you press its button. Agents' requests show in the agent colour and terminals' with a terminal icon. Esc closes the card, and the request keeps waiting on the unlock screen; if it runs out of time, the card says "Expired, nothing was given" until you dismiss it.
+- **Waiting requests named with backslashes:** A waiting `keypaste run` row on Windows lost the backslashes of the command's path, on screen and to a screen reader.
+- **A screen reader's press on Allow:** A card's allows read as unavailable to a screen reader while the card was not the focused window, which on a Mac VoiceOver's focus never changes. A press there now brings the card in front without answering, and the next press answers.
+- **A card after Touch ID or Windows Hello:** A request's card that appeared as the system's unlock sheet closed could lose the focus to keypaste's own window; it takes it back, still disarmed.
+- **Cards at 200% zoom:** A card's scale now settles once its layout is final, so a card with a list keeps its answers in view.
+
 
 ## 1.0.2
 

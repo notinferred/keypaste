@@ -10,7 +10,8 @@ using Keypaste.Desktop.ViewModels;
 namespace Keypaste.Desktop.Views;
 
 /// <summary>
-/// A prompt window whose whole client area is the dialog card and its shadow: no system chrome,
+/// A prompt window whose whole client area is the dialog card and its shadow: no system chrome, titled by its kind of request
+/// alone, never a vault, item or agent, since other programs and the system's window lists read titles (THREATS.md T-11),
 /// moved by dragging the card, drawn inactive while another window has focus, and answered with a denial however it
 /// closes. A prompt that answers a request opens, comes forward and is activated with nothing focused, so a keystroke meant
 /// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window
@@ -59,11 +60,6 @@ internal abstract class PromptWindow : Window
 
             (Content as PromptFrame)?.Hold();
 
-            if (DataContext is PromptViewModel { Vault: { } vault })
-            {
-                Title = $"{Title}, in {vault}";
-            }
-
             // A window that opens without focus raises no Deactivated, and a press or a bring-forward then activates it.
             Classes.Set(_inactive, !IsActive);
 
@@ -95,8 +91,20 @@ internal abstract class PromptWindow : Window
         AddHandler(KeyDownEvent, OnClaimKey, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => e.Handled |= PressesUnarmedAllow(e), RoutingStrategies.Tunnel);
 
-        // Before the button sees the press, so a press on an allow too soon after the window got focus never presses it.
-        AddHandler(PointerPressedEvent, (_, e) => e.Handled |= !HasBeenInFront && IsOnAllow(e.Source), RoutingStrategies.Tunnel);
+        // Before the button sees the press, so a press on an allow too soon after the window got focus never presses it, and
+        // one on a card without focus only brings it forward.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!HasBeenInFront && IsOnAllow(e.Source))
+            {
+                e.Handled = true;
+
+                if (!IsActive)
+                {
+                    Activate();
+                }
+            }
+        }, RoutingStrategies.Tunnel);
     }
 
     private void OnClaimKey(object? sender, KeyEventArgs e)
@@ -145,6 +153,16 @@ internal abstract class PromptWindow : Window
         if (DataContext is PromptViewModel prompt)
         {
             prompt.IsInFront = inFront;
+        }
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+
+        if (DataContext is PromptViewModel prompt)
+        {
+            prompt.BringToFront = BringForward;
         }
     }
 
@@ -237,10 +255,19 @@ internal abstract class PromptWindow : Window
     private bool IsOnButton(Point point) =>
         this.InputHitTest(point, enabledElementsOnly: false) is Visual top && top.GetSelfAndVisualAncestors().OfType<Button>().Any();
 
-    /// <summary>However the window closes, a request still open is refused.</summary>
+    /// <summary>However the window closes, a request still open is refused, and an expired card leaves the line.</summary>
     protected override void OnClosed(EventArgs e)
     {
-        (DataContext as PromptViewModel)?.Closed();
+        if (DataContext is PromptViewModel prompt)
+        {
+            prompt.Closed();
+
+            if (prompt.IsExpired)
+            {
+                prompt.Dismiss?.Invoke();
+            }
+        }
+
         base.OnClosed(e);
     }
 }

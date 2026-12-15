@@ -1,3 +1,4 @@
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
@@ -158,6 +159,35 @@ public sealed class ApproverConnectionTests
         await FollowUpAsync(connection);
 
         AssertOnlyTheFollowUpCameAfter(approver);
+    }
+
+    /// <summary>
+    /// A request far back in the owner's waiting line is not cut off at the bound for one near its front: the place the owner
+    /// reports sets the wait to the windows ahead of it and its own, and it is withdrawn only once those have passed.
+    /// </summary>
+    [Fact]
+    public async Task ARequestFarBackInTheLine_WaitsForTheWindowsAheadOfIt()
+    {
+        await using var approver = new FakeApprover { Place = 11 };
+        approver.Hold = true;
+        approver.StartApproving();
+
+        var clock = new ManualClock();
+        await using var connection = new ApproverConnection(approver.PipeName, _vault) { Clock = clock };
+
+        var call = connection.RequestAsync(Request(), Token).AsTask();
+        await approver.Entered.Task.WaitAsync(_promptly, Token);
+        clock.Advance(connection.ReleaseBound + TimeSpan.FromSeconds(1));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Token);
+
+        Assert.False(call.IsCompleted, "the request was cut off at the bound for a request near the front of the line");
+        Assert.True(LineWaits.For(11) > connection.ReleaseBound);
+
+        clock.Advance(LineWaits.For(11) - connection.ReleaseBound);
+        var (reply, outcome) = await call.WaitAsync(_promptly, Token);
+
+        Assert.Equal(ApproverOutcome.Answered, outcome);
+        Assert.Equal(AuditMethod.Cancelled, reply!.Method);
     }
 
     /// <summary>

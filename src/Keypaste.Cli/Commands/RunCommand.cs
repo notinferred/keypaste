@@ -92,7 +92,7 @@ internal static class RunCommand
     private const string _pressReturn = "Press Return to finish.";
 
     /// <summary>How long to wait for the owner's answers: the run's own prompt, and for each missing variable another stage's offer and the value prompt, each its longest window, and time for the reply to arrive.</summary>
-    /// <remarks>The owner decides each timeout; this only bounds an owner that never answers.</remarks>
+    /// <remarks>The owner decides each timeout; this only bounds an owner that never answers. Each place in the waiting line the owner reports then sets the wait to the windows ahead of the prompt and its own (<see cref="LineWaits.For"/>).</remarks>
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * ((2 * SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
     private static int Execute(ParseResult line, CliContext context)
@@ -863,6 +863,7 @@ internal static class RunCommand
         CliContext context)
     {
         using var bound = new CancellationTokenSource(_answerBound);
+        LineWaits.Extend(bound);
 
         var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
 
@@ -926,6 +927,7 @@ internal static class RunCommand
         CliContext context)
     {
         using var bound = new CancellationTokenSource(_answerBound);
+        LineWaits.Extend(bound);
 
         await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, bound.Token);
 

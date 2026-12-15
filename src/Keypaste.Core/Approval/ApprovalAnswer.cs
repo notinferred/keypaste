@@ -29,8 +29,8 @@ public enum ApprovalAnswer
     Cancelled = 4,
 
     /// <summary>
-    /// Another request was in front of a human and this one could not wait its turn: its agent already had
-    /// <see cref="WaitingRequests.MaximumPerAgent"/> waiting, or it names no agent and so never waits.
+    /// The line was full and this one could not wait its turn: it held <see cref="WaitingRequests.MaximumInLine"/>
+    /// requests, or <see cref="WaitingRequests.MaximumPerAsker"/> of its asker's, or the request never waits and a card was up.
     /// </summary>
     Busy = 5,
 

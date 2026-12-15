@@ -68,4 +68,10 @@ internal sealed class ShellApprovalViewModel : PromptViewModel
 
     /// <summary>What the person checks before allowing, on its own line.</summary>
     internal string Warning { get; }
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants to load variables into this shell";
+
+    /// <inheritdoc/>
+    internal override string Headline => $"{Project} \u00b7 {Stage}";
 }

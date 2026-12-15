@@ -139,18 +139,22 @@
   </Style>
 
 
-  <!-- The claim card every prompt is: keypaste's header and who is asking, as it names itself, then the question, the
-       item, the agent's own words, one plain consequence and Details; a hairline; at most three buttons, Always allow
-       alone on the left and the narrowest answer the primary on the right; and along the bottom edge the time left, draining. -->
+  <!-- The card every prompt is, one frame for every kind (DESIGN, approval card family): the head, "<who> wants to <verb>";
+       a headline in the mono and a meta line; what keypaste checked, apart from the requester's words, boxed and marked not
+       verified; the answers in one row, Deny, then the one-time answer, then Always allow where it is offered; the line saying
+       what Always allow keeps; the timer; the footer. An agent's card has the agent ring and a lilac timer. -->
 
   <Style Selector="Border.claim">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="Margin" Value="24" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="BoxShadow" Value="0 22 60 0 #73000000" />
+  </Style>
+  <Style Selector="Border.claim.agent">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
   </Style>
   <Style Selector=".opaque Border.claim">
     <Setter Property="Margin" Value="0" />
@@ -160,52 +164,123 @@
   <Style Selector=".inactive Border.claim">
     <Setter Property="BoxShadow" Value="0 8 24 0 #40000000" />
   </Style>
-  <Style Selector=".inactive TextBlock.claim-title">
+  <Style Selector=".inactive TextBlock.claim-head">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <!-- The body and the footer keep the card's 20 padding; the hairline between them runs edge to edge. -->
+  <!-- Sizes that set the card's height are written out at the tokens' values (card-pad, answer-button, timer): a prompt's
+       scale is fixed as it opens, before a dynamic resource resolves, so a size that changed after would push its foot out. -->
   <Style Selector="StackPanel.claim-body">
-    <Setter Property="Margin" Value="20,20,20,16" />
+    <Setter Property="Margin" Value="16,16,16,14" />
     <Setter Property="Spacing" Value="12" />
   </Style>
   <Style Selector="Border.claim-rule">
     <Setter Property="Height" Value="1" />
     <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
-  <Style Selector="StackPanel.claim-foot">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="8" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="Margin" Value="20,12" />
+
+  <!-- The head: who asks, in the ink, the app it was read in quieter; the place in the line and its arrows at the right. -->
+  <Style Selector="TextBlock.claim-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="Medium" />
   </Style>
-  <Style Selector="DockPanel.claim-foot">
-    <Setter Property="Margin" Value="20,12" />
+  <Style Selector="Run.claim-head-app">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
-  <Style Selector="DockPanel.claim-foot > Button">
-    <Setter Property="Margin" Value="0,0,8,0" />
+  <Style Selector="TextBlock.claim-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="StackPanel.claim-answers">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="8" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
+  <Style Selector="Button.claim-step">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="MinHeight" Value="20" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.agent-mark">
+    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusAgentMark}" />
+    <Setter Property="Background" Value="{DynamicResource KpAgent}" />
+    <Setter Property="RenderTransform" Value="rotate(45deg)" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- The time left to answer: a bar along the card's bottom edge that drains, quiet, since the card's one accent is its answer.
-       While a key cannot yet press an allow it is fainter, so the wait shows there and the buttons keep their look. -->
+  <!-- The headline: what the card is about, in the mono, one line; the meta line under it. -->
+  <Style Selector="TextBlock.claim-headline">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.claim-meta">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- The answers: one row of equal buttons, Deny first in the danger colour, the one-time answer the primary. -->
+  <Style Selector="UniformGrid.claim-answers">
+    <Setter Property="Rows" Value="1" />
+    <Setter Property="ColumnSpacing" Value="8" />
+  </Style>
+  <!-- Where an answer's words are long, as a value prompt's steps are, the row keeps each button's own width, Deny first. -->
+  <Style Selector="StackPanel.claim-answers-natural">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="UniformGrid.claim-answers > Button">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.claim.deny">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Button.claim.deny /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+
+  <!-- The always-allow line: a quiet line, not a control. The footer and an expired card's line are quieter still. -->
+  <Style Selector="TextBlock.claim-always">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.claim-foot-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.claim-expired">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+
+  <!-- The time left to answer: a 2 px bar that drains; lilac on an agent's card, muted on others. While a key cannot yet
+       press an allow it is fainter, so the wait shows there and the buttons keep their look. -->
   <Style Selector="ProgressBar.claim-time">
-    <Setter Property="MinHeight" Value="3" />
-    <Setter Property="Height" Value="3" />
+    <Setter Property="MinHeight" Value="2" />
+    <Setter Property="Height" Value="2" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Minimum" Value="0" />
     <Setter Property="Maximum" Value="1" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTimerPlain}" />
     <Setter Property="Transitions">
       <Transitions>
         <DoubleTransition Property="Value" Duration="0:0:1" />
       </Transitions>
     </Setter>
+  </Style>
+  <Style Selector="ProgressBar.claim-time.agent">
+    <Setter Property="Foreground" Value="{DynamicResource KpTimerAgent}" />
   </Style>
   <Style Selector="Border.claim.arming ProgressBar.claim-time">
     <Setter Property="Foreground" Value="{DynamicResource KpRingSurface}" />
@@ -254,13 +329,18 @@
   <Style Selector="Border.claim-quote">
     <Setter Property="Height" Value="38" />
   </Style>
+  <Style Selector="Border.claim-says">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
   <Style Selector="DockPanel.claim-quote-text">
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
   <Style Selector="Border.claim-quote-bar">
     <Setter Property="DockPanel.Dock" Value="Left" />
-    <Setter Property="Width" Value="3" />
-    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="Width" Value="0" />
+    <Setter Property="Margin" Value="0" />
     <Setter Property="Background" Value="{DynamicResource KpRingSurface}" />
   </Style>
   <Style Selector="Border.claim-quote TextBlock">
@@ -330,10 +410,11 @@
 
   <!-- The footer's buttons: 28 tall, each with the key that answers it after its label, quieter than the label, where a key does. -->
   <Style Selector="Button.claim">
-    <Setter Property="MinHeight" Value="28" />
-    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="12,0" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.claim.keyed">
     <Setter Property="ContentTemplate">

@@ -66,6 +66,12 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         UseThisCommand = new RelayCommand<ValueSuggestionRow>(
             row =>
             {
+                // A press while the card is not in front only brings it forward, and chooses nothing.
+                if (!InFrontToAllow())
+                {
+                    return;
+                }
+
                 ChosenSuggestion = row;
 
                 if (AllowOnceCommand.CanExecute(null))
@@ -77,7 +83,7 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
                     ChosenSuggestion = null;
                 }
             },
-            _ => IsInFront && !IsAnswered && OnValueStep);
+            _ => !IsAnswered && OnValueStep);
         SuggestionRows = [.. prompt.Suggestions.Select((suggestion, index) => new ValueSuggestionRow(
             index,
             $"{suggestion.Title} › {suggestion.FieldShown}",
@@ -366,4 +372,10 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         Value.Dispose();
         _clipboard.Dispose();
     }
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a value";
+
+    /// <inheritdoc/>
+    internal override string Headline => _prompt.Variable;
 }

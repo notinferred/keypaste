@@ -88,4 +88,10 @@ internal sealed class StageReuseViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override void OnAllowsChanged() => ReuseCommand.NotifyCanExecuteChanged();
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a value for a stage";
+
+    /// <inheritdoc/>
+    internal override string Headline => Variable;
 }

@@ -8,7 +8,7 @@
                     x:DataType="vm:ValuePromptViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a value keypaste doesn't hold"
-                    Width="508"
+                    Width="428"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -42,14 +42,15 @@
        primary and answers Return once armed; Save as a field… sits alone at the left and opens a second step; Escape denies. What is
        typed never reaches the agent (SECURITY.md law 2). -->
 
-  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <StackPanel>
       <StackPanel Classes="claim-body">
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
         <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-title size-15" Text="{Binding Title}" TextWrapping="Wrap" />
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+          <TextBlock Name="QuestionText" Classes="claim-line size-13" Text="{Binding Title}" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
             <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
             <TextBlock Name="FactsText" Classes="claim-muted size-13" Text="{Binding Facts}" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -165,7 +166,8 @@
           </ListBox>
         </Border>
 
-        <StackPanel Name="Says" Spacing="4" IsVisible="{Binding HasReason}">
+        <StackPanel Name="Says"  IsVisible="{Binding HasReason}">
+<Border Classes="claim-says"><StackPanel Spacing="4">
           <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
           <Border Classes="claim-quote">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -175,6 +177,7 @@
               </DockPanel>
             </ScrollViewer>
           </Border>
+</StackPanel></Border>
         </StackPanel>
 
         <TextBlock Name="NoUseOnceText" Classes="claim-line size-13" Text="{Binding NoUseOnce}" TextWrapping="Wrap" IsVisible="{Binding HasNoUseOnce}" />
@@ -199,22 +202,14 @@
             <TextBlock Grid.Row="3" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
           </Grid>
         </StackPanel>
-      </StackPanel>
-
-      <Border Classes="claim-rule" />
-
-      <DockPanel Classes="claim-foot">
-        <Button Name="SaveStep" DockPanel.Dock="Left" Classes="claim" Content="Save as a field…"
-                IsVisible="{Binding OnValueStep}" Command="{Binding SaveStepCommand}" />
-        <Button Name="Back" DockPanel.Dock="Left" Classes="claim" Content="Back"
-                IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
-        <StackPanel Classes="claim-answers">
-          <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="claim primary" Content="{Binding PrimaryLabel}"
-                  IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
+        <StackPanel Classes="claim-answers-natural" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="{Binding PrimaryLabel}" IsVisible="{Binding ShowsPrimary}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="SaveStep" Classes="claim" Content="Save as a field…" IsVisible="{Binding OnValueStep}" Command="{Binding SaveStepCommand}" />
+          <Button Name="Back" Classes="claim" Content="Back" IsVisible="{Binding !OnValueStep}" Command="{Binding BackCommand}" />
         </StackPanel>
-      </DockPanel>
-      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
+        <views:PromptFoot />
+      </StackPanel>
     </StackPanel>
   </Border>
 

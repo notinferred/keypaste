@@ -124,7 +124,8 @@ public sealed class DesktopShellApprovalTests
             Assert.NotNull(answered);
             Assert.Equal(outcome, answered.Set.Outcome);
             Assert.Empty(answered.Set.Variables);
-            await PromptedApp.WithdrawnAsync(window);
+            // A card that ran out of time stays saying so until dismissed; every other way takes it down.
+            await (how == "timeout" ? PromptedApp.ExpiredAsync(window) : PromptedApp.WithdrawnAsync(window));
         });
 
     /// <summary>In an editor's terminal, where an agent can type, Return on the armed prompt's Deny, Tab's first stop, refuses rather than allows, and the allow is not the primary.</summary>

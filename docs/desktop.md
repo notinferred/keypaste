@@ -260,16 +260,17 @@ The values go into that terminal's environment, so everything run there can read
 
 ## Answer an agent's request
 
-When an agent asks, the app shows who is asking, the item and the agent's own words.
+When an agent asks, a card shows who is asking and what, the item, what keypaste checked and, apart from it, the agent's own words, marked not verified. The answers sit in one row.
 
 | Answer | What it does |
 |---|---|
 | Deny | Refuses; works at once, as does `Escape` |
-| Allow once | Releases this one value |
-| Allow until locked | For an agent with a name: keeps allowing that field to that agent until the vault locks. Held in memory only, it also ends when keypaste quits or any of that agent's rules changes, and the agent's page lists it with Remove |
-| Always allow | The same button where Agents › Every agent makes Always allow last until you remove it: keeps allowing that field to that agent until you remove it on the agent's page |
+| Allow once | Releases this one value. Other cards name their own one-time answer, such as Run once, Save or Pair |
+| Always allow | For an agent with a name: keeps allowing that field to that agent. By default it lasts until the vault locks, held in memory only, and also ends when keypaste quits or any of that agent's rules changes; where Agents › Every agent makes it last until you remove it, it lasts until you remove it on the agent's page |
 
-The lasting answer's name says how long it lasts; Every agent's Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them, and the first prompt after the update says the button now lasts until the vault locks, with a link to the setting.
+One quiet line under the answers says what Always allow keeps and how long; Every agent's Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them.
+
+Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. A card that runs out of time says "Expired, nothing was given" until you dismiss it.
 
 A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
 
@@ -341,7 +342,7 @@ On Windows and Linux, Minimize to tray, off by default and available while Keep 
 
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 
-Locking a vault also ends every Allow until locked given for it; another open vault keeps its own.
+Locking a vault also ends every Always allow kept until it locks; another open vault keeps its own.
 
 Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app), crash reports and where backups are kept. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
 
