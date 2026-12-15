@@ -40,7 +40,7 @@ target="$(jq -c --arg rid "$rid" '.components.app.targets[] | select(.rid == $ri
 [ -n "$target" ] || die "release-targets.json packages no app target $rid"
 payload="artifacts/app/$rid"
 exe=''
-if [ "$rid" = win-x64 ]; then exe=.exe; fi
+case "$rid" in win-*) exe=.exe ;; esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -85,7 +85,7 @@ publish_payload() {
 
   # The Windows package is the app's Windows target, which reaches Windows Hello.
   framework=net11.0
-  if [ "$rid" = win-x64 ]; then framework=net11.0-windows10.0.19041.0; fi
+  case "$rid" in win-*) framework=net11.0-windows10.0.19041.0 ;; esac
   # Only these packages name where crash reports go; a source build sends none.
   args=(-c Release -r "$rid" -f "$framework" --self-contained --no-restore -o "$payload" -p:KeypasteCrashEndpoint=https://api.keypaste.com)
   if [ -n "$suffix" ]; then args+=("-p:VersionSuffix=$suffix"); fi

@@ -41,7 +41,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='win-x64'
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)"
+readonly RID
 readonly CR=$'\r'
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -69,9 +72,15 @@ case "$numeric" in
 esac
 
 msi_win="$(cygpath -w "$msi")"
+# WiX names its close action for the package's platform.
+case "$RID" in win-arm64) close_action=Wix4CloseApplications_A64 ;; *) close_action=Wix4CloseApplications_X64 ;; esac
 
 # One PowerShell process reads every property, so a missing one prints <absent> rather than failing.
-readings="$(powershell -NoProfile -NonInteractive -Command "
+# Each PowerShell here is given no stdin and a time limit, and is PowerShell 7 where the runner has it: on windows-11-arm,
+# Windows PowerShell left a step running until the job's timeout.
+shell=powershell
+if command -v pwsh >/dev/null 2>&1; then shell=pwsh; fi
+readings="$(timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   \$ErrorActionPreference = 'Stop'
   \$i = New-Object -ComObject WindowsInstaller.Installer
   \$db = \$i.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', \$null, \$i, @('$msi_win', 0))
@@ -105,7 +114,7 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveFiles'\" 1 | ForEach-Object { 'RemoveFilesSequence=' + \$_ }
   Rows \"SELECT Target, Attributes, Timeout, \`Condition\` FROM Wix4CloseApplication\" 4 | ForEach-Object { 'CloseApplication=' + \$_ }
-  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='Wix4CloseApplications_X64'\" 1 | ForEach-Object { 'CloseSequence=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='$close_action'\" 1 | ForEach-Object { 'CloseSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallValidate'\" 1 | ForEach-Object { 'InstallValidateSequence=' + \$_ }
   Rows \"SELECT \`Directory\`, \`Directory_Parent\`, \`DefaultDir\` FROM \`Directory\` WHERE \`Directory\`='KeypasteDataFolder'\" 3 | ForEach-Object { 'DataFolder=' + \$_ }
   Rows \"SELECT \`DirProperty\`, \`InstallMode\` FROM RemoveFile WHERE FileKey='RemoveKeypasteDataFolder'\" 2 | ForEach-Object { 'DataFolderRemoval=' + \$_ }
@@ -113,7 +122,7 @@ readings="$(powershell -NoProfile -NonInteractive -Command "
   Rows \"SELECT \`Condition\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenCondition=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='OpenAfterFirstInstall'\" 1 | ForEach-Object { 'OpenSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallFinalize'\" 1 | ForEach-Object { 'InstallFinalizeSequence=' + \$_ }
-" | tr -d "$CR")"
+" < /dev/null | tr -d "$CR")"
 
 reading() {
   local line
@@ -185,10 +194,10 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-powershell -NoProfile -NonInteractive -Command "
+timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   \$p = Start-Process -FilePath msiexec.exe -Wait -PassThru -ArgumentList @('/a', '\"$msi_win\"', '/qn', 'TARGETDIR=\"$(cygpath -w "$work")\"', '/l*v', '\"$(cygpath -w "$work")\\extract.log\"')
   exit \$p.ExitCode
-" || die "msiexec /a could not extract $(basename "$msi"); see its log"
+" < /dev/null || die "msiexec /a could not extract $(basename "$msi"); see its log"
 
 host="$(find "$work" -type f -name keypaste-app.exe)"
 [ "$(printf '%s\n' "$host" | grep -c .)" = "1" ] || die "extraction holds no single keypaste-app.exe: [$host]"

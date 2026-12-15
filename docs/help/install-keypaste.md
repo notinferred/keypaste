@@ -2,7 +2,7 @@
 
 Put the keypaste app on your Mac, Windows PC or Linux computer.
 
-**Before you start:** a Mac with Apple silicon, or a 64-bit Windows or Linux PC.
+**Before you start:** a Mac with Apple silicon, or a 64-bit Windows or Linux PC with an Intel or AMD processor. From keypaste 1.1.0, an Intel Mac or a Windows PC with an Arm processor works too.
 
 ## On a Mac
 

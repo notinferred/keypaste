@@ -17,7 +17,9 @@ readonly ROOT
 readonly VERSION='2.8.0'
 # In-repo checksums remain independent of the download origin.
 readonly WINDOWS_SHA256='48ff4f088e9ce70e241da1270e5081528dba77c38b17dae4aa6690ffc50fc828'
+readonly WINDOWS_ARM64_SHA256='408a44bc121d089ec7c63945fce0774044aea82316a4094033a9524493ab512e'
 readonly MACOS_SHA256='85f0e75e258ef513f0fc7f5bf470cad0943b7d7e8191b2171f9898ad32e62b9c'
+readonly MACOS_INTEL_SHA256='28492c5535570020179150b2871b3c54abd032cbb8cdee2f1b3fa7c46cdba43e'
 readonly RELEASE="https://github.com/keepassxreboot/keepassxc/releases/download/$VERSION"
 readonly UBUNTU_2404_PACKAGE='2.7.6+dfsg.1-1build3'
 
@@ -30,20 +32,28 @@ expected=$VERSION
 
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
-    zip="KeePassXC-$VERSION-x64.zip"
-    "$ROOT/scripts/fetch-pinned-asset.sh" "$RELEASE/$zip" "$WINDOWS_SHA256" "$dest/$zip" >&2
+    # shellcheck source=scripts/lib/rid.sh
+    . "$ROOT/scripts/lib/rid.sh"
+    case "$(host_rid)" in
+      win-arm64) zip="KeePassXC-$VERSION-ARM64.zip" sha256=$WINDOWS_ARM64_SHA256 ;;
+      *) zip="KeePassXC-$VERSION-x64.zip" sha256=$WINDOWS_SHA256 ;;
+    esac
+    "$ROOT/scripts/fetch-pinned-asset.sh" "$RELEASE/$zip" "$sha256" "$dest/$zip" >&2
     # Git Bash's GNU tar cannot read ZIP files; Windows supplies bsdtar.
     bsdtar='/c/Windows/System32/tar.exe'
     [ -x "$bsdtar" ] || die "$bsdtar not found"
     "$bsdtar" -xf "$dest/$zip" -C "$dest" >&2
     # Printed in POSIX form, whatever form the destination came in: every caller runs it from bash.
-    cli="$(cygpath -u "$dest/KeePassXC-$VERSION-x64/keepassxc-cli.exe")"
+    cli="$(cygpath -u "$dest/${zip%.zip}/keepassxc-cli.exe")"
     ;;
   Darwin)
-    [ "$(uname -m)" = arm64 ] || die 'the pinned macOS build is for Apple silicon'
     # Upstream's rebuild: the first 2.8.0 image's Qt traps on its wait cursor on macOS 15.8.2 (keepassxc#13822).
-    dmg="KeePassXC-$VERSION-1-arm64.dmg"
-    "$ROOT/scripts/fetch-pinned-asset.sh" "$RELEASE/$dmg" "$MACOS_SHA256" "$dest/$dmg" >&2
+    case "$(uname -m)" in
+      arm64) dmg="KeePassXC-$VERSION-1-arm64.dmg" sha256=$MACOS_SHA256 ;;
+      x86_64) dmg="KeePassXC-$VERSION-1-x86_64.dmg" sha256=$MACOS_INTEL_SHA256 ;;
+      *) die "no macOS build is pinned for $(uname -m)" ;;
+    esac
+    "$ROOT/scripts/fetch-pinned-asset.sh" "$RELEASE/$dmg" "$sha256" "$dest/$dmg" >&2
     mount="$dest/keepassxc-dmg"
     hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dest/$dmg" >&2
     rm -rf /Applications/KeePassXC.app

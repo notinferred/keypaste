@@ -4,7 +4,7 @@
 
 ## macOS
 
-Apple Silicon. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source).
+Apple Silicon, and from 1.1.0 Intel Macs. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Before 1.1.0, Intel Macs need a [source build](#building-from-source).
 
 ```sh
 brew install notinferred/keypaste/keypaste
@@ -14,7 +14,7 @@ brew install notinferred/keypaste/keypaste
 
 To remove the command, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`; for the app, [its steps](help/uninstall-keypaste.md#on-a-mac-with-homebrew) end with `brew uninstall --cask keypaste`.
 
-Without Homebrew:
+Without Homebrew, on Apple Silicon; from 1.1.0, an Intel Mac substitutes `osx-x64` for `osx-arm64` in all three filenames:
 
 <!-- install:macos -->
 ```sh
@@ -103,7 +103,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command
 
 ## Windows
 
-x64. Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. On Windows 10 Home and Pro, which Microsoft no longer supports, keypaste works but runs on a system [.NET 11 does not list or test](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
+x64, and from 1.1.0 Arm64. x64 needs Windows 10 1809 or later, and Arm64 Windows 11 or later. Each floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. On Windows 10 Home and Pro, which Microsoft no longer supports, keypaste works but runs on a system [.NET 11 does not list or test](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
 
 ```powershell
 scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
@@ -114,7 +114,7 @@ scoop install keypaste/keypaste
 
 To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-windows-with-scoop), which ends with `scoop uninstall keypaste`, or `scoop uninstall keypaste-app` for the app.
 
-Without Scoop:
+Without Scoop, on x64; from 1.1.0, Windows on Arm substitutes `win-arm64` for `win-x64` in the filename:
 
 <!-- install:windows -->
 ```powershell
@@ -138,7 +138,7 @@ On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On m
 
 ## Building from source
 
-Build from source to inspect the code you run, or on Intel Macs, musl distributions such as Alpine, and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
+Build from source to inspect the code you run, on musl distributions such as Alpine, or, before 1.1.0, on Intel Macs and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
 
 ```sh
 git clone --recurse-submodules https://github.com/notinferred/keypaste

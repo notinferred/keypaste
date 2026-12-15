@@ -153,7 +153,7 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 | Package | Version | Ships in | Native code | Licence | Copyright | Project |
 |---|---|---|---|---|---|---|
 | Avalonia | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
-| Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | Desktop (win-x64) | yes | See its text below | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
+| Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | Desktop (win-arm64, win-x64) | yes | See its text below | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/ |
 | Avalonia.Desktop | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.Fonts.Inter | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
 | Avalonia.FreeDesktop | 12.1.5 | Desktop | no | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link |
@@ -169,8 +169,8 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 | CommunityToolkit.Mvvm | 8.4.2 | Desktop | no | MIT | (c) .NET Foundation and Contributors. All rights reserved. | https://github.com/CommunityToolkit/dotnet |
 | HarfBuzzSharp | 8.3.1.3 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HarfBuzzSharp.NativeAssets.Linux | 8.3.1.3 | Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp.NativeAssets.macOS | 8.3.1.3 | Desktop (osx-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | Desktop (win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.macOS | 8.3.1.3 | Desktop (osx-arm64, osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | Desktop (win-arm64, win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | MicroCom.Runtime | 0.11.6 | Desktop | no | MIT | Copyright 2021 © Nikita Tsukanov | https://github.com/kekekeks/MicroCom |
 | Microsoft.Bcl.AsyncInterfaces | 10.0.12 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.Bcl.HashCode | 6.0.0 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/maintenance-packages |
@@ -190,16 +190,20 @@ Licence texts and any third-party notices a package bundles follow the table, ea
 | Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64 | 11.0.1 | CLI (linux-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64 | 11.0.1 | CLI (linux-x64); Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64 | 11.0.1 | CLI (osx-arm64); Desktop (osx-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64 | 11.0.1 | CLI (osx-x64); Desktop (osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64 | 11.0.1 | CLI (win-arm64); Desktop (win-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 | 11.0.1 | CLI (win-x64); Desktop (win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.osx-arm64 | 11.0.1 | Desktop (osx-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.NETCore.App.Runtime.osx-x64 | 11.0.1 | Desktop (osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.NETCore.App.Runtime.win-arm64 | 11.0.1 | Desktop (win-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Microsoft.NETCore.App.Runtime.win-x64 | 11.0.1 | Desktop (win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Windows.SDK.NET.Ref | 10.0.19041.87 | Desktop (win-x64) | no | Terms at <https://aka.ms/WinSDKLicenseURL> | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
+| Microsoft.Windows.SDK.NET.Ref | 10.0.19041.87 | Desktop (win-arm64, win-x64) | no | Terms at <https://aka.ms/WinSDKLicenseURL> | © Microsoft Corporation. All rights reserved. | https://aka.ms/WinSDKProjectURL |
 | ModelContextProtocol.Core | 1.4.1 | CLI; Desktop | no | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | https://csharp.sdk.modelcontextprotocol.io/ |
 | Polly.Core | 8.9.0 | CLI; Desktop | no | BSD-3-Clause | Copyright (c) 2015-2026, App vNext | https://github.com/App-vNext/Polly |
 | SkiaSharp | 3.119.4 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | SkiaSharp.NativeAssets.Linux | 3.119.4 | Desktop (linux-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.macOS | 3.119.4 | Desktop (osx-arm64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| SkiaSharp.NativeAssets.Win32 | 3.119.4 | Desktop (win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.macOS | 3.119.4 | Desktop (osx-arm64, osx-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| SkiaSharp.NativeAssets.Win32 | 3.119.4 | Desktop (win-arm64, win-x64) | yes | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | System.CommandLine | 2.0.14 | CLI; Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/command-line-api |
 | System.Formats.Cbor | 11.0.1 | Desktop | no | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Tmds.DBus.Protocol | 0.94.1 | Desktop | no | MIT | Tom Deseyn | https://github.com/tmds/Tmds.DBus.git |
@@ -4610,7 +4614,7 @@ You are solely responsible for determining the appropriateness of using and dist
 
 #### Text 8
 
-Used by `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`.
+Used by `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`.
 
 ~~~~text
 The MIT License (MIT)
@@ -4640,7 +4644,7 @@ SOFTWARE.
 
 #### Text 9
 
-Used by `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`, `System.Formats.Cbor`.
+Used by `Microsoft.NETCore.App.Runtime.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.osx-x64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-arm64`, `Microsoft.NETCore.App.Runtime.NativeAOT.win-x64`, `Microsoft.NETCore.App.Runtime.osx-arm64`, `Microsoft.NETCore.App.Runtime.osx-x64`, `Microsoft.NETCore.App.Runtime.win-arm64`, `Microsoft.NETCore.App.Runtime.win-x64`, `System.Formats.Cbor`.
 
 ~~~~text
 .NET Runtime uses third-party libraries or other resources that may be

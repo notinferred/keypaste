@@ -175,27 +175,71 @@ sha256_of() {
   printf '%s\n' "$hash"
 }
 
+# A file a release may not carry, such as a CPU's package added after it: its SHA-256, or nothing when it is absent.
+sha256_if_published() {
+  if jq -e --arg n "$2" 'any(.assets[]; .name == $n)' "$1" >/dev/null; then sha256_of "$1" "$2"; fi
+}
+
 render() {
   local dir="$1"
   fetch_manifest "keypaste-app-$VERSION-manifest.json" "$WORK/app.json"
   fetch_manifest "keypaste-$VERSION-manifest.json" "$WORK/cli.json"
 
-  local dmg msi mac_cli linux_x64 linux_arm64 win_cli
+  local dmg dmg_intel msi msi_arm mac_cli mac_cli_intel linux_x64 linux_arm64 win_cli win_cli_arm
   dmg="$(sha256_of "$WORK/app.json" "keypaste-app-$VERSION-osx-arm64.dmg")"
+  dmg_intel="$(sha256_if_published "$WORK/app.json" "keypaste-app-$VERSION-osx-x64.dmg")"
   msi="$(sha256_of "$WORK/app.json" "keypaste-app-$VERSION-win-x64.msi")"
+  msi_arm="$(sha256_if_published "$WORK/app.json" "keypaste-app-$VERSION-win-arm64.msi")"
   mac_cli="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-osx-arm64.tar.gz")"
+  mac_cli_intel="$(sha256_if_published "$WORK/cli.json" "keypaste-$VERSION-osx-x64.tar.gz")"
   linux_x64="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-linux-x64.tar.gz")"
   linux_arm64="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-linux-arm64.tar.gz")"
   win_cli="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-win-x64.zip")"
+  win_cli_arm="$(sha256_if_published "$WORK/cli.json" "keypaste-$VERSION-win-arm64.zip")"
 
   mkdir -p "$dir/$TAP/Casks" "$dir/$TAP/Formula" "$dir/$BUCKET/bucket"
 
-  cat > "$dir/$TAP/Casks/keypaste.rb" <<RUBY
-cask "keypaste" do
+  # A release before Intel Macs had their own DMG offers Apple silicon's alone.
+  local cask_package cask_arch mac_requirements
+  if [ -n "$dmg_intel" ]; then
+    cask_package="$(cat <<RUBY
+  arch arm: "arm64", intel: "x64"
+
+  version "$VERSION"
+  sha256 arm:   "$dmg",
+         intel: "$dmg_intel"
+
+  url "$ORIGIN/v#{version}/keypaste-app-#{version}-osx-#{arch}.dmg"
+RUBY
+)"
+    cask_arch=''
+  else
+    cask_package="$(cat <<RUBY
   version "$VERSION"
   sha256 "$dmg"
 
   url "$ORIGIN/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"
+RUBY
+)"
+    cask_arch=$'\n  depends_on arch: :arm64'
+  fi
+  if [ -n "$mac_cli_intel" ]; then
+    mac_requirements="$(cat <<RUBY
+depends_on macos: :sequoia
+
+    on_intel do
+      url "$ORIGIN/v#{version}/keypaste-#{version}-osx-x64.tar.gz"
+      sha256 "$mac_cli_intel"
+    end
+RUBY
+)"
+  else
+    mac_requirements=$'depends_on arch: :arm64\n    depends_on macos: :sequoia'
+  fi
+
+  cat > "$dir/$TAP/Casks/keypaste.rb" <<RUBY
+cask "keypaste" do
+$cask_package
   name "keypaste"
   desc "$DESCRIPTION"
   homepage "$HOMEPAGE"
@@ -207,8 +251,7 @@ cask "keypaste" do
     end
   end
 
-  auto_updates true
-  depends_on arch: :arm64
+  auto_updates true$cask_arch
   depends_on macos: :sequoia
 
   app "keypaste.app"
@@ -241,8 +284,8 @@ RUBY
 class Keypaste < Formula
   desc "$DESCRIPTION"
   homepage "$HOMEPAGE"
-  # macOS's archive is the formula's own url, since an on_macos block may hold none; on_linux names Linux's. It names
-  # the version itself, as Ruby reads #{version} here before the version line below sets it.
+  # Apple silicon's archive is the formula's own url, since an on_macos block may hold none; on_intel and on_linux
+  # name the others. It names the version itself, as Ruby reads #{version} here before the version line sets it.
   url "$ORIGIN/v$VERSION/keypaste-$VERSION-osx-arm64.tar.gz"
   version "$VERSION"
   sha256 "$mac_cli"
@@ -256,8 +299,7 @@ class Keypaste < Formula
   end
 
   on_macos do
-    depends_on arch: :arm64
-    depends_on macos: :sequoia
+    $mac_requirements
   end
 
   on_linux do
@@ -293,17 +335,21 @@ class Keypaste < Formula
 end
 RUBY
 
-  jq -n --arg version "$VERSION" --arg origin "$ORIGIN" --arg hash "$msi" --arg description "$DESCRIPTION" --arg homepage "$HOMEPAGE" \
+  # Scoop's architecture names, each with its file; arm64 only where the release publishes Windows on Arm's.
+  jq -n --arg version "$VERSION" --arg origin "$ORIGIN" --arg hash "$msi" --arg arm "$msi_arm" --arg description "$DESCRIPTION" --arg homepage "$HOMEPAGE" \
     --arg license "$LICENSE_ID" --arg uninstaller "$SCOOP_UNINSTALLER" --arg registrations "$SCOOP_APP_REGISTRATIONS" \
     --arg unregistrations "$SCOOP_APP_UNREGISTRATIONS" --arg close "$SCOOP_APP_CLOSE" '{
       version: $version,
       description: ($description + ". The desktop app, with the keypaste command."),
       homepage: $homepage,
       license: $license,
-      architecture: {"64bit": {
+      architecture: ({"64bit": {
         url: "\($origin)/v\($version)/keypaste-app-\($version)-win-x64.msi",
         hash: $hash
-      }},
+      }} + if $arm == "" then {} else {arm64: {
+        url: "\($origin)/v\($version)/keypaste-app-\($version)-win-arm64.msi",
+        hash: $arm
+      }} end),
       extract_dir: "LocalApp\\Programs\\keypaste",
       bin: "keypaste.exe",
       shortcuts: [["keypaste-app.exe", "keypaste"]],
@@ -311,29 +357,38 @@ RUBY
       pre_uninstall: ($close | split("\n")),
       uninstaller: {script: ([$uninstaller] + ($unregistrations | split("\n")))},
       checkver: {url: "https://dl.keypaste.com/latest.json", jsonpath: "$.version"},
-      autoupdate: {architecture: {"64bit": {
+      autoupdate: {architecture: ({"64bit": {
         url: "https://dl.keypaste.com/v$version/keypaste-app-$version-win-x64.msi",
         hash: {url: "$url.sha256"}
-      }}}
+      }} + if $arm == "" then {} else {arm64: {
+        url: "https://dl.keypaste.com/v$version/keypaste-app-$version-win-arm64.msi",
+        hash: {url: "$url.sha256"}
+      }} end)}
     }' > "$dir/$BUCKET/bucket/keypaste-app.json"
 
-  jq -n --arg version "$VERSION" --arg origin "$ORIGIN" --arg hash "$win_cli" --arg description "$DESCRIPTION" --arg homepage "$HOMEPAGE" \
+  jq -n --arg version "$VERSION" --arg origin "$ORIGIN" --arg hash "$win_cli" --arg arm "$win_cli_arm" --arg description "$DESCRIPTION" --arg homepage "$HOMEPAGE" \
     --arg license "$LICENSE_ID" --arg uninstaller "$SCOOP_UNINSTALLER" '{
       version: $version,
       description: ($description + ". The keypaste command alone, which is also the MCP bridge."),
       homepage: $homepage,
       license: $license,
-      architecture: {"64bit": {
+      architecture: ({"64bit": {
         url: "\($origin)/v\($version)/keypaste-\($version)-win-x64.zip",
         hash: $hash
-      }},
+      }} + if $arm == "" then {} else {arm64: {
+        url: "\($origin)/v\($version)/keypaste-\($version)-win-arm64.zip",
+        hash: $arm
+      }} end),
       bin: "keypaste.exe",
       uninstaller: {script: $uninstaller},
       checkver: {url: "https://dl.keypaste.com/latest.json", jsonpath: "$.version"},
-      autoupdate: {architecture: {"64bit": {
+      autoupdate: {architecture: ({"64bit": {
         url: "https://dl.keypaste.com/v$version/keypaste-$version-win-x64.zip",
         hash: {url: "$url.sha256"}
-      }}}
+      }} + if $arm == "" then {} else {arm64: {
+        url: "https://dl.keypaste.com/v$version/keypaste-$version-win-arm64.zip",
+        hash: {url: "$url.sha256"}
+      }} end)}
     }' > "$dir/$BUCKET/bucket/keypaste.json"
 
   echo "rendered keypaste $VERSION into $dir/$TAP and $dir/$BUCKET"
@@ -381,12 +436,13 @@ write_winget() {
 
 # The per-user MSI, which installs the app and the keypaste command and then updates itself, as any installed copy does.
 render_winget() {
-  local dir="$1" msi folder common
+  local dir="$1" msi msi_arm folder common
   case "$ORIGIN" in https://*) ;; *) die "winget installs only from https, not $ORIGIN" ;; esac
   # The MSI's own version drops a prerelease's suffix, so winget could not match the installed app to the manifest.
   case "$VERSION" in *-*) die "$VERSION is a prerelease, which winget's manifests never name" ;; esac
   fetch_manifest "keypaste-app-$VERSION-manifest.json" "$WORK/app.json"
   msi="$(sha256_of "$WORK/app.json" "keypaste-app-$VERSION-win-x64.msi" | tr '[:lower:]' '[:upper:]')"
+  msi_arm="$(sha256_if_published "$WORK/app.json" "keypaste-app-$VERSION-win-arm64.msi" | tr '[:lower:]' '[:upper:]')"
   folder="$dir/winget-pkgs/manifests/${WINGET_ID:0:1}/${WINGET_ID//.//}/$VERSION"
   mkdir -p "$folder"
   common="$(jq -n --arg id "$WINGET_ID" --arg version "$VERSION" '{PackageIdentifier: $id, PackageVersion: $version}')"
@@ -395,7 +451,7 @@ render_winget() {
     '. + {DefaultLocale: "en-US", ManifestType: "version", ManifestVersion: $manifest}' <<<"$common")" \
     version "$folder/$WINGET_ID.yaml"
 
-  write_winget "$(jq --arg manifest "$WINGET_MANIFEST_VERSION" --arg origin "$ORIGIN" --arg hash "$msi" \
+  write_winget "$(jq --arg manifest "$WINGET_MANIFEST_VERSION" --arg origin "$ORIGIN" --arg hash "$msi" --arg arm "$msi_arm" \
     --arg name "$MSI_DISPLAY_NAME" --arg publisher "$MSI_PUBLISHER" --arg upgrade "$MSI_UPGRADE_CODE" '. + {
       Platform: ["Windows.Desktop"],
       MinimumOSVersion: "10.0.17763.0",
@@ -406,11 +462,15 @@ render_winget() {
       Protocols: ["keypaste"],
       FileExtensions: ["kdbx"],
       AppsAndFeaturesEntries: [{DisplayName: $name, Publisher: $publisher, UpgradeCode: $upgrade}],
-      Installers: [{
+      Installers: ([{
         Architecture: "x64",
         InstallerUrl: "\($origin)/v\(.PackageVersion)/keypaste-app-\(.PackageVersion)-win-x64.msi",
         InstallerSha256: $hash
-      }],
+      }] + if $arm == "" then [] else [{
+        Architecture: "arm64",
+        InstallerUrl: "\($origin)/v\(.PackageVersion)/keypaste-app-\(.PackageVersion)-win-arm64.msi",
+        InstallerSha256: $arm
+      }] end),
       ManifestType: "installer",
       ManifestVersion: $manifest
     }' <<<"$common")" installer "$folder/$WINGET_ID.installer.yaml"
@@ -479,15 +539,22 @@ lint_homebrew() (
 # Renders a release from fixture manifests through a curl that reads them from a folder, and checks each refusal.
 selftest() {
   local self="$0" fixtures="$WORK/origin" failed=0 entry file asset sha app command value winget
-  mkdir -p "$fixtures/v9.9.9" "$WORK/bin"
+  mkdir -p "$fixtures/v9.9.9" "$fixtures/v9.9.6" "$WORK/bin"
   digest() { printf '%064d' "$1"; }
-  jq -n --arg v 9.9.9 --arg dmg "$(digest 1)" --arg msi "$(digest 2)" '{version: $v, assets: [
-    {name: "keypaste-app-\($v)-osx-arm64.dmg", sha256: $dmg}, {name: "keypaste-app-\($v)-win-x64.msi", sha256: $msi}]}' \
+  jq -n --arg v 9.9.9 --arg dmg "$(digest 1)" --arg msi "$(digest 2)" --arg intel "$(digest 7)" --arg arm "$(digest 9)" '{version: $v, assets: [
+    {name: "keypaste-app-\($v)-osx-arm64.dmg", sha256: $dmg}, {name: "keypaste-app-\($v)-win-x64.msi", sha256: $msi},
+    {name: "keypaste-app-\($v)-osx-x64.dmg", sha256: $intel}, {name: "keypaste-app-\($v)-win-arm64.msi", sha256: $arm}]}' \
     > "$fixtures/v9.9.9/keypaste-app-9.9.9-manifest.json"
-  jq -n --arg v 9.9.9 --arg mac "$(digest 3)" --arg x64 "$(digest 4)" --arg arm "$(digest 5)" --arg win "$(digest 6)" '{version: $v, assets: [
+  jq -n --arg v 9.9.9 --arg mac "$(digest 3)" --arg x64 "$(digest 4)" --arg arm "$(digest 5)" --arg win "$(digest 6)" --arg intel "$(digest 8)" --arg winarm "$(digest 10)" '{version: $v, assets: [
     {name: "keypaste-\($v)-osx-arm64.tar.gz", sha256: $mac}, {name: "keypaste-\($v)-linux-x64.tar.gz", sha256: $x64},
-    {name: "keypaste-\($v)-linux-arm64.tar.gz", sha256: $arm}, {name: "keypaste-\($v)-win-x64.zip", sha256: $win}]}' \
+    {name: "keypaste-\($v)-linux-arm64.tar.gz", sha256: $arm}, {name: "keypaste-\($v)-win-x64.zip", sha256: $win},
+    {name: "keypaste-\($v)-osx-x64.tar.gz", sha256: $intel}, {name: "keypaste-\($v)-win-arm64.zip", sha256: $winarm}]}' \
     > "$fixtures/v9.9.9/keypaste-9.9.9-manifest.json"
+  # A release from before the CPUs 1.1.0 added, which keeps the entries it had.
+  for manifest in keypaste-app keypaste; do
+    jq '.version = "9.9.6" | .assets |= map(select(.name | test("osx-x64|win-arm64") | not) | .name |= sub("9\\.9\\.9"; "9.9.6"))' \
+      "$fixtures/v9.9.9/$manifest-9.9.9-manifest.json" > "$fixtures/v9.9.6/$manifest-9.9.6-manifest.json"
+  done
   cat > "$WORK/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 out='' url=''
@@ -510,8 +577,10 @@ CURL
 
   expect accepted 'a release from https' https://dl.example.test render 9.9.9 "$WORK/good"
   cask="$WORK/good/$TAP/Casks/keypaste.rb" formula="$WORK/good/$TAP/Formula/keypaste.rb"
-  has "$cask" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"'
-  has "$cask" "sha256 \"$(digest 1)\""
+  has "$cask" 'arch arm: "arm64", intel: "x64"'
+  has "$cask" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-#{arch}.dmg"'
+  has "$cask" "sha256 arm:   \"$(digest 1)\","
+  has "$cask" "intel: \"$(digest 7)\""
   has "$cask" 'binary "#{appdir}/keypaste.app/Contents/MacOS/keypaste"'
   has "$cask" 'uninstall quit: "com.keypaste.app"'
   has "$cask" 'zap script: {'
@@ -520,14 +589,20 @@ CURL
   has "$cask" 'Before `brew uninstall --cask keypaste`, use Help › Uninstall keypaste… in the app, or run'
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
   has "$formula" 'Before `brew uninstall keypaste`, run `keypaste uninstall` to take keypaste out of your'
-  for n in 3 4 5; do has "$formula" "sha256 \"$(digest "$n")\""; done
+  for n in 3 4 5 8; do has "$formula" "sha256 \"$(digest "$n")\""; done
+  has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-osx-x64.tar.gz"'
+  if grep -qF 'depends_on arch: :arm64' "$cask" "$formula"; then echo "FAIL: a release with Intel's files still requires Apple silicon" >&2; failed=1; fi
   has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-linux-arm64.tar.gz"'
   has "$formula" 'url "https://dl.example.test/v9.9.9/keypaste-9.9.9-osx-arm64.tar.gz"'
   has "$cask" 'depends_on macos: :sequoia'
-  for entry in "keypaste-app.json keypaste-app-9.9.9-win-x64.msi $(digest 2)" "keypaste.json keypaste-9.9.9-win-x64.zip $(digest 6)"; do
-    read -r file asset sha <<<"$entry"
-    jq -e --arg url "https://dl.example.test/v9.9.9/$asset" --arg hash "$sha" '.architecture."64bit" == {url: $url, hash: $hash}' \
-      "$WORK/good/$BUCKET/bucket/$file" >/dev/null || { echo "FAIL: $file does not name $asset at its hash" >&2; failed=1; }
+  for entry in "keypaste-app.json 64bit keypaste-app-9.9.9-win-x64.msi $(digest 2)" "keypaste.json 64bit keypaste-9.9.9-win-x64.zip $(digest 6)" \
+    "keypaste-app.json arm64 keypaste-app-9.9.9-win-arm64.msi $(digest 9)" "keypaste.json arm64 keypaste-9.9.9-win-arm64.zip $(digest 10)"; do
+    read -r file architecture asset sha <<<"$entry"
+    jq -e --arg a "$architecture" --arg url "https://dl.example.test/v9.9.9/$asset" --arg hash "$sha" '.architecture[$a] == {url: $url, hash: $hash}' \
+      "$WORK/good/$BUCKET/bucket/$file" >/dev/null || { echo "FAIL: $file does not name $asset at its hash for $architecture" >&2; failed=1; }
+    jq -e --arg a "$architecture" --arg url "https://dl.keypaste.com/v\$version/${asset//9.9.9/\$version}" \
+      '.autoupdate.architecture[$a].url == $url' "$WORK/good/$BUCKET/bucket/$file" >/dev/null \
+      || { echo "FAIL: $file does not update $architecture from its own file" >&2; failed=1; }
   done
   app="$WORK/good/$BUCKET/bucket/keypaste-app.json" command="$WORK/good/$BUCKET/bucket/keypaste.json"
   jq -e --arg script "$SCOOP_UNINSTALLER" '.uninstaller == {script: $script} and (has("post_install") | not)' "$command" >/dev/null \
@@ -567,12 +642,27 @@ CURL
   else
     echo "brew style and brew audit: skipped, since Homebrew is not installed"
   fi
+  expect accepted 'a release from before Intel Macs and Windows on Arm had their own files' https://dl.example.test render 9.9.6 "$WORK/older"
+  has "$WORK/older/$TAP/Casks/keypaste.rb" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"'
+  has "$WORK/older/$TAP/Casks/keypaste.rb" 'depends_on arch: :arm64'
+  has "$WORK/older/$TAP/Formula/keypaste.rb" 'depends_on arch: :arm64'
+  if grep -qF 'osx-x64' "$WORK/older/$TAP/Casks/keypaste.rb" "$WORK/older/$TAP/Formula/keypaste.rb"; then
+    echo "FAIL: a release without Intel's files names them" >&2; failed=1
+  fi
+  if command -v brew >/dev/null 2>&1; then lint_homebrew "$WORK/older/$TAP/Casks/keypaste.rb" "$WORK/older/$TAP/Formula/keypaste.rb" || failed=1; fi
+  for file in keypaste-app.json keypaste.json; do
+    jq -e '(.architecture | keys) == ["64bit"] and (.autoupdate.architecture | keys) == ["64bit"]' "$WORK/older/$BUCKET/bucket/$file" >/dev/null \
+      || { echo "FAIL: $file names an arm64 file for a release without one" >&2; failed=1; }
+  done
   expect accepted "winget's manifests from https" https://dl.example.test winget 9.9.9 "$WORK/winget"
   winget="$WORK/winget/winget-pkgs/manifests/k/keypaste/keypaste/9.9.9"
   has "$winget/$WINGET_ID.yaml" 'DefaultLocale: "en-US"'
   has "$winget/$WINGET_ID.locale.en-US.yaml" 'winget-manifest.defaultLocale.1.28.0.schema.json'
   has "$winget/$WINGET_ID.installer.yaml" 'InstallerUrl: "https://dl.example.test/v9.9.9/keypaste-app-9.9.9-win-x64.msi"'
   has "$winget/$WINGET_ID.installer.yaml" "InstallerSha256: \"$(digest 2)\""
+  has "$winget/$WINGET_ID.installer.yaml" 'Architecture: "arm64"'
+  has "$winget/$WINGET_ID.installer.yaml" 'InstallerUrl: "https://dl.example.test/v9.9.9/keypaste-app-9.9.9-win-arm64.msi"'
+  has "$winget/$WINGET_ID.installer.yaml" "InstallerSha256: \"$(digest 9)\""
   has "$winget/$WINGET_ID.installer.yaml" 'Scope: "user"'
   has "$winget/$WINGET_ID.installer.yaml" "UpgradeCode: \"$MSI_UPGRADE_CODE\""
   has "$winget/$WINGET_ID.locale.en-US.yaml" 'ReleaseNotesUrl: "https://github.com/notinferred/keypaste/blob/main/CHANGELOG.md#999"'

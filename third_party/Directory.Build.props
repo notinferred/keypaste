@@ -59,7 +59,7 @@
       project through ProjectReference. The RID sections it adds to packages.lock.json are empty
       (this project has no PackageReference); that is correct, not debris to tidy away.
     -->
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</RuntimeIdentifiers>
 
     <!--
       Upstream's attribution, on upstream's assembly. GPL-2.0 s1 requires the copyright notice to

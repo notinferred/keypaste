@@ -27,7 +27,7 @@ on:
         required: false
         type: string
       ci_run_id:
-        description: "The ci.yml run whose app-win-x64, app-linux-x64 and app-osx-arm64 artifacts are the candidates: the tag's, or for a rehearsal a successful run at this branch's commit."
+        description: "The ci.yml run whose app-<rid> artifacts are the candidates: the tag's, or for a rehearsal a successful run at this branch's commit."
         required: true
         type: string
       rehearsal:
@@ -41,10 +41,10 @@ on:
         type: boolean
         default: false
       runner:
-        description: windows-2025, ubuntu-24.04 or macos-15, or all three
+        description: One runner, or all of them
         required: false
         type: choice
-        options: [all, ubuntu-24.04, windows-2025, macos-15]
+        options: [all, ubuntu-24.04, windows-2025, windows-11-arm, macos-15, macos-15-intel]
         default: all
       back_to:
         description: With rehearsal, also rehearse moving the Linux repository back to the last known good on these packages, with a throwaway key (docs/RELEASE.md)
@@ -68,7 +68,7 @@ on:
         type: boolean
         default: true
       runner:
-        description: windows-2025, ubuntu-24.04 or macos-15, or all three
+        description: One runner, or all of them
         required: false
         type: string
         default: all
@@ -120,9 +120,11 @@ jobs:
         include: >-
           ${{ fromJSON(
           inputs.runner == 'windows-2025' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"}]'
+          || inputs.runner == 'windows-11-arm' && '[{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
           || inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
           || inputs.runner == 'macos-15' && '[{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
-          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
+          || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
+          || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
           ) }}
     runs-on: ${{ matrix.os }}
     # About twice the slowest green job with the acts, Windows' at 10 to 12 minutes.

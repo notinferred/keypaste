@@ -65,7 +65,7 @@ public sealed class InstallRouteTests
     [InlineData(InstalledBy.DiskImage, null, null, LastRemovalStep.DeleteApp)]
     [InlineData(InstalledBy.Unknown, null, null, LastRemovalStep.DeleteApp)]
     public void Each_route_names_what_removes_keypaste_itself_last(InstalledBy by, UpdateKind? kind, string? command, LastRemovalStep last) =>
-        Assert.Equal(last, new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/installed") : null, null) { RemoveCommand = command }.LastRemovalStep);
+        Assert.Equal(last, new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/installed") : null, null) { RemoveCommand = command }.LastRemovalStep);
 
     [Theory]
     [InlineData("/opt/homebrew/Caskroom/keypaste")]
@@ -151,6 +151,22 @@ public sealed class InstallRouteTests
     [InlineData(KeypasteProgram.Cli, Architecture.Arm64, InstalledBy.Archive)]
     public void An_unpacked_copy_is_pointed_to_an_installer_only_where_its_system_has_one(KeypasteProgram program, Architecture architecture, InstalledBy expected) =>
         Assert.Equal(expected, Route(program, Linux("/home/maya/keypaste/keypaste-app") with { Architecture = architecture }).By);
+
+    [Theory]
+    [InlineData(Architecture.Arm64, InstalledBy.Archive)]
+    [InlineData(Architecture.X64, InstalledBy.Archive)]
+    [InlineData(Architecture.X86, InstalledBy.Unknown)]
+    public void An_unpacked_mac_command_is_an_archive_on_each_cpu_its_archive_is_published_for(Architecture architecture, InstalledBy expected) =>
+        Assert.Equal(expected, Route(KeypasteProgram.Cli, Mac("/Users/maya/.local/bin/keypaste") with { Architecture = architecture }).By);
+
+    [Theory]
+    [InlineData(KeypasteProgram.App, Architecture.X64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.App, Architecture.Arm64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.App, Architecture.X86, InstalledBy.Unknown)]
+    [InlineData(KeypasteProgram.Cli, Architecture.Arm64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.Cli, Architecture.X86, InstalledBy.Unknown)]
+    public void An_unpacked_windows_copy_is_an_archive_on_each_cpu_its_package_is_published_for(KeypasteProgram program, Architecture architecture, InstalledBy expected) =>
+        Assert.Equal(expected, Route(program, Windows(@"C:\Users\maya\Downloads\keypaste\keypaste-app.exe") with { Architecture = architecture }).By);
 
     [Fact]
     public void An_unpacked_windows_copy_is_an_archive() =>

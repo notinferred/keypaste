@@ -16,31 +16,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 # shellcheck source=scripts/lib/native-stamp.sh
 . "$ROOT/scripts/lib/native-stamp.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
 readonly VERSION='1.0.22'
 readonly SHA256='adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349'
 readonly URL="https://github.com/jedisct1/libsodium/releases/download/$VERSION-RELEASE/libsodium-$VERSION.tar.gz"
 # The key upstream signs its releases with, as its installation guide gives it.
 readonly PUBLIC_KEY='RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
-# release-targets.json's floor for osx-arm64.
+# release-targets.json's macOS floor.
 readonly MACOS_FLOOR='15.0'
 
 die() { echo "::error::$*" >&2; exit 1; }
-
-host_rid() {
-  local os arch
-  case "$(uname -s)" in
-    Darwin) os=osx ;;
-    Linux) os=linux ;;
-    MINGW* | MSYS* | CYGWIN*) os=win ;;
-    *) die "no RID for $(uname -s)" ;;
-  esac
-  case "$(uname -m)" in
-    x86_64 | amd64) arch=x64 ;;
-    arm64 | aarch64) arch=arm64 ;;
-    *) die "no RID for $(uname -m)" ;;
-  esac
-  echo "$os-$arch"
-}
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1" | cut -d' ' -f1
@@ -120,12 +106,16 @@ build_unix() {
 # Upstream's ReleaseLIB settings, from builds/msvc/properties and vs2022/libsodium/libsodium.props, without the program
 # database; the DLL is linked from the same objects and exports only what Keypaste.Browser calls.
 build_windows() {
-  local src="$1" out="$2" vswhere vcvars bat
+  local src="$1" out="$2" vswhere component script vcvars bat
   vswhere='/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe'
   [ -x "$vswhere" ] || die "no vswhere.exe at $vswhere: the Windows build needs Visual Studio's C compiler"
-  vcvars="$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
-    -find 'VC\Auxiliary\Build\vcvars64.bat' | tr -d '\r' | head -n 1)"
-  [ -n "$vcvars" ] || die "Visual Studio has no x64 C compiler"
+  case "$rid" in
+    win-arm64) component=Microsoft.VisualStudio.Component.VC.Tools.ARM64 script=vcvarsarm64.bat ;;
+    *) component=Microsoft.VisualStudio.Component.VC.Tools.x86.x64 script=vcvars64.bat ;;
+  esac
+  vcvars="$("$vswhere" -latest -products '*' -requires "$component" \
+    -find "VC\\Auxiliary\\Build\\$script" | tr -d '\r' | head -n 1)"
+  [ -n "$vcvars" ] || die "Visual Studio has no ${rid#win-} C compiler"
   cp "$src/builds/msvc/version.h" "$src/src/libsodium/include/sodium/version.h"
   mkdir -p "$src/obj"
   (

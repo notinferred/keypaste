@@ -10,13 +10,13 @@
       lock file records; RuntimeIdentifiers is the set of targets that reference is resolved for.
 
       The corollary is a rule the release workflow must obey: NEVER pass `-r` to restore. It
-      narrows the project's RID set to one, which can never match a lock file recording four.
+      narrows the project's RID set to one, which can never match a lock file recording them all.
       Restore the solution whole, then publish per RID with no restore, which is what declaring
       RuntimeIdentifiers in the plural is for. Plural also leaves the build output where it is;
       only the singular RuntimeIdentifier appends a pivot to artifacts/bin/<Proj>/release/.
     -->
     <PublishAot>true</PublishAot>
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</RuntimeIdentifiers>
 
     <!--
       ILC analyses IL app-wide from this project, so the quarantine in third_party does not reach
@@ -58,6 +58,14 @@
   <ItemGroup>
     <DirectPInvoke Include="libsodium" />
     <NativeLibrary Include="$(KeypasteSodiumArchive)" />
+  </ItemGroup>
+
+  <!--
+    Under Xcode 15 and 16 NativeAOT links with ld_classic, whose chained fixups refuse the unaligned pointers in the
+    osx-x64 runtime pack's libSystem.Net.Security.Native.a; the older fixup format takes them.
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
+    <LinkerArg Include="-Wl,-no_fixup_chains" />
   </ItemGroup>
 
   <Target Name="RequireLinkedLibsodium" BeforeTargets="PrepareForPublish" Condition="'$(PublishAot)' == 'true'">

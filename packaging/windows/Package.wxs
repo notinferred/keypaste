@@ -152,7 +152,11 @@
                   Return="asyncNoWait" />
     <InstallExecuteSequence>
       <!-- WiX schedules it before InstallFiles, after InstallValidate has already found keypaste's files in use. -->
+      <?if $(sys.BUILDARCH) = arm64 ?>
+      <Custom Action="override Wix4CloseApplications_A64" Before="InstallValidate" />
+      <?else?>
       <Custom Action="override Wix4CloseApplications_X64" Before="InstallValidate" />
+      <?endif?>
       <Custom Action="OpenAfterFirstInstall" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel = 5" />
       <Custom Action="RemoveRegistrations" Before="RemoveOpenAtLogin" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="RemoveOpenAtLogin" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND OPENATLOGIN ~= KEYPASTEOPENATLOGIN" />

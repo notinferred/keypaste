@@ -37,6 +37,7 @@ jobs:
       publish: ${{ steps.v.outputs.publish }}
       targets: ${{ steps.targets.outputs.targets }}
       keepassxc_targets: ${{ steps.targets.outputs.keepassxc_targets }}
+      macos_targets: ${{ steps.targets.outputs.macos_targets }}
       ci_run_id: ${{ steps.gates.outputs.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -116,6 +117,10 @@ jobs:
           keepassxc="$(jq -c '[.[] | select(.os | startswith("ubuntu-22.04")) | {rid, os: (.os | sub("ubuntu-22.04"; "ubuntu-24.04")), archive}]' <<<"$targets")"
           echo "keepassxc_targets=$keepassxc" >> "$GITHUB_OUTPUT"
           echo "KeePassXC read on a later runner: $keepassxc"
+          # Each Mac's packages are checked as Gatekeeper meets them on a Mac of their own CPU.
+          macos="$(jq -c '[.components.app.targets[] | select(.rid | startswith("osx-")) | {rid, os: .runner}]' release-targets.json)"
+          echo "macos_targets=$macos" >> "$GITHUB_OUTPUT"
+          echo "macOS packages notarized: $macos"
 
       - name: Check CHANGELOG.md has a section for this version
         if: github.ref_type == 'tag'
@@ -425,10 +430,14 @@ jobs:
       NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
 
   notarized:
-    name: notarized macOS packages
+    name: notarized macOS packages (${{ matrix.rid }})
     needs: [guard, build, notarize]
     if: needs.guard.outputs.publish == 'true'
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.guard.outputs.macos_targets) }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -441,38 +450,33 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Resolve the macOS target
-        id: notarize
-        shell: bash
-        run: echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: app-${{ steps.notarize.outputs.rid }}
+          name: app-${{ matrix.rid }}
           path: ${{ runner.temp }}/app
           run-id: ${{ needs.guard.outputs.ci_run_id }}
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist-${{ steps.notarize.outputs.rid }}
+          name: dist-${{ matrix.rid }}
           path: ${{ runner.temp }}/cli
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: notarized-${{ steps.notarize.outputs.rid }}
+          name: notarized-${{ matrix.rid }}
           path: ${{ runner.temp }}/notarized
 
       - name: Check the notarized packages are this release's, as Gatekeeper meets them
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RID: ${{ steps.notarize.outputs.rid }}
+          RID: ${{ matrix.rid }}
         run: scripts/require-notarized-macos.sh check "$VERSION" "$RID" "$RUNNER_TEMP/app" "$RUNNER_TEMP/cli" "$RUNNER_TEMP/notarized" "$RUNNER_TEMP/out"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notarized-macos
+          name: notarized-macos-${{ matrix.rid }}
           path: ${{ runner.temp }}/out/*
           if-no-files-found: error
           retention-days: 7
@@ -570,8 +574,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: contains(steps.components.outputs.list, 'app')
         with:
-          name: notarized-macos
+          pattern: notarized-macos-*
           path: ${{ runner.temp }}/notarized
+          merge-multiple: true
 
       # Every candidate is held to ci.yml's own attestation for THIS tag before it is staged, so a
       # package from another run, another tag or a dispatch cannot enter the directory that uploads.
@@ -723,7 +728,7 @@ jobs:
   # and must use the exact files and checksums that will be published, with no rebuild in between" (founder, 2026-12-08).
   # Each route installs from stage's artifact, through entries the writers that publish them render over those files.
   preinstall:
-    name: install before publishing (${{ matrix.route }})
+    name: install before publishing (${{ matrix.route }}, ${{ matrix.os }})
     needs: [guard, stage]
     if: needs.guard.outputs.publish == 'true'
     strategy:
@@ -732,8 +737,12 @@ jobs:
         include:
           - route: Homebrew
             os: macos-15
+          - route: Homebrew
+            os: macos-15-intel
           - route: Scoop
             os: windows-2025
+          - route: Scoop
+            os: windows-11-arm
           - route: apt and dnf
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}

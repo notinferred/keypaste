@@ -189,7 +189,7 @@ public sealed class PlatformUpdateTests : IDisposable
         Bundle(applications, ".keypaste-update-1.app", "new");
         Bundle(applications, ".keypaste-previous-1.app", "older");
 
-        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, bundle));
+        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, bundle));
 
         Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
         Assert.Equal("old", File.ReadAllText(Path.Combine(bundle, "marker")));
@@ -203,7 +203,7 @@ public sealed class PlatformUpdateTests : IDisposable
         Bundle(applications, ".keypaste-previous-1.app", "old");
         Bundle(applications, ".keypaste-update-1.app", "new");
 
-        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, bundle));
+        new MacBundleUpdate(new MacTools(bundle, ""), _launcher).RemovePrepared(new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, bundle));
 
         Assert.Equal(["keypaste.app"], Directory.EnumerateFileSystemEntries(applications).Select(Path.GetFileName));
         Assert.Equal("old", File.ReadAllText(Path.Combine(bundle, "marker")));
@@ -247,7 +247,7 @@ public sealed class PlatformUpdateTests : IDisposable
         File.WriteAllBytes(Path.Combine(folder, ".keypaste.AppImage.0a1b2c3d4e5f.update"), AppImage("new"));
         File.WriteAllBytes(Path.Combine(folder, "notes.txt"), [1]);
 
-        new LinuxAppImageUpdate(_launcher).RemovePrepared(new UpdateTarget(UpdateKind.LinuxAppImage, installed));
+        new LinuxAppImageUpdate(_launcher).RemovePrepared(new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, installed));
 
         Assert.Equal(["keypaste.AppImage", "notes.txt"], Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
@@ -477,7 +477,7 @@ public sealed class PlatformUpdateTests : IDisposable
         File.WriteAllBytes(package, AppImage("new"));
         File.SetUnixFileMode(package, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
-        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, installed), Staging());
+        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, installed), Staging());
         install.Finish(9, reopen: true);
 
         Assert.True(install.IsReady);
@@ -511,7 +511,7 @@ public sealed class PlatformUpdateTests : IDisposable
         File.WriteAllBytes(installed, AppImage("old"));
         var package = Path.Combine(_directory, "keypaste-app-1.0.1-linux-x64.AppImage");
         File.WriteAllBytes(package, AppImage("new"));
-        var target = new UpdateTarget(UpdateKind.LinuxAppImage, installed);
+        var target = new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, installed);
 
         new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, target, Staging());
         new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, target, Staging());
@@ -533,7 +533,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var package = Path.Combine(_directory, "package");
         File.WriteAllBytes(package, Encoding.ASCII.GetBytes("#!/bin/sh\necho not an AppImage\n"));
 
-        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, installed), Staging());
+        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, installed), Staging());
 
         Assert.Equal(UpdateRefusal.SignatureInvalid, install.Refusal);
         Assert.Equal(AppImage("old"), File.ReadAllBytes(installed));
@@ -555,7 +555,7 @@ public sealed class PlatformUpdateTests : IDisposable
         var package = Path.Combine(_directory, "keypaste-app-1.0.1-linux-x64.AppImage");
         File.WriteAllBytes(package, AppImage("new"));
 
-        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, installed), Staging());
+        var install = new LinuxAppImageUpdate(_launcher).Prepare(package, Version.Parsed, new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, installed), Staging());
 
         Assert.Equal(UpdateRefusal.CannotReplace, install.Refusal);
         Assert.Equal(AppImage("old"), File.ReadAllBytes(installed));
@@ -563,29 +563,33 @@ public sealed class PlatformUpdateTests : IDisposable
     }
 
     [Fact]
-    public void Each_package_name_is_the_one_the_release_definition_publishes()
+    public void Each_package_the_release_definition_publishes_for_an_updatable_copy_is_the_one_that_copy_downloads()
     {
         using var definition = JsonDocument.Parse(File.ReadAllText(Path.Combine(VendoredWordList.RepoRoot(), "release-targets.json")));
-        var patterns = definition.RootElement.GetProperty("components").GetProperty("app").GetProperty("targets").EnumerateArray()
+        var published = definition.RootElement.GetProperty("components").GetProperty("app").GetProperty("targets").EnumerateArray()
             .SelectMany(target => target.TryGetProperty("packages", out var packages)
-                ? packages.EnumerateArray().Select(package => package.GetProperty("pattern").GetString()!.Replace("{version}", "1.0.1", StringComparison.Ordinal).Replace("{rid}", target.GetProperty("rid").GetString(), StringComparison.Ordinal))
+                ? packages.EnumerateArray()
+                    .Where(package => package.GetProperty("kind").GetString() is "dmg" or "msi" or "appimage")
+                    .Select(package => package.GetProperty("pattern").GetString()!.Replace("{version}", "1.0.1", StringComparison.Ordinal).Replace("{rid}", target.GetProperty("rid").GetString(), StringComparison.Ordinal))
                 : [])
+            .ToList();
+        var downloaded = Enum.GetValues<UpdateKind>()
+            .SelectMany(kind => new[] { Architecture.X64, Architecture.Arm64 }.Select(architecture => new UpdateTarget(kind, architecture, "/x").PackageName(Version.Parsed)))
             .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var kind in Enum.GetValues<UpdateKind>())
-        {
-            Assert.Contains(new UpdateTarget(kind, "/x").PackageName(Version.Parsed), patterns);
-        }
+        Assert.NotEmpty(published);
+        Assert.All(published, name => Assert.Contains(name, downloaded));
     }
 
     [Theory]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", "/Applications/keypaste.app")]
+    [InlineData(UpdateKind.MacBundle, Architecture.X64, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", "/Applications/keypaste.app")]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "/Users/maya/Applications/keypaste.app/Contents/MacOS/keypaste-app", "/Users/maya/Applications/keypaste.app")]
-    [InlineData(UpdateKind.MacBundle, Architecture.X64, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", null)]
+    [InlineData(UpdateKind.MacBundle, Architecture.X86, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", null)]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "/Volumes/keypaste/keypaste.app/Contents/MacOS/keypaste-app", null)]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "/private/var/folders/x/AppTranslocation/1/d/keypaste.app/Contents/MacOS/keypaste-app", null)]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "/Users/maya/src/keypaste/artifacts/bin/keypaste-app", null)]
-    public void Only_an_installed_bundle_on_apple_silicon_updates_itself(UpdateKind kind, Architecture architecture, string processPath, string? bundle)
+    public void Only_an_installed_bundle_on_a_published_cpu_updates_itself(UpdateKind kind, Architecture architecture, string processPath, string? bundle)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "the paths are Unix paths");
 
@@ -602,10 +606,33 @@ public sealed class PlatformUpdateTests : IDisposable
             UpdateTarget.Find(UpdateKind.LinuxAppImage, Architecture.X64, "/tmp/.mount_keyp1/usr/bin/keypaste-app", "/tmp/.mount_keyp1/usr/bin/", "/home/maya/Apps/keypaste.AppImage", "/tmp/.mount_keyp1", null)?.InstalledPath);
         Assert.Null(UpdateTarget.Find(UpdateKind.LinuxAppImage, Architecture.X64, "/opt/keypaste/keypaste-app", "/opt/keypaste/", "/home/maya/Apps/keypaste.AppImage", "/tmp/.mount_keyp1", null));
         Assert.Null(UpdateTarget.Find(UpdateKind.LinuxAppImage, Architecture.X64, "/opt/keypaste/keypaste-app", "/opt/keypaste/", null, null, null));
-        Assert.Null(UpdateTarget.Find(UpdateKind.LinuxAppImage, Architecture.Arm64, "/tmp/.mount_keyp1/usr/bin/keypaste-app", "/tmp/.mount_keyp1/usr/bin/", "/home/maya/Apps/keypaste.AppImage", "/tmp/.mount_keyp1", null));
     }
 
-    private static UpdateTarget WindowsTarget => new(UpdateKind.WindowsInstaller, @"C:\Users\o'brien\AppData\Local\Programs\keypaste\keypaste-app.exe");
+    [Theory]
+    [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "osx-arm64")]
+    [InlineData(UpdateKind.MacBundle, Architecture.X64, "osx-x64")]
+    [InlineData(UpdateKind.MacBundle, Architecture.X86, null)]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.X64, "win-x64")]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.Arm64, "win-arm64")]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.X86, null)]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.X64, "linux-x64")]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.Arm64, "linux-arm64")]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.Arm, null)]
+    public void An_installed_copy_updates_from_its_own_cpus_package_and_a_cpu_with_none_does_not_update(UpdateKind kind, Architecture architecture, string? rid)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the paths are Unix paths");
+
+        var found = kind switch
+        {
+            UpdateKind.MacBundle => UpdateTarget.Find(kind, architecture, "/Applications/keypaste.app/Contents/MacOS/keypaste-app", "/Applications/keypaste.app/Contents/MacOS", null, null, null),
+            UpdateKind.WindowsInstaller => UpdateTarget.Find(kind, architecture, "/home/maya/AppData/Local/Programs/keypaste/keypaste-app.exe", "/home/maya/AppData/Local/Programs/keypaste", null, null, "/home/maya/AppData/Local"),
+            _ => UpdateTarget.Find(kind, architecture, "/tmp/.mount_keyp1/usr/bin/keypaste-app", "/tmp/.mount_keyp1/usr/bin/", "/home/maya/Apps/keypaste.AppImage", "/tmp/.mount_keyp1", null),
+        };
+
+        Assert.Equal(rid, found?.Rid);
+    }
+
+    private static UpdateTarget WindowsTarget => new(UpdateKind.WindowsInstaller, Architecture.X64, @"C:\Users\o'brien\AppData\Local\Programs\keypaste\keypaste-app.exe");
 
     private string Staging() => Directory.CreateDirectory(Path.Combine(_directory, "staging", Guid.NewGuid().ToString("N"))).FullName;
 
@@ -620,7 +647,7 @@ public sealed class PlatformUpdateTests : IDisposable
     {
         var applications = Directory.CreateDirectory(Path.Combine(_directory, "Applications")).FullName;
         var bundle = Bundle(applications, "keypaste.app", "old");
-        return (new UpdateTarget(UpdateKind.MacBundle, bundle), new MacTools(bundle, fault));
+        return (new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, bundle), new MacTools(bundle, fault));
     }
 
     private (string Running, string Applications, MacTools Tools) MoveFixture(string fault = "")
