@@ -114,6 +114,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         _keepLog = KeepLogChoices.Single(choice => choice.Days == _settings.KeepLogDays);
         ExpiryReminderChoices = ReminderChoicesFor(_settings.ExpiryReminderDays);
         _expiryReminder = ExpiryReminderChoices.Single(choice => choice.Days == _settings.ExpiryReminderDays);
+        CertificateWarningChoices = ChoicesOf(OfferedCertificateWarnings, _settings.CertificateWarningDays);
+        _certificateWarning = CertificateWarningChoices.Single(choice => choice.Days == _settings.CertificateWarningDays);
 
         UseThisVaultCommand = new RelayCommand(() => ChooseAgentVault(_session.VaultPath!), () => !IsThisVaultChosen && _session.VaultPath is not null);
         ExportCommand = new AsyncRelayCommand(ExportAsync, () => !_exporting && _picker is not null);
@@ -277,6 +279,34 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             if (value is not null && SetProperty(ref _expiryReminder, value))
             {
                 Persist(_settings with { ExpiryReminderDays = value.Days });
+            }
+        }
+    }
+
+    /// <summary>How many days before a certificate expires its row may warn.</summary>
+    internal static IReadOnlyList<ExpiryReminderChoice> OfferedCertificateWarnings { get; } =
+    [
+        new(0, Strings.ExpiryReminderOff),
+        new(14, Strings.ExpiryReminderFourteenDays),
+        new(AppSettings.DefaultCertificateWarningDays, Strings.ExpiryReminderThirtyDays),
+        new(60, Strings.SixtyDays),
+        new(90, Strings.NinetyDays),
+    ];
+
+    /// <summary>What this screen's list shows: <see cref="OfferedCertificateWarnings"/>, plus the days in force when <c>app.toml</c> names others.</summary>
+    internal IReadOnlyList<ExpiryReminderChoice> CertificateWarningChoices { get; }
+
+    private ExpiryReminderChoice _certificateWarning;
+
+    /// <summary>How many days before a certificate expires its row turns the warning colour, applied to items opened from now on.</summary>
+    internal ExpiryReminderChoice CertificateWarning
+    {
+        get => _certificateWarning;
+        set
+        {
+            if (value is not null && SetProperty(ref _certificateWarning, value))
+            {
+                Persist(_settings with { CertificateWarningDays = value.Days });
             }
         }
     }
@@ -948,10 +978,13 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     }
 
     /// <summary>The offered reminders, widened by the one in force if it is not among them.</summary>
-    private static IReadOnlyList<ExpiryReminderChoice> ReminderChoicesFor(int days) =>
-        OfferedExpiryReminders.Any(choice => choice.Days == days)
-            ? OfferedExpiryReminders
-            : [.. OfferedExpiryReminders.Append(new ExpiryReminderChoice(days, Counted(days, "day"))).OrderBy(choice => choice.Days)];
+    private static IReadOnlyList<ExpiryReminderChoice> ReminderChoicesFor(int days) => ChoicesOf(OfferedExpiryReminders, days);
+
+    /// <summary>The offered days, widened by the ones in force if they are not among them.</summary>
+    private static IReadOnlyList<ExpiryReminderChoice> ChoicesOf(IReadOnlyList<ExpiryReminderChoice> offered, int days) =>
+        offered.Any(choice => choice.Days == days)
+            ? offered
+            : [.. offered.Append(new ExpiryReminderChoice(days, Counted(days, "day"))).OrderBy(choice => choice.Days)];
 
     /// <summary>The offered timeouts, widened by the one in force if it is not among them.</summary>
     private static IReadOnlyList<IdleChoice> ChoicesFor(int seconds)

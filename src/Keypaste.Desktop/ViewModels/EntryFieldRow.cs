@@ -175,7 +175,7 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, _owner.Now) : int.MaxValue;
 
     /// <summary>Whether the certificate expires inside the warning window, which turns its expiry the warning colour.</summary>
-    internal bool ExpiresSoon => Certificate is not null && DaysLeft <= _owner.CertificateWarnDays;
+    internal bool ExpiresSoon => Certificate is not null && _owner.CertificateWarnDays > 0 && DaysLeft <= _owner.CertificateWarnDays;
 
     /// <summary>The window's words beside a soon expiry, such as "warns at 30 days".</summary>
     internal string WarnWindow => string.Format(CultureInfo.CurrentCulture, Strings.WarnsAtXDays, _owner.CertificateWarnDays);

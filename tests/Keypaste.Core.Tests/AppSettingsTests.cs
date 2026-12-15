@@ -293,6 +293,19 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_certificate_warns_30_days_ahead_until_chosen_and_keeps_its_section_mate()
+    {
+        Assert.Equal(AppSettings.DefaultCertificateWarningDays, AppSettings.Load(SettingsFile).CertificateWarningDays);
+
+        File.WriteAllText(SettingsFile, "[[recommendations]]\nexpiry_reminder_days = 7\ncertificate_warning_days = 60\n");
+        Assert.Equal((7, 60), (AppSettings.Load(SettingsFile).ExpiryReminderDays, AppSettings.Load(SettingsFile).CertificateWarningDays));
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { CertificateWarningDays = 0 }));
+        Assert.Equal((7, 0), (AppSettings.Load(SettingsFile).ExpiryReminderDays, AppSettings.Load(SettingsFile).CertificateWarningDays));
+        Assert.Single(File.ReadAllText(SettingsFile).Split('\n'), line => line.StartsWith("certificate_warning_days", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Expiry_reminders_are_14_days_until_chosen_0_turns_them_off_and_a_year_is_the_longest()
     {
         Assert.Equal(AppSettings.DefaultExpiryReminderDays, AppSettings.Load(SettingsFile).ExpiryReminderDays);

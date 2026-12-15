@@ -104,6 +104,7 @@ public sealed record AppSettings
     internal const string LogKeepDaysKey = "keep_days";
     internal const string RecommendationsSectionName = "recommendations";
     internal const string ExpiryReminderDaysKey = "expiry_reminder_days";
+    internal const string CertificateWarningDaysKey = "certificate_warning_days";
     internal const string AppearanceSectionName = "appearance";
     internal const string ReduceTransparencyKey = "reduce_transparency";
     internal const string AccountVaultSectionName = "account_vault";
@@ -137,6 +138,9 @@ public sealed record AppSettings
     /// <summary>The most days before an expiry a file may ask to be reminded.</summary>
     public const int MaximumExpiryReminderDays = 365;
 
+    /// <summary>How many days before a certificate expires its row turns the warning colour, until chosen (final F2-3).</summary>
+    public const int DefaultCertificateWarningDays = 30;
+
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
     private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
@@ -154,6 +158,7 @@ public sealed record AppSettings
     private readonly int _idleTimeoutSeconds;
     private readonly int _keepLogDays = AuditRetention.DefaultDays;
     private readonly int _expiryReminderDays = DefaultExpiryReminderDays;
+    private readonly int _certificateWarningDays = DefaultCertificateWarningDays;
 
     /// <summary>What the app runs as when there is nothing usable to read.</summary>
     /// <remarks>
@@ -239,6 +244,15 @@ public sealed record AppSettings
     {
         get => _expiryReminderDays;
         init => _expiryReminderDays = Math.Clamp(value, 0, MaximumExpiryReminderDays);
+    }
+
+    /// <summary>How many days before a certificate field expires its row warns, 0 for never.</summary>
+    /// <value>Never above <see cref="MaximumExpiryReminderDays"/>; a longer period is shortened on the way in.</value>
+    /// <remarks>In <c>[[recommendations]]</c> beside <see cref="ExpiryReminderDays"/>, the other expiry warning.</remarks>
+    public int CertificateWarningDays
+    {
+        get => _certificateWarningDays;
+        init => _certificateWarningDays = Math.Clamp(value, 0, MaximumExpiryReminderDays);
     }
 
     /// <summary>Whether the desktop draws its sidebar and rail solid on macOS rather than over the system's vibrancy; off until chosen.</summary>
@@ -413,10 +427,17 @@ public sealed record AppSettings
             settings = settings with { KeepLogDays = keep.Value.Number };
         }
 
-        if (document.Tables.FirstOrDefault(IsRecommendationsSection) is { } recommendations
-            && recommendations.TryGet(ExpiryReminderDaysKey, out var remind) && remind.Value.Kind == TomlValueKind.Number)
+        if (document.Tables.FirstOrDefault(IsRecommendationsSection) is { } recommendations)
         {
-            settings = settings with { ExpiryReminderDays = remind.Value.Number };
+            if (recommendations.TryGet(ExpiryReminderDaysKey, out var remind) && remind.Value.Kind == TomlValueKind.Number)
+            {
+                settings = settings with { ExpiryReminderDays = remind.Value.Number };
+            }
+
+            if (recommendations.TryGet(CertificateWarningDaysKey, out var warn) && warn.Value.Kind == TomlValueKind.Number)
+            {
+                settings = settings with { CertificateWarningDays = warn.Value.Number };
+            }
         }
 
         if (document.Tables.FirstOrDefault(IsAppearanceSection) is { } appearance
@@ -641,11 +662,13 @@ public sealed record AppSettings
                 }
             }
 
-            if (recommendations is not null || settings.ExpiryReminderDays != DefaultExpiryReminderDays)
+            if (recommendations is not null || settings.ExpiryReminderDays != DefaultExpiryReminderDays || settings.CertificateWarningDays != DefaultCertificateWarningDays)
             {
-                writer.BlankLine().Table(RecommendationsSectionName).Number(ExpiryReminderDaysKey, settings.ExpiryReminderDays, "how many days before an item expires Recommendations lists it; 0 never does");
+                writer.BlankLine().Table(RecommendationsSectionName)
+                    .Number(ExpiryReminderDaysKey, settings.ExpiryReminderDays, "how many days before an item expires Recommendations lists it; 0 never does")
+                    .Number(CertificateWarningDaysKey, settings.CertificateWarningDays, "how many days before a certificate expires its row warns; 0 never does");
 
-                if (recommendations is not null && !TryWrite(writer, recommendations.Pairs.Where(pair => !string.Equals(pair.Key, ExpiryReminderDaysKey, StringComparison.Ordinal))))
+                if (recommendations is not null && !TryWrite(writer, recommendations.Pairs.Where(pair => pair.Key is not (ExpiryReminderDaysKey or CertificateWarningDaysKey))))
                 {
                     return false;
                 }

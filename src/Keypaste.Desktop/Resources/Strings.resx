@@ -1342,4 +1342,8 @@
   <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
   <data name="LinkToAField" xml:space="preserve"><value>Link to a field</value></data>
   <data name="AgentsGetWhatItsFieldGives" xml:space="preserve"><value>Agents get what its field gives, under that field's rule.</value></data>
+  <data name="SixtyDays" xml:space="preserve"><value>60 days</value></data>
+  <data name="NinetyDays" xml:space="preserve"><value>90 days</value></data>
+  <data name="WarnBeforeACertificateExpires" xml:space="preserve"><value>Warn before a certificate expires</value></data>
+  <data name="WarnBeforeACertificateExpiresHelp" xml:space="preserve"><value>How many days before a certificate field expires its row shows the expiry in the warning colour.</value></data>
 </root>

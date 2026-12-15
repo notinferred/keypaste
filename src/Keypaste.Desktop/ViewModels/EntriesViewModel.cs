@@ -102,6 +102,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    /// <summary>How many days before a certificate expires its row warns, as Settings › General sets it.</summary>
+    internal Func<int>? CertificateWarningDays { get; init; }
+
     /// <summary>Which of the vault's places the list shows: every item, one kind of them, a folder's or a smart group's.</summary>
     internal ItemPlace Place
     {
@@ -900,7 +903,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;

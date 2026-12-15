@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels;
 internal sealed partial class EntryDetailViewModel
 {
     /// <summary>How many days before a certificate expires its row turns the warning colour (DESIGN, Field row; final F2-3).</summary>
-    internal int CertificateWarnDays { get; init; } = 30;
+    internal int CertificateWarnDays { get; init; } = Core.Settings.AppSettings.DefaultCertificateWarningDays;
 
     /// <summary>Now, by the session's clock.</summary>
     internal DateTimeOffset Now => _session.Clock.GetUtcNow();
