@@ -1321,6 +1321,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </remarks>
     private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey)
     {
+        ProjectUpkeep.Attach(opened);
+
         // Before anything else reads the vault, so every path reads only the current shapes.
         Core.Upgrades.VaultUpgradeReport? upgraded;
 
@@ -1336,7 +1338,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return UnlockOutcome.UpgradeFailed;
         }
 
-        ProjectUpkeep.Attach(opened);
         var rules = RulesOf(opened, claim.Vault);
         var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;
 
