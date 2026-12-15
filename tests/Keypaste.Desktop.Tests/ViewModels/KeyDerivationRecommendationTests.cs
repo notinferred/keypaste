@@ -72,7 +72,8 @@ public sealed class KeyDerivationRecommendationTests : IDisposable
         Assert.False(recommendations.HasWeakKeyDerivation);
         Assert.Equal(review - 1, recommendations.NeedsReview);
         Assert.Equal(CheapKeyDerivation.Policy.Standard, VaultKeyDerivation.Read(_old));
-        Assert.Equal(KeyDerivationFunction.AesKdf, VaultKeyDerivation.Read(Assert.Single(VaultBackups.List(_old)).Path)?.Function);
+        // The unlock's upgrade kept a copy of its own first; the newest is the strengthen's.
+        Assert.Equal(KeyDerivationFunction.AesKdf, VaultKeyDerivation.Read(VaultBackups.List(_old)[0].Path)?.Function);
     }
 
     [Fact]

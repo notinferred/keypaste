@@ -247,7 +247,7 @@ public sealed class ItemKindTests : IDisposable
         Assert.Equal("10/31", context.Vault.ReadField(_card, "Expiration date"));
         Assert.Equal(_secret, context.Vault.ReadField(_card, "Number"));
         Assert.Equal(_plainSecret, context.Vault.ReadField(_card, "Region"));
-        Assert.Contains(new EntryField("Expiration date", false, false), context.Vault.Fields(_card)!);
+        Assert.Contains(new EntryField("Expiration date", false, false) { Type = FieldType.Date }, context.Vault.Fields(_card)!);
     }
 
     [Fact]
@@ -267,7 +267,8 @@ public sealed class ItemKindTests : IDisposable
         detail.EditedLeadFields.Single(row => row.Name == "Email").Text = "it@acme.dev";
         detail.SaveCommand.Press();
 
-        Assert.Equal(["Email", "Network name"], context.Vault.Fields(_wifi)!.Select(field => field.Name));
+        // The unlock typed the item's fields, which keeps their order, so the new field goes last.
+        Assert.Equal(["Network name", "Email"], context.Vault.Fields(_wifi)!.Select(field => field.Name));
         Assert.Equal("it@acme.dev", context.Vault.ReadField(_wifi, "Email"));
     }
 
@@ -288,7 +289,7 @@ public sealed class ItemKindTests : IDisposable
 
         Assert.Null(context.Entries.Error);
         Assert.Equal("postgres://app:old-pw@old.acme.internal/app", context.Vault.ReadField(_old, NewItemViewModel.ConnectionStringField));
-        Assert.Contains(new EntryField(NewItemViewModel.ConnectionStringField, true, false), context.Vault.Fields(_old)!);
+        Assert.Contains(new EntryField(NewItemViewModel.ConnectionStringField, true, false) { Type = FieldType.Secret, IsTypeGuessed = true }, context.Vault.Fields(_old)!);
         Assert.Equal("new.acme.internal", context.Vault.ReadField(_old, IndexedEntry.HostField));
     }
 
