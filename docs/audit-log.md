@@ -33,7 +33,7 @@ After a failed check, no save moves the vault's anchor until you say so. If you 
 
 ## How long lines stay
 
-Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Settings › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
+Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
 
 Cleanup runs while a vault is unlocked in the app, once a day and at unlock. It rewrites the log and seals what it kept with that vault's key, so `keypaste log verify` can tell a cleanup from an edit. The next cleanup accepts that seal only when it can check it, which needs the vault that sealed it unlocked in the same app or approver: accepting a seal it can't check would let anyone who can write the file pass off deleted lines as a cleanup. Until then old lines stay, and Activity names the vault to unlock. A vault that was never saved holds no key yet, so it cleans nothing up until its first save.
 

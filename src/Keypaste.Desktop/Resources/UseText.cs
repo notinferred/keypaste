@@ -702,4 +702,13 @@ internal static class UseText
 
     /// <summary>What an agent is asked before it gets from a field.</summary>
     internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
+
+    /// <summary>What one line says after the unlock about an edit to a field of an item that a lock dropped.</summary>
+    internal static string EditDiscardedAtLock(string field, string item) => string.Format(CultureInfo.CurrentCulture, Strings.EditDiscardedAtLock, field, item);
+
+    /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
+    internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
+
+    /// <summary>What the undo notice says once a field is deleted.</summary>
+    internal static string FieldDeleted(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, field);
 }

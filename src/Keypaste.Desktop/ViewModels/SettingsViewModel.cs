@@ -383,7 +383,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The app's updates, which General's Updates section draws; null where the app composed none.</summary>
     internal AppUpdates? Updates { get; init; }
 
-    /// <summary>Settings › General's Check for updates automatically: a check at launch and every 24 hours.</summary>
+    /// <summary>Settings › About's Check for updates automatically: a check at launch and every 24 hours.</summary>
     internal bool CheckForUpdates
     {
         get => _settings.CheckForUpdates;
@@ -401,7 +401,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Whether Install updates automatically is held off, and says why, because Check for updates automatically is off.</summary>
     internal bool InstallUpdatesHeldOff => Updates?.CanUpdateItself == true && !CheckForUpdates;
 
-    /// <summary>Settings › General's Install updates automatically: a ready update installs at a quit 48 hours after this computer found it.</summary>
+    /// <summary>Settings › About's Install updates automatically: a ready update installs at a quit 48 hours after this computer found it.</summary>
     internal bool InstallUpdates
     {
         get => _settings.InstallUpdatesAutomatically;

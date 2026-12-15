@@ -1305,7 +1305,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }
 
-    /// <summary>The app's updates, which Settings › General and the notices at the window's foot draw; none where the app composed none.</summary>
+    /// <summary>The app's updates, which Settings › About and the notices at the window's foot draw; none where the app composed none.</summary>
     internal AppUpdates? Updates
     {
         get => _updates;

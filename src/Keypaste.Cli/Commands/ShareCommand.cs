@@ -233,7 +233,7 @@ internal static class ShareCommand
         {
             if (done is not { Handover: { } handover, Names: [var id, ..] })
             {
-                asked.Refuse("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Settings › Share links");
+                asked.Refuse("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Security › Shared links");
                 return ExitCode.InternalError;
             }
 

@@ -399,7 +399,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool IsRemovingField => RemovingField is not null;
 
-    internal string RemoveFieldPrompt => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, RemovingField?.DisplayName);
+    internal string RemoveFieldPrompt => UseText.DeleteField(RemovingField?.DisplayName);
 
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
@@ -1896,7 +1896,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             RemovingField = null;
 
             // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, shown), PutBackField(Name));
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown), PutBackField(Name));
         }
     }
 

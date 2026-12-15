@@ -114,13 +114,16 @@
               </DataTemplate>
               <DataTemplate DataType="vm:AgentRow">
                 <!-- One line: the tool's icon, its name, the agent mark while it is in session, and its state at the end in the dim text: In session, Recently seen or Set up. -->
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Height="{DynamicResource KpRowHeight}" ToolTip.Tip="{Binding Status}"
+                <Grid ColumnDefinitions="Auto,*,Auto" Height="{DynamicResource KpRowHeight}" ToolTip.Tip="{Binding Status}"
                       AutomationProperties.Name="{Binding Spoken}">
                   <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" Size="16" Margin="0,0,12,0" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Classes="caption mono" Margin="6,0,0,0" Text="{Binding Named}" IsVisible="{Binding HasNamed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  <Border Grid.Column="3" Classes="agent-mark" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding InSession}" />
-                  <TextBlock Grid.Column="4" Name="AgentState" Classes="count size-12" Foreground="{DynamicResource KpDim}" Margin="8,0,0,0" Text="{Binding State}" VerticalAlignment="Center" />
+                  <!-- Docked one after another, each takes only the room left, so a long name trims and the state keeps its place at the end. -->
+                  <DockPanel Grid.Column="1" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Left" Classes="caption mono" Margin="6,0,0,0" Text="{Binding Named}" IsVisible="{Binding HasNamed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border DockPanel.Dock="Left" Classes="agent-mark" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding InSession}" />
+                  </DockPanel>
+                  <TextBlock Grid.Column="2" Name="AgentState" Classes="count size-12" Foreground="{DynamicResource KpDim}" Margin="8,0,0,0" Text="{Binding State}" VerticalAlignment="Center" />
                 </Grid>
               </DataTemplate>
             </ListBox.DataTemplates>

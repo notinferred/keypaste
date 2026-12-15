@@ -94,7 +94,7 @@ internal static class UpdateCommand
             { UpdateCommand: { } command } => $"run `{command}` to update",
             { By: InstalledBy.App, SelfUpdate: { } app } when Updater.NeedsAdministrator(app) =>
                 $"this account can't change the keypaste app where it's installed, so updating needs an administrator: ask one to update keypaste, or download it from {InstallRoute.DownloadPage} and drag it to Applications with an administrator's name and password",
-            { By: InstalledBy.App } => "update the keypaste app in Settings › General; it updates this command too",
+            { By: InstalledBy.App } => "update the keypaste app in Settings › About; it updates this command too",
             { By: InstalledBy.DiskImage or InstalledBy.OtherVolume } => "move keypaste to Applications and open it there; it then updates itself",
             _ => $"download the new version from {InstallRoute.DownloadPage} and replace this copy",
         };

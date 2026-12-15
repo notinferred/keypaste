@@ -65,7 +65,7 @@ internal enum UpdateState
 /// </summary>
 /// <remarks>
 /// Nothing installs at a quit unless <see cref="MayInstallAtQuit"/> says so, the one place that decides it; Update now
-/// installs at once. No step reads a vault, so it all works with every vault locked. Settings › General, the app menu and the
+/// installs at once. No step reads a vault, so it all works with every vault locked. Settings › About, the app menu and the
 /// notice at the window's foot draw this; nothing here opens a window over the person's work.
 /// </remarks>
 internal sealed partial class AppUpdates : ObservableObject, IDisposable
@@ -186,7 +186,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>Whether the check at launch and every 24 hours is scheduled, as Settings' switch last said.</summary>
     internal bool ChecksAutomatically => _checksAutomatically;
 
-    /// <summary>Settings › General's Install updates automatically, which the notice's Disable automatic updates turns off.</summary>
+    /// <summary>Settings › About's Install updates automatically, which the notice's Disable automatic updates turns off.</summary>
     internal bool InstallsAutomatically
     {
         get => _preferences.Current.InstallUpdatesAutomatically;

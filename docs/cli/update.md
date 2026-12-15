@@ -8,7 +8,7 @@ keypaste update
 
 | Installed | What updates it |
 | --- | --- |
-| Inside the keypaste app | The app: Update to … in Settings › General updates the app and its `keypaste` together |
+| Inside the keypaste app | The app: Update to … in Settings › About updates the app and its `keypaste` together |
 | From the disk image, or from another disk such as a USB drive, on a Mac | Move keypaste to Applications and open it there; from then on it updates itself |
 | From an archive | The new archive from [keypaste.com/download](https://keypaste.com/download/), in place of this copy |
 | By Homebrew's formula | `brew upgrade keypaste`; Homebrew's app updates itself, as inside the keypaste app |
