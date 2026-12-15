@@ -144,6 +144,7 @@ internal static class VaultSession
 #pragma warning disable CA2000
         var read = Vault.OpenReadOnly(path, master, keyfile, home: home);
 #pragma warning restore CA2000
+        ProjectUpkeep.Attach(read);
 
         if (!VaultUpgrade.MustConvert(read))
         {
@@ -151,7 +152,15 @@ internal static class VaultSession
         }
 
         read.Dispose();
-        return UpgradedFirst(path, master, keyfile, home, context, out refused) ? Vault.OpenReadOnly(path, master, keyfile, home: home) : null;
+
+        if (!UpgradedFirst(path, master, keyfile, home, context, out refused))
+        {
+            return null;
+        }
+
+        var upgraded = Vault.OpenReadOnly(path, master, keyfile, home: home);
+        ProjectUpkeep.Attach(upgraded);
+        return upgraded;
     }
 
     /// <summary>Takes the vault's claim, upgrades and saves it, and prints the notice, for a command that reads it.</summary>
@@ -174,6 +183,7 @@ internal static class VaultSession
             try
             {
                 using var vault = Vault.Open(claim, path, master, keyfile);
+                ProjectUpkeep.Attach(vault);
 
                 if (UpgradeNotice.Text(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
                 {

@@ -130,6 +130,7 @@ tests/Keypaste.Core.Tests/TestAccount.cs          backend,desktop
 tests/Keypaste.Core.Tests/FakeCrashServer.cs      backend,desktop
 tests/Keypaste.Core.Tests/ScriptedBridgeChannels.cs backend,desktop
 tests/Keypaste.Core.Tests/ForeignEdit.cs          backend,desktop
+tests/Keypaste.Core.Tests/UpgradeVaults/*         backend,desktop
 tests/Keypaste.Core.Tests/ForeignXml.cs           backend,desktop
 tests/Keypaste.Core.Tests/Kdbx31.cs               backend,desktop
 tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
