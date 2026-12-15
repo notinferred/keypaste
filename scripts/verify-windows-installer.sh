@@ -74,8 +74,11 @@ esac
 msi_win="$(cygpath -w "$msi")"
 
 # One PowerShell process reads every property, so a missing one prints <absent> rather than failing.
-# Each PowerShell here takes no stdin, which on windows-11-arm it waited on until the job's timeout.
-readings="$(powershell -NoProfile -NonInteractive -Command "
+# Each PowerShell here is given no stdin and a time limit, and is PowerShell 7 where the runner has it: on windows-11-arm,
+# Windows PowerShell left a step running until the job's timeout.
+shell=powershell
+if command -v pwsh >/dev/null 2>&1; then shell=pwsh; fi
+readings="$(timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   \$ErrorActionPreference = 'Stop'
   \$i = New-Object -ComObject WindowsInstaller.Installer
   \$db = \$i.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', \$null, \$i, @('$msi_win', 0))
@@ -189,7 +192,7 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-powershell -NoProfile -NonInteractive -Command "
+timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   \$p = Start-Process -FilePath msiexec.exe -Wait -PassThru -ArgumentList @('/a', '\"$msi_win\"', '/qn', 'TARGETDIR=\"$(cygpath -w "$work")\"', '/l*v', '\"$(cygpath -w "$work")\\extract.log\"')
   exit \$p.ExitCode
 " < /dev/null || die "msiexec /a could not extract $(basename "$msi"); see its log"

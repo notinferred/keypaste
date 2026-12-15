@@ -62,10 +62,14 @@ only_expected_copyrights() {
 
 windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; *) return 1 ;; esac; }
 
-# No stdin: on windows-11-arm, PowerShell given the step's stdin did not return until the job's timeout.
-version_resource() {
-  powershell -NoProfile -NonInteractive -Command \
-    "\$ErrorActionPreference='Stop'; (Get-Item -LiteralPath '$1').VersionInfo.$2" < /dev/null | tr -d '\r'
+# One PowerShell start per file, given no stdin and two minutes: on windows-11-arm, Windows PowerShell started once per
+# property left the step running until the job's timeout. PowerShell 7 starts faster where the runner has it.
+version_resources() {
+  local shell=powershell
+  if command -v pwsh >/dev/null 2>&1; then shell=pwsh; fi
+  timeout 120 "$shell" -NoProfile -NonInteractive -Command \
+    "\$ErrorActionPreference='Stop'; \$v = (Get-Item -LiteralPath '$1').VersionInfo; \$v.CompanyName; \$v.LegalCopyright; \$v.ProductName" \
+    < /dev/null | tr -d '\r' || die "$shell did not read the version resource of $1 within two minutes"
 }
 
 check_windows_resource() {
@@ -73,12 +77,10 @@ check_windows_resource() {
   windows || return 0
   command -v powershell >/dev/null 2>&1 || die "no powershell on a Windows runner; the resource would go unchecked"
 
-  actual="$(version_resource "$file" CompanyName)"
-  [ "$actual" = "$company" ] || die "$file reports CompanyName '$actual', expected '$company'"
-  actual="$(version_resource "$file" LegalCopyright)"
-  [ "$actual" = "$copyright" ] || die "$file reports LegalCopyright '$actual', expected '$copyright'"
-  actual="$(version_resource "$file" ProductName)"
-  [ "$actual" = "$product" ] || die "$file reports ProductName '$actual', expected '$product'"
+  actual="$(version_resources "$file")" || exit 1
+  [ "$(sed -n 1p <<<"$actual")" = "$company" ] || die "$file reports CompanyName '$(sed -n 1p <<<"$actual")', expected '$company'"
+  [ "$(sed -n 2p <<<"$actual")" = "$copyright" ] || die "$file reports LegalCopyright '$(sed -n 2p <<<"$actual")', expected '$copyright'"
+  [ "$(sed -n 3p <<<"$actual")" = "$product" ] || die "$file reports ProductName '$(sed -n 3p <<<"$actual")', expected '$product'"
 }
 
 # Counted rather than echoed: `die` inside $( ) would only kill the subshell, and the script

@@ -588,7 +588,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.targets.outputs.targets) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 13
+    # macos-15-intel publishes the payload in about 12 minutes, where the other runners take about 5.
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 30 || 13 }}
     permissions:
       contents: read
     env:
@@ -799,7 +800,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.targets.outputs.targets) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 13
+    # macos-15-intel publishes the payload in about 12 minutes, where the other runners take about 5.
+    timeout-minutes: ${{ matrix.os == 'macos-15-intel' && 30 || 13 }}
     # The release environment admits only v* tags and main, so Azure trusts its one subject instead of one per tag.
     environment: release
     permissions:
