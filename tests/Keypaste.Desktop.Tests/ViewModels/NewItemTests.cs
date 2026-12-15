@@ -225,7 +225,6 @@ public sealed class NewItemTests : IDisposable
         Assert.All(form.CustomFields, custom => Assert.False(custom.IsProtected));
     }
 
-    /// <summary>A pasted string fills the fields, the engine from its scheme and the SSL mode from its options, and is not kept: a copy of the password beside the fields goes stale.</summary>
     /// <summary>Each template writes the kind's field names protected as the set says, so a pasted connection string's Options is never plain.</summary>
     [Fact]
     public void Every_templates_fields_are_protected_as_the_kinds_set_says()
@@ -238,8 +237,9 @@ public sealed class NewItemTests : IDisposable
         Assert.All(presets, held => Assert.Equal(!KnownPlainFields.IsPlain(held.Preset.Name, isProtected: false, held.Kind), held.Preset.IsProtected));
     }
 
+    /// <summary>A pasted string fills the fields, the engine from its scheme and the SSL mode from its options, and is kept whole too, as a Secret, masked in the form.</summary>
     [Fact]
-    public async Task A_pasted_connection_string_fills_a_database_and_is_not_kept()
+    public async Task A_pasted_connection_string_fills_a_database_and_is_kept_whole_as_a_secret()
     {
         const string pasted = "postgres://app:s3cret@db.example.com:5432/billing?sslmode=require&connect_timeout=10";
         var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
@@ -250,7 +250,9 @@ public sealed class NewItemTests : IDisposable
         await form.ConnectionString.Paste();
 
         Assert.Null(form.ConnectionStringNote);
-        Assert.False(form.ConnectionString.HasValue);
+        Assert.True(form.ConnectionString.HasValue);
+        Assert.Equal(pasted.Length, form.ConnectionString.MaskedLength);
+        Assert.NotNull(form.UnsavedDraft);
         Assert.Equal(("db.example.com", "app", "PostgreSQL"), (form.Host, form.Username, form.Engine?.Name));
         Assert.False(form.GeneratePassword);
         Assert.Equal(
@@ -268,12 +270,13 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("connect_timeout=10", item.Read(NewItemViewModel.OptionsField));
         Assert.Contains(new EntryField(NewItemViewModel.OptionsField, true, false), item.Fields);
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}?sslmode={S:SSL mode}&connect_timeout=10", item.Read(DatabaseEngines.UrlField));
-        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
-        Assert.DoesNotContain(item.Values.Values, value => value.Contains(pasted, StringComparison.Ordinal));
+        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
+        var kept = Assert.Single(_session.Unlocked!.Fields(new EntryName(string.Empty, "billing db"))!, field => field.Name == NewItemViewModel.ConnectionStringField);
+        Assert.Equal((FieldType.Secret, false, true), (kept.Type, kept.IsTypeGuessed, kept.IsProtected));
     }
 
     [Fact]
-    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_not_kept()
+    public async Task A_connection_string_keypaste_cannot_read_fills_nothing_says_so_and_is_kept_as_pasted()
     {
         const string pasted = "not a connection string at all";
         var form = NewItemForm.Open(_entries, "odd db", ItemTemplate.Database);
@@ -283,12 +286,12 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Equal(Resources.Strings.ConnectionStringNotRead, form.ConnectionStringNote);
         Assert.DoesNotContain(pasted, form.ConnectionStringNote, StringComparison.Ordinal);
-        Assert.False(form.ConnectionString.HasValue);
+        Assert.True(form.ConnectionString.HasValue);
         Assert.Equal((string.Empty, string.Empty), (form.Host, form.Username));
         Assert.True(form.GeneratePassword);
         _entries.ConfirmAddCommand.Press();
 
-        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "odd db")).Values.Values, value => value.Contains(pasted, StringComparison.Ordinal));
+        Assert.Equal(pasted, Reopened(new EntryName(string.Empty, "odd db")).Read(NewItemViewModel.ConnectionStringField));
     }
 
     [Fact]
