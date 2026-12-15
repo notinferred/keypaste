@@ -61,6 +61,9 @@ public static class Strings
     public static string AgentsAndTheCliUseItWhenNoVaultIsNamed => Manager.GetString("AgentsAndTheCliUseItWhenNoVaultIsNamed", CultureInfo.CurrentUICulture)!;
     public static string AgentsAreAskedEveryTimeForAProtectedStage => Manager.GetString("AgentsAreAskedEveryTimeForAProtectedStage", CultureInfo.CurrentUICulture)!;
     public static string AgentsCantReachThisVaultSoItsConnectionsCantChange => Manager.GetString("AgentsCantReachThisVaultSoItsConnectionsCantChange", CultureInfo.CurrentUICulture)!;
+    public static string AgentsDontGetItsValueUnlessYouAllowItInKeypaste => Manager.GetString("AgentsDontGetItsValueUnlessYouAllowItInKeypaste", CultureInfo.CurrentUICulture)!;
+    public static string AgentsGetOnlyTheCurrentCode => Manager.GetString("AgentsGetOnlyTheCurrentCode", CultureInfo.CurrentUICulture)!;
+    public static string AgentsGetWhatXGives => Manager.GetString("AgentsGetWhatXGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeAnItemsHostFieldAndWhichItemsItReferences => Manager.GetString("AgentsSeeAnItemsHostFieldAndWhichItemsItReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeHostsAndReferences => Manager.GetString("AgentsSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsWithTheSameNameShareRules => Manager.GetString("AgentsWithTheSameNameShareRules", CultureInfo.CurrentUICulture)!;
@@ -94,6 +97,7 @@ public static class Strings
     public static string AskEveryTime => Manager.GetString("AskEveryTime", CultureInfo.CurrentUICulture)!;
     public static string AskTheShareServerHowManyViewsXbaa6a2 => Manager.GetString("AskTheShareServerHowManyViewsXbaa6a2", CultureInfo.CurrentUICulture)!;
     public static string AskWhoeverSentItForANewLink => Manager.GetString("AskWhoeverSentItForANewLink", CultureInfo.CurrentUICulture)!;
+    public static string Asked => Manager.GetString("Asked", CultureInfo.CurrentUICulture)!;
     public static string AtLeast => Manager.GetString("AtLeast", CultureInfo.CurrentUICulture)!;
     public static string Attachment => Manager.GetString("Attachment", CultureInfo.CurrentUICulture)!;
     public static string Back => Manager.GetString("Back", CultureInfo.CurrentUICulture)!;
@@ -108,6 +112,7 @@ public static class Strings
     public static string Browsers => Manager.GetString("Browsers", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromTheFields => Manager.GetString("BuiltFromTheFields", CultureInfo.CurrentUICulture)!;
     public static string BuiltFromValue => Manager.GetString("BuiltFromValue", CultureInfo.CurrentUICulture)!;
+    public static string CanBeShown => Manager.GetString("CanBeShown", CultureInfo.CurrentUICulture)!;
     public static string CanSee => Manager.GetString("CanSee", CultureInfo.CurrentUICulture)!;
     public static string CanSeeHostsAndReferences => Manager.GetString("CanSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string CanSeeUsernames => Manager.GetString("CanSeeUsernames", CultureInfo.CurrentUICulture)!;
@@ -342,12 +347,17 @@ public static class Strings
     public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
     public static string FieldToAdd => Manager.GetString("FieldToAdd", CultureInfo.CurrentUICulture)!;
     public static string FieldType => Manager.GetString("FieldType", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeCertificate => Manager.GetString("FieldTypeCertificate", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeDate => Manager.GetString("FieldTypeDate", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeEmail => Manager.GetString("FieldTypeEmail", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeFile => Manager.GetString("FieldTypeFile", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeNote => Manager.GetString("FieldTypeNote", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeOfValue => Manager.GetString("FieldTypeOfValue", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeOneTimeCode => Manager.GetString("FieldTypeOneTimeCode", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypePasskey => Manager.GetString("FieldTypePasskey", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypePrivateKey => Manager.GetString("FieldTypePrivateKey", CultureInfo.CurrentUICulture)!;
+    public static string FieldTypeReference => Manager.GetString("FieldTypeReference", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeSecret => Manager.GetString("FieldTypeSecret", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeText => Manager.GetString("FieldTypeText", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeUrl => Manager.GetString("FieldTypeUrl", CultureInfo.CurrentUICulture)!;
@@ -409,6 +419,7 @@ public static class Strings
     public static string GroupBySpoken => Manager.GetString("GroupBySpoken", CultureInfo.CurrentUICulture)!;
     public static string GroupBySpokenChosen => Manager.GetString("GroupBySpokenChosen", CultureInfo.CurrentUICulture)!;
     public static string GroupToCopyInto => Manager.GetString("GroupToCopyInto", CultureInfo.CurrentUICulture)!;
+    public static string Guessed => Manager.GetString("Guessed", CultureInfo.CurrentUICulture)!;
     public static string HasAOneTimeCode => Manager.GetString("HasAOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string HasAnAttachment => Manager.GetString("HasAnAttachment", CultureInfo.CurrentUICulture)!;
     public static string HasAttachment => Manager.GetString("HasAttachment", CultureInfo.CurrentUICulture)!;
@@ -465,6 +476,7 @@ public static class Strings
     public static string ItemsInEachStageLabel => Manager.GetString("ItemsInEachStageLabel", CultureInfo.CurrentUICulture)!;
     public static string ItemsMeetEveryCondition => Manager.GetString("ItemsMeetEveryCondition", CultureInfo.CurrentUICulture)!;
     public static string ItemsYouCanAdd => Manager.GetString("ItemsYouCanAdd", CultureInfo.CurrentUICulture)!;
+    public static string ItsSourceField => Manager.GetString("ItsSourceField", CultureInfo.CurrentUICulture)!;
     public static string KeePassItemID => Manager.GetString("KeePassItemID", CultureInfo.CurrentUICulture)!;
     public static string KeePassXCsDatabases => Manager.GetString("KeePassXCsDatabases", CultureInfo.CurrentUICulture)!;
     public static string KeePassXcLastOpened => Manager.GetString("KeePassXcLastOpened", CultureInfo.CurrentUICulture)!;
@@ -970,12 +982,14 @@ public static class Strings
     public static string SortBy => Manager.GetString("SortBy", CultureInfo.CurrentUICulture)!;
     public static string SortThisList => Manager.GetString("SortThisList", CultureInfo.CurrentUICulture)!;
     public static string SourceCode => Manager.GetString("SourceCode", CultureInfo.CurrentUICulture)!;
+    public static string Special => Manager.GetString("Special", CultureInfo.CurrentUICulture)!;
     public static string Stage => Manager.GetString("Stage", CultureInfo.CurrentUICulture)!;
     public static string StageLabel => Manager.GetString("StageLabel", CultureInfo.CurrentUICulture)!;
     public static string StageName => Manager.GetString("StageName", CultureInfo.CurrentUICulture)!;
     public static string StageNamedReferencesFollowTheStage => Manager.GetString("StageNamedReferencesFollowTheStage", CultureInfo.CurrentUICulture)!;
     public static string Stages => Manager.GetString("Stages", CultureInfo.CurrentUICulture)!;
     public static string StagesValue => Manager.GetString("StagesValue", CultureInfo.CurrentUICulture)!;
+    public static string StartsHidden => Manager.GetString("StartsHidden", CultureInfo.CurrentUICulture)!;
     public static string StartsLockedWithNoWindow => Manager.GetString("StartsLockedWithNoWindow", CultureInfo.CurrentUICulture)!;
     public static string StopTrustingValue => Manager.GetString("StopTrustingValue", CultureInfo.CurrentUICulture)!;
     public static string StopUsingAKeyFile => Manager.GetString("StopUsingAKeyFile", CultureInfo.CurrentUICulture)!;

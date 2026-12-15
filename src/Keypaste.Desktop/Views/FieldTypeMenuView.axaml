@@ -1,0 +1,71 @@
+<!-- The type menu every field shares (DESIGN, Field row, Add field): the types grouped by what an agent gets, Can be shown and Asked in the first column and Special
+     in the second, each with its icon, the eye-off mark on a type that starts hidden, and "guessed" on keypaste's guess. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             x:Class="Keypaste.Desktop.Views.FieldTypeMenuView"
+             x:DataType="vm:FieldTypeMenu">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.group">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Margin" Value="10,6,0,4" />
+    </Style>
+    <Style Selector="Button.type-option">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.type-option.chosen">
+      <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    </Style>
+    <Style Selector="Button.type-option:disabled ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    </Style>
+    <Style Selector="Button.type-option:disabled TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+    </Style>
+    <Style Selector="TextBlock.guessed">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="TypeOption" x:DataType="vm:FieldTypeOption">
+      <Button Classes="ghost type-option"
+              Classes.chosen="{Binding IsChosen}"
+              Command="{Binding Command}"
+              CommandParameter="{Binding}"
+              AutomationProperties.Name="{Binding Spoken}"
+              AutomationProperties.AutomationId="{Binding Type, StringFormat='FieldTypeOption:{0}'}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+          <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Classes="guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
+          <ctl:KpIcon Grid.Column="3" Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+        </Grid>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid ColumnDefinitions="240,240" ColumnSpacing="8" Margin="2">
+    <StackPanel>
+      <TextBlock Classes="group" Text="{x:Static res:Strings.CanBeShown}" />
+      <ItemsControl ItemsSource="{Binding CanBeShown}" ItemTemplate="{StaticResource TypeOption}" />
+      <TextBlock Classes="group" Text="{x:Static res:Strings.Asked}" />
+      <ItemsControl ItemsSource="{Binding Asked}" ItemTemplate="{StaticResource TypeOption}" />
+    </StackPanel>
+    <StackPanel Grid.Column="1">
+      <TextBlock Classes="group" Text="{x:Static res:Strings.Special}" />
+      <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,10,0,0">
+        <ctl:KpIcon Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+        <TextBlock Classes="caption" Text="{x:Static res:Strings.StartsHidden}" VerticalAlignment="Center" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</UserControl>
