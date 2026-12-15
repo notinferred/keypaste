@@ -1827,7 +1827,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 .Distinct(StringComparer.Ordinal));
             lines.Add(stillVariable.Key
                 ? $"{old} is a variable of {where}. Renamed, those stages give {renamed} instead, and nothing there gives {old}."
-                : $"{old} is a variable of {where}. {renamed} is not a variable name, so those stages stop giving {old}.");
+                : $"{old} is a variable of {where}. {renamed} is not a variable here, since a lower-case variable is the one its item's title names, so those stages stop giving {old}.");
         }
 
         if (change.References.Count > 0)

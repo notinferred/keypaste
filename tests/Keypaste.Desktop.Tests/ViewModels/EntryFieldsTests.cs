@@ -260,6 +260,7 @@ public sealed class EntryFieldsTests : IDisposable
     /// A lower-case field on a project's own item is one of its variables, so renaming it names the stages it leaves
     /// before anything is written, as renaming a capitalised one does.
     /// </summary>
+    /// <remarks>A lower-case field is a variable only on the item its title names (founder, 2026-12-14: "Title names it (Rec.)"), so the item is titled with it.</remarks>
     [Fact]
     public void Renaming_a_lower_case_variable_of_a_projects_own_item_names_its_stages_first()
     {
@@ -281,8 +282,9 @@ public sealed class EntryFieldsTests : IDisposable
         detail.SaveCommand.Press();
 
         Assert.True(detail.IsConfirmingSave, "the rename of a project's own lower-case variable was saved without naming the stages it leaves");
-        // The item is titled with the variable, so the new name is no variable there.
-        Assert.StartsWith("token is a variable of billing/staging. token2 is not a variable", detail.SaveLines[0], StringComparison.Ordinal);
+        Assert.Equal(
+            "token is a variable of billing/staging. token2 is not a variable here, since a lower-case variable is the one its item's title names, so those stages stop giving token.",
+            detail.SaveLines[0]);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
 

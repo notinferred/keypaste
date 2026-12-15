@@ -192,7 +192,7 @@
           <StackPanel x:Name="TemplateSheet" Spacing="12" IsVisible="{Binding IsChoosingTemplate, FallbackValue=False}">
             <TextBlock Classes="title size-20" FontWeight="Bold" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" Text="{x:Static res:Strings.NewItem}" />
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-              <!-- 465px splits evenly into the five common tiles and the three a row of the rest, so every row ends at the same edge. -->
+              <!-- 465px splits evenly into five tiles a row; the common kinds fill the first row and the other five the second, so every row ends at the same edge. -->
               <StackPanel x:Name="TemplateTiles" Width="465" Spacing="4" XYFocus.NavigationModes="Keyboard">
                 <ItemsControl x:Name="CommonTemplateTiles" ItemsSource="{Binding CommonTemplates}">
                   <ItemsControl.ItemsPanel>
@@ -224,7 +224,7 @@
                 <ItemsControl x:Name="MoreTemplateTiles" ItemsSource="{Binding MoreTemplates}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <UniformGrid Columns="3" />
+                      <UniformGrid Columns="5" />
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
@@ -235,10 +235,12 @@
                               AutomationProperties.Name="{Binding Label}">
                         <Panel>
                           <Border Classes="tile-ring" />
-                          <Border Classes="tile-face" Padding="12,0" MinHeight="40">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                              <ctl:KpIcon Icon="{Binding Icon}" Size="20" VerticalAlignment="Center" />
-                              <TextBlock Classes="label" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                          <Border Classes="tile-face" Padding="4,12">
+                            <StackPanel Spacing="8">
+                              <Border Classes="template-icon" Width="44" Height="44" CornerRadius="{DynamicResource KpRadiusTile}" HorizontalAlignment="Center">
+                                <ctl:KpIcon Icon="{Binding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              </Border>
+                              <TextBlock Classes="label" Text="{Binding Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" ToolTip.Tip="{Binding Label}" />
                             </StackPanel>
                           </Border>
                         </Panel>
