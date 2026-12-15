@@ -1,6 +1,8 @@
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -27,10 +29,12 @@ public sealed class AccessibleDriveTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
         Select(shell, "github");
-        Named<IInvokeProvider>(shell, "More actions", AutomationControlType.Button).Invoke();
-        Named<IInvokeProvider>(shell, "Edit fields", AutomationControlType.Button).Invoke();
+
+        // A field edits in place: its row takes the keyboard by name, ⌘E (Ctrl+E elsewhere) edits it, its editor takes the value by name and Return keeps it.
+        RowOf(shell, "Username").SetFocus();
+        Press(shell, PhysicalKey.E, CommandKey());
         After(shell, "Username").SetValue("edited-by-name");
-        Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
+        Press(shell, PhysicalKey.Enter, RawInputModifiers.None);
         shell.Settle();
 
         Assert.Equal("edited-by-name", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
@@ -152,17 +156,38 @@ public sealed class AccessibleDriveTests
     private static IEnumerable<AutomationPeer> Subtree(AutomationPeer peer) => [peer, .. peer.GetChildren().SelectMany(Subtree)];
 
     /// <summary>The first field after the label, among the label's siblings and what they hold.</summary>
-    /// <remarks>The last such label in the tree is the one drawn on top, as Edit's sheet draws its rows over the item they edit.</remarks>
     private static IValueProvider After(RenderedShell shell, string label)
     {
         RenderedShell.Drain();
-        var text = Visible(ControlAutomationPeer.CreatePeerForElement(shell.Window)).LastOrDefault(peer => peer.GetName() == label && peer.GetAutomationControlType() == AutomationControlType.Text)
-            ?? throw new Xunit.Sdk.XunitException($"nothing visible is a Text named '{label}'");
+        var text = Find(shell, label, AutomationControlType.Text);
         var siblings = text.GetParent()!.GetChildren();
         var field = siblings.Skip(siblings.ToList().IndexOf(text) + 1)
             .SelectMany(Subtree)
             .FirstOrDefault(peer => peer.GetAutomationControlType() == AutomationControlType.Edit);
 
         return field as IValueProvider ?? throw new Xunit.Sdk.XunitException($"no field after '{label}'");
+    }
+
+    /// <summary>The row a field's label names: the nearest element around the label that takes the keyboard, as a screen reader's user tabs to it.</summary>
+    private static AutomationPeer RowOf(RenderedShell shell, string label)
+    {
+        var peer = Find(shell, label, AutomationControlType.Text).GetParent();
+
+        while (peer is not null && !peer.IsKeyboardFocusable())
+        {
+            peer = peer.GetParent();
+        }
+
+        return peer ?? throw new Xunit.Sdk.XunitException($"no row around '{label}' takes the keyboard");
+    }
+
+    private static RawInputModifiers CommandKey() =>
+        Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers)
+    {
+        shell.Window.KeyPressQwerty(key, modifiers);
+        shell.Window.KeyReleaseQwerty(key, modifiers);
+        RenderedShell.Drain();
     }
 }

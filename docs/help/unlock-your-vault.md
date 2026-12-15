@@ -23,7 +23,7 @@ When you bring keypaste forward yourself, from the Dock, the menu bar or the tra
 
 ## When keypaste locks
 
-keypaste locks after 30 minutes without keyboard or mouse use. To change that, open **Settings › General** and choose a time under **Lock after**, from one minute to eight hours. To lock now, press Ctrl+L, or ⌘L on a Mac.
+keypaste locks after 30 minutes without keyboard or mouse use. To change that, open **Settings › Locking and privacy** and choose a time under **Lock after**, from one minute to eight hours. To lock now, press Ctrl+L, or ⌘L on a Mac.
 
 ## If it doesn't work
 

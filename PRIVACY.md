@@ -16,11 +16,11 @@ A report holds: keypaste's version and build; your operating system, its version
 
 A report never holds: anything from your vault; your master password or key file; error messages; file names or paths; environment variables; agent or app names; your activity log; your user or computer name; or any identifier for you or your installation.
 
-A report waits on your computer until it can be sent, and you can see it under Settings › Advanced › Diagnostics. Turning reports off stops collection and deletes reports waiting to be sent. Reports go over HTTPS to api.keypaste.com. We keep a report 90 days after the same failure was last reported, and a deleted report can remain in PlanetScale's backups until those expire. Only keypaste's maintainers read them. Because a report holds no identifier, we can't find your particular report; if you ask, we can delete every report for a given version.
+A report waits on your computer until it can be sent, and you can see it under Settings › About › Diagnostics. Turning reports off stops collection and deletes reports waiting to be sent. Reports go over HTTPS to api.keypaste.com. We keep a report 90 days after the same failure was last reported, and a deleted report can remain in PlanetScale's backups until those expire. Only keypaste's maintainers read them. Because a report holds no identifier, we can't find your particular report; if you ask, we can delete every report for a given version.
 
 ## Update checks
 
-The desktop app checks for updates by default: it asks dl.keypaste.com whether a newer version exists when it opens and once a day, until you turn off Check for updates automatically in Settings › General, and whenever you choose Check now there. That request tells us only the version you run and, as any request does, your IP address; once a check finds a newer version, the app downloads it, which also tells us which package your computer needs. The MCP bridge never checks for updates, and the command line checks only when you run `keypaste update`, sending the same.
+The desktop app checks for updates by default: it asks dl.keypaste.com whether a newer version exists when it opens and once a day, until you turn off Check for updates automatically in Settings › About, and whenever you choose Check now there. That request tells us only the version you run and, as any request does, your IP address; once a check finds a newer version, the app downloads it, which also tells us which package your computer needs. The MCP bridge never checks for updates, and the command line checks only when you run `keypaste update`, sending the same.
 
 ## Share links
 

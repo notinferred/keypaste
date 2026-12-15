@@ -336,7 +336,6 @@ public static class Strings
     public static string EditDiscardedAtLock => Manager.GetString("EditDiscardedAtLock", CultureInfo.CurrentUICulture)!;
     public static string EditFields => Manager.GetString("EditFields", CultureInfo.CurrentUICulture)!;
     public static string EditFieldsLabel => Manager.GetString("EditFieldsLabel", CultureInfo.CurrentUICulture)!;
-    public static string EditItemSheet => Manager.GetString("EditItemSheet", CultureInfo.CurrentUICulture)!;
     public static string EditMenu => Manager.GetString("EditMenu", CultureInfo.CurrentUICulture)!;
     public static string EditSmartGroupLabel => Manager.GetString("EditSmartGroupLabel", CultureInfo.CurrentUICulture)!;
     public static string Edited => Manager.GetString("Edited", CultureInfo.CurrentUICulture)!;
@@ -715,7 +714,6 @@ public static class Strings
     public static string NewLabel => Manager.GetString("NewLabel", CultureInfo.CurrentUICulture)!;
     public static string NewMasterPassword => Manager.GetString("NewMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string NewName => Manager.GetString("NewName", CultureInfo.CurrentUICulture)!;
-    public static string NewPassword => Manager.GetString("NewPassword", CultureInfo.CurrentUICulture)!;
     public static string NewProject => Manager.GetString("NewProject", CultureInfo.CurrentUICulture)!;
     public static string NewProjectLabel => Manager.GetString("NewProjectLabel", CultureInfo.CurrentUICulture)!;
     public static string NewSmartGroupLabel => Manager.GetString("NewSmartGroupLabel", CultureInfo.CurrentUICulture)!;
@@ -1139,7 +1137,6 @@ public static class Strings
     public static string ThePassword => Manager.GetString("ThePassword", CultureInfo.CurrentUICulture)!;
     public static string ThePasswordAsAnObject => Manager.GetString("ThePasswordAsAnObject", CultureInfo.CurrentUICulture)!;
     public static string TheSignInLinkExpiredSendAnother => Manager.GetString("TheSignInLinkExpiredSendAnother", CultureInfo.CurrentUICulture)!;
-    public static string TheTOTPCode => Manager.GetString("TheTOTPCode", CultureInfo.CurrentUICulture)!;
     public static string TheValueToGive => Manager.GetString("TheValueToGive", CultureInfo.CurrentUICulture)!;
     public static string TheValueToSave => Manager.GetString("TheValueToSave", CultureInfo.CurrentUICulture)!;
     public static string TheVaultIsSavedOnceTheKeyX6aa2e0 => Manager.GetString("TheVaultIsSavedOnceTheKeyX6aa2e0", CultureInfo.CurrentUICulture)!;

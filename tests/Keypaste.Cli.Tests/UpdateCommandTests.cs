@@ -40,7 +40,7 @@ public sealed class UpdateCommandTests
     }
 
     [Theory]
-    [InlineData(InstalledBy.App, "update the keypaste app in Settings › General; it updates this command too")]
+    [InlineData(InstalledBy.App, "update the keypaste app in Settings › About; it updates this command too")]
     [InlineData(InstalledBy.DiskImage, "move keypaste to Applications and open it there; it then updates itself")]
     [InlineData(InstalledBy.OtherVolume, "move keypaste to Applications and open it there; it then updates itself")]
     [InlineData(InstalledBy.Archive, "download the new version from https://keypaste.com/download/ and replace this copy")]
@@ -70,7 +70,7 @@ public sealed class UpdateCommandTests
         try
         {
             harness.AssertExit(ExitCode.Success, harness.Run("update"));
-            Assert.Equal("› update the keypaste app in Settings › General; it updates this command too", Lines(harness.Out)[^1]);
+            Assert.Equal("› update the keypaste app in Settings › About; it updates this command too", Lines(harness.Out)[^1]);
 
             File.SetUnixFileMode(applications, UnixFileMode.UserRead | UnixFileMode.UserExecute);
             harness.ResetOutput();

@@ -96,14 +96,14 @@ public sealed partial class SessionEditor
     {
         if (lifetime is null || _unlockedFor(lifetime) is not { } vault)
         {
-            _narrate?.Invoke($"share {id}'s link never reached its terminal and stays open, since the vault was locked before it could be ended; end it in Settings › Share links");
+            _narrate?.Invoke($"share {id}'s link never reached its terminal and stays open, since the vault was locked before it could be ended; end it in Security › Shared links");
             return false;
         }
 
         var ended = await ServiceFor(lifetime, shares).RevokeAsync(vault, id, CancellationToken.None).ConfigureAwait(false);
         _narrate?.Invoke(ended.Ok
             ? $"ended share {id}: its link never reached the terminal that asked for it"
-            : $"share {id}'s link never reached its terminal and stays open, since it could not be ended ({ended.Message}); end it in Settings › Share links");
+            : $"share {id}'s link never reached its terminal and stays open, since it could not be ended ({ended.Message}); end it in Security › Shared links");
         return ended.Ok;
     }
 
@@ -173,7 +173,7 @@ public sealed partial class SessionEditor
             _narrate?.Invoke($"ended share {info.Id}: the terminal that asked for it had gone");
             return Refused(AuditMethod.Cancelled, ended.Ok
                 ? "the terminal stopped waiting before the link reached it, so the link was ended"
-                : $"the terminal stopped waiting before the link reached it, and the link could not be ended ({ended.Message}); end it in Settings › Share links");
+                : $"the terminal stopped waiting before the link reached it, and the link could not be ended ({ended.Message}); end it in Security › Shared links");
         }
 
         var generated = create.Seal == ShareSeal.Generated ? new string(passphrase!.Value) : null;

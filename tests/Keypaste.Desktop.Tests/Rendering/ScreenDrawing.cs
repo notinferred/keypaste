@@ -127,7 +127,7 @@ internal static class ScreenDrawing
     }
 
     /// <summary>
-    /// Settings › General's Updates while a release downloads in the background, and once it is ready, with the notice at the
+    /// Settings › About's updates while a release downloads in the background, and once it is ready, with the notice at the
     /// window's foot; then the notice after Disable automatic updates, a refused download, the first start on the new version,
     /// and Install updates automatically held off while Check for updates automatically is off; then each copy that can't
     /// update itself.
@@ -191,7 +191,7 @@ internal static class ScreenDrawing
         DrawCannotUpdateItself(session, demo.Home, output, "04k-settings-on-another-disk", new InstallRoute(InstalledBy.OtherVolume, null, null));
     }
 
-    /// <summary>Settings › General's Updates for a copy that can't update itself, saying who updates it and offering what fixes it.</summary>
+    /// <summary>Settings › About's updates for a copy that can't update itself, saying who updates it and offering what fixes it.</summary>
     private static void DrawCannotUpdateItself(AppVaultSession session, string home, string output, string name, InstallRoute route, bool refuseMove = false)
     {
         var preferences = new DesktopPreferences(home);
@@ -1384,6 +1384,19 @@ internal static class ScreenDrawing
         }
     }
 
+    /// <summary>Gives the keyboard back to the item list at its selected row, or to the Back that replaces the list in a narrow window.</summary>
+    /// <remarks>The selected row is the one the list keeps drawn however far it scrolled; its first row may not be.</remarks>
+    private static void FocusTheList(Window window)
+    {
+        var rows = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows");
+        Control? target = rows.IsEffectivelyVisible
+            ? rows.SelectedItem is { } item ? rows.ContainerFromItem(item) : null
+            : window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible);
+        Assert.True(target is not null, "neither the item list's selected row nor its Back is drawn");
+        target.Focus();
+        WindowInput.Drain();
+    }
+
     /// <summary>The Secrets screen in its states: a login, a project's home entry, its menu, the new-entry form, history, and the default window.</summary>
     private static void DrawSecrets(DemoVault demo, string output)
     {
@@ -1596,8 +1609,7 @@ internal static class ScreenDrawing
         entries.Detail!.IsDetailsOpen = true;
         Save(window, output, "17k-items-details-open");
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows").ContainerFromIndex(0)!.Focus();
-        WindowInput.Drain();
+        FocusTheList(window);
 
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.Detail!.EditPartCommand.Press(ItemParts.Username);
@@ -1612,8 +1624,7 @@ internal static class ScreenDrawing
         pointed.Focus(NavigationMethod.Tab);
         WindowInput.Drain();
         Save(window, output, "10k-secrets-key-hints");
-        window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows").ContainerFromIndex(0)!.Focus();
-        WindowInput.Drain();
+        FocusTheList(window);
 
         window.Width = _width;
         window.Height = _height;
@@ -3038,7 +3049,7 @@ internal static class ScreenDrawing
         return server;
     }
 
-    /// <summary>Settings › Advanced's share links unchecked, checking, checked and with a revoke asked for, then Share… from an item, filled in, creating and refused by the server.</summary>
+    /// <summary>Security › Shared links unchecked, checking, checked and with a revoke asked for, then Share… from an item, filled in, creating and refused by the server.</summary>
     private static void DrawSharing(Window window, string output, ShellViewModel shell, SharingViewModel sharing, FakeShareServer shares, string name, string home)
     {
         Eventually.Holds(() => { WindowInput.Drain(); return !sharing.IsEmpty; }, TimeSpan.FromSeconds(5), "the share links never came in");

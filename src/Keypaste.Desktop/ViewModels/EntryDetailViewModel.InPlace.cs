@@ -194,7 +194,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>What one line says after the unlock about an edit a lock dropped, or null when nothing was being edited.</summary>
     internal string? EditDroppedByLock =>
-        EditingName is { } part ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Resources.Strings.EditDiscardedAtLock, part, DisplayTitle) : null;
+        EditingName is { } part ? Resources.UseText.EditDiscardedAtLock(part, DisplayTitle) : null;
 
     /// <summary>Starts editing the part its parameter names, keeping first whatever else was being edited.</summary>
     internal AsyncRelayCommand<string> EditPartCommand => _editPart ??= new AsyncRelayCommand<string>(part => LeavingFieldFormAsync(() => EditPartAsync(part!)), part => part is not null && !IsSaving);

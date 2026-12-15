@@ -24,8 +24,8 @@ internal static class LabelledFields
                 continue;
             }
 
-            // A bare input in a field's cell is edged by the cell, which is what the label stands beside.
-            var edged = field.FindAncestorOfType<FieldCell>() is { } cell && cell.Classes.Contains("input")
+            // A bare input in a field's cell, typed in or edited in place, is edged by the cell, which is what the label stands beside.
+            var edged = field.FindAncestorOfType<FieldCell>() is { } cell && (cell.Classes.Contains("input") || cell.Classes.Contains("in-place"))
                 ? cell.GetVisualDescendants().OfType<Border>().First(border => border.Name == "Cell")
                 : field;
 

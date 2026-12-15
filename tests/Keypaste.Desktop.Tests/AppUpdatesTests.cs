@@ -783,7 +783,7 @@ public sealed class AppUpdatesTests : IDisposable
         }
     }
 
-    /// <summary>Turns on Settings › General › Install updates automatically, which is off by default.</summary>
+    /// <summary>Turns on Settings › About › Install updates automatically, which is off by default.</summary>
     private void InstallUpdatesAutomatically()
     {
         var preferences = new DesktopPreferences(_home.Path);
