@@ -34,6 +34,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         [
             new FieldWrite("Runbook", _note, Type: FieldType.Note),
             new FieldWrite("SSH key", FieldScreensExport.DemoKey, Type: FieldType.PrivateKey),
+            new FieldWrite("Public key", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEA91H8iBp703/MA0t81cLho6hXn/+G9AgXNeSk+YAsT deploy@acme", Type: FieldType.Text),
             new FieldWrite("Certificate", FieldScreensExport.DemoCertificate("api.acme.dev", AppClock.Start.AddDays(20), "api.acme.dev"), Type: FieldType.Certificate),
             new FieldWrite("2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode),
             new FieldWrite("Region", "eu-west-1", Type: FieldType.Text),
@@ -86,6 +87,18 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Null(key.Reveal());
         Assert.DoesNotContain(Strings(key), text => text.Contains("OPENSSH", StringComparison.Ordinal) || text.Contains("b3BlbnNzaC1rZXkt", StringComparison.Ordinal));
         Assert.Equal(Resources.Strings.AgentsDontGetItsValueUnlessYouAllowItInKeypaste, key.AgentsGet);
+    }
+
+    [Fact]
+    public async Task Copy_public_key_in_the_header_copies_the_public_half_only()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Assert.True(detail.HasPublicKey);
+        await detail.CopyPublicKeyCommand.PressAsync();
+
+        Assert.StartsWith("ssh-ed25519 ", context.Clipboard.Content, StringComparison.Ordinal);
     }
 
     [Fact]

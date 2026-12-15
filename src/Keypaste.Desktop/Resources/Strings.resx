@@ -1338,4 +1338,6 @@
   <data name="CurrentCode" xml:space="preserve"><value>Current code</value></data>
   <data name="EnterTheCurrentCodeOnTheSiteToFinish" xml:space="preserve"><value>Enter the current code on the site to finish.</value></data>
   <data name="SetUpAOneTimeCode" xml:space="preserve"><value>Set up a one-time code</value></data>
+  <data name="CopyPublicKey" xml:space="preserve"><value>Copy public key</value></data>
+  <data name="PublicKey" xml:space="preserve"><value>Public key</value></data>
 </root>

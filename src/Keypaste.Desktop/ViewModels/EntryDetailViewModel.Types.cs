@@ -157,6 +157,19 @@ internal sealed partial class EntryDetailViewModel
         CheckSetupCode();
     }
 
+    /// <summary>Whether the item holds a private key and its public half, which its header copies.</summary>
+    internal bool HasPublicKey => Fields.Any(row => row.Type == FieldType.PrivateKey) && Fields.Any(row => row.Name == KindFieldNames.PublicKey);
+
+    /// <summary>Copies the item's public key, which is no secret but goes through the clipboard's countdown as every copy does.</summary>
+    [RelayCommand]
+    private async Task CopyPublicKeyAsync()
+    {
+        if (ReadField(KindFieldNames.PublicKey) is { Length: > 0 } key)
+        {
+            await CopyCountedAsync(() => _clipboard.CopyAsync(key.Trim(), Strings.PublicKey)).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>What the notes' eye shows: the item's notes are a Note, which starts hidden (founder, 2026-12-14: "Also Note and Certificate").</summary>
     internal IRevealSource NotesShown => _notesShown ??= new NotesReveal(this);
 
