@@ -1,0 +1,206 @@
+using System.Reflection;
+using Keypaste.Core;
+using Keypaste.Core.Internal;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels;
+
+/// <summary>
+/// Each field type's row in the item pane: what it shows and holds, which actions it offers, the line saying what agents get, a type
+/// loosened elsewhere waiting for confirmation, Type and rules, and a new field's guessed type.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class FieldTypeRowsTests : IDisposable
+{
+    private const string _master = "correct horse battery staple";
+    private const string _note = "Rotate each quarter.\nOwner: Maya";
+
+    private static readonly EntryName _item = new("Work", "deploy-box");
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-field-types-").FullName;
+    private readonly string _vaultPath;
+
+    public FieldTypeRowsTests()
+    {
+        _vaultPath = Path.Combine(_directory, "vault.kdbx");
+        KeePassInterop.WriteForeignUnchecked(_vaultPath, System.Text.Encoding.UTF8.GetBytes(_master), null, "AES-KDF", "AES-256");
+
+        using var vault = ClaimedVault.Open(_vaultPath, _master);
+        vault.AddEntry(new VaultEntry { Title = _item.Title, GroupPath = _item.GroupPath, Username = "deploy" });
+        vault.SetFields(_item,
+        [
+            new FieldWrite("Runbook", _note, Type: FieldType.Note),
+            new FieldWrite("SSH key", FieldScreensExport.DemoKey, Type: FieldType.PrivateKey),
+            new FieldWrite("Certificate", FieldScreensExport.DemoCertificate("api.acme.dev", AppClock.Start.AddDays(20), "api.acme.dev"), Type: FieldType.Certificate),
+            new FieldWrite("2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode),
+            new FieldWrite("Region", "eu-west-1", Type: FieldType.Text),
+            new FieldWrite("Production", "true", Type: FieldType.Checkbox),
+        ]);
+        vault.Save();
+    }
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void A_note_starts_hidden_and_shows_its_lines_only_when_revealed()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var note = Row(context.Open(_item), "Runbook");
+
+        Assert.Equal(FieldType.Note, note.Type);
+        Assert.True(note.IsMasked);
+        Assert.Null(note.Value);
+        Assert.DoesNotContain(Strings(note), text => text.Contains("Owner", StringComparison.Ordinal));
+        Assert.Equal(_note, note.Reveal());
+    }
+
+    [Fact]
+    public void A_private_key_shows_its_kind_and_fingerprint_and_never_holds_reveals_or_copies_the_key()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var key = Row(context.Open(_item), "SSH key");
+
+        Assert.Equal("ED25519", key.Key!.KeyType);
+        Assert.Equal("SHA256:koeA…bJvY", key.KeyText);
+        Assert.False(key.Copies);
+        Assert.False(key.CopyValueCommand.CanExecute(null));
+        Assert.Null(key.Reveal());
+        Assert.DoesNotContain(Strings(key), text => text.Contains("OPENSSH", StringComparison.Ordinal) || text.Contains("b3BlbnNzaC1rZXkt", StringComparison.Ordinal));
+        Assert.Equal(Resources.Strings.AgentsDontGetItsValueUnlessYouAllowItInKeypaste, key.AgentsGet);
+    }
+
+    [Fact]
+    public void A_certificate_inside_the_warning_window_says_so_and_offers_no_copy()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var certificate = Row(context.Open(_item), "Certificate");
+
+        Assert.Equal("api.acme.dev", certificate.CertificateName);
+        Assert.Equal(20, certificate.DaysLeft);
+        Assert.True(certificate.ExpiresSoon);
+        Assert.False(certificate.Copies);
+        Assert.Null(certificate.AgentsGet);
+    }
+
+    [Fact]
+    public void A_one_time_code_shows_its_current_code_and_says_agents_get_only_that()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var code = Row(context.Open(_item), "2FA");
+
+        Assert.Matches("^[0-9]{3} [0-9]{3}$", code.Code!.Code);
+        Assert.Equal(code.Code.Code.Replace(" ", string.Empty, StringComparison.Ordinal), code.Reveal());
+        Assert.DoesNotContain(Strings(code).Concat(Strings(code.Code)), text => text.Contains("JBSWY3DP", StringComparison.Ordinal));
+        Assert.Equal(Resources.Strings.AgentsGetOnlyTheCurrentCode, code.AgentsGet);
+    }
+
+    [Fact]
+    public async Task A_checkbox_toggles_and_saves_on_a_click()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        Assert.True(Row(detail, "Production").IsChecked);
+
+        await Row(detail, "Production").ToggleCommand.PressAsync();
+
+        Assert.False(Row(detail, "Production").IsChecked);
+        Assert.Equal("false", context.Vault.ReadField(_item, "Production"));
+    }
+
+    /// <summary>A field this computer's app holds as a Secret, typed Text elsewhere, keeps the Secret until the person confirms the Text here.</summary>
+    [Fact]
+    public async Task A_type_loosened_elsewhere_waits_in_its_row_until_confirmed_here()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        Assert.Null(context.Session.ConfirmTypes(_item, [("Region", FieldType.Secret)]));
+
+        var detail = context.Open(_item);
+        var region = Row(detail, "Region");
+        Assert.Equal(FieldType.Secret, region.HeldAs);
+        Assert.Contains("Secret", region.HeldText, StringComparison.Ordinal);
+
+        await region.ConfirmTypeCommand.PressAsync();
+
+        Assert.Null(Row(detail, "Region").HeldAs);
+        using var read = context.Session.Read();
+        Assert.Equal(FieldType.Text, context.Session.ReadAgentRules(read.Vault!).ConfirmedFor(read.Vault!.EntryUuid(_item)!, "Region"));
+    }
+
+    [Fact]
+    public void Type_and_rules_says_the_types_default_and_retyping_saves_and_records_it()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Row(detail, "Region").TypeAndRulesCommand.Execute(null);
+        var popover = detail.TypeAndRules!;
+        Assert.Equal(FieldType.Text, popover.Type);
+        Assert.False(popover.StartsHidden);
+        Assert.Equal(Resources.Strings.AllowedLogged, popover.AgentsRule);
+
+        var secret = popover.Menu.Options.Single(option => option.Type == FieldType.Secret);
+        secret.Command.Execute(secret);
+        Eventually.Holds(() => Row(detail, "Region").Type == FieldType.Secret, TimeSpan.FromSeconds(10), "the type chosen in Type and rules was not saved");
+
+        Assert.Null(detail.TypeAndRules);
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Region", Type: FieldType.Secret, IsProtected: true });
+    }
+
+    /// <summary>A new field's value pasted in the clear guesses its type, marked guessed until the person chooses; Save keeps the mark on a guess.</summary>
+    [Fact]
+    public async Task A_new_fields_pasted_value_guesses_its_type_and_a_choice_clears_the_guess()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.EditCommand.Press();
+        detail.AddEditedFieldCommand.Execute(null);
+        var added = detail.EditedFields[^1];
+
+        Assert.Equal(FieldType.Text, added.Type);
+        added.Name = "Deploy hook";
+        added.Text = "https://hooks.acme.dev/deploy";
+        Assert.Equal(FieldType.Url, added.Type);
+        Assert.True(added.IsTypeGuessed);
+        Assert.True(added.TakesText);
+
+        var secret = added.TypeChooser.Options.Single(option => option.Type == FieldType.Secret);
+        secret.Command.Execute(secret);
+        Assert.Equal(FieldType.Secret, added.Type);
+        Assert.False(added.IsTypeGuessed);
+        Assert.True(added.TakesText, "a new field's value stopped showing while it is added");
+
+        await detail.SaveCommand.PressAsync();
+
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
+    }
+
+    private static EntryFieldRow Row(EntryDetailViewModel detail, string name) => detail.Fields.Single(row => row.Name == name);
+
+    /// <summary>Every string property a model answers, skipping one that refuses in its state.</summary>
+    private static IEnumerable<string> Strings(object model)
+    {
+        foreach (var property in model.GetType().GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+        {
+            if (property.PropertyType != typeof(string) || property.GetIndexParameters().Length > 0)
+            {
+                continue;
+            }
+
+            string? text;
+
+            try
+            {
+                text = (string?)property.GetValue(model);
+            }
+            catch (TargetInvocationException)
+            {
+                continue;
+            }
+
+            yield return text ?? string.Empty;
+        }
+    }
+}
