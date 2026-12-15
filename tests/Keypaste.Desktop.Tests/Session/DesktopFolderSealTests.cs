@@ -38,7 +38,7 @@ public sealed class DesktopFolderSealTests
 
             var window = Assert.IsType<FolderAllowWindow>(await app.PromptAsync());
             var key = SealKeyOf(app);
-            Assert.Equal($"{ShownFolder(folder)} uses project ci. Allow this folder?", Shown(window, "TitleText"));
+            Assert.Equal(ShownFolder(folder), ((FolderAllowViewModel)window.DataContext!).Headline);
             Assert.Equal($"Sealed · seal key {key.Id}", Shown(window, "SealText"));
             Assert.Equal("dev, unless keypaste stage picks another", Shown(window, "StageText"));
             Assert.False(window.FindControl<TextBlock>("CopiedText")!.IsEffectivelyVisible);
@@ -148,7 +148,7 @@ public sealed class DesktopFolderSealTests
 
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Equal("Seal .env.keypaste? It has no seal", Shown(window, "TitleText"));
+            Assert.Contains("wants to seal .env.keypaste \u00b7", CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.EndsWith(" · ci · no verified copy on this computer", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal(["+", "+"], Signs(window));
             Assert.Equal([$"[ci id={Id(app)}]", "LOG_LEVEL=••••••••••••"], DiffTexts(window));
@@ -192,7 +192,7 @@ public sealed class DesktopFolderSealTests
             var reply = AskAsync(app, folder, Encoding.UTF8.GetBytes(edited));
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Equal("Seal .env.keypaste again?", Shown(window, "TitleText"));
+            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains(" · ci · changed since ", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal([" ", "−", "+"], Signs(window));
             Assert.Equal(["A=kp://ci/DEPLOY_KEY", "B=kp://ci/DEPLOY_KEY"], DiffTexts(window).Skip(1));
@@ -264,7 +264,7 @@ public sealed class DesktopFolderSealTests
 
             var notNow = seal.SealCommand.ExecuteAsync(null);
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
-            Assert.Equal("Seal .env.keypaste again?", Shown(window, "TitleText"));
+            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains("LOG_LEVEL=••••••••••••", DiffTexts(window));
             await app.ArmAsync();
             Click(window, "Deny");

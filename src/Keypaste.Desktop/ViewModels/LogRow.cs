@@ -230,7 +230,7 @@ internal sealed record LogRow
             AuditTools.Summary => "Looked up, in one line for the day",
             AuditTools.Removed => "Removed older days",
             "run" => entry.Granted ? "Ran with" : "Requested",
-            "access_change" when Is(entry.Method, "until-locked-ended") => "Allow until locked ended",
+            "access_change" when Is(entry.Method, "until-locked-ended") => "Always allow ended",
             "access_change" => entry.Granted ? "Changed settings" : "Asked to change settings",
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
@@ -251,7 +251,7 @@ internal sealed record LogRow
                 "draft" => entry.Granted ? "Kept a draft login" : "Asked to keep a draft login",
                 "discard" => entry.Granted ? "Removed a draft login" : "Asked to remove a draft login",
                 "undo" => entry.Granted ? "Undid a save or update" : "Asked to undo a save or update",
-                "trust" => Is(entry.Method, "removed") ? "Stopped trusting a sign-in frame" : entry.Granted ? "Trusted a sign-in frame" : "Asked to trust a sign-in frame",
+                "trust" => Is(entry.Method, "removed") ? "Stopped allowing a sign-in frame" : entry.Granted ? "Allowed a sign-in frame" : "Asked to allow a sign-in frame",
                 _ => entry.Granted ? "Paired a browser" : "Asked to pair",
             },
             AuditTools.Value => entry.Reason.Contains("for one command", StringComparison.Ordinal) ? "Typed a value for one command"

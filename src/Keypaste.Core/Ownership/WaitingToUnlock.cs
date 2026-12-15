@@ -164,7 +164,7 @@ public sealed class WaitingToUnlock
 
         ExpireDue();
         var name = EntryNameSanitizer.Sanitize(requester, LongestRequester).Text;
-        var what = EntryNameSanitizer.SanitizeProse(asked, LongestAsked).Text;
+        var what = EntryNameSanitizer.SanitizeAskedForPerson(asked, LongestAsked).Text;
         UnlockWait held;
 
         lock (_gate)

@@ -4,36 +4,51 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests;
 
-/// <summary>The tray menu's Open, Search…, Lock and Quit, Lock offered only while it can act, a template image in the macOS menu bar, and the icon listed where Avalonia gives it to the system.</summary>
+/// <summary>
+/// The tray menu as DESIGN draws it: a status row, then Open keypaste, Generate password and Lock, then Settings…, then Quit
+/// keypaste; Lock offered only while it can act, a template image in the macOS menu bar, and the icon listed where Avalonia gives
+/// it to the system.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class AppTrayTests
 {
     [Fact]
-    public Task Each_item_does_its_one_thing_and_Lock_follows_the_session() => HeadlessSession.On(() =>
+    public Task Each_item_does_its_one_thing_and_Lock_and_the_status_row_follow_the_session() => HeadlessSession.On(() =>
     {
         var open = false;
-        var searched = 0;
+        var generated = 0;
+        var settings = 0;
         var unlocked = true;
         var quit = false;
 
-        using var tray = new AppTray(Application.Current!, () => open = true, () => searched++, () => unlocked = false, () => unlocked, () => quit = true);
+        using var tray = new AppTray(
+            Application.Current!,
+            () => open = true,
+            () => generated++,
+            () => unlocked = false,
+            () => unlocked,
+            () => settings++,
+            () => quit = true,
+            () => AppTray.Status(unlocked ? ["Personal"] : []));
+        var rows = tray.Menu.Items.Select(item => item is NativeMenuItemSeparator ? "-" : ((NativeMenuItem)item).Header!).ToArray();
         var items = tray.Menu.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).ToDictionary(item => item.Header!, StringComparer.Ordinal);
 
-        Assert.Equal(new[] { AppTray.OpenHeader, AppTray.SearchHeader, AppTray.LockHeader, AppTray.QuitHeader }, items.Keys.ToArray());
+        Assert.Equal(["Personal unlocked", "-", AppTray.OpenHeader, AppTray.GenerateHeader, AppTray.LockHeader, "-", AppTray.SettingsHeader, "-", AppTray.QuitHeader], rows);
+        Assert.False(items["Personal unlocked"].IsEnabled, "the status row answers a click");
         Assert.True(items[AppTray.LockHeader].IsEnabled);
 
         items[AppTray.LockHeader].Command!.Press();
         tray.Refresh();
         Assert.False(unlocked);
         Assert.False(items[AppTray.LockHeader].IsEnabled);
+        Assert.Equal("Locked", tray.Menu.Items.OfType<NativeMenuItem>().First().Header);
 
         items[AppTray.OpenHeader].Command!.Press();
-        Assert.Equal(0, searched);
-        Assert.True(items[AppTray.SearchHeader].IsEnabled, "Search… is off while every vault is locked, which it unlocks");
-        items[AppTray.SearchHeader].Command!.Press();
-        Assert.Equal(1, searched);
+        items[AppTray.GenerateHeader].Command!.Press();
+        items[AppTray.SettingsHeader].Command!.Press();
         items[AppTray.QuitHeader].Command!.Press();
         Assert.True(open);
+        Assert.Equal((1, 1), (generated, settings));
         Assert.True(quit);
 
         Assert.False(tray.IsShown);
@@ -44,6 +59,12 @@ public sealed class AppTrayTests
         Assert.False(tray.IsShown);
     });
 
+    [Fact]
+    public void The_status_row_names_the_one_vault_unlocked_or_counts_them() =>
+        Assert.Equal(
+            ["Locked", "Personal unlocked", "2 vaults unlocked"],
+            new[] { AppTray.Status([]), AppTray.Status(["Personal"]), AppTray.Status(["Personal", "Work"]) });
+
     /// <summary>
     /// Avalonia 12.1.3 and later hand the system only an icon listed in the application's <see cref="TrayIcon.IconsProperty"/>;
     /// one merely made shows nowhere. The real icon needs a real desktop, so this holds the listing that makes it.
@@ -52,7 +73,7 @@ public sealed class AppTrayTests
     public Task The_icon_is_listed_on_the_application_from_its_first_showing_until_disposed() => HeadlessSession.On(() =>
     {
         var application = Application.Current!;
-        var tray = new AppTray(application, () => { }, () => { }, () => { }, () => false, () => { });
+        var tray = new AppTray(application, () => { }, () => { }, () => { }, () => false, () => { }, () => { }, () => "Locked");
 
         tray.Show(false);
         Assert.Null(tray.Icon);

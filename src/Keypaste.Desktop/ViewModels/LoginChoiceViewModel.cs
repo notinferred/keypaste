@@ -42,7 +42,7 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
             login.Folder.Length > 0 ? login.Folder : Resources.Strings.TopLevelFolder))];
         Title = Resources.Strings.UpdateWhichLogin;
         Explained = UseText.SiteChangedAPassword(prompt.Site);
-        SaveNewCommand = new RelayCommand(SaveNew, () => IsInFront && !IsAnswered);
+        SaveNewCommand = new RelayCommand(SaveNew, () => !IsAnswered);
     }
 
     /// <summary>The question.</summary>
@@ -81,6 +81,11 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
 
     private void SaveNew()
     {
+        if (!InFrontToAllow())
+        {
+            return;
+        }
+
         Volatile.Write(ref _savesNew, true);
         AllowOnceCommand.Execute(null);
     }
@@ -104,4 +109,16 @@ internal sealed partial class LoginChoiceViewModel : PromptViewModel
 
     private static RequesterIdentity? Extension(BrowserIdentity? identity) =>
         identity is null ? null : new(identity.Browser, "keypaste extension");
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants to save a new password";
+
+    /// <inheritdoc/>
+    internal override string Headline => _prompt.Site;
+
+    /// <inheritdoc/>
+    internal override bool AsksFromBrowser => true;
+
+    /// <inheritdoc/>
+    internal override string Who => RequesterAgent.Length > 0 ? Agent : "A browser";
 }

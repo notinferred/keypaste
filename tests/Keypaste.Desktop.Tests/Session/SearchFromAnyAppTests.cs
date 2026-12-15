@@ -15,7 +15,7 @@ using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// The search shortcut, pressed in another app, and Search… in the menu bar or tray bring keypaste forward on Items with
+/// The search shortcut, pressed in another app, and Search… in the menu bar or the Dock bring keypaste forward on Items with
 /// its search empty and holding the keyboard; with an agent's request waiting, its prompt comes forward instead, with nothing
 /// focused and disarmed for a second, as Show the prompt brings it (T-11).
 /// </summary>
@@ -59,7 +59,7 @@ public sealed class SearchFromAnyAppTests
             await Until(() => root.Content is ShellView);
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
 
-            foreach (var press in new Action[] { system.Press, () => Item(app, AppTray.SearchHeader).Command!.Press() })
+            foreach (var press in new Action[] { system.Press, app.SearchAtPersonsAct })
             {
                 shell.Search = "deploy";
                 shell.Current = Destinations.Of(DestinationKind.Settings);
@@ -114,7 +114,4 @@ public sealed class SearchFromAnyAppTests
             var answered = await reply.WaitAsync(TimeSpan.FromSeconds(10), Token);
             Assert.Equal(AuditDecision.Denied, answered!.Decision);
         });
-
-    private static NativeMenuItem Item(App app, string header) =>
-        app.Tray!.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
 }

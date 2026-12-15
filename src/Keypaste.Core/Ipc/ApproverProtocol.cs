@@ -438,6 +438,7 @@ public static partial class ApproverProtocol
                 TokenEnvKind => ApproverMessageKind.TokenEnv,
                 RunKind => ApproverMessageKind.Run,
                 WithdrawKind => ApproverMessageKind.Withdraw,
+                WaitingKind => ApproverMessageKind.Waiting,
                 EditKind => ApproverMessageKind.Edit,
                 ItemExistsKind => ApproverMessageKind.ItemExists,
                 BrowserPairKind => ApproverMessageKind.BrowserPair,
@@ -987,6 +988,52 @@ public static partial class ApproverProtocol
     /// <remarks>It names nothing: a connection carries one request at a time, so it can only mean that one.</remarks>
     public static byte[] EncodeWithdrawal() =>
         JsonSerializer.SerializeToUtf8Bytes(new WithdrawFrame(), Wire.WithdrawFrame);
+
+    /// <summary>Whether an attach frame comes from a peer that reads the owner's word on a request's place before its reply.</summary>
+    /// <param name="frame">An attach request's bytes.</param>
+    /// <returns>True only when it says so; an older peer's says nothing.</returns>
+    public static bool HearsPlaces(ReadOnlySpan<byte> frame)
+    {
+        if (!TryParse(frame, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            return document.RootElement.TryGetProperty("hears_places", out var hears) && hears.ValueKind == JsonValueKind.True;
+        }
+    }
+
+    /// <summary>Encodes how many cards are ahead of a request in the waiting line, 0 once its turn has started.</summary>
+    /// <param name="place">The request's place.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    public static byte[] EncodeWaiting(int place) =>
+        JsonSerializer.SerializeToUtf8Bytes(new WaitingFrame(Math.Max(place, 0)), Wire.WaitingFrame);
+
+    /// <summary>Reads a waiting frame's place, the owner's word on how many cards are ahead of the request.</summary>
+    /// <param name="frame">A frame read while waiting for a reply.</param>
+    /// <param name="place">The place, when it is a waiting frame within the line's bound.</param>
+    /// <returns>Whether <paramref name="frame"/> is a waiting frame.</returns>
+    public static bool TryDecodeWaiting(ReadOnlySpan<byte> frame, out int place)
+    {
+        place = 0;
+
+        if (KindOf(frame) != ApproverMessageKind.Waiting || !TryParse(frame, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            if (document.RootElement.TryGetProperty("place", out var told) && told.TryGetInt32(out var value))
+            {
+                place = Math.Clamp(value, 0, WaitingRequests.MaximumInLine);
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Encodes whether the owner has locked.</summary>
     /// <param name="reply">The answer.</param>

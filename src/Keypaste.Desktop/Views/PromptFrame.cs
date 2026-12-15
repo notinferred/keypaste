@@ -23,8 +23,15 @@ internal sealed class PromptFrame : LayoutTransformControl
         Child = new Panel { Children = { card } };
     }
 
-    /// <summary>Keeps the scale from here on: the prompt has opened, and nothing may move under the pointer.</summary>
-    internal void Hold() => _held = true;
+    /// <summary>
+    /// Keeps the scale from here on: the prompt has opened, and nothing may move under the pointer. The scale is measured once more
+    /// first, once the layout pass the opening queued has run, since a line whose words arrive by binding can wrap only then.
+    /// </summary>
+    internal void Hold()
+    {
+        InvalidateMeasure();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _held = true, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
 
     /// <summary>The scale that shows a card of <paramref name="natural"/> size at <paramref name="zoom"/>, or whole in <paramref name="room"/> when that is too small for it.</summary>
     internal static double ScaleFor(double zoom, Size natural, Size room) =>

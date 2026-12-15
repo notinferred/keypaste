@@ -12,8 +12,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// Where several prompts wait their turn, each says which it is, "1 of N", and the next opens where the last was (DESIGN Interaction 8,
-/// S-0008a); each is still answered on its own, with its own 45 seconds (THREATS.md T-11).
+/// The one waiting line on the desktop: one card shows at a time, saying which it is, "1 of 3", with arrows that step
+/// through the line; each card's time starts on its turn, it arms again at every switch, and one that expires stays up
+/// saying so until dismissed (DESIGN, Approval card family; THREATS.md T-11).
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class PromptQueueTests
@@ -23,48 +24,198 @@ public sealed class PromptQueueTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public Task A_prompt_with_others_behind_says_1_of_N_and_the_next_opens_where_it_was() =>
+    public Task One_card_shows_at_a_time_saying_n_of_N_and_the_arrows_step_through_the_line() =>
         HeadlessSession.On(async () =>
         {
-            var clock = new ManualClock(AppClock.Start);
-            var turns = new PromptTurns();
-            var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(clock, turns));
-            var shown = new List<Window>();
-            channel.Shown += (_, window) => shown.Add(window);
-            using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default, turns);
+            await using var line = Line.Start();
+            var first = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var head = Card(line.Shown[0]);
+            Assert.False(head.HasPlace, "a card alone said which it was");
 
-            var first = gate.AskAsync("FIRST|password", Prompt("FIRST"), Token, "agent\0claude-code").AsTask();
-            await Until(() => shown.Count == 1);
-            var head = (PromptViewModel)shown[0].DataContext!;
-            Assert.False(head.HasPlace, "a prompt alone said which it was");
-
-            var second = gate.AskAsync("SECOND|password", Prompt("SECOND"), Token, "agent\0claude-code").AsTask();
-            var third = gate.AskAsync("THIRD|password", Prompt("THIRD"), Token, "agent\0claude-code").AsTask();
+            var second = line.Ask("SECOND", "agent\0cursor");
+            var third = line.Ask("THIRD", "agent\0codex");
             await Until(() => head.Place == "1 of 3");
-            Assert.Equal("1 of 3", Text(shown[0]));
+            Assert.Equal("1 of 3", Text(line.Shown[0]));
+            Assert.Single(line.Shown);
 
-            var moved = new PixelPoint(37, 61);
-            shown[0].Position = moved;
+            head.NextCommand.Execute(null);
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible && !line.Shown[0].IsVisible);
+            Assert.Equal("2 of 3", Card(line.Shown[1]).Place);
+
+            Card(line.Shown[1]).PreviousCommand.Execute(null);
+            await Until(() => line.Shown[0].IsVisible && !line.Shown[1].IsVisible);
+
             head.Escape();
             Assert.Equal(ApprovalAnswer.Denied, await first.WaitAsync(_wait, Token));
-            await Until(() => shown.Count == 2);
+            await Until(() => line.Shown[1].IsVisible && Card(line.Shown[1]).Place == "1 of 2");
 
-            Assert.Equal(moved, shown[1].Position);
-            Assert.Equal("1 of 2", ((PromptViewModel)shown[1].DataContext!).Place);
-            ((PromptViewModel)shown[1].DataContext!).Escape();
+            Card(line.Shown[1]).Escape();
             Assert.Equal(ApprovalAnswer.Denied, await second.WaitAsync(_wait, Token));
-            await Until(() => shown.Count == 3);
-            Assert.False(((PromptViewModel)shown[2].DataContext!).HasPlace, "the last prompt said others waited");
-            ((PromptViewModel)shown[2].DataContext!).Escape();
+            await Until(() => line.Shown.Count == 3 && line.Shown[2].IsVisible);
+            Assert.False(Card(line.Shown[2]).HasPlace, "the last card said others waited");
+            Card(line.Shown[2]).Escape();
             Assert.Equal(ApprovalAnswer.Denied, await third.WaitAsync(_wait, Token));
         });
 
+    /// <summary>A card stepped to arms again: no key presses an allow until it has been shown a second, as when it first opened.</summary>
+    [Fact]
+    public Task A_switch_in_the_line_arms_the_card_again() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            var first = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var second = line.Ask("SECOND", "agent\0cursor");
+            await Until(() => Card(line.Shown[0]).HasPlace);
+
+            Card(line.Shown[0]).Arm();
+            Card(line.Shown[0]).NextCommand.Execute(null);
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible);
+            Assert.False(Card(line.Shown[1]).IsArmed, "the card stepped to was armed at once");
+
+            Card(line.Shown[1]).PreviousCommand.Execute(null);
+            await Until(() => line.Shown[0].IsVisible);
+            Assert.False(Card(line.Shown[0]).IsArmed, "the card stepped back to kept its arming");
+
+            Card(line.Shown[0]).Escape();
+            await first.WaitAsync(_wait, Token);
+            await Until(() => line.Shown[1].IsVisible);
+            Card(line.Shown[1]).Escape();
+            await second.WaitAsync(_wait, Token);
+        });
+
+    /// <summary>The second card's time starts when it shows: the time it waited behind the first never counts against it.</summary>
+    [Fact]
+    public Task A_card_s_time_starts_on_its_turn() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            var first = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var second = line.Ask("SECOND", "agent\0cursor");
+            await Until(() => Card(line.Shown[0]).HasPlace);
+
+            line.Clock.Advance(TimeSpan.FromSeconds(30));
+            Card(line.Shown[0]).Escape();
+            await first.WaitAsync(_wait, Token);
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible);
+
+            Assert.Equal("Denies in 0:45", Card(line.Shown[1]).DeniesIn);
+            Card(line.Shown[1]).Escape();
+            await second.WaitAsync(_wait, Token);
+        });
+
+    /// <summary>A card nobody answers stays up saying it expired and nothing was given, holding the line, until it is dismissed.</summary>
+    [Fact]
+    public Task An_expired_card_stays_saying_so_until_dismissed_and_then_the_next_shows() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            var first = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var second = line.Ask("SECOND", "agent\0cursor");
+            await Until(() => Card(line.Shown[0]).HasPlace);
+
+            line.Clock.Advance(ApprovalLimits.Default.Window);
+            Assert.Equal(ApprovalAnswer.TimedOut, await first.WaitAsync(_wait, Token));
+            var expired = Card(line.Shown[0]);
+            await Until(() => expired.IsExpired);
+
+            Assert.True(line.Shown[0].IsVisible, "the expired card came down");
+            Assert.Equal(PromptViewModel.ExpiredText, "Expired, nothing was given.");
+            Assert.StartsWith("Asked ", expired.ExpiredDetail, StringComparison.Ordinal);
+            Assert.Equal("1 of 2", expired.Place);
+            Assert.Single(line.Shown);
+            Assert.False(expired.AllowOnceCommand.CanExecute(null));
+
+            expired.DismissCommand.Execute(null);
+            await Until(() => line.Shown.Count == 2 && line.Shown[1].IsVisible && !line.Shown[0].IsVisible);
+            Card(line.Shown[1]).Escape();
+            await second.WaitAsync(_wait, Token);
+        });
+
+    /// <summary>A lock takes an expired card down with the requests still asking.</summary>
+    [Fact]
+    public Task A_lock_takes_an_expired_card_down() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            var first = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+
+            line.Clock.Advance(ApprovalLimits.Default.Window);
+            await first.WaitAsync(_wait, Token);
+            await Until(() => Card(line.Shown[0]).IsExpired);
+
+            line.Turns.DismissHeld();
+            await Until(() => !line.Shown[0].IsVisible && line.Turns.Current is null);
+        });
+
+    /// <summary>A card's edge sits 8 px in from the right, under the menu bar or above the tray, or centred under the Mac's icon and kept on screen; its window carries a 24 px shadow band.</summary>
+    [Fact]
+    public void A_card_sits_at_the_top_right_under_the_icon_or_at_the_bottom_right_above_the_tray()
+    {
+        var area = new PixelRect(0, 25, 1600, 975);
+        var card = new PixelSize(428, 348);
+
+        Assert.Equal(new PixelPoint(1188, 25), CardPlacement.At(area, card, 1, atBottom: false));
+        Assert.Equal(new PixelPoint(1188, 668), CardPlacement.At(area, card, 1, atBottom: true));
+        Assert.Equal(new PixelPoint(1186, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1390, 0, 20, 24)));
+        Assert.Equal(new PixelPoint(1188, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1580, 0, 20, 24)));
+        Assert.Equal(new PixelPoint(2376, 50), CardPlacement.At(new PixelRect(0, 50, 3200, 1950), new PixelSize(856, 696), 2, atBottom: false));
+    }
+
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
+
+    private static PromptViewModel Card(Window window) => (PromptViewModel)window.DataContext!;
 
     // What the head's place says, as drawn.
     private static string? Text(Window window) =>
         window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "Place")?.Text;
 
     private static Task Until(Func<bool> condition) =>
-        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the prompts never reached that state");
+        Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the cards never reached that state");
+
+    /// <summary>One gate over a window channel sharing one line, as the app's open vaults do.</summary>
+    private sealed class Line : IAsyncDisposable
+    {
+        private readonly ApprovalGate _gate;
+        private readonly List<Task> _asked = [];
+
+        private Line()
+        {
+            Clock = new ManualClock(AppClock.Start);
+            Turns = new PromptTurns();
+            var channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(Clock, Turns));
+            channel.Shown += (_, window) => Shown.Add(window);
+            _gate = new ApprovalGate(channel, Clock, ApprovalLimits.Default, Turns);
+        }
+
+        internal ManualClock Clock { get; }
+
+        internal PromptTurns Turns { get; }
+
+        internal List<Window> Shown { get; } = [];
+
+        internal static Line Start() => new();
+
+        internal Task<ApprovalAnswer> Ask(string entry, string asker = "agent\0claude-code")
+        {
+            var asking = _gate.AskAsync($"{entry}|password", Prompt(entry), Token, asker).AsTask();
+            _asked.Add(asking);
+            return asking;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (var window in Shown)
+            {
+                window.Close();
+            }
+
+            await Task.WhenAll(_asked).WaitAsync(_wait, Token);
+            _gate.Dispose();
+        }
+    }
 }

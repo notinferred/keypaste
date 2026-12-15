@@ -7,7 +7,7 @@
                     x:DataType="vm:RunApprovalViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: an agent wants to run a command"
-                    Width="508"
+                    Width="428"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -24,13 +24,13 @@
        in a block of fixed height that wraps and scrolls, and the agent's words in a box of fixed height, so nothing an agent
        sends moves the question or the buttons (THREATS.md T-2, T-35). Return presses the primary only once it is armed; Escape denies. -->
 
-  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <StackPanel>
       <StackPanel Classes="claim-body">
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <TextBlock Name="TitleText" Classes="claim-title size-15" Text="{Binding Title}" />
+        <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
 
         <Border Classes="claim-block" Height="128">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -71,7 +71,8 @@
           </ScrollViewer>
         </Border>
 
-          <StackPanel Spacing="4">
+          <StackPanel >
+<Border Classes="claim-says"><StackPanel Spacing="4">
             <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
             <Border Classes="claim-quote">
               <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -81,6 +82,7 @@
                 </DockPanel>
               </ScrollViewer>
             </Border>
+</StackPanel></Border>
           </StackPanel>
 
         <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
@@ -112,15 +114,12 @@
               <TextBlock Grid.Row="5" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
             </Grid>
           </StackPanel>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="Run once" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
       </StackPanel>
-
-      <Border Classes="claim-rule" />
-
-      <StackPanel Classes="claim-foot">
-        <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
-        <Button Name="AllowOnce" Classes="claim primary" Content="Run once" Command="{Binding AllowOnceCommand}" />
-      </StackPanel>
-      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
     </StackPanel>
   </Border>
 

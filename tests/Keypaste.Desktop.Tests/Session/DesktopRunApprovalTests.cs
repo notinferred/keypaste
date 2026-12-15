@@ -32,7 +32,7 @@ public sealed class DesktopRunApprovalTests
             var reply = app.AskRun();
             var window = Assert.IsType<RunApprovalWindow>(await app.PromptAsync());
 
-            Assert.Equal("Let claude-code run this command?", Text(window, "TitleText"));
+            Assert.Equal("deploy --to staging", Text(window, "TitleText"));
             Assert.Equal("dev", Text(window, "ProfileText"));
             Assert.Equal("keypaste.run", Text(window, "ToolText"));
             Assert.Equal("deploy --to staging", Text(window, "CommandText"));

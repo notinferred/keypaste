@@ -155,7 +155,7 @@ public sealed class SessionEnvResolver
         {
             var preview = resolved.Preview;
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-            Withdrawals.Add(waiting);
+            Withdrawals.AddOwner(waiting);
             bool confirmed;
 
             try

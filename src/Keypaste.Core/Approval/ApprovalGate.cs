@@ -52,9 +52,10 @@ public sealed record WaitingChange(ItemChangePrompt Prompt, TimeSpan Remaining);
 /// <para>
 /// <b>One request in front of a human at a time.</b> The MCP SDK dispatches tool calls
 /// concurrently — measured, and pinned by <c>ServerToolsTests.TwoToolCalls_RunAtTheSameTime</c> —
-/// so without this two agents, or one agent twice, really can race two prompts onto one screen. An
-/// agent's second request waits its turn behind the first, at most <see cref="WaitingRequests.MaximumPerAgent"/>
-/// for each agent, so a looping agent cannot pile prompts up; any other is refused at once (THREATS.md T-11).
+/// so without this two agents, or one agent twice, really can race two prompts onto one screen. Every request
+/// but the shell hook's waits its turn in one line, at most <see cref="WaitingRequests.MaximumInLine"/> in all and
+/// <see cref="WaitingRequests.MaximumPerAsker"/> for each asker, so a looping agent cannot pile cards up; the shell
+/// hook's is refused at once while a card is up (THREATS.md T-11).
 /// </para>
 /// <para>
 /// <b>Nothing here throws for an answer it does not like.</b> Cancellation comes back as
@@ -67,6 +68,15 @@ public sealed class ApprovalGate : IDisposable
 {
     /// <summary>The one cooldown every edit from a terminal shares (THREATS.md T-11).</summary>
     internal const string AskedForMore = "access";
+
+    /// <summary>Who every terminal's edit waits in the line as, so terminals together hold at most one asker's bound.</summary>
+    internal const string TerminalEdits = "terminal\0edit";
+
+    /// <summary>Who every <c>keypaste run --session</c> waits in the line as.</summary>
+    internal const string TerminalRuns = "terminal\0run";
+
+    /// <summary>Who every paired browser waits in the line as, at its front, since a page waits on the answer.</summary>
+    internal const string Browsers = "browser";
 
     private readonly IApprovalChannel _channel;
     private readonly TimeProvider _clock;
@@ -90,7 +100,7 @@ public sealed class ApprovalGate : IDisposable
         _channel = channel;
         _clock = clock;
         Limits = limits;
-        _turns = turns ?? new PromptTurns(WaitingRequests.MaximumPerAgent);
+        _turns = turns ?? new PromptTurns();
     }
 
     /// <summary>The window and cooldown in force.</summary>
@@ -419,7 +429,7 @@ public sealed class ApprovalGate : IDisposable
         ArgumentNullException.ThrowIfNull(cooldownKey);
         ArgumentNullException.ThrowIfNull(prompt);
 
-        return AskThroughAsync([cooldownKey], new Asked(null, null, prompt, null), token => _channel.AskAsync(prompt, token), cancellationToken);
+        return AskThroughAsync([cooldownKey], new Asked(null, null, prompt, null), token => _channel.AskAsync(prompt, token), cancellationToken, asker: TerminalRuns);
     }
 
     /// <summary>Asks a human whether a shell may load a project's stage, under the same window and slot, cooling down unanswered requests too.</summary>
@@ -499,7 +509,7 @@ public sealed class ApprovalGate : IDisposable
         ArgumentNullException.ThrowIfNull(cooldownKeys);
         ArgumentNullException.ThrowIfNull(prompt);
 
-        return AskThroughAsync(cooldownKeys, new Asked(null, null, null, prompt), token => _channel.AskAsync(prompt, token), cancellationToken, coolUnanswered: true);
+        return AskThroughAsync(cooldownKeys, new Asked(null, null, null, prompt), token => _channel.AskAsync(prompt, token), cancellationToken, coolUnanswered: true, asker: TerminalEdits);
     }
 
     /// <summary>Asks a human to pair a browser whose code they compare, under the same window and slot as every other question.</summary>
@@ -525,7 +535,9 @@ public sealed class ApprovalGate : IDisposable
                 name = said.Name;
                 return said.Answer;
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            asker: Browsers,
+            front: true).ConfigureAwait(false);
 
         return answer == ApprovalAnswer.ApprovedOnce && name is not null && prompt.NameProblem(name) is null
             ? new PairingAnswer(answer, name)
@@ -551,7 +563,9 @@ public sealed class ApprovalGate : IDisposable
                 chosen = await _channel.AskAsync(prompt, token).ConfigureAwait(false);
                 return chosen.Answer;
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            asker: Browsers,
+            front: true).ConfigureAwait(false);
 
         var offered = chosen.Action switch
         {
@@ -580,7 +594,9 @@ public sealed class ApprovalGate : IDisposable
             new Asked(null, null, null, null),
             token => _channel.AskAsync(prompt, token),
             cancellationToken,
-            coolUnanswered: true);
+            coolUnanswered: true,
+            asker: Browsers,
+            front: true);
     }
 
     private async ValueTask<ApprovalAnswer> AskThroughAsync(
@@ -590,7 +606,8 @@ public sealed class ApprovalGate : IDisposable
         CancellationToken cancellationToken,
         bool coolUnanswered = false,
         bool always = false,
-        string? asker = null)
+        string? asker = null,
+        bool front = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -604,31 +621,34 @@ public sealed class ApprovalGate : IDisposable
             return ApprovalAnswer.Cooldown;
         }
 
-        // An agent's request waits its turn behind the prompt on screen, up to its bound; any other takes it now or is busy.
-        try
+        // Every request but one that never waits joins the one line, up to its bounds; one that never waits takes the turn now or is busy.
+        if (_turns.Join(asker, front) is not { } entry)
         {
-            if (!await _turns.TakeAsync(asker, cancellationToken).ConfigureAwait(false))
-            {
-                return ApprovalAnswer.Busy;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            return ApprovalAnswer.Cancelled;
+            return ApprovalAnswer.Busy;
         }
 
         try
         {
+            try
+            {
+                await _turns.TurnAsync(entry, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return ApprovalAnswer.Cancelled;
+            }
+
             // Asked again once its turn comes, since a person may have refused the same request while it waited.
             if (cooldownKeys.Any(InCooldown))
             {
                 return ApprovalAnswer.Cooldown;
             }
 
+            // The window starts on its turn, when its card is first shown, never while it waits.
             var deadline = Deadline.Starting(_clock, Limits.Window);
-            _asking = new Asking(listed, deadline);
+            _asking = new Asking(listed, deadline, entry);
 
-            var answer = await AskOnceAsync(ask, deadline, cancellationToken).ConfigureAwait(false);
+            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => ask(token)), deadline, cancellationToken).ConfigureAwait(false);
 
             if (!always && answer is ApprovalAnswer.AlwaysAllowed)
             {
@@ -649,8 +669,12 @@ public sealed class ApprovalGate : IDisposable
         }
         finally
         {
-            _asking = null;
-            _turns.Release();
+            if (_asking is { } asking && ReferenceEquals(asking.Entry, entry))
+            {
+                _asking = null;
+            }
+
+            _turns.Finish(entry);
         }
     }
 
@@ -814,7 +838,7 @@ public sealed class ApprovalGate : IDisposable
 
     }
 
-    private sealed record Asking(Asked Listed, Deadline Window);
+    private sealed record Asking(Asked Listed, Deadline Window, PromptTurns.Entry Entry);
 
     private readonly record struct Asked(ApprovalPrompt? Prompt, RunPrompt? Run, EnvReleasePrompt? Env, TerminalEditPrompt? Edit, SetPrompt? Set = null, SavePrompt? Save = null, ItemChangePrompt? Change = null);
 }

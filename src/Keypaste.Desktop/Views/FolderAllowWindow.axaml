@@ -7,7 +7,7 @@
                     x:DataType="vm:FolderAllowViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: a folder uses a project for the first time"
-                    Width="508"
+                    Width="428"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -23,16 +23,14 @@
   <!-- A claim card for a folder's first use on this computer: the folder is the question, the seal and the stage are facts, and
        a file copied from a folder already allowed says so in their place (THREATS.md T-76). Escape denies; Return allows only once armed. -->
 
-  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <StackPanel>
       <StackPanel Classes="claim-body">
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
         <StackPanel Spacing="4">
-          <TextBlock Name="TitleText" Classes="claim-title size-15">
-            <Run Classes="claim-name size-15" Text="{Binding Folder}" /><Run Text=" uses project " /><Run Text="{Binding Project}" /><Run Text=". Allow this folder?" />
-          </TextBlock>
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
           <StackPanel Orientation="Horizontal" Spacing="6" Height="20">
             <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />
             <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" MaxWidth="380" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -84,15 +82,12 @@
             <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
           </Grid>
         </StackPanel>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="Allow this folder" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
       </StackPanel>
-
-      <Border Classes="claim-rule" />
-
-      <StackPanel Classes="claim-foot">
-        <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
-        <Button Name="AllowOnce" Classes="claim primary" Content="Allow this folder" Command="{Binding AllowOnceCommand}" />
-      </StackPanel>
-      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
     </StackPanel>
   </Border>
 

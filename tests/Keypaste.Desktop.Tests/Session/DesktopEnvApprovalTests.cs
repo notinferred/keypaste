@@ -139,7 +139,8 @@ public sealed class DesktopEnvApprovalTests
             Assert.NotNull(answered);
             Assert.Equal(outcome, answered.Set.Outcome);
             Assert.Empty(answered.Set.Variables);
-            await PromptedApp.WithdrawnAsync(window);
+            // A card that ran out of time stays saying so until dismissed; every other way takes it down.
+            await (how == "timeout" ? PromptedApp.ExpiredAsync(window) : PromptedApp.WithdrawnAsync(window));
         });
 
     /// <summary>A command, directory and names the runner sent cannot move the window or its buttons, however long they are.</summary>

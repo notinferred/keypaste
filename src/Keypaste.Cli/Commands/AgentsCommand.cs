@@ -4,6 +4,7 @@ using System.Text.Json;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
@@ -218,6 +219,7 @@ internal static class AgentsCommand
 
         var narrows = change.Change is RulesChangeKind.RunOff or RulesChangeKind.EveryRunOff or RulesChangeKind.Forget;
         using var bound = new CancellationTokenSource(narrows ? _changeBound : OwnerEdit.AnswerBound);
+        LineWaits.Extend(bound);
         await using var attachment = await SessionPipe.AttachAsync(pipe, vault, bound.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })

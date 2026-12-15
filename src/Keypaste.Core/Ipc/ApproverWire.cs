@@ -27,6 +27,7 @@ public static class ApproverWire
     internal const string TokenEnvKind = "token-env";
     internal const string RunKind = "run";
     internal const string WithdrawKind = "withdraw";
+    internal const string WaitingKind = "waiting";
     internal const string EditKind = "edit";
     internal const string ItemExistsKind = "item-exists";
     internal const string FindKind = "find";

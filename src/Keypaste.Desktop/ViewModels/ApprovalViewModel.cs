@@ -36,7 +36,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>Whose words a reason is, said above it whatever it says, and that keypaste altered or cut what it shows.</summary>
     internal static string Says(string agent, string scrubbed, string truncation) =>
-        $"{agent} says{(scrubbed.Length > 0 ? " \u00b7 altered by keypaste" : string.Empty)}{(truncation.Length > 0 ? " \u00b7 cut short" : string.Empty)}";
+        $"{agent} says (not verified){(scrubbed.Length > 0 ? " \u00b7 altered by keypaste" : string.Empty)}{(truncation.Length > 0 ? " \u00b7 cut short" : string.Empty)}";
 
     /// <summary>What pointing at a quote's label says when keypaste altered or cut it, or null when it did neither.</summary>
     internal static string? NoteOn(string scrubbed, string truncation) =>
@@ -66,7 +66,10 @@ internal sealed class ApprovalViewModel : PromptViewModel
     internal override bool OffersAlways => _offersAlways;
 
     /// <inheritdoc/>
-    internal override string AlwaysLabel => AlwaysLabelFor(_lasts);
+    internal override string AlwaysLabel => "Always allow";
+
+    /// <inheritdoc/>
+    internal override string AlwaysLine => AlwaysLineFor(_lasts, Agent);
 
     /// <inheritdoc/>
     internal override bool SaysLastsChanged => _offersAlways && _saysLastsChanged;
@@ -170,4 +173,10 @@ internal sealed class ApprovalViewModel : PromptViewModel
 
     /// <summary>That the reason shown is shorter than the one sent, or nothing.</summary>
     internal string Truncation { get; }
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a secret";
+
+    /// <inheritdoc/>
+    internal override string Headline => FieldWords(Field) is null ? Field : $"{_itemTitle} {Field}";
 }

@@ -60,7 +60,7 @@ Open the keypaste app and unlock the vault. The app answers agents; with it clos
 
 ## 5. Ask, and answer
 
-Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you, naming the agent, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, with Deny, Allow once and Allow until locked.
+Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you, naming the agent, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, with Deny, Allow once and Always allow.
 
 Press Allow once to allow this one request.
 

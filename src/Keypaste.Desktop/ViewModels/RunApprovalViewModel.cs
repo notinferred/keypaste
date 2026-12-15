@@ -121,4 +121,10 @@ internal sealed class RunApprovalViewModel : PromptViewModel
         1 => "1 value",
         _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} values"),
     };
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants to run a command";
+
+    /// <inheritdoc/>
+    internal override string Headline => Named;
 }

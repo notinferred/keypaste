@@ -69,4 +69,10 @@ internal sealed class SetApprovalViewModel : PromptViewModel
 
     /// <summary>What allowing does, in one plain line.</summary>
     internal string Consequence => $"{Agent} gets all {Count} and can pass them on.";
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants linked secrets";
+
+    /// <inheritdoc/>
+    internal override string Headline => Fields.Count > 0 ? (Fields.Count > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Fields[0].Field} and {Fields.Count - 1} more") : Fields[0].Field) : Count;
 }

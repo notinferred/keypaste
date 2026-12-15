@@ -55,4 +55,10 @@ internal sealed class FolderAllowViewModel : PromptViewModel
 
     /// <summary>What allowing does, in one plain line.</summary>
     internal string Consequence => $"Runs and the shell hook in this folder can then ask for {Project}'s values. Kept on this computer until you remove it in Projects.";
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants to use a project in this folder";
+
+    /// <inheritdoc/>
+    internal override string Headline => Folder;
 }

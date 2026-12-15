@@ -49,7 +49,7 @@ public sealed class SearchShortcutHandBackTests
             using var fixture = new TempVault();
             using var running = await Running.UnlockedAsync(fixture);
 
-            foreach (var press in new Action[] { running.System.Press, () => TrayItem(running.App, AppTray.SearchHeader).Command!.Press() })
+            foreach (var press in new Action[] { running.System.Press, running.App.SearchAtPersonsAct })
             {
                 press();
                 var bar = await BarAsync(running);
@@ -336,9 +336,6 @@ public sealed class SearchShortcutHandBackTests
         window.KeyPressQwerty(key, (OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control) | also);
         WindowInput.Drain();
     }
-
-    private static NativeMenuItem TrayItem(App app, string header) =>
-        app.Tray!.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
 
     /// <summary>How a test's app hands back: a Mac's hide, or off a Mac sending its window behind; and what minimizing does.</summary>
     internal sealed record Options(bool Mac = true, bool LockWhenMinimized = false, TimeProvider? Clock = null);

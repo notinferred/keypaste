@@ -131,4 +131,10 @@ internal sealed partial class SaveValueViewModel : PromptViewModel, IDisposable
         Value.Dispose();
         _clipboard.Dispose();
     }
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants you to save a value";
+
+    /// <inheritdoc/>
+    internal override string Headline => Field;
 }

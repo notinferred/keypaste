@@ -81,7 +81,10 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     internal override bool OffersAlways => _offersAlways;
 
     /// <inheritdoc/>
-    internal override string AlwaysLabel => AlwaysLabelFor(_lasts);
+    internal override string AlwaysLabel => "Always allow";
+
+    /// <inheritdoc/>
+    internal override string AlwaysLine => AlwaysLineFor(_lasts, Agent);
 
     /// <inheritdoc/>
     internal override bool SaysLastsChanged => _offersAlways && _saysLastsChanged;
@@ -166,4 +169,10 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     private static string Details(ItemCandidate candidate) =>
         string.Join(" · ", new[] { candidate.Group.Length > 0 ? candidate.Group : "top level", candidate.Username, candidate.Url }.Where(part => part.Length > 0));
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants a secret";
+
+    /// <inheritdoc/>
+    internal override string Headline => ApprovalViewModel.FieldWords(Field) is null ? Field : $"{_itemTitle} {Field}";
 }

@@ -252,7 +252,7 @@ public sealed partial class SessionBrowsersTests
 
         var prompt = Assert.Single(_fixture.Channel.FramePrompts);
         Assert.Equal(("laptop", "www.shop.example", "login.sso.example"), (prompt.Pairing, prompt.Top, prompt.Frame));
-        Assert.Equal("Trust sign-in from login.sso.example on www.shop.example?", prompt.Question);
+        Assert.Equal("Allow sign-in from login.sso.example on www.shop.example?", prompt.Question);
         Assert.Equal("login.sso.example", first!.Site);
         Assert.Equal(["Shop sign-in"], first.Names.Select(name => name.Title));
         Assert.Equal(first.Names, again!.Names);

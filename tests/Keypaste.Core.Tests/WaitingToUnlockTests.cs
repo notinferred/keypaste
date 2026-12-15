@@ -57,6 +57,17 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.True(held.Asked.Length <= WaitingToUnlock.LongestAsked, $"what it asked was {held.Asked.Length} long");
     }
 
+    /// <summary>A Windows command keeps its backslashes on the row, whose words only the person reads, so its name is the program's path.</summary>
+    [Fact]
+    public void A_command_s_windows_path_keeps_its_backslashes_and_nothing_else_structural()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "keypaste run", _vault, @"run C:\tools\deploy.exe --to <prod>", out _)!;
+
+        Assert.Equal(@"run C:\tools\deploy.exe --to prod", held.Asked);
+    }
+
     [Fact]
     public void Each_requester_holds_at_most_three_and_the_list_at_most_twelve_the_rest_refused_as_busy_T81()
     {

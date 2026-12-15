@@ -117,8 +117,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </remarks>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>How many exchanges this bridge carries at once: the one on screen and the most its agent may have waiting behind it.</summary>
-    internal const int Lanes = WaitingRequests.MaximumPerAgent + 1;
+    /// <summary>How many exchanges this bridge carries at once: the most its agent may have in the waiting line, and one more for a listing or a search.</summary>
+    internal const int Lanes = WaitingRequests.MaximumPerAsker + 1;
 
     private readonly object _lanesLock = new();
     private readonly List<Lane> _lanes = [];
@@ -148,8 +148,10 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     internal TimeSpan AnswerBound { get; init; } = TimeSpan.FromSeconds(ApprovalLimits.MaximumWindowSeconds + 15);
 
     /// <summary>
-    /// The longest a credential request or a run may take: the windows of the prompts its agent can have ahead of it and its
-    /// own, as each waits its turn, and the same margin.
+    /// The longest a credential request or a run may take until the owner says its place in the waiting line: the windows of
+    /// the cards its agent can have ahead of it and its own, and the same margin. Each place the owner reports then sets the
+    /// wait to the windows ahead of it and its own (<see cref="LineWaits.For"/>), so a request far back in the line is not cut
+    /// off while it waits its turn.
     /// </summary>
     internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
 
@@ -303,6 +305,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             // the same way, and the owner's reply to the withdrawal is still read.
             using var bounded = new CancellationTokenSource(bound, Clock);
             using var withdrawing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded, bounded.Token);
+            LineWaits.Extend(bounded);
             var withdrawn = withdrawing.Token;
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);

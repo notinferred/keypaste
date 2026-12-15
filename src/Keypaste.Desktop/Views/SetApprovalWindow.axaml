@@ -7,7 +7,7 @@
                     x:DataType="vm:SetApprovalViewModel"
                     Icon="avares://keypaste-app/Assets/keypaste.ico"
                     Title="keypaste: an agent is asking for linked secrets"
-                    Width="508"
+                    Width="428"
                     SizeToContent="Height"
                     CanResize="False"
                     WindowDecorations="None"
@@ -23,15 +23,13 @@
   <!-- A claim card for a linked set, allowed once as a whole or denied: no Always allow. The fields sit in a box of fixed
        height that scrolls, as the agent's words do (THREATS.md T-2). Return presses the primary only once it is armed; Escape denies. -->
 
-  <Border Classes="claim" Classes.arming="{Binding IsArming}">
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
     <StackPanel>
       <StackPanel Classes="claim-body">
         <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
         <views:PromptHead />
 
-        <TextBlock Name="TitleText" Classes="claim-title size-15">
-          <Run Text="Give " /><Run Text="{Binding Agent}" /><Run Text=" these " /><Run Text="{Binding Count}" /><Run Text=" values?" />
-        </TextBlock>
+        <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
 
         <Border Classes="claim-block" Height="96">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -56,7 +54,8 @@
           </ScrollViewer>
         </Border>
 
-          <StackPanel Spacing="4">
+          <StackPanel >
+<Border Classes="claim-says"><StackPanel Spacing="4">
             <TextBlock Name="SaysText" Classes="claim-label size-11" Text="{Binding SaysLabel}" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}" />
             <Border Classes="claim-quote">
               <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -66,6 +65,7 @@
                 </DockPanel>
               </ScrollViewer>
             </Border>
+</StackPanel></Border>
           </StackPanel>
 
         <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
@@ -91,15 +91,12 @@
               <TextBlock Grid.Row="4" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
             </Grid>
           </StackPanel>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="claim deny" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="claim primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
       </StackPanel>
-
-      <Border Classes="claim-rule" />
-
-      <StackPanel Classes="claim-foot">
-        <Button Name="Deny" Classes="claim keyed" Content="Deny" Tag="esc" Command="{Binding DenyCommand}" />
-        <Button Name="AllowOnce" Classes="claim primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
-      </StackPanel>
-      <ProgressBar Name="TimeBar" Classes="claim-time" Value="{Binding TimeLeft}" AutomationProperties.Name="{Binding DeniesIn}" />
     </StackPanel>
   </Border>
 

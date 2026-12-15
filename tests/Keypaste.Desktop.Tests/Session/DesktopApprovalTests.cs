@@ -149,7 +149,6 @@ public sealed class DesktopApprovalTests
         { "deny", AuditMethod.Prompt },
         { "escape", AuditMethod.Prompt },
         { "close", AuditMethod.Prompt },
-        { "timeout", AuditMethod.TimedOut },
         { "lock", AuditMethod.VaultLocked },
     };
 
@@ -173,9 +172,6 @@ public sealed class DesktopApprovalTests
                     break;
                 case "close":
                     window.Close();
-                    break;
-                case "timeout":
-                    app.Clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
                     break;
                 case "lock":
                     app.Authority.Session.Lock(VaultLockReason.Manual);
@@ -215,11 +211,40 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// A bridge that withdraws its request, as it does when its client cancels, takes the prompt down
-    /// and is answered as cancelled, then hangs up.
+    /// A card nobody answers denies at its time, and stays up saying it expired and nothing was given, its answers gone, until
+    /// dismissed, so the next card never appears under a click aimed at it.
     /// </summary>
     [Fact]
-    public Task A_bridge_that_withdraws_its_request_takes_the_prompt_down() =>
+    public Task A_timeout_denies_and_leaves_the_card_saying_it_expired_until_dismissed() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var app = await PromptedApp.StartAsync();
+            var reply = app.Ask();
+            var window = await app.PromptAsync();
+            await app.ArmAsync();
+
+            app.Clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultWindowSeconds));
+            var answered = await reply.WaitAsync(_wait, Token);
+
+            Assert.NotNull(answered);
+            Assert.Equal((AuditDecision.Denied, AuditMethod.TimedOut), (answered.Decision, answered.Method));
+            Assert.Null(answered.Value);
+            var card = (PromptViewModel)window.DataContext!;
+            await PromptedApp.UntilAsync(() => card.IsExpired);
+            Assert.True(window.IsVisible, "the expired card came down before it was dismissed");
+            Assert.False(card.AllowOnceCommand.CanExecute(null));
+            Assert.False(app.Authority.ShowPrompt());
+
+            Key(window, PhysicalKey.Escape);
+            await PromptedApp.WithdrawnAsync(window);
+        });
+
+    /// <summary>
+    /// A bridge that withdraws its request, as it does when its client cancels, is answered as cancelled and hangs up, and its
+    /// card stays saying it expired until dismissed.
+    /// </summary>
+    [Fact]
+    public Task A_bridge_that_withdraws_its_request_leaves_the_card_saying_it_expired() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -234,6 +259,11 @@ public sealed class DesktopApprovalTests
             Assert.NotNull(answered);
             Assert.Equal((AuditDecision.Denied, AuditMethod.Cancelled), (answered.Decision, answered.Method));
             Assert.Null(answered.Value);
+            var card = (PromptViewModel)window.DataContext!;
+            await PromptedApp.UntilAsync(() => card.IsExpired);
+            Assert.Equal(PromptViewModel.ExpiredText, "Expired, nothing was given.");
+
+            card.DismissCommand.Execute(null);
             await PromptedApp.WithdrawnAsync(window);
         });
 
@@ -602,8 +632,8 @@ public sealed class DesktopApprovalTests
     }
 
     /// <summary>
-    /// A click on Allow once in a prompt behind another window only brings the prompt forward, with nothing focused: its allows
-    /// cannot be pressed, by a click or a screen reader's invoke, until the window is in front, and then a click answers (T-11).
+    /// A click on Allow once in a prompt behind another window only brings the prompt forward, with nothing focused, and answers
+    /// nothing; then a click answers (T-11).
     /// </summary>
     [Fact]
     public Task A_click_on_Allow_once_in_a_prompt_not_in_front_brings_it_forward_and_answers_nothing() =>
@@ -616,7 +646,6 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             Assert.False(IsInFront(window));
-            Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyEnabled);
             Click(window, "AllowOnce");
 
             Assert.False(IsAnswered(window), "a click on a prompt not in front answered it");
@@ -627,6 +656,37 @@ public sealed class DesktopApprovalTests
             Click(window, "AllowOnce");
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
         });
+
+    /// <summary>
+    /// A screen reader's invoke of Allow once on a card not in front, as VoiceOver's press is, since its focus does not move the
+    /// window's, brings the card in front and answers nothing; the allow stays available to it, and its next invoke, with the
+    /// card in front, answers (T-11).
+    /// </summary>
+    [Fact]
+    public Task A_screen_readers_invoke_on_a_card_not_in_front_brings_it_forward_and_answers_nothing() =>
+        HeadlessSession.On(async () =>
+        {
+            await using var app = await PromptedApp.StartAsync();
+            var reply = app.Ask();
+            var window = await app.PromptAsync();
+            WindowInput.Deactivate(window);
+            WindowInput.Drain();
+            var allow = window.FindControl<Button>("AllowOnce")!;
+
+            Assert.True(allow.IsEffectivelyEnabled, "a screen reader found Allow once disabled on a card without focus");
+            Invoke(allow);
+            WindowInput.Drain();
+
+            Assert.False(IsAnswered(window), "a screen reader's invoke on a card not in front answered it");
+            Assert.True(window.IsActive);
+
+            await PromptedApp.UntilAsync(() => IsInFront(window));
+            Invoke(allow);
+            Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
+        });
+
+    private static void Invoke(Button button) =>
+        ((Avalonia.Automation.Provider.IInvokeProvider)Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(button)).Invoke();
 
     /// <summary>
     /// A platform delivers the press that activates a window with the activation or just after it, as macOS does with a first
@@ -890,10 +950,11 @@ public sealed class DesktopApprovalTests
             var first = await app.PromptAsync();
             await givingUp.CancelAsync();
             await withdrawn.WaitAsync(_wait, Token);
-            await PromptedApp.WithdrawnAsync(first);
+            await PromptedApp.UntilAsync(() => ((PromptViewModel)first.DataContext!).IsExpired);
 
             Assert.False(app.Authority.ShowPrompt());
-            Assert.False(first.IsVisible);
+            ((PromptViewModel)first.DataContext!).DismissCommand.Execute(null);
+            await PromptedApp.WithdrawnAsync(first);
 
             // A bridge that withdraws a request hangs up, so the next request comes on another.
             await using var other = await app.ConnectAsync();
@@ -959,9 +1020,9 @@ public sealed class DesktopApprovalTests
             imitating.Close();
         });
 
-    /// <summary>The requester line names the agent as it named itself and the app keypaste read that in, and pointing at it says keypaste can't check the name.</summary>
+    /// <summary>The head names the agent as it named itself, what it wants and the app keypaste read the name in, and pointing at it says keypaste can't check the name.</summary>
     [Fact]
-    public Task The_requester_line_names_the_agent_and_its_app_and_says_the_name_is_unchecked() =>
+    public Task The_head_names_the_agent_and_its_app_and_says_the_name_is_unchecked() =>
         HeadlessSession.On(() =>
         {
             var prompt = ApprovalPrompt.For("claude-code", new EntryName("work", "github"), "password", "deploy the app") with { Identity = new RequesterIdentity("claude-code", "Terminal") };
@@ -970,9 +1031,9 @@ public sealed class DesktopApprovalTests
             WindowInput.Drain();
 
             // The header is a control of its own, whose names the window can't find.
-            var requester = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "Requester");
-            var line = requester.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RequesterText");
-            Assert.Equal("claude-code \u00b7 Terminal", string.Concat(line.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
+            var requester = window.GetVisualDescendants().OfType<DockPanel>().Single(panel => panel.Name == "Requester");
+            var line = requester.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");
+            Assert.Equal("claude-code wants a secret \u00b7 Terminal", string.Concat(line.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
             Assert.Equal("The name the agent gave itself; keypaste can't check it.", ToolTip.GetTip(requester));
             Assert.Equal("The name the agent gave itself; keypaste can't check it.", AutomationProperties.GetHelpText(requester));
 
@@ -1045,7 +1106,7 @@ public sealed class DesktopApprovalTests
             var reply = app.Ask();
             var window = await app.PromptAsync();
 
-            var bar = window.FindControl<ProgressBar>("TimeBar")!;
+            var bar = AlwaysPromptWindowTests.Descendant<ProgressBar>(window, "TimeBar");
             var prompt = (PromptViewModel)window.DataContext!;
             Assert.Equal(("Denies in 0:45", 1d), (AutomationProperties.GetName(bar), prompt.TimeLeft));
 

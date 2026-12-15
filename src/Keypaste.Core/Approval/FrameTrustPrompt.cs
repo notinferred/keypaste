@@ -25,9 +25,9 @@ public sealed record FrameTrustPrompt
     public required string Frame { get; init; }
 
     /// <summary>The question, naming both hosts.</summary>
-    public string Question => $"Trust sign-in from {Frame} on {Top}?";
+    public string Question => $"Allow sign-in from {Frame} on {Top}?";
 
-    /// <summary>What trusting it does, in keypaste's words.</summary>
+    /// <summary>What allowing it does, in keypaste's words.</summary>
     public string Explanation =>
-        $"{Top} shows a sign-in form from {Frame}. If you trust it, keypaste offers {Frame}'s logins there, never {Top}'s, in this browser until you remove it in Settings › Browser fill. {Top} can draw over that form, so trust it only if you trust {Top}.";
+        $"{Top} shows a sign-in form from {Frame}. If you allow it, keypaste offers {Frame}'s logins there, never {Top}'s, in this browser until you remove it in Settings › Browser fill. {Top} can draw over that form, so allow it only on a site you know.";
 }

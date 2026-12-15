@@ -42,7 +42,7 @@ public sealed class SetApprovalWindowTests
             DrawnFrame.Capture(window);
 
             Assert.Equal("claude-code", Text(window, "ClientText"));
-            Assert.Equal("Give claude-code these 3 values?", Drawn(window, "TitleText"));
+            Assert.Equal("host and 2 more", Drawn(window, "TitleText"));
             Assert.Equal("billing-bot", Text(window, "LabelText"));
             Assert.Equal("keypaste.request_linked_set", Text(window, "ToolText"));
             Assert.Equal("work/db \u00b7 host, work/db \u00b7 password, work/ssh/deploy \u00b7 password", Text(window, "EntriesText"));

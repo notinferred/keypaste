@@ -180,6 +180,16 @@ internal sealed class PromptedApp : IAsyncDisposable
 
     internal static async Task WithdrawnAsync(Window window) => await Until(() => !window.IsVisible);
 
+    /// <summary>Waits for a card whose request ran out of time to say it expired, still up, and then dismisses it and waits for it to come down.</summary>
+    internal static async Task ExpiredAsync(Window window)
+    {
+        var card = (Keypaste.Desktop.ViewModels.PromptViewModel)window.DataContext!;
+        await Until(() => card.IsExpired);
+        Assert.True(window.IsVisible, "the expired card came down before it was dismissed");
+        card.DismissCommand.Execute(null);
+        await WithdrawnAsync(window);
+    }
+
     /// <summary>A <c>keypaste run --session</c> request for the <c>ci</c> project on this bridge's connection.</summary>
     internal Task<EnvReply?> AskEnv(CancellationToken? cancellationToken = null) =>
         _client!.ReleaseEnvAsync(Env(), cancellationToken ?? Token).AsTask();

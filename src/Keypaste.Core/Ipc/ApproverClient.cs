@@ -462,13 +462,15 @@ public sealed class ApproverClient : IAsyncDisposable
             cancellationToken.ThrowIfCancellationRequested();
             await _framer.WriteAsync(request, cancellationToken).ConfigureAwait(false);
 
+            var heard = LinePlaces.Heard;
+
             if (!withdrawable)
             {
-                return await _framer.ReadAsync(replyFrameBytes, cancellationToken).ConfigureAwait(false);
+                return await ReplyAsync(replyFrameBytes, heard, cancellationToken).ConfigureAwait(false);
             }
 
             // Not read under the caller's token: a withdrawn request's reply is still read, below.
-            var reading = _framer.ReadAsync(replyFrameBytes, CancellationToken.None).AsTask();
+            var reading = ReplyAsync(replyFrameBytes, heard, CancellationToken.None);
 
             try
             {
@@ -489,6 +491,22 @@ public sealed class ApproverClient : IAsyncDisposable
             // the caller gave up, or one abandoned request wedges the connection permanently.
             _oneAtATime.Release();
         }
+    }
+
+    /// <summary>Reads the reply, telling <paramref name="heard"/> each place in the waiting line the owner reports before it.</summary>
+    private async Task<byte[]?> ReplyAsync(int replyFrameBytes, Action<int>? heard, CancellationToken cancellationToken)
+    {
+        while (await _framer.ReadAsync(replyFrameBytes, cancellationToken).ConfigureAwait(false) is { } frame)
+        {
+            if (!ApproverProtocol.TryDecodeWaiting(frame, out var place))
+            {
+                return frame;
+            }
+
+            heard?.Invoke(place);
+        }
+
+        return null;
     }
 
     /// <summary>Withdraws the request the caller gave up on, and reads the owner's reply to it, or nothing once the wait is over.</summary>

@@ -45,7 +45,7 @@ internal sealed partial class FrameTrustItem(FrameTrust trust) : ObservableObjec
     internal string Name { get; } = $"{trust.Frame} on {trust.Top}";
 
     /// <summary>The pairing and when it was trusted: Chrome on Mac · trusted 2026-11-25.</summary>
-    internal string Summary { get; } = $"{trust.Pairing} · trusted {PersonTime.Date(trust.Created.ToLocalTime())}";
+    internal string Summary { get; } = $"{trust.Pairing} · allowed {PersonTime.Date(trust.Created.ToLocalTime())}";
 
     [ObservableProperty]
     internal partial bool IsConfirmingRemove { get; set; }
@@ -161,8 +161,8 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
 
         var removed = _authority.RemoveFrameTrust(row.Trust);
         Message = removed.Removed
-            ? $"keypaste no longer trusts sign-in from {row.Name}. It asks again before listing logins there."
-            : $"Sign-in from {row.Name} is still trusted: {removed.Reason?.TrimEnd('.')}. Try again.";
+            ? $"keypaste no longer allows sign-in from {row.Name}. It asks again before listing logins there."
+            : $"Sign-in from {row.Name} is still allowed: {removed.Reason?.TrimEnd('.')}. Try again.";
         Frames = ReadFrames();
     }
 

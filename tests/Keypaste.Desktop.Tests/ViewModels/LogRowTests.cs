@@ -158,9 +158,9 @@ public sealed class LogRowTests
         var removed = Row(Entry("browser", "granted", "removed") with { Field = "trust" });
 
         Assert.Equal(("Filled a login", "Continued your pick", LogTone.Ok), (continued.Action, continued.Result, continued.Tone));
-        Assert.Equal("Trusted a sign-in frame", trusted.Action);
-        Assert.Equal(("Asked to trust a sign-in frame", LogTone.Danger), (refused.Action, refused.Tone));
-        Assert.Equal("Stopped trusting a sign-in frame", removed.Action);
+        Assert.Equal("Allowed a sign-in frame", trusted.Action);
+        Assert.Equal(("Asked to allow a sign-in frame", LogTone.Danger), (refused.Action, refused.Tone));
+        Assert.Equal("Stopped allowing a sign-in frame", removed.Action);
 
         // Each is the person's, in their browser but for the trust they removed in keypaste, and none is a lookup to hide.
         Assert.All([continued, trusted, refused], row => Assert.Equal((true, true, false), (row.ByYou, row.ByBrowser, row.IsLookup)));

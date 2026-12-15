@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
@@ -14,10 +16,11 @@ using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// Always allow on the app's claim card answers in one step, as Allow once does: a click answers at once, and a key presses
-/// it only once the prompt is armed. It stands alone at the card's bottom left, away from Deny and Allow once at the
-/// right, and Tab's first stop is Deny. Its name follows how long it lasts: Allow until locked, or Always allow. A prompt that
-/// offers no always shows no button and says why in Details.
+/// Always allow on the app's card answers in one step, as Allow once does: a click answers at once, and a key presses it only
+/// once the prompt is armed. The answers sit in one row, Deny, then Allow once, then Always allow, the card opens with nothing
+/// focused and Tab's first stop is Deny. The button is always named Always allow, and one quiet line under the answers says what
+/// it keeps and how long, as the setting Always allow lasts says. A prompt that offers no always shows no button and no line,
+/// and says why in Details.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class AlwaysPromptWindowTests
@@ -38,7 +41,7 @@ public sealed class AlwaysPromptWindowTests
             var window = await screen.ShownAsync();
 
             Assert.Equal("Don't ask again for Claude Code and this key until the vault locks. Agents › Every agent sets how long this lasts.", ToolTip.GetTip(window.FindControl<Button>("AlwaysAllow")!));
-            Assert.Equal("Give Claude Code the password for github?", Drawn(window, "TitleText"));
+            Assert.Equal("github password", Drawn(window, "TitleText"));
             Assert.False(IsArmed(window));
             Click(window, "AlwaysAllow");
 
@@ -66,7 +69,7 @@ public sealed class AlwaysPromptWindowTests
         });
 
     [Fact]
-    public Task Always_allow_stands_alone_at_the_left_and_Deny_and_Allow_once_at_the_right_and_Tab_starts_on_Deny() =>
+    public Task The_answers_are_one_row_Deny_Allow_once_Always_allow_and_Tab_starts_on_Deny_from_nothing_focused() =>
         HeadlessSession.On(async () =>
         {
             var screen = new Screen();
@@ -76,20 +79,20 @@ public sealed class AlwaysPromptWindowTests
             var deny = window.FindControl<Button>("Deny")!;
             var once = window.FindControl<Button>("AllowOnce")!;
 
-            Assert.Equal(["Allow until locked", "Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
+            Assert.Equal(["Deny", "Allow once", "Always allow"], Answers(window));
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Tap(window, PhysicalKey.Tab);
             Assert.True(deny.IsFocused, "Tab from nothing focused did not reach Deny");
-            always.Focus();
-            Tap(window, PhysicalKey.Tab);
-            Assert.True(deny.IsFocused, "Tab from Always allow did not reach Deny");
             Tap(window, PhysicalKey.Tab);
             Assert.True(once.IsFocused, "Tab from Deny did not reach Allow once");
+            Tap(window, PhysicalKey.Tab);
+            Assert.True(always.IsFocused, "Tab from Allow once did not reach Always allow");
 
-            var (alwaysAt, denyAt, onceAt) = (Within(always, window), Within(deny, window), Within(once, window));
-            Assert.Equal(alwaysAt.Y, denyAt.Y);
+            var (denyAt, onceAt, alwaysAt) = (Within(deny, window), Within(once, window), Within(always, window));
             Assert.Equal(denyAt.Y, onceAt.Y);
-            Assert.True(denyAt.Left - alwaysAt.Right > 2 * (onceAt.Left - denyAt.Right), $"Always allow at {alwaysAt}, Deny at {denyAt}, Allow once at {onceAt}");
+            Assert.Equal(onceAt.Y, alwaysAt.Y);
+            Assert.True(denyAt.Right < onceAt.Left && onceAt.Right < alwaysAt.Left, $"Deny at {denyAt}, Allow once at {onceAt}, Always allow at {alwaysAt}");
+            Assert.Equal("Always allow stops asking for Claude Code and this key until the vault locks.", Descendant<TextBlock>(window, "AlwaysLine").Text);
 
             Key(window, PhysicalKey.Escape);
             Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
@@ -106,6 +109,7 @@ public sealed class AlwaysPromptWindowTests
 
             Assert.Equal("Always allow", always.Content);
             Assert.Equal("Don't ask again for Claude Code and this key. Change it in Agents › Claude Code.", ToolTip.GetTip(always));
+            Assert.Equal("Always allow stops asking for Claude Code and this key until you remove it in Limits.", Descendant<TextBlock>(window, "AlwaysLine").Text);
             Assert.False(window.FindControl<Control>("LastsChangedLine")!.IsEffectivelyVisible);
 
             Key(window, PhysicalKey.Escape);
@@ -146,11 +150,21 @@ public sealed class AlwaysPromptWindowTests
             WindowInput.Drain();
 
             Assert.False(plain.FindControl<Button>("AlwaysAllow")!.IsEffectivelyVisible);
+            Assert.False(Descendant<TextBlock>(plain, "AlwaysLine").IsEffectivelyVisible, "the always-allow line showed where Always allow is not offered");
             Assert.Equal(
                 "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't remember an answer for it.",
                 Text(plain, "NoAlwaysText"));
             plain.Close();
         });
+
+    /// <summary>The answers' labels on view, in their order in the row.</summary>
+    private static string[] Answers(Window window) =>
+        [.. window.GetVisualDescendants().OfType<UniformGrid>().Single(grid => grid.Classes.Contains("claim-answers")).Children.OfType<Button>().Where(button => button.IsVisible).Select(button => button.Content as string ?? string.Empty)];
+
+    /// <summary>A named control inside the card's head or foot, which keep names of their own.</summary>
+    internal static T Descendant<T>(Window window, string name)
+        where T : Control =>
+        window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
     private static Rect Within(Control control, Window window) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
 

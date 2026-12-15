@@ -232,6 +232,9 @@ internal sealed partial class App : Application, IDisposable
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
 
+        // A system sheet that unlocked the vault for a waiting request hands the focus to this window as the request's card appears.
+        _window.Activated += (_, _) => prompts.ReclaimFocus();
+
         if (_preferences.Current.Window is { } left)
         {
             _window.Restore(left);
@@ -290,10 +293,12 @@ internal sealed partial class App : Application, IDisposable
         _tray = new AppTray(
             this,
             OpenWindowAtPersonsAct,
-            SearchAtPersonsAct,
+            () => { OpenWindowAtPersonsAct(); _shell?.OpenGeneratorCommand.Press(); },
             LockAtPersonsAct,
             () => _vaults?.Unlocked.Count > 0,
-            Quit);
+            () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
+            Quit,
+            () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
         _tray.Show(_preferences.StaysInTray);
         _searchShortcut = GlobalShortcutFor is { } system ? new SearchShortcut(system(), _preferences, SearchAtPersonsAct) : null;
         _preferences.Changed += OnPreferencesChanged;
@@ -1327,6 +1332,9 @@ internal sealed partial class App : Application, IDisposable
             }
 
             _tray?.Refresh();
+
+            // A card left up to say its request expired goes with the lock, as the requests still asking did.
+            vaults.Turns.DismissHeld();
 
             // The Dock icon stays only while the window shows or a vault is unlocked.
             if (vaults.Unlocked.Count == 0 && _window is { IsVisible: false })

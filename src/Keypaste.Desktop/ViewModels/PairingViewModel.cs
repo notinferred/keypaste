@@ -72,4 +72,16 @@ internal sealed class PairingViewModel : PromptViewModel
     internal string? NameProblem => _prompt.NameProblem(_name);
 
     internal bool HasNameProblem => NameProblem is not null;
+
+    /// <inheritdoc/>
+    internal override string Wants => "wants to pair";
+
+    /// <inheritdoc/>
+    internal override string Headline => string.Empty;
+
+    /// <inheritdoc/>
+    internal override bool AsksFromBrowser => true;
+
+    /// <inheritdoc/>
+    internal override string Who => RequesterAgent.Length > 0 ? Agent : "A browser";
 }

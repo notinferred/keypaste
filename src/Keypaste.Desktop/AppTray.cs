@@ -1,52 +1,90 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform;
 
 namespace Keypaste.Desktop;
 
-/// <summary>The icon in the macOS menu bar or the Windows and Linux tray, with Open, Search…, Lock and Quit.</summary>
+/// <summary>
+/// The icon in the macOS menu bar or the Windows and Linux tray, and its menu as DESIGN draws it: a status row saying what is
+/// unlocked, then Open keypaste, Generate password and Lock, then Settings…, then Quit keypaste.
+/// </summary>
 internal sealed class AppTray : IDisposable
 {
     internal const string OpenHeader = "Open keypaste";
-    internal const string SearchHeader = "Search…";
+    internal const string GenerateHeader = "Generate password";
     internal const string LockHeader = "Lock";
+    internal const string SettingsHeader = "Settings\u2026";
     internal const string QuitHeader = "Quit keypaste";
+
+    /// <summary>The Dock menu's Search…, which the tray menu no longer carries.</summary>
+    internal const string SearchHeader = "Search\u2026";
 
     private readonly Application _application;
     private readonly Func<bool> _canLock;
+    private readonly Func<string> _status;
+    private readonly NativeMenuItem _state;
     private readonly NativeMenuItem _open;
-    private readonly NativeMenuItem _search;
     private readonly NativeMenuItem _lock;
-    private readonly NativeMenuItem _quit;
     private TrayIcon? _icon;
 
-    internal AppTray(Application application, Action open, Action search, Action lockNow, Func<bool> canLock, Action quit)
+    /// <param name="application">The application the icon is listed on.</param>
+    /// <param name="open">Brings the window forward.</param>
+    /// <param name="generate">Opens the password generator.</param>
+    /// <param name="lockNow">Locks every open vault.</param>
+    /// <param name="canLock">Whether a vault is open to lock.</param>
+    /// <param name="settings">Opens Settings.</param>
+    /// <param name="quit">Quits keypaste.</param>
+    /// <param name="status">The status row's words: what is unlocked, or that everything is locked.</param>
+    internal AppTray(Application application, Action open, Action generate, Action lockNow, Func<bool> canLock, Action settings, Action quit, Func<string> status)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(open);
-        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(generate);
         ArgumentNullException.ThrowIfNull(lockNow);
         ArgumentNullException.ThrowIfNull(canLock);
+        ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
+        ArgumentNullException.ThrowIfNull(status);
 
         _application = application;
         _canLock = canLock;
-        _open = new NativeMenuItem(OpenHeader) { Command = new RelayCommand(open) };
-        _search = new NativeMenuItem(SearchHeader) { Command = new RelayCommand(search) };
-        _lock = new NativeMenuItem(LockHeader) { Command = new RelayCommand(lockNow, canLock) };
-        _quit = new NativeMenuItem(QuitHeader) { Command = new RelayCommand(quit) };
+        _status = status;
+
+        // The shortcuts are the app's own, shown as hints; the menu bar's Command is the Mac's, Control elsewhere.
+        var command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        _state = new NativeMenuItem(status()) { IsEnabled = false };
+        _open = new NativeMenuItem(OpenHeader) { Command = new RelayCommand(open), Gesture = new KeyGesture(Key.O, command) };
+        var generating = new NativeMenuItem(GenerateHeader) { Command = new RelayCommand(generate), Gesture = new KeyGesture(Key.G, command | KeyModifiers.Alt) };
+        _lock = new NativeMenuItem(LockHeader) { Command = new RelayCommand(lockNow, canLock), Gesture = new KeyGesture(Key.L, command) };
+        var opening = new NativeMenuItem(SettingsHeader) { Command = new RelayCommand(settings), Gesture = new KeyGesture(Key.OemComma, command) };
+        var quitting = new NativeMenuItem(QuitHeader) { Command = new RelayCommand(quit), Gesture = new KeyGesture(Key.Q, command) };
 
         Menu = new NativeMenu();
+        Menu.Add(_state);
+        Menu.Add(new NativeMenuItemSeparator());
         Menu.Add(_open);
-        Menu.Add(_search);
+        Menu.Add(generating);
         Menu.Add(_lock);
         Menu.Add(new NativeMenuItemSeparator());
-        Menu.Add(_quit);
+        Menu.Add(opening);
+        Menu.Add(new NativeMenuItemSeparator());
+        Menu.Add(quitting);
         Menu.NeedsUpdate += (_, _) => Refresh();
         Refresh();
     }
 
     internal NativeMenu Menu { get; }
+
+    /// <summary>The status row: the one vault unlocked, how many are, or that every vault is locked.</summary>
+    /// <param name="unlocked">The names of the unlocked vaults.</param>
+    /// <returns>The row's words.</returns>
+    internal static string Status(IReadOnlyList<string> unlocked) => unlocked.Count switch
+    {
+        0 => "Locked",
+        1 => $"{unlocked[0]} unlocked",
+        var count => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} vaults unlocked"),
+    };
 
     internal bool IsShown => _icon?.IsVisible == true;
 
@@ -91,8 +129,12 @@ internal sealed class AppTray : IDisposable
         }
     }
 
-    /// <summary>Lock is offered only while a vault is open.</summary>
-    internal void Refresh() => _lock.IsEnabled = _canLock();
+    /// <summary>Lock is offered only while a vault is open, and the status row says what is unlocked.</summary>
+    internal void Refresh()
+    {
+        _lock.IsEnabled = _canLock();
+        _state.Header = _status();
+    }
 
     public void Dispose()
     {
