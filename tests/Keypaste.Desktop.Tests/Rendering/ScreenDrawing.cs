@@ -1232,7 +1232,7 @@ internal static class ScreenDrawing
         Save(window, output, "04-settings-account-delete");
         settingsScreen.Account.CancelCommand.Execute(null);
 
-        // Agents: the Connect sheet, then an agent's rules with Per category… open.
+        // Agents: the Connect sheet, then an agent's rules with Per type… open.
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         WindowInput.Drain();
         var agentsScreen = Assert.IsType<AgentActivityViewModel>(shell.Content);

@@ -648,11 +648,11 @@
   <data name="AskEveryTime" xml:space="preserve"><value>Ask every time</value></data>
   <data name="AllowWithoutAsking" xml:space="preserve"><value>Allow without asking</value></data>
   <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
-  <data name="EachKindsDefault" xml:space="preserve"><value>Each category's default</value></data>
-  <data name="VariesByKind" xml:space="preserve"><value>Varies by kind</value></data>
+  <data name="EachTypesDefault" xml:space="preserve"><value>Each type's default</value></data>
+  <data name="VariesByType" xml:space="preserve"><value>Varies by type</value></data>
   <data name="UseTheDefault" xml:space="preserve"><value>Use the default</value></data>
   <data name="UseTheDefaults" xml:space="preserve"><value>Use the defaults</value></data>
-  <data name="PerKindEllipsis" xml:space="preserve"><value>Per category…</value></data>
+  <data name="PerTypeEllipsis" xml:space="preserve"><value>Per type…</value></data>
   <data name="SetItUpByHand" xml:space="preserve"><value>Set it up by hand</value></data>
   <data name="Ask" xml:space="preserve"><value>Ask</value></data>
   <data name="Allow" xml:space="preserve"><value>Allow</value></data>

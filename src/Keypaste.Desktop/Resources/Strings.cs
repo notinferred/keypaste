@@ -308,9 +308,9 @@ public static class Strings
     public static string DownloadingKeypasteValue => Manager.GetString("DownloadingKeypasteValue", CultureInfo.CurrentUICulture)!;
     public static string Duplicate => Manager.GetString("Duplicate", CultureInfo.CurrentUICulture)!;
     public static string EachKindOfValueIsAskedAllowedOrBlocked => Manager.GetString("EachKindOfValueIsAskedAllowedOrBlocked", CultureInfo.CurrentUICulture)!;
-    public static string EachKindsDefault => Manager.GetString("EachKindsDefault", CultureInfo.CurrentUICulture)!;
     public static string EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere => Manager.GetString("EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere", CultureInfo.CurrentUICulture)!;
     public static string EachRunIsStillAskedAnAgentsPageCanChangeIt => Manager.GetString("EachRunIsStillAskedAnAgentsPageCanChangeIt", CultureInfo.CurrentUICulture)!;
+    public static string EachTypesDefault => Manager.GetString("EachTypesDefault", CultureInfo.CurrentUICulture)!;
     public static string EachValueBecomesAProtectedFieldNamedX966a34 => Manager.GetString("EachValueBecomesAProtectedFieldNamedX966a34", CultureInfo.CurrentUICulture)!;
     public static string EarlierVersions => Manager.GetString("EarlierVersions", CultureInfo.CurrentUICulture)!;
     public static string Edit => Manager.GetString("Edit", CultureInfo.CurrentUICulture)!;
@@ -787,7 +787,7 @@ public static class Strings
     public static string PasteStandardName => Manager.GetString("PasteStandardName", CultureInfo.CurrentUICulture)!;
     public static string PasteUnchanged => Manager.GetString("PasteUnchanged", CultureInfo.CurrentUICulture)!;
     public static string PastedIntoValue => Manager.GetString("PastedIntoValue", CultureInfo.CurrentUICulture)!;
-    public static string PerKindEllipsis => Manager.GetString("PerKindEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string PerTypeEllipsis => Manager.GetString("PerTypeEllipsis", CultureInfo.CurrentUICulture)!;
     public static string PickedForStage => Manager.GetString("PickedForStage", CultureInfo.CurrentUICulture)!;
     public static string Places => Manager.GetString("Places", CultureInfo.CurrentUICulture)!;
     public static string PlugInAYubiKeyWhoseSlotIsX754e43 => Manager.GetString("PlugInAYubiKeyWhoseSlotIsX754e43", CultureInfo.CurrentUICulture)!;
@@ -1245,7 +1245,7 @@ public static class Strings
     public static string ValueUsersOnThisServer => Manager.GetString("ValueUsersOnThisServer", CultureInfo.CurrentUICulture)!;
     public static string Values => Manager.GetString("Values", CultureInfo.CurrentUICulture)!;
     public static string ValuesTagValueIsntAStageName => Manager.GetString("ValuesTagValueIsntAStageName", CultureInfo.CurrentUICulture)!;
-    public static string VariesByKind => Manager.GetString("VariesByKind", CultureInfo.CurrentUICulture)!;
+    public static string VariesByType => Manager.GetString("VariesByType", CultureInfo.CurrentUICulture)!;
     public static string Vault => Manager.GetString("Vault", CultureInfo.CurrentUICulture)!;
     public static string VaultAccess => Manager.GetString("VaultAccess", CultureInfo.CurrentUICulture)!;
     public static string VaultLabel => Manager.GetString("VaultLabel", CultureInfo.CurrentUICulture)!;

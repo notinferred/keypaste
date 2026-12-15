@@ -10,8 +10,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// An agent's rules on its page, as a person meets them: one menu for what it gets when it asks, each kind's own menu
-/// under Per category…, the rules kept exactly as they were stored, and no choice releasing a kind unasked without the
+/// An agent's rules on its page, as a person meets them: one menu for what it gets when it asks, each type's own menu
+/// under Per type…, the rules kept exactly as they were stored, and no choice releasing a type unasked without the
 /// person's confirmation.
 /// </summary>
 /// <remarks>Rules are security behaviour, so each change is read back from the sealed file the authority keeps.</remarks>
@@ -30,8 +30,8 @@ public sealed class AgentRulesMenuTests
         Assert.Equal("When Claude Code asks", Avalonia.Automation.AutomationProperties.GetName(asks));
         Assert.Contains(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When Claude Code asks", IsEffectivelyVisible: true });
         Assert.DoesNotContain(agents.Window.GetVisualDescendants().OfType<FieldRow>(), row => row is { Label: "When it asks", IsEffectivelyVisible: true });
-        Assert.Equal(["Each category's default", "Ask every time", "Block"], Words(agents, asks));
-        Assert.Equal("Each category's default", Chosen(asks));
+        Assert.Equal(["Each type's default", "Ask every time", "Block"], Words(agents, asks));
+        Assert.Equal("Each type's default", Chosen(asks));
         Assert.False(PerKind(agents).IsExpanded);
         Assert.Empty(Visible(agents, "KindAsks"));
 
@@ -50,7 +50,7 @@ public sealed class AgentRulesMenuTests
         Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.PrivateKey), _agent));
 
         // Text values are Allow by default, so following the defaults again is confirmed first.
-        Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
+        Choose(agents, Single(agents, "AgentAsks"), "Each type's default");
         Assert.StartsWith("Claude Code will receive every text, URL, email", ConfirmationText(agents), StringComparison.Ordinal);
         Press(agents, "ConfirmLoosening");
 
@@ -59,7 +59,7 @@ public sealed class AgentRulesMenuTests
     });
 
     /// <summary>
-    /// An agent whose kinds differ shows each kind's stored rule under Per category…, opened, an own Ask that matches the default
+    /// An agent whose types differ shows each type's stored rule under Per type…, opened, an own Ask that matches the default
     /// included; reading, and reading again, writes nothing.
     /// </summary>
     [Fact]
@@ -75,7 +75,7 @@ public sealed class AgentRulesMenuTests
 
         Open(agents);
 
-        Assert.Equal("Varies by kind", Chosen(Single(agents, "AgentAsks")));
+        Assert.Equal("Varies by type", Chosen(Single(agents, "AgentAsks")));
         Assert.True(PerKind(agents).IsExpanded);
         var kinds = Visible(agents, "KindAsks").ToDictionary(menu => Avalonia.Automation.AutomationProperties.GetName(menu)!, Chosen);
         Assert.Equal(RuledType.All.Count, kinds.Count);
@@ -143,7 +143,7 @@ public sealed class AgentRulesMenuTests
         agents.Model.Selected!.Settings!.Refresh();
         agents.Settle();
 
-        Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
+        Choose(agents, Single(agents, "AgentAsks"), "Each type's default");
         Assert.Equal("Claude Code will receive every note value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
         Change(agents, "every agent", rules => rules.Allowing(FieldType.Secret));
@@ -184,7 +184,7 @@ public sealed class AgentRulesMenuTests
         return rules;
     }
 
-    /// <summary>The kinds the agent receives without being asked.</summary>
+    /// <summary>The types the agent receives without being asked.</summary>
     private static HashSet<RuledType> Released(AgentRules rules) =>
         [.. RuledType.All.Where(type => rules.ForTarget(type, _agent).Rule == AccessRule.Allow)];
 

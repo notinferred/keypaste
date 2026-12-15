@@ -64,7 +64,7 @@ To let every agent ask to run commands, turn on May run commands in Agents › E
 A terminal can't prove a person agreed, so an Allow is made in the app:
 
 1. In Agents, choose Claude Code.
-2. Under When Claude Code asks, choose Per category….
+2. Under When Claude Code asks, choose Per type….
 3. Set Secrets to Allow without asking, and confirm.
 
 A protected stage such as `prod` is still asked every time.
