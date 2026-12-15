@@ -105,6 +105,8 @@ internal sealed class RevealButton : Button
         {
             _icon.Size = ShowsWord ? 14 : 13;
             Content = null;
+            // The icon and word leave their old stack at once, since the button can take its word back within one layout pass.
+            (_icon.Parent as StackPanel)?.Children.Clear();
             Content = ShowsWord
                 ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _icon, _word } }
                 : _icon;

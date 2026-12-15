@@ -90,6 +90,12 @@ internal sealed class CopyableValue : FieldCell
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
 
+    // Whether the cell is too narrow for the words, so the hover buttons show their icons only; their names and tooltips keep the words.
+    private bool _tight;
+
+    // The actions' width with their words, measured while they last showed.
+    private double _wordsWidth;
+
     public CopyableValue()
     {
         _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
@@ -229,11 +235,13 @@ internal sealed class CopyableValue : FieldCell
         }
         else if (change.Property == WordsProperty)
         {
+            _tight = false;
             DressButtons();
             ShowOpen();
         }
         else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
         {
+            _tight = false;
             DressButtons();
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
@@ -309,32 +317,57 @@ internal sealed class CopyableValue : FieldCell
     private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly Panel _glyphs;
 
-    /// <summary>Draws the buttons as faint icons, or as DESIGN's hover buttons with their words.</summary>
+    /// <summary>Gives the hover buttons' words up for their icons while the words would not fit beside the value, and takes them back once they do.</summary>
+    /// <remarks>Decided on the width the cell is given, not the one it is offered while measured, which can be wider.</remarks>
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (Words && Actions is Control actions)
+        {
+            if (!_tight)
+            {
+                _wordsWidth = actions.DesiredSize.Width;
+            }
+
+            var tight = _wordsWidth + SlotSpacing > finalSize.Width;
+
+            // Dressing them again invalidates the measure, so the layout pass runs once more with the new buttons before anything is drawn.
+            if (tight != _tight)
+            {
+                _tight = tight;
+                DressButtons();
+            }
+        }
+
+        return base.ArrangeOverride(finalSize);
+    }
+
+    /// <summary>Draws the buttons as faint icons, or as DESIGN's hover buttons with their words, icons only while the words don't fit.</summary>
     private void DressButtons()
     {
+        var words = Words && !_tight;
         Classes.Set("words", Words);
-        _reveal.ShowsWord = Words;
+        _reveal.ShowsWord = words;
         var openIcon = new KpIcon { Icon = ClickIcon, Size = 14 };
-        _open.Content = Words
+        _open.Content = words
             ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { openIcon, new TextBlock { Text = ClickVerb ?? Strings.Open, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } }
             : openIcon;
         _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
         _copy.Content = null;
         (_glyphs.Parent as StackPanel)?.Children.Clear();
-        _copy.Content = Words
+        _copy.Content = words
             ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
             : _glyphs;
 
         foreach (var button in new Button[] { _reveal, _open, _copy })
         {
-            button.Classes.Set("icon", !Words);
-            button.Classes.Set("hover-button", Words);
+            button.Classes.Set("icon", !words);
+            button.Classes.Set("hover-button", words);
         }
 
         // Words lay Reveal, Open and Copy side by side; icons share the slot's first place, as only one of the eye and open shows.
-        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(Words ? "Auto,Auto,Auto" : "24,24");
-        Grid.SetColumn(_open, Words ? 1 : 0);
-        Grid.SetColumn(_copy, Words ? 2 : 1);
+        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto" : "24,24");
+        Grid.SetColumn(_open, words ? 1 : 0);
+        Grid.SetColumn(_copy, words ? 2 : 1);
     }
 
     private void NameIcons()

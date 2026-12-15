@@ -23,6 +23,9 @@ internal class FieldCell : ContentControl
     /// <summary>The slot's width: two 24px icons and the 4 between them.</summary>
     internal const double SlotWidth = 52;
 
+    /// <summary>The space between the value and the slot, as the template in Theme/Groups.axaml lays them.</summary>
+    internal const double SlotSpacing = 8;
+
     /// <summary>What the slot holds, such as the eye and Generate of a password being edited.</summary>
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldCell, object?>(nameof(Actions));
