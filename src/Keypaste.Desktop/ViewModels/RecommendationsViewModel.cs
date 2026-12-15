@@ -59,6 +59,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<CheckedItem> _leftOut = [];
     private IReadOnlySet<string> _strong = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ItemReminder> _reminders = [];
+    private IReadOnlyList<GuessedField> _guessed = [];
     private int _expiryDays;
     private SameNameTells? _tells;
     private IReadOnlyDictionary<string, ItemMark> _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
@@ -191,6 +192,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     ];
 
     internal bool HasReminders => Reminders.Count > 0;
+
+    /// <summary>Every field whose type keypaste guessed and the person has not confirmed, which an agent now gets without asking.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty), nameof(HasGuessedFields), nameof(Line))]
+    internal partial IReadOnlyList<GuessedFieldRow> GuessedFields { get; private set; } = [];
+
+    internal bool HasGuessedFields => GuessedFields.Count > 0;
 
     /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
     [ObservableProperty]
@@ -356,7 +364,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         get
         {
             var dismissed = Rows.Count + LostTags.Count + Passwords.Count + Reminders.Count + (HasFragileKeyFile ? 1 : 0) + (HasWeakKeyDerivation ? 1 : 0)
-                + ConflictedCopies.Count + LeftOutItems.Count - NeedsReview;
+                + ConflictedCopies.Count + LeftOutItems.Count + GuessedFields.Count - NeedsReview;
 
             return NeedsReview > 0
                 ? string.Create(CultureInfo.InvariantCulture, $"Recommendations: {NeedsReview} to review")
@@ -368,10 +376,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     internal int NeedsReview =>
         Rows.Count(row => !row.IsDismissed) + LostTags.Count(row => !row.IsDismissed) + Passwords.Count(row => !row.IsDismissed)
         + Reminders.Count(row => !row.IsDismissed) + (HasFragileKeyFile && !FragileKeyFileDismissed ? 1 : 0)
-        + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count;
+        + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count + GuessedFields.Count;
 
     internal bool IsEmpty => Rows.Count == 0 && LostTags.Count == 0 && Passwords.Count == 0 && Reminders.Count == 0 && !HasFragileKeyFile
-        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0 && LeftOutItems.Count == 0;
+        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0 && LeftOutItems.Count == 0 && GuessedFields.Count == 0;
 
     internal bool HasNoteKeys => Rows.Count > 0;
 
@@ -415,6 +423,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _leftOut = [];
             _strong = new HashSet<string>(StringComparer.Ordinal);
             _reminders = [];
+            _guessed = [];
             _tells = null;
             _marks = new Dictionary<string, ItemMark>(StringComparer.Ordinal);
             Show();
@@ -478,7 +487,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
                 MarksOf(vault, entries),
-                ItemReminderCheck.NextChange(vault, now, expiryDays));
+                ItemReminderCheck.NextChange(vault, now, expiryDays),
+                GuessedField.Scan(vault, entries, session.ReadAgentRules(vault)));
         }
         catch (ObjectDisposedException)
         {
@@ -506,6 +516,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _leftOut = [.. found.Passwords.Items.Where(item => item.LeftOut)];
         _strong = found.Passwords.StrongUuids;
         _reminders = found.Reminders;
+        _guessed = found.Guessed;
         _tells = found.Tells;
         _marks = found.Marks;
         Show();
@@ -553,6 +564,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             Passwords = [];
             Reminders = [];
             LeftOutItems = [];
+            GuessedFields = [];
             FragileKeyFile = null;
             WeakKeyDerivation = null;
             ConfirmsStrengthen = false;
@@ -593,6 +605,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .ThenBy(row => row.Finding.When ?? DateTimeOffset.MaxValue)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)];
         LeftOutItems = [.. _leftOut.Select(item => new LeftOutRow(this, item)).OrderBy(row => row.Entry, StringComparer.Ordinal)];
+        GuessedFields = [.. _guessed.Select(field => new GuessedFieldRow(this, field))];
     }
 
     /// <summary>What the last check found about one item's password, by its UUID as hex: its problems not dismissed, or that it is strong, or null when it found neither.</summary>
@@ -782,6 +795,38 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>Shows the item a reminder names in Items, found again by its UUID.</summary>
     internal void Open(ReminderRow row) => Open(row.Finding.EntryUuid, row.Entry);
+
+    /// <summary>Shows the item a guessed field is on in Items, found again by its UUID.</summary>
+    internal void Open(GuessedFieldRow row) => Open(row.Finding.EntryUuid, row.Entry);
+
+    /// <summary>
+    /// Confirms a guessed field's type as it is, so it is no longer marked guessed, and records it as set in this computer's app, so a
+    /// looser type written there later keeps this one until confirmed again; then checks again.
+    /// </summary>
+    internal async Task ConfirmTypeAsync(GuessedFieldRow row)
+    {
+        if (Find(row.Finding.EntryUuid, row.Entry) is not { } name)
+        {
+            return;
+        }
+
+        var field = row.Finding.Field;
+        var type = row.Finding.Type;
+        var write = await _session.WriteAsync(
+            vault => vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(field, field, Type: type)] }),
+            edited => edited.Outcome == ItemEditOutcome.Edited).ConfigureAwait(true);
+
+        if (write.Problem("confirm the type again") is { } problem)
+        {
+            Message = problem;
+            return;
+        }
+
+        var saved = write.Value?.Name ?? name;
+        var unrecorded = await _session.WritingAsync(() => _session.ConfirmTypes(saved, [(field, type)])).ConfigureAwait(true);
+        Message = unrecorded ?? $"{row.Field} on {row.Entry} is confirmed as {FieldTypes.Word(type)}. Change its type on the item to have agents asked.";
+        Check();
+    }
 
     /// <summary>Opens a reminder's page in the browser, which makes the only request; nothing changes at the provider or in the vault.</summary>
     internal async Task OpenPageAsync(ReminderRow row)
@@ -1180,5 +1225,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
         IReadOnlyDictionary<string, ItemMark> Marks,
-        DateTimeOffset? NextChange);
+        DateTimeOffset? NextChange,
+        IReadOnlyList<GuessedField> Guessed);
 }

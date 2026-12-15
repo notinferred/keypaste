@@ -26,7 +26,7 @@ internal sealed partial class RecommendationsView : UserControl
                 return;
             }
 
-            if (visual is Grid { DataContext: IRecommendationRow row } grid && grid.Classes.Contains("opens-item"))
+            if (visual is Grid { DataContext: IOpensItem row } grid && grid.Classes.Contains("opens-item"))
             {
                 row.OpenCommand.Execute(null);
                 e.Handled = true;
