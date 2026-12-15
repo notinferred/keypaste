@@ -1,8 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -20,7 +17,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// Draws the field types' rule screens for the founder's review, dark only: Every agent's More specific rules, the loosening confirmation
-/// inline and as a sheet, and Security's guessed-types finding. It runs only when KEYPASTE_FIELD_SCREENS_OUT names a folder:
+/// as a sheet, and Security's guessed-types finding. It runs only when KEYPASTE_FIELD_SCREENS_OUT names a folder:
 /// <code>
 /// KEYPASTE_FIELD_SCREENS_OUT=/tmp/rules bash scripts/verify.sh test Keypaste.Desktop.Tests.Rendering.RuleScreensExport
 /// </code>
@@ -82,22 +79,17 @@ public sealed class RuleScreensExport
         var every = agents.EveryAgent!;
         Save(window, output, "rules-1-every-agent-scoped");
 
-        // The inline confirmation sits where the page keeps it, under Commands, so the window is tall enough to show both.
+        // A rule that gives more waits on the confirmation, a sheet over the screen.
+        window.Height = 800;
         Choose(every, FieldType.Secret, null, "acme-api", AccessRule.Allow);
         every.AddRuleCommand.Execute(null);
-        Save(window, output, "rules-2a-confirm-inline");
-        var projectAllow = every.Form!;
+        Save(window, output, "rules-2-confirm-sheet");
         every.CancelGrantCommand.Execute(null);
 
         Choose(every, FieldType.PrivateKey, "claude-code", null, AccessRule.Allow);
         every.AddRuleCommand.Execute(null);
-        Save(window, output, "rules-3a-confirm-inline-private-key");
-        var privateKey = every.Form!;
+        Save(window, output, "rules-3-confirm-sheet-private-key");
         every.CancelGrantCommand.Execute(null);
-
-        window.Height = 800;
-        Sheet(window, stage, projectAllow, output, "rules-2b-confirm-sheet");
-        Sheet(window, stage, privateKey, output, "rules-3b-confirm-sheet-private-key");
 
         shell.Current = Destinations.Of(DestinationKind.Recommendations);
         await shell.Recommendations.Checking;
@@ -106,7 +98,6 @@ public sealed class RuleScreensExport
 
         // Once claude-code may get secrets without asking, guessed secrets join, naming it.
         Set(authority, new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, AccessRule.Allow));
-        shell.Recommendations.Check();
         Eventually.Holds(() => { WindowInput.Drain(); return shell.Recommendations.GuessedFields.Any(row => row.Field == "ACCESS_KEY"); }, TimeSpan.FromSeconds(10), "the check after the rule never came in");
         Save(window, output, "finding-2-guessed-types-after-a-rule");
 
@@ -122,31 +113,6 @@ public sealed class RuleScreensExport
         every.NewAgent = every.AgentOptions.FirstOrDefault(option => option.Name == agent) ?? new ScopeOption(agent ?? "Every agent", Name: agent);
         every.NewProject = every.ProjectOptions.FirstOrDefault(option => option.Name == project) ?? new ScopeOption(project ?? "Every project", Name: project);
         every.ChooseNewRuleCommand.Execute(every.NewRuleChoices.Single(choice => choice.Rule == rule));
-    }
-
-    /// <summary>The same confirmation as DESIGN's sheet: over a scrim, centred, 520 px wide.</summary>
-    private static void Sheet(Window window, Grid stage, LooseningForm form, string output, string name)
-    {
-        var surface = window.TryFindResource("KpBgPopover", window.ActualThemeVariant, out var found) && found is IBrush brush ? brush : Brushes.Black;
-        var scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(0x8C, 0x02, 0x04, 0x08)) };
-        var sheet = new Border
-        {
-            Width = 520,
-            Padding = new Thickness(24, 22),
-            CornerRadius = new CornerRadius(12),
-            Background = surface,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(1),
-            BoxShadow = BoxShadows.Parse("0 24 60 0 #99000000"),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new LooseningFormView { DataContext = form },
-        };
-        stage.Children.Add(scrim);
-        stage.Children.Add(sheet);
-        Save(window, output, name);
-        stage.Children.Remove(sheet);
-        stage.Children.Remove(scrim);
     }
 
     private static void Save(Window window, string output, string name)

@@ -54,10 +54,10 @@ public sealed class EveryAgentPageTests
         agents.Settle();
 
         Assert.True(Shown<Border>(agents.Window, "GrantConfirmation").IsEffectivelyVisible);
-        Assert.Equal(AgentRules.RunConfirmation, Shown<TextBlock>(agents.Window, "GrantConfirmationText").Text);
+        Assert.Equal(AgentRules.RunConfirmation, Shown<TextBlock>(agents.Window, "LooseningStatement").Text);
         Assert.False(Rules(agents).EveryAgentRuns);
 
-        Shown<Button>(agents.Window, "ConfirmGrant").Command!.Press();
+        Shown<Button>(agents.Window, "ConfirmLoosening").Command!.Press();
         agents.Settle();
 
         Assert.True(run.IsChecked);
@@ -88,7 +88,7 @@ public sealed class EveryAgentPageTests
         Assert.True(Shown<Border>(agents.Window, "GrantConfirmation").IsEffectivelyVisible, $"{name} clicked on showed no confirmation");
         Assert.False(toggle.IsChecked, $"{name} is drawn on while its confirmation waits");
 
-        var cancel = Shown<Button>(agents.Window, "CancelGrant");
+        var cancel = Shown<Button>(agents.Window, "CancelLoosening");
         WindowInput.Reveal(agents.Window, cancel);
         WindowInput.Tap(agents.Window, cancel);
         agents.Settle();

@@ -17,7 +17,6 @@
         <ctl:FieldRow.LabelContent>
           <StackPanel Spacing="2" IsVisible="{Binding !IsPreset}">
             <TextBox Classes="name-input size-12" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
-            <TextBlock Classes="caption" Margin="4,0,0,0" Text="{x:Static res:Strings.CarriedOver}" IsVisible="{Binding ShowsCarried}" />
           </StackPanel>
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>

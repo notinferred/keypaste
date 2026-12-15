@@ -1331,7 +1331,6 @@
   <data name="ItsTypeDecidesWhetherItStartsHidden" xml:space="preserve"><value>Its type decides whether it starts hidden. Change the type to change it.</value></data>
   <data name="GuessedType" xml:space="preserve"><value>guessed {0}</value></data>
   <data name="TypeOfXIsY" xml:space="preserve"><value>Type of {0}: {1}</value></data>
-  <data name="CarriedOver" xml:space="preserve"><value>carried over</value></data>
   <data name="KeptFromXY" xml:space="preserve"><value>Kept from {0}: {1}.</value></data>
   <data name="ChangeKindOfNewItem" xml:space="preserve"><value>Change kind: {0}</value></data>
   <data name="StaysHiddenAfterYouSave" xml:space="preserve"><value>Stays hidden after you save.</value></data>

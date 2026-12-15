@@ -71,6 +71,18 @@ public sealed class GuessedTypeFindingTests : IDisposable
         Assert.Equal("Guessed secret · claude-code gets it without asking", security.GuessedFields[1].Detail);
     }
 
+    /// <summary>A rule changed in the app checks Security again, so the finding follows it without waiting for the next unlock or save.</summary>
+    [Fact]
+    public void A_rule_changed_in_the_app_updates_the_finding()
+    {
+        using var shell = new ShellViewModel(_authority.Session, _fixture.Home, _authority, clipboard: new Clipboard.FakeClipboard(), clock: new ManualClock(AppClock.Start));
+        Eventually.Holds(() => shell.Recommendations.GuessedFields.Count == 1, TimeSpan.FromSeconds(10), "the first check never listed DB_HOST");
+
+        Assert.True(_authority.ChangeRules("claude-code", rules => rules.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, AccessRule.Allow), AccessRule.Allow, confirmed: true)).Changed);
+
+        Eventually.Holds(() => shell.Recommendations.GuessedFields.Select(row => row.Field).SequenceEqual(["DB_HOST", "DB_TOKEN"]), TimeSpan.FromSeconds(10), "the finding did not follow the rule");
+    }
+
     [Fact]
     public void Pressing_a_row_opens_its_item()
     {
