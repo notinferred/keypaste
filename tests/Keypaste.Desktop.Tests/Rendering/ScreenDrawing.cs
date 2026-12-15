@@ -37,6 +37,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels;
+using Keypaste.Desktop.Theme;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 using Xunit;
@@ -79,6 +80,7 @@ internal static class ScreenDrawing
         new("components", (_, output) => DrawComponents(output), UsesDemo: false),
         new("component-states", (_, output) => DrawComponentStates(output), UsesDemo: false),
         new("secrets", DrawSecrets),
+        new("title-bars", DrawTitleBars),
         new("lock-and-import", DrawLockAndImport),
         new("prompts", (_, output) => DrawPrompts(output), UsesDemo: false),
         new("same-name-items", (_, output) => DrawSameNameItems(output), UsesDemo: false),
@@ -341,15 +343,15 @@ internal static class ScreenDrawing
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
 
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { Vault.Title: "acme", Place: ItemPlace.Logins });
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
         var logins = Assert.IsType<EntriesViewModel>(shell.Content);
+        logins.ChooseKindCommand.Execute(ItemPlace.Logins);
         logins.Selected = logins.Rows.First(row => row.Title == "linear");
         Save(window, output, "95-vaults-two-open");
+        logins.ChooseKindCommand.Execute(ItemPlace.All);
 
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All });
-        var everything = Assert.IsType<EntriesViewModel>(shell.Content);
-        everything.Selected = everything.Rows.First(row => row.Title == "netflix");
-        Save(window, output, "95-vaults-all-accounts");
+        // The vault menu on the sidebar's heading, listing both vaults, the one in view ticked.
+        SaveMenu(window, "VaultHeading", output, "95b-vault-menu");
         shell.SearchBar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
         shell.SearchBar.Run("i");
         Save(window, output, "96-search-all-vaults");
@@ -369,7 +371,7 @@ internal static class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Entries);
         vaults.LockAlone(acme);
         clock.Advance(TimeSpan.FromSeconds(1));
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme");
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
         var locked = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;
         Save(window, output, "95-vaults-one-locked");
 
@@ -421,6 +423,14 @@ internal static class ScreenDrawing
         bar.Run("wor");
         WaitOutTheDropdown(window);
         Save(window, output, "18e-search-results");
+
+        // The search in effect, the field holding the keyboard again: its menu ends with Save this search.
+        LetTheSearchRest(window);
+        field.Focus(NavigationMethod.Pointer);
+        WaitOutTheDropdown(window);
+        Assert.Contains(bar.Suggestions, row => row.Kind == SuggestionKind.SaveSearch);
+        Save(window, output, "18n-search-save-this-search");
+        LetTheSearchRest(window);
 
         bar.Run("tag:work git");
         WaitOutTheDropdown(window);
@@ -760,7 +770,7 @@ internal static class ScreenDrawing
         shell.Toasts.Shown.ToList().ForEach(toast => toast.CloseCommand.Press());
         Save(window, output, "50c-items-rail-720");
 
-        var agentsPlace = shell.RailPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
+        var agentsPlace = shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
         foreach (var (state, live, refusing) in new[] { ("running", true, false), ("refusing", false, true), ("stopped", false, false) })
         {
             agentsPlace.DotLive = live;
@@ -1301,6 +1311,73 @@ internal static class ScreenDrawing
         }
     }
 
+    /// <summary>
+    /// The main window as Windows and Linux draw its title bar: New and Lock at the left, the ≡ app menu before the window controls, which
+    /// Avalonia draws there as Windows' caption buttons or GNOME's circles, the first-close sheet over the window, and the sheet on macOS.
+    /// </summary>
+    private static void DrawTitleBars(DemoVault demo, string output)
+    {
+        var was = WindowChrome.System;
+
+        try
+        {
+            foreach (var (system, name, style) in new (TitleBarSystem, string, Avalonia.Styling.IStyle)[]
+            {
+                (TitleBarSystem.Windows, "10w-secrets-windows", WindowsCaptionButtons.FullHeight()),
+                (TitleBarSystem.Linux, "10l-secrets-linux", LinuxCaptionButtons.Circles()),
+                (TitleBarSystem.MacOS, "10m-secrets-macos", new Avalonia.Styling.Styles()),
+            })
+            {
+                WindowChrome.System = system;
+                Application.Current!.Styles.Add(style);
+
+                try
+                {
+                    var clock = new ManualClock(AppClock.Start);
+                    using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home);
+
+                    using (var master = TempVault.Secret(_master))
+                    {
+                        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
+                    }
+
+                    using var shell = new ShellViewModel(session, demo.Home, authority: null, clipboard: new FakeClipboard(), clock: clock);
+                    var window = new MainWindow { Width = _width * InterfaceZoom.Factor, Height = _height * InterfaceZoom.Factor };
+                    window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+
+                    if (system != TitleBarSystem.MacOS)
+                    {
+                        window.UseMenuButton(new MenuFlyout());
+                    }
+
+                    window.Show();
+                    shell.Current = Destinations.Of(DestinationKind.Entries);
+                    var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+                    entries.Selected = entries.Rows.First(row => row.Title == "github");
+
+                    if (system != TitleBarSystem.MacOS)
+                    {
+                        DrawnDecorations.Show(window, InterfaceZoom.Factor);
+                        Save(window, output, name);
+                    }
+
+                    window.AskFirstClose(keepRunning: true, _ => { });
+                    WindowInput.Drain();
+                    Save(window, output, $"{name}-first-close");
+                    window.Close();
+                }
+                finally
+                {
+                    Application.Current!.Styles.Remove(style);
+                }
+            }
+        }
+        finally
+        {
+            WindowChrome.System = was;
+        }
+    }
+
     /// <summary>The Secrets screen in its states: a login, a project's home entry, its menu, the new-entry form, history, and the default window.</summary>
     private static void DrawSecrets(DemoVault demo, string output)
     {
@@ -1363,18 +1440,14 @@ internal static class ScreenDrawing
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
-        // New item's split button: its face pointed at, its ▾ pointed at, and its menu open.
-        WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewItemButton"));
+        // The title bar's New pointed at, and its menu open.
+        WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewButton"));
         Save(window, output, "13i0-items-new-face-hover");
-        WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewItemMenuButton"));
-        Save(window, output, "13i0-items-new-menu-hover");
         WindowInput.Leave(window);
-        SaveMenu(window, "NewItemMenuButton", output, "13i-items-add-menu");
+        SaveMenu(window, "NewButton", output, "13i-items-add-menu");
 
-        // On Logins the "+" opens a login's form at once; its tooltip, "New login in acme", is ItemAddMenuTests', since a headless tooltip draws at the window's corner.
-        entries.Place = ItemPlace.Logins;
-        Save(window, output, "13j-items-add-in-place");
-        entries.Place = ItemPlace.All;
+        // The All kinds menu in the list header.
+        SaveMenu(window, "KindMenu", output, "17f-items-all-kinds-menu");
 
         entries.ChooseTemplateCommand.Press();
         Save(window, output, "13k-items-new-templates");
@@ -1453,17 +1526,14 @@ internal static class ScreenDrawing
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "15-secrets-1000");
 
-        window.Width = 960;
-        window.Height = 520;
+        // The breakpoints: under 1280 the item pane shrinks, under 1100 the sidebar folds to the icon rail, under 860 an open item takes the list's place.
+        window.Width = 1100 - 1;
+        window.Height = 800;
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        Save(window, output, "16-secrets-960");
+        Save(window, output, "16-secrets-1100");
 
-        window.Width = 720;
-        Save(window, output, "16b-secrets-720");
-
-        shell.ToggleSidebar();
-        Save(window, output, "16c-secrets-720-sidebar-open");
-        shell.CloseSidebarOverlay();
+        window.Width = 820;
+        Save(window, output, "16b-secrets-820");
 
         window.Width = _width;
         window.Height = _height;
@@ -2666,7 +2736,7 @@ internal static class ScreenDrawing
 
         SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
         SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
-        SaveMenu(window, "NewItemMenuButton", output, "41l-env-new-menu");
+        SaveMenu(window, "NewButton", output, "41l-env-new-menu");
 
         // Choosing another environment in the list switches the detail to it, and back.
         screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-web");

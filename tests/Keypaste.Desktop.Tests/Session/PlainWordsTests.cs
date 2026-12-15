@@ -68,7 +68,7 @@ public sealed partial class PlainWordsTests
         RenderedShell.Drain();
         said.AddRange(Shown(shell.Window, "Items"));
 
-        foreach (var button in new[] { "EntryMenu", "NewItemMenuButton" })
+        foreach (var button in new[] { "EntryMenu", "NewButton" })
         {
             var (menu, drawn) = shell.OpenMenu(button);
             said.AddRange(Shown(drawn, "Items"));

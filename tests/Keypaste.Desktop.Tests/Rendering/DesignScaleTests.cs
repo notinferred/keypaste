@@ -19,7 +19,8 @@ public sealed partial class DesignScaleTests
     private static readonly HashSet<double> _spacing = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 30, 32, 36, 40, 56, 60, 84];
     // 1.5 is the agent mark's corner, which keeps an 8 px diamond sharp; 5, 9 and 16 are the design's tag, start tile and drop target.
     private static readonly HashSet<double> _radii = [0, 1.5, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16];
-    private static readonly HashSet<double> _icons = [14, 16, 20, 26];
+    // 12 is a chevron's, as the design sizes a chevron.
+    private static readonly HashSet<double> _icons = [12, 14, 16, 20, 26];
 
     // Display, title, sheet title, list header and dialog title, list title, body, mono and meta, small, label, table header, and the
     // later tag.
@@ -164,7 +165,7 @@ public sealed partial class DesignScaleTests
     }
 
     [Fact]
-    public void Icons_are_the_four_sizes() =>
+    public void Icons_are_the_five_sizes() =>
         Assert.Empty(
             from file in Files()
             from element in XDocument.Load(file).Descendants()
@@ -191,8 +192,9 @@ public sealed partial class DesignScaleTests
             where SizeClasses(element).Any(size => size is > 13) && !_masks.Contains((string?)element.Attribute("Text") ?? string.Empty)
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 
+    /// <summary>The design's small size, 12, is for counts and shortcuts in sans; any other sans text at 12 is a label in the medium weight.</summary>
     [Fact]
-    public void Sans_at_12_is_a_label() =>
+    public void Sans_at_12_is_a_label_a_count_or_a_shortcut() =>
         Assert.Empty(
             from file in Files()
             let document = XDocument.Load(file)
@@ -200,7 +202,7 @@ public sealed partial class DesignScaleTests
             from element in document.Descendants()
             where element.Name.LocalName is "TextBlock" or "SelectableTextBlock"
             where SizeClasses(element).Contains(12)
-            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["medium", "strong"]) && (string?)element.Attribute("FontWeight") is null
+            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["medium", "strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
             where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["prompt-call", "prompt-list", "terminal"]))
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 

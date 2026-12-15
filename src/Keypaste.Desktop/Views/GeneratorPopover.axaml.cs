@@ -243,7 +243,7 @@ internal sealed partial class GeneratorPopover : UserControl
         Canvas.SetTop(_card, Math.Clamp(top, 8, Math.Max(8, _layer.Bounds.Height - size.Height - 8)));
     }
 
-    // The control that opened it, or for Generate password… from a menu, the toolbar's Generate ▾ it came from.
+    // The control that opened it, or for Generate password… from a menu, the title bar's New it came from.
     private Rect? AnchorBounds()
     {
         var window = TopLevel.GetTopLevel(this);
@@ -251,7 +251,7 @@ internal sealed partial class GeneratorPopover : UserControl
 
         if (anchor is null && window is { } root)
         {
-            anchor = root.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "GenerateButton" && button.IsEffectivelyVisible);
+            anchor = root.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "NewButton" && button.IsEffectivelyVisible);
         }
 
         if (anchor?.TranslatePoint(default, _layer) is not { } origin)

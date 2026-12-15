@@ -49,7 +49,8 @@ public sealed class SearchByTheListTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var search = shell.Named<TextBox>("TitleSearch");
 
-        Assert.Equal("Search", search.PlaceholderText);
+        // The placeholder names how many items the vault holds, as "Search 341 items" does.
+        Assert.Equal($"Search {shell.Shell.VaultInView.CountOf(ItemPlace.All)} items", search.PlaceholderText);
         Assert.Equal("Search, This vault", AutomationProperties.GetName(search));
         Assert.Contains(search, shell.Named<Border>("TitleBar").GetVisualDescendants());
         Assert.DoesNotContain(shell.Named<Border>("ListColumn").GetVisualDescendants(), control => control is TextBox);
@@ -83,13 +84,13 @@ public sealed class SearchByTheListTests
         RenderedShell.Drain();
 
         Assert.Equal("All items", title.Text);
-        Assert.Equal("vault", shell.Named<TextBlock>("ListSubtitle").Text);
         Assert.Equal(entries.Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), shell.Named<TextBlock>("ListCount").Text);
+        Assert.Equal("vault", shell.Named<TextBlock>("VaultTitle").Text);
 
-        // The title, its count, its vault and the group and sort menu share one line, the menu as tall as the title bar's search.
+        // The title, its count and the order menu share one line in the 44 px header; the sidebar's heading names the vault.
         var line = Bounds(shell, title).Center.Y;
-        Assert.All(new Control[] { shell.Named<TextBlock>("ListCount"), shell.Named<TextBlock>("ListSubtitle"), shell.Named<Button>("SortMenu") }, control => Assert.Equal(line, Bounds(shell, control).Center.Y, 0.5));
-        Assert.Equal(Bounds(shell, shell.Named<TextBox>("TitleSearch")).Height, Bounds(shell, shell.Named<Button>("SortMenu")).Height, 0.5);
+        Assert.All(new Control[] { shell.Named<TextBlock>("ListCount"), shell.Named<Button>("SortMenu") }, control => Assert.Equal(line, Bounds(shell, control).Center.Y, 0.5));
+        Assert.Equal(WindowChrome.TitleBarHeight + (WindowChrome.TitleBarHeight / 2), line, 1.0);
         Assert.False(shell.Named<TextBlock>("VaultSaveState").IsEffectivelyVisible, "a saved vault says nothing of it");
         Assert.Contains(shell.Session.VaultPath!, shell.Shell.VaultStatusDetail, StringComparison.Ordinal);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), block => block.IsEffectivelyVisible && block.Text?.Contains("vault.kdbx", StringComparison.Ordinal) == true);
@@ -113,19 +114,17 @@ public sealed class SearchByTheListTests
     });
 
     [Fact]
-    public Task Find_closes_a_sidebar_lying_over_the_field() => HeadlessSession.On(() =>
+    public Task Find_reaches_the_field_in_the_narrowest_window() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-search-overlay-", Seed);
-        shell.Window.Width = 720;
+        using var shell = new RenderedShell("keypaste-search-narrow-", Seed);
+        shell.Window.Width = WindowChrome.MinimumWidth;
         RenderedShell.Drain();
-        shell.Shell.OpenSidebarOverlay();
-        RenderedShell.Drain();
-        Assert.True(shell.Shell.SidebarOverlays);
+        Assert.True(shell.Shell.ShowsRail);
 
         Find(shell);
 
-        Assert.False(shell.Shell.SidebarOverlays);
         Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused);
+        Assert.True(shell.Named<SearchBarView>("SearchBar").Bounds.Width > 0);
     });
 
     [Fact]
@@ -341,12 +340,14 @@ public sealed class SearchByTheListTests
         shell.Window.Width = 1000;
         shell.Frame();
 
-        var vault = shell.Named<ListBox>("Nav").GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("vault") && block.Text != "acme");
+        shell.Window.Width = 1280;
+        shell.Frame();
+        var vault = shell.Named<TextBlock>("VaultTitle");
 
         Assert.True(vault.TextLayout.TextLines[0].HasCollapsed);
-        Assert.True(Bounds(shell, vault).Right <= WindowChrome.RailWidth + WindowChrome.SidebarWidth);
-        Assert.Equal(shell.Session.VaultPath, ToolTip.GetTip(vault.GetVisualAncestors().OfType<Grid>().First()));
-        Assert.True(Bounds(shell, shell.Named<Button>("LockButton")).Right <= 1000);
+        Assert.True(Bounds(shell, vault).Right <= WindowChrome.SidebarWidth);
+        Assert.Equal(shell.Session.VaultPath, ToolTip.GetTip(shell.Named<Button>("VaultHeading")));
+        Assert.True(Bounds(shell, shell.Named<Button>("LockButton")).Right <= 1280);
     });
 
     [Fact]
@@ -354,7 +355,7 @@ public sealed class SearchByTheListTests
     {
         using var shell = new RenderedShell("keypaste-search-amber-", SeedWithAPassword);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var add = shell.Named<Button>("NewItemButton");
+        var add = shell.Named<Button>("NewButton");
         shell.Frame();
         Assert.DoesNotContain("primary", add.Classes);
         AccentElements.AssertOne(shell.Window, null, "Items at rest");
@@ -364,8 +365,8 @@ public sealed class SearchByTheListTests
         shell.Frame();
         AccentElements.AssertOne(shell.Window, null, "the search focused");
 
-        // The bar at rest begins where the pill, in the accent once it is in use, ends.
-        Assert.Equal(barAtRest.Left, Bounds(shell, shell.Named<Button>("Scope")).Right, 1);
+        // The field keeps its place and width as it takes the keyboard.
+        Assert.Equal(barAtRest, Bounds(shell, shell.Named<Border>("Box")));
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();

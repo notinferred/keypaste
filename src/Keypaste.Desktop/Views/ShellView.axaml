@@ -65,91 +65,133 @@
     </Style>
 
     <!-- A sidebar row is announced by its title, the rows being view models rather than text, and found by its id. -->
-    <Style Selector="ListBox.nav > ListBoxItem">
+    <Style Selector="ListBox#Nav > ListBoxItem, ListBox#SettingsSections > ListBoxItem">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
     </Style>
+    <Style Selector="ListBox.nav > ListBoxItem">
+      <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
+      <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="12,0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem:selected ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem TextBlock.count">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    </Style>
+    <!-- A group's label, Projects or Folders: the heading's size and colour, with room above it, as the sidebar's heading reads. -->
+    <Style Selector="ListBox.nav > ListBoxItem.section">
+      <Setter Property="Margin" Value="12,14,12,2" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem.section TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem.heading /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
 
-    <!-- The rail draws no words, so a row is announced with its status and says the rest as a tooltip. -->
-    <Style Selector="ListBox.rail > ListBoxItem">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
+    <!-- The icon rail: 36 px tiles centred in its 56, each place announced by its name and its tooltip saying it, the counts hidden. -->
+    <Style Selector="ListBox#RailNav > ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
-      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Title}" />
+    </Style>
+    <Style Selector="ListBox.rail > ListBoxItem">
       <Setter Property="ToolTip.Placement" Value="Right" />
-      <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
       <Setter Property="Width" Value="36" />
       <Setter Property="Height" Value="36" />
       <Setter Property="MinHeight" Value="36" />
-      <Setter Property="Margin" Value="0,0,0,6" />
+      <Setter Property="Margin" Value="0,0,0,2" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- A place at the foot says its state in its name and tooltip: Agents' mark and how many wait, Security's count. -->
+    <Style Selector="ListBox#RailFoot > ListBoxItem, ListBox#FootNav > ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
+    </Style>
+    <Style Selector="ListBox.rail > ListBoxItem.away">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.rail > ListBoxItem.gap">
+      <Setter Property="Margin" Value="0,12,0,2" />
+    </Style>
     <Style Selector="ListBox.rail > ListBoxItem ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="ListBox.rail > ListBoxItem:selected ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
     </Style>
 
+    <!-- The panes are tinted layers over the backdrop, split by hairlines, never floating cards. -->
     <Style Selector="Border#TitleBar">
       <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
+    <!-- A place drawn in one pane sits on the item pane's tint; Items draws its list and item panes itself. -->
+    <Style Selector="Grid#ContentColumn">
+      <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+    </Style>
+    <Style Selector="Grid#ContentColumn.own-panes">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border#Sidebar, Border#Rail">
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
 
-    <Style Selector="Border.vibrant-able#Rail">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <!-- New and Lock in the title bar: quiet, no fill at rest, the meta size. -->
+    <Style Selector="Border#TitleBar Button.bar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Border.vibrant-able#Sidebar">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Style Selector="Border#TitleBar Button.bar ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
-    <Style Selector="Border.vibrant-able.vibrant#Rail">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
-    </Style>
-    <Style Selector="Border.vibrant-able.vibrant#Sidebar">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Style Selector="Border#TitleBar Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
 
-    <!-- The toolbar's buttons: quiet pills, labelled, never the accent, since a form or dialog holds the one filled button. -->
-    <Style Selector="ctl|ToolbarPanel > Button">
+    <!-- The sidebar's heading: the vault's name in the label size, dim, with ⌄; it opens the vault menu. -->
+    <Style Selector="Button#VaultHeading">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="10,0" />
-      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="Margin" Value="12,0" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
       <Setter Property="FontWeight" Value="Normal" />
     </Style>
-    <Style Selector="ctl|ToolbarPanel.icons-only > Button">
-      <Setter Property="Padding" Value="6,0" />
-      <Setter Property="Margin" Value="0,0,2,0" />
-    </Style>
-    <Style Selector="ctl|ToolbarPanel.icons-only TextBlock.label">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <!-- The open item's star takes the accent while it is a favorite, as Mail's flag marks a message. -->
-    <Style Selector="Button.favorite ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-    </Style>
-
-    <!-- A vault's places sit under its heading, as a mail account's folders do. -->
-    <Style Selector="ListBox#Nav Grid.under-vault">
-      <Setter Property="Margin" Value="14,0,0,0" />
-    </Style>
-    <Style Selector="ListBox#Nav Grid.project">
-      <Setter Property="Margin" Value="24,0,0,0" />
-    </Style>
-    <Style Selector="ListBox#Nav.accounts Grid.project">
-      <Setter Property="Margin" Value="40,0,0,0" />
-    </Style>
-
-    <!-- Add vault… at the sidebar's foot: a quiet 28px row, as a sidebar row draws it. -->
-    <Style Selector="Button#AddVault">
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="MinHeight" Value="28" />
-      <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="8,0" />
+    <Style Selector="Button#VaultHeading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
   </UserControl.Styles>
@@ -158,411 +200,162 @@
 
     <Grid RowDefinitions="Auto,*">
 
-      <!-- The window's title bar, draggable everywhere but the search at its centre and, at its end, the vault's state while it needs saying. -->
+      <!-- The title bar: draggable everywhere but its controls. The search sits at the window's centre; New and Lock at the right on macOS, at the left elsewhere. -->
       <Border Grid.Row="0"
               Name="TitleBar"
               Height="{x:Static views:WindowChrome.TitleBarHeight}"
               WindowDecorationProperties.ElementRole="TitleBar">
-        <Grid Name="TitleColumns" ColumnDefinitions="80,*,Auto">
+        <Panel>
+          <Grid Name="TitleColumns" ColumnDefinitions="Auto,*,Auto,Auto">
 
-          <!-- The idle warning's first line, said once as the warning comes, while the ticking text stays quiet. -->
-          <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
+            <!-- The idle warning's first line, said once as the warning comes, while the ticking text stays quiet. -->
+            <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
 
-          <!-- The app's one search, centred on the window, as wide as the traffic lights and the title's end leave room for. -->
-          <views:SearchBarView Grid.Column="0"
-                               Grid.ColumnSpan="3"
-                               Name="SearchBar"
+            <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
+            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <Button Name="NewButton" Classes="bar" WindowDecorationProperties.ElementRole="User"
+                      ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ctl:KpIcon Icon="plus" Size="16" />
+                  <TextBlock Classes="size-12-5" Text="{x:Static res:Strings.NewLabel}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button.Flyout>
+                  <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
+                </Button.Flyout>
+              </Button>
+              <Button Name="LockButton" Classes="bar icon" WindowDecorationProperties.ElementRole="User"
+                      Command="{Binding LockCommand}"
+                      ToolTip.Tip="{x:Static res:Strings.LockNow}"
+                      AutomationProperties.Name="{x:Static res:Strings.LockNow}"
+                      AutomationProperties.HelpText="{Binding VaultStatusDetail}">
+                <ctl:KpIcon Icon="lock" Size="16" />
+              </Button>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Name="TitleEnd" Orientation="Horizontal" Spacing="12" Margin="0,0,12,0" VerticalAlignment="Center">
+              <TextBlock Name="TitleCountdown"
+                         Classes="muted size-12-5"
+                         Text="{Binding Countdown}"
+                         IsVisible="{Binding HasCountdown}"
+                         VerticalAlignment="Center" />
+              <!-- The vault's save state, said only while the file does not hold what is open; its file and the time it was saved are the tooltip. -->
+              <StackPanel Name="VaultFoot"
+                          Orientation="Horizontal"
+                          Spacing="6"
+                          Background="Transparent"
+                          VerticalAlignment="Center"
+                          IsVisible="{Binding !VaultStatusOk}"
+                          ToolTip.Tip="{Binding VaultStatusDetail}"
+                          WindowDecorationProperties.ElementRole="User">
+                <Border Classes="dot"
+                        VerticalAlignment="Center"
+                        Classes.ok="{Binding VaultStatusOk}"
+                        Classes.idle="{Binding VaultStatusPending}"
+                        Classes.danger="{Binding VaultStatusDanger}" />
+                <TextBlock Name="VaultSaveState"
+                           Classes="muted size-12-5"
+                           Text="{Binding VaultSaveWords}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- The app's one search, centred on the window at its width, or in the room the bar's ends leave in a narrow window. -->
+          <views:SearchBarView Name="SearchBar"
                                DataContext="{Binding SearchBar}"
-                               HorizontalAlignment="Stretch"
+                               HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                WindowDecorationProperties.ElementRole="User" />
-
-          <StackPanel Grid.Column="2" Name="TitleEnd" Orientation="Horizontal" Spacing="12" Margin="0,0,12,0" VerticalAlignment="Center">
-            <TextBlock Name="TitleCountdown"
-                       Classes="size-13 muted"
-                       Text="{Binding Countdown}"
-                       IsVisible="{Binding HasCountdown}"
-                       VerticalAlignment="Center" />
-            <!-- The vault's save state, said only while the file does not hold what is open; its file and the time it was saved are the tooltip. -->
-            <StackPanel Name="VaultFoot"
-                        Orientation="Horizontal"
-                        Spacing="6"
-                        Background="Transparent"
-                        VerticalAlignment="Center"
-                        IsVisible="{Binding !VaultStatusOk}"
-                        ToolTip.Tip="{Binding VaultStatusDetail}"
-                        WindowDecorationProperties.ElementRole="User">
-              <Border Classes="dot"
-                      VerticalAlignment="Center"
-                      Classes.ok="{Binding VaultStatusOk}"
-                      Classes.idle="{Binding VaultStatusPending}"
-                      Classes.danger="{Binding VaultStatusDanger}" />
-              <TextBlock Name="VaultSaveState"
-                         Classes="size-13 muted"
-                         Text="{Binding VaultSaveWords}"
-                         VerticalAlignment="Center" />
-            </StackPanel>
-          </StackPanel>
-
-        </Grid>
+        </Panel>
       </Border>
 
-      <!-- The screens' own styles read tight-content for what gives way where the content has little room. -->
-      <Grid Name="BodyColumns" Grid.Row="1" ColumnDefinitions="52,*" Classes.tight-content="{Binding ContentIsTight}">
+      <!-- The sidebar, or the icon rail it folds to, then the place in view. The screens' own styles read tight-content for what gives way where the content has little room. -->
+      <Grid Name="BodyColumns" Grid.Row="1" Classes.tight-content="{Binding ContentIsTight}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="244" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <!-- The rail of places, Outlook's way, at every width. One list, so the arrow keys walk it. -->
-        <Border Name="Rail"
-                Grid.Column="0"
-                Classes="vibrant-able"
-                BorderBrush="{DynamicResource KpLine}"
-                BorderThickness="0,0,1,0">
-          <Panel>
-          <ListBox Name="RailNav"
-                   Margin="0,10"
-                   AutomationProperties.Name="{x:Static res:Strings.Places}"
-                   Classes="rail"
-                   ItemsSource="{Binding RailPlaces}"
-                   SelectedItem="{Binding SelectedRailPlace}"
-                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   ScrollViewer.VerticalScrollBarVisibility="Disabled">
-            <ListBox.ItemsPanel>
-              <ItemsPanelTemplate>
-                <ctl:RailPanel />
-              </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:NavItem">
-                <Panel Width="36" Height="36">
-                  <ctl:KpIcon Icon="{Binding Icon}" Size="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  <Border Name="RailAgentsDot"
-                          Classes="dot"
-                          Margin="0,6,6,0"
-                          Classes.ok="{Binding DotLive}"
-                          Classes.danger="{Binding DotDanger}"
-                          Classes.refusing="{Binding DotDanger}"
-                          Classes.stopped="{Binding DotStopped}"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Top"
-                          IsVisible="{Binding HasDot}" />
-                  <!-- What needs attention, in the accent as Mail's unread count is: Security's findings, or agents waiting. -->
-                  <Border Name="RailBadge"
-                          Classes="badge"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Top"
-                          Margin="0,2,2,0"
-                          IsVisible="{Binding HasBadge}">
-                    <TextBlock Text="{Binding Count}" />
-                  </Border>
-                </Panel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <!-- Lock sits just above Settings, the rail's foot row: past the list's 10 inset and Settings' 42, a 4 gap. -->
-          <Button Name="LockButton"
-                  Classes="icon ghost"
-                  Width="36"
-                  Height="36"
-                  Margin="0,0,0,56"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Bottom"
-                  Command="{Binding LockCommand}"
-                  ToolTip.Tip="{x:Static res:Strings.LockNow}"
-                  ToolTip.Placement="Right"
-                  AutomationProperties.Name="{x:Static res:Strings.LockNow}"
-                  AutomationProperties.HelpText="{Binding VaultStatusDetail}">
-            <ctl:KpIcon Icon="lock" Size="20" />
-          </Button>
-          </Panel>
-        </Border>
+        <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Security, Agents and Settings at its foot. -->
+        <Border Name="Sidebar" Grid.Column="0" IsVisible="{Binding ShowsSidebar}">
+          <DockPanel Margin="0,16,0,12">
 
-        <!-- Items' toolbar, over the sidebar, the list and the item, as Outlook's sits over mail: labelled actions on the list and the open item, each the menus' own command.
-             Over Environments too, where New starts a project and what acts on an item waits, off, since no item list is in view. -->
-        <DockPanel Grid.Column="1">
-        <Border Name="Toolbar"
-                DockPanel.Dock="Top"
-                Height="{x:Static views:WindowChrome.ToolbarHeight}"
-                IsVisible="{Binding ShowsToolbar}"
-                Background="{DynamicResource KpPaneSide}"
-                BorderBrush="{DynamicResource KpLine}"
-                BorderThickness="0,0,0,1">
-          <ctl:ToolbarPanel Name="ToolbarActions"
-                            Margin="12,0"
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="{x:Static res:Strings.ItemActions}">
-            <!-- While Items shows a search's results: Save search keeps it as a smart group. -->
-            <Button Name="SaveSearch"
-                    Classes="ghost"
-                    IsVisible="{Binding ShowsSaveSearch}"
-                    ToolTip.Tip="{x:Static res:Strings.SaveAsSmartGroup}"
-                    AutomationProperties.Name="{x:Static res:Strings.SaveSearch}">
+            <Button Name="VaultHeading"
+                    DockPanel.Dock="Top"
+                    DataContext="{Binding VaultHeading}"
+                    x:DataType="vm:VaultRow"
+                    ToolTip.Tip="{Binding Vault.VaultPath}"
+                    AutomationProperties.Name="{x:Static res:Strings.VaultMenu}"
+                    AutomationProperties.HelpText="{Binding Title}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="folder-plus" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.SaveSearch}" VerticalAlignment="Center" />
+                <TextBlock Name="VaultTitle" Classes="size-11-5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="180" VerticalAlignment="Center" />
+                <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" />
               </StackPanel>
               <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft" VerticalOffset="4">
-                  <StackPanel Name="SaveSearchPopover" Width="308" Spacing="10" AutomationProperties.Name="{x:Static res:Strings.SaveAsSmartGroup}">
-                    <TextBlock Classes="size-13" FontWeight="SemiBold" Text="{x:Static res:Strings.SaveAsSmartGroup}" />
-                    <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" />
-                    <TextBox Name="SaveSearchName" Text="{Binding SaveSearchName}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
-                    <TextBlock Classes="caption" Text="{Binding SaveSearchNote}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                      <Button Name="CancelSaveSearch" Classes="ghost" Content="{x:Static res:Strings.Cancel}" />
-                      <Button Name="ConfirmSaveSearch" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveSearchCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-            <Border Classes="toolbar-separator" IsVisible="{Binding ShowsSaveSearch}" Width="1" Height="20" Margin="2,0,8,0" Background="{DynamicResource KpLine}" />
-            <!-- New item, a split button: its face makes the place's kind, else a login; its arrow opens the menu of kinds. On Environments its face starts a project and its arrow offers Import .env…. -->
-            <Border Name="NewItemSplit" Classes="split">
-              <StackPanel Orientation="Horizontal">
-                <Button Name="NewItemButton"
-                        Classes="split-face"
-                        Command="{Binding NewHereCommand}"
-                        ToolTip.Tip="{Binding NewItemHeading}"
-                        AutomationProperties.Name="{Binding NewHereLabel}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <ctl:KpIcon Icon="square-pen" Size="16" />
-                    <TextBlock Classes="label" Text="{Binding NewHereLabel}" VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-                <Border Classes="split-line" />
-                <Button Name="NewItemMenuButton"
-                        Classes="split-menu"
-                        ToolTip.Tip="{Binding NewMenuLabel}"
-                        AutomationProperties.Name="{Binding NewMenuLabel}">
-                  <ctl:KpIcon Icon="chevron-down" Size="14" />
-                  <Button.Flyout>
-                    <ctl:ButtonMenu views:NewItemMenu.OffersTemplates="True" />
-                  </Button.Flyout>
-                </Button>
-              </StackPanel>
-            </Border>
-            <Button Name="DeleteButton"
-                    Classes="ghost"
-                    IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    Command="{Binding EntriesInView.DeleteCommand, FallbackValue={x:Null}}"
-                    ToolTip.Tip="{x:Static res:Strings.Delete}"
-                    AutomationProperties.Name="{x:Static res:Strings.Delete}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="trash" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.Delete}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="MoveToFolderButton"
-                    Classes="ghost"
-                    IsEnabled="{Binding EntriesInView.Selected, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue={x:False}}"
-                    ToolTip.Tip="{x:Static res:Strings.MoveToFolder}"
-                    AutomationProperties.Name="{x:Static res:Strings.MoveToFolder}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="folder-input" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.MoveToFolder}" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EntriesInView.MoveChoices, FallbackValue={x:Null}}">
-                  <ctl:ButtonMenu.ItemContainerTheme>
-                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ListOrderChoice">
-                      <Setter Property="Header" Value="{Binding Name}" />
-                      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                      <Setter Property="Command" Value="{Binding Command}" />
-                      <Setter Property="CommandParameter" Value="{Binding Parameter}" />
-                      <Setter Property="IsEnabled" Value="{Binding IsChoice}" />
-                      <Setter Property="Icon">
-                        <Template>
-                          <ctl:KpIcon Icon="{Binding Mark}" Size="14" />
-                        </Template>
-                      </Setter>
-                    </ControlTheme>
-                  </ctl:ButtonMenu.ItemContainerTheme>
-                </ctl:ButtonMenu>
-              </Button.Flyout>
-            </Button>
-            <Button Name="FavoriteButton"
-                    Classes="ghost"
-                    Classes.favorite="{Binding EntriesInView.Detail.IsFavorite, FallbackValue={x:False}}"
-                    IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}"
-                    Command="{Binding EntriesInView.Detail.ToggleFavoriteCommand, FallbackValue={x:Null}}"
-                    ToolTip.Tip="{Binding EntriesInView.Detail.FavoriteLabel, FallbackValue={x:Static res:Strings.AddToFavorites}}"
-                    AutomationProperties.Name="{Binding EntriesInView.Detail.FavoriteLabel, FallbackValue={x:Static res:Strings.AddToFavorites}}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="star" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.FavoriteLabel}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="ShareButton"
-                    Classes="ghost"
-                    Command="{Binding ShareCommand}"
-                    CommandParameter="{Binding EntriesInView.Detail.Name, FallbackValue={x:Null}}"
-                    ToolTip.Tip="{x:Static res:Strings.ShareThisItem}"
-                    AutomationProperties.Name="{x:Static res:Strings.ShareThisItem}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="share-2" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.Share}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="GenerateButton"
-                    Classes="ghost"
-                    ToolTip.Tip="{x:Static res:Strings.GenerateLabel}"
-                    AutomationProperties.Name="{x:Static res:Strings.GenerateLabel}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="wand-2" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.GenerateLabel}" VerticalAlignment="Center" />
-                <ctl:KpIcon Icon="chevron-down" Size="14" Foreground="{DynamicResource KpMuted}" />
-              </StackPanel>
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
-                  <MenuItem Name="OpenGeneratorFromToolbar" Header="{x:Static res:Strings.GeneratePasswordXf22f07}" Command="{Binding OpenGeneratorCommand}" />
-                  <MenuItem Name="GenerateForItemFromToolbar"
-                            Header="{x:Static res:Strings.GenerateANewPasswordLabel}"
-                            IsEnabled="{Binding EntriesInView.Detail.HasPassword, FallbackValue={x:False}}"
-                            Command="{Binding EntriesInView.Detail.GeneratePasswordCommand, FallbackValue={x:Null}}"
-                            AutomationProperties.Name="{x:Static res:Strings.GenerateANewPassword}" />
-                  <MenuItem Name="GeneratorHistoryFromToolbar" Header="{x:Static res:Strings.GeneratorHistoryLabel}" Command="{Binding OpenGeneratorHistoryCommand}" AutomationProperties.Name="{x:Static res:Strings.GeneratorHistory}" />
-                </ctl:ButtonMenu>
-              </Button.Flyout>
-            </Button>
-            <Button Name="ToolbarLock"
-                    Classes="ghost"
-                    Command="{Binding LockCommand}"
-                    ToolTip.Tip="{x:Static res:Strings.LockNow}"
-                    AutomationProperties.Name="{x:Static res:Strings.LockNow}">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <ctl:KpIcon Icon="lock" Size="16" />
-                <TextBlock Classes="label" Text="{x:Static res:Strings.LockLabel}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="ToolbarMore"
-                    Classes="ghost"
-                    ToolTip.Tip="{x:Static res:Strings.MoreActions}"
-                    AutomationProperties.Name="{x:Static res:Strings.MoreActions}">
-              <ctl:KpIcon Icon="ellipsis" Size="16" />
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
-                  <MenuItem Name="DuplicateFromToolbar" Header="{x:Static res:Strings.Duplicate}" IsEnabled="{Binding EntriesInView, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding EntriesInView.DuplicateCommand, FallbackValue={x:Null}}" />
-                  <Separator />
-                  <MenuItem Name="ImportFromToolbar" Header="{x:Static res:Strings.ImportFromAnotherAppLabel}" Command="{Binding ImportCommand}" />
-                </ctl:ButtonMenu>
-              </Button.Flyout>
-            </Button>
-          </ctl:ToolbarPanel>
-        </Border>
-
-        <!-- The sidebar's column closes while the sidebar is away or lies over the content. -->
-        <Grid Name="PlaceColumns" ColumnDefinitions="240,*">
-
-        <!-- The sidebar of Items: Favorites, then each vault's heading over its places, with All Accounts and the local account over them from a second vault; Add vault… at its foot. Nav is a ListBox on purpose: arrow keys, Home/End and type-ahead all work for free, and the accessibility roles are right. -->
-        <Border Name="Sidebar"
-                Grid.Column="0"
-                ZIndex="2"
-                Width="{x:Static views:WindowChrome.SidebarWidth}"
-                HorizontalAlignment="Left"
-                IsVisible="{Binding ShowsSidebar}"
-                Classes="sidebar vibrant-able"
-                Classes.overlay="{Binding SidebarOverlays}"
-                BorderBrush="{DynamicResource KpLine}"
-                BorderThickness="0,0,1,0">
-          <DockPanel Margin="0,8,0,8">
-
-            <Button Name="AddVault"
-                    DockPanel.Dock="Bottom"
-                    Classes="ghost"
-                    Margin="8,8,8,0"
-                    AutomationProperties.Name="{x:Static res:Strings.AddVaultLabel}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <ctl:KpIcon Icon="plus" Size="16" />
-                <TextBlock Text="{x:Static res:Strings.AddVaultLabel}" VerticalAlignment="Center" />
-              </StackPanel>
-              <Button.Flyout>
-                <MenuFlyout>
-                  <MenuItem Name="OpenVaultIntoAccount" Header="{x:Static res:Strings.OpenAVault}" Command="{Binding OpenVaultCommand}" />
-                  <MenuItem Name="CreateVaultInAccount" Header="{x:Static res:Strings.CreateAVault}" Command="{Binding CreateVaultCommand}" />
-                </MenuFlyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
               </Button.Flyout>
             </Button>
 
-            <ListBox Name="Nav"
+            <ListBox Name="FootNav"
+                     DockPanel.Dock="Bottom"
+                     Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
-                     Classes.accounts="{Binding ShowsAccounts}"
+                     ItemsSource="{Binding FootPlaces}"
+                     SelectedItem="{Binding SelectedFootPlace}"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItem">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Border Grid.Column="2"
+                            Name="AgentsDot"
+                            Classes="dot"
+                            Margin="0,0,8,0"
+                            Classes.ok="{Binding DotLive}"
+                            Classes.danger="{Binding DotDanger}"
+                            Classes.refusing="{Binding DotDanger}"
+                            Classes.stopped="{Binding DotStopped}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding DotWords}"
+                            IsVisible="{Binding HasDot}" />
+                    <TextBlock Grid.Column="3" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <ListBox Name="Nav"
+                     Margin="0,8,0,0"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="nav"
                      ItemsSource="{Binding SidebarRows}"
                      SelectedItem="{Binding SelectedSidebarRow}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.DataTemplates>
                 <DataTemplate DataType="vm:PlaceRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto"
-                        Classes.under-vault="{Binding !IsTop}"
-                        AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
+                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="count" Text="{Binding Count}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
-                <DataTemplate DataType="vm:AccountRow">
-                  <TextBlock Classes="account" Text="{Binding Title}" VerticalAlignment="Bottom" AutomationProperties.Name="{Binding Title}" />
+                <DataTemplate DataType="vm:SectionRow">
+                  <TextBlock Classes="size-11-5" Text="{Binding Title}" VerticalAlignment="Bottom" AutomationProperties.Name="{Binding Title}" />
                 </DataTemplate>
-                <DataTemplate DataType="vm:VaultRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Vault.VaultPath}" AutomationProperties.Name="{Binding Title}">
-                    <Button Classes="icon ghost fold"
-                            Margin="-4,0,2,0"
-                            IsVisible="{Binding IsExpandable}"
-                            Command="{Binding $parent[ListBox].((vm:ShellViewModel)DataContext).FoldCommand}"
-                            CommandParameter="{Binding}"
-                            ToolTip.Tip="{Binding FoldLabel}"
-                            AutomationProperties.Name="{Binding FoldLabel}">
-                      <ctl:KpIcon Icon="{Binding Chevron}" Size="14" />
-                    </Button>
-                    <TextBlock Grid.Column="1" Classes="vault" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <!-- A merge of another program's save under way, or a change not yet in the file. -->
-                      <TextBlock Name="VaultSaveMark" Classes="count" Text="{Binding SaveMark}" IsVisible="{Binding HasSaveMark}" VerticalAlignment="Center" />
-                      <ctl:KpIcon Icon="lock" Size="14" IsVisible="{Binding IsLocked}" />
-                    </StackPanel>
+                <DataTemplate DataType="vm:ProjectRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                    <ctl:KpIcon Icon="box" Size="16" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="vm:FolderRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" Classes="under-vault" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,8,0" />
+                  <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,10,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="count" Text="{Binding Count}" VerticalAlignment="Center" />
-                  </Grid>
-                </DataTemplate>
-                <DataTemplate DataType="vm:SmartGroupsHeading">
-                  <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom">
-                    <TextBlock Classes="account" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
-                    <Button Name="NewSmartGroup"
-                            Grid.Column="1"
-                            Classes="icon ghost fold"
-                            Command="{Binding $parent[ListBox].((vm:ShellViewModel)DataContext).NewSmartGroupCommand}"
-                            ToolTip.Tip="{x:Static res:Strings.NewSmartGroupLabel}"
-                            AutomationProperties.Name="{x:Static res:Strings.NewSmartGroupLabel}">
-                      <ctl:KpIcon Icon="plus" Size="14" />
-                    </Button>
-                  </Grid>
-                </DataTemplate>
-                <DataTemplate DataType="vm:SmartGroupRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
-                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="count" Text="{Binding VaultName}" IsVisible="{Binding ShowsVaultName}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Classes="count" Text="{Binding Count}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                  </Grid>
-                </DataTemplate>
-                <DataTemplate DataType="vm:ProjectRow">
-                  <Grid ColumnDefinitions="*,Auto"
-                        Classes="project"
-                        AutomationProperties.Name="{Binding Title}"
-                        ToolTip.Tip="{Binding Name}">
-                    <TextBlock Classes="mono size-12"
-                               FontWeight="Normal"
-                               Text="{Binding Name}"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1"
-                               Classes="count"
-                               Text="{Binding Count}"
-                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
               </ListBox.DataTemplates>
@@ -571,7 +364,59 @@
           </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Name="ContentColumn" Background="{DynamicResource KpWindow}" RowDefinitions="Auto,Auto,Auto,*">
+        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden and the agent mark kept. -->
+        <Border Name="Rail" Grid.Column="0" IsVisible="{Binding ShowsRail}">
+          <DockPanel Margin="0,12">
+            <ListBox Name="RailFoot"
+                     DockPanel.Dock="Bottom"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="rail"
+                     ItemsSource="{Binding FootPlaces}"
+                     SelectedItem="{Binding SelectedFootPlace}"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItem">
+                  <Panel Width="36" Height="36">
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Name="RailAgentsDot"
+                            Classes="dot"
+                            Margin="0,6,6,0"
+                            Classes.ok="{Binding DotLive}"
+                            Classes.danger="{Binding DotDanger}"
+                            Classes.refusing="{Binding DotDanger}"
+                            Classes.stopped="{Binding DotStopped}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            IsVisible="{Binding HasDot}" />
+                  </Panel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <ListBox Name="RailNav"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="rail"
+                     ItemsSource="{Binding SidebarRows}"
+                     SelectedItem="{Binding SelectedRailRow}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="vm:PlaceRow">
+                  <ctl:KpIcon Icon="{Binding Icon}" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:SectionRow">
+                  <ctl:KpIcon Icon="{Binding Icon}" Size="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:ProjectRow">
+                  <Panel />
+                </DataTemplate>
+                <DataTemplate DataType="vm:FolderRow">
+                  <Panel />
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" Name="ContentColumn" RowDefinitions="Auto,Auto,Auto,*" Classes.own-panes="{Binding DrawsOwnPanes}">
 
           <!-- A screen under a place, such as History under Agents, goes back up to it. -->
           <!-- A row of its own, so nothing a page scrolls can sit under the link or be hidden by it; the screens under a place keep 16 less at their top for this. -->
@@ -603,8 +448,6 @@
           </Border>
 
         </Grid>
-        </Grid>
-        </DockPanel>
       </Grid>
     </Grid>
 

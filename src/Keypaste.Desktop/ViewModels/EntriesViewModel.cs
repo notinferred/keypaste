@@ -181,7 +181,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [ObservableProperty]
     internal partial string ListSubtitle { get; set; } = string.Empty;
 
-    /// <summary>Whether the list holds the items of several vaults, as All Accounts, Favorites and Shared with me do, each row naming its vault.</summary>
+    /// <summary>Whether the list holds the items of several vaults, as Favorites, Shared with me and a search of All vaults do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
 
     /// <summary>The vaults whose items the list holds, this one first.</summary>
@@ -253,7 +253,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             : Place == ItemPlace.Folder
                 ? $"No items in {ListTitle}. Drag items onto it in the sidebar, or use Move to folder."
             : Place == ItemPlace.Smart
-                ? "No items meet this smart group's conditions."
+                ? "No items meet this saved search's conditions."
             : Place != ItemPlace.All
                 ? $"No items in {ListTitle}. {Strings.NewItemAddsOneHere}"
                 : "No items in this vault yet.";
@@ -830,6 +830,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Rows = Listed();
         OnPropertyChanged(nameof(SortChoices));
         OnPropertyChanged(nameof(OrderChoices));
+        OnPropertyChanged(nameof(OrderTitle));
     }
 
     /// <summary>
@@ -978,7 +979,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
 
-        foreach (var row in Sorted().Where(InScope))
+        foreach (var row in Sorted().Where(row => InScope(row) && OfKind(row)))
         {
             if (query.Length == 0)
             {
@@ -1143,7 +1144,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         DuplicateCommand.NotifyCanExecuteChanged();
     }
 
-    private void BeginAdd() => Open(ItemPlaces.TemplateOf(Place) ?? ItemTemplate.Login);
+    private void BeginAdd() => Open(ItemPlaces.TemplateOf(KindOrPlace) ?? ItemTemplate.Login);
 
     private void BeginAddOfKind(ItemTemplate kind) => Open(kind);
 

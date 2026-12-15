@@ -278,7 +278,7 @@ public sealed class AppCommandsTests : IDisposable
 
         Assert.True(shell.HasImport);
 
-        foreach (var header in new[] { "Settings…", "New item…", "Find", "Items", AppCommands.ImportHeader, "Export…", "Open vault…" })
+        foreach (var header in new[] { "Settings…", "New item…", "Find", "All items", AppCommands.ImportHeader, "Export…", "Open vault…" })
         {
             Assert.False(Find(commands, header).CanRun(), $"{header} is on behind the import dialog");
         }

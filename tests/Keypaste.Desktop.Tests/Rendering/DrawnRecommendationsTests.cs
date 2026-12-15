@@ -48,8 +48,9 @@ public sealed class DrawnRecommendationsTests
             AutomationSurface.AssertNothingExposes(shell.Window, value);
         }
 
-        var badge = shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailBadge" && border.IsEffectivelyVisible);
-        Assert.Equal("1", Assert.IsType<TextBlock>(badge.Child).Text);
+        // Security's count at the sidebar's foot, in the count's colour, not the accent.
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        Assert.Equal("1", count.Text);
     });
 
     [Fact]
@@ -84,8 +85,9 @@ public sealed class DrawnRecommendationsTests
             AutomationSurface.AssertNothingExposes(shell.Window, value);
         }
 
-        var badge = shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailBadge" && border.IsEffectivelyVisible);
-        Assert.Equal("3", Assert.IsType<TextBlock>(badge.Child).Text);
+        // Security's count at the sidebar's foot, in the count's colour, not the accent.
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        Assert.Equal("3", count.Text);
     });
 
     [Fact]

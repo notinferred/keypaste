@@ -76,50 +76,121 @@ public sealed class SearchBarTests
         Assert.Equal(1, ring.Opacity);
     }
 
+    /// <summary>
+    /// The title bar's search: 360 wide at the window's centre, no fill and no box; at rest the icon, "Search 4 items" and the shortcut; holding the
+    /// keyboard or showing a search, the accent's edit line under it and nothing else.
+    /// </summary>
     [Fact]
-    public Task At_rest_the_bar_is_a_pills_width_narrower_on_each_side_and_shows_only_the_icon_and_Search() => HeadlessSession.On(() =>
+    public Task At_rest_the_field_is_360_wide_at_the_windows_centre_with_the_count_and_the_shortcut_and_no_box() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-rest-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Window.Width = 1440;
         RenderedShell.Drain();
-        var pill = shell.Named<Button>("Scope").Bounds.Width;
+        var box = shell.Named<Border>("Box");
 
-        var drawn = Bounds(shell, shell.Named<Border>("Box"));
+        var drawn = Bounds(shell, box);
         Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
-        Assert.Equal(880 - (2 * pill), drawn.Width, 1);
-        Assert.Equal(1, shell.Named<StackPanel>("RestFace").Opacity);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, drawn.Width, 1);
+        Assert.Equal(1, shell.Named<Grid>("RestFace").Opacity);
+        Assert.Equal(Keypaste.Desktop.Resources.UseText.SearchItems(shell.Shell.VaultInView.CountOf(ItemPlace.All)), shell.Named<TextBlock>("RestPlaceholder").Text);
+        Assert.Equal(SearchBarViewModel.ShortcutHint, shell.Named<TextBlock>("ShortcutHint").Text);
+        Assert.True(box.Background is null || box.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the bar draws a fill at rest: {box.Background}");
+        Assert.Equal(default, box.BorderThickness);
 
-        // One surface: the field draws no fill of its own over the bar's, at rest or in use.
+        // One surface: the field draws no fill of its own, at rest or in use.
         var fill = shell.Named<TextBox>("TitleSearch").GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_BorderElement");
         Assert.True(fill.Background is null || fill.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field draws a fill of its own at rest: {fill.Background}");
-        Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), shell.Named<Button>("Go"), shell.Named<TextBox>("TitleSearch") }, control => Assert.Equal(0, control.Opacity));
-        Assert.All(new Control[] { shell.Named<Button>("Scope"), shell.Named<Button>("FilterButton"), shell.Named<Button>("Go") }, control => Assert.False(control.IsHitTestVisible, $"{control.Name} takes a press while hidden at rest"));
+        Assert.All(new Control[] { shell.Named<Button>("FilterButton"), shell.Named<TextBox>("TitleSearch") }, control => Assert.Equal(0, control.Opacity));
+        Assert.False(shell.Named<Button>("FilterButton").IsHitTestVisible, "the filter takes a press while hidden at rest");
+        Assert.False(shell.Named<Button>("Scope").IsVisible, "the scope shows with nothing to choose");
+        Assert.False(shell.Named<Button>("Go").IsVisible, "× shows with nothing to clear");
 
-        // A click anywhere on it gives the field the keyboard, and the bar grows to its full width, darker, with no ring.
-        shell.Tap(shell.Named<Border>("Box"));
+        // A click gives the field the keyboard: the edit line, the same width, no ring.
+        shell.Tap(box);
         Assert.True(shell.Named<TextBox>("TitleSearch").IsFocused, "a click on the bar at rest left the field without the keyboard");
-        var focused = Bounds(shell, shell.Named<Border>("Box"));
-        Assert.Equal(880, focused.Width, 1);
-        Assert.Equal(drawn.Left - pill, focused.Left, 1);
+        Assert.Equal(drawn, Bounds(shell, box));
+        Assert.Equal(new Thickness(0, 0, 0, 1.5), box.BorderThickness);
         Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
-        Assert.DoesNotContain("keyboard", shell.Named<Panel>("Bar").Classes);
         Assert.Equal(0, shell.Named<Border>("Ring").Opacity);
 
-        // The full bar stays while a search shows, after the field lets go.
+        // The edit line stays while a search shows, after the field lets go, with Esc clears and the ×.
         shell.Shell.SearchBar.Run("wor");
         shell.Window.FocusManager!.Focus(null);
         RenderedShell.Drain();
-        Assert.Equal(880, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+        Assert.Equal(new Thickness(0, 0, 0, 1.5), box.BorderThickness);
         Assert.DoesNotContain("focused", shell.Named<Panel>("Bar").Classes);
+        Assert.True(shell.Named<TextBlock>("EscHint").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("Go").IsEffectivelyVisible);
 
         shell.Shell.SearchBar.Clear();
         RenderedShell.Drain();
-        Assert.Equal(880 - (2 * pill), Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+        Assert.Equal(default, box.BorderThickness);
+        Assert.False(shell.Named<TextBlock>("EscHint").IsEffectivelyVisible);
+    });
+
+    /// <summary>Clear search in an empty list's place leaves with that list, so the keyboard goes to the list it brings back rather than to nothing.</summary>
+    [Fact]
+    public Task Clear_search_from_the_empty_list_gives_the_keyboard_to_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-clear-empty-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.Run("no-such-item");
+        RenderedShell.Drain();
+        var clear = shell.Named<Button>("ClearSearch");
+        Assert.True(clear.IsEffectivelyVisible);
+
+        clear.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Key(shell, PhysicalKey.Space);
+        RenderedShell.Drain();
+
+        Assert.False(shell.Shell.SearchBar.HasSearch);
+        var focused = shell.Window.FocusManager?.GetFocusedElement() as Visual;
+        Assert.True(focused is not null && focused.GetSelfAndVisualAncestors().Contains(shell.Named<ListBox>("Rows")), $"the keyboard went to {focused}");
+    });
+
+    /// <summary>Escape from anywhere in the window clears a search in effect, once whatever had Escape for its own job has taken it.</summary>
+    [Fact]
+    public Task Escape_anywhere_in_the_window_clears_a_search_in_effect() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-escape-anywhere-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+
+        // From the list.
+        bar.Run("wor");
+        RenderedShell.Drain();
+        shell.Named<ListBox>("Rows").Focus();
+        Key(shell, PhysicalKey.Escape);
+        Assert.Equal(string.Empty, shell.Shell.Search);
+        Assert.False(bar.HasSearch);
+        Assert.Contains(entries.Rows, row => row.Title == "netflix");
+
+        // From the item pane.
+        bar.Run("wor");
+        entries.Selected = entries.Rows[0];
+        RenderedShell.Drain();
+        shell.Named<Button>("EntryMenu").Focus();
+        Key(shell, PhysicalKey.Escape);
+        Assert.False(bar.HasSearch);
+
+        // An edit in progress takes Escape first, and the next Escape clears the search.
+        bar.Run("wor");
+        entries.Selected = entries.Rows[0];
+        RenderedShell.Drain();
+        entries.Detail!.EditCommand.Press();
+        RenderedShell.Drain();
+        shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible && box.Name != "TitleSearch").Focus();
+        Key(shell, PhysicalKey.Escape);
+        Assert.True(bar.HasSearch, "Escape cleared the search before the edit it was in");
+        Assert.False(entries.Detail?.IsEditing == true, "the edit took no Escape");
+        Key(shell, PhysicalKey.Escape);
+        Assert.False(bar.HasSearch);
     });
 
     [Fact]
-    public Task Focus_reached_by_Tab_draws_one_ring_round_the_full_bar_inside_its_own_bounds() => HeadlessSession.On(() =>
+    public Task Focus_reached_by_Tab_draws_one_ring_round_the_field_inside_its_own_bounds() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-ring-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -129,38 +200,28 @@ public sealed class SearchBarTests
         var box = shell.Named<Border>("Box");
         var ring = shell.Named<Border>("Ring");
         var field = shell.Named<TextBox>("TitleSearch");
-        var scope = shell.Named<Button>("Scope");
 
         TabInto(shell);
         var drawn = Bounds(shell, box);
         Assert.Equal(shell.Window.Bounds.Width / 2, drawn.Center.X, 1);
-        Assert.Equal(880, drawn.Width, 1);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, drawn.Width, 1);
         Assert.Equal(28, drawn.Height, 1);
 
-        // The scope pill is the bar's left end: flush with it, its height, and its outer corners.
-        var pill = Bounds(shell, scope);
-        Assert.Equal((drawn.Left, drawn.Top, drawn.Height), (pill.Left, pill.Top, pill.Height));
-        Assert.Equal(new CornerRadius(box.CornerRadius.TopLeft, 0, 0, box.CornerRadius.BottomLeft), scope.CornerRadius);
-
-        // The filter and → sit inside the bar's right end, side by side.
-        var filter = Bounds(shell, shell.Named<Button>("FilterButton"));
-        var go = Bounds(shell, shell.Named<Button>("Go"));
-        Assert.True(drawn.Contains(filter) && drawn.Contains(go), "the filter or → runs out of the bar");
-        Assert.True(filter.Right <= go.Left && drawn.Right - go.Right <= 4, $"the filter ({filter}) and → ({go}) are not side by side at the bar's end ({drawn})");
+        // The filter sits inside the field's right end.
+        Assert.True(drawn.Contains(Bounds(shell, shell.Named<Button>("FilterButton"))), "the filter runs out of the field");
 
         Assert.True(field.IsFocused);
         Assert.Contains("keyboard", shell.Named<Panel>("Bar").Classes);
         UntilRingShows(ring);
 
-        // One ring, a 2px gap and 2px of accent round the whole bar, inside the control so nothing clips it.
-        Assert.Equal(new CornerRadius(box.CornerRadius.TopLeft + 4), ring.CornerRadius);
+        // One ring, 4px out, inside the control so nothing clips it.
         Assert.Equal(Bounds(shell, view), Bounds(shell, ring));
         Assert.Equal(drawn.Inflate(4), Bounds(shell, ring));
         Assert.True(Bounds(shell, shell.Named<Border>("TitleBar")).Contains(Bounds(shell, ring)), "the ring runs out of the title bar");
         Assert.Null(field.FocusAdorner);
 
-        // The bar is one surface with a 1px edge, and the field draws no border, fill or glow of its own.
-        Assert.Equal(new Thickness(1), box.BorderThickness);
+        // The field draws no border, fill or glow of its own; the bar's only mark is the edit line.
+        Assert.Equal(new Thickness(0, 0, 0, 1.5), box.BorderThickness);
         var border = field.GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_BorderElement");
         Assert.Equal(default, border.BorderThickness);
         Assert.True(border.Background is null || border.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"the field draws a fill of its own: {border.Background}");
@@ -181,7 +242,7 @@ public sealed class SearchBarTests
         Assert.True(field.IsFocused, "Find left the field without the keyboard");
         Assert.Contains("focused", bar.Classes);
         Assert.DoesNotContain("keyboard", bar.Classes);
-        Assert.Equal(880, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
+        Assert.Equal(Keypaste.Desktop.Views.WindowChrome.SearchWidth - 8, Bounds(shell, shell.Named<Border>("Box")).Width, 1);
 
         // The search shortcut focuses the bar the way Find does.
         shell.Window.FocusManager!.Focus(null);
@@ -233,7 +294,7 @@ public sealed class SearchBarTests
     [Fact]
     public Task A_narrow_bar_with_a_long_scope_name_keeps_its_filter_and_go_buttons_inside_it() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-bar-narrow-", Seed);
+        using var shell = new RenderedShell("keypaste-bar-narrow-", Seed, secondVault: "acme");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var view = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.SearchBarView>().Single();
         shell.Named<TextBlock>("ScopeLabel").Text = "Thíííís váúúúúúlt ñññññññññ";
@@ -246,7 +307,7 @@ public sealed class SearchBarTests
     });
 
     [Fact]
-    public Task Go_is_always_shown_off_until_there_is_something_to_search_searches_then_clears_and_Escape_clears_then_leaves() => HeadlessSession.On(() =>
+    public Task The_clear_shows_only_while_a_search_is_in_effect_and_Escape_puts_back_then_clears_then_leaves() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-bar-keys-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -254,23 +315,23 @@ public sealed class SearchBarTests
         var go = shell.Named<Button>("Go");
 
         Find(shell);
-        Assert.True(go.IsEffectivelyVisible);
-        Assert.Equal(1, go.Opacity);
-        Assert.False(go.IsEffectivelyEnabled, "→ is on with nothing typed and no filter");
-        Assert.Equal("arrow-right", bar.GoIcon);
+        Assert.False(go.IsVisible, "× shows with nothing to clear");
+        Assert.False(shell.Named<TextBlock>("EscHint").IsVisible);
 
+        // Typing suggests; Return searches, and only then is there a search to clear.
         WindowInput.Type(shell.Window, "wor");
         RenderedShell.Drain();
-        Assert.True(go.IsEffectivelyEnabled, "→ is off with something typed");
+        Assert.False(go.IsVisible, "× shows before a search runs");
+        Assert.True(shell.Named<TextBlock>("EscHint").IsVisible);
         Assert.Equal("arrow-right", bar.GoIcon);
         Assert.Equal(string.Empty, shell.Shell.Search);
         Assert.Contains(entries.Rows, row => row.Title == "netflix");
 
-        go.Command!.Execute(null);
+        Key(shell, PhysicalKey.Enter);
         RenderedShell.Drain();
         Assert.Equal("wor", shell.Shell.Search);
         Assert.Equal("x", bar.GoIcon);
-        Assert.True(go.IsEffectivelyEnabled, "× is off once the search has run");
+        Assert.True(go.IsEffectivelyVisible && go.IsEffectivelyEnabled, "no × once the search has run");
         Assert.DoesNotContain(entries.Rows, row => row.Title == "netflix");
 
         WindowInput.Type(shell.Window, "k");
@@ -438,29 +499,28 @@ public sealed class SearchBarTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var bar = shell.Shell.SearchBar;
         var pill = shell.Named<Button>("Scope");
-        var chevron = pill.GetVisualDescendants().OfType<KpIcon>().Single();
 
         Assert.Equal([SearchScope.ThisVault], bar.ScopeChoices.Select(choice => choice.Scope));
         Assert.Equal([nameof(SearchScope.ThisVault)], bar.FormScopes.Select(choice => choice.Value));
-        Assert.False(pill.IsEnabled, "the pill opens a menu of one choice");
-        Assert.False(chevron.IsVisible, "the pill shows a chevron with nothing to choose");
+        Assert.False(pill.IsVisible, "the scope shows with nothing to choose");
         Assert.Equal("Search scope: This vault", pill.GetValue(Avalonia.Automation.AutomationProperties.NameProperty));
 
-        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<PlaceRow>().First(row => row is { IsTop: false, Place: ItemPlace.Logins });
+        shell.Shell.ShowKind(ItemPlace.Logins);
         RenderedShell.Drain();
         Assert.Equal([SearchScope.ThisVault], bar.ScopeChoices.Select(choice => choice.Scope));
 
         shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
         RenderedShell.Drain();
         Assert.Equal(["This folder", "This vault"], bar.ScopeChoices.Select(choice => choice.Label));
-        Assert.True(pill.IsEnabled && chevron.IsVisible, "the pill offers no menu with two scopes to choose from");
+        RenderedShell.Drain();
+        Assert.True(pill.IsVisible && pill.GetVisualDescendants().OfType<KpIcon>().Single().IsVisible, "the scope offers no menu with two to choose from");
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisFolder).Command.Execute(SearchScope.ThisFolder);
         Assert.Equal(SearchScope.ThisFolder, bar.Scope);
 
         shell.Shell.ShowEveryItem();
         RenderedShell.Drain();
         Assert.Equal(SearchScope.ThisVault, bar.Scope);
-        Assert.False(pill.IsEnabled);
+        Assert.False(pill.IsVisible);
 
         // A scope no longer offered is refused rather than chosen.
         bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
@@ -497,7 +557,7 @@ public sealed class SearchBarTests
     }
 
     [Fact]
-    public Task The_filter_opens_a_form_from_where_typed_text_starts_in_the_dropdowns_place_and_Escape_gives_the_field_back() => HeadlessSession.On(async () =>
+    public Task The_filter_opens_a_form_under_the_field_in_the_dropdowns_place_and_Escape_gives_the_field_back() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-bar-panel-", Seed);
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -518,11 +578,10 @@ public sealed class SearchBarTests
 
         shell.Frame();
         var box = Bounds(shell, shell.Named<Border>("Box"));
-        var pill = Bounds(shell, shell.Named<Button>("Scope"));
         var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
-        Assert.Equal(pill.Right, drawn.Left, 1);
+        Assert.Equal(box.Left, drawn.Left, 1);
         Assert.Equal(box.Right, drawn.Right, 1);
-        Assert.True(Math.Abs(drawn.Top - box.Bottom) <= 1, $"the form ({drawn}) does not hang from the bar's lower edge ({box})");
+        Assert.True(drawn.Top >= box.Bottom && drawn.Top - box.Bottom <= 7, $"the form ({drawn}) does not hang 6 under the field's lower edge ({box})");
 
         // Its rows, each with its label at the left; Add more options holds the rest; Save search at the left and Search, filled, at the right; no Clear.
         List<string?> Labels() => [.. shell.Named<Border>("FilterPanel").GetVisualDescendants().OfType<TextBlock>().Where(label => label.Classes.Contains("form-label") && label.IsEffectivelyVisible).Select(label => label.Text)];
@@ -600,7 +659,7 @@ public sealed class SearchBarTests
         var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups());
         Assert.Equal([new SmartCondition(SmartRule.TagIs, "work")], saved.Conditions);
         Assert.Equal("tag:work", saved.Name);
-        Assert.Contains(shell.Shell.SidebarRows.OfType<SmartGroupRow>(), row => row.Group.Id == saved.Id);
+        Assert.Contains(shell.Shell.SavedSearches, row => row.Group.Id == saved.Id);
 
         bar.Clear();
         bar.Text = "git";
@@ -689,7 +748,7 @@ public sealed class SearchBarTests
         bar.Run("w");
         RenderedShell.Drain();
 
-        Assert.Equal("Search results", shell.Named<TextBlock>("ListTitle").Text);
+        Assert.Equal("Results", shell.Named<TextBlock>("ListTitle").Text);
         var sections = entries.ListedRows.OfType<ListSection>().ToList();
         Assert.Equal(["Top results", "All results"], sections.Select(section => section.Title));
         Assert.Equal(EntriesViewModel.TopResultCount, sections[0].Count);
@@ -708,16 +767,18 @@ public sealed class SearchBarTests
         Assert.All(entries.Rows.Where(row => row.GroupPath == "Work"), row => Assert.Equal("Work", row.Trail));
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible && badge.BorderThickness == new Thickness(1));
 
+        // The search field's menu offers Save this search while the search is in effect, and keeps it named for what it asks.
         Assert.True(shell.Shell.ShowsSaveSearch);
-        Assert.True(shell.Named<Button>("SaveSearch").IsEffectivelyVisible);
-        shell.Shell.BeginSaveSearch();
-        shell.Shell.SaveSearchName = "Everything w";
-        shell.Shell.SaveSearchCommand.Press();
+        shell.Named<TextBox>("TitleSearch").Focus();
+        RenderedShell.Drain();
+        var save = Assert.Single(bar.Suggestions, row => row.Kind == SuggestionKind.SaveSearch);
+        Assert.Equal("Save this search “w”", save.Text);
+        bar.ChooseCommand.Execute(save);
         RenderedShell.Drain();
 
-        var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Name == "Everything w");
+        var saved = Assert.Single(shell.Session.Unlocked!.ReadSmartGroups(), group => group.Name == "w");
         Assert.Equal([new SmartCondition(SmartRule.SearchFinds, "w")], saved.Conditions);
-        Assert.Contains(shell.Shell.SidebarRows.OfType<SmartGroupRow>(), row => row.Group.Id == saved.Id);
+        Assert.Contains(shell.Shell.SavedSearches, row => row.Group.Id == saved.Id);
     });
 
     [Fact]
@@ -733,7 +794,7 @@ public sealed class SearchBarTests
         shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
         RenderedShell.Drain();
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisFolder).Command.Execute(SearchScope.ThisFolder);
-        Assert.Equal("Search", shell.Named<TextBox>("TitleSearch").PlaceholderText);
+        Assert.Equal(shell.Shell.SearchPlaceholder, shell.Named<TextBox>("TitleSearch").PlaceholderText);
         Assert.Equal("Search, This folder", shell.Named<TextBox>("TitleSearch").GetValue(Avalonia.Automation.AutomationProperties.NameProperty));
         bar.Run("n");
         Assert.DoesNotContain(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows, row => row.Title == "netflix");

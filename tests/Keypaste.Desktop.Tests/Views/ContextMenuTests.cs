@@ -303,9 +303,9 @@ public sealed class ContextMenuTests
         Assert.Contains("1 item moves to Trash: env/billing/variables.", screen.OpenProject.DeleteLines);
     });
 
-    /// <summary>With nothing to warn about, the agents list starts where the items list does, with no empty notice band above it.</summary>
+    /// <summary>With nothing to warn about, the agents list's title sits in the first 44 px under the title bar, as the items list's does, with no empty notice band above it.</summary>
     [Fact]
-    public Task The_agents_list_starts_where_the_items_list_does_under_Items_toolbar() => HeadlessSession.On(async () =>
+    public Task The_agents_list_starts_in_the_list_header_as_the_items_list_does() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsInShell.StartAsync();
         Assert.False(agents.Model.IsUnavailable || agents.Model.HasAuditRefusal || agents.Model.HasClientsProblem || agents.Model.HasWaiting);
@@ -317,8 +317,10 @@ public sealed class ContextMenuTests
         agents.Window.UpdateLayout();
         var itemsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>().Single(title => title.Name == "ListTitle"));
 
-        // Items' toolbar is its own, so Items' list sits that much lower and nothing else moves.
-        Assert.Equal(itemsTop, agentsTop + Keypaste.Desktop.Views.WindowChrome.ToolbarHeight, 0.5);
+        // No toolbar sits over the items, so both titles sit in the list header's 44 px under the title bar.
+        var header = (Top: Keypaste.Desktop.Views.WindowChrome.TitleBarHeight, Bottom: Keypaste.Desktop.Views.WindowChrome.TitleBarHeight * 2);
+        Assert.InRange(itemsTop, header.Top, header.Bottom);
+        Assert.InRange(agentsTop, header.Top, header.Bottom);
     });
 
     private static double TopOf(Window window, Control control) => control.TranslatePoint(default, window)!.Value.Y;

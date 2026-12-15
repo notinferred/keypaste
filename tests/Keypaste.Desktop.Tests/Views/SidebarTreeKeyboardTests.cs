@@ -1,9 +1,6 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.VisualTree;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
 using Xunit;
@@ -11,67 +8,44 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// The sidebar answers the keyboard: Right unfolds the chosen vault, Left folds it, and the account's heading is a label
-/// the arrow keys and the pointer pass over.
+/// The sidebar answers the keyboard: the arrow keys walk the vault's places from All items to Trash, Projects' label is a place they stop on,
+/// and Folders' label is one they and the pointer pass over.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class SidebarTreeKeyboardTests
 {
     [Fact]
-    public Task Left_folds_the_chosen_vaults_places() => HeadlessSession.On(() =>
+    public Task The_arrow_keys_walk_the_places_and_stop_on_Projects() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-tree-vault-keys-", secondVault: "acme");
+        using var shell = new RenderedShell("keypaste-tree-walk-");
         var nav = shell.Named<ListBox>("Nav");
-        var acme = shell.Shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme");
-        shell.Shell.SelectedSidebarRow = acme;
+        shell.Shell.SelectedSidebarRow = shell.Shell.Place(ItemPlace.All);
         RenderedShell.Drain();
         Assert.IsType<ListBoxItem>(nav.ContainerFromItem(shell.Shell.SelectedSidebarRow!)).Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
-        Press(shell, PhysicalKey.ArrowLeft);
-        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is PlaceRow { Vault: var vault } && vault == acme.Vault);
-
-        Press(shell, PhysicalKey.ArrowRight);
-        Assert.Contains(shell.Shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.All, Vault: var vault } && vault == acme.Vault);
+        Press(shell, PhysicalKey.ArrowDown);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(shell.Shell.Place(ItemPlace.Environments), shell.Shell.SelectedSidebarRow);
+        Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
     });
 
     [Fact]
-    public Task The_accounts_heading_cannot_be_chosen_and_the_keyboard_passes_it() => HeadlessSession.On(() =>
+    public Task The_folders_label_cannot_be_chosen_and_the_keyboard_passes_it() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-tree-heading-", secondVault: "acme");
+        using var shell = new RenderedShell("keypaste-tree-folders-label-", seed: vault => vault.AddEntry(new Core.VaultEntry { Title = "aws", Password = "x", GroupPath = "Work" }));
         var nav = shell.Named<ListBox>("Nav");
-        var heading = shell.Shell.SidebarRows.OfType<AccountRow>().Single();
+        var label = shell.Shell.SidebarRows.OfType<SectionRow>().Single(row => !row.IsPlace);
+        var chosen = shell.Shell.SelectedSidebarRow;
 
-        Assert.Equal(AccountSection.LocalTitle, heading.Title);
-        Assert.False(Assert.IsType<ListBoxItem>(nav.ContainerFromItem(heading)).Focusable);
-    });
+        Assert.Equal("Folders", label.Title);
+        var item = Assert.IsType<ListBoxItem>(nav.ContainerFromItem(label));
+        Assert.False(item.Focusable);
 
-    /// <summary>One vault heads its places too, as a mail account heads its folders, with no account around it, and Left folds them.</summary>
-    [Fact]
-    public Task One_vault_heads_its_places_under_it_and_Left_folds_them() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-tree-one-vault-");
-        var nav = shell.Named<ListBox>("Nav");
-        var heading = shell.Shell.SidebarRows.OfType<VaultRow>().Single();
-
-        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is AccountRow);
-        Assert.DoesNotContain("accounts", nav.Classes);
-        Assert.True(IconX(shell, nav, ItemPlace.All) > IconX(shell, nav, ItemPlace.Favorites), "a vault's places sit level with its heading");
-
-        shell.Shell.SelectedSidebarRow = heading;
+        shell.Tap(item);
         RenderedShell.Drain();
-        Assert.IsType<ListBoxItem>(nav.ContainerFromItem(shell.Shell.SelectedSidebarRow!)).Focus(NavigationMethod.Tab);
-        RenderedShell.Drain();
-        Press(shell, PhysicalKey.ArrowLeft);
-
-        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is PlaceRow { IsTop: false });
+        Assert.Equal(chosen, shell.Shell.SelectedSidebarRow);
     });
-
-    private static double IconX(RenderedShell shell, ListBox nav, ItemPlace place)
-    {
-        var item = Assert.IsType<ListBoxItem>(nav.ContainerFromItem(shell.Shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Place == place)));
-        return item.GetVisualDescendants().OfType<KpIcon>().First().TranslatePoint(default, shell.Window)!.Value.X;
-    }
 
     private static void Press(RenderedShell shell, PhysicalKey key)
     {

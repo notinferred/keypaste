@@ -18,7 +18,7 @@ using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>The window opens as it was left and on a screen, and a narrow one lays Items out whole.</summary>
+/// <summary>The window opens as it was left and on a screen, and lays its three panes out at its breakpoints.</summary>
 [Trait("Level", "UI")]
 public sealed class WindowLayoutTests
 {
@@ -170,82 +170,89 @@ public sealed class WindowLayoutTests
         Assert.Equal(520, window.MinHeight);
     });
 
+    /// <summary>The breakpoints: at 1280 and up the three panes stand at 244, 320 and the rest; under 1280 the item pane shrinks, down to 520.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1100)]
+    public Task The_three_panes_stand_at_244_320_and_the_rest_down_to_1100(int width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-window-panes-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows[0];
+        shell.Window.Width = width;
+        shell.Frame();
+
+        var sidebar = shell.Named<Border>("Sidebar");
+        var list = shell.Named<Border>("ListColumn");
+        Assert.True(sidebar.IsEffectivelyVisible);
+        Assert.False(shell.Named<Border>("Rail").IsEffectivelyVisible);
+        Assert.Equal(WindowChrome.SidebarWidth, sidebar.Bounds.Width);
+        Assert.Equal(WindowChrome.ListWidth, list.Bounds.Width);
+        Assert.Equal(WindowChrome.SidebarWidth, list.TranslatePoint(default, shell.Window)!.Value.X);
+        var item = width - WindowChrome.SidebarWidth - WindowChrome.ListWidth;
+        Assert.True(item >= WindowChrome.ItemPaneLeast, $"the item pane is {item} wide at {width}");
+        Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
+    });
+
     [Fact]
-    public Task A_narrow_window_hides_the_sidebar_beside_the_rail_and_a_wider_one_brings_it_back() => HeadlessSession.On(() =>
+    public Task Under_1100_the_sidebar_folds_to_the_56_px_rail_and_a_wider_window_brings_it_back() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-window-narrow-");
         var sidebar = shell.Named<Border>("Sidebar");
-        shell.Window.Width = 1000;
+        var rail = shell.Named<Border>("Rail");
+        shell.Window.Width = WindowChrome.RailBelow;
         shell.Frame();
         Assert.True(sidebar.IsEffectivelyVisible);
 
-        shell.Window.Width = 720;
+        shell.Window.Width = WindowChrome.RailBelow - 1;
         shell.Frame();
         Assert.False(sidebar.IsEffectivelyVisible);
-        Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
+        Assert.True(rail.IsEffectivelyVisible);
+        Assert.Equal(WindowChrome.RailWidth, rail.Bounds.Width);
         Assert.True(shell.Shell.IsNarrow);
-        Assert.Equal(720, shell.Root.Bounds.Width);
+        Assert.Equal(WindowChrome.RailWidth, shell.Named<Border>("ListColumn").TranslatePoint(default, shell.Window)!.Value.X);
 
-        shell.Window.Width = 900;
+        // The rail keeps the places as icons, the counts hidden.
+        var railNav = shell.Named<ListBox>("RailNav");
+        Assert.DoesNotContain(railNav.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible);
+        var foot = shell.Named<ListBox>("RailFoot").GetVisualDescendants().OfType<ListBoxItem>().Select(row => Avalonia.Automation.AutomationProperties.GetName(row)).ToList();
+        Assert.Equal(3, foot.Count);
+        Assert.All(foot.Zip(["Security", "Agents", "Settings"]), pair => Assert.StartsWith(pair.Second, pair.First, StringComparison.Ordinal));
+
+        shell.Window.Width = 1200;
         shell.Frame();
         Assert.True(sidebar.IsEffectivelyVisible);
-        Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
-        Assert.Equal(WindowChrome.RailWidth, shell.Named<Border>("Rail").Bounds.Width);
+        Assert.False(rail.IsEffectivelyVisible);
     });
 
     [Fact]
-    public Task The_title_bar_opens_the_sidebar_over_a_narrow_window_and_Escape_or_a_press_outside_closes_it() => HeadlessSession.On(() =>
+    public Task Under_860_an_open_item_takes_the_lists_place_with_a_back_arrow() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-window-overlay-");
-        shell.Window.Width = 720;
+        using var shell = new RenderedShell("keypaste-window-stacked-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<Border>("ListColumn");
+
+        shell.Window.Width = WindowChrome.StackBelow;
+        shell.Frame();
         entries.Selected = entries.Rows[0];
-        RenderedShell.Drain();
         shell.Frame();
-        var sidebar = shell.Named<Border>("Sidebar");
-        var pane = shell.Named<ContentControl>("EntryPane");
-        var widthBefore = pane.Bounds.Width;
+        Assert.True(list.IsEffectivelyVisible, "at 860 the list and the item stand side by side");
+        Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
 
-        shell.Shell.ToggleSidebar();
+        shell.Window.Width = WindowChrome.StackBelow - 1;
         shell.Frame();
-        Assert.True(sidebar.IsEffectivelyVisible);
-        Assert.Equal(WindowChrome.SidebarWidth, sidebar.Bounds.Width);
-        Assert.Equal(widthBefore, pane.Bounds.Width);
+        Assert.False(list.IsEffectivelyVisible);
+        Assert.True(shell.Named<ContentControl>("EntryPane").IsEffectivelyVisible);
+        var back = shell.Named<Button>("BackToList");
+        Assert.True(back.IsEffectivelyVisible);
 
-        WindowInput.Escape(shell.Window);
+        shell.Tap(back);
         shell.Frame();
-        Assert.False(sidebar.IsEffectivelyVisible);
-
-        shell.Shell.OpenSidebarOverlay();
-        shell.Frame();
-        Assert.True(sidebar.IsEffectivelyVisible);
-        WindowInput.Press(shell.Window, pane);
-        WindowInput.Release(shell.Window, pane);
-        shell.Frame();
-        Assert.False(sidebar.IsEffectivelyVisible);
-        Assert.False(shell.Shell.SidebarHidden, "closing it over a narrow window is not the person's choice to hide it");
-        Assert.NotNull(entries);
+        Assert.True(list.IsEffectivelyVisible);
     });
 
     [Fact]
-    public Task A_place_can_still_be_chosen_from_the_sidebar_over_a_narrow_window() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-window-overlay-place-");
-        shell.Window.Width = 720;
-        shell.Frame();
-
-        shell.Shell.OpenSidebarOverlay();
-        shell.Frame();
-        var nav = shell.Named<ListBox>("Nav");
-        var row = shell.Shell.Place(ItemPlace.Trash);
-        WindowInput.Press(shell.Window, nav.ContainerFromItem(row)!);
-        WindowInput.Release(shell.Window, nav.ContainerFromItem(row)!);
-
-        Assert.Equal(row, shell.Shell.SelectedSidebarRow);
-    });
-
-    [Fact]
-    public Task Hide_sidebar_gives_its_width_to_the_content_at_any_width_and_the_menu_says_the_way_back() => HeadlessSession.On(() =>
+    public Task Hide_sidebar_folds_it_to_the_rail_at_any_width_and_the_menu_says_the_way_back() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-window-hide-");
         shell.Window.Width = 1280;
@@ -262,6 +269,7 @@ public sealed class WindowLayoutTests
         shell.Frame();
 
         Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
+        Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
         Assert.True(shell.Named<ContentControl>("EntryPane").Bounds.Width > before);
         Assert.True(rows.IsEffectivelyVisible, "a wide window keeps the list beside the item with the sidebar hidden");
         Assert.Equal("Show sidebar", drawn.Header);
@@ -273,29 +281,31 @@ public sealed class WindowLayoutTests
         Assert.Equal("Hide sidebar", drawn.Header);
     });
 
+    /// <summary>The keyboard on the sidebar's chosen place moves to the same place on the rail as the window narrows, rather than to nothing.</summary>
     [Fact]
-    public Task Focus_inside_a_sidebar_that_hides_moves_to_the_rail_and_focus_elsewhere_stays() => HeadlessSession.On(() =>
+    public Task Focus_inside_a_sidebar_that_folds_moves_to_the_rails_place_and_focus_elsewhere_stays() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-window-focus-");
-        shell.Frame();
-        var rail = shell.Named<ListBox>("RailNav");
-        var button = rail.ContainerFromItem(rail.SelectedItem!)!;
-
-        shell.Window.Width = 720;
-        shell.Frame();
-        WindowInput.Drain();
-        Assert.False(button.IsFocused, "narrowing the window moved the keyboard to the rail");
-
-        shell.Window.Width = 1000;
+        shell.Window.Width = 1280;
         shell.Frame();
         shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!)!.Focus();
         WindowInput.Drain();
 
-        shell.Shell.ToggleSidebar();
+        shell.Window.Width = 840;
         shell.Frame();
         WindowInput.Drain();
 
-        Assert.True(button.IsFocused);
+        var rail = shell.Named<ListBox>("RailNav");
+        Assert.True(rail.ContainerFromItem(shell.Shell.SelectedSidebarRow!)!.IsFocused, "the keyboard left the folded sidebar for nothing");
+
+        // Focus outside the sidebar stays where it is.
+        var search = shell.Named<TextBox>("TitleSearch");
+        search.Focus();
+        WindowInput.Drain();
+        shell.Window.Width = 1280;
+        shell.Frame();
+        WindowInput.Drain();
+        Assert.True(search.IsFocused);
     });
 
     [Fact]

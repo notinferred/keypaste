@@ -104,8 +104,6 @@ internal sealed partial class SearchBarView : UserControl
         menu.Closed += (_, _) => SetScopeMenuOpen(false);
     }
 
-    /// <summary>The scope pill's width, which the bar at rest is narrower by on each side, so its left edge is where typed text starts.</summary>
-    private double PillWidth => _scope.Bounds.Width;
 
     /// <summary>The bar's full width, in use.</summary>
     private double FullWidth => Math.Max(0, Bounds.Width - (2 * _ringRoom));
@@ -137,7 +135,7 @@ internal sealed partial class SearchBarView : UserControl
             popup.VerticalOffset = -_ringRoom;
         }
 
-        _popup.Width = Math.Max(0, FullWidth - PillWidth);
+        _popup.Width = Math.Max(0, FullWidth);
         _filterPopup.Width = _popup.Width;
 
         if (_full is { } full)
@@ -246,7 +244,7 @@ internal sealed partial class SearchBarView : UserControl
             ShowDropdown(_bar?.IsDropdownOpen == true);
         }
 
-        if (e.PropertyName is nameof(SearchBarViewModel.IsDropdownOpen) or nameof(SearchBarViewModel.IsFilterOpen) or nameof(SearchBarViewModel.IsSearching) or nameof(SearchBarViewModel.Text))
+        if (e.PropertyName is nameof(SearchBarViewModel.IsDropdownOpen) or nameof(SearchBarViewModel.IsFilterOpen) or nameof(SearchBarViewModel.IsSearching) or nameof(SearchBarViewModel.Text) or nameof(SearchBarViewModel.HasSearch))
         {
             ShowState();
         }
@@ -267,6 +265,7 @@ internal sealed partial class SearchBarView : UserControl
         _barPanel.Classes.Set("focused", inUse);
         _barPanel.Classes.Set("keyboard", inUse && _byKeyboard);
         _barPanel.Classes.Set("dropped", bar.IsDropdownOpen || bar.IsFilterOpen);
+        _barPanel.Classes.Set("searching", bar.HasSearch);
 
         var full = inUse || bar.IsSearching || bar.Text.Trim().Length > 0;
 
@@ -285,7 +284,7 @@ internal sealed partial class SearchBarView : UserControl
         var fadeOut = new DoubleTransition { Property = OpacityProperty, Duration = _leave };
 
         _frame.Transitions = moves ? [new ThicknessTransition { Property = MarginProperty, Duration = full ? _grow : _shrink, Easing = full ? _growing : _leaving }] : null;
-        _frame.Margin = full ? default : new Thickness(PillWidth, 0, PillWidth, 0);
+        _frame.Margin = default;
 
         foreach (var end in _ends)
         {

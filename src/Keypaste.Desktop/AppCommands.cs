@@ -894,7 +894,7 @@ internal sealed class AppCommands : IShellMenus
 
     private static AppSubmenu Folder(string header, params AppMenuEntry[] entries) => new(header, () => entries);
 
-    // Move to folder's choices for the chosen items, as the toolbar's menu lists them.
+    // Move to folder's choices for the chosen items, as the item's ⋯ menu lists them.
     private List<AppMenuEntry> MoveToFolderEntries() =>
     [
         .. (ItemsInView()?.MoveChoices ?? []).Where(choice => choice.IsChoice).Select(choice => new AppCommand(

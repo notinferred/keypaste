@@ -22,7 +22,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-menu-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
 
         shell.Tap(shell.Named<TextBox>("TitleSearch"));
 
@@ -35,7 +35,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-title-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
 
         shell.Tap(shell.Named<Border>("TitleBar"));
 
@@ -48,7 +48,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-deactivate-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
 
         WindowInput.Deactivate(shell.Window);
 
@@ -62,7 +62,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-activate-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
 
         Activate(shell.Window);
 
@@ -89,7 +89,7 @@ public sealed class LightDismissTests
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-background-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
 
         Keypaste.Desktop.Controls.LightDismiss.CloseAll();
         RenderedShell.Drain();
@@ -142,7 +142,7 @@ public sealed class LightDismissTests
         {
             using var shell = new RenderedShell("keypaste-light-dismiss-zoom-");
             shell.Show<EntriesViewModel>(DestinationKind.Entries);
-            var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+            var (menu, _) = shell.OpenMenu("NewButton");
 
             ClickFarRight(shell);
 

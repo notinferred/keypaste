@@ -15,7 +15,7 @@ internal static class DesignShots
     internal static IReadOnlyDictionary<string, string> Frames { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["app-01-main"] = "10-secrets-login",
-        ["app-02-no-access"] = "01-items",
+        ["app-02-no-access"] = "01-all-items",
         ["app-04-editing"] = "20-secrets-edit",
         ["app-07-search"] = "18e-search-results",
         ["app-08-approval"] = "91-approval",
@@ -70,15 +70,19 @@ internal static class DesignShots
         ["401-empty-vault"] = "60-empty-items",
         ["403-search-no-results"] = "18f-search-no-results",
         ["404-empty-project"] = "41i-env-empty-project",
-        ["410-narrow-1100"] = "16-secrets-960",
-        ["411-narrow-820"] = "16b-secrets-720",
-        ["412-all-kinds-menu"] = "17b-items-filter",
-        ["415-vault-switcher"] = "95-vaults-two-open",
+        ["410-narrow-1100"] = "16-secrets-1100",
+        ["411-narrow-820"] = "16b-secrets-820",
+        ["412-all-kinds-menu"] = "17f-items-all-kinds-menu",
+        ["415-vault-switcher"] = "95b-vault-menu",
         ["420-card-linked-set"] = "91l-linked-set",
         ["421-stage-unset-missing"] = "40-env-staging",
         ["422a-delete-project"] = "49b-env-delete",
         ["422c-rename-project"] = "49-env-rename",
         ["424-copied-countdown"] = "61-clipboard-countdown",
+        ["425-saved-searches"] = "18n-search-save-this-search",
+
+        ["501-windows-main"] = "10w-secrets-windows",
+        ["503-linux-main"] = "10l-secrets-linux",
 
         ["1101a-add-field-menu"] = "fields-add-field-type-menu",
         ["1102-add-field-guess"] = "fields-add-field-guessed",

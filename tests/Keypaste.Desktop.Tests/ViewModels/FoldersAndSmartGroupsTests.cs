@@ -49,16 +49,18 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     private static EntriesViewModel Items(ShellViewModel shell) => Assert.IsType<EntriesViewModel>(shell.Content);
 
     [Fact]
-    public void A_vaults_folders_sit_between_its_kinds_and_its_Trash_one_per_path_and_projects_stay_projects()
+    public void A_vaults_folders_sit_under_their_label_between_Projects_and_Trash_one_per_path_and_projects_stay_projects()
     {
         using var shell = Shell();
         var rows = shell.SidebarRows.ToList();
 
         Assert.Equal([("Work", "1"), ("Work / AWS", "1")], rows.OfType<FolderRow>().Select(row => (row.Name, row.Count)));
         Assert.True(rows.IndexOf(Folder(shell, "Work / AWS")) < rows.IndexOf(rows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.Trash)));
-        Assert.True(rows.IndexOf(Folder(shell, "Work")) > rows.IndexOf(rows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.Environments)));
+        Assert.True(rows.IndexOf(Folder(shell, "Work")) > rows.IndexOf(rows.OfType<SectionRow>().Single(row => row.Place == ItemPlace.Folder)));
+        Assert.True(rows.IndexOf(rows.OfType<SectionRow>().Single(row => row.Place == ItemPlace.Folder)) > rows.IndexOf(shell.Place(ItemPlace.Environments)));
         Assert.DoesNotContain(rows.OfType<FolderRow>(), row => row.GroupPath.StartsWith("env", StringComparison.Ordinal) || row.GroupPath.StartsWith(ReservedGroups.Root, StringComparison.Ordinal));
-        Assert.IsType<SmartGroupsHeading>(rows[^1]);
+        Assert.IsType<PlaceRow>(rows[^1]);
+        Assert.DoesNotContain(rows, row => row is SmartGroupRow);
     }
 
     [Fact]
@@ -274,15 +276,16 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Null(shell.SmartGroupEditor);
         var saved = Assert.Single(_session.Unlocked!.ReadSmartGroups());
         Assert.Equal("Work logins", saved.Name);
-        var row = shell.SidebarRows.OfType<SmartGroupRow>().Single();
+        var row = shell.SavedSearches.Single();
         Assert.Equal("1", row.Count);
-        Assert.Equal(row, shell.SelectedSidebarRow);
+        Assert.Equal("Work logins", Items(shell).ListTitle);
+        Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);
         Assert.Equal(["github"], Items(shell).Rows.Select(listed => listed.Title));
 
         shell.DeleteSmartGroupAsync(row.Vault, row.Group).Finish();
 
         Assert.Empty(_session.Unlocked.ReadSmartGroups());
-        Assert.Empty(shell.SidebarRows.OfType<SmartGroupRow>());
+        Assert.Empty(shell.SavedSearches);
     }
 
     [Fact]
@@ -353,7 +356,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
 
         var group = Assert.Single(_session.Unlocked!.ReadSmartGroups());
         Assert.Equal("work", group.Name);
-        Assert.Equal("tag", shell.SidebarRows.OfType<SmartGroupRow>().Single().Icon);
+        Assert.Equal("tag", shell.SavedSearches.Single().Icon);
         Assert.Equal(["github"], Items(shell).Rows.Select(row => row.Title));
     });
 

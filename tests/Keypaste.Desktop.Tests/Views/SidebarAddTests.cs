@@ -13,84 +13,108 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>Items' toolbar adds items, New item ▾ being the one add control, and acts on the open item; over Projects its New starts a project; the sidebar adds vaults with Add vault… at its foot; each is the menus' own command.</summary>
+/// <summary>
+/// The title bar's New adds an item, a project, a folder or an import, and its menu is the File menu's own commands; the sidebar's heading names the
+/// vault in view and its menu switches vaults, creates one or opens a KeePass file.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class SidebarAddTests
 {
+    private const string _newName = "NewButton";
+
+    private const string _lockName = "LockButton";
+
     [Fact]
-    public Task New_item_in_the_toolbar_opens_new_items_templates() => HeadlessSession.On(() =>
+    public Task New_in_the_title_bar_opens_new_items_templates() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sidebar-new-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("NewItemButton")));
+        Assert.Equal(Strings.NewLabel, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>(_newName)));
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu(_newName);
         Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
         RenderedShell.Drain();
 
         Assert.True(Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem?.IsChoosingTemplate);
     });
 
+    /// <summary>New and Lock sit at the title bar's right on macOS and its left elsewhere, the search at the window's centre between them.</summary>
     [Fact]
-    public Task The_toolbar_reads_as_Outlooks_over_Items_and_acts_on_the_open_item() => HeadlessSession.On(() =>
+    public Task The_title_bar_holds_New_and_Lock_beside_the_centred_search() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-toolbar-");
-        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        using var shell = new RenderedShell("keypaste-title-bar-");
+        shell.Window.Width = 1280;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
 
-        string[] order = ["NewItemButton", "NewItemMenuButton", "DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton", "GenerateButton", "ToolbarLock", "ToolbarMore"];
-        var lefts = order.Select(name => shell.Named<Button>(name).TranslatePoint(default, shell.Window)!.Value.X).ToList();
-        Assert.Equal(lefts.Order(), lefts);
-        Assert.DoesNotContain(shell.Named<Border>("Sidebar").GetVisualDescendants().OfType<Button>(), button => button.Name == "NewItemButton");
-        Assert.All(order, name => Assert.DoesNotContain("primary", shell.Named<Button>(name).Classes));
+        double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
+        var search = shell.Named<SearchBarView>("SearchBar");
+        var middle = Left(search) + (search.Bounds.Width / 2);
+        Assert.Equal(WindowChrome.SearchWidth, search.Bounds.Width, 0.5);
+        Assert.Equal(640, middle, 0.5);
 
-        // With nothing open, what acts on an item waits for one.
-        Assert.False(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
-        Assert.False(shell.Named<Button>("MoveToFolderButton").IsEffectivelyEnabled);
-        Assert.False(shell.Named<Button>("FavoriteButton").IsEffectivelyEnabled);
-        Assert.False(shell.Named<Button>("ShareButton").IsEffectivelyEnabled);
+        var newButton = shell.Named<Button>(_newName);
+        var lockButton = shell.Named<Button>(_lockName);
+        Assert.True(newButton.IsEffectivelyVisible && lockButton.IsEffectivelyVisible);
+        Assert.True(Left(newButton) < Left(lockButton), "New comes before Lock");
+        Assert.True(WindowChrome.ActionsAtStart ? Left(lockButton) < Left(search) : Left(newButton) > Left(search) + search.Bounds.Width);
+        Assert.All([newButton, lockButton], button => Assert.DoesNotContain("primary", button.Classes));
+        Assert.Equal(WindowChrome.TitleBarHeight, shell.Named<Border>("TitleBar").Bounds.Height);
 
-        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        shell.Tap(lockButton);
         RenderedShell.Drain();
-        Assert.True(shell.Named<Button>("DeleteButton").IsEffectivelyEnabled);
-        Assert.True(shell.Named<Button>("MoveToFolderButton").IsEffectivelyEnabled);
-        shell.Tap(shell.Named<Button>("FavoriteButton"));
-        RenderedShell.Drain();
-        Assert.True(entries.Detail!.IsFavorite);
+        Assert.False(shell.Session.IsUnlocked);
+    });
 
-        shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
-        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
-        shell.Show<TrashViewModel>(DestinationKind.Trash);
-        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible);
+    /// <summary>On Windows and Linux New and Lock move to the title bar's left, and the ≡ app menu sits just before the window controls.</summary>
+    [Theory]
+    [InlineData("Windows")]
+    [InlineData("Linux")]
+    public Task On_Windows_and_Linux_New_and_Lock_sit_at_the_left_and_the_app_menu_before_the_window_controls(string drawnAs) => HeadlessSession.On(() =>
+    {
+        var system = Enum.Parse<TitleBarSystem>(drawnAs);
+        var was = WindowChrome.System;
+        WindowChrome.System = system;
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-title-bar-system-");
+            shell.Window.UseMenuButton(new MenuFlyout());
+            shell.Window.Width = 1280;
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+            shell.Frame();
+
+            double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
+            var search = shell.Named<SearchBarView>("SearchBar");
+            var newButton = shell.Named<Button>(_newName);
+            var lockButton = shell.Named<Button>(_lockName);
+            Assert.Equal(WindowChrome.BarPad, Left(newButton), 0.5);
+            Assert.True(Left(newButton) < Left(lockButton) && Left(lockButton) + lockButton.Bounds.Width < Left(search), "New and Lock are not at the bar's left");
+            Assert.Equal(640, Left(search) + (search.Bounds.Width / 2), 0.5);
+
+            var menu = shell.Window.FindControl<Button>("MenuButton")!;
+            Assert.True(menu.IsEffectivelyVisible);
+            Assert.Equal(1280 - WindowChrome.CaptionButtonsWidthFor(system) - 4, Left(menu) + menu.Bounds.Width, 0.5);
+        }
+        finally
+        {
+            WindowChrome.System = was;
+        }
     });
 
     [Fact]
-    public Task Over_Environments_the_toolbars_New_starts_a_project_and_offers_Import_env() => HeadlessSession.On(() =>
+    public Task Over_Projects_New_starts_a_project_and_offers_Import_env() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-toolbar-environments-");
+        using var shell = new RenderedShell("keypaste-new-projects-");
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        var face = shell.Named<Button>("NewItemButton");
 
-        Assert.True(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should show over Projects");
-        Assert.Equal(Strings.NewProject, Avalonia.Automation.AutomationProperties.GetName(face));
-        Assert.Contains(face.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == Strings.NewProject);
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "NewEnvironmentMenu");
-
-        // No item list is in view, so what acts on an item waits, off.
-        Assert.All(["DeleteButton", "MoveToFolderButton", "FavoriteButton", "ShareButton"], name => Assert.False(shell.Named<Button>(name).IsEffectivelyEnabled, $"{name} should be off over Projects"));
-
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
-        var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
-        Assert.Equal([shell.Shell.NewItemHeading, Strings.ImportEnvLabel], rows.Select(row => row.Header));
+        var (menu, _) = shell.OpenMenu(_newName);
+        var visible = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
+        Assert.Contains(visible, row => row.Name == "ImportEnv");
+        Assert.Contains(visible, row => row.Name == "NewProject" && row.InputGesture is not null);
         Menus.Choose(menu, Menus.Item(menu, "ImportEnv"));
         RenderedShell.Drain();
         Assert.True(projects.IsAdding, "Import .env… should open the new project's form, which imports once it is created");
-        projects.CancelAddCommand.Execute(null);
-        RenderedShell.Drain();
-
-        shell.Tap(face);
-        RenderedShell.Drain();
-        Assert.True(projects.IsAdding, "New project should open the new project's form");
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
@@ -104,86 +128,58 @@ public sealed class SidebarAddTests
         projects.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
-        // Back on Items, New makes an item again, and its menu offers the kinds.
+        // Back on All items, the menu offers no Import .env….
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(face));
-        (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        (menu, _) = shell.OpenMenu(_newName);
         Assert.DoesNotContain(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "ImportEnv");
         Assert.Contains(menu.Items.OfType<MenuItem>().Where(row => row.IsVisible), row => row.Name == "MoreTemplates");
         menu.Hide();
         RenderedShell.Drain();
-
-        shell.Show<TrashViewModel>(DestinationKind.Trash);
-        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should stay off over Trash");
-        shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
-        Assert.False(shell.Named<Border>("Toolbar").IsEffectivelyVisible, "the toolbar should stay off over Agents");
     });
 
+    /// <summary>What the removed toolbar held stays in reach: New's Project…, Folder…, Import… and Generate password, each the File menu's own command.</summary>
     [Fact]
-    public Task A_toolbar_without_room_for_its_labels_drops_them_and_keeps_every_action_in_reach() => HeadlessSession.On(() =>
+    public Task News_menu_holds_project_folder_import_and_the_generator() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-toolbar-narrow-");
+        using var shell = new RenderedShell("keypaste-new-rest-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var toolbar = shell.Named<ToolbarPanel>("ToolbarActions");
 
-        // Whatever the platform's fonts make of the labels, the narrowest window never cuts a button off.
-        shell.Window.Width = WindowChrome.MinimumWidth;
+        var (menu, _) = shell.OpenMenu(_newName);
+        Assert.Same(shell.Shell.NewProjectCommand, Menus.Item(menu, "NewProject").Command);
+        Assert.Same(shell.Shell.ImportCommand, Menus.Item(menu, "Import").Command);
+        Menus.Choose(menu, Menus.Item(menu, "NewFolder"));
         RenderedShell.Drain();
-        AssertEveryButtonInside(toolbar, "the narrowest window");
-
-        // Given ample width, it shows its labels.
-        shell.Window.Width = 1600;
-        RenderedShell.Drain();
-        Assert.DoesNotContain("icons-only", toolbar.Classes);
-
-        // A longer language wants more room than there is.
-        toolbar.MaxWidth = 320;
-        RenderedShell.Drain();
-        Assert.Contains("icons-only", toolbar.Classes);
-        AssertEveryButtonInside(toolbar, "320 wide");
-        Assert.All(toolbar.Children.OfType<Button>(), button => Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(button))));
-
-        toolbar.MaxWidth = double.PositiveInfinity;
-        shell.Window.Width = WindowChrome.DefaultWidth;
-        RenderedShell.Drain();
-        Assert.DoesNotContain("icons-only", toolbar.Classes);
-    });
-
-    private static void AssertEveryButtonInside(ToolbarPanel toolbar, string at) =>
-        Assert.All(toolbar.Children.OfType<Button>(), button =>
-        {
-            var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), toolbar)!.Value.X;
-            Assert.True(right <= toolbar.Bounds.Width + 0.5, $"{button.Name} ends at {right} of {toolbar.Bounds.Width} at {at}");
-        });
-
-    [Fact]
-    public Task A_press_on_the_accounts_heading_chooses_nothing() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-sidebar-heading-press-", secondVault: "acme");
-        var chosen = shell.Shell.SelectedSidebarRow;
-        var heading = shell.Window.GetVisualDescendants().OfType<ListBoxItem>().First(item => item.DataContext is AccountRow);
-
-        shell.Tap(heading.GetVisualDescendants().OfType<TextBlock>().First());
+        Assert.True(shell.Shell.HasFolderPrompt);
+        shell.Shell.FolderPrompt!.CancelCommand.Execute(null);
         RenderedShell.Drain();
 
-        Assert.Equal(chosen, shell.Shell.SelectedSidebarRow);
-        Assert.False(heading.Focusable);
+        (menu, _) = shell.OpenMenu(_newName);
+        Menus.Choose(menu, Menus.Item(menu, "Generate"));
+        RenderedShell.Drain();
+        Assert.True(shell.Shell.HasGeneratorPopover);
     });
 
     [Fact]
-    public Task Add_vault_at_the_sidebars_foot_opens_or_creates_a_vault_as_the_file_menu_adds_one() => HeadlessSession.On(() =>
+    public Task The_vault_menu_on_the_heading_switches_vaults_and_creates_or_opens_one_as_the_file_menu_does() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-sidebar-add-vault-");
-        var add = shell.Named<Button>("AddVault");
-        Assert.Equal(Strings.AddVaultLabel, Avalonia.Automation.AutomationProperties.GetName(add));
-        Assert.True(add.IsEffectivelyVisible);
+        using var shell = new RenderedShell("keypaste-vault-menu-", secondVault: "acme");
+        var heading = shell.Named<Button>("VaultHeading");
+        Assert.Equal(Strings.VaultMenu, Avalonia.Automation.AutomationProperties.GetName(heading));
+        Assert.Equal(shell.Shell.VaultInView.Title, heading.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
 
-        shell.Tap(add);
+        var (menu, _) = shell.OpenMenu("VaultHeading");
+        var vaults = menu.Items.OfType<MenuItem>().Where(item => item.Name == "VaultChoice").ToList();
+        Assert.Equal(2, vaults.Count);
+        Assert.NotNull(vaults[0].Icon);
+        Assert.Null(vaults[1].Icon);
+        Assert.Same(shell.Shell.CreateVaultCommand, Menus.Item(menu, "CreateVault").Command);
+        Assert.Same(shell.Shell.OpenVaultCommand, Menus.Item(menu, "OpenVault").Command);
+
+        Menus.Choose(menu, vaults[1]);
         RenderedShell.Drain();
+        Assert.Equal("acme", shell.Shell.VaultHeading.Title);
+        Assert.Equal("acme", heading.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
 
-        var menu = Assert.IsType<MenuFlyout>(add.Flyout);
-        Assert.Equal([Strings.OpenAVault, Strings.CreateAVault], menu.Items.OfType<MenuItem>().Select(item => item.Header));
-        Assert.Same(shell.Shell.OpenVaultCommand, menu.Items.OfType<MenuItem>().First().Command);
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>();
         Assert.Contains(file, command => command.Header == Strings.AddVaultLabel);
     });

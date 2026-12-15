@@ -1,14 +1,17 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views;
@@ -39,31 +42,20 @@ internal sealed partial class ShellView : UserControl
 
         var nav = this.FindControl<ListBox>("Nav")!;
         nav.ContainerPrepared += OnSidebarRowPrepared;
-        nav.AddHandler(KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
-        var rail = this.FindControl<ListBox>("RailNav")!;
-        rail.AddHandler(TappedEvent, OnRailPlaceTapped);
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
+        var rail = this.FindControl<ListBox>("RailNav")!;
+        rail.ContainerPrepared += OnRailRowPrepared;
+        rail.AddHandler(PointerPressedEvent, OnRailFoldersPressed, RoutingStrategies.Tunnel);
+        rail.AddHandler(TappedEvent, OnPlaceTapped);
+        nav.AddHandler(TappedEvent, OnPlaceTapped);
+        var actions = this.FindControl<StackPanel>("TitleActions")!;
+        Grid.SetColumn(actions, WindowChrome.ActionsAtStart ? 0 : 3);
+        actions.SizeChanged += (_, _) => CentreSearch();
         this.FindControl<StackPanel>("TitleEnd")!.SizeChanged += (_, _) => CentreSearch();
         CentreSearch();
         this.FindControl<StackPanel>("Notices")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("ToastStack")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
-        var saveSearch = (PopupFlyoutBase)this.FindControl<Button>("SaveSearch")!.Flyout!;
-        saveSearch.Opening += (_, _) => _shell?.BeginSaveSearch();
-        this.FindControl<Button>("CancelSaveSearch")!.Click += (_, _) => saveSearch.Hide();
-        this.FindControl<Button>("ConfirmSaveSearch")!.Click += (_, _) => saveSearch.Hide();
-        this.FindControl<TextBox>("SaveSearchName")!.AddHandler(
-            KeyDownEvent,
-            (_, e) =>
-            {
-                if (e.Key == Key.Enter && _shell is { } shell)
-                {
-                    e.Handled = true;
-                    shell.SaveSearchCommand.Execute(null);
-                    saveSearch.Hide();
-                }
-            },
-            RoutingStrategies.Tunnel);
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -71,7 +63,6 @@ internal sealed partial class ShellView : UserControl
         AddHandler(PointerReleasedEvent, OnControlClick, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnShiftF10, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShiftF10, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, OnPressOutsideSidebar, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnPressOutsideSearch, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         DragDrop.SetAllowDrop(this, true);
@@ -87,6 +78,9 @@ internal sealed partial class ShellView : UserControl
         base.OnAttachedToVisualTree(e);
         _root = TopLevel.GetTopLevel(this);
         _root?.AddHandler(KeyDownEvent, OnDiscardPromptEscape, RoutingStrategies.Tunnel);
+
+        // On the window, so Escape reaches it with nothing focused too, after whatever had Escape for its own job.
+        _root?.AddHandler(KeyDownEvent, OnEscapeClearsSearch, RoutingStrategies.Bubble);
         InterfaceZoom.Changed += PlaceSidebar;
         PlaceSidebar();
         Commands?.SidebarChanged();
@@ -102,7 +96,7 @@ internal sealed partial class ShellView : UserControl
         if (_shell is not null)
         {
             _width = e.NewSize.Width;
-            _shell.IsNarrow = _width < WindowChrome.NarrowBelow;
+            _shell.IsNarrow = _width < WindowChrome.RailBelow;
             JudgeContentTight();
         }
     }
@@ -115,10 +109,11 @@ internal sealed partial class ShellView : UserControl
     {
         if (_shell is not null)
         {
-            _shell.ContentIsTight =
-                _width - WindowChrome.RailWidth - (_shell.ShowsSidebar && !_shell.SidebarOverlays ? WindowChrome.SidebarWidth : 0) < WindowChrome.ContentTightBelow;
+            _shell.ContentIsTight = _width - SidebarColumnWidth < WindowChrome.ContentTightBelow;
         }
     }
+
+    private double SidebarColumnWidth => _shell is { ShowsRail: true } ? WindowChrome.RailWidth : WindowChrome.SidebarWidth;
 
     // Held so the title can go back once this has left the window, when the window can no longer be asked for.
     private Window? _named;
@@ -133,70 +128,28 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
-    /// <summary>The sidebar sits beside the content on Items, or over it in a narrow window, and its column closes while it is away; the title bar keeps room for the traffic lights or the menu button.</summary>
+    /// <summary>The sidebar's column is the sidebar's width or the icon rail's; the title bar keeps room for the traffic lights or the window controls.</summary>
     private void PlaceSidebar()
     {
-        var beside = _shell is { ShowsSidebar: true, SidebarOverlays: false };
         var title = this.FindControl<Grid>("TitleColumns")!;
-        title.Margin = WindowChrome.CaptionInset(InterfaceZoom.Factor);
-        title.ColumnDefinitions[0].Width = new GridLength(WindowChrome.LeadingInset(InterfaceZoom.Factor));
+        var caption = WindowChrome.CaptionInset(InterfaceZoom.Factor);
+        title.Margin = new Thickness(WindowChrome.LeadingInset(InterfaceZoom.Factor), 0, caption.Right + WindowChrome.BarPad, 0);
+        this.FindControl<Grid>("BodyColumns")!.ColumnDefinitions[0].Width = new GridLength(SidebarColumnWidth);
         CentreSearch();
-        this.FindControl<Grid>("PlaceColumns")!.ColumnDefinitions[0].Width = new GridLength(beside ? WindowChrome.SidebarWidth : 0);
-        Grid.SetColumnSpan(this.FindControl<Border>("Sidebar")!, _shell is { SidebarOverlays: true } ? 2 : 1);
     }
 
-    /// <summary>Draws the rail and the sidebar translucent while the window shows the system's vibrancy through them.</summary>
-    internal void ShowVibrancy(bool vibrant)
-    {
-        this.FindControl<Border>("Rail")!.Classes.Set("vibrant", vibrant);
-        this.FindControl<Border>("Sidebar")!.Classes.Set("vibrant", vibrant);
-    }
-
-    /// <summary>A sidebar opened over the content takes the keyboard. What goes with the keyboard on it hands it on rather than to nothing, unless a press has already moved it.</summary>
+    /// <summary>The rail takes the keyboard from the sidebar it replaced, on the same place, so the keyboard is never left on nothing.</summary>
     private void OnSidebarShownChanged() =>
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (_shell is { SidebarOverlays: true })
+                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true }
+                    && _lastFocused?.GetSelfAndVisualAncestors().Any(visual => visual is Control { Name: "Sidebar" or "Rail" }) == true)
                 {
                     FocusChosenRow();
                 }
-                else if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true })
-                {
-                    HandOnTheKeyboard();
-                }
             },
             DispatcherPriority.Loaded);
-
-    private void HandOnTheKeyboard()
-    {
-        // What holds the keyboard still shows, so nothing was lost; handing on again would focus it twice.
-        if (_lastFocused is Control { IsFocused: true, IsEffectivelyVisible: true })
-        {
-            return;
-        }
-
-        if (_lastFocused?.GetSelfAndVisualAncestors().Any(visual => visual == this.FindControl<Border>("Sidebar")) != true)
-        {
-            return;
-        }
-
-        if (_shell is { ShowsSidebar: true })
-        {
-            FocusChosenRow();
-        }
-        else
-        {
-            FocusRail();
-        }
-    }
-
-    // The sidebar has no button of its own, so the keyboard goes to the rail's chosen place, the way back to it.
-    private void FocusRail()
-    {
-        var rail = this.FindControl<ListBox>("RailNav")!;
-        GiveFocus(rail.ContainerFromItem(rail.SelectedItem ?? rail.Items[0]!) ?? rail, NavigationMethod.Tab);
-    }
 
     // Focusing a control that already holds focus adds its focus adorner a second time and throws.
     private static void GiveFocus(Control? control, NavigationMethod method)
@@ -204,16 +157,6 @@ internal sealed partial class ShellView : UserControl
         if (control is { IsFocused: false })
         {
             control.Focus(method);
-        }
-    }
-
-    /// <summary>A press outside a sidebar lying over the content closes it, and still does what it presses.</summary>
-    private void OnPressOutsideSidebar(object? sender, PointerPressedEventArgs e)
-    {
-        if (_shell is { SidebarOverlays: true } shell && e.Source is Visual source
-            && !source.GetSelfAndVisualAncestors().Contains(this.FindControl<Border>("Sidebar")))
-        {
-            shell.CloseSidebarOverlay();
         }
     }
 
@@ -230,6 +173,7 @@ internal sealed partial class ShellView : UserControl
     {
         InterfaceZoom.Changed -= PlaceSidebar;
         _root?.RemoveHandler(KeyDownEvent, OnDiscardPromptEscape);
+        _root?.RemoveHandler(KeyDownEvent, OnEscapeClearsSearch);
         _root = null;
 
         if (_named is { } window)
@@ -244,59 +188,116 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
     internal IShellMenus? Commands { get; init; }
 
-    /// <summary>The account's heading names the vaults under it, and Smart groups' the groups under it, and neither can be chosen; a project's row is a denser row.</summary>
+    /// <summary>Folders' label names the folders under it and cannot be chosen; Projects' opens the Projects place.</summary>
     private static void OnSidebarRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        var heading = e.Container.DataContext is AccountRow or SmartGroupsHeading;
+        var heading = e.Container.DataContext is SectionRow { IsPlace: false };
         e.Container.Focusable = !heading;
         e.Container.Classes.Set("heading", heading);
-        e.Container.Classes.Set("vault", e.Container.DataContext is VaultRow);
-        e.Container.Classes.Set("group", e.Container.DataContext is ProjectRow);
+        e.Container.Classes.Set("section", e.Container.DataContext is SectionRow);
     }
 
-    /// <summary>The list does not hear a press on its selected row, but the rail's Items still lists every item of the vault in view from a place or a project.</summary>
-    private void OnRailPlaceTapped(object? sender, TappedEventArgs e)
+    /// <summary>The rail draws a place's icon only: the projects and folders under their labels give way to the labels, and each label starts a group.</summary>
+    private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e)
     {
-        if (e.Source is Visual source && _shell is { ShowsItemsPlace: true } shell
-            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is NavItem { Destination.Kind: Navigation.DestinationKind.Entries })
+        e.Container.Classes.Set("away", e.Container.DataContext is ProjectRow or FolderRow);
+        e.Container.Classes.Set("gap", e.Container.DataContext is SectionRow);
+        e.Container.Focusable = e.Container.DataContext is PlaceRow or SectionRow;
+    }
+
+    /// <summary>A label cannot be chosen, so a press on it selects nothing.</summary>
+    private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: SectionRow { IsPlace: false } })
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The list does not hear a press on its chosen row, but All items pressed again lists every item of the vault in view.</summary>
+    private void OnPlaceTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is Visual source && _shell is { } shell
+            && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is PlaceRow { Place: ItemPlace.All })
         {
             shell.ShowEveryItem();
         }
     }
 
-    /// <summary>
-    /// Right unfolds the chosen vault and Left folds it. Folding replaces the
-    /// rows, so the keyboard is handed back to the chosen one, or the next key would go nowhere.
-    /// </summary>
-    private void OnSidebarKeyDown(object? sender, KeyEventArgs e)
+    /// <summary>The rail's Folders opens a menu of the vault's folders, since the rail has no room to list them.</summary>
+    private void OnRailFoldersPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_shell is null || sender is not ListBox nav)
+        if (_shell is not { } shell
+            || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is not { DataContext: SectionRow { IsPlace: false } } label)
         {
             return;
         }
 
-        if (e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None)
+        e.Handled = true;
+        var menu = new ButtonMenu { Placement = PlacementMode.RightEdgeAlignedTop };
+
+        foreach (var folder in shell.SidebarRows.OfType<FolderRow>())
         {
-            return;
+            var row = folder;
+            menu.Items.Add(new MenuItem
+            {
+                Header = row.Name,
+                Icon = new KpIcon { Icon = "folder", Size = 14 },
+                Command = new RelayCommand(() => shell.SelectedSidebarRow = row),
+            });
         }
 
-        var selected = _shell.SelectedSidebarRow;
-
-        if (selected is VaultRow { IsExpandable: true })
-        {
-            _shell.Fold(selected, open: e.Key == (FlowDirection == FlowDirection.RightToLeft ? Key.Left : Key.Right));
-            e.Handled = true;
-            Dispatcher.UIThread.Post(FocusChosenRow, DispatcherPriority.Loaded);
-        }
+        FlyoutBase.SetAttachedFlyout(label, menu);
+        FlyoutBase.ShowAttachedFlyout(label);
     }
 
-    /// <summary>A heading cannot be chosen, so a press on it selects nothing.</summary>
-    private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
+    /// <summary>The vault menu: each open vault, the one in view ticked, with its count or that it is locked; then Create vault… and Open KeePass file….</summary>
+    private void FillVaultMenu()
     {
-        // The + beside Smart groups is pressed as any button is.
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault() is { DataContext: AccountRow or SmartGroupsHeading }
-            && (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().Any() != true)
+        var menu = (MenuFlyout)this.FindControl<Button>("VaultHeading")!.Flyout!;
+        menu.Items.Clear();
+
+        if (_shell is not { } shell)
         {
+            return;
+        }
+
+        var heading = new MenuItem { Header = Strings.Vaults, Focusable = false, IsHitTestVisible = false };
+        heading.Classes.Add("heading");
+        menu.Items.Add(heading);
+
+        foreach (var vault in shell.VaultMenuRows)
+        {
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16, MinWidth = 220 };
+            header.Children.Add(new TextBlock { Text = vault.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            var state = new TextBlock { Text = vault.State, VerticalAlignment = VerticalAlignment.Center };
+            state.Classes.Add("dim");
+            Grid.SetColumn(state, 1);
+            header.Children.Add(state);
+            var item = new MenuItem
+            {
+                Name = "VaultChoice",
+                Header = header,
+                Icon = vault.IsInView ? new KpIcon { Icon = "check", Size = 14 } : null,
+                Command = shell.ShowVaultFromMenuCommand,
+                CommandParameter = vault,
+                DataContext = vault,
+            };
+            AutomationProperties.SetName(item, vault.ToString());
+            menu.Items.Add(item);
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus", Size = 14 }, Command = shell.CreateVaultCommand });
+        menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder", Size = 14 }, Command = shell.OpenVaultCommand });
+    }
+
+    /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it.</summary>
+    private void OnEscapeClearsSearch(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _shell is { SearchBar.HasSearch: true } shell)
+        {
+            shell.SearchBar.Clear();
             e.Handled = true;
         }
     }
@@ -379,7 +380,10 @@ internal sealed partial class ShellView : UserControl
     /// <summary>Gives the keyboard to the sidebar's chosen row.</summary>
     private void FocusChosenRow()
     {
-        var chosen = _shell?.SelectedSidebarRow is { } row ? this.FindControl<ListBox>("Nav")!.ContainerFromItem(row) : null;
+        var rail = _shell is { ShowsRail: true };
+        var chosen = (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? this.FindControl<ListBox>(rail ? "RailNav" : "Nav")!.ContainerFromItem(row)
+            : _shell?.SelectedFootPlace is { } place ? this.FindControl<ListBox>(rail ? "RailFoot" : "FootNav")!.ContainerFromItem(place)
+            : null;
         GiveFocus(chosen, NavigationMethod.Directional);
     }
 
@@ -402,11 +406,12 @@ internal sealed partial class ShellView : UserControl
             _shell.SearchFocusRequested += OnSearchFocusRequested;
             _shell.PropertyChanged += OnShellChanged;
             _width = Bounds.Width;
-            _shell.IsNarrow = _width > 0 && _width < WindowChrome.NarrowBelow;
+            _shell.IsNarrow = _width > 0 && _width < WindowChrome.RailBelow;
             JudgeContentTight();
         }
 
         PlaceSidebar();
+        FillVaultMenu();
     }
 
     /// <summary>The import dialog hands the keyboard back to what had it, or to Items' "+", when it closes.</summary>
@@ -420,11 +425,6 @@ internal sealed partial class ShellView : UserControl
         else if (e.Key == Key.Escape && _shell is { HasHandedPrompt: true } asked)
         {
             asked.KeepVaultCommand.Press();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && _shell is { SidebarOverlays: true } overlaid)
-        {
-            overlaid.CloseSidebarOverlay();
             e.Handled = true;
         }
     }
@@ -447,7 +447,9 @@ internal sealed partial class ShellView : UserControl
                 {
                     // The lists keep the row they wrote, and a binding does not republish a value its source never took.
                     this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
-                    this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailPlace;
+                    this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
+                    this.FindControl<ListBox>("FootNav")!.SelectedItem = _shell?.SelectedFootPlace;
+                    this.FindControl<ListBox>("RailFoot")!.SelectedItem = _shell?.SelectedFootPlace;
 
                     if (_focusBeforeDiscardPrompt is { IsEffectivelyVisible: true } before)
                     {
@@ -511,7 +513,13 @@ internal sealed partial class ShellView : UserControl
             NameTheWindow();
         }
 
-        if (e.PropertyName is nameof(ShellViewModel.ShowsSidebar) or nameof(ShellViewModel.SidebarOverlays))
+        // Filled before it opens, since rows added while a flyout opens are never drawn.
+        if (e.PropertyName is nameof(ShellViewModel.VaultMenuRows) or nameof(ShellViewModel.Account) or nameof(ShellViewModel.SidebarRows))
+        {
+            FillVaultMenu();
+        }
+
+        if (e.PropertyName == nameof(ShellViewModel.ShowsRail))
         {
             PlaceSidebar();
             Commands?.SidebarChanged();
@@ -523,7 +531,11 @@ internal sealed partial class ShellView : UserControl
         {
             // The list puts back the row it had once its rows are replaced, after the shell has named another, such as the project Environments opened.
             Dispatcher.UIThread.Post(
-                () => this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow,
+                () =>
+                {
+                    this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
+                    this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
+                },
                 DispatcherPriority.Loaded);
         }
 
@@ -559,18 +571,13 @@ internal sealed partial class ShellView : UserControl
             {
                 var back = _focusBeforeImport is { IsEffectivelyVisible: true } before && TopLevel.GetTopLevel(before) is not null
                     ? before
-                    : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "NewItemButton" or "Nav" or "RailNav" && control.IsEffectivelyVisible);
+                    : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "NewButton" or "Nav" or "RailNav" && control.IsEffectivelyVisible);
                 _focusBeforeImport = null;
                 back?.Focus();
             },
             DispatcherPriority.Loaded);
     }
 
-    /// <summary>
-    /// Centres the search on the window rather than on the room left beside the traffic lights or menu button: each side keeps the wider
-    /// of the leading column with the caption buttons' room outside the title bar's grid and the title's end, so the bar's middle is the
-    /// window's on every platform; a window too narrow for that gives the bar the room between them.
-    /// </summary>
     /// <summary>
     /// Centres the notices and toasts over the content beside the sidebar, the toasts just above the notices, and gives them the content's
     /// foot while any shows, so nothing a person reads or presses lies under one.
@@ -591,17 +598,30 @@ internal sealed partial class ShellView : UserControl
         this.FindControl<Border>("ContentArea")!.Margin = new Thickness(0, 0, 0, taken);
     }
 
+    /// <summary>Centres the search on the window, at its width, while the title bar's ends leave room for it; a narrower window gives it the room between them.</summary>
     private void CentreSearch()
     {
         var title = this.FindControl<Grid>("TitleColumns")!;
+        var actions = this.FindControl<StackPanel>("TitleActions")!.Bounds.Width;
         var end = this.FindControl<StackPanel>("TitleEnd")!;
-        var leading = title.Margin.Left + title.ColumnDefinitions[0].Width.Value + 8;
-        var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + 12 + 8;
+        var search = this.FindControl<SearchBarView>("SearchBar")!;
+        var leading = title.Margin.Left + (WindowChrome.ActionsAtStart ? actions : 0) + 12;
+        var trailing = title.Margin.Right + end.Bounds.Width + end.Margin.Right + (WindowChrome.ActionsAtEnd ? actions : 0) + 12;
         var side = Math.Max(leading, trailing);
 
-        // Too narrow to centre at a useful width, the bar takes all the room between the leading column and the title's end instead.
-        var (left, right) = Bounds.Width - (2 * side) >= SearchBarView.LeastCentredWidth ? (side, side) : (leading, trailing);
-        this.FindControl<SearchBarView>("SearchBar")!.Margin = new Thickness(left - title.Margin.Left, 0, right - title.Margin.Right, 0);
+        // At its width at the window's centre where both ends leave room; else in the room between them, as wide as it has.
+        if (Bounds.Width - (2 * side) >= WindowChrome.SearchWidth)
+        {
+            search.Width = WindowChrome.SearchWidth;
+            search.Margin = default;
+            search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+        }
+        else
+        {
+            search.Width = double.NaN;
+            search.Margin = new Thickness(leading, 0, trailing, 0);
+            search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        }
     }
 
     /// <summary>Find from another place has only just asked for Items, so the list is there to show what it finds once it has been drawn.</summary>

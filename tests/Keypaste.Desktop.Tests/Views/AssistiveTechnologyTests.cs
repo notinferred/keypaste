@@ -6,6 +6,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -80,7 +81,7 @@ public sealed class AssistiveTechnologyTests
     });
 
     [Fact]
-    public Task The_rails_places_the_sidebars_rows_and_the_settings_sections_carry_ids_no_language_changes() => HeadlessSession.On(() =>
+    public Task The_sidebars_places_its_foot_and_the_settings_sections_carry_ids_no_language_changes() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-row-ids-");
         shell.OpenProject();
@@ -89,8 +90,8 @@ public sealed class AssistiveTechnologyTests
         string[] Ids(string list) =>
             [.. shell.Named<ListBox>(list).GetVisualDescendants().OfType<ListBoxItem>().Select(row => ControlAutomationPeer.CreatePeerForElement(row).GetAutomationId() ?? string.Empty)];
 
-        Assert.Subset(Ids("RailNav").ToHashSet(), new HashSet<string> { "RailEntries", "RailAgentActivity", "RailRecommendations", "RailSettings" });
-        Assert.Subset(Ids("Nav").ToHashSet(), new HashSet<string> { "AllFavorites", "PlaceAll", "PlaceLogins", "PlaceEnvironments", "PlaceTrash" });
+        Assert.Equal(["RailRecommendations", "RailAgentActivity", "RailSettings"], Ids("FootNav"));
+        Assert.Subset(Ids("Nav").ToHashSet(), new HashSet<string> { "AllFavorites", "PlaceAll", "PlaceEnvironments", "Project:billing", "PlaceTrash" });
 
         shell.Show<SettingsViewModel>(DestinationKind.Settings);
         RenderedShell.Drain();
@@ -112,12 +113,16 @@ public sealed class AssistiveTechnologyTests
     });
 
     [Fact]
-    public Task A_vaults_fold_says_what_it_will_do() => HeadlessSession.On(() =>
+    public Task The_vault_heading_says_it_opens_the_vault_menu_and_names_the_vault_in_view() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-sidebar-levels-", secondVault: "acme");
-        var vault = shell.Shell.SidebarRows.OfType<VaultRow>().First();
+        using var shell = new RenderedShell("keypaste-sidebar-heading-", secondVault: "acme");
+        var heading = shell.Named<Button>("VaultHeading");
+        var peer = ControlAutomationPeer.CreatePeerForElement(heading);
 
-        Assert.Equal($"Hide {vault.Title}'s places", vault.FoldLabel);
+        Assert.Equal(Strings.VaultMenu, peer.GetName());
+        Assert.Equal(shell.Shell.VaultInView.Title, peer.GetHelpText());
+        Assert.Equal([shell.Shell.VaultInView.Title, "acme"], shell.Shell.VaultMenuRows.Select(row => row.Title));
+        Assert.All(shell.Shell.VaultMenuRows, row => Assert.EndsWith("· unlocked", row.State, StringComparison.Ordinal));
         return Task.CompletedTask;
     });
 

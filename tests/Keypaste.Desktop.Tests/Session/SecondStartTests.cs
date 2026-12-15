@@ -249,7 +249,7 @@ public sealed class SecondStartTests
     private static DesktopPreferences Tray(TempHome home)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true });
+        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
         return preferences;
     }
 

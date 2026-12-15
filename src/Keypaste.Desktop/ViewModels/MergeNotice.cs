@@ -113,7 +113,7 @@ internal static class MergeNotice
 
         foreach (var smartGroup in report.ReplacedSmartGroups)
         {
-            yield return $"You and the other program both changed a smart group; the later change was kept, and the version named {Shown(smartGroup)} was not.";
+            yield return $"You and the other program both changed a saved search; the later change was kept, and the version named {Shown(smartGroup)} was not.";
         }
     }
 

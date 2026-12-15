@@ -118,6 +118,7 @@ public sealed record AppSettings
     internal const string TerminalLinkAnsweredKey = "link_answered";
     internal const string TraySectionName = "tray";
     internal const string MinimizeToTrayKey = "minimize";
+    internal const string CloseAskedKey = "close_asked";
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -275,6 +276,10 @@ public sealed record AppSettings
     /// <summary>Whether minimizing the desktop app's window on Windows or Linux puts it in the tray rather than the taskbar; off until chosen.</summary>
     /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool MinimizeToTray { get; init; }
+
+    /// <summary>Whether the desktop app has asked, at a close of its window, whether closing keeps it running in the menu bar or tray; off until asked.</summary>
+    /// <remarks>In <c>[[tray]]</c> beside <see cref="MinimizeToTray"/>; the answer itself is <see cref="StayInTray"/>.</remarks>
+    public bool CloseAsked { get; init; }
 
     /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
     public const int VaultsKept = 8;
@@ -452,10 +457,17 @@ public sealed record AppSettings
             settings = settings with { TerminalLinkAnswered = answered.Value.Number != 0 };
         }
 
-        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray
-            && tray.TryGet(MinimizeToTrayKey, out var minimize) && minimize.Value.Kind == TomlValueKind.Number)
+        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray)
         {
-            settings = settings with { MinimizeToTray = minimize.Value.Number != 0 };
+            if (tray.TryGet(MinimizeToTrayKey, out var minimize) && minimize.Value.Kind == TomlValueKind.Number)
+            {
+                settings = settings with { MinimizeToTray = minimize.Value.Number != 0 };
+            }
+
+            if (tray.TryGet(CloseAskedKey, out var asked) && asked.Value.Kind == TomlValueKind.Number)
+            {
+                settings = settings with { CloseAsked = asked.Value.Number != 0 };
+            }
         }
 
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
@@ -723,11 +735,16 @@ public sealed record AppSettings
                 }
             }
 
-            if (tray is not null || settings.MinimizeToTray)
+            if (tray is not null || settings.MinimizeToTray || settings.CloseAsked)
             {
                 writer.BlankLine().Table(TraySectionName).Number(MinimizeToTrayKey, settings.MinimizeToTray ? 1 : 0, "1 minimizes the desktop app's window into the tray on Windows and Linux");
 
-                if (tray is not null && !TryWrite(writer, tray.Pairs.Where(pair => !string.Equals(pair.Key, MinimizeToTrayKey, StringComparison.Ordinal))))
+                if (settings.CloseAsked)
+                {
+                    writer.Number(CloseAskedKey, 1, "1 once the desktop app asked what closing its window does");
+                }
+
+                if (tray is not null && !TryWrite(writer, tray.Pairs.Where(pair => !string.Equals(pair.Key, MinimizeToTrayKey, StringComparison.Ordinal) && !string.Equals(pair.Key, CloseAskedKey, StringComparison.Ordinal))))
                 {
                     return false;
                 }

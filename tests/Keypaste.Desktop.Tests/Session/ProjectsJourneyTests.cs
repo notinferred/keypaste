@@ -75,7 +75,7 @@ public sealed class ProjectsJourneyTests
                 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
                 Attach(lifetime);
                 var preferences = new DesktopPreferences(fixture.Home);
-                preferences.Update(AppSettings.Default with { StayInTray = true });
+                preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
 
                 // A person who has seen the tour, whose dialog would cover the Projects this journey drives.
                 preferences.KeepTourSeen();
@@ -106,7 +106,7 @@ public sealed class ProjectsJourneyTests
                 DrawnFrame.Capture(main);
 
                 // Both projects under the vault's Environments, each value's entry, the entry two stages share and the ignored tag.
-                PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments });
+                PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
                 PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
                 var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
                 var names = AutomationNames(main);
@@ -211,7 +211,10 @@ public sealed class ProjectsJourneyTests
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
                 Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));
-                Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on billing · dev", Spoken = "FOLDER_KEY, field on billing, stage dev", TypeText = "secret, guessed" }], project.Folder.MoveRows);
+                // The row's own words; its type menu and link command are objects of their own, compared by what they say.
+                Assert.Equal(
+                    [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", "secret, guessed")],
+                    project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.TypeText)));
                 Assert.DoesNotContain(_moved, AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
                 Press(main, Named<Button>(main, "ConfirmMove"));

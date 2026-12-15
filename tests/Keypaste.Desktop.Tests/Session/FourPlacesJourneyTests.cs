@@ -27,8 +27,8 @@ using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// From the four places, through the app as launch composes it, every act the old
-/// sidebar reached is still reached, and the sidebar lists the four places and the projects only.
+/// From the four places, through the app as launch composes it, every act is reached, and the sidebar lists the vault's places, its
+/// projects and its folders, with Security, Agents and Settings at its foot.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -103,18 +103,14 @@ public sealed class FourPlacesJourneyTests
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
             DrawnFrame.Capture(main);
 
-            // The rail lists the four places and nothing more; the sidebar the one vault's places under its heading, with no account around them, then Smart groups, and there is one search, in the title bar.
-            var rail = Names(Named<ListBox>(main, "RailNav"));
-            Assert.Equal("Items", rail[0]);
-            Assert.StartsWith("Agents", rail[1], StringComparison.Ordinal);
-            Assert.StartsWith("Security", rail[2], StringComparison.Ordinal);
-            Assert.Equal(["Settings"], rail[3..]);
+            // The sidebar heads the vault in view and lists its places, then Security, Agents and Settings at its foot; there is one search, in the title bar.
+            Assert.Equal(shell.VaultInView.Title, Named<Button>(main, "VaultHeading").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
+            var foot = Names(Named<ListBox>(main, "FootNav"));
+            Assert.StartsWith("Security", foot[0], StringComparison.Ordinal);
+            Assert.StartsWith("Agents", foot[1], StringComparison.Ordinal);
+            Assert.Equal(["Settings"], foot[2..]);
             var sidebar = Names(Named<ListBox>(main, "Nav"));
-            Assert.Equal(["Favorites", shell.VaultInView.Title, "All items"], sidebar[..3]);
-            Assert.DoesNotContain(AccountSection.LocalTitle, sidebar);
-            Assert.Contains("Projects", sidebar);
-            Assert.Equal(["Trash", "Smart groups"], sidebar[^2..]);
-            Assert.DoesNotContain("Groups", sidebar);
+            Assert.Equal(["All items", "Favorites", "Projects", "billing", "Folders", "Work", "Trash"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
             Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search")).Select(box => box.Name));
 
@@ -130,8 +126,8 @@ public sealed class FourPlacesJourneyTests
             Assert.Equal("github", items.Selected?.Title);
             AccentElements.AssertOne(main, null, "Items, an item open");
 
-            // A project's variables, from its row under the vault's Environments; the vault's All items returns to Items.
-            PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.Environments });
+            // A project's variables, from Projects; the vault's All items returns to the items.
+            PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
             PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));

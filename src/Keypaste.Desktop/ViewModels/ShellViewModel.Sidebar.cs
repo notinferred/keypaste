@@ -8,17 +8,19 @@ using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>The rail, the sidebar and the way they lay out at each width.</summary>
+/// <summary>The sidebar, the icon rail it folds to, the vault menu, and the way they lay out at each width.</summary>
 internal sealed partial class ShellViewModel
 {
     private readonly Dictionary<AppVaultSession, VaultSection> _sections = [];
     private VaultSection _itemsVault;
     private ItemPlace _place;
-    private object? _entriesRow;
     private bool _allAccounts;
     private bool _rebuildingSidebar;
     private string _lockStates = string.Empty;
     private (VaultSection Vault, string Path)? _creating;
+
+    // Whether the open project was chosen by its own row, which the sidebar then marks; Projects chosen marks its label, whichever project opens first.
+    private bool _projectFromSidebar;
     private string? _folder;
     private SmartGroup? _smartGroup;
 
@@ -63,11 +65,8 @@ internal sealed partial class ShellViewModel
 
     /// <summary>The local account and its vaults, the one in view first.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAccounts))]
+    [NotifyPropertyChangedFor(nameof(VaultMenuRows))]
     internal partial AccountSection Account { get; private set; }
-
-    /// <summary>Whether the sidebar draws All Accounts and the local account over the vaults: only once the account holds a second vault.</summary>
-    internal bool ShowsAccounts => Account.Vaults.Count > 1;
 
     /// <summary>How Items' list is grouped and folded, kept while the app runs as the screen is rebuilt.</summary>
     internal ListArrangement ItemArrangement { get; } = new();
@@ -75,111 +74,80 @@ internal sealed partial class ShellViewModel
     /// <summary>The vault whose places Items, Environments and Trash show.</summary>
     internal VaultSection VaultInView => _itemsVault;
 
-    /// <summary>Whether the person hid the sidebar with View › Hide sidebar; it stays hidden at every width and across locks.</summary>
+    /// <summary>Whether the person folded the sidebar to the icon rail with View › Hide sidebar; kept at every width and across locks.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar))]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(ShowsRail))]
     internal partial bool SidebarHidden { get; private set; }
 
-    /// <summary>Whether the window is too narrow for the sidebar beside the content, where it gives way to the rail, the list and the item; the view judges it from the window's width.</summary>
+    /// <summary>Whether the window is under <c>WindowChrome.RailBelow</c> wide, where the sidebar folds to the icon rail; the view judges it from the window's width.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays))]
+    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(ShowsRail))]
     internal partial bool IsNarrow { get; set; }
 
-    /// <summary>Whether View › Show sidebar opened the sidebar over the content of a narrow window.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsSidebar), nameof(SidebarOverlays))]
-    private partial bool SidebarOpenedOver { get; set; }
-
-    /// <summary>Whether Items, one of its vault places, is in view: the places the sidebar lists.</summary>
+    /// <summary>Whether All items, one of its places, Projects or Trash is in view: what the sidebar's main list chooses.</summary>
     internal bool ShowsItemsPlace => Destinations.PlaceOf(_current).Kind == DestinationKind.Entries;
 
-    /// <summary>Whether Items' toolbar is on the screen: over Items' list, whose items its actions act on, and over Environments, whose New starts a project.</summary>
-    internal bool ShowsToolbar => _current.Kind is DestinationKind.Entries or DestinationKind.EnvSets;
-
-    /// <summary>Whether New's face and ⌘N start a project rather than an item: on Environments, which lists projects.</summary>
+    /// <summary>Whether New's face and ⌘N start a project rather than an item: on Projects, which lists projects.</summary>
     internal bool NewStartsProject => _current.Kind == DestinationKind.EnvSets;
 
-    /// <summary>What New's face reads: New environment on Environments, else New item.</summary>
-    internal string NewHereLabel => NewStartsProject ? Strings.NewProject : Strings.NewItem;
+    /// <summary>The sidebar's 56 px icon rail stands in its place: in a window under the rail's width, or once the person hid the sidebar.</summary>
+    internal bool ShowsRail => IsNarrow || SidebarHidden;
 
-    /// <summary>What New's arrow is called: on Environments its one row, Import .env…, else More kinds.</summary>
-    internal string NewMenuLabel => NewStartsProject ? Strings.ImportEnvLabel : Strings.MoreKinds;
-
-    /// <summary>Whether the sidebar is on the screen: beside the content on Items unless hidden, or over it in a narrow window.</summary>
-    internal bool ShowsSidebar => ShowsItemsPlace && (IsNarrow ? SidebarOpenedOver : !SidebarHidden);
-
-    /// <summary>Whether the sidebar lies over the content rather than beside it.</summary>
-    internal bool SidebarOverlays => ShowsItemsPlace && IsNarrow && SidebarOpenedOver;
+    /// <summary>Whether the sidebar shows at its full width, with its names and counts.</summary>
+    internal bool ShowsSidebar => !ShowsRail;
 
     /// <summary>Whether the content is too tight for the log's every column, whatever takes the rest of the window; the view judges it from the window's width and what the sidebar takes.</summary>
     [ObservableProperty]
     internal partial bool ContentIsTight { get; set; }
 
-    /// <summary>View › Hide sidebar and Show sidebar: the person's kept choice in a wide window, the sidebar over the content in a narrow one.</summary>
+    /// <summary>View › Hide sidebar and Show sidebar: the sidebar folds to the icon rail, or opens again where the window has room for it.</summary>
     [RelayCommand]
-    internal void ToggleSidebar()
+    internal void ToggleSidebar() => SidebarHidden = !SidebarHidden;
+
+    /// <summary>The order of the places at the sidebar's foot.</summary>
+    private static readonly DestinationKind[] _footOrder = [DestinationKind.Recommendations, DestinationKind.AgentActivity, DestinationKind.Settings];
+
+    /// <summary>The places at the sidebar's foot, in order: Security, Agents and Settings.</summary>
+    internal IReadOnlyList<NavItem> FootPlaces { get; }
+
+    /// <summary>Security at the sidebar's foot, whose count says how many findings need review.</summary>
+    internal NavItem SecurityPlace => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.Recommendations);
+
+    /// <summary>The foot's row for the place <see cref="Current"/> is, or is under; null on All items and the places above the foot.</summary>
+    internal NavItem? SelectedFootPlace
     {
-        if (IsNarrow)
+        get => FootPlaces.FirstOrDefault(item => item.Destination == Destinations.PlaceOf(_current));
+        set
         {
-            SidebarOpenedOver = !SidebarOpenedOver;
-
-            if (SidebarOpenedOver && !ShowsItemsPlace)
+            if (value is not null)
             {
-                Current = Destinations.Of(DestinationKind.Entries);
+                Current = value.Destination;
             }
-
-            return;
-        }
-
-        SidebarHidden = !SidebarHidden;
-
-        if (!SidebarHidden && !ShowsItemsPlace)
-        {
-            Current = Destinations.Of(DestinationKind.Entries);
         }
     }
 
-    /// <summary>Opens the sidebar over the content of a narrow window, for an item held over the rail while dragged.</summary>
-    internal void OpenSidebarOverlay() => SidebarOpenedOver = IsNarrow;
+    /// <summary>The vault menu's rows: each open vault, the one in view ticked, with its count or that it is locked.</summary>
+    internal IReadOnlyList<VaultRow> VaultMenuRows =>
+        [.. Account.Vaults.Select(vault => new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)) { IsInView = vault == _itemsVault })];
 
-    /// <summary>Closes a sidebar lying over the content: a press outside it, a choice in it, or Escape.</summary>
-    internal void CloseSidebarOverlay() => SidebarOpenedOver = false;
+    /// <summary>The sidebar's heading: the vault in view, whose menu switches vaults and whose context menu acts on it.</summary>
+    internal VaultRow VaultHeading => new(_itemsVault, _itemsVault.IsExpanded, _itemsVault.IsLocked, SaveMarkOf(_itemsVault));
 
-    partial void OnIsNarrowChanged(bool value) => SidebarOpenedOver = false;
-
-    partial void OnSidebarHiddenChanged(bool value) => SidebarOpenedOver = false;
-
-    /// <summary>The rail's places in order: Items, Agents, Security, and Settings at its foot.</summary>
-    internal IReadOnlyList<NavItem> RailPlaces { get; }
-
-    /// <summary>Security on the rail, whose badge counts what needs review.</summary>
-    internal NavItem SecurityPlace => RailPlaces.Single(item => item.Destination.Kind == DestinationKind.Recommendations);
-
-    /// <summary>The rail's row for the place <see cref="Current"/> is, or is under.</summary>
-    internal NavItem? SelectedRailPlace
+    /// <summary>The vault menu's choice of a vault: every item of it, or its unlock form while it is locked.</summary>
+    [RelayCommand]
+    private void ShowVaultFromMenu(VaultRow? row)
     {
-        get => RailPlaces.FirstOrDefault(item => item.Destination == Destinations.PlaceOf(_current));
-        set
+        if (row is not null && Account.Vaults.Contains(row.Vault))
         {
-            if (value is null)
-            {
-                return;
-            }
-
-            if (value.Destination.Kind == DestinationKind.Entries && ShowsItemsPlace)
-            {
-                return;
-            }
-
-            Current = value.Destination;
+            ShowVault(row.Vault);
         }
     }
 
     /// <summary>
-    /// The sidebar in reading order: Favorites, Shared with me once it holds an item, then, with several vaults, All Accounts and the local account's
-    /// heading, and each vault's heading with its places under it.
+    /// The sidebar's places above its foot, for the vault in view: All items, Favorites, Shared with me once it holds an item, Projects and its projects,
+    /// Folders and its folders, then Trash.
     /// </summary>
-    /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it; Left and Right fold a vault.</remarks>
+    /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it.</remarks>
     [ObservableProperty]
     internal partial IReadOnlyList<object> SidebarRows { get; private set; } = [];
 
@@ -216,14 +184,15 @@ internal sealed partial class ShellViewModel
             switch (_current.Kind)
             {
                 case DestinationKind.EnvSets:
-                    return PlaceRowOf(_itemsVault, ItemPlace.Environments);
+                    return (_projectFromSidebar ? SidebarRows.OfType<ProjectRow>().FirstOrDefault(row => string.Equals(row.Name, _openProject, StringComparison.Ordinal)) : null)
+                        ?? (object?)SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace);
                 case DestinationKind.Trash:
                     return PlaceRowOf(_itemsVault, ItemPlace.Trash);
             }
 
             if (_itemsVault.IsLocked && !_allAccounts)
             {
-                return SidebarRows.OfType<VaultRow>().FirstOrDefault(row => row.Vault == _itemsVault);
+                return PlaceRowOf(_itemsVault, ItemPlace.All);
             }
 
             if (_place is ItemPlace.Favorites or ItemPlace.Shared)
@@ -236,18 +205,13 @@ internal sealed partial class ShellViewModel
                 return SidebarRows.OfType<FolderRow>().FirstOrDefault(row => row.Vault == _itemsVault && string.Equals(row.GroupPath, _folder, StringComparison.Ordinal));
             }
 
+            // A saved search opens from the search field and narrows the vault's items, so All items stays the place chosen.
             if (_place == ItemPlace.Smart)
             {
-                return SidebarRows.OfType<SmartGroupRow>().FirstOrDefault(row => row.Vault == _itemsVault && string.Equals(row.Group.Id, _smartGroup?.Id, StringComparison.Ordinal));
+                return PlaceRowOf(_itemsVault, ItemPlace.All);
             }
 
-            if (_place != ItemPlace.All)
-            {
-                return PlaceRowOf(_itemsVault, _place);
-            }
-
-            return StillListed(_entriesRow)
-                ?? (_allAccounts ? SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.IsTop && row.Place == ItemPlace.All) : PlaceRowOf(_itemsVault, ItemPlace.All));
+            return PlaceRowOf(_itemsVault, ItemPlace.All);
         }
         set
         {
@@ -262,8 +226,9 @@ internal sealed partial class ShellViewModel
                 case PlaceRow { Vault: null } top:
                     ShowPlace(_itemsVault, top.Place, top, allAccounts: true);
                     break;
-                case PlaceRow { Place: ItemPlace.Environments, Vault: { } vault }:
-                    ShowVaultScreen(vault, DestinationKind.EnvSets);
+                case SectionRow { IsPlace: true }:
+                    _projectFromSidebar = false;
+                    ShowVaultScreen(_itemsVault, DestinationKind.EnvSets);
                     break;
                 case PlaceRow { Place: ItemPlace.Trash, Vault: { } vault }:
                     ShowVaultScreen(vault, DestinationKind.Trash);
@@ -271,10 +236,8 @@ internal sealed partial class ShellViewModel
                 case PlaceRow { Vault: { } vault } place:
                     ShowPlace(vault, place.Place, place);
                     break;
-                case VaultRow vaultRow:
-                    ShowPlace(vaultRow.Vault, ItemPlace.All, vaultRow);
-                    break;
                 case ProjectRow project:
+                    _projectFromSidebar = true;
                     OpenProject(project.Name);
                     break;
                 case FolderRow folder:
@@ -284,13 +247,26 @@ internal sealed partial class ShellViewModel
                     ShowPlace(smart.Vault, ItemPlace.Smart, smart, smartGroup: smart.Group);
                     break;
                 case NavItem item:
-                    SelectedRailPlace = item;
+                    SelectedFootPlace = item;
                     break;
             }
+        }
+    }
 
-            if (value is not VaultRow)
+    /// <summary>The rail's row for <see cref="SelectedSidebarRow"/>: a project's or folder's group, whose label stands for it on the rail.</summary>
+    internal object? SelectedRailRow
+    {
+        get => SelectedSidebarRow switch
+        {
+            ProjectRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            FolderRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
+            var row => row,
+        };
+        set
+        {
+            if (value is not SectionRow { IsPlace: false } && !Equals(value, SelectedRailRow))
             {
-                CloseSidebarOverlay();
+                SelectedSidebarRow = value;
             }
         }
     }
@@ -315,8 +291,6 @@ internal sealed partial class ShellViewModel
     [RelayCommand]
     private async Task OpenVaultAsync()
     {
-        CloseSidebarOverlay();
-
         if (_picker is null || Vaults is null || await _picker.PickExistingAsync().ConfigureAwait(true) is not { } path || _disposed)
         {
             return;
@@ -341,8 +315,6 @@ internal sealed partial class ShellViewModel
     [RelayCommand]
     private async Task CreateVaultAsync()
     {
-        CloseSidebarOverlay();
-
         if (_picker is null || Vaults is null || await _picker.PickNewAsync().ConfigureAwait(true) is not { } path || _disposed)
         {
             return;
@@ -399,10 +371,7 @@ internal sealed partial class ShellViewModel
     {
         Count();
 
-        if ((SidebarRows.OfType<VaultRow>().FirstOrDefault(row => row.Vault == vault) ?? (object?)PlaceRowOf(vault, ItemPlace.All)) is { } row)
-        {
-            ShowPlace(vault, ItemPlace.All, row);
-        }
+        ShowPlace(vault, ItemPlace.All, vault);
     }
 
     /// <summary>
@@ -446,7 +415,7 @@ internal sealed partial class ShellViewModel
                 return;
             }
 
-            ShowPlace(vault, ItemPlace.Logins, PlaceRowOf(vault, ItemPlace.Logins) ?? (object)vault);
+            ShowPlace(vault, ItemPlace.All, vault);
 
             if (Content is EntriesViewModel entries)
             {
@@ -585,13 +554,10 @@ internal sealed partial class ShellViewModel
     /// <summary>The vault a screen that acts on one vault shows first: the vault in view, or the window's own while that is locked.</summary>
     private VaultSection VaultForScreens => _itemsVault.IsLocked ? SectionOf(_session) : _itemsVault;
 
-    /// <summary>The rail's Items pressed again: every item of the vault in view.</summary>
+    /// <summary>All items pressed again: every item of the vault in view.</summary>
     internal void ShowEveryItem()
     {
-        if (PlaceRowOf(_itemsVault, ItemPlace.All) is { } all)
-        {
-            ShowPlace(_itemsVault, ItemPlace.All, all);
-        }
+        ShowPlace(_itemsVault, ItemPlace.All, _itemsVault);
     }
 
     /// <summary>New's More templates…: the grid of New item's templates, saving in the vault in view.</summary>
@@ -619,7 +585,7 @@ internal sealed partial class ShellViewModel
     internal string NewItemHeading => $"New in {_itemsVault.Title}";
 
     /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
-    internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.Place) : null) ?? ItemTemplate.Login);
+    internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.KindOrPlace) : null) ?? ItemTemplate.Login);
 
     /// <summary>The kinds New's menu offers after its common five: the two made last in the vault in view that those leave out.</summary>
     internal IReadOnlyList<TemplateChoice> KindsMadeLast =>
@@ -639,8 +605,6 @@ internal sealed partial class ShellViewModel
 
     private EntriesViewModel? OnItemsPlace()
     {
-        CloseSidebarOverlay();
-
         if (_current.Kind != DestinationKind.Entries)
         {
             Current = Destinations.Of(DestinationKind.Entries);
@@ -649,16 +613,8 @@ internal sealed partial class ShellViewModel
         return Content as EntriesViewModel;
     }
 
-    /// <summary>What the title bar's search says while empty: the vault it searches.</summary>
-    internal string SearchPlaceholder => _allAccounts || _itemsVault.IsLocked || _itemsVault.Title.Length == 0 ? Strings.Search : $"{Strings.Search} {_itemsVault.Title}";
-
-    /// <summary>The row now listed for one chosen before the rows were rebuilt, which a fold or a count replaces with an equal one.</summary>
-    private object? StillListed(object? chosen) => chosen switch
-    {
-        VaultRow vault => SidebarRows.OfType<VaultRow>().FirstOrDefault(row => row.Vault == vault.Vault),
-        PlaceRow place => SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.Vault == place.Vault && row.Place == place.Place),
-        _ => null,
-    };
+    /// <summary>What the title bar's search says while empty: how many items the vault in view holds, or Search while it is locked.</summary>
+    internal string SearchPlaceholder => _itemsVault.IsLocked ? Strings.Search : UseText.SearchItems(_itemsVault.CountOf(ItemPlace.All));
 
     /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several.</summary>
     private string ListSubtitle() =>
@@ -692,7 +648,6 @@ internal sealed partial class ShellViewModel
         _place = place;
         _folder = folder;
         _smartGroup = smartGroup;
-        _entriesRow = row;
         _allAccounts = allAccounts;
 
         if (switched && _current.Kind == DestinationKind.Entries)
@@ -710,9 +665,12 @@ internal sealed partial class ShellViewModel
             entries.ListSubtitle = ListSubtitle();
         }
 
+        RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
         OnPropertyChanged(nameof(SearchPlaceholder));
         OnPropertyChanged(nameof(NewItemHeading));
+        OnPropertyChanged(nameof(VaultHeading));
+        OnPropertyChanged(nameof(VaultMenuRows));
     });
 
     /// <summary>Lists every item of <paramref name="vault"/> on Items.</summary>
@@ -759,88 +717,42 @@ internal sealed partial class ShellViewModel
             MoveTo(Destinations.Of(kind));
         }
 
-        OnPropertyChanged(nameof(SelectedSidebarRow));
-    });
-
-    /// <summary>Folds or unfolds a vault's row.</summary>
-    internal RelayCommand<object> FoldCommand { get; }
-
-    /// <summary>
-    /// Opens or closes a vault's row, or flips it when <paramref name="open"/> is null.
-    /// </summary>
-    internal void Fold(object? row, bool? open)
-    {
-        switch (row)
-        {
-            case VaultRow { IsExpandable: true } vaultRow:
-                vaultRow.Vault.IsExpanded = open ?? !vaultRow.Vault.IsExpanded;
-                break;
-            default:
-                return;
-        }
-
         RebuildSidebar();
-    }
+        OnPropertyChanged(nameof(SelectedSidebarRow));
+        OnPropertyChanged(nameof(VaultHeading));
+        OnPropertyChanged(nameof(VaultMenuRows));
+    });
 
     private List<object> SidebarOf()
     {
-        List<object> rows = [new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(vault => vault.CountOf(ItemPlace.Favorites))))];
+        var vault = _itemsVault;
+        List<object> rows = [new PlaceRow(vault, ItemPlace.All, vault.IsLocked ? string.Empty : Shown(vault.CountOf(ItemPlace.All)))];
+
+        // Favorites and Shared with me list every open vault's, as the search's All vaults does.
+        rows.Add(new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(open => open.CountOf(ItemPlace.Favorites)))));
 
         // Shared with me waits until an item from a share link is added, or while it is the place in view.
-        var shared = Account.Vaults.Sum(vault => vault.CountOf(ItemPlace.Shared));
+        var shared = Account.Vaults.Sum(open => open.CountOf(ItemPlace.Shared));
         if (shared > 0 || _place == ItemPlace.Shared)
         {
             rows.Add(new PlaceRow(null, ItemPlace.Shared, Shown(shared)));
         }
 
-        if (ShowsAccounts)
+        if (vault.IsLocked)
         {
-            rows.Add(new PlaceRow(null, ItemPlace.All, Shown(Account.Vaults.Sum(vault => vault.CountOf(ItemPlace.All)))));
-            rows.Add(new AccountRow(Account.Title));
+            return rows;
         }
 
-        // Each vault heads its places as a mail account heads its folders, folding them away, even while it is the only one.
-        foreach (var vault in Account.Vaults)
+        rows.Add(new SectionRow(ItemPlace.Environments));
+        rows.AddRange(_projects);
+
+        if (vault.Folders.Count > 0)
         {
-            rows.Add(new VaultRow(vault, vault.IsExpanded, vault.IsLocked, SaveMarkOf(vault)));
-
-            if (vault.IsLocked || !vault.IsExpanded)
-            {
-                continue;
-            }
-
-            foreach (var place in ItemPlaces.InOrder)
-            {
-                var count = vault.CountOf(place);
-
-                // A vault's folders sit between its kinds and its Trash, as a mail account's folders do.
-                if (place == ItemPlace.Trash)
-                {
-                    rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count))));
-                }
-
-                if (count == 0 && !ItemPlaces.ShownEmpty(place))
-                {
-                    continue;
-                }
-
-                // Environments lists its environments in its own column, as All items lists items, so the sidebar holds only the place.
-                rows.Add(new PlaceRow(vault, place, place == ItemPlace.Trash ? string.Empty : Shown(count)));
-            }
+            rows.Add(new SectionRow(ItemPlace.Folder));
+            rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count))));
         }
 
-        // Smart groups come after the vaults, each kept in its own vault's file and listing that vault's items.
-        if (Account.Vaults.Any(vault => !vault.IsLocked))
-        {
-            rows.Add(new SmartGroupsHeading(Strings.SmartGroups));
-
-            foreach (var vault in Account.Vaults.Where(vault => !vault.IsLocked))
-            {
-                rows.AddRange(vault.SmartGroups.Select(smart => new SmartGroupRow(vault, smart.Group, Shown(smart.Count), ShowsAccounts)));
-            }
-
-        }
-
+        rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         return rows;
     }
 
@@ -855,6 +767,7 @@ internal sealed partial class ShellViewModel
     /// <summary>Replaces the sidebar's rows when they differ, keeping the list from writing back the row it had.</summary>
     private void RebuildSidebar()
     {
+        SearchBar.Placeholder = SearchPlaceholder;
         var rows = SidebarOf();
 
         if (rows.SequenceEqual(SidebarRows))
@@ -966,7 +879,6 @@ internal sealed partial class ShellViewModel
             _place = ItemPlace.All;
             _folder = null;
             _smartGroup = null;
-            _entriesRow = null;
         }
 
         // Nothing read from a vault outlives its lock, a screen of several vaults reads them again, and a locked vault's place shows its form.
@@ -994,7 +906,7 @@ internal sealed partial class ShellViewModel
 
     private void SetCount(DestinationKind kind, int count)
     {
-        foreach (var item in RailPlaces.Where(item => item.Destination.Kind == kind))
+        foreach (var item in FootPlaces.Where(item => item.Destination.Kind == kind))
         {
             item.Count = count > 0 ? count.ToString(CultureInfo.InvariantCulture) : string.Empty;
         }

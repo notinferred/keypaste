@@ -77,7 +77,7 @@ public sealed class BrowserTakenTests : IDisposable
     private App App(TempHome home, AppClaim claim, ISystemNotifications notifications, bool setsUp)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true });
+        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
 
         return new App
         {
