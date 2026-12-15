@@ -220,6 +220,7 @@ public static class Strings
     public static string CopyPassphrase => Manager.GetString("CopyPassphrase", CultureInfo.CurrentUICulture)!;
     public static string CopyPassword => Manager.GetString("CopyPassword", CultureInfo.CurrentUICulture)!;
     public static string CopyProtectedValues => Manager.GetString("CopyProtectedValues", CultureInfo.CurrentUICulture)!;
+    public static string CopyPublicKey => Manager.GetString("CopyPublicKey", CultureInfo.CurrentUICulture)!;
     public static string CopyReference => Manager.GetString("CopyReference", CultureInfo.CurrentUICulture)!;
     public static string CopyReferences => Manager.GetString("CopyReferences", CultureInfo.CurrentUICulture)!;
     public static string CopyRunCommand => Manager.GetString("CopyRunCommand", CultureInfo.CurrentUICulture)!;
@@ -789,6 +790,7 @@ public static class Strings
     public static string Projects => Manager.GetString("Projects", CultureInfo.CurrentUICulture)!;
     public static string ProjectsList => Manager.GetString("ProjectsList", CultureInfo.CurrentUICulture)!;
     public static string ProtectField => Manager.GetString("ProtectField", CultureInfo.CurrentUICulture)!;
+    public static string PublicKey => Manager.GetString("PublicKey", CultureInfo.CurrentUICulture)!;
     public static string PutBack => Manager.GetString("PutBack", CultureInfo.CurrentUICulture)!;
     public static string PutBackValue => Manager.GetString("PutBackValue", CultureInfo.CurrentUICulture)!;
     public static string Quit => Manager.GetString("Quit", CultureInfo.CurrentUICulture)!;

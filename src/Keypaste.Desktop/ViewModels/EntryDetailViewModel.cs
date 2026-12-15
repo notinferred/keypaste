@@ -197,7 +197,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFields), nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp))]
+    [NotifyPropertyChangedFor(nameof(HasFields), nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey))]
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 

@@ -135,6 +135,7 @@ public sealed class FieldScreensExport
             new FieldWrite("Certificate", DemoCertificate("api.acme.dev", expires, "api.acme.dev", "acme.dev"), Type: FieldType.Certificate),
             new FieldWrite("2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode),
             new FieldWrite("SSH key", DemoKey, Type: FieldType.PrivateKey),
+            new FieldWrite("Public key", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEA91H8iBp703/MA0t81cLho6hXn/+G9AgXNeSk+YAsT deploy@acme", Type: FieldType.Text),
             new FieldWrite("GitHub token", FieldReferences.To(new EntryName("Work", "github") { Uuid = vault.EntryUuid(new EntryName("Work", "github")) }, "GITHUB_TOKEN"), Type: FieldType.Reference),
         ]);
         _ = source;

@@ -659,6 +659,14 @@
                 <Button x:Name="SaveEdit" Classes="capsule primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" />
               </StackPanel>
               <StackPanel x:Name="ItemToolbar" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding IsViewing}">
+                <!-- A private key's public half is copied from here, once, since the key's own row offers nothing (final F2-2). -->
+                <Button x:Name="CopyPublicKey" Classes="capsule" IsVisible="{Binding HasPublicKey}" Command="{Binding CopyPublicKeyCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.CopyPublicKey}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="copy" Size="14" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
                 <Button x:Name="FavoriteItem"
                         Classes="capsule icon"
                         Classes.favorite="{Binding IsFavorite}"
