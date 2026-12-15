@@ -40,10 +40,35 @@ public sealed class AgentsFirstLevelTests
         "Button/AddAnAgent", "ListBox/AgentRows", "Button/OpenEveryAgent", "Button/OpenActivity", "Button/ShowPrompt", "Button/BackToList",
         "Button/ConnectTool", "Button/RepairTool", "Button/DisconnectTool", "Button/GiveItAName", "Button/ChangeCanSee",
         "Button/AgentAsks", "Expander/PerKind", "Button/ChangeRun", "Button/ChangeAnswers",
-        "Button/ConnectFromEmpty", "Button/OtherToolFromEmpty",
+        "Button/ConnectFromEmpty",
     ];
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>
+    /// Agents in the three panes (app 09, final 426a): one line per agent with its state at the row's end, and the chosen one's header
+    /// naming it whole at the narrowest width, never "…", with its limits under "Limits for" its name.
+    /// </summary>
+    [Fact]
+    public Task Each_row_says_its_state_and_the_chosen_agents_header_names_it_whole() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await Agents.StartAsync();
+        var model = agents.Model;
+        agents.Window.Width = _narrowest + 232;
+        var claude = model.Rows.Single(row => row.Key == "claude-code");
+
+        model.Choose(claude);
+        agents.Settle();
+
+        var title = agents.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text is { Name: "AgentTitle", IsEffectivelyVisible: true });
+        Assert.Equal(claude.Title, title.Text);
+        Assert.DoesNotContain(title.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.Contains(agents.Window.GetVisualDescendants().OfType<TextBlock>(), text => text is { Name: "LimitsHeading", IsEffectivelyVisible: true } && text.Text == $"Limits for {claude.Title}");
+
+        var states = agents.Window.GetVisualDescendants().OfType<TextBlock>().Where(text => text is { Name: "AgentState", IsEffectivelyVisible: true }).Select(text => text.Text).ToList();
+        Assert.Contains(claude.State, states);
+        Assert.All(states, state => Assert.Contains(state, new[] { "In session", "Recently seen", "Set up", "Not set up", "Can't tell" }));
+    });
 
     [Fact]
     public Task The_list_holds_a_tool_not_connected_and_choosing_it_offers_Connect() => HeadlessSession.On(async () =>

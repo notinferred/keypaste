@@ -44,7 +44,7 @@ public sealed class FinishThePolishTests
         Assert.Equal("Settings - keypaste", shell.Window.Title);
 
         shell.Show<LogViewModel>(DestinationKind.Log);
-        Assert.Equal("Activity - keypaste", shell.Window.Title);
+        Assert.Equal("Activity log - keypaste", shell.Window.Title);
 
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("secret-project");
         shell.Frame();

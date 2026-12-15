@@ -13,7 +13,7 @@ internal enum DestinationKind
     /// <summary>What agents are asking for and have been granted. The sidebar calls it Agents.</summary>
     AgentActivity = 2,
 
-    /// <summary>The audit log, under Agents.</summary>
+    /// <summary>The audit log, Security's Activity log.</summary>
     Log = 3,
 
     /// <summary>Settings.</summary>
@@ -22,10 +22,10 @@ internal enum DestinationKind
     /// <summary>The recycle bin, and the way back out of it.</summary>
     Trash = 5,
 
-    /// <summary>The share links made from this vault, a section of Settings.</summary>
+    /// <summary>The share links made from this vault, Security's Shared links.</summary>
     Sharing = 6,
 
-    /// <summary>The paths and version this app uses, a section of Settings.</summary>
+    /// <summary>The paths and version this app uses, opened from Settings › About.</summary>
     Diagnostics = 9,
 
     /// <summary>Security: keys left in notes, dropped project tags, weak passwords and reminders to review.</summary>
@@ -76,8 +76,8 @@ internal static class Destinations
         new(DestinationKind.Settings, () => Strings.Settings, "settings", OwnsHeader: true),
         new(DestinationKind.EnvSets, () => Strings.Projects, "braces", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Trash, () => Strings.Trash, "trash", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
-        new(DestinationKind.Log, () => Strings.Activity, "activity", OwnsHeader: true, Parent: DestinationKind.AgentActivity),
-        new(DestinationKind.Sharing, () => Strings.ShareLinks, "link", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
+        new(DestinationKind.Log, () => Strings.ActivityLog, "activity", OwnsHeader: true, Parent: DestinationKind.Recommendations, InSidebar: true),
+        new(DestinationKind.Sharing, () => Strings.SharedLinks, "link", OwnsHeader: true, Parent: DestinationKind.Recommendations, InSidebar: true),
         new(DestinationKind.Diagnostics, () => Strings.Diagnostics, "bug", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
     ];
 

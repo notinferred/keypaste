@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
@@ -72,6 +73,9 @@ internal sealed class TrashRow
     /// <summary>When it was deleted, on this machine's clock as Settings dates a backup.</summary>
     internal string When =>
         PersonTime.Moment(new DateTimeOffset(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc)).ToLocalTime());
+
+    /// <summary>How long ago it was deleted, at the row's end (DESIGN, Relative age).</summary>
+    internal string Age => UseText.Ago(new DateTimeOffset(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc)), DateTimeOffset.UtcNow);
 
     /// <summary>What the row says under its name.</summary>
     internal string Summary => $"{Origin} · {When}";

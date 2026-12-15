@@ -5,11 +5,23 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>One choice a setting offers on an agent's settings; the one that holds is raised.</summary>
-/// <param name="Setting">What it sets: <c>run</c>.</param>
-/// <param name="Word">Its word as <c>keypaste agents set</c> spells it.</param>
-/// <param name="Words">What the segment says.</param>
-/// <param name="IsChosen">Whether it holds now.</param>
-internal sealed record SettingChoice(string Setting, string Word, string Words, bool IsChosen);
+/// <param name="setting">What it sets: <c>run</c>.</param>
+/// <param name="word">Its word as <c>keypaste agents set</c> spells it.</param>
+/// <remarks>Kept for the settings' life and changed in place, so a choice rebuilds no segment and the keyboard stays on the one chosen.</remarks>
+internal sealed partial class SettingChoice(string setting, string word) : ObservableObject
+{
+    internal string Setting => setting;
+
+    internal string Word => word;
+
+    /// <summary>What the segment says.</summary>
+    [ObservableProperty]
+    internal partial string Words { get; set; } = string.Empty;
+
+    /// <summary>Whether it holds now.</summary>
+    [ObservableProperty]
+    internal partial bool IsChosen { get; set; }
+}
 
 /// <summary>One entry of a When it asks menu, the one that holds checked; kept for the menu's life, since a menu shows the entries it first opened with.</summary>
 internal sealed partial class RuleChoice : ObservableObject
@@ -289,19 +301,19 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
 
         Problem = string.Empty;
         var own = rules.RunFor(Agent);
-        List<SettingChoice> choices =
-        [
-            new SettingChoice(_run, _every, UseText.Default(rules.EveryAgentRuns ? Strings.On : Strings.Off), own is null),
-            new SettingChoice(_run, "off", Strings.Off, own == false),
-            new SettingChoice(_run, "on", Strings.On, own == true),
-        ];
-        RunSummary = rules.Runs(Agent) ? Strings.On : Strings.Off;
-
-        // Each kept when unchanged, so a refresh rebuilds no segment and the keyboard stays where it was.
-        if (!choices.SequenceEqual(RunChoices))
+        if (RunChoices.Count == 0)
         {
-            RunChoices = choices;
+            RunChoices = [new SettingChoice(_run, _every), new SettingChoice(_run, "off"), new SettingChoice(_run, "on")];
         }
+
+        // Changed in place, so a refresh rebuilds no segment and the keyboard stays where it was.
+        RunChoices[0].Words = UseText.Default(rules.EveryAgentRuns ? Strings.On : Strings.Off);
+        RunChoices[0].IsChosen = own is null;
+        RunChoices[1].Words = Strings.Off;
+        RunChoices[1].IsChosen = own == false;
+        RunChoices[2].Words = Strings.On;
+        RunChoices[2].IsChosen = own == true;
+        RunSummary = rules.Runs(Agent) ? Strings.On : Strings.Off;
 
         ShowAsks(rules);
 

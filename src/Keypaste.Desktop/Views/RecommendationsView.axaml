@@ -25,7 +25,7 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="StackPanel.page">
-      <Setter Property="Margin" Value="32,12,32,24" />
+      <Setter Property="Margin" Value="0,0,36,24" />
     </Style>
     <Style Selector="StackPanel.page.under">
       <Setter Property="Margin" Value="0,12,0,0" />
@@ -35,12 +35,10 @@
   <!-- Each finding names its item and key or problem, never a value; pressing its row opens the item. No amber here. -->
   <ScrollViewer>
     <StackPanel Classes="sections page" Classes.under="{Binding IsListedUnderAnother}">
-      <!-- The heading, then one line of what the page is, with Learn more after it as every explanation's Learn more follows its line. -->
+      <!-- What the findings are, behind Learn more; the frame's header says what the page is. -->
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding ShowsPageHeader}">
         <StackPanel Spacing="4">
-          <TextBlock Classes="h1" Text="{x:Static res:Strings.Security}" />
           <WrapPanel ItemSpacing="8">
-            <TextBlock Name="SecurityIntro" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}" />
             <Button Name="LearnMoreRecommendations" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.LearnMore}"
                     AutomationProperties.Name="{x:Static res:Strings.LearnMoreAboutRecommendations}">
               <Button.Flyout>
@@ -69,11 +67,11 @@
 
       <TextBlock Classes="dialog-title" AutomationProperties.HeadingLevel="2" Text="{Binding VaultHeading}" IsVisible="{Binding ShowsVaultHeading}" />
 
-      <ctl:EmptyState Name="RecommendationsEmpty" IsVisible="{Binding IsEmpty}" Icon="shield-check" Text="{x:Static res:Strings.NoKeysFoundInNotesNoWeakX50d3ee}" />
+      <ctl:EmptyState Name="RecommendationsEmpty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.NoKeysFoundInNotesNoWeakX50d3ee}" />
 
       <StackPanel Classes="section" IsVisible="{Binding HasConflictedCopies}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.ChangesFromAnotherDevice}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ItemsControl Name="ConflictedCopiesList" ItemsSource="{Binding ConflictedCopies}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -101,7 +99,7 @@
 
       <StackPanel Name="FragileKeyFileCard" Classes="section" IsVisible="{Binding HasFragileKeyFile}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.KeyFile}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ctl:FieldRow Classes="wide">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
               <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
@@ -116,7 +114,7 @@
 
       <StackPanel Name="KeyDerivationCard" Classes="section" IsVisible="{Binding HasWeakKeyDerivation}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.PasswordProtection}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ctl:FieldRow Classes="wide">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
               <StackPanel Spacing="8">
@@ -153,7 +151,7 @@
             <Button Name="MoveSelected" Classes="sm" Content="{x:Static res:Strings.MoveSelected}" Command="{Binding MoveSelectedCommand}" />
           </StackPanel>
         </Grid>
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ItemsControl Name="RecommendationRows" ItemsSource="{Binding Rows}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -229,7 +227,7 @@
       <!-- A tag goes back only after the person has seen the stage and fields it reaches. -->
       <StackPanel Name="LostTagsCard" Classes="section" IsVisible="{Binding HasLostTags}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.ProjectTagsDropped}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ItemsControl Name="LostTagRows" ItemsSource="{Binding LostTags}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -293,7 +291,7 @@
           <DataTemplate x:DataType="vm:PasswordGroup">
             <StackPanel Classes="section">
               <TextBlock Name="PasswordProblem" Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{Binding Heading}" ToolTip.Tip="{Binding Reason}" />
-              <Border Classes="group">
+              <Border Classes="group boxed">
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -336,7 +334,7 @@
       <StackPanel Name="GuessedFieldsCard" Classes="section" IsVisible="{Binding HasGuessedFields}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAsking}"
                    ToolTip.Tip="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ItemsControl Name="GuessedFieldRows" ItemsSource="{Binding GuessedFields}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -368,7 +366,7 @@
 
       <StackPanel Name="LeftOutOfChecks" Classes="section" IsVisible="{Binding HasLeftOutItems}">
         <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LeftOutOfChecksHeading}" ToolTip.Tip="{x:Static res:Strings.LeftOutOfChecksReason}" />
-        <Border Classes="group">
+        <Border Classes="group boxed">
           <ItemsControl ItemsSource="{Binding LeftOutItems}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -399,7 +397,7 @@
           <DataTemplate x:DataType="vm:ReminderGroup">
             <StackPanel Classes="section">
               <TextBlock Name="ReminderReason" Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{Binding Heading}" ToolTip.Tip="{Binding Reason}" />
-              <Border Classes="group">
+              <Border Classes="group boxed">
                 <ItemsControl ItemsSource="{Binding Rows}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>

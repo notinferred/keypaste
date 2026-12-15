@@ -32,7 +32,7 @@ internal static class UnlockMethodsCommand
     /// Where the app changes the master password or key file, which the CLI leaves to it while it has the vault open: a new
     /// master password never crosses to the app (THREATS.md T-10).
     /// </summary>
-    internal const string InApp = "Change its master password or key file there, in Settings › This vault › Vault access › Change…";
+    internal const string InApp = "Change its master password or key file there, in Settings › This vault › Unlock methods › Change…";
 
     private static readonly Option<bool> _password = Syntax.Flag("--password", "set a new master password");
     private static readonly Option<string> _newKeyfile = Syntax.Value("--new-keyfile", "path", "require this existing key file, adding or replacing one");

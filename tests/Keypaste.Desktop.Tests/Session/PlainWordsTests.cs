@@ -36,7 +36,8 @@ namespace Keypaste.Desktop.Tests.Session;
 [Trait("Level", "UI")]
 public sealed partial class PlainWordsTests
 {
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?))", RegexOptions.IgnoreCase)]
+    // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?))", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.

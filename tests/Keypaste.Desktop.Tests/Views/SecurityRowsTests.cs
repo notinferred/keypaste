@@ -112,19 +112,20 @@ public sealed class SecurityRowsTests
     });
 
     [Fact]
-    public Task Learn_more_follows_the_line_under_the_heading_that_says_what_the_page_checks() => HeadlessSession.On(async () =>
+    public Task Findings_header_says_what_the_page_checks_and_Learn_more_sits_under_it() => HeadlessSession.On(async () =>
     {
         using var shell = WeakAndExpired("keypaste-security-learn-");
         await ShowSecurity(shell);
 
-        var heading = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Classes.Contains("h1"));
-        var intro = shell.Named<TextBlock>("SecurityIntro");
+        var heading = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Classes.Contains("place-title"));
+        var intro = shell.Named<TextBlock>("PlaceSubheading");
         var learnMore = shell.Named<Button>("LearnMoreRecommendations");
 
+        Assert.Equal("Findings", heading.Text);
+        Assert.Equal("Checked on this computer. Nothing changes until you choose.", intro.Text);
         Assert.True(InWindow(intro, shell).Top >= InWindow(heading, shell).Bottom, "the line is not under the heading");
         Assert.Equal(InWindow(heading, shell).Left, InWindow(intro, shell).Left, 0);
-        Assert.Equal(InWindow(intro, shell).Center.Y, InWindow(learnMore, shell).Center.Y, 2);
-        Assert.True(InWindow(learnMore, shell).Left > InWindow(intro, shell).Right, "Learn more does not follow the line");
+        Assert.True(InWindow(learnMore, shell).Top >= InWindow(intro, shell).Bottom, "Learn more is not under the line");
     });
 
     private static Rect InWindow(Visual visual, RenderedShell shell) =>

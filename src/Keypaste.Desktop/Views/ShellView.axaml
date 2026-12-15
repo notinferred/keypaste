@@ -31,7 +31,17 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:LogViewModel">
-      <views:LogView />
+      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{x:Static vm:SecuritySectionChoice.All}"
+                        Section="{x:Static vm:SecuritySectionChoice.ActivityLog}"
+                        Screen="Log"
+                        Subheading="{x:Static vm:LogViewModel.Subtitle}"
+                        PageScrolls="False">
+        <views:PlaceFrame.Page>
+          <views:LogView />
+        </views:PlaceFrame.Page>
+      </views:PlaceFrame>
     </DataTemplate>
 
     <DataTemplate DataType="vm:SettingsViewModel">
@@ -43,7 +53,16 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:SharingViewModel">
-      <views:SharingView />
+      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{x:Static vm:SecuritySectionChoice.All}"
+                        Section="{x:Static vm:SecuritySectionChoice.SharedLinks}"
+                        Screen="Sharing"
+                        Subheading="{x:Static res:Strings.LinksMadeFromThisVaultOnKeypasteCom}">
+        <views:PlaceFrame.Page>
+          <views:SharingView />
+        </views:PlaceFrame.Page>
+      </views:PlaceFrame>
     </DataTemplate>
 
     <DataTemplate DataType="vm:DiagnosticsViewModel">
@@ -51,7 +70,17 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:RecommendationsViewModel">
-      <views:RecommendationsView />
+      <views:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{x:Static vm:SecuritySectionChoice.All}"
+                        Section="{x:Static vm:SecuritySectionChoice.Findings}"
+                        Screen="Recommendations"
+                        Subheading="{x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}"
+                        PageScrolls="False">
+        <views:PlaceFrame.Page>
+          <views:RecommendationsView />
+        </views:PlaceFrame.Page>
+      </views:PlaceFrame>
     </DataTemplate>
 
     <DataTemplate DataType="vm:LockedVaultViewModel">

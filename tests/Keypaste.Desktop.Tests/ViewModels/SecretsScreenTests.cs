@@ -96,7 +96,7 @@ public sealed class SecretsScreenTests : IDisposable
         context.Entries.Search = "nothing-is-called-this";
 
         Assert.True(context.Entries.ShowsListEmpty);
-        Assert.Equal("No items match “nothing-is-called-this”.", context.Entries.ListEmptyNote);
+        Assert.Equal("No results for ‘nothing-is-called-this’", context.Entries.ListEmptyNote);
         Assert.False(context.Entries.ShowsPlaceholder);
     }
 

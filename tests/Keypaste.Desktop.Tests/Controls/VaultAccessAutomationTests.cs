@@ -119,6 +119,32 @@ public sealed class VaultAccessAutomationTests
     });
 
     /// <summary>Settings over an unlocked vault, with the new-password fields showing.</summary>
+    /// <summary>
+    /// Unlock methods (DESIGN, Settings place): each method's row with its state and its own Change…, which opens that method's form in
+    /// place under the table, in the item pane, never as a sheet over the window.
+    /// </summary>
+    [Fact]
+    public Task Change_opens_the_methods_form_in_place_under_unlock_methods() =>
+        HeadlessSession.On(() =>
+        {
+            using var screen = new SettingsScreen();
+            var view = (Avalonia.Controls.Control)screen.Window.Content!;
+            Avalonia.Controls.Control Named(string name) => view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Single(control => control.Name == name);
+
+            Assert.Equal("Always", ((Avalonia.Controls.TextBlock)Named("PasswordState")).Text);
+            Assert.True(Named("ChangeKeyfile").IsEffectivelyVisible);
+            Assert.True(Named("AccessForm").IsEffectivelyVisible);
+            Assert.Same(Named("UnlockMethods").Parent, Named("AccessForm").Parent);
+            Assert.True(Named("AccessNewPassword").IsEffectivelyVisible);
+            Assert.False(Named("KeyfileChange").IsEffectivelyVisible);
+
+            screen.Model.Access.ChangeMethodCommand.Execute(UnlockMethod.KeyFile);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(Named("AccessNewPassword").IsEffectivelyVisible);
+            Assert.True(Named("KeyfileChange").IsEffectivelyVisible);
+            Assert.DoesNotContain(view.GetVisualDescendants().OfType<Avalonia.Controls.Control>(), control => control.Name == "AccessSheet");
+        });
+
     private sealed class SettingsScreen : IDisposable
     {
         private readonly TempVault _fixture = new();
@@ -133,8 +159,7 @@ public sealed class VaultAccessAutomationTests
 
             Model = new SettingsViewModel(_session, _fixture.Home, new DesktopPreferences(_fixture.Home), paste: Clipboard.TryPasteIntoAsync);
             Model.Section = SettingsSectionChoice.ThisVault;
-            Model.Access.OpenFormCommand.Execute(null);
-            Model.Access.SetPassword = true;
+            Model.Access.ChangeMethodCommand.Execute(UnlockMethod.Password);
 
             Window = new Window { Content = new SettingsView { DataContext = Model } };
             Window.Show();

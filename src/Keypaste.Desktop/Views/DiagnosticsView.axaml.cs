@@ -6,7 +6,7 @@ using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views;
 
-/// <summary>Settings › Diagnostics: the vault, keypaste's home and the version in use, and crash reports.</summary>
+/// <summary>Settings › About › Diagnostics: the vault, keypaste's home and the version in use, and crash reports.</summary>
 internal sealed partial class DiagnosticsView : UserControl
 {
     private TermsAgreementWindow? _agreeing;

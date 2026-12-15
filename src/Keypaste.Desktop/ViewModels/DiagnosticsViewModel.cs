@@ -73,7 +73,7 @@ internal sealed partial class CrashReportRow : ObservableObject
 }
 
 /// <summary>
-/// Settings › Diagnostics: the paths and version this app is using, and crash reports: whether they are sent, and those waiting.
+/// Settings › About › Diagnostics: the paths and version this app is using, and crash reports: whether they are sent, and those waiting.
 /// </summary>
 /// <remarks>
 /// The cheapest support tool this project will ever build. Nearly every "it can't find my vault" is

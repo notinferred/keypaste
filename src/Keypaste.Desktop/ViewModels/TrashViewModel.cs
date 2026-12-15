@@ -74,7 +74,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     /// <summary>What is in the bin, most recently deleted first until another order is chosen.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(EmptyPrompt), nameof(OffersChoice))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(EmptyPrompt), nameof(OffersChoice), nameof(CountText))]
     [NotifyCanExecuteChangedFor(nameof(EmptyCommand))]
     internal partial IReadOnlyList<TrashRow> Rows { get; private set; } = [];
 
@@ -102,6 +102,9 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    /// <summary>How many items the bin holds, beside the list's title.</summary>
+    internal string CountText => Rows.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
     /// <summary>Whether there is nothing to recover.</summary>
     internal bool IsEmpty => Rows.Count == 0;

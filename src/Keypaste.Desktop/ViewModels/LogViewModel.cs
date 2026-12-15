@@ -304,7 +304,10 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool HasMessage => _message.Length > 0;
 
     /// <summary>Whether no log has been written yet, which the screen draws as its empty state rather than a notice.</summary>
-    internal bool IsEmpty => _history.Kind == AuditReadKind.Missing && !AuditText.Fails(_history.Anchor);
+    internal bool IsEmpty => !IsReading && _history.Kind == AuditReadKind.Missing && !AuditText.Fails(_history.Anchor);
+
+    /// <summary>Whether the log's first read off the screen's thread has not come back yet, while the table shows its loading rows.</summary>
+    internal bool IsReading => _reads == 0;
 
     /// <summary>Connect an AI tool…, from an empty log.</summary>
     internal RelayCommand ConnectCommand { get; }
@@ -393,6 +396,7 @@ internal sealed partial class LogViewModel : ObservableObject
             _ => string.Empty,
         };
         var read = ++_reads;
+        OnPropertyChanged(nameof(IsReading));
 
         _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line)))]);
 

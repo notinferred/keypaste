@@ -97,7 +97,7 @@ public sealed class LogViewTests
             Release(AuditMethod.AlwaysAllowed, "run the migration"));
 
         var model = new LogViewModel(home.Home);
-        // The window less the 52 px rail, as Agents › Activity sits at the renderer's 1280.
+        // The window less the 52 px rail, as Security › Activity log sits at the renderer's 1280.
         var window = new Window { Width = 1280 - 52, Height = 800, Content = new LogView { DataContext = model } };
         window.Show();
         window.UpdateLayout();

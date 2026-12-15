@@ -8,12 +8,18 @@
              x:DataType="vm:DiagnosticsViewModel">
 
   <Panel>
-    <views:SettingsFrame Section="{x:Static vm:SettingsSectionChoice.Diagnostics}">
-      <views:SettingsFrame.Page>
+    <views:PlaceFrame Title="{x:Static res:Strings.Settings}"
+                      Sections="{x:Static vm:SettingsSectionChoice.All}"
+                      Section="{x:Static vm:SettingsSectionChoice.About}"
+                      Heading="{x:Static res:Strings.Diagnostics}"
+                      Subheading="{x:Static res:Strings.ADiagnosticReportWithNoSecretsInIt}"
+                      Icon="bug"
+                      Screen="Diagnostics">
+      <views:PlaceFrame.Page>
         <StackPanel Classes="sections">
 
           <StackPanel Classes="section">
-            <Border Classes="group">
+            <Border Classes="group boxed">
               <ctl:GroupedRows>
                 <ctl:FieldRow Label="{x:Static res:Strings.Version}">
                   <SelectableTextBlock Name="Version" Classes="size-13" Text="{Binding Version}" />
@@ -39,7 +45,7 @@
           <!-- Whether crash reports are sent, and those waiting, each a row whose View shows the exact JSON a request would carry. -->
           <StackPanel Name="CrashReportsCard" Classes="section" IsVisible="{Binding HasCrashReports}">
             <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CrashReports}" />
-            <Border Classes="group">
+            <Border Classes="group boxed">
               <ctl:GroupedRows>
                 <ctl:FieldRow Label="{x:Static res:Strings.SendCrashReports}">
                   <ctl:FieldRow.Actions>
@@ -53,7 +59,7 @@
               </ctl:GroupedRows>
             </Border>
             <TextBlock Name="CrashReportsSummary" Classes="caption" Margin="14,0" TextWrapping="Wrap" Text="{Binding ReportsSummary}" />
-            <Border Classes="group" IsVisible="{Binding HasReports}">
+            <Border Classes="group boxed" IsVisible="{Binding HasReports}">
               <ItemsControl Name="CrashReportRows" ItemsSource="{Binding Reports}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -83,8 +89,8 @@
                        ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
           </StackPanel>
         </StackPanel>
-      </views:SettingsFrame.Page>
-    </views:SettingsFrame>
+      </views:PlaceFrame.Page>
+    </views:PlaceFrame>
 
     <!-- A waiting report's JSON, as a sheet over the screen. -->
     <ItemsControl ItemsSource="{Binding Reports}">

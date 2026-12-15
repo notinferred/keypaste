@@ -243,20 +243,24 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public void A_screen_under_a_place_keeps_its_place_selected_and_goes_back_to_it()
+    public void Security_lists_findings_shared_links_and_the_activity_log_and_keeps_security_selected()
     {
         using var shell = Shell();
 
         shell.Current = Destinations.Of(DestinationKind.Log);
-        Assert.Equal("Agents", shell.SelectedFootPlace?.Title);
-        Assert.True(shell.HasBack);
-        Assert.Equal("Agents", shell.BackTitle);
-        Assert.Equal("Activity", shell.CurrentTitle);
+        Assert.Equal("Security", shell.SelectedFootPlace?.Title);
+        Assert.False(shell.HasBack);
+        Assert.Equal("Activity log", shell.CurrentTitle);
         Assert.IsType<LogViewModel>(shell.Content);
 
-        shell.BackCommand.Press();
-        Assert.IsType<AgentActivityViewModel>(shell.Content);
-        Assert.False(shell.HasBack);
+        shell.OpenSection(SecuritySectionChoice.SharedLinks);
+        Assert.IsType<SharingViewModel>(shell.Content);
+        Assert.Equal("Shared links", shell.CurrentTitle);
+        Assert.Equal("Security", shell.SelectedFootPlace?.Title);
+
+        shell.OpenSection(SecuritySectionChoice.Findings);
+        Assert.IsType<RecommendationsViewModel>(shell.Content);
+        Assert.Equal(["Findings", "Shared links", "Activity log"], SecuritySectionChoice.All.Select(section => section.Title));
     }
 
     [Fact]
@@ -265,30 +269,29 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         shell.GoTo(4);
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);
+        Assert.Equal(["General", "This vault", "Locking and privacy", "Browser", "Account", "About"], SettingsSectionChoice.All.Select(section => section.Title));
 
         shell.OpenSettings(SettingsSectionChoice.Browser);
         Assert.Same(settings, shell.Content);
         Assert.Equal(SettingsSectionChoice.Browser, settings.Section);
 
-        shell.OpenSettings(SettingsSectionChoice.ShareLinks);
-        Assert.IsType<SharingViewModel>(shell.Content);
-        Assert.Equal("Share links", shell.CurrentTitle);
+        shell.OpenSettings(SettingsSectionChoice.About);
+        Assert.Same(settings, shell.Content);
+        Assert.True(settings.ShowsAbout);
 
-        shell.OpenSettings(SettingsSectionChoice.Diagnostics);
+        // Diagnostics opens from About and keeps Settings selected, with no Back of the shell's own.
+        settings.ShowDiagnosticsCommand.Execute(null);
         Assert.IsType<DiagnosticsViewModel>(shell.Content);
         Assert.Equal("Settings", shell.SelectedFootPlace?.Title);
         Assert.False(shell.HasBack);
         Assert.Equal(0, shell.Current.Shortcut);
-
-        shell.OpenSettings(SettingsSectionChoice.Diagnostics);
-        Assert.IsType<DiagnosticsViewModel>(shell.Content);
 
         shell.OpenSettings(SettingsSectionChoice.ThisVault);
         Assert.Equal(SettingsSectionChoice.ThisVault, Assert.IsType<SettingsViewModel>(shell.Content).Section);
     }
 
     [Fact]
-    public void Agents_opens_its_activity()
+    public void Agents_opens_the_activity_log_under_security()
     {
         using var shell = Shell();
         shell.GoTo(2);
@@ -296,6 +299,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<AgentActivityViewModel>(shell.Content).OpenActivityCommand.Press();
 
         Assert.IsType<LogViewModel>(shell.Content);
+        Assert.Equal("Security", shell.SelectedFootPlace?.Title);
     }
 
     [Fact]

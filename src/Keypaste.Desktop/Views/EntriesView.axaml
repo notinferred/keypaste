@@ -647,11 +647,10 @@
           <Panel>
           <!-- An empty list says why, so a filter with no match does not read as a failed load. -->
           <ctl:EmptyState x:Name="ListEmpty"
-                          Icon="key-round"
                           Text="{Binding ListEmptyNote}"
                           IsVisible="{Binding ShowsListEmpty}">
             <WrapPanel ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center">
-              <Button Classes="sm"
+              <Button Classes="link"
                       Name="ClearSearch"
                       Content="{x:Static res:Strings.ClearSearch}"
                       IsVisible="{Binding ListEmptyOffersClearSearch}"
@@ -659,15 +658,11 @@
                       AutomationProperties.Name="{x:Static res:Strings.ClearSearch}" />
               <!-- The first run: a new vault is empty, and a person's first act may be to bring their items in from another app. -->
               <Button x:Name="ImportFromEmpty"
-                      Classes="sm"
+                      Classes="link"
                       IsVisible="{Binding ListEmptyOffersImport}"
                       Command="{Binding $parent[views:ShellView].((vm:ShellViewModel)DataContext).ImportCommand, FallbackValue={x:Null}}"
-                      AutomationProperties.Name="{x:Static res:Strings.ImportFromAnotherApp}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                  <ctl:KpIcon Icon="file-input" Size="14" />
-                  <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ImportFromAnotherAppLabel}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                </Grid>
-              </Button>
+                      Content="{x:Static res:Strings.Import}"
+                      AutomationProperties.Name="{x:Static res:Strings.ImportFromAnotherApp}" />
             </WrapPanel>
           </ctl:EmptyState>
 
@@ -824,6 +819,12 @@
                     <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                   <StackPanel x:Name="ItemToolbar" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <!-- A save in progress, then its outcome for a moment: the spinner with "Saving…", then "Saved" (final 409a, 409b). -->
+                <StackPanel x:Name="SaveState" Orientation="Horizontal" Spacing="8" Height="30" IsVisible="{Binding HasSaveWords}">
+                  <ctl:Spinner IsVisible="{Binding IsSaving}" />
+                  <TextBlock x:Name="SaveWords" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center"
+                             Text="{Binding SaveWords}" ctl:Announcer.Says="{Binding SaveWords}" />
+                </StackPanel>
                 <!-- A private key's public half is copied from here, once, since the key's own row offers nothing (final F2-2). -->
                 <Button x:Name="CopyPublicKey" Classes="capsule" IsVisible="{Binding HasPublicKey}" Command="{Binding CopyPublicKeyCommand}"
                         AutomationProperties.Name="{x:Static res:Strings.CopyPublicKey}">
@@ -890,6 +891,13 @@
                 </Button>
                   </StackPanel>
                 </Grid>
+              </Border>
+              <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->
+              <Border x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="pane-note" Margin="36,0,36,10" IsVisible="{Binding IsReadOnlyVault}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ctl:KpIcon Icon="lock" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                  <TextBlock Classes="size-13" Foreground="{DynamicResource KpText2}" Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding ReadOnlyReason}" />
+                </StackPanel>
               </Border>
 
             <ScrollViewer HorizontalScrollBarVisibility="Disabled"

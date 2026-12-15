@@ -614,7 +614,7 @@ public sealed class RoutedEditTests : IDisposable
         Assert.Contains("this vault is already unlocked in", _harness.Err, StringComparison.Ordinal);
         Assert.Contains(
             verb == "access"
-                ? "Change its master password or key file there, in Settings › This vault › Vault access › Change…, or run `keypaste lock` and try again."
+                ? "Change its master password or key file there, in Settings › This vault › Unlock methods › Change…, or run `keypaste lock` and try again."
                 : "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
             _harness.Err,
             StringComparison.Ordinal);

@@ -72,12 +72,72 @@ public sealed class VaultAccessTests : IDisposable
     // ------------------------------------------------------------------ the journeys
 
     [Fact]
+    public void Unlock_methods_name_each_method_and_what_it_is_now()
+    {
+        using var session = Unlocked(_master);
+        using var settings = Settings(session);
+        var access = settings.Access;
+
+        Assert.Equal("Always", access.PasswordState);
+        Assert.Equal("Off", access.KeyfileState);
+        Assert.False(access.KeyfileIsOn);
+        Assert.False(access.IsFormOpen);
+        Assert.Null(access.FormMethod);
+    }
+
+    [Fact]
+    public void Each_change_opens_its_own_method_form_with_its_change_already_chosen()
+    {
+        using var session = Unlocked(_master);
+        using var settings = Settings(session);
+        var access = settings.Access;
+
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        Assert.True(access.IsFormOpen);
+        Assert.True(access.ChangesPassword);
+        Assert.False(access.ChangesKeyfile);
+        Assert.True(access.SetPassword);
+        Assert.True(access.KeepKeyfile);
+
+        // Another method's Change… swaps the form for that method's, forgetting the one before.
+        access.ChangeMethodCommand.Execute(UnlockMethod.KeyFile);
+        Assert.True(access.ChangesKeyfile);
+        Assert.False(access.ChangesPassword);
+        Assert.False(access.SetPassword);
+        Assert.True(access.AttachKeyfile);
+
+        access.CloseFormCommand.Press();
+        Assert.False(access.IsFormOpen);
+        Assert.Null(access.FormMethod);
+        Assert.True(access.KeepKeyfile);
+    }
+
+    [Fact]
+    public async Task A_key_file_added_through_its_change_shows_in_its_row()
+    {
+        using var session = Unlocked(_master);
+        using var settings = Settings(session);
+        var access = settings.Access;
+        _picker.KeyfilePath = _keyA;
+
+        access.ChangeMethodCommand.Execute(UnlockMethod.KeyFile);
+        Enter(access, _master);
+        await access.ChooseKeyfileCommand.PressAsync();
+        await Confirm(access);
+
+        Assert.False(access.IsFormOpen);
+        Assert.Null(access.FormMethod);
+        Assert.True(access.KeyfileIsOn);
+        Assert.Equal("a.key", access.KeyfileState);
+    }
+
+    [Fact]
     public void Cancelling_the_form_closes_it_and_forgets_what_was_typed()
     {
         using var session = Unlocked(_master);
         using var settings = Settings(session);
         var access = settings.Access;
-        access.OpenFormCommand.Press();
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
         Enter(access, _master, _later);
 
         access.CloseFormCommand.Press();
@@ -93,7 +153,7 @@ public sealed class VaultAccessTests : IDisposable
         using var session = Unlocked(_master);
         using var settings = Settings(session);
         var access = settings.Access;
-        access.OpenFormCommand.Press();
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
         Enter(access, _master, _later);
         access.ReviewCommand.Press();
 

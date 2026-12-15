@@ -1285,7 +1285,7 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine($"waiting n={row.Number} {Describe(row)}");
         }
 
-        // What Agents › Activity draws, read by that screen's own view model, which shows the whole file.
+        // What Security › Activity log draws, read by that screen's own view model, which shows the whole file.
         var history = new LogViewModel(home);
 
         if (history.HasMessage)

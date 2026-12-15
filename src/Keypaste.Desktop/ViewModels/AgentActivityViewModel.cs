@@ -31,7 +31,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// </para>
 /// <para>
 /// It re-reads the authority every second so the lifetimes count down, and reads what was appended to the audit file,
-/// which says when each agent last asked, only when its length or write time has moved. The log itself is Agents › Activity.
+/// which says when each agent last asked, only when its length or write time has moved. The log itself is Security › Activity log.
 /// </para>
 /// </remarks>
 internal sealed partial class AgentActivityViewModel : ObservableObject, IDisposable, IHoldsDraft
@@ -72,7 +72,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <param name="post">Runs a tick or a finished look on the UI thread.</param>
     /// <param name="connector">What finding and connecting AI tools reaches, or null to look for none.</param>
     /// <param name="toast">Says what a press did.</param>
-    /// <param name="openActivity">Opens Agents › Activity.</param>
+    /// <param name="openActivity">Opens Security › Activity log.</param>
     /// <param name="clipboard">Where a Connect pane copies a tool's install link.</param>
     /// <param name="web">What opens a tool's install link.</param>
     internal AgentActivityViewModel(
@@ -235,6 +235,10 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>The agents connected, then the tools found on this computer, each under its heading, and the look in progress last.</summary>
     internal IReadOnlyList<object> Listed => _listed;
 
+    /// <summary>How many agents are connected, beside the list's title.</summary>
+    [ObservableProperty]
+    internal partial string AgentCount { get; private set; } = "0";
+
     /// <summary>The Connect sheet over the screen, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSheet))]
@@ -342,7 +346,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string ClientsProblemDetail { get; private set; } = string.Empty;
 
-    /// <summary>Agents › Activity: what agents asked for, and what came of it.</summary>
+    /// <summary>Security › Activity log: what agents asked for, and what came of it.</summary>
     internal RelayCommand OpenActivityCommand { get; }
 
     internal bool OffersActivity { get; }
@@ -670,8 +674,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void Section()
     {
         List<object> wanted = [];
-        var connected = _rows.Where(row => row.IsConnected).ToList();
-        var found = _rows.Where(row => !row.IsConnected).ToList();
+
+        // By name, so two agents asking in turn never swap places between one look and the next.
+        var connected = _rows.Where(row => row.IsConnected).OrderBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Key, StringComparer.Ordinal).ToList();
+        var found = _rows.Where(row => !row.IsConnected).OrderBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(row => row.Key, StringComparer.Ordinal).ToList();
+        AgentCount = connected.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
 
         if (connected.Count > 0)
         {

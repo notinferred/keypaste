@@ -206,7 +206,6 @@
         </Border>
 
         <ctl:EmptyState IsVisible="{Binding IsEmpty}"
-                        Icon="layers"
                         Text="{x:Static res:Strings.NoProjectsYet}">
           <StackPanel Spacing="8" HorizontalAlignment="Center">
             <!-- Wraps in a long language rather than running past the empty state's width. -->

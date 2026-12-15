@@ -245,18 +245,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Why the list is empty: nothing matched the filter, or there is nothing where it is looking.</summary>
     internal string ListEmptyNote =>
         Search.Trim() is { Length: > 0 } query
-            ? $"No items match “{DisplayTextSanitizer.Sanitize(query, 64).Text}”."
+            ? UseText.NoResultsFor(DisplayTextSanitizer.Sanitize(query, 64).Text)
             : Place == ItemPlace.Favorites
                 ? Strings.NoFavoritesYet
             : Place == ItemPlace.Shared
                 ? Strings.NoSharedItemsYet
-            : Place == ItemPlace.Folder
-                ? $"No items in {ListTitle}. Drag items onto it in the sidebar, or use Move to folder."
             : Place == ItemPlace.Smart
-                ? "No items meet this saved search's conditions."
+                ? Strings.NoItemsMatchThisSavedSearch
             : Place != ItemPlace.All
-                ? $"No items in {ListTitle}. {Strings.NewItemAddsOneHere}"
-                : "No items in this vault yet.";
+                ? UseText.NoItemsIn(ListTitle)
+                : Strings.NoItemsYet;
 
     /// <summary>Whether a search found nothing, so clearing it is the next step.</summary>
     internal bool ListEmptyOffersClearSearch => Search.Trim().Length > 0;

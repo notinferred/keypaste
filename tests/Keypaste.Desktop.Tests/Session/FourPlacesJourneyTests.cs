@@ -194,9 +194,10 @@ public sealed class FourPlacesJourneyTests
             var answered = await reply.WaitAsync(Wait, Token);
             Assert.Equal(AuditDecision.Granted, answered!.Decision);
 
-            // Agents and Activity: the records and the chain's check.
-            Chord(main, PhysicalKey.Digit2);
-            Press(main, Named<Button>(main, "OpenActivity"));
+            // Security › Activity log: the records and the chain's check.
+            Chord(main, PhysicalKey.Digit3);
+            main.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "PlaceSections", IsEffectivelyVisible: true }).SelectedItem = SecuritySectionChoice.ActivityLog;
+            Dispatcher.UIThread.RunJobs();
             var log = Assert.IsType<LogViewModel>(shell.Content);
             AccentElements.AssertOne(main, null, "Activity");
             // The app reads and checks the log off the screen's thread and posts the rows back, so they arrive after the press.
@@ -205,9 +206,9 @@ public sealed class FourPlacesJourneyTests
             Assert.True(log.VerdictShown);
             AccentElements.AssertOne(main, null, "Activity, its verdict shown");
 
-            // Settings › Share links: the share links, revoked.
-            Chord(main, PhysicalKey.Digit4);
-            AccentElements.AssertOne(main, null, "Settings");
+            // Security › Shared links: the share links, revoked.
+            Chord(main, PhysicalKey.Digit3);
+            AccentElements.AssertOne(main, null, "Security");
             // The toasts the share and the prompt left, the clipboard's countdown among them, lie over the content until closed.
             // Each is held as the pointer on it holds it, before anything else runs: its clock is the system's, and one that ran out
             // while the window drew the pointer's way to it would leave no Close to press.
@@ -224,7 +225,7 @@ public sealed class FourPlacesJourneyTests
                 Press(main, main.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && ReferenceEquals(button.Command, shell.Clipboard.ClearNowCommand)));
             }
 
-            main.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "SettingsSections", IsEffectivelyVisible: true }).SelectedItem = SettingsSectionChoice.ShareLinks;
+            main.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "PlaceSections", IsEffectivelyVisible: true }).SelectedItem = SecuritySectionChoice.SharedLinks;
             Dispatcher.UIThread.RunJobs();
             var links = Assert.IsType<SharingViewModel>(shell.Content);
             await Until(() => links.Rows.Count == 1);
