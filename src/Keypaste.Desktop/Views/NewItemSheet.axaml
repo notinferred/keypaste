@@ -76,6 +76,30 @@
   <UserControl.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/ItemSheetStyles.axaml" />
 
+    <!-- Every value is typed borderless in its row, as a field edited in place is: no box or fill, the edit line under it while it holds the keyboard. -->
+    <Style Selector="Border.in-pane TextBox.in-row /template/ Border#PART_BorderElement, Border.in-pane TextBox.in-row:pointerover /template/ Border#PART_BorderElement, Border.in-pane AutoCompleteBox.in-row TextBox /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Border.in-pane TextBox.in-row:focus /template/ Border#PART_BorderElement, Border.in-pane AutoCompleteBox.in-row TextBox:focus /template/ Border#PART_BorderElement">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+    <Style Selector="Border.in-pane ctl|MaskedInput.in-row /template/ Border#Frame">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Border.in-pane ctl|MaskedInput.in-row:focus /template/ Border#Frame">
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+    <Style Selector="Border.in-pane ctl|MaskedInput.in-row /template/ Border#FocusRing">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+
     <!-- Every row keeps the room of Generate and a ×, so the inputs' ends line up; a × shows only while its row is pointed at or holds the keyboard. -->
     <Style Selector="Border.item-sheet ctl|FieldRow.adaptive /template/ ContentPresenter#Actions">
       <Setter Property="MinWidth" Value="56" />
@@ -132,20 +156,66 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- New item, as Edit's sheet over the window: the templates' tiles when none was named, then the item's tile and title centred,
-       each field's row with its input at the row's end, and Cancel and Save. Return saves unless the field takes lines, and Escape, as Cancel, asks about a draft. -->
-  <Border Classes="backdrop" Padding="24">
+  <!-- New item, in place in the item pane: the templates' tiles when none was named, then the item's header with its kind's tile,
+       its title focused and Cancel and Save, and each field's row empty with its placeholder. Return saves unless the field takes lines, and Esc discards. -->
+  <Border Padding="0" Background="{DynamicResource KpPaneItem}">
     <Border x:Name="NewItemDialog"
-            Classes="dialog item-sheet"
-            Width="520"
-            MaxWidth="520"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Margin="0,24,0,0"
+            Classes="item-sheet in-pane"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            Padding="36,24,36,24"
             KeyboardNavigation.TabNavigation="Cycle"
             AutomationProperties.Name="{x:Static res:Strings.NewItem}"
             ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
       <DockPanel DataContext="{Binding NewItem}" x:DataType="vm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
+
+        <!-- The header: the kind's tile, which switches the kind and carries what was filled in over (F-3), the title in the monospace with the
+             edit line, focused, then Cancel and Save; one line under the title says what a kind switch carried over. -->
+        <Grid x:Name="NewItemHeader" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,0,8" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" ctl:ShowInView.OnShow="True">
+            <Button x:Name="NewItemTile" Classes="ghost kind-tile" Width="36" Height="36" Padding="0" VerticalAlignment="Top"
+                            ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
+                      <Panel>
+                        <Rectangle RadiusX="8" RadiusY="8" Stroke="{DynamicResource KpRingSurface}" StrokeThickness="1" StrokeDashArray="3,3" />
+                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="{DynamicResource KpTileIconSize}" Foreground="{DynamicResource KpAccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Panel>
+                      <Button.Flyout>
+                        <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
+                          <ctl:ButtonMenu.ItemContainerTheme>
+                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:NewItemKindOption">
+                              <Setter Property="Header" Value="{Binding Label}" />
+                              <Setter Property="Command" Value="{Binding Command}" />
+                              <Setter Property="CommandParameter" Value="{Binding Template}" />
+                              <Setter Property="Icon">
+                                <Template>
+                                  <ctl:KpIcon Icon="{Binding Icon}" Size="14" />
+                                </Template>
+                              </Setter>
+                            </ControlTheme>
+                          </ctl:ButtonMenu.ItemContainerTheme>
+                        </ctl:ButtonMenu>
+                      </Button.Flyout>
+                    </Button>
+            <StackPanel Grid.Column="1" Spacing="2">
+              <ctl:FieldCell Classes="in-place title">
+                <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+              </ctl:FieldCell>
+              <TextBlock Classes="caption" Text="{Binding SelectedTemplate.Label, FallbackValue={x:Null}}" />
+              <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
+                         Classes="caption danger"
+                         TextWrapping="Wrap"
+                         TextAlignment="Left"
+                         IsVisible="{Binding HasTitleProblem}"
+                         ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
+              <TextBlock x:Name="NewItemCarriedOver" Classes="caption" TextWrapping="Wrap" TextAlignment="Left"
+                         IsVisible="{Binding HasCarriedOver}" ctl:Announcer.Says="{Binding CarriedOver}" Text="{Binding CarriedOver}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
+              <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
+            </StackPanel>
+        </Grid>
+        <TextBlock x:Name="NewItemKeysHint" DockPanel.Dock="Top" Classes="caption hint" HorizontalAlignment="Right" Margin="0,0,0,8" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" Text="{x:Static res:Strings.NewItemKeysHint}" />
+
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
           <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">
@@ -159,7 +229,6 @@
               <TextBlock ctl:MachineRuns.InText="True" x:Name="NewItemError" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="secondary size-13" />
             </Grid>
           </Border>
-          <Border Classes="divider" Margin="-20,0" />
           <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
             <TextBlock Classes="label" VerticalAlignment="Center" Text="{x:Static res:Strings.SaveIn}" IsVisible="{Binding ShowsSaveIn}" />
             <ComboBox x:Name="NewItemSaveIn"
@@ -178,10 +247,6 @@
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-              <Button x:Name="CancelNewItem" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
-              <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
-            </StackPanel>
           </Grid>
         </StackPanel>
 
@@ -251,47 +316,12 @@
             </ScrollViewer>
           </StackPanel>
 
-          <ScrollViewer x:Name="NewItemRows" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" ctl:ShowInView.OnShow="True">
+          <ScrollViewer x:Name="NewItemRows" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}">
             <StackPanel Spacing="16">
 
-              <!-- One card: where the item's tile will be, holding its template's icon until it exists, and the title, then the template's fields. -->
-              <Border Classes="group">
+              <!-- The template's fields, each its row with an empty input and its placeholder. -->
+              <Border Classes="fields">
                 <StackPanel>
-                  <StackPanel Spacing="10" Margin="14,20,14,12">
-                    <!-- The item's icon switches its kind, and with it the template; what was filled in carries over (F-3). -->
-                    <Button x:Name="NewItemTile" Classes="ghost kind-tile" Width="64" Height="64" Padding="0" HorizontalAlignment="Center"
-                            ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
-                      <Panel>
-                        <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpRingSurface}" StrokeThickness="1" StrokeDashArray="3,3" />
-                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                      </Panel>
-                      <Button.Flyout>
-                        <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
-                          <ctl:ButtonMenu.ItemContainerTheme>
-                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:NewItemKindOption">
-                              <Setter Property="Header" Value="{Binding Label}" />
-                              <Setter Property="Command" Value="{Binding Command}" />
-                              <Setter Property="CommandParameter" Value="{Binding Template}" />
-                              <Setter Property="Icon">
-                                <Template>
-                                  <ctl:KpIcon Icon="{Binding Icon}" Size="14" />
-                                </Template>
-                              </Setter>
-                            </ControlTheme>
-                          </ctl:ButtonMenu.ItemContainerTheme>
-                        </ctl:ButtonMenu>
-                      </Button.Flyout>
-                    </Button>
-                    <TextBox x:Name="NewItemTitle" Classes="title title-input size-20" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Title}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
-                    <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
-                               Classes="caption danger"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               IsVisible="{Binding HasTitleProblem}"
-                               ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
-                    <TextBlock x:Name="NewItemCarriedOver" Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
-                               IsVisible="{Binding HasCarriedOver}" ctl:Announcer.Says="{Binding CarriedOver}" Text="{Binding CarriedOver}" />
-                  </StackPanel>
                   <Border Classes="divider" Margin="14,0" IsVisible="{Binding HasPresetRows}" />
                   <ctl:GroupedRows IsVisible="{Binding HasPresetRows}">
 

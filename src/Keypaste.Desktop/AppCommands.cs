@@ -313,7 +313,7 @@ internal sealed class AppCommands : IShellMenus
         var history = Routed(Strings.ShowHistory, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Says = () => PaneOutOfEdit()?.History.ToggleLabel ?? Strings.ShowHistory };
         var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
         var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
-        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
+        var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditPartCommand, _ => ItemParts.Title);
         var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand);
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);

@@ -384,6 +384,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 return;
             }
 
+            // Clicking away from a field being edited keeps it, then goes.
+            if (Detail is { IsEditingPart: true } editing)
+            {
+                _ = editing.KeepThenAsync(() => MoveSelection(row.Name, SessionOf(row)));
+                OnPropertyChanged(nameof(Selected));
+                return;
+            }
+
             if (PaneDraft is { } draft && AskDiscard is { } ask)
             {
                 ask(draft, () => MoveSelection(row.Name, SessionOf(row)), () => OnPropertyChanged(nameof(Selected)));
@@ -450,6 +458,12 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [RelayCommand]
     private void CloseItem()
     {
+        if (Detail is { IsEditingPart: true } editing)
+        {
+            _ = editing.KeepThenAsync(DropPane);
+            return;
+        }
+
         if (PaneDraft is { } draft && AskDiscard is { } ask)
         {
             ask(draft, DropPane, static () => { });
@@ -548,6 +562,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Whether the last change was a delete, which the notice's Restore link puts back.</summary>
     internal bool OffersRestore => _undo is { Restores: true };
+
+    /// <summary>Whether the notice offers Undo for the last change, as a field's deletion does.</summary>
+    internal bool OffersUndoLink => _undo is { Restores: false, Linked: true };
 
     /// <summary>How many entries the vault holds, for the empty state.</summary>
     internal int TotalCount => _all.Count;
@@ -904,7 +921,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
@@ -1485,8 +1502,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(OffersRestore));
+        OnPropertyChanged(nameof(OffersUndoLink));
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Vault, bool> Reverse, Action? Show = null, bool Restores = false, AppVaultSession? Vault = null);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action? Show = null, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false);
 }

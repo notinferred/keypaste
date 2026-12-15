@@ -71,6 +71,46 @@ public sealed class SecretBufferTests
         Assert.True(buffer.IsZeroed);
     }
 
+    /// <summary>A caret inside a value being edited inserts and deletes where it stands, and what a deletion frees is zeroed, so editing leaves no tail behind.</summary>
+    [Fact]
+    public void InsertAndRemoveAtWorkInsideTheValueAndZeroWhatTheyFree()
+    {
+        using var buffer = new SecretBuffer();
+        buffer.Append("hntr2");
+        buffer.Insert(1, 'u');
+        buffer.Insert(4, 'e');
+        buffer.Insert(0, '>');
+        buffer.Insert(buffer.Length, '!');
+
+        Assert.Equal(">hunter2!", buffer.Value.ToString());
+
+        buffer.RemoveAt(0);
+        buffer.RemoveAt(buffer.Length - 1);
+        buffer.RemoveAt(3);
+
+        Assert.Equal("huner2", buffer.Value.ToString());
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.Insert(buffer.Length + 1, 'x'));
+        Assert.Throws<ArgumentOutOfRangeException>(() => buffer.RemoveAt(buffer.Length));
+
+        while (buffer.Length > 0)
+        {
+            buffer.RemoveAt(0);
+        }
+
+        Assert.True(buffer.IsZeroed);
+    }
+
+    /// <summary>An insert that fills the array grows it as an append does, zeroing the array it leaves.</summary>
+    [Fact]
+    public void InsertGrowsPastTheInitialCapacity()
+    {
+        using var buffer = new SecretBuffer();
+        buffer.Append(new string('x', SecretBuffer.InitialCapacity));
+        buffer.Insert(0, 'y');
+
+        Assert.Equal("y" + new string('x', SecretBuffer.InitialCapacity), buffer.Value.ToString());
+    }
+
     [Fact]
     public void ClearZeroesWithoutDisposing()
     {

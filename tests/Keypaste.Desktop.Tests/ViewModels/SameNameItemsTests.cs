@@ -88,11 +88,17 @@ public sealed class SameNameItemsTests : IDisposable
         {
             var detail = OpenByUsername(context, username);
 
-            detail.EditCommand.Press();
+            // One field at a time, each kept as it is left.
+            detail.EditPartCommand.Press(ItemParts.Notes);
             detail.DraftNotes = "edited";
+            detail.KeepCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Url);
             detail.DraftUrl = "https://edited.test";
+            detail.KeepCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.NewPassword.Clear();
             Type(detail.NewPassword, "replaced");
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
 
             Assert.Null(context.Entries.Error);
             Assert.Equal("edited", OpenByUsername(context, username).DisplayNotes);
@@ -136,7 +142,7 @@ public sealed class SameNameItemsTests : IDisposable
             detail.BeginAddFieldCommand.Press();
             detail.EditedFields[^1].Name = "PIN";
             Type(detail.EditedFields[^1].Value, "1234");
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
             detail.DraftTag = "personal";
             detail.AddTagCommand.Press();
 
@@ -186,9 +192,10 @@ public sealed class SameNameItemsTests : IDisposable
         {
             var detail = OpenByUsername(context, username);
 
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.NewPassword.Clear();
             Type(detail.NewPassword, "replaced");
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
             detail = OpenByUsername(context, username);
 
             detail.History.ToggleCommand.Press();
@@ -594,7 +601,7 @@ public sealed class SameNameItemsTests : IDisposable
         var detail = context.Entries.Detail!;
 
         Assert.True(detail.NothingTellsItApart);
-        Assert.True(detail.EditCommand.CanExecute(null));
+        Assert.True(detail.EditPartCommand.CanExecute(ItemParts.Title));
 
         context.Entries.DeleteCommand.Press();
         Assert.Equal("Delete Pair for good?", context.Entries.DeletePrompt);
@@ -764,12 +771,12 @@ public sealed class SameNameItemsTests : IDisposable
         return context.Entries.Detail!;
     }
 
-    /// <summary>Gives the open item another title through Edit, as a person does.</summary>
+    /// <summary>Gives the open item another title by editing it in place and keeping it, as a person does.</summary>
     private static void Retitle(UnlockedScreens context, string title)
     {
         var detail = context.Entries.Detail!;
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Title);
         detail.DraftTitle = title;
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
     }
 }

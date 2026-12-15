@@ -83,6 +83,36 @@ public sealed class SecretBuffer : IDisposable
         _buffer[_length++] = value;
     }
 
+    /// <summary>Inserts one character at <paramref name="index"/>, moving the rest along, as a caret inside the value types.</summary>
+    /// <param name="index">Where it goes, from 0 to <see cref="Length"/>.</param>
+    /// <param name="value">The character to insert.</param>
+    /// <exception cref="ObjectDisposedException">The buffer has been disposed.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the value.</exception>
+    public void Insert(int index, char value)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, _length);
+
+        Append('\0');
+        _buffer.AsSpan(index, _length - 1 - index).CopyTo(_buffer.AsSpan(index + 1));
+        _buffer[index] = value;
+    }
+
+    /// <summary>Removes the character at <paramref name="index"/>, closing the gap and zeroing the freed end.</summary>
+    /// <param name="index">Which character, from 0 to <see cref="Length"/> less one.</param>
+    /// <exception cref="ObjectDisposedException">The buffer has been disposed.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the value.</exception>
+    public void RemoveAt(int index)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _length);
+
+        _buffer.AsSpan(index + 1, _length - 1 - index).CopyTo(_buffer.AsSpan(index));
+        _buffer[--_length] = '\0';
+    }
+
     /// <summary>Removes the last character, if any.</summary>
     /// <exception cref="ObjectDisposedException">The buffer has been disposed.</exception>
     public void Backspace()

@@ -790,6 +790,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Leave(Action go, Action? keep = null)
     {
+        // Clicking away from a field being edited keeps it, then goes; one that could not be kept stays open with its problem.
+        if (Content is EntriesViewModel { Detail: { IsEditingPart: true } editing })
+        {
+            _ = editing.KeepThenAsync(() => Leave(go, keep));
+            return;
+        }
+
         if (Content is IHoldsDraft { UnsavedDraft: { } draft })
         {
             AskDiscard(
@@ -811,6 +818,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         go();
     }
+
+    /// <summary>What one line says after the next unlock about an edit a lock is about to drop, or null when no field is being edited.</summary>
+    internal string? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
 
     /// <summary>The current destination's title, for the content header.</summary>
     internal string CurrentTitle => _current.Title;

@@ -236,7 +236,7 @@ public sealed class DrawnRevealWaysOutTests
                 Items(shell).Search = "no item is called this";
                 break;
             case "edit form":
-                Items(shell).Detail!.EditCommand.Press();
+                Items(shell).Detail!.EditPartCommand.Press(ItemParts.Title);
                 break;
             case "saved change":
                 Items(shell).Detail!.Reload();

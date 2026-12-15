@@ -106,7 +106,9 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
 
     private static void Replace(EntryDetailViewModel detail, string password)
     {
-        detail.EditCommand.Execute(null);
+        // The password's editor starts holding the stored value; the replacement is typed over it.
+        detail.EditPartCommand.ExecuteAsync(ItemParts.Password).GetAwaiter().GetResult();
+        detail.NewPassword.Clear();
 
         foreach (var c in password)
         {
@@ -114,7 +116,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         }
 
         // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
-        detail.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        detail.KeepCommand.ExecuteAsync(null).GetAwaiter().GetResult();
     }
 
     private static void Restore(EntryDetailViewModel detail, bool oldest)

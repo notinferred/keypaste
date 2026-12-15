@@ -1594,9 +1594,20 @@ internal static class ScreenDrawing
         WindowInput.Drain();
 
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
         Save(window, output, "17f-items-edit");
-        entries.Detail.CancelCommand.Press();
+        entries.Detail.RestoreCommand.Press();
+
+        // A row pointed at fills and shows its hover buttons (app 3); one the keyboard reached shows them with their keys (414, 406b).
+        var pointed = window.GetVisualDescendants().OfType<FieldRow>().First(row => row.Name == "PasswordRow" && row.IsEffectivelyVisible);
+        WindowInput.Hover(window, pointed);
+        Save(window, output, "10h-secrets-hover");
+        WindowInput.Leave(window);
+        pointed.Focus(NavigationMethod.Tab);
+        WindowInput.Drain();
+        Save(window, output, "10k-secrets-key-hints");
+        window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows").ContainerFromIndex(0)!.Focus();
+        WindowInput.Drain();
 
         window.Width = _width;
         window.Height = _height;
@@ -1612,30 +1623,53 @@ internal static class ScreenDrawing
         Save(window, output, "18b-items-problem-note");
         SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
 
-        entries.Detail.EditCommand.Press();
+        // One field edited in place (app 4): the edit line under its value, the rest of the item as it shows.
+        entries.Detail.EditPartCommand.Press(ItemParts.Username);
+        WindowInput.Drain();
         Save(window, output, "20-secrets-edit");
-        entries.Detail.CancelCommand.Press();
+        entries.Detail.RestoreCommand.Press();
 
-        // Edit holds the whole item: a new title, a renamed and an added field, and a project tag change Save names first.
-        entries.Detail.EditCommand.Press();
+        // A secret edited in place shows its value with its caret while the window is in front (app 5).
+        entries.Detail.EditPartCommand.Press(ItemParts.Password);
+        WindowInput.Drain();
+        Save(window, output, "20s-secrets-edit-secret");
+        entries.Detail.RestoreCommand.Press();
+
+        // The title edited in place in the header (app 6).
+        entries.Detail.EditPartCommand.Press(ItemParts.Title);
         entries.Detail.DraftTitle = "github-work";
+        WindowInput.Drain();
         Save(window, output, "19-secrets-edit-title");
-        entries.Detail.CancelCommand.Press();
-        shell.ConfirmDiscardCommand.Press();
+        entries.Detail.RestoreCommand.Press();
 
-        entries.Detail.EditCommand.Press();
-        entries.Detail.EditedFields.Single(field => field.OpenedName == "Region").Name = "Zone";
-        entries.Detail.AddEditedFieldCommand.Press();
+        // A custom field renamed in place, its type chip showing; then Add field's empty row (1101b).
+        entries.Detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        entries.Detail.EditingRow!.Name = "Zone";
+        WindowInput.Drain();
         Save(window, output, "20c-secrets-edit-fields");
-        entries.Detail.CancelCommand.Press();
-        shell.ConfirmDiscardCommand.Press();
+        entries.Detail.RestoreCommand.Press();
+        entries.Detail.BeginAddFieldCommand.Press();
+        WindowInput.Drain();
+        Save(window, output, "20h-secrets-add-field-row");
+        entries.Detail.RestoreCommand.Press();
 
-        entries.Detail.EditCommand.Press();
+        // The tags edited in place: a project tag removed, which the keep names before it writes.
+        entries.Detail.EditPartCommand.Press(ItemParts.Tags);
         entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand.Execute(null);
-        entries.Detail.SaveCommand.Press();
+        entries.Detail.KeepCommand.Press();
+        WindowInput.Drain();
         Save(window, output, "20d-secrets-edit-reaches");
-        entries.Detail.CancelCommand.Press();
-        shell.ConfirmDiscardCommand.Press();
+        entries.Detail.RestoreCommand.Press();
+
+        // The Delete key on a field asks first; once deleted, the notice offers Undo and the field stays in history (423).
+        entries.Detail.DeleteFieldCommand.Press(entries.Detail.Fields.Single(row => row.Name == "Region"));
+        WindowInput.Drain();
+        Save(window, output, "23a-secrets-delete-field-asks");
+        entries.Detail.ConfirmRemoveFieldCommand.Press();
+        WindowInput.Drain();
+        Save(window, output, "23-secrets-field-deleted-undo");
+        entries.UndoCommand.Press();
+        WindowInput.Drain();
 
         // Generate on the saved password opens Edit with the popover at its Generate: a password, a passphrase, Advanced open and settings nothing meets.
         entries.Detail.GeneratePasswordCommand.Press();

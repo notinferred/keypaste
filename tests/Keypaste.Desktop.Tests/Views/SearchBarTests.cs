@@ -179,7 +179,7 @@ public sealed class SearchBarTests
         bar.Run("wor");
         entries.Selected = entries.Rows[0];
         RenderedShell.Drain();
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
         RenderedShell.Drain();
         shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible && box.Name != "TitleSearch").Focus();
         Key(shell, PhysicalKey.Escape);

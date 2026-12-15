@@ -95,24 +95,31 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _entryPath = entry.Path;
         _web = web;
         _post = post ?? (run => run());
-        Report = report;
+        // A problem while a field is being edited is said under its row too, with the danger line.
+        Report = message =>
+        {
+            if (IsEditingPart)
+            {
+                EditProblem = message;
+            }
+
+            report(message);
+        };
 
         CopyPasswordCommand = new AsyncRelayCommand(CopyPasswordAsync, () => PasswordLength > 0);
         CopyUsernameCommand = new AsyncRelayCommand(CopyUsernameAsync, () => Username.Length > 0);
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
-        EditCommand = new RelayCommand(() => LeavingFieldForm(BeginEdit), () => !IsEditing);
-        CancelCommand = new RelayCommand(CancelEdit, () => IsEditing && !IsSaving);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing);
         RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
         ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
-        BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(BeginAddField));
+        BeginAddFieldCommand = new AsyncRelayCommand(() => EditPartAsync(ItemParts.NewField));
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
-        GeneratePasswordCommand = new RelayCommand(GeneratePassword, () => HasPassword && !IsEditing);
+        GeneratePasswordCommand = new RelayCommand(GeneratePassword, () => HasPassword);
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
@@ -245,14 +252,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    internal bool ShowsTotp => !IsEditing && _totp is not null;
+    internal bool ShowsTotp => _totp is not null;
 
     /// <summary>Why the item's TOTP cannot be computed, naming a field and never a value; null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTotpProblem), nameof(HasStandardRows), nameof(CanAddTotp))]
     internal partial string? TotpProblem { get; private set; }
 
-    internal bool ShowsTotpProblem => !IsEditing && TotpProblem is not null;
+    internal bool ShowsTotpProblem => TotpProblem is not null;
 
     /// <summary>Whether Add one-time code is offered: the item has no TOTP, readable or refused.</summary>
     internal bool CanAddTotp => !IsEditing && _totp is null && TotpProblem is null;
@@ -375,7 +382,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Whether the edit holds anything Save would write, or a tag being typed.</summary>
     private bool EditChanges() =>
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
-        || DraftNotes != _editOpenedWith.Notes || NewPassword.HasValue || DraftTag.Trim().Length > 0
+        || DraftNotes != _editOpenedWith.Notes || (IsEditingPassword ? _passwordEdited : NewPassword.HasValue) || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || AllEditedFields.Any(row => row.HoldsTyping) || ComposeExpiry() is not null
         || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
 
@@ -392,7 +399,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal bool IsRemovingField => RemovingField is not null;
 
-    internal string RemoveFieldPrompt => $"Remove {RemovingField?.DisplayName} from this item? Its value stays in the item's history.";
+    internal string RemoveFieldPrompt => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, RemovingField?.DisplayName);
 
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
@@ -469,7 +476,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
-    internal bool ShowsEnvironments => !IsEditing && Environments.Count > 0;
+    internal bool ShowsEnvironments => Environments.Count > 0;
 
     /// <summary>
     /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
@@ -480,7 +487,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial IReadOnlyList<string> Origins { get; private set; } = [];
 
     /// <summary>Whether a field's origin is shown.</summary>
-    internal bool ShowsOrigins => !IsEditing && Origins.Count > 0;
+    internal bool ShowsOrigins => Origins.Count > 0;
 
     /// <summary>A tag being typed, added on Add tag.</summary>
     [ObservableProperty]
@@ -500,7 +507,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial IReadOnlyList<string> TagSuggestions { get; private set; } = [];
 
     /// <summary>Add field…: Edit, opened when it is not, with a new empty field.</summary>
-    internal RelayCommand BeginAddFieldCommand { get; }
+    internal AsyncRelayCommand BeginAddFieldCommand { get; }
 
     internal AsyncRelayCommand ConfirmRemoveFieldCommand { get; }
 
@@ -695,26 +702,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        LeavingFieldForm(() =>
-        {
-            if (!IsEditing)
-            {
-                BeginEdit();
-            }
-
-            if (EditedFields.FirstOrDefault(edited => edited.OpenedName == row.Name) is { } field)
-            {
-                OpenGeneratorFor(field.Value);
-            }
-        });
+        LeavingFieldForm(() => _ = GenerateFieldAsync(row));
     }
 
-    private void GeneratePassword() =>
-        LeavingFieldForm(() =>
+    private async Task GenerateFieldAsync(EntryFieldRow row)
+    {
+        if (await EditPartAsync(ItemParts.Field(row.Name)).ConfigureAwait(true) && EditingRow is { } field)
         {
-            BeginEdit();
+            OpenGeneratorFor(field.Value);
+        }
+    }
+
+    private void GeneratePassword() => LeavingFieldForm(() => _ = GeneratePasswordAsync());
+
+    private async Task GeneratePasswordAsync()
+    {
+        if (await EditPartAsync(ItemParts.Password).ConfigureAwait(true))
+        {
             OpenGeneratorFor(NewPassword);
-        });
+        }
+    }
 
     /// <summary>Generate, beside the new password: the generator, whose Apply puts its value in the field.</summary>
     internal RelayCommand OpenGeneratorCommand { get; }
@@ -894,6 +901,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             open();
         }
+    }
+
+    /// <summary>Starts an edit as <see cref="LeavingFieldForm"/> opens a form: at once, or once the person lets go of what the open form holds.</summary>
+    private Task LeavingFieldFormAsync(Func<Task> edit)
+    {
+        if (SetTotpDraft() is { } draft && AskDiscard is { } ask)
+        {
+            ask(draft, () => _ = edit(), null);
+            return Task.CompletedTask;
+        }
+
+        return edit();
     }
 
     /// <summary>Raised with a field's name when its row was replaced under the keyboard.</summary>
@@ -1271,14 +1290,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Use, on a generated password in Details: Edit with that value as the new password, which Save writes and history keeps the old one of.</summary>
-    private void UseAsPassword(GeneratedPasswordRow row) =>
-        LeavingFieldForm(() =>
-        {
-            if (!IsEditing)
-            {
-                BeginEdit();
-            }
+    private void UseAsPassword(GeneratedPasswordRow row) => _ = UseAsPasswordAsync(row);
 
+    private async Task UseAsPasswordAsync(GeneratedPasswordRow row)
+    {
+        if (!await EditPartAsync(ItemParts.Password).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        {
             using var value = row.Read();
 
             if (value is null)
@@ -1292,12 +1313,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             _passwordFromPopover = false;
             NewPassword.TakeGenerated(value);
             Report(null);
-        });
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsTotp), nameof(ShowsTotpProblem), nameof(CanAddTotp), nameof(CanRemoveTotp), nameof(HasOwnPrimary), nameof(ShowsEnvironments), nameof(ShowsOrigins), nameof(IsViewing))]
     [NotifyPropertyChangedFor(nameof(TitleChanged), nameof(UsernameChanged), nameof(PasswordChanged), nameof(UrlChanged), nameof(NotesChanged), nameof(TagsChanged), nameof(ExpiryChanged))]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(CancelCommand), nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand), nameof(OpenGeneratorCommand), nameof(BeginSetTotpCommand), nameof(BeginRemoveTotpCommand))]
     internal partial bool IsEditing { get; private set; }
 
     /// <summary>Whether the pane shows the item rather than its in-place editor.</summary>
@@ -1333,10 +1355,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Copies the username, which is not a secret, with the countdown only once it filled in another field.</summary>
     internal AsyncRelayCommand CopyUsernameCommand { get; }
-
-    internal RelayCommand EditCommand { get; }
-
-    internal RelayCommand CancelCommand { get; }
 
     internal AsyncRelayCommand SaveCommand { get; }
 
@@ -1781,18 +1799,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(KeepCommand))]
     internal partial bool IsSaving { get; private set; }
-
-    private void BeginAddField()
-    {
-        if (!IsEditing)
-        {
-            BeginEdit();
-        }
-
-        AddEditedField();
-    }
 
     /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
     private List<string> Breaks(Vault vault, string field, string newName)
@@ -1848,10 +1856,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var field = row.Name;
+        var shown = row.DisplayName;
 
-        if (await WriteAsync((vault, name) => vault.RemoveField(name, field), $"{row.DisplayName} is no longer on this item.").ConfigureAwait(true))
+        if (await WriteAsync((vault, name) => vault.RemoveField(name, field), $"{shown} is no longer on this item.").ConfigureAwait(true))
         {
             RemovingField = null;
+
+            // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
+            OfferUndo?.Invoke(string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, shown), PutBackField(Name));
         }
     }
 
@@ -2170,18 +2182,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _editOrderChanged = false;
     }
 
-    /// <summary>Cancel and Escape: the edit is dropped, first asking when it holds a change.</summary>
-    private void CancelEdit()
-    {
-        if (EditDraft() is { } draft && AskDiscard is { } ask)
-        {
-            ask(draft, DiscardEdit, null);
-            return;
-        }
-
-        DiscardEdit();
-    }
-
     private void DiscardEdit()
     {
         EndEdit();
@@ -2191,6 +2191,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void EndEdit()
     {
+        EndPartEdit();
         IsEditing = false;
         _looseningConfirmed = false;
         Loosening = null;
@@ -2363,7 +2364,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Username = DraftUsername != _editOpenedWith.Username ? DraftUsername : null,
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
             Notes = DraftNotes != _editOpenedWith.Notes ? DraftNotes : null,
-            Password = NewPassword.HasValue ? NewPassword.Compose() : null,
+            Password = (IsEditingPassword ? _passwordEdited : NewPassword.HasValue) ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
             Order = _editOrderChanged ? [.. AllEditedFields.Where(row => row.ToEdit() is not null || !row.IsNew).Select(row => row.Name.Trim())] : null,
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],

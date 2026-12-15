@@ -81,7 +81,6 @@ public sealed partial class PlainWordsTests
 
         foreach (var (state, open, close) in new (string, IRelayCommand, IRelayCommand)[]
         {
-            ("an item's edit form", detail.EditCommand, detail.CancelCommand),
             ("an item's rotate confirmation", detail.RotateCommand, detail.CancelRotateCommand),
             ("an item's remove-field confirmation", field.RemoveCommand, detail.CancelRemoveFieldCommand),
             ("an item's remove-attachment confirmation", attachment.RemoveCommand, detail.Attachments.CancelRemoveCommand),
@@ -94,6 +93,13 @@ public sealed partial class PlainWordsTests
             close.Press();
             RenderedShell.Drain();
         }
+
+        // A field edited in place shows its words too.
+        detail.EditPartCommand.Press(ItemParts.Username);
+        RenderedShell.Drain();
+        said.AddRange(Shown(shell.Window, "an item's field edited in place"));
+        detail.RestoreCommand.Press();
+        RenderedShell.Drain();
 
         detail.History.ToggleCommand.Press();
         RenderedShell.Drain();

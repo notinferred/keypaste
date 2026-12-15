@@ -556,7 +556,7 @@ public sealed class ShellStatusTests
 
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "mine";
 
         using (var other = ClaimedVault.Open(fixture.Path_, TempVault.Password))
@@ -566,7 +566,7 @@ public sealed class ShellStatusTests
             other.Save();
         }
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
         await shell.Merging.WaitAsync(_connect, Token);
 
         Assert.Null(entries.Error);
@@ -688,7 +688,7 @@ public sealed class ShellStatusTests
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         var detail = entries.Detail!;
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "typed before the merge";
 
         SaveElsewhere(fixture, "ELSEWHERE");
@@ -700,7 +700,7 @@ public sealed class ShellStatusTests
         Assert.True(detail.IsEditing);
         Assert.Equal("typed before the merge", detail.DraftNotes);
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
         Assert.False(detail.IsEditing, entries.Error);
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -870,12 +870,12 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "mine";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.False(detail.IsEditing);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -883,22 +883,19 @@ public sealed class ShellStatusTests
         Assert.Equal("mine", file.Find("example")!.Notes);
     }
 
-    /// <summary>A whole-item edit saved across a merge writes its title, a new field and a tag as one revision, and keeps what the other device changed.</summary>
+    /// <summary>
+    /// Edits kept across a merge, a new title and then a new field, each write one revision, and keep what the other device changed.
+    /// </summary>
     [Fact]
-    public async Task AWholeItemEditSavedAcrossAMerge_KeepsTheOtherDevicesChange_InOneRevision()
+    public async Task EditsKeptAcrossAMerge_KeepTheOtherDevicesChange_OneRevisionEach()
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Title);
         detail.DraftTitle = "example-renamed";
-        detail.AddEditedFieldCommand.Press();
-        detail.EditedFields[^1].Name = "ADDED";
-        detail.EditedFields[^1].Value.Type('v');
-        detail.DraftTag = "work";
-        detail.AddTagCommand.Press();
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
@@ -908,15 +905,24 @@ public sealed class ShellStatusTests
             revisions = merged.ReadHistory(new EntryName(string.Empty, "example"))!.Count;
         }
 
-        detail.SaveCommand.Press();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        detail.KeepCommand.Press();
+        Assert.False(detail.IsEditing, entries.Error);
+
+        // The list holds the renamed item where the person is, in a pane of its own.
+        detail = entries.Detail!;
+        Assert.Equal("example-renamed", detail.Title);
+        detail.EditPartCommand.Press(ItemParts.NewField);
+        detail.EditingRow!.Name = "ADDED";
+        detail.EditingRow.Value.Type('v');
+        detail.KeepCommand.Press();
 
         Assert.False(detail.IsEditing);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         var renamed = new EntryName(string.Empty, "example-renamed");
         Assert.Equal("theirs", file.Find(renamed)!.Username);
         Assert.Equal("v", file.ReadField(renamed, "ADDED"));
-        Assert.Contains("work", file.Tags(renamed)!);
-        Assert.Equal(revisions + 1, file.ReadHistory(renamed)!.Count);
+        Assert.Equal(revisions + 2, file.ReadHistory(renamed)!.Count);
     }
 
     /// <summary>A field both sides changed takes the person's Save, and the item's history keeps the other device's value.</summary>
@@ -928,12 +934,12 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "mine";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Notes = "theirs" })));
         await MergedByThePoll(shell, clock);
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         Assert.Equal("mine", file.Find("example")!.Notes);
@@ -950,7 +956,7 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         OpenExample(shell);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
         entries.Detail.DraftTitle = "renamed";
 
         Elsewhere(fixture, other =>
@@ -959,14 +965,14 @@ public sealed class ShellStatusTests
             Assert.Equal(OrganizeOutcome.Moved, other.MoveEntry(new EntryName(string.Empty, "example"), "env/app", out _));
         });
         await MergedByThePoll(shell, clock);
-        entries.Detail!.SaveCommand.Press();
+        entries.Detail!.KeepCommand.Press();
 
         Assert.Null(entries.Error);
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         Assert.NotNull(file.Find("env/app/renamed"));
     }
 
-    /// <summary>A merge a form held off is shown once that form is cancelled, on the same pane.</summary>
+    /// <summary>A merge an edit held off is shown once Esc restores the edit, on the same pane.</summary>
     [Fact]
     public async Task AMergeAFormHeldOff_IsShownOnceTheFormIsCancelled()
     {
@@ -976,18 +982,17 @@ public sealed class ShellStatusTests
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "typed";
 
         Elsewhere(fixture, other => Assert.True(other.UpdateEntry(other.Find("example")! with { Username = "theirs" })));
         await MergedByThePoll(shell, clock);
         Assert.NotEqual("theirs", detail.Username);
 
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
 
-        // Cancel asks before it drops a changed edit, as Escape does.
-        Assert.True(shell.HasDiscardPrompt);
-        shell.ConfirmDiscardCommand.Press();
+        // Esc restores what the item holds without asking, even over a changed edit.
+        Assert.False(shell.HasDiscardPrompt);
 
         Assert.Same(detail, Assert.IsType<EntriesViewModel>(shell.Content).Detail);
         Assert.Equal("theirs", detail.Username);
@@ -1004,9 +1009,9 @@ public sealed class ShellStatusTests
         var detail = OpenExample(shell);
         var fields = detail.Fields;
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "typed";
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
 
         Assert.Same(fields, detail.Fields);
     }
@@ -1020,7 +1025,7 @@ public sealed class ShellStatusTests
         using var authority = Opened(fixture, clock);
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clock: clock);
         var detail = OpenExample(shell);
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "typed";
 
         Elsewhere(fixture, other =>
@@ -1029,7 +1034,7 @@ public sealed class ShellStatusTests
             other.SetExpiryUnchecked(new EntryName(string.Empty, "example"), new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
         });
         await MergedByThePoll(shell, clock);
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.False(detail.IsEditing);
         Assert.Equal("typed", detail.Notes);
@@ -1052,7 +1057,7 @@ public sealed class ShellStatusTests
         Assert.Equal("seventeen-letters".Length, detail.PasswordLength);
     }
 
-    /// <summary>A terminal's edit a form held off is shown once that form is cancelled.</summary>
+    /// <summary>A terminal's edit a field being added held off is shown once Esc drops the field, which asks nothing.</summary>
     [Fact]
     public async Task ATerminalEditAFormHeldOff_IsShownOnceTheFormIsCancelled()
     {
@@ -1068,8 +1073,8 @@ public sealed class ShellStatusTests
         Assert.NotEqual("seventeen-letters".Length, detail.PasswordLength);
         Assert.Equal("HALF_TYPED", detail.EditedFields[^1].Name);
 
-        detail.CancelCommand.Press();
-        shell.ConfirmDiscardCommand.Press();
+        detail.RestoreCommand.Press();
+        Assert.False(shell.HasDiscardPrompt);
 
         Assert.Equal("seventeen-letters".Length, detail.PasswordLength);
     }

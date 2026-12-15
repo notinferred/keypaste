@@ -340,9 +340,9 @@ public sealed class EntryHistoryTests : IDisposable
 
         Assert.Equal(3, history.Rows.Count);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "u4";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.Equal(4, history.Rows.Count);
@@ -358,9 +358,9 @@ public sealed class EntryHistoryTests : IDisposable
         var history = Select("servers/production", context);
         var detail = context.Entries.Detail!;
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "u4";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.False(history.IsOpen);
         Assert.Empty(history.Rows);

@@ -143,9 +143,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
         var detail = screen.Model.Detail!;
 
-        detail.EditCommand.Execute(null);
+        await detail.EditPartCommand.ExecuteAsync(ItemParts.Username);
         detail.DraftUsername = "someone-else";
-        await detail.SaveCommand.ExecuteAsync(null);
+        await detail.KeepCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -321,9 +321,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
             ExitCode.Success,
             fixture.RunAnswering(["from-the-terminal"], "set", "from-the-terminal"));
 
-        detail.EditCommand.Execute(null);
+        await detail.EditPartCommand.ExecuteAsync(ItemParts.Username);
         detail.DraftUsername = "someone-else";
-        await detail.SaveCommand.ExecuteAsync(null);
+        await detail.KeepCommand.ExecuteAsync(null);
 
         Assert.NotNull(screen.Model.Error);
 
@@ -354,7 +354,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
             added.Value.Type(c);
         }
 
-        await detail.SaveCommand.ExecuteAsync(null);
+        await detail.KeepCommand.ExecuteAsync(null);
         detail.DraftTag = "env:billing:prod";
         await detail.AddTagCommand.ExecuteAsync(null);
         Assert.Contains("Joining billing/prod: API_TOKEN.", detail.TagChangeLines);

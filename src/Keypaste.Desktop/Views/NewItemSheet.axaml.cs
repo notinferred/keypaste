@@ -21,6 +21,22 @@ internal sealed partial class NewItemSheet : UserControl
             }
         };
 
+        // The form opens with its title holding the keyboard, whether a template was named or chosen from the tiles.
+        this.FindControl<Control>("NewItemRows")!.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty && change.NewValue is true)
+            {
+                Dispatcher.UIThread.Post(FocusTitle, DispatcherPriority.Loaded);
+            }
+        };
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty && change.NewValue is true)
+            {
+                Dispatcher.UIThread.Post(FocusTitle, DispatcherPriority.Loaded);
+            }
+        };
+
         // A title or username the form starts with is taken whole when the keyboard reaches it, so typing replaces it.
         this.FindControl<TextBox>("NewItemTitle")!.GotFocus += (sender, e) =>
         {
@@ -36,6 +52,14 @@ internal sealed partial class NewItemSheet : UserControl
                 username.SelectAll();
             }
         };
+    }
+
+    private void FocusTitle()
+    {
+        if (this.FindControl<TextBox>("NewItemTitle") is { IsEffectivelyVisible: true } title)
+        {
+            title.Focus(NavigationMethod.Tab);
+        }
     }
 
     private void FocusFirstTile()

@@ -66,13 +66,13 @@ public sealed class OneGeneratorTests
 
         items.Selected = items.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        items.Detail!.EditCommand.Execute(null);
+        items.Detail!.EditPartCommand.Press(ItemParts.Password);
         RenderedShell.Drain();
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         AssertOnePopoverAt(shell, "ReplacementPasswordGenerate");
         Assert.True(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
         shell.Tap(shell.Named<Button>("CancelGenerator"));
-        Assert.False(items.Detail.NewPassword.HasValue);
+        Assert.Equal(RenderedShell.Current, items.Detail.NewPassword.Compose());
         Assert.Equal("ReplacementPasswordGenerate", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
 
         // Escape cancels wherever focus sits in it, and the keyboard goes back to the field's button.
@@ -81,7 +81,7 @@ public sealed class OneGeneratorTests
         shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();
         Assert.Null(items.Detail.GeneratorPopover);
-        Assert.False(items.Detail.NewPassword.HasValue);
+        Assert.Equal(RenderedShell.Current, items.Detail.NewPassword.Compose());
         Assert.Equal("ReplacementPasswordGenerate", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
 
         // Return uses the value from a setting's box, and the form around it does not save.
@@ -93,7 +93,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         Assert.Null(items.Detail.GeneratorPopover);
         Assert.Equal(chosen, items.Detail.NewPassword.Compose());
-        Assert.True(items.Detail.IsEditing);
+        Assert.True(items.Detail.IsEditingPassword);
         items.Detail.NewPassword.Clear();
         RenderedShell.Drain();
 
@@ -107,7 +107,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyEnabled);
         panel.CancelCommand.Execute(null);
-        items.Detail.CancelCommand.Execute(null);
+        items.Detail.RestoreCommand.Execute(null);
         RenderedShell.Drain();
 
         shell.Shell.OpenGeneratorCommand.Execute(null);

@@ -92,9 +92,9 @@ public sealed class EachFactOnceTests
         var detail = entries.Detail!;
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Generate value…");
-        Assert.True(detail.IsEditing);
-        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPopover?.Target);
-        detail.CancelCommand.Press();
+        Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
+        Assert.Same(detail.EditingRow!.Value, detail.GeneratorPopover?.Target);
+        detail.RestoreCommand.Press();
         RenderedShell.Drain();
 
         Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
@@ -162,9 +162,12 @@ public sealed class EachFactOnceTests
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
     });
 
-    /// <summary>An item's empty rows are not drawn, nor a Copy or Reveal of what it does not hold, and Edit fields… still adds them.</summary>
+    /// <summary>
+    /// A login's empty username, password and website rows show, so a click on one fills it in place, but none offers a Copy or Reveal of what it
+    /// does not hold, and nothing judges a password that is not there.
+    /// </summary>
     [Fact]
-    public Task An_items_empty_rows_are_not_drawn() => HeadlessSession.On(() =>
+    public Task An_items_empty_rows_offer_nothing_to_copy_or_reveal() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(
             "keypaste-empty-rows-",
@@ -178,16 +181,22 @@ public sealed class EachFactOnceTests
         RenderedShell.Drain();
 
         var labels = Shown<TextBlock>(shell).Where(block => block.Classes.Contains("label")).Select(block => block.Text).ToList();
-        Assert.DoesNotContain("Username", labels);
-        Assert.DoesNotContain("Password", labels);
-        Assert.DoesNotContain("Website", labels);
-        Assert.DoesNotContain(Shown<RevealedValue>(shell), value => value.Name == "CurrentPassword");
-        Assert.DoesNotContain(Shown<CopyableValue>(shell), row => row.Name == "CopyPasswordValue");
+        Assert.Contains("Username", labels);
+        Assert.Contains("Password", labels);
+        Assert.Contains("Website", labels);
+
+        foreach (var name in new[] { "CopyUsername", "CopyPasswordValue", "CopyUrl" })
+        {
+            var value = shell.Named<CopyableValue>(name);
+            // An empty row shows its placeholder in the value's place, so the value's cell, and its buttons with it, never draws.
+            Assert.False(value.IsEffectivelyVisible && value.CopyButton.IsEffectivelyVisible && value.CopyButton.IsEffectivelyEnabled, $"{name} offers a Copy of nothing");
+            Assert.False(value.IsEffectivelyVisible && value.RevealToggle.IsEffectivelyVisible, $"{name} offers a Reveal of nothing");
+        }
+
         Assert.DoesNotContain(Shown<Border>(shell), card => card.Name == "SecurityCard");
 
-        entries.Detail!.EditCommand.Press();
-        RenderedShell.Drain();
-        Assert.True(entries.Detail!.IsEditing);
+        shell.Tap(shell.Named<FieldRow>("PasswordRow"));
+        Assert.True(entries.Detail!.IsEditingPassword, "a click on the empty password row did not edit it");
     });
 
     /// <summary>The password's copy icon says what it copies, and its chord.</summary>
@@ -305,17 +314,18 @@ public sealed class EachFactOnceTests
         var detail = entries.Detail!;
         detail.History.ToggleCommand.Press();
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Notes);
         detail.DraftNotes = "\u200B";
-        detail.SaveCommand.Press();
-        RenderedShell.Drain();
+        detail.KeepCommand.Press();
+        shell.Settle();
 
+        Assert.False(detail.IsEditingPart, entries.Error);
         Assert.True(detail.History.Rows[0].NotesDiffer, "an invisible character read as unchanged");
 
-        detail.EditCommand.Press();
-        detail.EditedFields.Single(field => field.OpenedName == "Region").Value.Type('x');
-        detail.SaveCommand.Press();
-        RenderedShell.Drain();
+        detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        detail.EditingRow!.Value.Type('x');
+        detail.KeepCommand.Press();
+        shell.Settle();
 
         var replaced = detail.History.Rows[0];
         Assert.False(replaced.PasswordDiffers);
@@ -324,7 +334,7 @@ public sealed class EachFactOnceTests
         Assert.Empty(replaced.Changes);
     });
 
-    /// <summary>What was typed in the one-time code form is not lost to Edit or to another act opened from a row's menu.</summary>
+    /// <summary>What was typed in the one-time code form is not lost to editing a field in place or to another act opened from a row's menu.</summary>
     [Fact]
     public Task A_rows_menu_asks_before_losing_what_was_typed() => HeadlessSession.On(() =>
     {
@@ -341,7 +351,7 @@ public sealed class EachFactOnceTests
         {
             ("Remove", () => token.RemoveCommand.Press()),
             ("Generate", () => token.GenerateCommand.Press()),
-            ("Edit", () => detail.EditCommand.Press()),
+            ("Edit", () => detail.EditPartCommand.Press(ItemParts.Title)),
         })
         {
             press();
@@ -359,9 +369,9 @@ public sealed class EachFactOnceTests
         shell.Shell.ConfirmDiscardCommand.Press();
         RenderedShell.Drain();
 
-        Assert.True(detail.IsEditing);
+        Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
         Assert.False(detail.IsSettingTotp);
-        Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPopover?.Target);
+        Assert.Same(detail.EditingRow!.Value, detail.GeneratorPopover?.Target);
     });
 
     /// <summary>A type chosen in Type and rules rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
@@ -395,7 +405,10 @@ public sealed class EachFactOnceTests
         var (menu, _) = shell.OpenMenu("EntryMenu");
         Assert.False(Menus.Item(menu, "RotateFromPane").IsVisible);
         menu.Hide();
-        Assert.DoesNotContain(Shown<CopyableValue>(shell), row => row.Name == "CopyPasswordValue");
+        var password = shell.Named<CopyableValue>("CopyPasswordValue");
+        Assert.False(detail.CopyPasswordCommand.CanExecute(null));
+        Assert.False(password.IsEffectivelyVisible && password.CopyButton.IsEffectivelyVisible && password.CopyButton.IsEffectivelyEnabled, "the empty password's row offers a Copy");
+        Assert.True(shell.Named<TextBlock>("NoPassword").IsEffectivelyVisible, "the empty password's row does not say it takes one");
     });
 
     /// <summary>The buttons a selection adds leave Trash's note and table where they were.</summary>

@@ -95,14 +95,17 @@ public sealed class EnvThroughSessionTests : IDisposable
         {
             entries.Selected = entries.Rows.Single(row => row.Name == ProjectVariables.Home("dev"));
             var detail = entries.Detail!;
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Field("TOKEN"));
+            var token = Assert.IsType<EditedFieldRow>(detail.EditingRow);
+            Assert.Equal("TOKEN", token.OpenedName);
+            token.Value.Clear();
 
             foreach (var c in "v2")
             {
-                detail.EditedFields.Single(field => field.OpenedName == "TOKEN").Value.Type(c);
+                token.Value.Type(c);
             }
 
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         }
 

@@ -351,17 +351,15 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry, username);
 
-            Press(detail.EditCommand, "Edit");
-            detail.DraftNotes = notes;
-            detail.DraftUrl = url;
-
-            foreach (var c in _newPassword)
+            // One field at a time, as the pane edits them in place: each is kept, and saved, before the next starts.
+            if (!EditInPlace(entries, detail, ItemParts.Notes, () => detail.DraftNotes = notes)
+                || !EditInPlace(entries, detail, ItemParts.Url, () => detail.DraftUrl = url)
+                || !EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, _newPassword)))
             {
-                detail.NewPassword.Type(c);
+                return Refused(entries.Error);
             }
 
-            Press(detail.SaveCommand, "Save");
-            return detail.IsEditing || entries.Error is not null ? Refused(entries.Error) : Did($"saved {entry}");
+            return Did($"saved {entry}");
         });
 
     /// <summary>
@@ -698,15 +696,41 @@ internal sealed class Driver(string home)
     {
         var detail = Select(entries, entry);
 
-        Press(detail.EditCommand, "Edit");
+        return EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, password ?? _newPassword))
+            ? Did($"saved {entry}")
+            : Refused(entries.Error);
+    }
 
-        foreach (var c in password ?? _newPassword)
+    /// <summary>Edits one part of the item in place, as a click on its row does, changes it, and keeps it as Return does.</summary>
+    /// <returns>Whether the edit was kept with nothing refused.</returns>
+    private static bool EditInPlace(EntriesViewModel entries, EntryDetailViewModel detail, string part, Action change)
+    {
+        if (!detail.EditPartCommand.CanExecute(part))
         {
-            detail.NewPassword.Type(c);
+            throw new DriverException($"the {part} row cannot be edited");
         }
 
-        Press(detail.SaveCommand, "Save");
-        return detail.IsEditing || entries.Error is not null ? Refused(entries.Error) : Did($"saved {entry}");
+        detail.EditPartCommand.ExecuteAsync(part).GetAwaiter().GetResult();
+
+        if (!detail.IsEditingPart)
+        {
+            throw new DriverException($"a click on the {part} row did not edit it");
+        }
+
+        change();
+        Press(detail.KeepCommand, "Return");
+        return !detail.IsEditingPart && entries.Error is null;
+    }
+
+    /// <summary>Types <paramref name="value"/> over what a secret's editor starts holding, which is the stored value.</summary>
+    private static void TypeOver(SecretField field, string value)
+    {
+        field.Clear();
+
+        foreach (var c in value)
+        {
+            field.Type(c);
+        }
     }
 
     /// <summary>Presses Restore on Trash for the item titled <paramref name="title"/>, in the held session.</summary>

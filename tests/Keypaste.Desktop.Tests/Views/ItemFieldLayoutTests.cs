@@ -17,8 +17,8 @@ namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
 /// An item's field reads label, value, icons (DESIGN Information 4): its label in a fixed column, its value starting at one place after it, and its icons
-/// in a slot at the row's end that never lies over the value; Tab meets the values in reading order; a right-to-left window mirrors all of it, and Edit's
-/// rows put each input in the value's cell with its quiet controls in the same slot.
+/// in a slot at the row's end that never lies over the value; Tab meets the rows in reading order; a right-to-left window mirrors all of it, and a row
+/// edited in place puts its input in the value's cell with its quiet controls in the same slot.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemFieldLayoutTests
@@ -88,6 +88,21 @@ public sealed class ItemFieldLayoutTests
 
     private static Grid ColumnsOf(FieldRow row) => row.GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "Columns");
 
+    /// <summary>Whether Tab, pressed from the row <paramref name="from"/> until it leaves that row and its own buttons, lands on <paramref name="next"/> or inside it.</summary>
+    private static bool TabsOutTo(RenderedShell shell, Control from, Control next)
+    {
+        from.Focus(NavigationMethod.Tab);
+
+        for (var press = 0; press < 8 && shell.Window.FocusManager?.GetFocusedElement() is Visual inside && (inside == from || from.IsVisualAncestorOf(inside)); press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        return shell.Window.FocusManager?.GetFocusedElement() is Visual focused && (focused == next || next.IsVisualAncestorOf(focused));
+    }
+
     /// <summary>Whether Tab from <paramref name="from"/> lands on <paramref name="next"/> or inside it.</summary>
     private static bool TabsFrom(RenderedShell shell, Control from, Control next)
     {
@@ -140,28 +155,28 @@ public sealed class ItemFieldLayoutTests
         Assert.Equal(At(shell, ColumnsOf(row)).Left, slot.Left, 0.5);
     });
 
-    /// <summary>Tab meets the values in reading order, and each copy icon's name says which field it copies.</summary>
+    /// <summary>Tab meets the rows in reading order, each row taking the keyboard itself, and each copy icon's name says which field it copies.</summary>
     [Fact]
     public Task Tab_meets_the_values_in_reading_order_and_each_copy_icon_names_its_field() => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub();
         using var _ = shell;
 
-        var password = ValueOf(RowOf(shell, "Password")).CopyButton!;
-        var url = ValueOf(RowOf(shell, "Website"));
         Assert.Equal("Copy Username", AutomationProperties.GetName(ValueOf(RowOf(shell, "Username")).CopyButton!));
-        Assert.Equal("Copy Password", AutomationProperties.GetName(password));
-        Assert.Equal("Copy Website", AutomationProperties.GetName(url.CopyButton!));
+        Assert.Equal("Copy Password", AutomationProperties.GetName(ValueOf(RowOf(shell, "Password")).CopyButton!));
+        Assert.Equal("Copy Website", AutomationProperties.GetName(ValueOf(RowOf(shell, "Website")).CopyButton!));
         Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(ValueOf(RowOf(shell, "API_TOKEN")).CopyButton!));
-        Assert.True(TabsFrom(shell, password, url), "Tab from the password does not reach the website");
+        Assert.True(TabsOutTo(shell, RowOf(shell, "Username"), RowOf(shell, "Password")), "Tab out of the username does not reach the password");
+        Assert.True(TabsOutTo(shell, RowOf(shell, "Password"), RowOf(shell, "Website")), "Tab out of the password does not reach the website");
     });
 
+    /// <summary>A row edited in place puts its input in the value's cell and its quiet controls after it, in the row's slot, in Tab order.</summary>
     [Fact]
     public Task Edit_puts_each_inputs_quiet_controls_after_it_in_the_rows_slot() => HeadlessSession.On(() =>
     {
         var (shell, entries) = OnGithub();
         using var _ = shell;
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Password);
         RenderedShell.Drain();
 
         void After(Control input, Control action)
@@ -170,20 +185,23 @@ public sealed class ItemFieldLayoutTests
             Assert.True(TabsFrom(shell, input, action), $"Tab from {AutomationProperties.GetName(input)} does not reach {AutomationProperties.GetName(action)}");
         }
 
-        After(shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<RevealButton>("ReplacementPasswordReveal"));
-        Assert.True(At(shell, shell.Named<RevealButton>("ReplacementPasswordReveal")).Right <= At(shell, shell.Named<Button>("ReplacementPasswordGenerate")).Left);
+        // The password being edited shows its value, so its slot holds Generate alone.
+        After(shell.Named<SecretEditor>("ReplacementPassword"), shell.Named<Button>("ReplacementPasswordGenerate"));
+        entries.Detail.RestoreCommand.Press();
+        RenderedShell.Drain();
 
+        entries.Detail.EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+        RenderedShell.Drain();
         var token = shell.Window.GetVisualDescendants().OfType<Control>()
-            .First(row => row.Name == "EditedField" && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
+            .First(row => row.Name == "EditedField" && row.IsEffectivelyVisible && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => token.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
 
         // A custom field's name is typed where its label reads and its value in the value's cell beside it.
         Assert.True(At(shell, In("EditedFieldName")).Right <= At(shell, In("EditedFieldValue")).Left, "the value is not after the field's name");
         Assert.True(TabsFrom(shell, In("EditedFieldName"), In("EditedFieldValue")), "Tab from the name does not reach the value");
-        // Its type chip follows the value inside the cell, then the eye and the menu in the slot.
+        // Its type chip follows the value inside the cell, then the menu in the slot.
         After(In("EditedFieldValue"), In("EditedFieldType"));
-        After(In("EditedFieldType"), In("EditedFieldReveal"));
-        Assert.True(At(shell, In("EditedFieldReveal")).Right <= At(shell, In("EditedFieldMenu")).Left);
+        Assert.True(At(shell, In("EditedFieldType")).Right <= At(shell, In("EditedFieldMenu")).Left, "the field's menu is not after its type chip");
     });
 
     public static TheoryData<bool, int, double> EditSizes => new()
@@ -195,7 +213,10 @@ public sealed class ItemFieldLayoutTests
         { true, 200, 1440 },
     };
 
-    /// <summary>Every Edit row of the item's own fields starts its input after the same label column and keeps Generate's room, so the inputs line up at both ends.</summary>
+    /// <summary>
+    /// Each of the item's own rows edited in place starts its input after the same label column and keeps Generate's room, so the inputs line up at
+    /// both ends whichever one is edited.
+    /// </summary>
     [Theory]
     [MemberData(nameof(EditSizes))]
     public Task Every_Edit_input_lines_up_at_both_ends(bool rightToLeft, int percent, double width) => HeadlessSession.On(() =>
@@ -205,18 +226,22 @@ public sealed class ItemFieldLayoutTests
         var (shell, entries) = OnGithub();
         using var _ = shell;
         shell.Window.Width = width;
-        entries.Detail!.EditCommand.Press();
-        RenderedShell.Drain();
-
-        Control[] inputs = [shell.Named<UsernameBox>("DraftUsername"), shell.Named<MaskedInput>("ReplacementPassword"), shell.Named<TextBox>("DraftUrl"), shell.Named<TextBox>("DraftNotes")];
 
         double Start(Control input) => rightToLeft ? At(shell, input).Right : At(shell, input).Left;
         double End(Control input) => rightToLeft ? At(shell, input).Left : At(shell, input).Right;
-        Assert.All(inputs, input => Assert.True(
-            Math.Abs(Start(input) - Start(inputs[0])) <= 0.5,
-            $"{AutomationProperties.GetName(input) ?? input.Name} starts at {Start(input)}, not at {Start(inputs[0])} as the username does"));
-        Assert.All(inputs, input => Assert.True(
-            Math.Abs(End(input) - End(inputs[0])) <= 0.5,
-            $"{AutomationProperties.GetName(input) ?? input.Name} ends at {End(input)}, not at {End(inputs[0])} as the username does"));
+        var edges = new List<(string Name, double Start, double End)>();
+
+        foreach (var (part, name) in new[] { (ItemParts.Username, "DraftUsername"), (ItemParts.Password, "ReplacementPassword"), (ItemParts.Url, "DraftUrl"), (ItemParts.Notes, "DraftNotes") })
+        {
+            entries.Detail!.EditPartCommand.Press(part);
+            RenderedShell.Drain();
+            var input = shell.Named<Control>(name);
+            edges.Add((name, Start(input), End(input)));
+            entries.Detail.RestoreCommand.Press();
+            RenderedShell.Drain();
+        }
+
+        Assert.All(edges, edge => Assert.True(Math.Abs(edge.Start - edges[0].Start) <= 0.5, $"{edge.Name} starts at {edge.Start}, not at {edges[0].Start} as the username does"));
+        Assert.All(edges, edge => Assert.True(Math.Abs(edge.End - edges[0].End) <= 0.5, $"{edge.Name} ends at {edge.End}, not at {edges[0].End} as the username does"));
     });
 }

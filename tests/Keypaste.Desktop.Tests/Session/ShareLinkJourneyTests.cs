@@ -111,7 +111,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         WindowInput.Drain();
 
-        Press(window, Visible<Button>(window, "ShareItem"));
+        var (menu, _) = Menus.Open(Visible<Button>(window, "EntryMenu"));
+        Menus.Choose(menu, Menus.Item(menu, "ShareItem"));
         await Until(() => Shows(window, "CreateLink"));
 
         Assert.True(Visible<CheckBox>(window, "ShareWholeItem").IsChecked);

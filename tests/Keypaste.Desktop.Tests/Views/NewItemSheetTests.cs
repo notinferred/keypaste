@@ -13,7 +13,10 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>New item is Edit's sheet over the whole window: the grid of templates in it when none was named, whose tile opens its form there, and the form's rows, custom fields and Save.</summary>
+/// <summary>
+/// New item opens in place in the item pane, beside the list and with no backdrop: the grid of templates in it when none was named, whose tile opens
+/// its form there, and the form's header, rows, custom fields and Save.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class NewItemSheetTests
 {
@@ -42,8 +45,8 @@ public sealed class NewItemSheetTests
             Assert.Same(tiles[0], shell.Window.FocusManager?.GetFocusedElement());
             Assert.Equal(26, tiles[0].GetVisualDescendants().OfType<KpIcon>().Single().Size);
 
-            var backdrop = grid.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("backdrop"));
-            Assert.Equal(shell.Window.GetVisualDescendants().OfType<ShellView>().Single().Bounds.Size, backdrop.Bounds.Size);
+            Assert.NotNull(grid.FindAncestorOfType<EntriesView>());
+            Assert.DoesNotContain(grid.GetVisualAncestors().OfType<Border>(), border => border.Classes.Contains("backdrop"));
 
             shell.Tap(tiles.Single(tile => Equals(tile.CommandParameter, ItemTemplate.ApiKey)));
             RenderedShell.Drain();
@@ -58,9 +61,12 @@ public sealed class NewItemSheetTests
             Assert.Null(items.NewItem);
         }
 
+        // The grid has no header of its own, so Esc is its Cancel.
         shell.Shell.NewItemCommand.Execute(null);
         RenderedShell.Drain();
-        shell.Tap(shell.Named<Button>("CancelNewItem"));
+        Assert.False(shell.Named<Button>("CancelNewItem").IsEffectivelyVisible);
+        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         RenderedShell.Drain();
         Assert.False(items.IsAdding);
     });
@@ -86,12 +92,12 @@ public sealed class NewItemSheetTests
     });
 
     /// <summary>
-    /// New item reads as Edit does (founder, 2026-11-29): the same sheet, its tile and an empty title centred with Title in grey, then borderless rows,
-    /// each input at its row's end with a grey example, Generate a quiet icon at the password's end, Add field the custom fields' last row, and Cancel
-    /// and Save at the bottom right.
+    /// New item reads as an item's pane does: a header with the kind's 36 tile, then the empty title in the monospace on its edit line with Name in
+    /// grey, Cancel and Save at the header's right; then rows, each input borderless at its row's end with a grey example, Generate a quiet icon at
+    /// the password's end, and Add field the custom fields' last row.
     /// </summary>
     [Fact]
-    public Task New_item_is_a_sheet_with_its_tile_and_title_centred_and_inputs_with_the_control_edge() => HeadlessSession.On(() =>
+    public Task New_item_reads_as_an_items_pane_with_its_header_and_borderless_inputs() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-as-edit-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -100,16 +106,15 @@ public sealed class NewItemSheetTests
 
         var sheet = shell.Named<Border>("NewItemDialog");
         Assert.Contains("item-sheet", sheet.Classes);
-        Assert.Equal(520, sheet.Width);
 
         var title = shell.Named<TextBox>("NewItemTitle");
         Assert.Equal(string.Empty, title.Text ?? string.Empty);
-        Assert.Equal(Strings.Title, title.PlaceholderText);
-        AssertEdged(title);
-        Assert.Contains("title-input", title.Classes);
-        Assert.Equal(Avalonia.Media.TextAlignment.Center, title.TextAlignment);
+        Assert.Equal(Strings.Name, title.PlaceholderText);
+        Assert.Contains("item-title", title.Classes);
+        Assert.Contains("in-place", title.FindAncestorOfType<FieldCell>()!.Classes);
         var tile = shell.Named<Button>("NewItemTile");
-        Assert.True(Math.Abs(Centre(tile, shell) - Centre(sheet, shell)) < 1, "the tile is not centred");
+        Assert.Equal(36, tile.Bounds.Width);
+        Assert.True(Left(tile, shell) + tile.Bounds.Width <= Left(title, shell), "the tile is not before the title");
 
         var rows = shell.Named<ScrollViewer>("NewItemRows").GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible).ToList();
         Assert.NotEmpty(rows);
@@ -117,13 +122,13 @@ public sealed class NewItemSheetTests
 
         var url = shell.Named<TextBox>("NewEntryUrl");
         Assert.Contains("in-row", url.Classes);
-        AssertEdged(url);
+        AssertBorderless(url);
         Assert.Equal(Strings.ExampleWebAddress, url.PlaceholderText);
         var username = shell.Named<UsernameBox>("NewEntryUsername");
         Assert.Contains("in-row", username.Classes);
         Assert.Equal(Strings.ExampleUsername, username.PlaceholderText);
         Assert.Contains("in-row", shell.Named<MaskedInput>("NewEntryPassword").Classes);
-        AssertEdged(shell.Named<MaskedInput>("NewEntryPassword"));
+        AssertBorderless(shell.Named<MaskedInput>("NewEntryPassword"));
 
         var generate = shell.Named<Button>("NewEntryGenerate");
         Assert.Contains("ghost", generate.Classes);
@@ -137,7 +142,8 @@ public sealed class NewItemSheetTests
         var cancel = shell.Named<Button>("CancelNewItem");
         Assert.True(Left(cancel, shell) < Left(save, shell), "Cancel is not before Save");
         Assert.True(Left(sheet, shell) + sheet.Bounds.Width - (Left(save, shell) + save.Bounds.Width) < 40, "Save is not at the sheet's right");
-        Assert.True(Top(save, shell) > Top(shell.Named<ScrollViewer>("NewItemRows"), shell), "Save is not under the rows");
+        Assert.True(shell.Named<Grid>("NewItemHeader").IsVisualAncestorOf(save), "Save is not in the header");
+        Assert.True(Top(save, shell) < Top(shell.Named<ScrollViewer>("NewItemRows"), shell), "Save is not above the rows");
         Assert.False(save.IsEffectivelyEnabled, "Save does not wait for a title");
 
         title.Text = "github";
@@ -145,9 +151,9 @@ public sealed class NewItemSheetTests
         Assert.True(save.IsEffectivelyEnabled);
     });
 
-    /// <summary>A database's connection string is a masked row with the control edge like the rest, still filling the rows under it when one is pasted.</summary>
+    /// <summary>A database's connection string is a borderless masked row like the rest, still filling the rows under it when one is pasted.</summary>
     [Fact]
-    public Task A_databases_connection_string_is_an_edged_row_that_fills_the_rest() => HeadlessSession.On(async () =>
+    public Task A_databases_connection_string_is_a_borderless_row_that_fills_the_rest() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-new-item-connection-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -156,7 +162,7 @@ public sealed class NewItemSheetTests
 
         var connection = shell.Named<MaskedInput>("NewItemConnectionString");
         Assert.Contains("in-row", connection.Classes);
-        AssertEdged(connection);
+        AssertBorderless(connection);
         Assert.Contains("item-field", connection.FindAncestorOfType<FieldRow>()!.Classes);
 
         shell.Clipboard.Plant("postgres://app:pw@db.example.com:5432/shop");
@@ -185,18 +191,16 @@ public sealed class NewItemSheetTests
         Assert.DoesNotContain("{", preview.Text, StringComparison.Ordinal);
     });
 
-    /// <summary>An input keeps a visible edge all round, so a person sees what can be typed in.</summary>
-    private static void AssertEdged(Control input)
+    /// <summary>An input in New item is typed borderless in its row, as a field edited in place is: no box or fill round it, only its row's placeholder.</summary>
+    private static void AssertBorderless(Control input)
     {
         var edge = input.GetVisualDescendants().OfType<Border>().First(border => border.Name is "PART_BorderElement" or "Frame");
-        Assert.True(edge.BorderThickness is { Left: > 0, Top: > 0, Right: > 0, Bottom: > 0 }, $"{input.Name}'s edge is {edge.BorderThickness}");
-        Assert.True(edge.BorderBrush is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, $"{input.Name}'s edge has no colour");
+        Assert.True(edge.BorderThickness == default, $"{input.Name} draws a box of {edge.BorderThickness}");
+        Assert.True(edge.Background is null or Avalonia.Media.ISolidColorBrush { Color.A: 0 }, $"{input.Name} draws a fill");
     }
 
     private static object? Token(RenderedShell shell, string key) =>
         shell.Window.TryFindResource(key, shell.Window.ActualThemeVariant, out var value) ? value : null;
-
-    private static double Centre(Visual control, RenderedShell shell) => Left(control, shell) + (control.Bounds.Width / 2);
 
     [Fact]
     public Task A_focused_tiles_ring_shows_whole_with_a_gap_and_the_tiles_corners() => HeadlessSession.On(() =>
@@ -309,7 +313,7 @@ public sealed class NewItemSheetTests
     private static string? AutomationName(Control control) => Avalonia.Automation.AutomationProperties.GetName(control);
 
     [Fact]
-    public Task Every_direct_way_to_a_form_opens_it_over_the_window_with_its_template() => HeadlessSession.On(() =>
+    public Task Every_direct_way_to_a_form_opens_it_in_the_pane_with_its_template() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-item-sheet-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -395,6 +399,57 @@ public sealed class NewItemSheetTests
 
         Assert.True(Top(label, shell) + label.Bounds.Height <= Top(field, shell), "a narrow row puts the label above its field");
         Assert.Empty(LabelledFields.Problems(shell.Window));
+    });
+
+    /// <summary>
+    /// New item opens inside the item pane, with no backdrop and the list still beside it; the title takes the keyboard, Cancel and Save sit in its
+    /// header, a switch of kind carries what was filled in over and says so under the title, and Esc discards the untouched form.
+    /// </summary>
+    [Fact]
+    public Task New_item_opens_inside_the_item_pane_with_its_title_focused_and_Esc_discards() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-in-pane-");
+        shell.Window.Width = 1280;
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        var pane = shell.Named<NewItemSheet>("NewItemPane");
+        var detail = shell.Named<ContentControl>("EntryPane").GetVisualParent()!;
+        Assert.True(pane.IsEffectivelyVisible);
+        Assert.True(detail.IsVisualAncestorOf(pane), "New item is not in the item pane's area");
+        Assert.NotNull(pane.FindAncestorOfType<EntriesView>());
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Border>(), border => border.IsEffectivelyVisible && border.Classes.Contains("backdrop"));
+        Assert.True(shell.Named<ListBox>("Rows").IsEffectivelyVisible, "the list did not stay beside New item");
+
+        var title = shell.Named<TextBox>("NewItemTitle");
+        Assert.Same(title, shell.Window.FocusManager?.GetFocusedElement());
+        var header = shell.Named<Grid>("NewItemHeader");
+        Assert.True(header.IsVisualAncestorOf(shell.Named<Button>("CancelNewItem")), "Cancel is not in the header");
+        Assert.True(header.IsVisualAncestorOf(shell.Named<Button>("CreateItem")), "Save is not in the header");
+
+        var carried = shell.Named<TextBlock>("NewItemCarriedOver");
+        Assert.False(carried.IsEffectivelyVisible);
+        items.NewItem!.Url = "https://example.com";
+        var (menu, _) = shell.OpenMenu("NewItemTile");
+        Menus.Choose(menu, Menus.Rows(menu).Single(row => Equals(row.CommandParameter, ItemTemplate.Note)));
+        RenderedShell.Drain();
+
+        Assert.Equal(ItemTemplate.Note, items.NewItem!.Template);
+        Assert.Equal("https://example.com", items.NewItem.Url);
+        Assert.True(carried.IsEffectivelyVisible, "a kind switch did not say what it carried over");
+        Assert.Contains(Strings.Website, carried.Text, StringComparison.Ordinal);
+
+        items.NewItem.Url = string.Empty;
+        RenderedShell.Drain();
+        title.Focus();
+        shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.False(shell.Shell.HasDiscardPrompt, "Esc asked about a form holding nothing");
+        Assert.False(items.IsAdding, "Esc did not discard New item");
+        Assert.False(pane.IsEffectivelyVisible);
     });
 
     private static double Left(Visual control, RenderedShell shell) => control.TranslatePoint(default, shell.Window)!.Value.X;

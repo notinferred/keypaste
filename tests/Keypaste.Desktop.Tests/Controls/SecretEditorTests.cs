@@ -1,0 +1,231 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Controls;
+
+/// <summary>
+/// A secret edited in place, on the secret path (CONTRIBUTING): its value is drawn while the person edits it and reaches no accessibility
+/// layer, no undo stack and no text control; it masks whenever the window is not in front or a menu opens, the edit left open; and a lock
+/// zeroes and drops it, naming the field after the unlock (THREATS T-22, T-25).
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class SecretEditorTests
+{
+    private const string _typed = "TYPED-7c1e";
+
+    [Fact]
+    public Task The_editors_automation_peer_exposes_no_value_while_the_value_is_drawn() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-peer-");
+        var (_, editor) = EditPassword(shell);
+        WindowInput.Type(shell.Window, _typed);
+
+        Assert.True(editor.ShowsValue, "the value being edited is not drawn");
+        var peer = ControlAutomationPeer.CreatePeerForElement(editor);
+        Assert.Null(peer.GetProvider<IValueProvider>());
+        Assert.Equal(Resources.Strings.Password, peer.GetName());
+
+        AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
+        AutomationSurface.AssertNothingExposes(shell.Window, _typed);
+    });
+
+    /// <summary>The value is drawn in the frame while edited, as typed, and nothing else on screen draws it.</summary>
+    [Fact]
+    public Task The_value_is_drawn_in_the_frame_while_edited() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-frame-");
+        shell.Window.Width = 1400;
+        var (_, editor) = EditPassword(shell);
+        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+
+        WindowInput.Backspace(shell.Window, RenderedShell.Current.Length);
+        WindowInput.Type(shell.Window, "plainletters");
+        var frame = shell.Frame();
+        Assert.True(frame.Shows("plainletters", style, frame.Of(editor, shell.Window)), "the value being edited is not drawn in its cell");
+
+        WindowInput.Deactivate(shell.Window);
+        var masked = shell.Frame();
+        Assert.False(masked.Shows("plainletters", style, masked.Everywhere), "the value stayed drawn once the window lost the front");
+    });
+
+    /// <summary>No undo history keeps an earlier value: ⌘Z (Ctrl+Z) changes nothing, and no text control in the window ever holds the value.</summary>
+    [Fact]
+    public Task No_undo_history_is_kept_for_a_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-undo-");
+        var (detail, _) = EditPassword(shell);
+        WindowInput.Type(shell.Window, _typed);
+
+        Command(shell, PhysicalKey.Z);
+        Command(shell, PhysicalKey.Y);
+
+        Assert.Equal(RenderedShell.Current + _typed, detail.NewPassword.Compose());
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(_typed, StringComparison.Ordinal)
+            || (box.Text ?? string.Empty).Contains(RenderedShell.Current, StringComparison.Ordinal));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.IsFocused);
+    });
+
+    /// <summary>A masked or edited secret has no selection to take: Cut and Copy are off in its menu, and their keys leave the clipboard and the value as they were.</summary>
+    [Fact]
+    public Task No_selection_Cut_or_Copy_reaches_a_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-copy-");
+        var (detail, editor) = EditPassword(shell);
+        var clipboardBefore = shell.Clipboard.Content;
+
+        var items = editor.ContextMenu!.Items.OfType<MenuItem>().ToList();
+        Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
+        Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
+
+        Command(shell, PhysicalKey.A);
+        Command(shell, PhysicalKey.C);
+        Command(shell, PhysicalKey.X);
+        shell.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        RenderedShell.Drain();
+
+        Assert.Equal(clipboardBefore, shell.Clipboard.Content);
+        Assert.Equal(RenderedShell.Current, detail.NewPassword.Compose());
+        Assert.Equal(RenderedShell.Current.Length - 1, editor.Caret);
+    });
+
+    /// <summary>The window losing the front masks the value with one dot per character and leaves the edit open; back in front it shows again.</summary>
+    [Fact]
+    public Task Focus_loss_masks_the_value_and_keeps_the_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-blur-");
+        var (detail, editor) = EditPassword(shell);
+        WindowInput.Type(shell.Window, "!");
+
+        WindowInput.Deactivate(shell.Window);
+
+        Assert.False(editor.ShowsValue);
+        Assert.Equal(new string('•', RenderedShell.Current.Length + 1), editor.Drawn);
+        Assert.True(detail.IsEditingPassword, "losing the front ended the edit");
+        Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
+
+        shell.Window.Activate();
+        RenderedShell.Drain();
+        Assert.True(editor.ShowsValue, "the value did not show again once the window was back in front");
+    });
+
+    /// <summary>A card arriving while a secret is edited takes the front, so the value masks and the edit waits for the person to come back.</summary>
+    [Fact]
+    public Task An_agent_card_arriving_mid_edit_masks_the_value_and_keeps_the_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-card-");
+        var (detail, editor) = EditPassword(shell);
+        WindowInput.Type(shell.Window, _typed);
+
+        var card = new Window { Width = 360, Height = 240, Title = "card" };
+        card.Show();
+        card.Activate();
+        WindowInput.Deactivate(shell.Window);
+
+        Assert.False(editor.ShowsValue, "the value stayed drawn behind the card");
+        Assert.True(detail.IsEditingPassword);
+        AutomationSurface.AssertNothingExposes(card, _typed);
+
+        card.Close();
+        shell.Window.Activate();
+        RenderedShell.Drain();
+        Assert.True(detail.IsEditingPassword, "closing the card ended the edit");
+        Assert.True(editor.IsFocused, "the editor lost the keyboard to the card");
+        Assert.True(editor.ShowsValue);
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal(RenderedShell.Current + _typed, file.Find(new EntryName(string.Empty, "github"))!.Password);
+    });
+
+    /// <summary>A menu opening over the pane masks the value; the edit stays open.</summary>
+    [Fact]
+    public Task A_menu_opening_masks_the_value_and_keeps_the_edit() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-menu-");
+        var (detail, editor) = EditPassword(shell);
+
+        RevealedValue.HideShown();
+        RenderedShell.Drain();
+
+        Assert.False(editor.ShowsValue);
+        Assert.True(detail.IsEditingPassword);
+    });
+
+    /// <summary>A lock mid-edit zeroes the buffer and drops the edit unsaved; the field it dropped is named in one line for after the unlock.</summary>
+    [Fact]
+    public Task A_lock_mid_edit_zeroes_and_drops_the_buffer_and_names_the_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-lock-");
+        var (detail, _) = EditPassword(shell);
+        WindowInput.Type(shell.Window, _typed);
+        var buffer = detail.NewPassword;
+        var path = shell.Session.VaultPath!;
+
+        shell.PressLock();
+
+        Assert.True(buffer.IsZeroed, "the lock left the edited characters in memory");
+        Assert.NotNull(shell.EditDroppedByLock);
+        Assert.Contains(Resources.Strings.Password, shell.EditDroppedByLock, StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, shell.EditDroppedByLock, StringComparison.Ordinal);
+
+        using var file = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal(RenderedShell.Current, file.Find(new EntryName(string.Empty, "github"))!.Password);
+    });
+
+    /// <summary>A stored value shows a fixed 12 dots at rest; one being typed, once masked, one dot per character.</summary>
+    [Fact]
+    public Task A_stored_value_shows_12_dots_and_a_typed_one_a_dot_per_character() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-editor-dots-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        Assert.Equal(new string('•', 12), shell.Named<RevealedValue>("CurrentPassword").Rendered);
+
+        var (_, editor) = EditPassword(shell, open: false);
+        WindowInput.Backspace(shell.Window, RenderedShell.Current.Length);
+        WindowInput.Type(shell.Window, "abc");
+        WindowInput.Deactivate(shell.Window);
+
+        Assert.Equal("•••", editor.Drawn);
+    });
+
+    private static (EntryDetailViewModel Detail, SecretEditor Editor) EditPassword(RenderedShell shell, bool open = true)
+    {
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        if (open)
+        {
+            entries.Selected = entries.Rows.Single(row => row.Title == "github");
+            RenderedShell.Drain();
+        }
+
+        shell.Tap(shell.Named<RevealedValue>("CurrentPassword"));
+        var editor = shell.Named<SecretEditor>("ReplacementPassword");
+        Assert.True(entries.Detail!.IsEditingPassword, "a click on the password did not edit it");
+        Assert.True(editor.IsFocused, "the password's editor did not take the keyboard");
+        return (entries.Detail, editor);
+    }
+
+    private static void Command(RenderedShell shell, PhysicalKey key)
+    {
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        shell.Window.KeyPressQwerty(key, command);
+        shell.Window.KeyReleaseQwerty(key, command);
+        RenderedShell.Drain();
+    }
+}

@@ -127,7 +127,14 @@ internal sealed class RevealedValue : Control
     internal static event Action? ShownChanged;
 
     /// <summary>Hides whatever is shown, for a vault whose contents just moved under it.</summary>
-    internal static void HideShown() => Shown?.EndReveal();
+    internal static void HideShown()
+    {
+        Shown?.EndReveal();
+        HidingAll?.Invoke();
+    }
+
+    /// <summary>Everything shown is being hidden, as a menu opens over the pane; a secret being edited masks too, its edit left open.</summary>
+    internal static event Action? HidingAll;
 
     internal int MaskedLength
     {
@@ -218,6 +225,12 @@ internal sealed class RevealedValue : Control
 
     /// <summary>Whether a value is on screen right now.</summary>
     internal bool IsRevealed => _shown is not null;
+
+    /// <summary>How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut.</summary>
+    internal const int SecretRoom = 32;
+
+    /// <summary>The width <see cref="SecretRoom"/> characters take in this cell's face, the same whatever the value holds.</summary>
+    internal double RoomForASecret => Layout(new string('0', SecretRoom)).WidthIncludingTrailingWhitespace;
 
     /// <summary>
     /// What is on screen: the value while shown, otherwise dots.

@@ -107,7 +107,7 @@ public sealed class SecurityRowsTests
         Assert.True(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
 
         items.Detail.GeneratorPopover!.CancelCommand.Execute(null);
-        items.Detail.CancelCommand.Execute(null);
+        items.Detail.RestoreCommand.Execute(null);
         RenderedShell.Drain();
     });
 

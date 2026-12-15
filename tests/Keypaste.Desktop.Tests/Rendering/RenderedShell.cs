@@ -203,23 +203,6 @@ internal sealed class RenderedShell : IDisposable
                 NewItemForm.Open(Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.ApiKey);
                 break;
 
-            case "ReplacementPassword":
-                // A value is typed in the cell it is read in, which only a wide window gives a whole long mask's room.
-                Window.Width = 1400;
-                var editing = Show<EntriesViewModel>(DestinationKind.Entries);
-                editing.Selected = editing.Rows.Single(row => row.Title == "github");
-                Drain();
-                editing.Detail!.EditCommand.Press();
-                break;
-
-            case "EditedFieldValue":
-                Window.Width = 1400;
-                OpenPane().EditCommand.Press();
-                Drain();
-
-                // Each custom field has a value box while the item is edited; API_TOKEN's is the protected one.
-                return Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == name && input.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
-
             case "NewVariableValue":
                 OpenProject();
                 break;
@@ -246,6 +229,27 @@ internal sealed class RenderedShell : IDisposable
 
         Drain();
         return Named<MaskedInput>(name);
+    }
+
+    /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, and returns its editor.</summary>
+    internal SecretEditor OpenEditor(string name)
+    {
+        var entries = Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        Drain();
+
+        Control row = name switch
+        {
+            "ReplacementPassword" => Named<FieldRow>("PasswordRow"),
+            "EditedFieldValue" => Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(this, "API_TOKEN"),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such secret editor in the shell"),
+        };
+
+        Assert.True(EditInPlace.Begin(row), $"{name}'s row did not start an edit");
+        Drain();
+        var editor = Named<SecretEditor>(name);
+        Assert.True(editor.IsFocused, $"{name} did not take the keyboard");
+        return editor;
     }
 
     internal T Show<T>(DestinationKind kind)
@@ -409,9 +413,13 @@ internal sealed class RenderedShell : IDisposable
         return Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.DataContext is EnvVariableRow);
     }
 
+    /// <summary>The one line the app says after the unlock about an edit the last lock dropped, read as the app reads it before the shell goes.</summary>
+    internal string? EditDroppedByLock { get; private set; }
+
     private void OnLocked(object? sender, VaultLockReason reason) =>
         UiThread.Post(() =>
         {
+            EditDroppedByLock = _shell?.EditDroppedByLock ?? EditDroppedByLock;
             _shell?.Dispose();
             _shell = null;
 

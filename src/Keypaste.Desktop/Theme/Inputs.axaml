@@ -41,6 +41,13 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="13" />
   </Style>
+  <!-- An item's title edited in place, as its header draws it: the monospace at the title size, 500. -->
+  <Style Selector="TextBox.item-title">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <Style Selector="AutoCompleteBox.mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />

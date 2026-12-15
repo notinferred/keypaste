@@ -218,6 +218,33 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind, followed by its
     /// folder when only the folder matched, such as "maya@acme.dev · in Work"; never a password or a field's value.
     /// </summary>
+    /// <summary>
+    /// Whether the row's one line carries its detail after the title: only where it says why the row is here or tells it from another of its name,
+    /// such as a search's match in the username or a folder, never a username on every row.
+    /// </summary>
+    internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
+
+    /// <summary>
+    /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
+    /// <c>.env.newsletter</c>, <c>github-deploy</c> or <c>STRIPE_KEY</c> do; a web address such as <c>dashboard.example.com</c> reads as words.
+    /// </summary>
+    internal bool IsMachineName => IsMachineTitle(DisplayTitle);
+
+    internal static bool IsMachineTitle(string title)
+    {
+        if (title.Length == 0 || title.Any(char.IsWhiteSpace))
+        {
+            return false;
+        }
+
+        if (title.Contains('.', StringComparison.Ordinal) && title[0] != '.' && Uri.CheckHostName(title) == UriHostNameType.Dns)
+        {
+            return false;
+        }
+
+        return title.IndexOfAny(['.', '-', '_', '/']) >= 0;
+    }
+
     internal string SecondLine => Why.Length > 0 ? Why
         : FolderReason.Length > 0 ? Telling + UseText.DetailSeparator + FolderReason
         : Telling;

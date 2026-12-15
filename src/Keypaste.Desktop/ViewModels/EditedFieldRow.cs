@@ -62,7 +62,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         IsReadOnly = field?.IsReadOnly ?? false;
         var shownAs = field is not null ? FieldTypes.ShownAs(field, kind)
             : preset is not null ? (preset.IsProtected ? FieldType.Secret : FieldType.Text)
-            : FieldType.Text;
+            : FieldTypeGuesser.Guess(Name, string.Empty, isProtected: false);
         _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
         _openedGuessed = field?.IsTypeGuessed ?? (preset is null);
         Type = _openedType;
@@ -72,6 +72,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         Text = text ?? string.Empty;
         Value = new SecretField(clipboard);
         Revealed = new SecretFieldReveal(Value, kept);
+        Value.Pasted += (_, _) => GuessFromPaste();
         Value.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NameProblem));
@@ -119,13 +120,54 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
     internal partial FieldType Type { get; set; }
 
-    partial void OnTypeChanged(FieldType value)
+    partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
     {
         if (!_opening && IsNamed && !IsReadOnly)
         {
-            IsProtected = FieldWrite.ProtectsNew(value);
+            IsProtected = FieldWrite.ProtectsNew(newValue);
+        }
+
+        // A new field's value moves with its type, into the drawn editor when the type masks and out to the text box when it does not.
+        if (_opening || !IsNew || FieldTypeChoice.Masks(oldValue) == FieldTypeChoice.Masks(newValue))
+        {
+            return;
+        }
+
+        if (FieldTypeChoice.Masks(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        {
+            Value.Load(Text);
+            Text = string.Empty;
+        }
+        else if (!FieldTypeChoice.Masks(newValue) && Value.HasValue)
+        {
+            Text = Value.Compose();
+            Value.Clear();
         }
     }
+
+    // A pasted value guesses the new field's type from its shape, as typing a value in the clear does; the guesser keeps a secret-looking value hidden.
+    private void GuessFromPaste()
+    {
+        if (!IsNew || !IsNamed || _typeChosen || !Value.HasValue)
+        {
+            return;
+        }
+
+        Type = FieldTypeGuesser.Guess(Name.Trim(), Value.Compose(), isProtected: false);
+    }
+
+    /// <summary>Starts the editor from the value the field holds, so the person edits it in place rather than typing it whole again.</summary>
+    internal void LoadStored(string stored)
+    {
+        Value.Load(stored);
+        ValueLoaded = true;
+    }
+
+    /// <summary>Whether the editor started from the stored value, so an untouched one writes nothing.</summary>
+    internal bool ValueLoaded { get; private set; }
+
+    /// <summary>Whether the loaded value was changed, decided when the edit is kept.</summary>
+    internal bool ValueEdited { get; set; }
 
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
     internal FieldTypeChoice TypeChoice
@@ -147,13 +189,13 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// Whether its value is a masked input that keeps the value unless typed over; a new field's value is typed or pasted in the clear and
     /// shows while it is edited (DESIGN, DX-034, Add field), whatever type it is then guessed or given.
     /// </summary>
-    internal bool TakesSecret => FieldTypeChoice.Masks(Type) && !IsNew;
+    internal bool TakesSecret => FieldTypeChoice.Masks(Type);
 
     /// <summary>Whether its value is typed as text, on one line or on several.</summary>
     internal bool TakesText => TakesLine || TakesLines;
 
     /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
-    internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference || (IsNew && FieldTypeChoice.Masks(Type));
+    internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;
 
     /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess (DESIGN, Add field; DX-039).</summary>
     internal FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
@@ -338,7 +380,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     // A value the row did not open with counts as typed only once something is in it, so an unread value is kept.
     private bool TextTyped => _openedText is null ? Text.Length > 0 : Text != _openedText;
 
-    private bool HoldsValue => TextTyped || Value.HasValue;
+    private bool HoldsValue => TextTyped || (ValueLoaded ? ValueEdited : Value.HasValue);
 
     private bool TypeChanged => IsNamed && (Type != _openedType || (_typeChosen && _openedGuessed));
 
@@ -383,7 +425,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     // The input of the type it has now speaks first; a value typed under another type before the change still counts.
     private string? ComposeValue() =>
         TakesSecret
-            ? Value.HasValue ? Value.Compose() : TextTyped ? Text : null
+            ? ValueLoaded ? ValueEdited ? Value.Compose() : null : Value.HasValue ? Value.Compose() : TextTyped ? Text : null
             : TextTyped ? Text : Value.HasValue ? Value.Compose() : null;
 
     /// <inheritdoc/>

@@ -160,7 +160,12 @@ public sealed class ItemPaneJourneyTests
         HeadlessSession.On(() =>
         {
             using var shell = new RenderedShell("keypaste-row-tip-");
-            var input = shell.OpenField("EditedFieldValue");
+            shell.Window.Width = 1400;
+            var detail = shell.OpenPane();
+            Assert.True(EditInPlace.Begin(Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(shell, "API_TOKEN")));
+            shell.Settle();
+            Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
+            var input = shell.Named<SecretEditor>("EditedFieldValue");
             var row = input.FindAncestorOfType<FieldRow>()!;
             Assert.Null(ToolTip.GetTip(row));
 

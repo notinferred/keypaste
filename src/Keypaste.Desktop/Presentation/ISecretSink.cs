@@ -52,3 +52,25 @@ internal interface ISubmittingSink : ISecretSink
     /// <returns>A task that completes when it has been taken.</returns>
     Task Submit();
 }
+
+/// <summary>A sink edited in place behind a caret, as a stored secret is while its row is edited: characters go in and come out where the caret stands.</summary>
+/// <remarks>Its value still never leaves through a property; the editor draws it through <see cref="ISecretSink.RevealEntered"/>, only while shown.</remarks>
+internal interface ICaretSink : ISecretSink
+{
+    /// <summary>How many characters it holds, which is all the editor's mask knows.</summary>
+    int Length { get; }
+
+    /// <summary>Inserts one typed character at <paramref name="at"/>.</summary>
+    /// <param name="at">Where, from 0 to <see cref="Length"/>.</param>
+    /// <param name="value">The character.</param>
+    void Insert(int at, char value);
+
+    /// <summary>Removes the character at <paramref name="at"/>.</summary>
+    /// <param name="at">Which, from 0 to <see cref="Length"/> less one.</param>
+    void RemoveAt(int at);
+
+    /// <summary>Inserts what is on the clipboard at <paramref name="at"/>, if it is something a person could have typed.</summary>
+    /// <param name="at">Where.</param>
+    /// <returns>How many characters went in, so the caret can follow them.</returns>
+    Task<int> PasteAt(int at);
+}

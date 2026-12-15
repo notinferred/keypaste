@@ -61,16 +61,16 @@ public sealed class EntriesViewLayoutTests
 
             // The title bar's search is the only one.
             Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.Name == "Search");
-            // The toolbar stays put while the pane scrolls, as opened history scrolls it, so the title and the password are held only at rest.
+            // The item's header, its title and its buttons, stays put while the pane scrolls, as opened history scrolls it, so the password is held only at rest.
             var controls = new Dictionary<string, Rect>
             {
-                ["Edit"] = Bounds(shell, shell.Named<Button>("EditItem")),
+                ["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle")),
+                ["the favourite button"] = Bounds(shell, shell.Named<Button>("FavoriteItem")),
                 ["the entry's menu"] = Bounds(shell, shell.Named<Button>("EntryMenu")),
             };
 
             if (!comparing)
             {
-                controls["the entry's title"] = Bounds(shell, shell.Named<TextBlock>("EntryTitle"));
                 controls["the password"] = Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"));
             }
 
@@ -138,7 +138,7 @@ public sealed class EntriesViewLayoutTests
             Assert.True(back.IsEffectivelyVisible, $"no way back at {at}");
 
             var content = Bounds(shell, shell.Root);
-            Assert.True(content.Contains(Bounds(shell, shell.Named<Button>("EditItem"))), $"Edit leaves the window at {at}");
+            Assert.True(content.Contains(Bounds(shell, shell.Named<Button>("EntryMenu"))), $"the entry's menu leaves the window at {at}");
             Assert.True(content.Contains(Bounds(shell, shell.Named<CopyableValue>("CopyPasswordValue"))), $"the password's row leaves the window at {at}");
 
             shell.Tap(back);

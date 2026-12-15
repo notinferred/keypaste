@@ -16,7 +16,10 @@ internal static class DesignShots
     {
         ["app-01-main"] = "10-secrets-login",
         ["app-02-no-access"] = "01-all-items",
+        ["app-03-hover"] = "10h-secrets-hover",
         ["app-04-editing"] = "20-secrets-edit",
+        ["app-05-editing-secret"] = "20s-secrets-edit-secret",
+        ["app-06-rename"] = "19-secrets-edit-title",
         ["app-07-search"] = "18e-search-results",
         ["app-08-approval"] = "91-approval",
         ["app-09-agents"] = "21-agents-full",
@@ -78,6 +81,9 @@ internal static class DesignShots
         ["421-stage-unset-missing"] = "40-env-staging",
         ["422a-delete-project"] = "49b-env-delete",
         ["422c-rename-project"] = "49-env-rename",
+        ["406b-focus-field"] = "10k-secrets-key-hints",
+        ["414-key-hints"] = "10k-secrets-key-hints",
+        ["423-field-deleted-undo"] = "23-secrets-field-deleted-undo",
         ["424-copied-countdown"] = "61-clipboard-countdown",
         ["425-saved-searches"] = "18n-search-save-this-search",
 
@@ -85,6 +91,7 @@ internal static class DesignShots
         ["503-linux-main"] = "10l-secrets-linux",
 
         ["1101a-add-field-menu"] = "fields-add-field-type-menu",
+        ["1101b-add-field-row"] = "20h-secrets-add-field-row",
         ["1102-add-field-guess"] = "fields-add-field-guessed",
         ["1105-new-login"] = "13-secrets-new",
         ["1106-templates"] = "13k-items-new-templates",

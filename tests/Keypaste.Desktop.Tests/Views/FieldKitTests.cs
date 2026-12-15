@@ -93,8 +93,15 @@ public sealed class FieldKitTests
         Assert.True(value.ShowsCheck, $"{label}'s copy icon did not turn into a check");
         Assert.Equal(rest, Measure(shell, label));
 
-        entries.Detail!.EditCommand.Press();
+        // The row itself turns into its editor, in place.
+        entries.Detail!.EditPartCommand.Press(label switch
+        {
+            "Password" => ItemParts.Password,
+            "Username" => ItemParts.Username,
+            _ => ItemParts.Field(label),
+        });
         Settle(shell);
+        Assert.True(entries.Detail.IsEditingPart, $"{label} did not start an edit");
         var edited = label == "API_TOKEN"
             ? shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(candidate => candidate.IsEffectivelyVisible && candidate.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
             : RowOf(shell, label);
@@ -131,27 +138,33 @@ public sealed class FieldKitTests
         Assert.Equal(12, RevealedValue.MaskDots);
     });
 
+    /// <summary>
+    /// An edited password is typed in the cell its mask was read in, starting from the value it keeps with the caret at its end, so a key adds to it;
+    /// it has no placeholder, and its Generate sits in the slot at the row's end.
+    /// </summary>
     [Fact]
-    public Task An_edited_password_shows_the_mask_it_keeps_with_no_placeholder_and_its_eye_in_the_slot() => HeadlessSession.On(() =>
+    public Task An_edited_password_starts_from_the_value_it_keeps_with_no_placeholder_and_its_Generate_in_the_slot() => HeadlessSession.On(() =>
     {
         var (shell, entries) = OnGithub();
         using var _ = shell;
-        entries.Detail!.EditCommand.Press();
+        var mask = At(shell, CellOf(RowOf(shell, "Password")));
+        shell.Tap(shell.Named<RevealedValue>("CurrentPassword"));
         Settle(shell);
 
-        var input = shell.Named<MaskedInput>("ReplacementPassword");
-        Assert.Equal(new string('•', RevealedValue.MaskDots), input.Display);
-        Assert.Null(input.PlaceholderText);
+        var editor = shell.Named<SecretEditor>("ReplacementPassword");
+        Assert.True(editor.IsFocused, "the password's editor did not take the keyboard");
+        Assert.True(editor.ShowsValue, "the value being edited is not drawn");
+        Assert.Equal(RenderedShell.Current.Length, editor.Caret);
+        Assert.Null(editor.PlaceholderText);
+        Assert.Equal(mask.Left, At(shell, CellOf(RowOf(shell, "Password"))).Left, 0.5);
 
-        shell.Tap(shell.Named<RevealButton>("ReplacementPasswordReveal"));
-        Settle(shell);
-        Assert.True(input.RevealCell!.IsRevealed);
-        Assert.Equal(RenderedShell.Current, input.RevealCell.Rendered);
+        var generate = shell.Named<Button>("ReplacementPasswordGenerate");
+        Assert.True(generate.IsEffectivelyVisible);
+        Assert.True(At(shell, generate).Left >= At(shell, editor).Right, "Generate lies over the value");
 
-        input.Focus();
         shell.Window.KeyTextInput("n");
         Settle(shell);
-        Assert.Equal("n", input.RevealCell.Rendered);
+        Assert.Equal(RenderedShell.Current + "n", entries.Detail!.NewPassword.Compose());
     });
 
     [Fact]

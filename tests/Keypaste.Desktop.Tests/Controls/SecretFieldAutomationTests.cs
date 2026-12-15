@@ -270,33 +270,63 @@ public sealed class SecretFieldAutomationTests
     /// to match.
     /// </summary>
     /// <returns>What was typed the second time, so a caller can assert the field was not empty.</returns>
-    private static string Differential(Window window, MaskedInput field)
+    private static string Differential(Window window, Control field)
     {
-        AutomationSurface.AssertNamedByPurpose(field);
+        AssertNamedByPurpose(field);
+
+        // An editor in place starts from the stored value, so both secrets are typed from empty.
+        if (field is SecretEditor { Sink: { } stored })
+        {
+            stored.Clear();
+        }
+
         Type(window, field, _alpha);
         var first = AutomationSurface.Of(field);
-        AutomationSurface.AssertNamedByPurpose(field);
+        AssertNamedByPurpose(field);
 
-        // Through the sink: Escape would also cancel the form the field stands in.
-        field.Sink!.Clear();
-        Assert.Equal(0, field.MaskedLength);
+        // Through the sink: Escape would also cancel the form the field stands in, or restore the field being edited.
+        var sink = field is SecretEditor editor ? editor.Sink! : ((MaskedInput)field).Sink!;
+        sink.Clear();
+        Assert.Equal(0, field is SecretEditor ? ((SecretEditor)field).Sink!.Length : ((MaskedInput)field).MaskedLength);
 
         window.KeyTextInput(_beta);
         var second = AutomationSurface.Of(field);
-        AutomationSurface.AssertNamedByPurpose(field);
+        AssertNamedByPurpose(field);
 
         Assert.Equal(first, second);
         return _beta;
     }
 
-    private static void AssertShowsTheMask(MaskedInput field)
+    // A stored secret's editor is named by its field, which its view sets; a masked input as AutomationSurface holds every one.
+    private static void AssertNamedByPurpose(Control field)
     {
+        if (field is MaskedInput masked)
+        {
+            AutomationSurface.AssertNamedByPurpose(masked);
+            return;
+        }
+
+        var name = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(field).GetName();
+        Assert.False(string.IsNullOrWhiteSpace(name), $"{field.Name} has no accessible name");
+        Assert.Equal(Avalonia.Automation.AutomationProperties.GetName(field), name);
+    }
+
+    /// <summary>The anti-vacuity guard: a masked input publishes its mask, so the sweep compares something; an editor in place publishes no mask at all, so its buffer is what shows the keys arrived.</summary>
+    private static void AssertShowsTheMask(Control field)
+    {
+        if (field is SecretEditor editor)
+        {
+            Assert.True(editor.Sink!.Length >= _fixture.Length, "the keys typed did not reach the editor's buffer");
+            Assert.DoesNotContain(AutomationSurface.Of(field), entry => entry.Text.Contains('•', StringComparison.Ordinal));
+            return;
+        }
+
         var surface = AutomationSurface.Of(field).Select(entry => entry.Text).ToList();
 
         Assert.Contains(new string('•', _fixture.Length), surface, StringComparer.Ordinal);
     }
 
-    private static void Type(Window window, MaskedInput field, string text)
+    private static void Type(Window window, Control field, string text)
     {
         field.Focus();
         window.KeyTextInput(text);
@@ -390,8 +420,8 @@ public sealed class SecretFieldAutomationTests
         internal EntriesScreen()
         {
             Model = new EntriesViewModel(Session, Countdown);
-            // New item is a sheet the shell draws over the window, so the screen draws it over Items as the shell does; Edit is in the pane.
-            Show(new Panel { Children = { new EntriesView { DataContext = Model }, new NewItemSheet { DataContext = Model } } });
+            // New item and a field's edit both open in place in the item pane.
+            Show(new EntriesView { DataContext = Model });
         }
 
         internal EntriesViewModel Model { get; }
@@ -400,15 +430,18 @@ public sealed class SecretFieldAutomationTests
 
         internal MaskedInput NewItemKeyValue => Field("NewItemKeyValue");
 
-        internal MaskedInput ReplacementPassword => Field("ReplacementPassword");
+        internal SecretEditor ReplacementPassword => Editor("ReplacementPassword");
 
-        /// <summary>The value box of the field Add field… adds to the edit.</summary>
-        internal MaskedInput NewFieldValue =>
-            Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "EditedFieldValue" && input.DataContext is EditedFieldRow { IsNew: true });
+        /// <summary>The value of the field Add field adds in place.</summary>
+        internal SecretEditor NewFieldValue =>
+            Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "EditedFieldValue" && input.DataContext is EditedFieldRow { IsNew: true });
 
-        internal MaskedInput EditedFieldValue => Field("EditedFieldValue");
+        internal SecretEditor EditedFieldValue => Editor("EditedFieldValue");
 
-        /// <summary>Selects an entry and chooses Add field…, which opens its edit with a new field that, unnamed, starts hidden.</summary>
+        private SecretEditor Editor(string name) =>
+            Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == name && input.IsEffectivelyVisible);
+
+        /// <summary>Selects an entry and chooses Add field, which starts a new field in place that, unnamed, starts hidden (SECURITY, the desktop app).</summary>
         internal void BeginAddField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
@@ -418,12 +451,12 @@ public sealed class SecretFieldAutomationTests
             Assert.Equal(Keypaste.Core.FieldType.Secret, Model.Detail.EditedFields.Single(row => row.IsNew).Type);
         }
 
-        /// <summary>Selects an entry and opens its edit, whose one custom field takes a new value.</summary>
+        /// <summary>Selects an entry and edits its one custom field in place.</summary>
         internal void BeginEditField()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditCommand.Press();
+            Model.Detail!.EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
             Drain();
         }
 
@@ -442,12 +475,12 @@ public sealed class SecretFieldAutomationTests
             Drain();
         }
 
-        /// <summary>Selects an entry and opens its edit form.</summary>
+        /// <summary>Selects an entry and edits its password in place.</summary>
         internal void BeginEdit()
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditCommand.Press();
+            Model.Detail!.EditPartCommand.Press(ItemParts.Password);
             Drain();
         }
 
