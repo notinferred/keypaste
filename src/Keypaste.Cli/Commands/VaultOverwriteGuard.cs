@@ -33,7 +33,7 @@ internal static class VaultOverwriteGuard
     /// <returns>The exit code.</returns>
     internal static int Refuse(string verb, string vaultPath, string targetPath, VaultOverwrite overwrite, string written, CliContext context)
     {
-        context.Stderr.WriteLine(overwrite switch
+        context.Refuse(overwrite switch
         {
             VaultOverwrite.TheVault => $"{verb}: '{targetPath}' is the vault this command reads from",
             VaultOverwrite.TheVaultElsewhere => $"{verb}: '{targetPath}' is the vault at '{vaultPath}'",

@@ -1,4 +1,6 @@
 using System.CommandLine;
+using Keypaste.Cli.Commands;
+using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -50,7 +52,7 @@ internal static class VaultSession
     {
         if (!File.Exists(path))
         {
-            context.Stderr.WriteLine($"keypaste: no vault at '{path}'");
+            context.Refuse($"keypaste: no vault at '{path}'");
             return ExitCode.NotFound;
         }
 
@@ -62,7 +64,7 @@ internal static class VaultSession
         using var master = context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
         if (master is null)
         {
-            context.Stderr.WriteLine("keypaste: no master password given");
+            context.Refuse("keypaste: no master password given");
             return ExitCode.AuthFailed;
         }
 
@@ -111,7 +113,7 @@ internal static class VaultSession
         }
         catch (UnreadableKeyfileException ex)
         {
-            context.Stderr.WriteLine($"keypaste: {ex.Message}");
+            context.Refuse($"keypaste: {ex.Message}");
             return ExitCode.NotFound;
         }
         catch (VaultChangedOnDiskException)
@@ -120,13 +122,13 @@ internal static class VaultSession
             // something wrote to the file during that window — a second keypaste, or KeePassXC.
             // Running the command again is the whole recovery, which is why no verb grows a
             // --force: an override flag on every command that saves would buy nothing and be reached for.
-            context.Stderr.WriteLine(
+            context.Refuse(
                 "keypaste: that vault changed while keypaste was writing it. Nothing was saved — run the command again.");
             return ExitCode.InternalError;
         }
         catch (VaultException ex)
         {
-            context.Stderr.WriteLine($"keypaste: {ex.Message}");
+            context.Refuse($"keypaste: {ex.Message}");
             return ExitCode.InternalError;
         }
     }
@@ -200,7 +202,7 @@ internal static class VaultSession
 
         if (!VaultClaim.TryAcquire(home, path, OwnerKind.CommandLine, out var claim, out var refusal, out var holder))
         {
-            context.Stderr.WriteLine($"keypaste: {Needs}, and it can't be written now: {HeldRefusal(refusal, holder, "Unlock it there, which upgrades it")}");
+            context.Refuse($"keypaste: {Needs}, and it can't be written now: {HeldRefusal(refusal, holder, "Unlock it there, which upgrades it")}");
             refused = ExitCode.Refused;
             return false;
         }
@@ -222,13 +224,13 @@ internal static class VaultSession
             }
             catch (VaultChangedOnDiskException)
             {
-                context.Stderr.WriteLine($"keypaste: {Needs}, and another program saved it while keypaste was upgrading it, so nothing was changed. Run the command again.");
+                context.Refuse($"keypaste: {Needs}, and another program saved it while keypaste was upgrading it, so nothing was changed. Run the command again.");
                 refused = ExitCode.Refused;
                 return false;
             }
             catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException && ex is not InvalidMasterPasswordException)
             {
-                context.Stderr.WriteLine($"keypaste: {Needs}, and keypaste can't write it: {ex.Message} Open it where it can be written.");
+                context.Refuse($"keypaste: {Needs}, and keypaste can't write it: {ex.Message} Open it where it can be written.");
                 refused = ExitCode.Refused;
                 return false;
             }
@@ -352,7 +354,7 @@ internal static class VaultSession
                 return routed(holder, said);
             }
 
-            context.Stderr.WriteLine($"keypaste: {said}");
+            context.Refuse($"keypaste: {said}");
             return ExitCode.InternalError;
         }
 
@@ -398,9 +400,12 @@ internal static class VaultSession
 
         if (inspection.IsFragile)
         {
-            context.Stderr.WriteLine(
-                $"keypaste: '{keyfile}' is not a key file keypaste or KeePassXC made, so the vault is "
-                + "keyed to its exact contents. Changing or replacing that file locks the vault for good.");
+            // A warning, not a refusal: the command goes on, so it reads in the warning tone and says what to do.
+            context.Stderr.WriteLine(context.ConsoleStyle.Paint(
+                context.Stderr,
+                Tone.Warn,
+                $"note: '{keyfile}' isn't a key file keypaste or KeePassXC made, so this vault opens only while that file stays "
+                + $"exactly as it is. Keep it unchanged and backed up, or switch to a made key file with keypaste {UnlockMethodsCommand.Name} --new-keyfile."));
         }
 
         return true;

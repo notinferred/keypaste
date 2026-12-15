@@ -61,7 +61,7 @@ public sealed class ConsoleStyleTests : IDisposable
     {
         var style = Style(environment: ("NO_COLOR", value));
 
-        Assert.Equal("text", style.Paint(_stderr, Tone.Ok, "text"));
+        Assert.Equal("text", style.Paint(_stderr, Tone.Success, "text"));
         Assert.False(style.IsTerminal(_stderr));
     }
 
@@ -79,7 +79,7 @@ public sealed class ConsoleStyleTests : IDisposable
     /// <summary>The convention is that <c>NO_COLOR</c> must be set and non-empty; an empty value opts nothing out.</summary>
     [Fact]
     public void AnEmptyNO_COLOR_IsNotAnOptOut() =>
-        Assert.StartsWith(Escape, Style(environment: ("NO_COLOR", string.Empty)).Paint(_stderr, Tone.Ok, "text"), StringComparison.Ordinal);
+        Assert.StartsWith(Escape, Style(environment: ("NO_COLOR", string.Empty)).Paint(_stderr, Tone.Success, "text"), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("truecolor")]
@@ -88,27 +88,64 @@ public sealed class ConsoleStyleTests : IDisposable
     {
         var style = Style(environment: ("COLORTERM", colorterm));
 
-        Assert.Equal("\u001b[38;2;242;181;68mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Accent, "text"));
-        Assert.Equal("\u001b[38;2;114;214;153mok" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Ok, "ok"));
-        Assert.Equal("\u001b[38;2;247;133;125mno" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Danger, "no"));
-        Assert.Equal("\u001b[38;2;142;144;150m-" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Muted, "-"));
+        Assert.Equal("\u001b[38;2;143;184;255mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Accent, "text"));
+        Assert.Equal("\u001b[38;2;159;216;176mok" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Success, "ok"));
+        Assert.Equal("\u001b[38;2;255;155;155mno" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Danger, "no"));
+        Assert.Equal("\u001b[38;2;138;150;168m-" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Muted, "-"));
     }
 
     [Fact]
     public void Paint_Truecolor_OnATerminalThatTakesItWithoutBeingTold() =>
         Assert.Equal(
-            "\u001b[38;2;242;181;68mtext" + SystemConsoleStyle.Reset,
+            "\u001b[38;2;143;184;255mtext" + SystemConsoleStyle.Reset,
             Style(terminal: new FakeTerminal { Truecolor = true }).Paint(_stdout, Tone.Accent, "text"));
+
+    /// <summary>The tones DESIGN's command-line output adds: warnings amber, labels dim, an agent lilac, each its colour value.</summary>
+    [Theory]
+    [InlineData((int)Tone.Warn, "232;195;122", 180)]
+    [InlineData((int)Tone.Dim, "93;104;120", 60)]
+    [InlineData((int)Tone.Agent, "180;166;255", 147)]
+    public void The_warn_dim_and_agent_tones_take_their_design_colours(int tone, string rgb, int indexed)
+    {
+        Assert.Equal($"\u001b[38;2;{rgb}mtext" + SystemConsoleStyle.Reset, Style(environment: ("COLORTERM", "truecolor")).Paint(_stdout, (Tone)tone, "text"));
+        Assert.Equal($"\u001b[38;5;{indexed}mtext" + SystemConsoleStyle.Reset, Style().Paint(_stdout, (Tone)tone, "text"));
+    }
+
+    /// <summary>A refusal says what is wrong in the danger tone and what to do after it muted, and is plain text off a terminal.</summary>
+    [Fact]
+    public void A_refusal_is_danger_then_muted_and_plain_when_redirected()
+    {
+        const string Said = "keypaste set: No value given. Type it at the prompt or pipe it in.";
+
+        Assert.Equal(
+            "\u001b[38;5;210mkeypaste set: No value given." + SystemConsoleStyle.Reset + " \u001b[38;5;103mType it at the prompt or pipe it in." + SystemConsoleStyle.Reset,
+            ((IConsoleStyle)Style()).Refusal(_stderr, Said));
+        Assert.Equal("\u001b[38;5;210mkeypaste get: no item 'x'" + SystemConsoleStyle.Reset, ((IConsoleStyle)Style()).Refusal(_stderr, "keypaste get: no item 'x'"));
+        Assert.Equal(Said, ((IConsoleStyle)Style(errorRedirected: true)).Refusal(_stderr, Said));
+        Assert.Equal(Said, ((IConsoleStyle)Style(environment: ("NO_COLOR", "1"))).Refusal(_stderr, Said));
+    }
+
+    /// <summary>A warning alarm is amber, and yellow through the console colour where escapes are refused.</summary>
+    [Fact]
+    public void A_warning_alarm_is_amber()
+    {
+        Style().Alarm(_stderr, "careful", Tone.Warn);
+        Assert.Equal("\u001b[38;5;180mcareful" + SystemConsoleStyle.Reset + Environment.NewLine, _stderr.ToString());
+
+        var terminal = new FakeTerminal { Enables = false };
+        Style(terminal: terminal).Alarm(_stdout, "careful", Tone.Warn);
+        Assert.Equal(("careful", ConsoleColor.Yellow), Assert.Single(terminal.Coloured));
+    }
 
     [Fact]
     public void Paint_256_Otherwise()
     {
         var style = Style(environment: ("TERM", "xterm-256color"));
 
-        Assert.Equal("\u001b[38;5;214mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Accent, "text"));
-        Assert.Equal("\u001b[38;5;78mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Ok, "text"));
+        Assert.Equal("\u001b[38;5;111mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Accent, "text"));
+        Assert.Equal("\u001b[38;5;151mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Success, "text"));
         Assert.Equal("\u001b[38;5;210mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Danger, "text"));
-        Assert.Equal("\u001b[38;5;246mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Muted, "text"));
+        Assert.Equal("\u001b[38;5;103mtext" + SystemConsoleStyle.Reset, style.Paint(_stdout, Tone.Muted, "text"));
 
         style.Alarm(_stderr, "danger");
         Assert.Equal("\u001b[38;5;210mdanger" + SystemConsoleStyle.Reset + Environment.NewLine, _stderr.ToString());

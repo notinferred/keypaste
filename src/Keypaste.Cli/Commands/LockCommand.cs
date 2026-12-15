@@ -32,13 +32,13 @@ internal static class LockCommand
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var vault, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste lock: {locateError}");
+            context.Refuse($"keypaste lock: {locateError}");
             return ExitCode.UsageError;
         }
 
         if (!SessionPipe.TryResolve(line, vault, context, out var pipe, out var pipeError))
         {
-            context.Stderr.WriteLine($"keypaste lock: {pipeError}");
+            context.Refuse($"keypaste lock: {pipeError}");
             return ExitCode.UsageError;
         }
 
@@ -54,7 +54,7 @@ internal static class LockCommand
         {
             if (attachment.Refusal is { } refusal)
             {
-                context.Stderr.WriteLine($"keypaste lock: {Shown(refusal)}");
+                context.Refuse($"keypaste lock: {Shown(refusal)}");
                 return ExitCode.InternalError;
             }
 
@@ -66,14 +66,14 @@ internal static class LockCommand
 
         if (reply is not { Locked: true })
         {
-            context.Stderr.WriteLine(reply is null
+            context.Refuse(reply is null
                 ? "keypaste lock: the keypaste app did not answer; it may be older than this keypaste"
                 : $"keypaste lock: {Shown(reply.Reason)}");
             return ExitCode.InternalError;
         }
 
         var style = context.ConsoleStyle;
-        var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         context.Stderr.WriteLine($"  {done} locked {vault} {style.Glyph(context.Stderr, Mark.Dot)} agents paused");
         return ExitCode.Success;
     }

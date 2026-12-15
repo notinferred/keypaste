@@ -39,13 +39,13 @@ internal static class RemoveCommand
 
         if (field is not null && attachment is not null)
         {
-            context.Stderr.WriteLine("keypaste rm: remove a field or an attachment, one at a time");
+            context.Refuse("keypaste rm: remove a field or an attachment, one at a time");
             return ExitCode.UsageError;
         }
 
         if (field is not null && !FieldNameRules.IsWritable(field, out var nameError))
         {
-            context.Stderr.WriteLine($"keypaste rm: {nameError}");
+            context.Refuse($"keypaste rm: {nameError}");
             return ExitCode.UsageError;
         }
 
@@ -56,13 +56,13 @@ internal static class RemoveCommand
         // to be, so a piped run says so explicitly; in a vault with no recycle bin it cannot be undone.
         if (field is null && attachment is null && !assumeYes && !context.Prompt.IsInteractive)
         {
-            context.Stderr.WriteLine("keypaste rm: --yes is required when stdin is not a terminal");
+            context.Refuse("keypaste rm: --yes is required when stdin is not a terminal");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste rm: {locateError}");
+            context.Refuse($"keypaste rm: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -97,7 +97,7 @@ internal static class RemoveCommand
                     : $"Remove '{entryPath}'? This vault has no Trash. [y/N] ");
                 if (!EditLines.Confirmed(answer))
                 {
-                    context.Stderr.WriteLine("Cancelled.");
+                    context.Refuse("Cancelled.");
                     return ExitCode.Refused;
                 }
             }

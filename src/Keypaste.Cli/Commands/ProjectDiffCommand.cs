@@ -63,7 +63,7 @@ internal static class ProjectDiffCommand
 
             if (matrix.Profiles.Count == 0)
             {
-                context.Stderr.WriteLine($"keypaste project diff: no project '{project}'");
+                context.Refuse($"keypaste project diff: no project '{project}'");
                 return ExitCode.NotFound;
             }
 
@@ -73,7 +73,7 @@ internal static class ProjectDiffCommand
             {
                 if (new[] { asked.A, asked.B }.FirstOrDefault(profile => !names.Contains(profile, StringComparer.Ordinal)) is { } absent)
                 {
-                    context.Stderr.WriteLine($"keypaste project diff: '{project}' has no '{absent}' stage");
+                    context.Refuse($"keypaste project diff: '{project}' has no '{absent}' stage");
                     return ExitCode.NotFound;
                 }
 
@@ -130,8 +130,8 @@ internal static class ProjectDiffCommand
             var (mark, tone, text) = difference.Kind switch
             {
                 EnvDiffKind.Missing => ("-", Tone.Danger, $"missing in {difference.Profile}"),
-                EnvDiffKind.Unusable => ("~", Tone.Accent, $"{Shown(difference.Detail ?? string.Empty)} in {difference.Profile}"),
-                _ => ("=", Tone.Accent, $"same value in {difference.Profile} and {difference.Detail}"),
+                EnvDiffKind.Unusable => ("~", Tone.Warn, $"{Shown(difference.Detail ?? string.Empty)} in {difference.Profile}"),
+                _ => ("=", Tone.Warn, $"same value in {difference.Profile} and {difference.Detail}"),
             };
 
             var key = EntryNameSanitizer.Sanitize(difference.Key, 512).Text;
@@ -164,13 +164,13 @@ internal static class ProjectDiffCommand
             });
 
     private static string Done(CliContext context) =>
-        context.ConsoleStyle.Paint(context.Stdout, Tone.Ok, context.ConsoleStyle.Glyph(context.Stdout, Mark.Done));
+        context.ConsoleStyle.Paint(context.Stdout, Tone.Success, context.ConsoleStyle.Glyph(context.Stdout, Mark.Done));
 
     private static string Shown(string text) => EntryNameSanitizer.SanitizeProse(text, 512).Text;
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste project diff: {message}");
+        context.Refuse($"keypaste project diff: {message}");
         return ExitCode.UsageError;
     }
 }

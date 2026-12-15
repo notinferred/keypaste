@@ -37,14 +37,14 @@ internal static class UninstallCommand
 
         if (!assumeYes && !context.Prompt.IsInteractive)
         {
-            context.Stderr.WriteLine($"{_verb}: --yes is required when stdin is not a terminal; nothing was changed");
+            context.Refuse($"{_verb}: --yes is required when stdin is not a terminal; nothing was changed");
             return ExitCode.UsageError;
         }
 
         // The running app sets each browser up again within seconds, so removing beneath it would not hold.
         if (!AppClaim.TryAcquire(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), out var claim))
         {
-            context.Stderr.WriteLine($"{_verb}: the keypaste app is running; quit it, or use Help › Uninstall keypaste… there. Nothing was changed.");
+            context.Refuse($"{_verb}: the keypaste app is running; quit it, or use Help › Uninstall keypaste… there. Nothing was changed.");
             return ExitCode.UsageError;
         }
 
@@ -86,7 +86,7 @@ internal static class UninstallCommand
 
         if (!assumeYes && !Confirmed(context, plan.Steps.Count == 1 ? "Remove this from this computer? [y/N] " : $"Remove these {plan.Steps.Count} from this computer? [y/N] "))
         {
-            context.Stderr.WriteLine("Cancelled. Nothing was changed.");
+            context.Refuse("Cancelled. Nothing was changed.");
             return ExitCode.Refused;
         }
 
@@ -201,7 +201,7 @@ internal static class UninstallCommand
     private static void Done(CliContext context, string what)
     {
         var style = context.ConsoleStyle;
-        context.Stderr.WriteLine($"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} {what}");
+        context.Stderr.WriteLine($"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} {what}");
     }
 
     private static void Line(CliContext context, string label, string text) => context.Stdout.WriteLine($"  {label,-16} {text}");

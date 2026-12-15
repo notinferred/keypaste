@@ -52,20 +52,20 @@ internal static class GetCommand
         var totp = word is not null;
         if (totp && !string.Equals(word, CredentialFields.Totp, StringComparison.Ordinal))
         {
-            context.Stderr.WriteLine($"keypaste get: after the item name only {CredentialFields.Totp} may follow; --field <name> reads a custom field");
+            context.Refuse($"keypaste get: after the item name only {CredentialFields.Totp} may follow; --field <name> reads a custom field");
             return ExitCode.UsageError;
         }
 
         var field = line.GetValue(_field);
         if (totp && field is not null)
         {
-            context.Stderr.WriteLine($"keypaste get: {CredentialFields.Totp} and --field cannot be used together");
+            context.Refuse($"keypaste get: {CredentialFields.Totp} and --field cannot be used together");
             return ExitCode.UsageError;
         }
 
         if (field is { Length: 0 })
         {
-            context.Stderr.WriteLine("keypaste get: the field name cannot be empty");
+            context.Refuse("keypaste get: the field name cannot be empty");
             return ExitCode.UsageError;
         }
 
@@ -79,7 +79,7 @@ internal static class GetCommand
 
             if (field == "title")
             {
-                context.Stderr.WriteLine("keypaste get: the title is the item's name, not a field to read");
+                context.Refuse("keypaste get: the title is the item's name, not a field to read");
                 return ExitCode.UsageError;
             }
         }
@@ -99,13 +99,13 @@ internal static class GetCommand
                 || timeout < 0
                 || timeout > MaximumTimeoutSeconds))
         {
-            context.Stderr.WriteLine($"keypaste get: --timeout needs a whole number of seconds, at most {MaximumTimeoutSeconds}");
+            context.Refuse($"keypaste get: --timeout needs a whole number of seconds, at most {MaximumTimeoutSeconds}");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste get: {locateError}");
+            context.Refuse($"keypaste get: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -182,7 +182,7 @@ internal static class GetCommand
         var entry = vault.Find(entryPath);
         if (entry is null)
         {
-            context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
+            context.Refuse($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
             return (ExitCode.NotFound, null);
         }
 
@@ -201,7 +201,7 @@ internal static class GetCommand
 
             if (given is null)
             {
-                context.Stderr.WriteLine($"keypaste get: the field '{EditLines.Named(field ?? "password")}' of '{EditLines.Shown(entryPath)}' {refusal}");
+                context.Refuse($"keypaste get: the field '{EditLines.Named(field ?? "password")}' of '{EditLines.Shown(entryPath)}' {refusal}");
                 return (ExitCode.UsageError, null);
             }
 
@@ -220,7 +220,7 @@ internal static class GetCommand
 
             if (release is ReleaseForm.Never or ReleaseForm.UseUnseen || type is FieldType.File or FieldType.Reference)
             {
-                context.Stderr.WriteLine($"keypaste get: the field '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' {FieldRelease.Refusal(type)}");
+                context.Refuse($"keypaste get: the field '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' {FieldRelease.Refusal(type)}");
                 return (ExitCode.UsageError, null);
             }
 
@@ -241,20 +241,20 @@ internal static class GetCommand
 
         if (stored is null)
         {
-            context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
+            context.Refuse($"keypaste get: '{EditLines.Shown(entryPath)}' has no field '{EditLines.Named(field ?? "password")}'");
             return (ExitCode.NotFound, null);
         }
 
         var fill = vault.FillPlaceholders(name, stored);
         if (fill is null)
         {
-            context.Stderr.WriteLine($"keypaste get: no item '{entryPath}'");
+            context.Refuse($"keypaste get: no item '{entryPath}'");
             return (ExitCode.NotFound, null);
         }
 
         if (fill.Value is not { } secret)
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 $"keypaste get: the {field ?? "password"} of '{entryPath}' {fill.Refusal}; keypaste show '{entryPath}' --reveal shows it as the vault holds it");
             return (ExitCode.InternalError, null);
         }
@@ -272,13 +272,13 @@ internal static class GetCommand
     {
         if (readsValue)
         {
-            context.Stderr.WriteLine($"keypaste get: --attachment saves a file; {CredentialFields.Totp}, --field, --reveal and --timeout read a value instead");
+            context.Refuse($"keypaste get: --attachment saves a file; {CredentialFields.Totp}, --field, --reveal and --timeout read a value instead");
             return ExitCode.UsageError;
         }
 
         if (attachment is null || output is null)
         {
-            context.Stderr.WriteLine("keypaste get: --attachment <name> and -o <file> go together");
+            context.Refuse("keypaste get: --attachment <name> and -o <file> go together");
             return ExitCode.UsageError;
         }
 
@@ -286,13 +286,13 @@ internal static class GetCommand
 
         if (File.Exists(file) || Directory.Exists(file))
         {
-            context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
+            context.Refuse($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste get: {locateError}");
+            context.Refuse($"keypaste get: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -302,7 +302,7 @@ internal static class GetCommand
         {
             if (vault.Find(entryPath) is not { } entry)
             {
-                context.Stderr.WriteLine($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
+                context.Refuse($"keypaste get: no item '{EditLines.Shown(entryPath)}'");
                 return ExitCode.NotFound;
             }
 
@@ -314,15 +314,15 @@ internal static class GetCommand
                     break;
 
                 case AttachmentSaveOutcome.NotFound:
-                    context.Stderr.WriteLine($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
+                    context.Refuse($"keypaste get: '{EditLines.Shown(entry.Path)}' has no attachment '{shown}'");
                     return ExitCode.NotFound;
 
                 case AttachmentSaveOutcome.PathAlreadyExists:
-                    context.Stderr.WriteLine($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
+                    context.Refuse($"keypaste get: something is already at '{file}'; keypaste writes only a new file. Choose another path.");
                     return ExitCode.UsageError;
 
                 default:
-                    context.Stderr.WriteLine($"keypaste get: could not write '{file}': {failure}");
+                    context.Refuse($"keypaste get: could not write '{file}': {failure}");
                     return ExitCode.InternalError;
             }
 
@@ -346,7 +346,7 @@ internal static class GetCommand
         using var spec = vault.ReadFieldTotp(name, field, out var refusal);
         if (spec is null)
         {
-            context.Stderr.WriteLine($"keypaste get: the one-time code in '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' cannot be computed{(refusal is null ? string.Empty : $": {refusal}")}");
+            context.Refuse($"keypaste get: the one-time code in '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' cannot be computed{(refusal is null ? string.Empty : $": {refusal}")}");
             return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
         }
 
@@ -358,7 +358,7 @@ internal static class GetCommand
         using var spec = vault.ReadTotp(name, out var refusal);
         if (spec is null)
         {
-            context.Stderr.WriteLine(refusal is null
+            context.Refuse(refusal is null
                 ? $"keypaste get: '{entryPath}' has no one-time code"
                 : $"keypaste get: the one-time code of '{entryPath}' cannot be computed: {refusal}");
             return (refusal is null ? ExitCode.NotFound : ExitCode.InternalError, null);
@@ -373,7 +373,7 @@ internal static class GetCommand
         if (status != ClipboardStatus.Ok)
         {
             // Never fall back to printing the secret. A user who wants it on stdout says so.
-            context.Stderr.WriteLine(status == ClipboardStatus.NoDisplay
+            context.Refuse(status == ClipboardStatus.NoDisplay
                 ? $"keypaste get: {error}. Use --reveal to print it instead."
                 : $"keypaste get: could not use the clipboard: {error}. Use --reveal instead.");
             return ExitCode.InternalError;

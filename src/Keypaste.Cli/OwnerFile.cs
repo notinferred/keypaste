@@ -41,7 +41,7 @@ internal static class OwnerFile
             {
                 if (offset == 0 && !ApproverProtocol.Fits(part))
                 {
-                    context.Stderr.WriteLine($"keypaste {verb}: this vault's path is too long to send {who} the file in parts; nothing was sent. Make the change there, or run `keypaste lock` and try again.");
+                    context.Refuse($"keypaste {verb}: this vault's path is too long to send {who} the file in parts; nothing was sent. Make the change there, or run `keypaste lock` and try again.");
                     return ExitCode.InternalError;
                 }
 
@@ -50,7 +50,7 @@ internal static class OwnerFile
                 if (reply is null)
                 {
                     // Parts are kept for their edit alone, which was never sent, so nothing can have been saved.
-                    context.Stderr.WriteLine(
+                    context.Refuse(
                         sending.IsCancellationRequested ? $"keypaste {verb}: {who} did not take the file in time; nothing was saved"
                         : offset == 0 ? $"keypaste {verb}: {who} closed the connection at the file's first part, as a version older than this keypaste does; update it. Nothing was sent."
                         : $"keypaste {verb}: {who} closed the connection while the file was being sent; nothing was saved");
@@ -59,7 +59,7 @@ internal static class OwnerFile
 
                 if (!reply.Accepted)
                 {
-                    context.Stderr.WriteLine($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 1024).Text}");
+                    context.Refuse($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 1024).Text}");
                     return reply.Refusal is { } kind ? EditLines.ExitOf(kind) : ExitCode.InternalError;
                 }
             }

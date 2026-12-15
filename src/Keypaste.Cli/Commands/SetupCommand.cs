@@ -62,7 +62,7 @@ internal static class SetupCommand
 
         if (!TrySelectClients(named, platform, out var clients, out var unknown))
         {
-            context.Stderr.WriteLine($"keypaste: no AI tool called '{unknown}'.");
+            context.Refuse($"keypaste: no AI tool called '{unknown}'.");
             context.Stderr.WriteLine("keypaste: known AI tools: " + KnownClientIds(platform));
             return ExitCode.UsageError;
         }
@@ -79,7 +79,7 @@ internal static class SetupCommand
         // A change to other programs' configuration is not something to have answered by whatever the next line of stdin is.
         if (!dryRun && !assumeYes && !context.Prompt.IsInteractive)
         {
-            context.Stderr.WriteLine("keypaste setup: --yes is required when stdin is not a terminal; nothing was changed");
+            context.Refuse("keypaste setup: --yes is required when stdin is not a terminal; nothing was changed");
             return ExitCode.UsageError;
         }
 
@@ -97,7 +97,7 @@ internal static class SetupCommand
         if (!tools.Any(tool => tool.Installed))
         {
             WriteSteps(context, tools, link: null, dryRun, offersLinks: false);
-            context.Stderr.WriteLine("keypaste: no AI tool keypaste connects is installed here. Nothing was changed.");
+            context.Refuse("keypaste: no AI tool keypaste connects is installed here. Nothing was changed.");
             return ExitCode.NotFound;
         }
 
@@ -122,13 +122,13 @@ internal static class SetupCommand
 
         if (!assumeYes && !Confirmed(context, Question(removing, link, acting.Count)))
         {
-            context.Stderr.WriteLine("Cancelled. Nothing was changed.");
+            context.Refuse("Cancelled. Nothing was changed.");
             return ExitCode.Refused;
         }
 
         if (link is not null && McpClientSetup.Apply(link) is { Status: McpSetupStatus.LinkFailed } failed)
         {
-            context.Stderr.WriteLine($"keypaste: could not {link.Verb} {link.Link.LinkPath}: {failed.Said}. Nothing else was changed.");
+            context.Refuse($"keypaste: could not {link.Verb} {link.Link.LinkPath}: {failed.Said}. Nothing else was changed.");
             return ExitCode.InternalError;
         }
 
@@ -240,13 +240,13 @@ internal static class SetupCommand
     {
         if (line.GetValue(_remove))
         {
-            context.Stderr.WriteLine("keypaste: --link prints links that add keypaste; it does not go with --remove");
+            context.Refuse("keypaste: --link prints links that add keypaste; it does not go with --remove");
             return ExitCode.UsageError;
         }
 
         if (named is { Length: > 0 } && clients.FirstOrDefault(client => !TakesLink(client)) is { } unlinked)
         {
-            context.Stderr.WriteLine($"keypaste: {unlinked.Id} takes no install link; {LinkedClientIds(platform)} do");
+            context.Refuse($"keypaste: {unlinked.Id} takes no install link; {LinkedClientIds(platform)} do");
             return ExitCode.UsageError;
         }
 
@@ -262,7 +262,7 @@ internal static class SetupCommand
         // Inside an AppImage the registration starts a link that only a run of setup makes.
         if (target!.Link is { } bridge)
         {
-            context.Stderr.WriteLine($"keypaste: {bridge.Link.LinkPath} does not start this copy yet, so a link would start nothing.");
+            context.Refuse($"keypaste: {bridge.Link.LinkPath} does not start this copy yet, so a link would start nothing.");
             context.Stderr.WriteLine("keypaste: run keypaste setup, which makes it. Nothing was changed.");
             return ExitCode.UsageError;
         }

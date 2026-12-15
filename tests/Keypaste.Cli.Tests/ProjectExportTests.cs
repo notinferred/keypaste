@@ -1,3 +1,4 @@
+using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -92,6 +93,7 @@ public sealed class ProjectExportTests
 
         var alarm = Assert.Single(harness.ConsoleStyle.Alarms);
         Assert.Contains("plaintext", alarm, StringComparison.Ordinal);
+        Assert.Equal(Tone.Warn, Assert.Single(harness.ConsoleStyle.AlarmTones));
         Assert.Contains(path, harness.Err, StringComparison.Ordinal);
     }
 

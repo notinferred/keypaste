@@ -398,14 +398,18 @@ internal sealed class FakeConsoleStyle : IConsoleStyle
     /// <summary>Every line passed to <see cref="Alarm"/>, in order.</summary>
     internal List<string> Alarms { get; } = [];
 
+    /// <summary>The tone of each line in <see cref="Alarms"/>, in order.</summary>
+    internal List<Tone> AlarmTones { get; } = [];
+
     /// <summary>Whether stderr is to be taken for an interactive terminal.</summary>
     internal bool Terminal { get; set; }
 
     public bool IsTerminal(TextWriter writer) => Terminal;
 
-    public void Alarm(TextWriter writer, string text)
+    public void Alarm(TextWriter writer, string text, Tone tone = Tone.Danger)
     {
         Alarms.Add(text);
+        AlarmTones.Add(tone);
         writer.WriteLine(text);
     }
 }

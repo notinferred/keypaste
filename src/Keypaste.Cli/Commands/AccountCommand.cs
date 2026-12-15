@@ -179,7 +179,7 @@ internal static class AccountCommand
         if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine(
                 $"Delete the keypaste account {Shown(account.Email)}? Your share links stop opening. Your vaults aren't affected. [y/N] ")))
         {
-            context.Stderr.WriteLine("Cancelled.");
+            context.Refuse("Cancelled.");
             return ExitCode.Refused;
         }
 
@@ -206,7 +206,7 @@ internal static class AccountCommand
     private static int Done(CliContext context, string what)
     {
         var style = context.ConsoleStyle;
-        context.Stderr.WriteLine($"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} {what}");
+        context.Stderr.WriteLine($"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} {what}");
         return ExitCode.Success;
     }
 

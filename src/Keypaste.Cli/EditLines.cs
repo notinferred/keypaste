@@ -11,7 +11,7 @@ internal static class EditLines
     /// <summary>Prints the refusal after the verb and returns its exit code.</summary>
     internal static int Refuse(CliContext context, string verb, EditRefusal refusal)
     {
-        context.Stderr.WriteLine($"keypaste {verb}: {refusal.Reason}");
+        context.Refuse($"keypaste {verb}: {refusal.Reason}");
 
         foreach (var line in refusal.Then)
         {
@@ -33,7 +33,7 @@ internal static class EditLines
     internal static bool IsRefusal(AuditMethod method) =>
         method is AuditMethod.Prompt or AuditMethod.Cooldown or AuditMethod.Blocked or AuditMethod.NameDenied;
 
-    /// <summary>A question's line: the amber prompt mark, then the words.</summary>
+    /// <summary>A question's line: the blue prompt mark, then the words.</summary>
     internal static string Ask(CliContext context, string words) =>
         $"{context.ConsoleStyle.Paint(context.Stderr, Tone.Accent, context.ConsoleStyle.Glyph(context.Stderr, Mark.Prompt))} {words}";
 
@@ -58,7 +58,7 @@ internal static class EditLines
     internal static int Done(CliContext context, string what, params string?[] details)
     {
         var style = context.ConsoleStyle;
-        var mark = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var mark = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         var dot = $" {style.Glyph(context.Stderr, Mark.Dot)} ";
 
         context.Stderr.WriteLine(string.Join(dot, new[] { $"  {mark} {what}" }.Concat(details.OfType<string>())));

@@ -160,7 +160,7 @@ public sealed class SetVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "dan"));
 
-        Assert.Contains("keypaste set: no value given", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste set: No value given. Type it at the prompt or pipe it in.", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
     }
 

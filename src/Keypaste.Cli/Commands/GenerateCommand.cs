@@ -51,7 +51,7 @@ internal static class GenerateCommand
 
         if (!GenerateOption.Listed.TryShape(line, out var recipe, out var error))
         {
-            context.Stderr.WriteLine($"keypaste generate: {error}");
+            context.Refuse($"keypaste generate: {error}");
             return ExitCode.UsageError;
         }
 

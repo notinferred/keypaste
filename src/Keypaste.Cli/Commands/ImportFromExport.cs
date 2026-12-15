@@ -35,7 +35,7 @@ internal static class ImportFromExport
         }
         catch (VaultException ex) when (opened is null)
         {
-            context.Stderr.WriteLine($"keypaste import: {Prose(ex.Message)}");
+            context.Refuse($"keypaste import: {Prose(ex.Message)}");
             return ExitCode.InternalError;
         }
         finally
@@ -48,19 +48,19 @@ internal static class ImportFromExport
     {
         if (line.GetValue(ImportCommand.InPlace) || line.GetValue(ImportCommand.SourceKeyfile) is not null)
         {
-            context.Stderr.WriteLine("keypaste import: --in-place and --source-keyfile are for a KeePass file; an export is copied into your vault");
+            context.Refuse("keypaste import: --in-place and --source-keyfile are for a KeePass file; an export is copied into your vault");
             return ExitCode.UsageError;
         }
 
         if (target is null)
         {
-            context.Stderr.WriteLine($"keypaste import: an export is copied into a vault: pass --vault or set {VaultLocator.EnvironmentVariable}");
+            context.Refuse($"keypaste import: an export is copied into a vault: pass --vault or set {VaultLocator.EnvironmentVariable}");
             return ExitCode.UsageError;
         }
 
         if (!File.Exists(target))
         {
-            context.Stderr.WriteLine($"keypaste import: no vault at '{target}'");
+            context.Refuse($"keypaste import: no vault at '{target}'");
             return ExitCode.NotFound;
         }
 
@@ -112,13 +112,13 @@ internal static class ImportFromExport
 
         if (Refused(plan, context))
         {
-            context.Stderr.WriteLine("keypaste import: nothing was written");
+            context.Refuse("keypaste import: nothing was written");
             return ExitCode.UsageError;
         }
 
         var result = source.Commit(vault, plan, saving => saving.Save());
         var style = context.ConsoleStyle;
-        var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         var arrow = ConsoleMarks.Carried(context.Stderr, "→", "->");
 
         context.Stderr.WriteLine(

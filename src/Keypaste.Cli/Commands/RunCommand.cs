@@ -229,17 +229,17 @@ internal static class RunCommand
         switch (folder.Frame.TryVerify(vault, out var verified, out var problem))
         {
             case EnvSealCheck.NoProject:
-                context.Stderr.WriteLine($"keypaste run: {shownPath}: {problem}, so nothing was started; run with --vault naming the vault that holds it");
+                context.Refuse($"keypaste run: {shownPath}: {problem}, so nothing was started; run with --vault naming the vault that holds it");
                 return (ExitCode.NotFound, null);
 
             case EnvSealCheck.Unsealed or EnvSealCheck.Broken or EnvSealCheck.OtherKey:
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste run: {shownPath}: {problem}, so nothing in it was used and nothing was started; read it, then seal it as it is " +
                     $"with `keypaste project use` in {OneLine(folder.Found.Folder)}, or with Seal again in the keypaste app");
                 return (ExitCode.UsageError, null);
 
             case EnvSealCheck.Unusable:
-                context.Stderr.WriteLine($"keypaste run: {shownPath} is sealed but cannot be used, so nothing was started: {Shown(problem)}");
+                context.Refuse($"keypaste run: {shownPath} is sealed but cannot be used, so nothing was started: {Shown(problem)}");
                 return (ExitCode.UsageError, null);
         }
 
@@ -267,7 +267,7 @@ internal static class RunCommand
         {
             if (!context.Prompt.IsInteractive)
             {
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste run: {shownFolder} uses project {OneLine(project)}, which this computer has not allowed yet, so nothing was started; " +
                     "run in a terminal to answer, or run `keypaste project use` there");
                 return (ExitCode.UsageError, null);
@@ -286,7 +286,7 @@ internal static class RunCommand
 
             if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
             {
-                context.Stderr.WriteLine($"keypaste run: {shownFolder} was not allowed, so nothing was started");
+                context.Refuse($"keypaste run: {shownFolder} was not allowed, so nothing was started");
                 return (ExitCode.Refused, null);
             }
 
@@ -307,7 +307,7 @@ internal static class RunCommand
         // A literal is shown before anything is released, and one that cannot be shown exactly as the child gets it is refused (T-31).
         if (verified.Document.Lines.FirstOrDefault(fileLine => fileLine.Reference is null && Literal(fileLine) != Written(fileLine)) is { } hidden)
         {
-            context.Stderr.WriteLine($"keypaste run: {shownPath} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
+            context.Refuse($"keypaste run: {shownPath} line {hidden.Line}: the value of {OneLine(hidden.Name)} is too long or holds characters that cannot be shown on one line");
             return (ExitCode.UsageError, null);
         }
 
@@ -712,13 +712,13 @@ internal static class RunCommand
 
         if (held is UnlockHoldOutcome.StayedLocked or UnlockHoldOutcome.Refused)
         {
-            context.Stderr.WriteLine($"keypaste run: {NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again")}");
+            context.Refuse($"keypaste run: {NotStarted($"the keypaste app has {OneLine(vaultPath)} locked and {Shown(refusal)}; unlock it there and run this again")}");
             return ExitCode.InternalError;
         }
 
         if (held == UnlockHoldOutcome.StartFailed)
         {
-            context.Stderr.WriteLine($"keypaste run: {NotStarted(StartFailed(refusal))}");
+            context.Refuse($"keypaste run: {NotStarted(StartFailed(refusal))}");
             return ExitCode.InternalError;
         }
 
@@ -735,14 +735,14 @@ internal static class RunCommand
     {
         if (reply is null)
         {
-            context.Stderr.WriteLine($"keypaste run: {refusal}");
+            context.Refuse($"keypaste run: {refusal}");
             return (ExitCode.InternalError, null);
         }
 
         if (reply.Set.Outcome == EnvOutcome.Resolved
             && !string.Equals(reply.Set.Profile, request.Profile, StringComparison.Ordinal))
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 $"keypaste run: the keypaste app with {vaultPath} open released the '{Shown(reply.Set.Profile)}' stage " +
                 $"when '{request.Profile}' was asked for, so nothing was started");
             return (ExitCode.InternalError, null);
@@ -996,11 +996,11 @@ internal static class RunCommand
 
             case EnvOutcome.NoProject:
             case EnvOutcome.NoProfile:
-                context.Stderr.WriteLine($"keypaste run: {(refusal is null ? resolved.Refusal : Shown(resolved.Refusal))}");
+                context.Refuse($"keypaste run: {(refusal is null ? resolved.Refusal : Shown(resolved.Refusal))}");
                 return (ExitCode.NotFound, null);
 
             case EnvOutcome.Unusable or EnvOutcome.Invalid when set.File is not null:
-                context.Stderr.WriteLine($"keypaste run: {OneLine(set.Label)} cannot be resolved, so nothing was started:");
+                context.Refuse($"keypaste run: {OneLine(set.Label)} cannot be resolved, so nothing was started:");
 
                 foreach (var problem in resolved.Problems)
                 {
@@ -1011,7 +1011,7 @@ internal static class RunCommand
                 return (ExitCode.InternalError, null);
 
             case EnvOutcome.Unusable:
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste run: '{set.Project}/{set.Profile}' cannot be used, so nothing was started:");
 
                 foreach (var problem in resolved.Problems)
@@ -1023,7 +1023,7 @@ internal static class RunCommand
                 return (ExitCode.InternalError, null);
 
             default:
-                context.Stderr.WriteLine(refusal is { Length: > 0 }
+                context.Refuse(refusal is { Length: > 0 }
                     ? $"keypaste run: {Shown(refusal)}, so nothing was started"
                     : $"keypaste run: {resolved.Refusal}");
                 return (ExitCode.InternalError, null);
@@ -1076,15 +1076,15 @@ internal static class RunCommand
                 return result.ExitCode;
 
             case ChildOutcome.NotFound:
-                context.Stderr.WriteLine($"keypaste run: {result.Error}");
+                context.Refuse($"keypaste run: {result.Error}");
                 return ExitCode.CommandNotFound;
 
             case ChildOutcome.NotExecutable:
-                context.Stderr.WriteLine($"keypaste run: {result.Error}");
+                context.Refuse($"keypaste run: {result.Error}");
                 return ExitCode.CommandNotExecutable;
 
             default:
-                context.Stderr.WriteLine($"keypaste run: {result.Error}");
+                context.Refuse($"keypaste run: {result.Error}");
                 return ExitCode.InternalError;
         }
     }
@@ -1110,7 +1110,7 @@ internal static class RunCommand
     {
         var style = context.ConsoleStyle;
         var writer = context.Stderr;
-        var done = style.Paint(writer, Tone.Ok, style.Glyph(writer, Mark.Done));
+        var done = style.Paint(writer, Tone.Success, style.Glyph(writer, Mark.Done));
 
         var rows = set.File is { } file
             ? file.Lines
@@ -1185,7 +1185,7 @@ internal static class RunCommand
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste run: {message}");
+        context.Refuse($"keypaste run: {message}");
         return ExitCode.UsageError;
     }
 

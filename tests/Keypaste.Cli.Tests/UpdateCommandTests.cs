@@ -98,7 +98,7 @@ public sealed class UpdateCommandTests
 
         harness.AssertExit(ExitCode.Success, harness.Run("update"));
 
-        Assert.Equal(["  installed by Scoop", "› this copy is up to date"], Lines(harness.Out)[^2..]);
+        Assert.Equal(["  installed by Scoop", "› this copy is up to date; `scoop update keypaste` updates it when a new version is out"], Lines(harness.Out)[^2..]);
     }
 
     [Fact]

@@ -74,7 +74,8 @@ public sealed class CliAppTests
 
         Assert.Equal(GroupedHelp, redirected.ToString());
         Assert.DoesNotContain(ConsoleStyleTests.Escape, redirected.ToString(), StringComparison.Ordinal);
-        Assert.Contains("  \u001b[38;5;214mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
+        Assert.Contains("  \u001b[38;5;111mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\u001b[38;5;60mITEMS" + Styling.SystemConsoleStyle.Reset, terminal.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -335,7 +336,7 @@ public sealed class CliAppTests
             "  lock      lock now and pause all agents",
             "  init      create a new vault",
             "  use       choose the vault used when no --vault is given",
-            "  access    change the master password or key file",
+            "  unlock-methods  change the master password or key file",
             "",
             "FLAGS",
             $"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}",

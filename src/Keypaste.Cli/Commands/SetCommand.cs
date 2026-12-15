@@ -37,6 +37,9 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class SetCommand
 {
+    /// <summary>What a value prompt says when it read nothing, in DESIGN's words, with what to do.</summary>
+    internal const string NoValueGiven = "No value given. Type it at the prompt or pipe it in.";
+
     /// <summary>What an attachment write says when the vault's history limits dropped the revision it made.</summary>
     private const string _notKept = "too large for this vault's history to keep the item as it was";
 
@@ -72,7 +75,7 @@ internal static class SetCommand
 
         if (!GenerateOption.TryRead(line, out var recipe, out var recipeError))
         {
-            context.Stderr.WriteLine($"keypaste set: {recipeError}");
+            context.Refuse($"keypaste set: {recipeError}");
             return ExitCode.UsageError;
         }
 
@@ -89,7 +92,7 @@ internal static class SetCommand
             || !TryCheckFields(fields, out partError)
             || !TryReadType(typeToken, out var type, out partError))
         {
-            context.Stderr.WriteLine($"keypaste set: {partError}");
+            context.Refuse($"keypaste set: {partError}");
             return ExitCode.UsageError;
         }
 
@@ -99,19 +102,19 @@ internal static class SetCommand
 
         if (name.Title.Length == 0)
         {
-            context.Stderr.WriteLine("keypaste set: the item name cannot be empty");
+            context.Refuse("keypaste set: the item name cannot be empty");
             return ExitCode.UsageError;
         }
 
         if (ReservedGroups.IsReserved(name.GroupPath))
         {
-            context.Stderr.WriteLine($"keypaste set: {EditLines.Shown(entryPath)} is keypaste's own group; it cannot be written here");
+            context.Refuse($"keypaste set: {EditLines.Shown(entryPath)} is keypaste's own group; it cannot be written here");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste set: {locateError}");
+            context.Refuse($"keypaste set: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -353,7 +356,7 @@ internal static class SetCommand
 
         if (first is null)
         {
-            context.Stderr.WriteLine("keypaste set: no value given");
+            context.Refuse($"keypaste set: {NoValueGiven}");
             return null;
         }
 
@@ -370,7 +373,7 @@ internal static class SetCommand
         }
 
         first.Dispose();
-        context.Stderr.WriteLine("keypaste set: the two values did not match; nothing was saved");
+        context.Refuse("keypaste set: the two values did not match; nothing was saved");
         return null;
     }
 
@@ -381,13 +384,13 @@ internal static class SetCommand
 
         if (!VaultNameRules.IsValidAttachmentName(attachment, out var nameError))
         {
-            context.Stderr.WriteLine($"keypaste set: {nameError}");
+            context.Refuse($"keypaste set: {nameError}");
             return ExitCode.UsageError;
         }
 
         if (!File.Exists(file))
         {
-            context.Stderr.WriteLine($"keypaste set: no file at '{file}'");
+            context.Refuse($"keypaste set: no file at '{file}'");
             return ExitCode.NotFound;
         }
 
@@ -490,7 +493,7 @@ internal static class SetCommand
 
     private static int TooLarge(CliContext context, string file)
     {
-        context.Stderr.WriteLine($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
+        context.Refuse($"keypaste set: '{file}' is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste attaches");
         return ExitCode.UsageError;
     }
 

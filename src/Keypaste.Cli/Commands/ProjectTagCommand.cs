@@ -111,7 +111,7 @@ internal static class ProjectTagCommand
                 var answer = context.Prompt.ReadLine($"{(tagging ? "Tag" : "Untag")} {check.Preview.Item}? [y/N] ");
                 if (!EditLines.Confirmed(answer))
                 {
-                    context.Stderr.WriteLine("Cancelled; nothing was written.");
+                    context.Refuse("Cancelled; nothing was written.");
                     return ExitCode.Refused;
                 }
             }
@@ -132,7 +132,7 @@ internal static class ProjectTagCommand
     {
         var style = context.ConsoleStyle;
         var where = $"{Shown(project)}/{environment}";
-        var mark = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var mark = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
 
         context.Stderr.WriteLine(done.Outcome switch
         {
@@ -149,7 +149,7 @@ internal static class ProjectTagCommand
 
     private static int Fail(CliContext context, string verb, string message)
     {
-        context.Stderr.WriteLine($"keypaste project {verb}: {message}");
+        context.Refuse($"keypaste project {verb}: {message}");
         return ExitCode.UsageError;
     }
 }

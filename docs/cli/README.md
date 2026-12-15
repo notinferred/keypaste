@@ -46,7 +46,7 @@ keypaste <command> [flags]
 | `lock` | Locks the vault now and pauses every agent. | [The bridge and its tools](../mcp.md) |
 | `init` | Creates a new vault. | [Give an AI agent its first key](../start.md) |
 | `use` | Chooses the vault used when no `--vault` is given, or prints it. | |
-| `access` | Changes the master password or key file. | |
+| `unlock-methods` | Changes the vault's unlock methods: its master password with `--password`, and a key file with `--new-keyfile <file>` or `--remove-keyfile`. It asks for the current master password first, never creates a key file or leaves a vault without a password, and keeps the vault as it was as a backup. `access`, its name before 1.1.0, works through 1.x and prints a one-line notice naming it. | |
 
 ## Version, update and uninstall
 
@@ -80,9 +80,9 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `get --show` | `get --reveal` |
 | `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; in CI, pipe the master password to `keypaste run --no-session` ([Run in CI](../run-in-ci.md)). Tokens already in a vault stay in its `.keypaste/tokens` group untouched |
 
-While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `access`, `import` and `project use` are refused instead, since `access` and `import` would send a password across to the app: change the master password or key file in the app's Settings › This vault › Vault access › Change…, import with File › Import…, seal a folder in the app, or run `keypaste lock` first.
+While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `unlock-methods`, `import` and `project use` are refused instead, since `unlock-methods` and `import` would send a password across to the app: change the master password or key file in the app's Settings › This vault › Vault access › Change…, import with File › Import…, seal a folder in the app, or run `keypaste lock` first.
 
-A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice naming the new one: `share --print` is `--reveal`, and `project export --dotenv` and `--force` are `--reveal` and `--yes`. `--yes` answers every question a command asks, and `--reveal` is the only flag that lets a value out.
+`access`, renamed `unlock-methods` in 1.1.0, still works through 1.x with the same output and `--json`, and prints a one-line notice naming the new one first. A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice naming the new one: `share --print` is `--reveal`, and `project export --dotenv` and `--force` are `--reveal` and `--yes`. `--yes` answers every question a command asks, and `--reveal` is the only flag that lets a value out.
 
 ## Flags every command takes
 
@@ -90,7 +90,7 @@ A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice nam
 |---|---|
 | `--vault <path>` | Which vault to use. Or set `KEYPASTE_VAULT`; with neither, the vault chosen with `keypaste use` or in the app. |
 | `--keyfile <path>` | The key file the vault needs too. Or set `KEYPASTE_KEYFILE`. |
-| `--json` | Machine-readable output, on every command a script reads: `get`, `show`, `ls`, `set`, `rm`, each `project` verb, `share`, `share ls`, `share revoke`, `share open`, `log`, `log verify`, `doctor`, `agents`, `browser`, `import` and `access`. One thing is an object and a list an array of objects, with snake_case keys. A field is named as `{"name", "type", "release"}`: its type's token, such as `secret` or `otp`, and what it gives, `value`, `current-code`, `use-unseen` or `never`. A write prints what it did, by name; a value appears only with `--reveal`. |
+| `--json` | Machine-readable output, on every command a script reads: `get`, `show`, `ls`, `set`, `rm`, each `project` verb, `share`, `share ls`, `share revoke`, `share open`, `log`, `log verify`, `doctor`, `agents`, `browser`, `import` and `unlock-methods`. One thing is an object and a list an array of objects, with snake_case keys. A field is named as `{"name", "type", "release"}`: its type's token, such as `secret` or `otp`, and what it gives, `value`, `current-code`, `use-unseen` or `never`. A write prints what it did, by name; a value appears only with `--reveal`. |
 | `-h`, `--help` | Help for any command. |
 
 [Files and environment variables](../files.md) lists every variable keypaste reads.
@@ -112,4 +112,4 @@ A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice nam
 | 127 | The command `keypaste run` was given does not exist |
 | 130 | Ctrl+C stopped the command |
 
-Once a command `keypaste run` starts, its exit code is keypaste's own ([keypaste run](run.md#exit-codes)). Data goes to standard output and diagnostics to standard error. Passwords are never echoed, and Escape at a prompt cancels.
+Once a command `keypaste run` starts, its exit code is keypaste's own ([keypaste run](run.md#exit-codes)). Data goes to standard output and diagnostics to standard error. Passwords are never echoed, and Escape at a prompt cancels. On a terminal, an error or refusal shows what is wrong in red and what to do in grey, a warning in amber and what is done in green; output that is piped or redirected, or run with `NO_COLOR` set or `TERM=dumb`, has no colour.

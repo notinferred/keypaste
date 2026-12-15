@@ -76,13 +76,13 @@ internal static class ListCommand
         var query = line.GetValue(_text) is { Length: > 0 } words ? string.Join(' ', words) : null;
         if (query is not null && string.IsNullOrWhiteSpace(query))
         {
-            context.Stderr.WriteLine("keypaste ls: the text cannot be empty; ls with no text lists every item");
+            context.Refuse("keypaste ls: the text cannot be empty; ls with no text lists every item");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste ls: {locateError}");
+            context.Refuse($"keypaste ls: {locateError}");
             return ExitCode.UsageError;
         }
 

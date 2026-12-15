@@ -70,7 +70,7 @@ internal static class OwnerEdit
     {
         if (!SessionPipe.TryResolve(line, vaultPath, context, out var pipe, out var pipeError))
         {
-            context.Stderr.WriteLine($"keypaste {route.Verb}: {pipeError}");
+            context.Refuse($"keypaste {route.Verb}: {pipeError}");
             return ExitCode.UsageError;
         }
 
@@ -118,14 +118,14 @@ internal static class OwnerEdit
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
-            context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
+            context.Refuse($"keypaste: {attachment.Refusal ?? refusal}");
             return ExitCode.InternalError;
         }
 
         // An older app takes the edit's empty project as the name and refuses it in words that never say why.
         if (route.Folder is not null && !TakesFolderFile(attachment.OwnerVersion, CoreInfo.Version))
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {OlderApp}");
+            context.Refuse($"keypaste {verb}: {OlderApp}");
             return ExitCode.UsageError;
         }
 
@@ -166,7 +166,7 @@ internal static class OwnerEdit
         {
             if (folder.Bytes.Length > ApproverWire.MaximumSealedFileBytes)
             {
-                context.Stderr.WriteLine($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
+                context.Refuse($"keypaste {verb}: {folder.Found.Path} is larger than the {ApproverWire.MaximumSealedFileBytes / 1024} KiB the keypaste app takes; name the project; nothing was sent");
                 return ExitCode.UsageError;
             }
 
@@ -205,7 +205,7 @@ internal static class OwnerEdit
         if (request.Edit is CreateShare { Receipt: true } && reply.Done is { Handover: not null, Names: [var link, ..] }
             && !await ReceivedAsync(client, request, link))
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {who} did not take this terminal's receipt for the link, so it may have ended it; check keypaste share ls, and make another if it no longer opens");
+            context.Refuse($"keypaste {verb}: {who} did not take this terminal's receipt for the link, so it may have ended it; check keypaste share ls, and make another if it no longer opens");
             return ExitCode.InternalError;
         }
 
@@ -225,11 +225,11 @@ internal static class OwnerEdit
 
         if (reply.Refusal is { } kind)
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {reason}");
+            context.Refuse($"keypaste {verb}: {reason}");
             return EditLines.ExitOf(kind);
         }
 
-        context.Stderr.WriteLine($"keypaste {verb}: not saved: {reason}");
+        context.Refuse($"keypaste {verb}: not saved: {reason}");
         return EditLines.IsRefusal(reply.Method) ? ExitCode.Refused : ExitCode.InternalError;
     }
 
@@ -247,7 +247,7 @@ internal static class OwnerEdit
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
-            context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
+            context.Refuse($"keypaste: {attachment.Refusal ?? refusal}");
             return (null, ExitCode.InternalError);
         }
 
@@ -255,21 +255,21 @@ internal static class OwnerEdit
 
         if (lookup is null && asking.IsCancellationRequested)
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {holder.Describe()} did not answer in time; nothing was sent");
+            context.Refuse($"keypaste {verb}: {holder.Describe()} did not answer in time; nothing was sent");
             return (null, ExitCode.InternalError);
         }
 
         if (lookup is null)
         {
             var instead = holder.Kind == OwnerKind.DesktopApp ? "make the change in the app" : "stop it and run this again";
-            context.Stderr.WriteLine(
+            context.Refuse(
                 $"keypaste {verb}: {holder.Describe()} closed the connection without saying whether the item exists, as a version older than this keypaste does, and such a version can't make this change. Update it, or {instead}; nothing was sent.");
             return (null, ExitCode.UsageError);
         }
 
         if (lookup.Exists is null)
         {
-            context.Stderr.WriteLine($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(lookup.Reason, 1024).Text}");
+            context.Refuse($"keypaste {verb}: {EntryNameSanitizer.SanitizeProse(lookup.Reason, 1024).Text}");
             return (null, lookup.Refusal is { } kind ? EditLines.ExitOf(kind) : ExitCode.InternalError);
         }
 
@@ -332,7 +332,7 @@ internal static class OwnerEdit
 
     private static int MoreInput(CliContext context, string verb)
     {
-        context.Stderr.WriteLine(
+        context.Refuse(
             $"keypaste {verb}: stdin held more lines than this command reads, such as a master password first; nothing was sent. Pipe only the value.");
         return ExitCode.UsageError;
     }
