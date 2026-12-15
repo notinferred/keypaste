@@ -22,10 +22,10 @@
       <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
     </Style>
     <Style Selector="Border.diff-line.added">
-      <Setter Property="Background" Value="{DynamicResource KpOkTint}" />
+      <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
     </Style>
     <Style Selector="Border.diff-line.added TextBlock.sign">
-      <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
     </Style>
     <Style Selector="Border.diff-line.removed TextBlock.sign">
       <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

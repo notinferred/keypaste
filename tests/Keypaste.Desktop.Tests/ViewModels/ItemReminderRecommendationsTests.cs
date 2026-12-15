@@ -83,7 +83,7 @@ public sealed class ItemReminderRecommendationsTests : IDisposable
     {
         using var shell = Shell();
         await shell.Recommendations.Checking;
-        using var settings = new SettingsViewModel(_session, _fixture.Home, shell.Preferences, _ => { });
+        using var settings = new SettingsViewModel(_session, _fixture.Home, shell.Preferences);
 
         Assert.Equal(["Off", "7 days", "14 days", "30 days"], settings.ExpiryReminderChoices.Select(choice => choice.Label));
         Assert.Equal(AppSettings.DefaultExpiryReminderDays, settings.ExpiryReminder.Days);

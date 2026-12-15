@@ -20,7 +20,7 @@
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
     <!-- Grouped rows (DESIGN Information 4): the group's own hairline between rows rather than a list's border. -->
     <Style Selector="Border.group Border.prompt-row">
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     </Style>
   </Window.Styles>
 
@@ -42,7 +42,7 @@
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
                 <Border Classes="prompt-row" Padding="14,8">
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <ctl:KpIcon Icon="check" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
+                    <ctl:KpIcon Icon="check" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                     <StackPanel Grid.Column="1" Spacing="2">
                       <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
                       <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />

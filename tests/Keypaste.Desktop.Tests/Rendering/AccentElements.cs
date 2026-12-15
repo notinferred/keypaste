@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>An accent pixel</b> is within 15° of the hue of the window's <c>KpAccent</c>, whatever accent the system gives, and has
+/// <b>An accent pixel</b> is within 15° of the hue of the window's <c>KpAccent</c>, in the variant drawn, and has
 /// at least half the chroma of the fainter of <c>KpAccent</c> and <c>KpAccentText</c>. That takes in the fill and its hover and
 /// press shades and the accent as text, and leaves out a selected row's tint and a focused field's glow, which the eye reads as a
 /// surface, and every status colour, whose hues are kept apart from system blue.

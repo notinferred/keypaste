@@ -26,7 +26,7 @@ internal sealed class DropCue : Panel
     {
         IsHitTestVisible = false;
         IsVisible = false;
-        _frame[!Border.BorderBrushProperty] = this.GetResourceObservable("KpTextSecondary").ToBinding();
+        _frame[!Border.BorderBrushProperty] = this.GetResourceObservable("KpText2").ToBinding();
 
         var caption = new Border
         {

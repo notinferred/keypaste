@@ -82,9 +82,9 @@
               <DataTemplate x:DataType="vm:ConflictedCopyRow">
                 <ctl:FieldRow Classes="wide">
                   <StackPanel Spacing="8">
-                    <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextSecondary}" Text="{Binding Name}" />
+                    <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{Binding Name}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce}" />
-                    <TextBlock Name="ConflictedCopyReview" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}" Text="{Binding Review}" IsVisible="{Binding IsReviewed}" />
+                    <TextBlock Name="ConflictedCopyReview" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{Binding Review}" IsVisible="{Binding IsReviewed}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource KpDanger}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <Button Name="ReviewConflictedCopy" Classes="sm" Content="{x:Static res:Strings.ReviewAndMerge}" IsVisible="{Binding OffersReview}" Command="{Binding ReviewChangesCommand}" />
@@ -104,7 +104,7 @@
         <Border Classes="group">
           <ctl:FieldRow Classes="wide">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-              <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpTextSecondary}" Text="{Binding FragileKeyFileWarning}" />
+              <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <Button Name="DismissFragileKeyFile" Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding FragileKeyFileNeedsReview}" Command="{Binding DismissFragileKeyFileCommand}" />
                 <Button Name="ReviewFragileKeyFileAgain" Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" IsVisible="{Binding FragileKeyFileDismissed}" Command="{Binding ReviewFragileKeyFileAgainCommand}" />
@@ -120,9 +120,9 @@
           <ctl:FieldRow Classes="wide">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
               <StackPanel Spacing="8">
-                <TextBlock Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextSecondary}" Text="{x:Static res:Strings.ThisVaultProtectsItsPasswordWithOlderSettings}" />
+                <TextBlock Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.ThisVaultProtectsItsPasswordWithOlderSettings}" />
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding KeyDerivationDetails}" />
-                <TextBlock Name="StrengthenConfirmation" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}" Text="{Binding StrengthenConfirmation}" IsVisible="{Binding ConfirmsStrengthen}" />
+                <TextBlock Name="StrengthenConfirmation" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{Binding StrengthenConfirmation}" IsVisible="{Binding ConfirmsStrengthen}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Name="AskStrengthen" Classes="sm" Content="{x:Static res:Strings.Strengthen}" IsVisible="{Binding OffersStrengthen}" Command="{Binding AskStrengthenCommand}" />
                   <Button Name="CancelStrengthen" Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" IsVisible="{Binding ConfirmsStrengthen}" Command="{Binding CancelStrengthenCommand}" />
@@ -143,7 +143,7 @@
                  TextWrapping="Wrap"
                  IsVisible="{Binding HasMessage}"
                  ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
-                 Foreground="{DynamicResource KpTextSecondary}" />
+                 Foreground="{DynamicResource KpText2}" />
 
       <StackPanel Name="NoteKeysCard" Classes="section" IsVisible="{Binding HasNoteKeys}">
         <Grid ColumnDefinitions="*,Auto">
@@ -177,9 +177,9 @@
                       </ToggleButton>
                       <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" FontWeight="Medium" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center"
+                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" FontWeight="Medium" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
                                      Text="{Binding Keys[0].TokenKind}" IsVisible="{Binding HasOneKey}" />
-                          <TextBlock Name="RecommendationKey" Classes="size-13" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Name="RecommendationKey" Classes="size-13" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                           <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                             <TextBlock Text="{x:Static res:Strings.Dismissed}" />
                           </Border>
@@ -245,7 +245,7 @@
                           <TextBlock Name="LostTag"
                                      Classes="mono size-13"
                                      Text="{Binding Tag}"
-                                     Foreground="{DynamicResource KpTextPrimary}"
+                                     Foreground="{DynamicResource KpInk}"
                                      VerticalAlignment="Center" />
                           <Border Classes="chip outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                             <TextBlock Text="{x:Static res:Strings.Dismissed}" />
@@ -319,7 +319,7 @@
                             <Button Classes="sm ghost on-point" Content="{Binding DismissLabel}" ToolTip.Tip="{Binding DismissTip}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
-                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
+                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>
@@ -350,13 +350,13 @@
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" ToolTip.Tip="{Binding EntryPath}">
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Name="GuessedItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
-                        <TextBlock Name="GuessedField" Classes="size-13 mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpTextSecondary}" VerticalAlignment="Center" />
+                        <TextBlock Name="GuessedField" Classes="size-13 mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
                       </StackPanel>
                       <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <Button Grid.Column="2" Name="ConfirmGuessedType" Classes="sm ghost on-point" Content="{Binding ConfirmLabel}" VerticalAlignment="Center"
                             AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
-                    <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
+                    <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
                   </Grid>
                 </ctl:FieldRow>
               </DataTemplate>
@@ -425,7 +425,7 @@
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
-                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" />
+                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>

@@ -10,10 +10,10 @@
   <UserControl.Styles>
     <Style Selector="TextBlock.status">
       <Setter Property="FontWeight" Value="Medium" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="TextBlock.status.ok">
-      <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
     </Style>
     <Style Selector="TextBlock.status.info">
       <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
@@ -58,7 +58,7 @@
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SharingRow">
-                  <Border Classes="share-row" Background="Transparent" Padding="14,8" MinHeight="52" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,0,1">
+                  <Border Classes="share-row" Background="Transparent" Padding="14,8" MinHeight="52" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,0,1">
                     <Panel VerticalAlignment="Center">
                       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding $parent[ItemsControl].((vm:SharingViewModel)DataContext).CancelRevokeCommand}">
                         <TextBlock Name="RevokeQuestion" Text="{Binding ConfirmText}" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" />

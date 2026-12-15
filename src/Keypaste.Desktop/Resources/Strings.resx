@@ -396,7 +396,6 @@
   <data name="ThePassphraseAsAnObject" xml:space="preserve"><value>the passphrase</value></data>
   <data name="TheTOTPCode" xml:space="preserve"><value>The one-time code</value></data>
   <data name="TheVaultIsSavedOnceTheKeyX6aa2e0" xml:space="preserve"><value>The vault is saved once the key answers. Cancel leaves the change unsaved.</value></data>
-  <data name="Theme" xml:space="preserve"><value>Theme</value></data>
   <data name="ThroughAnAgentAProdStageIsAskedAboutLive" xml:space="preserve"><value>Through an agent, a prod stage is asked about live every time, whatever is always allowed.</value></data>
   <data name="TimeDaysAgoShort" xml:space="preserve"><value>{0}d ago</value></data>
   <data name="TimeHoursAgoShort" xml:space="preserve"><value>{0}h ago</value></data>
@@ -455,7 +454,6 @@
   <data name="RestoreABackupLabel" xml:space="preserve"><value>Restore a backup…</value></data>
   <data name="LearnMore" xml:space="preserve"><value>Learn more</value></data>
   <data name="ShowTheMenu" xml:space="preserve"><value>Show the menu</value></data>
-  <data name="ThisDesktopReportsNoLightOrDark" xml:space="preserve"><value>This desktop does not report light or dark, so choose here. System draws light.</value></data>
   <data name="CheckingThisBackup" xml:space="preserve"><value>Checking this backup…</value></data>
   <data name="Passphrase" xml:space="preserve"><value>Passphrase</value></data>
   <data name="CopyGroupValue" xml:space="preserve"><value>Copy {0}</value></data>

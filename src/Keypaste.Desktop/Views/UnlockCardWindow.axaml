@@ -23,8 +23,8 @@
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
     <Style Selector="Border.unlock-card">
-      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="16,16,16,14" />
@@ -33,7 +33,7 @@
     </Style>
     <!-- An agent waits: the card takes the agent ring, as an agent's approval card does. -->
     <Style Selector="Border.unlock-card.agent">
-      <Setter Property="BorderBrush" Value="{DynamicResource CardAgentLine}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
     </Style>
     <Style Selector=".opaque Border.unlock-card">
       <Setter Property="Margin" Value="0" />
@@ -41,13 +41,13 @@
       <Setter Property="BoxShadow" Value="none" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-muted">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-foot">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextDisabled}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
     <Style Selector="Border.unlock-card TextBlock.card-message.error">
       <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
@@ -72,8 +72,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.card-button /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     </Style>
     <Style Selector="Button.card-button.primary /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource KpAccent}" />
@@ -92,8 +92,8 @@
       <Setter Property="Minimum" Value="0" />
       <Setter Property="Maximum" Value="100" />
       <Setter Property="Margin" Value="0,4,0,0" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
-      <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
     </Style>
     <Style Selector="ProgressBar.card-time.agent">
       <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
@@ -115,7 +115,7 @@
   <Border Name="Card" Classes="unlock-card">
     <StackPanel Spacing="10">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <ctl:KpIcon Icon="lock" Size="16" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+        <ctl:KpIcon Icon="lock" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
         <TextBlock Name="CardTitle" Classes="size-13" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="240"
                    AutomationProperties.HeadingLevel="1" Text="{Binding Heading, StringFormat={x:Static res:Strings.UnlockValue}}" />
       </StackPanel>
@@ -127,11 +127,11 @@
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Center">
                   <Border Classes="agent-mark" IsVisible="{Binding IsAgent}" />
-                  <ctl:KpIcon Icon="terminal" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsTerminal}" />
-                  <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding IsBrowser}" />
+                  <ctl:KpIcon Icon="terminal" Size="14" Foreground="{DynamicResource KpMuted}" IsVisible="{Binding IsTerminal}" />
+                  <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpMuted}" IsVisible="{Binding IsBrowser}" />
                 </Panel>
                 <TextBlock Grid.Column="1" Classes="size-13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
-                  <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Asked}" /><Run Text="{Binding Elsewhere, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpTextMuted}" />
+                  <Run Text="{Binding Requester}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Asked}" /><Run Text="{Binding Elsewhere, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource KpMuted}" />
                 </TextBlock>
                 <TextBlock Grid.Column="2" Classes="card-muted mono size-12" Text="{Binding TimeLeft}" />
               </Grid>

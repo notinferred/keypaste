@@ -271,7 +271,7 @@ public sealed class ItemAddMenuTests
 
         Assert.Equal(fillLeft, separatorLeft, 1);
         Assert.Equal(fillLeft + fill.Bounds.Width, separatorLeft + separator.Bounds.Width, 1);
-        Assert.True(shell.Window.TryFindResource("KpRadiusField", out var radius));
+        Assert.True(shell.Window.TryFindResource("KpRadiusSmall", out var radius));
         Assert.Equal(radius, fill.CornerRadius);
     });
 

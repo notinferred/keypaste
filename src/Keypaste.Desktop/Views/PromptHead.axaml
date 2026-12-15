@@ -18,7 +18,7 @@
                 ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
       <ctl:KpIcon Classes="claim-muted" Icon="{Binding RequesterIcon}" Size="14" VerticalAlignment="Center" />
       <TextBlock Name="RequesterText" Classes="claim-line size-13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300">
-        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpTextPrimary}" /><Run Text="{Binding RequesterApp}" /><Run Text="{Binding RequesterPid}" />
+        <Run Text="{Binding RequesterAgent}" FontWeight="SemiBold" Foreground="{DynamicResource KpInk}" /><Run Text="{Binding RequesterApp}" /><Run Text="{Binding RequesterPid}" />
       </TextBlock>
     </StackPanel>
   </StackPanel>

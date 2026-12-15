@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Keypaste.Desktop.Controls;
 using Xunit;
@@ -24,8 +23,8 @@ public sealed class AccentElementsTests
 
     [Theory]
     [InlineData("Dark")]
-    [InlineData("Light")]
-    public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none_in_either_theme(string theme) => HeadlessSession.On(() =>
+    [InlineData("HighContrastDark")]
+    public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none_in_either_variant(string theme) => HeadlessSession.On(() =>
     {
         var text = new TextBlock { Text = "42m left", FontSize = 11 };
         text.Classes.Add("mono");
@@ -33,7 +32,7 @@ public sealed class AccentElementsTests
         var badge = new Border { Child = new TextBlock { Text = "3" } };
         badge.Classes.Add("badge");
 
-        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge), theme == "Light" ? ThemeVariant.Light : ThemeVariant.Dark));
+        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge), theme == "Dark" ? ThemeVariant.Dark : Keypaste.Desktop.Platform.HighContrast.Dark));
     });
 
     [Fact]
@@ -48,7 +47,7 @@ public sealed class AccentElementsTests
     public Task A_tint_a_selected_row_and_a_focused_field_are_none() => HeadlessSession.On(() =>
     {
         var tint = new Border { Width = 120, Height = 40 };
-        tint.Bind(Border.BackgroundProperty, tint.GetResourceObservable("KpAccentTint"));
+        tint.Bind(Border.BackgroundProperty, tint.GetResourceObservable("KpSel"));
         Assert.Empty(Count(Row(tint)));
 
         var list = new ListBox { Width = 200, ItemsSource = new[] { "github", "gmail" }, SelectedIndex = 0 };
@@ -59,20 +58,10 @@ public sealed class AccentElementsTests
     });
 
     [Fact]
-    public Task The_detector_follows_the_systems_accent_and_leaves_status_colours_out() => HeadlessSession.On(() =>
+    public Task The_detector_follows_the_variants_accent_and_leaves_status_colours_out() => HeadlessSession.On(() =>
     {
-        var app = Assert.IsType<App>(Application.Current);
-
-        try
-        {
-            app.ApplyAccent(Color.FromRgb(0x95, 0x3D, 0x96));
-            Assert.Single(Count(Row(Primary("Save"))));
-            Assert.Single(Count(Row(Primary("Save")), ThemeVariant.Light));
-        }
-        finally
-        {
-            app.ApplyAccent(null);
-        }
+        Assert.Single(Count(Row(Primary("Save"))));
+        Assert.Single(Count(Row(Primary("Save")), Keypaste.Desktop.Platform.HighContrast.Dark));
 
         foreach (var status in new[] { "info", "ok", "danger" })
         {
@@ -129,7 +118,7 @@ public sealed class AccentElementsTests
     private static IReadOnlyList<string> Crowded(Control content)
     {
         var window = new Window { Width = 640, Height = 240, Content = content, RequestedThemeVariant = ThemeVariant.Dark };
-        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpBgApp"));
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpWindow"));
         window.Show();
 
         try
@@ -159,7 +148,7 @@ public sealed class AccentElementsTests
     private static IReadOnlyList<PixelRect> Count(Control content, ThemeVariant? theme = null, Control? focus = null)
     {
         var window = new Window { Width = 480, Height = 240, Content = content, RequestedThemeVariant = theme ?? ThemeVariant.Dark };
-        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpBgApp"));
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpWindow"));
         window.Show();
 
         try

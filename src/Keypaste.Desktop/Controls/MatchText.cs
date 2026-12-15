@@ -89,7 +89,7 @@ internal sealed class MatchText : TextBlock
     {
         if (Bolds)
         {
-            return new Run(found) { FontWeight = FontWeight.Bold };
+            return new Run(found) { FontWeight = FontWeight.SemiBold };
         }
 
         // A thin space each side pads the mark, so it reads as a mark round its letters rather than a sliver over them; a run can hold no padding of its own.

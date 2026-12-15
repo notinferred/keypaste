@@ -96,7 +96,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AppVaultSession session,
         string? home,
         AppAuthority? authority,
-        Action<Core.Settings.AppTheme>? applyTheme = null,
         IAppClipboard? clipboard = null,
         TimeProvider? clock = null,
         Action<Action>? post = null,
@@ -115,7 +114,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _openInPlace = openInPlace;
         Home = home;
         Authority = authority;
-        ApplyTheme = applyTheme ?? (_ => { });
         Preferences = preferences ?? new DesktopPreferences(home);
         SidebarHidden = Preferences.Current.SidebarHidden;
         Tables = TableStates.Read(Preferences.Current.TableSorts, Preferences.Current.TableWidths);
@@ -285,18 +283,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What agents did with this vault's entries, read every few seconds; null where nothing serves agents.</summary>
     internal EntryActivitySource? EntryActivity { get; }
 
-    /// <summary>Whether Settings offers a theme, which it does only where the system reports no light or dark of its own.</summary>
-    internal bool OffersTheme { get; init; }
-
     /// <summary>Told when the person opens a place where a system dialog interrupts nothing.</summary>
     internal Action? CalmMoment { get; init; }
 
-    /// <summary>How a theme choice reaches the application object.</summary>
-    /// <remarks>
-    /// Passed in rather than reached for, so this class still names no Avalonia type and its tests
-    /// still need no application.
-    /// </remarks>
-    internal Action<Core.Settings.AppTheme> ApplyTheme { get; }
 
     /// <summary>The preferences the app was composed from.</summary>
     /// <remarks>
@@ -1034,10 +1023,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var section = _openingSettingsSection ?? SettingsSectionChoice.General;
         _openingSettingsSection = null;
 
-        return new SettingsViewModel(vault.Session, Home, Preferences, ApplyTheme, _picker, Clipboard.TryPasteIntoAsync)
+        return new SettingsViewModel(vault.Session, Home, Preferences, _picker, Clipboard.TryPasteIntoAsync)
         {
             Section = section,
-            OffersTheme = OffersTheme,
             Login = LoginItem,
             CliLink = CliLink,
             Clipboard = Clipboard,

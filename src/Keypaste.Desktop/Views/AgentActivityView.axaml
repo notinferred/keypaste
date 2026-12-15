@@ -6,7 +6,7 @@
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.AgentActivityView"
              x:DataType="vm:AgentActivityViewModel"
-             Background="{DynamicResource KpBgApp}">
+             Background="{DynamicResource KpWindow}">
 
   <UserControl.Resources>
     <!-- An entry of a When it asks menu, checked where it holds; a choice is only ever this command, never a selection the view sets. -->
@@ -71,7 +71,7 @@
             <DataTemplate x:DataType="vm:ActivityRow">
               <Border Classes="group padded">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="clock" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                  <ctl:KpIcon Icon="clock" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Wants}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Wants}" />
                   <TextBlock Grid.Column="2" Classes="size-13 secondary" Text="{Binding LeftText}" VerticalAlignment="Center" />
                   <Button Grid.Column="3" Name="ShowPrompt" Classes="sm" Content="{x:Static res:Strings.ShowPrompt}" VerticalAlignment="Center"
@@ -89,7 +89,7 @@
 
       <!-- The agents connected, then the AI tools found on this computer. Names are what agents say about themselves and
            the names their connections were given: display only (T-3, T-36). -->
-      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="0,0,1,0">
+      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,0,12,8">
             <TextBlock Classes="list-title" Text="{x:Static res:Strings.Agents}" VerticalAlignment="Center" />
@@ -146,7 +146,7 @@
                   <TextBlock Classes="row-section" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
                   <!-- The look in progress, as a quiet last row where the tools it finds will appear. -->
                   <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding Spins}">
-                    <ctl:KpIcon Icon="refresh-cw" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpTextMuted}" Classes.spinning="{Binding Spins}" />
+                    <ctl:KpIcon Icon="refresh-cw" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" Classes.spinning="{Binding Spins}" />
                     <TextBlock Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding Title}" />
                   </Grid>
                 </Panel>
@@ -155,7 +155,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" ToolTip.Tip="{Binding StatusDetail}">
                   <Border Classes="row-tile">
                     <TextBlock Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Classes="label" Foreground="{DynamicResource KpTextPrimary}" />
+                               Classes="label" Foreground="{DynamicResource KpInk}" />
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <!-- Left-aligned, the title's star column shrinks to the title, so a long title trims and the name stays beside it. -->
@@ -286,7 +286,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Rules}" />
                     <Border Background="Transparent" VerticalAlignment="Center" ToolTip.Tip="{x:Static res:Strings.RulesPrecedence}" AutomationProperties.Name="{x:Static res:Strings.RulesPrecedence}">
-                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+                      <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" />
                     </Border>
                   </StackPanel>
                   <Border Classes="group">
@@ -456,7 +456,7 @@
                 <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
                 <Border Classes="terminal">
                   <Grid ColumnDefinitions="*,Auto">
-                    <SelectableTextBlock Name="ManualConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding Config}" />
+                    <SelectableTextBlock Name="ManualConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}" Text="{Binding Config}" />
                     <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
                             AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
                   </Grid>
@@ -524,7 +524,7 @@
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
             </StackPanel>
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasCheckMessage}">
-              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpOk}" IsVisible="{Binding Reaches}" VerticalAlignment="Center" />
+              <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding Reaches}" VerticalAlignment="Center" />
               <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" IsVisible="{Binding !Reaches}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Name="CheckMessage" Classes="body" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" TextWrapping="Wrap" />
             </Grid>
@@ -544,7 +544,7 @@
               <StackPanel Classes="section">
                 <Border Classes="terminal">
                   <Grid ColumnDefinitions="*,Auto">
-                    <SelectableTextBlock Name="ToolConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpGrey3}" Text="{Binding ConfigText}" />
+                    <SelectableTextBlock Name="ToolConfig" Margin="16,12" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}" Text="{Binding ConfigText}" />
                     <Button Grid.Column="1" Name="CopyToolConfig" Classes="sm" Margin="8" VerticalAlignment="Top" Content="{x:Static res:Strings.Copy}"
                             AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
                   </Grid>

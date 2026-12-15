@@ -10,7 +10,7 @@
         MinWidth="{x:Static views:WindowChrome.MinimumWidth}" MinHeight="{x:Static views:WindowChrome.MinimumHeight}"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="{x:Static views:WindowChrome.TitleBarHeight}"
-        Background="{DynamicResource KpBgApp}"
+        Background="{DynamicResource KpWindow}"
         WindowStartupLocation="CenterScreen">
 
   <!-- One window for the app's whole life. Unlock and the shell are two content states of it, not

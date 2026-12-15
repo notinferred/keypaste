@@ -102,7 +102,7 @@ internal sealed class CopyableValue : FieldCell
         _open = new Button { Name = "OpenButton", Classes = { "icon", "ghost", "sm" }, IsVisible = false, Content = new KpIcon { Icon = "external-link", Size = 14 } };
         _glyphs = new Panel { Children = { _copyGlyph, _copiedGlyph } };
         _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = _glyphs };
-        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpOk"));
+        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpSuccess"));
         Grid.SetColumn(_copy, 1);
 
         // Copy keeps the slot's end whatever comes before it, so it is always in the same place.

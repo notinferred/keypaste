@@ -22,30 +22,30 @@
     <Setter Property="Padding" Value="12,6" />
     <Setter Property="Margin" Value="0,0,0,2" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
                    ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
                    ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpAccentTint}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBoxItem:selected ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- Muted text falls under 4.5:1 on a hovered or selected row, so it takes the secondary colour there. -->
   <Style Selector="ListBoxItem:pointerover :is(TextBlock).muted, ListBoxItem:pointerover :is(TextBlock).caption,
                    ListBoxItem:selected :is(TextBlock).muted, ListBoxItem:selected :is(TextBlock).caption">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
   <Style Selector="ListBox.rows > ListBoxItem">
@@ -68,39 +68,39 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem Button.fold ctl|KpIcon, ListBox.nav > ListBoxItem:selected Button.fold ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem TextBlock.count">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="8,0,0,0" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.nav > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.nav > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.nav > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpAccentTint}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:selected ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
   <!-- A state every row shares, such as the unlock screen's locks, is quiet whether the row is chosen or not. -->
   <Style Selector="ListBox.nav > ListBoxItem ctl|KpIcon.quiet, ListBox.nav > ListBoxItem:selected ctl|KpIcon.quiet">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:selected TextBlock.count">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- A vault's heading: its title in the row title's weight, with room above it outside the row, so a chosen vault's tint is a row's height. -->
   <Style Selector="ListBox.nav > ListBoxItem.vault">
@@ -122,7 +122,7 @@
   <Style Selector="ListBox.nav > ListBoxItem TextBlock.account">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- The Groups row's + shows while the row is pointed at or chosen. -->
   <Style Selector="ListBox.nav > ListBoxItem Button.reveal">
@@ -147,7 +147,7 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ListBox.segmented > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BoxShadow" Value="none" />
@@ -156,19 +156,18 @@
   <Style Selector="ListBox.segmented > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.segmented > ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ListBox.segmented > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.segmented > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.segmented > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter,
                    ListBox.segmented > ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpBgRaised}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <!-- Inside the row, since the list scrolls and clips what is drawn outside it. -->
   <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRingInset}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
   </Style>
 </Styles>

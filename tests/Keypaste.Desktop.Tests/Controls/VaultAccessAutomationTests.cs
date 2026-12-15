@@ -131,7 +131,7 @@ public sealed class VaultAccessAutomationTests
                 Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
             }
 
-            Model = new SettingsViewModel(_session, _fixture.Home, new DesktopPreferences(_fixture.Home), _ => { }, paste: Clipboard.TryPasteIntoAsync);
+            Model = new SettingsViewModel(_session, _fixture.Home, new DesktopPreferences(_fixture.Home), paste: Clipboard.TryPasteIntoAsync);
             Model.Section = SettingsSectionChoice.ThisVault;
             Model.Access.OpenFormCommand.Execute(null);
             Model.Access.SetPassword = true;

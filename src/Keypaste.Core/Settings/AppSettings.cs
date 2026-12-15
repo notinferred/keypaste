@@ -6,19 +6,6 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Core.Settings;
 
-/// <summary>Which palette the desktop app paints itself in.</summary>
-public enum AppTheme
-{
-    /// <summary>Whatever the operating system is set to, followed as it changes.</summary>
-    System = 0,
-
-    /// <summary>Light, whatever the operating system says.</summary>
-    Light = 1,
-
-    /// <summary>Dark, whatever the operating system says.</summary>
-    Dark = 2,
-}
-
 /// <summary>
 /// The desktop app's preferences and the chosen vault, as they sit in <c>app.toml</c>.
 /// </summary>
@@ -79,8 +66,8 @@ public sealed record AppSettings
     /// </remarks>
     internal const string IdleTimeoutKey = "idle_timeout_seconds";
 
-    /// <inheritdoc cref="IdleTimeoutKey"/>
-    internal const string ThemeKey = "theme";
+    /// <summary>Where an earlier app kept its light or dark choice; the app is dark only now, so the next save drops it.</summary>
+    internal const string RetiredThemeKey = "theme";
 
     /// <inheritdoc cref="IdleTimeoutKey"/>
     internal const string LockWhenMinimizedKey = "lock_when_minimized";
@@ -146,7 +133,7 @@ public sealed record AppSettings
     private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
-    private static readonly string[] _knownKeys = [IdleTimeoutKey, ThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, WindowTableWidthsKey];
 
     private static readonly string[] _header =
@@ -167,7 +154,6 @@ public sealed record AppSettings
     public static AppSettings Default { get; } = new()
     {
         IdleTimeoutSeconds = 1800,
-        Theme = AppTheme.System,
         LockWhenMinimized = false,
     };
 
@@ -181,9 +167,6 @@ public sealed record AppSettings
         get => _idleTimeoutSeconds;
         init => _idleTimeoutSeconds = Math.Clamp(value, MinimumIdleTimeoutSeconds, MaximumIdleTimeoutSeconds);
     }
-
-    /// <summary>Which palette to paint in.</summary>
-    public required AppTheme Theme { get; init; }
 
     /// <summary>Whether minimising the window locks the vault.</summary>
     /// <remarks>
@@ -355,7 +338,7 @@ public sealed record AppSettings
     /// <remarks>
     /// <para>
     /// This never throws and never writes. A key the file omits takes its default on its own,
-    /// because a person who set only the theme meant to set only the theme; a file the parser
+    /// because a person who set only the idle timeout meant to set only the idle timeout; a file the parser
     /// cannot read whole takes the defaults whole, because past the first syntax error nothing in
     /// it can be trusted to mean what it looks like.
     /// </para>
@@ -554,7 +537,6 @@ public sealed record AppSettings
             .BlankLine()
             .Table(SectionName)
             .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds)
-            .Text(ThemeKey, Written(settings.Theme))
             .Number(LockWhenMinimizedKey, settings.LockWhenMinimized ? 1 : 0, "1 or 0; this file has no booleans");
 
         if (settings.StayInTray is { } tray)
@@ -918,9 +900,6 @@ public sealed record AppSettings
             table.TryGet(IdleTimeoutKey, out var idle) && idle.Value.Kind == TomlValueKind.Number
                 ? idle.Value.Number
                 : Default.IdleTimeoutSeconds,
-        Theme = table.TryGet(ThemeKey, out var theme) && theme.Value.Kind == TomlValueKind.Text
-            ? Parsed(theme.Value.Text)
-            : Default.Theme,
         LockWhenMinimized =
             table.TryGet(LockWhenMinimizedKey, out var minimized)
             && minimized.Value.Kind == TomlValueKind.Number
@@ -939,27 +918,6 @@ public sealed record AppSettings
                 ? false
                 : null,
         TermsAgreed = table.TryGet(TermsKey, out var terms) && terms.Value.Kind == TomlValueKind.Text ? terms.Value.Text : null,
-    };
-
-    /// <summary>
-    /// Reads a theme name, falling back to the one that needs no decision.
-    /// </summary>
-    /// <remarks>
-    /// Case-insensitive, because a file a human types <c>"Dark"</c> into meant dark, and because
-    /// the cost of being wrong about it is a palette rather than a permission.
-    /// </remarks>
-    private static AppTheme Parsed(string text) => text switch
-    {
-        _ when string.Equals(text, "light", StringComparison.OrdinalIgnoreCase) => AppTheme.Light,
-        _ when string.Equals(text, "dark", StringComparison.OrdinalIgnoreCase) => AppTheme.Dark,
-        _ => AppTheme.System,
-    };
-
-    private static string Written(AppTheme theme) => theme switch
-    {
-        AppTheme.Light => "light",
-        AppTheme.Dark => "dark",
-        _ => "system",
     };
 }
 

@@ -54,7 +54,7 @@ public sealed class TitleTypographyTests
 
     private static FontFamily Mono => (FontFamily)Avalonia.Application.Current!.FindResource("KpMono")!;
 
-    private static TextStyle Heading(FontFamily family) => new(new Typeface(family, weight: FontWeight.Bold), 20, -0.2);
+    private static TextStyle Heading(FontFamily family) => new(new Typeface(family, weight: FontWeight.SemiBold), 20, -0.2);
 
     private static TextStyle Row(FontFamily family) => new(new Typeface(family, weight: FontWeight.SemiBold), 13);
 

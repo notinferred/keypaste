@@ -566,7 +566,7 @@ public sealed class WindowLayoutTests
         Assert.Equal(600, preferences.Current.IdleTimeoutSeconds);
 
         // A choice in Settings keeps it too.
-        Assert.True(preferences.Update(preferences.Current with { Theme = AppTheme.Dark }));
+        Assert.True(preferences.Update(preferences.Current with { LockWhenMinimized = true }));
         Assert.Equal(Saved(1, 2), AppSettings.Load(path).Window);
         Assert.Equal(Saved(1, 2), preferences.Current.Window);
     }

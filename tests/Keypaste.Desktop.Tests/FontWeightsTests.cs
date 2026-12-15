@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Tests;
 public sealed class FontWeightsTests
 {
     [Fact]
-    public Task Every_pinned_weight_resolves_to_a_face_the_system_has() =>
+    public Task Every_pinned_weight_resolves_to_a_bundled_file_with_nothing_synthesized() =>
         HeadlessSession.On(() =>
         {
             // The app pinned its own font manager while starting, so the order is checked against one that has resolved nothing yet.

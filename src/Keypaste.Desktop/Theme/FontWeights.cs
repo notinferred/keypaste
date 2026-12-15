@@ -4,31 +4,25 @@ using Avalonia.Media;
 namespace Keypaste.Desktop.Theme;
 
 /// <summary>
-/// Loads the weights the app draws in its two faces before anything draws, so each weight resolves to the same face for the whole run.
+/// Loads the weights the app draws in its two bundled faces before anything draws, so each weight resolves to its own file for the whole run.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A weight a system face lacks, such as semibold in macOS's Helvetica Neue or in most Linux faces, is resolved to the nearest of
-/// the face's weights loaded so far; resolving them at once, in one order, fixes the answer before any text asks, so no
-/// screen draws differently by what was drawn before it.
-/// </para>
-/// <para>
-/// A face asked for a weight of 600 or more whose nearest loaded weight is lighter, or for a slant it lacks, gets a synthesized
-/// copy made from the whole font file, and Avalonia 12.1 crashes the process when a collection runs during that copy. So bold
-/// resolves before semibold, which then takes the face's bold, and nothing heavier than bold or slanted, which the app never
-/// draws, is asked for.
-/// </para>
+/// The design draws Inter at 400, 500 and 600 and JetBrains Mono at 400 and 500, each a file of its own; JetBrains Mono's 600 is
+/// bundled too, so a mono text set heavier takes a file rather than a synthesized copy. A weight a face has no
+/// file for resolves to the nearest file loaded so far, and a weight of 600 or more whose nearest file is lighter gets a synthesized
+/// copy, during which Avalonia 12.1 crashes the process if a collection runs; so only the design's weights are asked for, and
+/// nothing heavier than 600 or slanted.
 /// </remarks>
 internal static class FontWeights
 {
-    private static readonly string[] _faces = ["KpSans", "KpMono"];
-
-    private static readonly FontWeight[] _weights =
+    // Each face and the weights the design draws it in, each a file of its own.
+    private static readonly (string Face, FontWeight[] Weights)[] _faces =
     [
-        FontWeight.Thin, FontWeight.ExtraLight, FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.Bold, FontWeight.SemiBold,
+        ("KpSans", [FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold]),
+        ("KpMono", [FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold]),
     ];
 
-    /// <summary>Resolves the upright weights thin to bold of each face <paramref name="resources"/> names in <paramref name="fonts"/>.</summary>
+    /// <summary>Resolves the upright weights the design draws of each face <paramref name="resources"/> names in <paramref name="fonts"/>.</summary>
     /// <returns>The face each weight resolved to.</returns>
     internal static IReadOnlyList<GlyphTypeface> Pin(IResourceHost resources, FontManager fonts)
     {
@@ -37,14 +31,14 @@ internal static class FontWeights
 
         var resolved = new List<GlyphTypeface>();
 
-        foreach (var face in _faces)
+        foreach (var (face, weights) in _faces)
         {
             if (!resources.TryFindResource(face, out var found) || found is not FontFamily family)
             {
                 continue;
             }
 
-            foreach (var weight in _weights)
+            foreach (var weight in weights)
             {
                 if (fonts.TryGetGlyphTypeface(new Typeface(family, FontStyle.Normal, weight), out var glyphTypeface))
                 {

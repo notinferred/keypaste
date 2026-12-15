@@ -35,7 +35,7 @@
         <Border Classes="claim-block" Padding="20,12">
           <StackPanel Spacing="8" HorizontalAlignment="Center">
             <TextBlock Name="CodeText" Classes="size-20" Text="{Binding Code}" FontFamily="{DynamicResource KpMono}" FontWeight="SemiBold" LineHeight="32"
-                       LetterSpacing="4" Foreground="{DynamicResource KpTextPrimary}" HorizontalAlignment="Center"
+                       LetterSpacing="4" Foreground="{DynamicResource KpInk}" HorizontalAlignment="Center"
                        AutomationProperties.Name="{Binding Code, StringFormat='Code {0}'}" />
             <TextBlock Name="CheckText" Classes="claim-line size-13" Text="{Binding Check}" HorizontalAlignment="Center" TextAlignment="Center" />
           </StackPanel>

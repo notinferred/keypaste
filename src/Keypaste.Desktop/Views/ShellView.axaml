@@ -89,29 +89,29 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="ListBox.rail > ListBoxItem ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
     <Style Selector="ListBox.rail > ListBoxItem:selected ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
     </Style>
 
     <Style Selector="Border#TitleBar">
-      <Setter Property="Background" Value="{DynamicResource KpBgTitleBar}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
 
     <Style Selector="Border.vibrant-able#Rail">
-      <Setter Property="Background" Value="{DynamicResource KpBgRail}" />
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     </Style>
     <Style Selector="Border.vibrant-able#Sidebar">
-      <Setter Property="Background" Value="{DynamicResource KpBgSidebar}" />
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     </Style>
     <Style Selector="Border.vibrant-able.vibrant#Rail">
-      <Setter Property="Background" Value="{DynamicResource KpBgRailVibrant}" />
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     </Style>
     <Style Selector="Border.vibrant-able.vibrant#Sidebar">
-      <Setter Property="Background" Value="{DynamicResource KpBgSidebarVibrant}" />
+      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
     </Style>
 
     <!-- The toolbar's buttons: quiet pills, labelled, never the accent, since a form or dialog holds the one filled button. -->
@@ -150,7 +150,7 @@
       <Setter Property="MinHeight" Value="28" />
       <Setter Property="Height" Value="28" />
       <Setter Property="Padding" Value="8,0" />
-      <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
   </UserControl.Styles>
 
@@ -214,7 +214,7 @@
         <Border Name="Rail"
                 Grid.Column="0"
                 Classes="vibrant-able"
-                BorderBrush="{DynamicResource KpBorderSubtle}"
+                BorderBrush="{DynamicResource KpLine}"
                 BorderThickness="0,0,1,0">
           <Panel>
           <ListBox Name="RailNav"
@@ -282,8 +282,8 @@
                 DockPanel.Dock="Top"
                 Height="{x:Static views:WindowChrome.ToolbarHeight}"
                 IsVisible="{Binding ShowsToolbar}"
-                Background="{DynamicResource KpBgTitleBar}"
-                BorderBrush="{DynamicResource KpBorderSubtle}"
+                Background="{DynamicResource KpPaneSide}"
+                BorderBrush="{DynamicResource KpLine}"
                 BorderThickness="0,0,0,1">
           <ctl:ToolbarPanel Name="ToolbarActions"
                             Margin="12,0"
@@ -314,7 +314,7 @@
                 </Flyout>
               </Button.Flyout>
             </Button>
-            <Border Classes="toolbar-separator" IsVisible="{Binding ShowsSaveSearch}" Width="1" Height="20" Margin="2,0,8,0" Background="{DynamicResource KpBorderSubtle}" />
+            <Border Classes="toolbar-separator" IsVisible="{Binding ShowsSaveSearch}" Width="1" Height="20" Margin="2,0,8,0" Background="{DynamicResource KpLine}" />
             <!-- New item, a split button: its face makes the place's kind, else a login; its arrow opens the menu of kinds. On Environments its face starts a project and its arrow offers Import .env…. -->
             <Border Name="NewItemSplit" Classes="split">
               <StackPanel Orientation="Horizontal">
@@ -409,7 +409,7 @@
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <ctl:KpIcon Icon="wand-2" Size="16" />
                 <TextBlock Classes="label" Text="{x:Static res:Strings.GenerateLabel}" VerticalAlignment="Center" />
-                <ctl:KpIcon Icon="chevron-down" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+                <ctl:KpIcon Icon="chevron-down" Size="14" Foreground="{DynamicResource KpMuted}" />
               </StackPanel>
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
@@ -461,7 +461,7 @@
                 IsVisible="{Binding ShowsSidebar}"
                 Classes="sidebar vibrant-able"
                 Classes.overlay="{Binding SidebarOverlays}"
-                BorderBrush="{DynamicResource KpBorderSubtle}"
+                BorderBrush="{DynamicResource KpLine}"
                 BorderThickness="0,0,1,0">
           <DockPanel Margin="0,8,0,8">
 
@@ -571,7 +571,7 @@
           </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Name="ContentColumn" Background="{DynamicResource KpBgApp}" RowDefinitions="Auto,Auto,Auto,*">
+        <Grid Grid.Column="1" Name="ContentColumn" Background="{DynamicResource KpWindow}" RowDefinitions="Auto,Auto,Auto,*">
 
           <!-- A screen under a place, such as History under Agents, goes back up to it. -->
           <!-- A row of its own, so nothing a page scrolls can sit under the link or be hidden by it; the screens under a place keep 16 less at their top for this. -->
@@ -686,7 +686,7 @@
               <!-- What the last change did, and the way back while nothing has been written since. -->
               <Border Classes="toast" IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
+                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" />
                 </Grid>
@@ -765,7 +765,7 @@
             <StackPanel Spacing="8">
               <Border Classes="toast" IsVisible="{Binding HasNotice}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpOk}" />
+                  <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </Grid>
               </Border>
@@ -864,7 +864,7 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Border Classes="dot waiting" />
             <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="size-14" FontWeight="SemiBold" VerticalAlignment="Center"
-                       Foreground="{DynamicResource KpTextPrimary}" />
+                       Foreground="{DynamicResource KpInk}" />
           </StackPanel>
           <TextBlock Classes="caption" TextWrapping="Wrap"
                      Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
@@ -958,7 +958,7 @@
       <Border Name="ClipboardToast" Classes="toast" IsVisible="{Binding Clipboard.IsVisible}">
         <StackPanel Spacing="8">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <ctl:KpIcon Icon="clipboard-check" Size="16" Foreground="{DynamicResource KpOk}" />
+            <ctl:KpIcon Icon="clipboard-check" Size="16" Foreground="{DynamicResource KpSuccess}" />
             <TextBlock VerticalAlignment="Center"
                        IsVisible="{Binding Clipboard.ShowsLabel}"
                        ctl:Announcer.Says="{Binding Clipboard.Label, StringFormat={x:Static res:Strings.ValueCopied}}"
@@ -998,7 +998,7 @@
             <Border Classes="toast" PointerEntered="OnToastPointerEntered" PointerExited="OnToastPointerExited">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <Panel VerticalAlignment="Top" Margin="0,2,0,0">
-                  <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpOk}" IsVisible="{Binding IsSuccess}" />
+                  <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpSuccess}" IsVisible="{Binding IsSuccess}" />
                   <ctl:KpIcon Icon="info" Size="16" Foreground="{DynamicResource KpInfo}" IsVisible="{Binding IsInformation}" />
                   <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpAccentText}" IsVisible="{Binding IsWarning}" />
                 </Panel>

@@ -137,7 +137,7 @@ internal static class ScreenDrawing
         var preferences = new DesktopPreferences(demo.Home);
         preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
-        using var settings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+        using var settings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updates };
 
         _ = updates.CheckNowCommand.ExecuteAsync(null);
         var window = Show(new SettingsView { DataContext = settings });
@@ -157,7 +157,7 @@ internal static class ScreenDrawing
         preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
         using var refusing = new RenderedUpdater { Refusal = Core.Updates.UpdateRefusal.SignatureInvalid };
         using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action());
-        using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = refused };
+        using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = refused };
         Wait(refused.CheckNowCommand.ExecuteAsync(null));
         var failed = Show(new SettingsView { DataContext = refusedSettings });
         failed.ShowUpdates(refused);
@@ -168,7 +168,7 @@ internal static class ScreenDrawing
         preferences.KeepUpdateRecords(null, "1.0.0");
         using var afterUpdate = new RenderedUpdater();
         using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action());
-        using var updatedSettings = new SettingsViewModel(session, demo.Home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updated };
+        using var updatedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updated };
         updated.Start();
         var unlock = Show(new SettingsView { DataContext = updatedSettings });
         unlock.ShowUpdates(updated);
@@ -199,7 +199,7 @@ internal static class ScreenDrawing
             Web = new DrawnWebLauncher(),
             MoveToApplications = () => UpdateInstall.Refused(UpdateRefusal.CannotReplace),
         };
-        using var settings = new SettingsViewModel(session, home, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+        using var settings = new SettingsViewModel(session, home, preferences, new FakeVaultFilePicker()) { Updates = updates };
 
         if (refuseMove)
         {
@@ -743,7 +743,7 @@ internal static class ScreenDrawing
         }
 
         using var search = TakenSearch(demo.Home);
-        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker()) { OffersTheme = true, GlobalSearch = search };
+        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker()) { GlobalSearch = search };
         var window = new MainWindow { Width = _width * InterfaceZoom.Factor, Height = _height * InterfaceZoom.Factor };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -816,7 +816,7 @@ internal static class ScreenDrawing
         window.Width = _width * InterfaceZoom.Factor;
         window.Height = _height * InterfaceZoom.Factor;
         shell.Current = Destinations.Of(DestinationKind.Settings);
-        Save(window, output, "53-settings-with-the-theme");
+        Save(window, output, "53-settings");
 
         foreach (var (make, name) in new (Func<PromptWindow>, string)[]
         {
@@ -1034,7 +1034,7 @@ internal static class ScreenDrawing
             shellWindow.Close();
             device.NeverTouched = false;
 
-            using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _ => { }, new FakeVaultFilePicker());
+            using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), new FakeVaultFilePicker());
             foreach (var c in _master)
             {
                 settings.Access.TypeCurrent(c);
@@ -1281,7 +1281,7 @@ internal static class ScreenDrawing
                 Session = serving.Session,
             },
             CancellationToken.None);
-        Assert.NotNull(reply?.Value);
+        Assert.True(reply?.Value is not null, $"{label} asked for {entry} › {field} and got {reply?.ToString() ?? "no reply"}: {reply?.Reason}");
     }
 
     /// <summary>Allows every request but one, which it leaves waiting until the session ends.</summary>
@@ -3034,7 +3034,7 @@ internal static class ScreenDrawing
                 new Border { Classes = { "field" }, Width = 300, Child = Text("kp://acme-api/dev/STRIPE_SECRET_KEY", "mono secondary") }),
             Row(
                 new Border { Classes = { "dialog" }, Width = 360, Child = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · stage dev", "subtitle") } } },
-                new Border { Classes = { "toast" }, Child = Row(new KpIcon { Icon = "circle-check", Size = 15, Foreground = (IBrush)Application.Current.FindResource(Application.Current.ActualThemeVariant, "KpOk")! }, Text("Allowed claude-code for 1 hour", "")) }),
+                new Border { Classes = { "toast" }, Child = Row(new KpIcon { Icon = "circle-check", Size = 15, Foreground = (IBrush)Application.Current.FindResource(Application.Current.ActualThemeVariant, "KpSuccess")! }, Text("Allowed claude-code for 1 hour", "")) }),
             icons,
         ]);
 

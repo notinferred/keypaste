@@ -9,18 +9,18 @@
   <!-- DESIGN's Confirmation form for a change that gives agents more: the action asked, one warn-boxed statement of exactly what it
        allows, what it covers, then Cancel, the default, and a button named for the action. -->
   <StackPanel Spacing="12" ctl:FormKeys.Cancel="{Binding Cancel}">
-    <TextBlock Name="LooseningTitle" Classes="size-13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+    <TextBlock Name="LooseningTitle" Classes="size-13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                AutomationProperties.HeadingLevel="3" Text="{Binding Title}" />
     <Panel>
       <Border Background="{DynamicResource KpWarn}" Opacity="0.08" CornerRadius="{DynamicResource KpRadiusCard}" />
       <Border BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" Opacity="0.35" CornerRadius="{DynamicResource KpRadiusCard}" />
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="12,10">
         <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" Margin="0" VerticalAlignment="Top" />
-        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
     </Panel>
-    <Border Classes="group" IsVisible="{Binding HasFacts}" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="1">
+    <Border Classes="group" IsVisible="{Binding HasFacts}" BorderBrush="{DynamicResource KpLine}" BorderThickness="1">
       <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -30,7 +30,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:LooseningFact">
             <ctl:FieldRow Label="{Binding Name}">
-              <TextBlock Classes="size-13" Text="{Binding Value}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+              <TextBlock Classes="size-13" Text="{Binding Value}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" />
             </ctl:FieldRow>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

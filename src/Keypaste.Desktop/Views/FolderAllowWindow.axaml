@@ -46,7 +46,7 @@
               <TextBlock Classes="mono size-13" Text=".env.keypaste" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Grid.Column="1" Name="SealText" Classes="size-13" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <Run Text="Sealed" Foreground="{DynamicResource KpOk}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{DynamicResource KpTextMuted}" /><Run Text="{Binding SealFact}" Foreground="{DynamicResource KpTextSecondary}" />
+              <Run Text="Sealed" Foreground="{DynamicResource KpSuccess}" FontWeight="SemiBold" /><Run Text=" · " Foreground="{DynamicResource KpMuted}" /><Run Text="{Binding SealFact}" Foreground="{DynamicResource KpText2}" />
             </TextBlock>
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
               <ctl:KpIcon Classes="claim-muted" Icon="layers" Size="14" VerticalAlignment="Center" />

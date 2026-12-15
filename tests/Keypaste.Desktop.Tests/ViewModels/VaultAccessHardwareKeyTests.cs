@@ -154,7 +154,7 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
     }
 
     private SettingsViewModel Settings(AppVaultSession session) =>
-        new(session, _home, new DesktopPreferences(_home), _ => { }, _picker);
+        new(session, _home, new DesktopPreferences(_home), _picker);
 
     private static void Enter(VaultAccessViewModel access, string current)
     {

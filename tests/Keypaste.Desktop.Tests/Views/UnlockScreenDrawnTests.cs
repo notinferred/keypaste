@@ -45,7 +45,7 @@ public sealed class UnlockScreenDrawnTests
         Assert.Equal(ItemMark.Vault, tile.Mark);
 
         var lockIcon = list.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "lock");
-        Assert.Equal(ColorOf("KpTextMuted"), ((ISolidColorBrush)lockIcon.Foreground!).Color);
+        Assert.Equal(ColorOf("KpMuted"), ((ISolidColorBrush)lockIcon.Foreground!).Color);
     });
 
     [Fact]

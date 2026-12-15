@@ -43,14 +43,14 @@ public sealed class SettingsViewModelTests
         Assert.Equal("None", model.AgentVault?.Label);
 
         model.AgentVault = model.AgentVaultChoices.Single(choice => choice.Path == fixture.Path_);
-        model.Theme = AppTheme.Dark;
+        model.LockWhenMinimized = true;
 
         Assert.True(model.IsThisVaultChosen);
         Assert.False(model.UseThisVaultCommand.CanExecute(null));
         Assert.Equal(fixture.Path_, model.AgentVault?.Path);
         Assert.DoesNotContain(model.AgentVaultChoices, choice => choice.Path is null);
         Assert.Equal(fixture.Path_, ChosenVault.Read(fixture.Home));
-        Assert.Equal(AppTheme.Dark, AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).Theme);
+        Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockWhenMinimized);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class SettingsViewModelTests
         using var model = Screen(session, fixture);
         Directory.CreateDirectory(KeypasteHome.SettingsPath(fixture.Home));
 
-        model.Theme = AppTheme.Dark;
+        model.LockWhenMinimized = true;
 
         Assert.Equal("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", model.Message);
     }
@@ -85,29 +85,11 @@ public sealed class SettingsViewModelTests
         using var fixture = new TempVault();
         ChosenVault.Choose(fixture.Home, fixture.Path_, onlyIfNone: false);
         var preferences = new DesktopPreferences(fixture.Home);
-        File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), "[[settings]]\ntheme = \"dark\nvault = ");
+        File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), "[[settings]]\nidle_timeout_seconds = \"900\nvault = ");
 
         preferences.Update(preferences.Current with { IdleTimeoutSeconds = 900 });
 
         Assert.Equal(fixture.Path_, ChosenVault.Read(fixture.Home));
-    }
-
-    [Fact]
-    public void Changing_the_theme_reaches_the_application()
-    {
-        using var fixture = new TempVault();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-
-        AppTheme? applied = null;
-        using var model = new SettingsViewModel(
-            session,
-            fixture.Home,
-            new DesktopPreferences(fixture.Home),
-            theme => applied = theme);
-
-        model.Theme = AppTheme.Light;
-
-        Assert.Equal(AppTheme.Light, applied);
     }
 
     /// <summary>
@@ -140,7 +122,7 @@ public sealed class SettingsViewModelTests
 
         var preferences = new DesktopPreferences(fixture.Home);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
-        using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
 
         Assert.Equal(TimeSpan.FromSeconds(137), session.IdleTimeout);
         Assert.Equal(137, model.Idle.Seconds);
@@ -154,7 +136,7 @@ public sealed class SettingsViewModelTests
         using var fixture = new TempVault();
         var preferences = new DesktopPreferences(fixture.Home);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
-        using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
 
         Assert.Equal(["90 days", "1 year", "2 years", "Forever"], model.KeepLogChoices.Select(choice => choice.Label));
         Assert.Equal(AuditRetention.DefaultDays, model.KeepLog.Days);
@@ -172,7 +154,7 @@ public sealed class SettingsViewModelTests
 
         var preferences = new DesktopPreferences(fixture.Home);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), preferences.IdleTimeout);
-        using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
 
         Assert.Equal("30 minutes", model.Idle.Label);
         Assert.Equal(SettingsViewModel.Offered.Count, model.IdleChoices.Count);
@@ -215,7 +197,7 @@ public sealed class SettingsViewModelTests
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var preferences = new DesktopPreferences(fixture.Home);
-        using var model = new SettingsViewModel(session, fixture.Home, preferences, _ => { });
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
         var told = 0;
         preferences.Changed += (_, _) => told++;
 
@@ -229,7 +211,7 @@ public sealed class SettingsViewModelTests
     }
 
     private static SettingsViewModel Screen(AppVaultSession session, TempVault fixture) =>
-        new(session, fixture.Home, new DesktopPreferences(fixture.Home), _ => { });
+        new(session, fixture.Home, new DesktopPreferences(fixture.Home));
 
     private static void Written(TempVault fixture, int seconds) =>
         AppSettings.Save(

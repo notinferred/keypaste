@@ -19,7 +19,7 @@
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,16">
         <Grid ColumnDefinitions="Auto,*">
-          <ctl:KpIcon Grid.Column="0" Icon="history" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpTextMuted}" />
+          <ctl:KpIcon Grid.Column="0" Icon="history" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
           <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" VerticalAlignment="Center" />
         </Grid>
         <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{x:Static res:Strings.GeneratorHistoryNote}" />
@@ -60,7 +60,7 @@
                                          AutomationProperties.Name="{Binding Spoken}"
                                          FontFamily="{DynamicResource KpMono}"
                                          WrapsShownValue="True"
-                                         Foreground="{DynamicResource KpTextPrimary}" />
+                                         Foreground="{DynamicResource KpInk}" />
                       <TextBlock Classes="caption" TextTrimming="CharacterEllipsis">
                         <Run Text="{Binding Item}" /><Run Text=" · " /><Run Text="{Binding When}" />
                       </TextBlock>

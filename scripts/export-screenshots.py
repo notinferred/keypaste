@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exports the app's published screenshots from the screen renderer's frames, light and dark.
+"""Exports the app's published screenshots from the screen renderer's frames, in the app's dark palette.
 
 Runs Keypaste.Desktop.Tests.Rendering.ScreenExport and writes:
 
@@ -7,7 +7,7 @@ Runs Keypaste.Desktop.Tests.Rendering.ScreenExport and writes:
                                      window margin, with its rounded corners clear and without its time-left bar
   assets/screenshots/items-*.png     the Items screen with a login open, 1280 x 800
   assets/screenshots/share-receive-*.png  a share link opened in keypaste, its sheet over Items, 1280 x 800
-  docs/help/images/<name>.png and <name>-dark.png  the part of a screen each Help page shows, light and dark
+  docs/help/images/<name>-dark.png  the part of a screen each Help page shows
 
 With --site, it also writes the same images into a keypaste-site checkout's public/app/, as prompt-*.png,
 items-*.png and share-receive-*.png, the Projects screen and Activity's browser fills as env-*.png and
@@ -30,13 +30,13 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 SCREENSHOTS = ROOT / "assets" / "screenshots"
 RENDERER = "Keypaste.Desktop.Tests.Rendering.ScreenExport"
-PALETTES = ("light", "dark")
+PALETTES = ("dark",)
 PROMPT_FRAME = "91-approval"
 ITEMS_FRAME = "10-secrets-login"
 RECEIVE_FRAME = "12-items-share-receive"
 PROMPT_ZOOM = 2
-# The prompt window's corner radius at 100%, KpRadiusDialog in Theme/Tokens.axaml.
-DIALOG_RADIUS = 14
+# The prompt window's corner radius at 100%, KpRadiusCard in Theme/Tokens.axaml.
+DIALOG_RADIUS = 12
 # At 100%, the time-left bar along the prompt's bottom edge and the 1 px window border under it; a still image
 # drops the bar, which only means something while it drains.
 TIME_BAR = 3
@@ -45,10 +45,10 @@ SUPERSAMPLE = 8
 # The site's promotional images' frames: each output name, its frame, and the box kept, or None for all of it.
 # At 150% their text stays readable where a store or gallery shows them scaled down.
 PROMO_FRAMES = {
-    "agents": ("zoom-150/light/21-agents-full", (0, 0, 1280, 800)),
-    "browser": ("zoom-150/light/04-settings-browser", None),
-    "browser-activity": ("light/04-settings-activity-log-browser", None),
-    "share-receive": (f"zoom-150/light/{RECEIVE_FRAME}", None),
+    "agents": ("zoom-150/dark/21-agents-full", (0, 0, 1280, 800)),
+    "browser": ("zoom-150/dark/04-settings-browser", None),
+    "browser-activity": ("dark/04-settings-activity-log-browser", None),
+    "share-receive": (f"zoom-150/dark/{RECEIVE_FRAME}", None),
 }
 
 # Each Help page's image: its name, its frame under the palette's folder, and the box kept, or "prompt" for a prompt

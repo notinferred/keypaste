@@ -71,13 +71,12 @@ public sealed class CrashReportScreensTests : IDisposable
         _crashes.Agree(send: true);
         _crashes.SetSending(false);
         Diagnostics().SendCrashReports = true;
-        using var settings = new SettingsViewModel(_session, _fixture.Home, _preferences, _ => { });
+        using var settings = new SettingsViewModel(_session, _fixture.Home, _preferences);
 
-        settings.Theme = AppTheme.Dark;
         settings.LockWhenMinimized = true;
 
         var saved = AppSettings.Load(SettingsFile);
-        Assert.Equal((true, AppTheme.Dark), (saved.SendCrashReports, saved.Theme));
+        Assert.Equal((true, true), (saved.SendCrashReports, saved.LockWhenMinimized));
         Assert.True(_crashes.IsOn);
     }
 

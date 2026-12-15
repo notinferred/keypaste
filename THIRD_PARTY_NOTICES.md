@@ -1,6 +1,6 @@
 # Third-party notices
 
-keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Instrument Sans and Fragment Mono typefaces, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
+keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Inter, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
 
 ## KeePassLib
 
@@ -70,11 +70,23 @@ Mozilla's Public Suffix List, by the Mozilla Foundation and the list's contribut
 
 The [upstream list](https://publicsuffix.org/list/) is vendored at `third_party/publicsuffix/` with each internationalised rule written as its A-labels and nothing else changed; [UPSTREAM.md](third_party/publicsuffix/UPSTREAM.md) records its version, commit and SHA-256 and how the change is made. keypaste reads it as data: `Keypaste.Core` embeds the file, and browser fill takes each host's registrable domain from it. MPL-2.0 is a file-level licence: the vendored file remains under MPL-2.0, its source form is that directory, published with keypaste's source, and MPL-2.0 §3.3 permits distributing it within this AGPL-3.0-only work. The tests also read the list's `test_psl.txt`, dedicated to the public domain under CC0 1.0, which no shipped binary contains.
 
+## Inter
+
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter). Licensed under the SIL Open Font License, Version 1.1; the full text is in `src/Keypaste.Desktop/Assets/Fonts/OFL-Inter.txt`.
+
+The Regular, Medium and SemiBold faces of [release 4.1](https://github.com/rsms/inter/releases/tag/v4.1), the static TrueType files in its `extras/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws its words in them. The fonts remain under the OFL.
+
+## JetBrains Mono
+
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono). Licensed under the SIL Open Font License, Version 1.1; the full text is in `src/Keypaste.Desktop/Assets/Fonts/OFL-JetBrainsMono.txt`.
+
+The Regular, Medium and SemiBold faces of [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
+
 ## Instrument Sans
 
 Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans). Licensed under the SIL Open Font License, Version 1.1; the full text is in `extension/src/fonts/OFL-InstrumentSans.txt`.
 
-The Regular, Medium and SemiBold faces are embedded unmodified in the browser extension's `fonts/` for its pages. The desktop app draws its text in the system's own faces and carries none. The fonts remain under the OFL.
+The Regular, Medium and SemiBold faces are embedded unmodified in the browser extension's `fonts/` for its pages. The fonts remain under the OFL.
 
 ## Fragment Mono
 

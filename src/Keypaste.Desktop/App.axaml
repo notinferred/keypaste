@@ -1,11 +1,11 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Keypaste.Desktop.App"
-             Name="keypaste">
+             Name="keypaste"
+             RequestedThemeVariant="Dark">
 
-  <!-- Both palettes are first-class. With no ~/.keypaste/app.toml the app follows the
-       system's light or dark setting, as it changes (AppSettings.Default); Settings' Light or Dark
-       wins over it. Resources come before styles because the styles read tokens as static resources. -->
+  <!-- Dark only; App switches to dark high contrast while the system asks for more contrast. Resources come before
+       styles because the styles read tokens as static resources. -->
 
   <Application.Resources>
     <ResourceDictionary>

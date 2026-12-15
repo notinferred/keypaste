@@ -29,12 +29,12 @@
 
   <Style Selector="TextBox">
     <Setter Property="ContextFlyout" Value="{StaticResource KpTextMenu}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <Style Selector="TextBox.mono">
     <Setter Property="FlowDirection" Value="LeftToRight" />
@@ -51,34 +51,34 @@
   </Style>
 
   <Style Selector="TextBox.search">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,0,4,0" />
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
   </Style>
 
   <Style Selector="ComboBox">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="MinHeight" Value="32" />
   </Style>
   <Style Selector="ComboBox:focus-visible /template/ Border#Background">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
 
   <Style Selector="CalendarDatePicker">
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="MinHeight" Value="32" />
   </Style>
   <Style Selector="CalendarDatePicker:focus-within /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
-    <Setter Property="BoxShadow" Value="{DynamicResource KpFieldGlow}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
 
   <!-- A stepper sizes to its number, with room for three digits so it holds still as the number changes. -->
@@ -92,10 +92,10 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="ButtonSpinner /template/ RepeatButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
   <Style Selector="ButtonSpinner /template/ RepeatButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
   <Style Selector="CheckBox">
@@ -107,7 +107,7 @@
        right. PART_SwitchKnob is the knob's travel, which ToggleSwitch moves PART_MovingKnobs across. -->
   <Style Selector="ToggleSwitch">
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
       <ControlTemplate>
@@ -132,14 +132,14 @@
     </Setter>
   </Style>
   <Style Selector="ToggleSwitch /template/ Border#Track">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
   </Style>
   <Style Selector="ToggleSwitch /template/ Ellipse#Knob">
-    <Setter Property="Fill" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Fill" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="ToggleSwitch:pointerover /template/ Ellipse#Knob">
-    <Setter Property="Fill" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Fill" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- On, a switch takes the accent with a white knob, as macOS draws it. -->
   <Style Selector="ToggleSwitch:checked /template/ Border#Track">
@@ -150,7 +150,7 @@
     <Setter Property="Fill" Value="{DynamicResource KpOnAccent}" />
   </Style>
   <Style Selector="ToggleSwitch:focus-visible /template/ Border#Track">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="ToggleSwitch:disabled">
     <Setter Property="Opacity" Value="0.5" />
@@ -203,7 +203,7 @@
     <Setter Property="Background" Value="{DynamicResource SliderThumbBackgroundPressed}" />
   </Style>
   <Style Selector="Slider:focus-visible /template/ Thumb /template/ Border#ThumbBorder">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="Slider:disabled">
     <Setter Property="Opacity" Value="0.5" />
@@ -211,7 +211,7 @@
 
   <!-- A choice between options: a 16px ring around a 6px dot, both in the accent when picked. -->
   <Style Selector="RadioButton:not(.segment)">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="0,4" />
     <Setter Property="Template">
@@ -234,7 +234,7 @@
   </Style>
   <Style Selector="RadioButton:not(.segment) /template/ Ellipse#Ring">
     <Setter Property="Stroke" Value="{DynamicResource KpBorderControl}" />
-    <Setter Property="Fill" Value="{DynamicResource KpBgApp}" />
+    <Setter Property="Fill" Value="{DynamicResource KpWindow}" />
   </Style>
   <Style Selector="RadioButton:not(.segment) /template/ Ellipse#Dot">
     <Setter Property="Fill" Value="Transparent" />
@@ -249,7 +249,7 @@
     <Setter Property="Fill" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="RadioButton:not(.segment):focus-visible /template/ Ellipse#Ring">
-    <Setter Property="Stroke" Value="{DynamicResource KpFocusRing}" />
+    <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="RadioButton:not(.segment):disabled">
     <Setter Property="Opacity" Value="0.5" />
@@ -257,8 +257,8 @@
 
   <!-- Segmented control, as macOS draws one: a sunken track, and the chosen segment raised on it with a soft shadow. -->
   <Style Selector="Border.segmented">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
@@ -266,7 +266,7 @@
   <Style Selector="RadioButton.segment, ToggleButton.segment">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="12,2" />
     <Setter Property="MinHeight" Value="0" />
@@ -288,26 +288,25 @@
     </Setter>
   </Style>
   <Style Selector="RadioButton.segment:pointerover, ToggleButton.segment:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="RadioButton.segment:checked, ToggleButton.segment:checked">
     <Setter Property="Background" Value="{DynamicResource KpBgRaised}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="RadioButton.segment:checked /template/ Border#Pill, ToggleButton.segment:checked /template/ Border#Pill">
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowControl}" />
   </Style>
   <Style Selector="RadioButton.segment:focus-visible /template/ Border#Pill, ToggleButton.segment:focus-visible /template/ Border#Pill">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpFocusRing}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="RadioButton.segment:disabled, ToggleButton.segment:disabled">
     <Setter Property="Opacity" Value="0.5" />
   </Style>
 
   <Style Selector="ListBox.segmented">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusButton}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     <Setter Property="Padding" Value="2" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
@@ -330,8 +329,8 @@
     <Setter Property="MinHeight" Value="3" />
     <Setter Property="Height" Value="3" />
     <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
 </Styles>

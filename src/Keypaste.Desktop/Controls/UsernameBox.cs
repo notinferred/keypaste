@@ -122,7 +122,7 @@ internal sealed class UsernameBox : AutoCompleteBox
         }
 
         var rest = new Run(match[typed.Length..]);
-        rest.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("KpTextMuted"));
+        rest.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("KpMuted"));
         _completion.Inlines = [new Run(typed) { Foreground = Brushes.Transparent }, rest];
         _completion.IsVisible = true;
     }

@@ -13,7 +13,7 @@
   <UserControl.Styles>
     <Style Selector="Border.map-row">
       <Setter Property="Padding" Value="12,8" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style Selector="ContentPresenter:nth-last-child(1) > Border.map-row">
@@ -32,7 +32,7 @@
       <StackPanel Spacing="16">
 
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Grid.Column="0" Icon="file-input" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpTextMuted}" />
+          <ctl:KpIcon Grid.Column="0" Icon="file-input" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
           <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" VerticalAlignment="Center" />
           <Button Grid.Column="2"
                   Classes="icon ghost sm"
@@ -50,7 +50,7 @@
                      StrokeThickness="1"
                      StrokeDashArray="4,3" />
           <Grid ColumnDefinitions="Auto,*,Auto" Margin="16">
-            <ctl:KpIcon Grid.Column="0" Icon="file-code" Size="16" Margin="0,0,12,0" Foreground="{DynamicResource KpTextMuted}" />
+            <ctl:KpIcon Grid.Column="0" Icon="file-code" Size="16" Margin="0,0,12,0" Foreground="{DynamicResource KpMuted}" />
             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
               <TextBlock Classes="mono size-13" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FilePath}" />
               <TextBlock
@@ -66,12 +66,12 @@
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
                         IsVisible="{Binding IsPreviewing}">
-              <ctl:KpIcon Icon="lock-open" Size="14" Foreground="{DynamicResource KpTextMuted}" />
+              <ctl:KpIcon Icon="lock-open" Size="14" Foreground="{DynamicResource KpMuted}" />
               <TextBlock Classes="muted size-13" Text="{x:Static res:Strings.NotEncrypted}" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
                         IsVisible="{Binding IsImported}">
-              <ctl:KpIcon Icon="circle-check" Size="14" Foreground="{DynamicResource KpOk}" />
+              <ctl:KpIcon Icon="circle-check" Size="14" Foreground="{DynamicResource KpSuccess}" />
               <TextBlock Classes="ok size-13" Text="{x:Static res:Strings.Imported}" VerticalAlignment="Center" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -116,9 +116,9 @@
           </StackPanel>
 
           <StackPanel Spacing="8" IsVisible="{Binding #ShowWhereItemsLand.IsChecked}">
-            <Border BorderBrush="{DynamicResource KpBorderDefault}"
+            <Border BorderBrush="{DynamicResource KpRingSurface}"
                     BorderThickness="1"
-                    CornerRadius="{DynamicResource KpRadiusSm}"
+                    CornerRadius="{DynamicResource KpRadiusRow}"
                     ClipToBounds="True">
               <ScrollViewer MaxHeight="200" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="ExportRows" ItemsSource="{Binding Rows}">
@@ -141,7 +141,7 @@
                                       Icon="arrow-right"
                                       Size="14"
                                       HorizontalAlignment="Center"
-                                      Foreground="{DynamicResource KpTextMuted}" />
+                                      Foreground="{DynamicResource KpMuted}" />
                           <TextBlock Grid.Column="2"
                                      Classes="mono size-12"
                                      Classes.muted="{Binding Skipped}"
@@ -169,11 +169,11 @@
 
         <!-- After the import: what it did. -->
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsImported}">
-          <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpOk}" />
+          <ctl:KpIcon Icon="circle-check" Size="16" Foreground="{DynamicResource KpSuccess}" />
           <TextBlock Classes="size-13"
                      FontWeight="Medium"
                      TextWrapping="Wrap"
-                     Foreground="{DynamicResource KpTextPrimary}"
+                     Foreground="{DynamicResource KpInk}"
                      Text="{Binding ImportedText}"
                      VerticalAlignment="Center" />
         </StackPanel>
@@ -190,10 +190,10 @@
               <TextBlock Text="{Binding NotImportedLabel}" VerticalAlignment="Center" />
             </StackPanel>
           </ToggleButton>
-          <Border BorderBrush="{DynamicResource KpBorderDefault}"
+          <Border BorderBrush="{DynamicResource KpRingSurface}"
                   IsVisible="{Binding #ShowNotImported.IsChecked}"
                   BorderThickness="1"
-                  CornerRadius="{DynamicResource KpRadiusSm}"
+                  CornerRadius="{DynamicResource KpRadiusRow}"
                   ClipToBounds="True">
             <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">
@@ -224,12 +224,12 @@
         <Border Classes="card" Padding="16" IsVisible="{Binding IsImported}">
           <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Grid.Column="0" Icon="trash-2" Size="16" Margin="0,2,8,0" VerticalAlignment="Top"
-                        Foreground="{DynamicResource KpTextMuted}" />
+                        Foreground="{DynamicResource KpMuted}" />
             <StackPanel Grid.Column="1" Spacing="6">
               <TextBlock Classes="size-13"
                          FontWeight="SemiBold"
                          TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpTextPrimary}"
+                         Foreground="{DynamicResource KpInk}"
                          Text="{Binding FileName, StringFormat={x:Static res:Strings.DeleteValueNow}}" />
               <TextBlock
                          Classes="secondary size-13"

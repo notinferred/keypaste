@@ -3,192 +3,283 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
                     xmlns:platform="using:Keypaste.Desktop.Platform">
 
-  <sys:Boolean x:Key="KpScrollBarsAutoHide">True</sys:Boolean>
-
   <!--
-    The design system's Native palette, in light and dark, each with a high-contrast variant; the app follows the system's
-    light or dark setting, and only a Linux desktop that reports none lets Settings choose. Depth is lightness, and
-    shadows are for overlays only.
+    Every value of keypaste's design system, each once, by its design name: colours, type, sizes, spacing, radii and
+    effects, and the values of the parts built from them. Views read these keys and hold no literal of their own.
 
-    The accent is not here: App derives KpAccent, KpAccentHover, KpAccentPress, KpOnAccent, KpAccentText,
-    KpFocusRing, KpFocusRingInset, KpAccentTint, KpAccentHalo, KpFieldGlow, KpWaitingHalo and Fluent's accent keys from the system's
-    accent for each variant (AccentPalette), and follows it as it changes.
+    The app is dark only. Its one variant is dark high contrast, which App picks when the system asks for more contrast
+    (macOS's Increase contrast, Windows' contrast themes, the desktop portal's contrast on Linux) and follows as it changes.
+    The high-contrast dictionary holds only what it changes; every other value is dark's. A colour in it is dark's raised
+    until text reads at 7:1 on the window and hairlines, rings and the focus ring at 3:1, and translucent panes made solid.
 
-    Semantic brushes (KpBg*, KpBorder*, KpText*, status) change with the theme and are what views use. The raw
-    palette below them (KpInk*, KpGrey*, KpPaper, KpAmber) does not change and is for the terminal, which stays
-    dark in both themes, and the marks.
+    Keys under "Today's parts" belong to screens drawn before this design; each is set to a design value, and the part that
+    rebuilds its screen removes its key.
   -->
+
+  <sys:Boolean x:Key="KpScrollBarsAutoHide">True</sys:Boolean>
 
   <ResourceDictionary.ThemeDictionaries>
 
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="KpBgApp" Color="#1E1E1F" />
-      <SolidColorBrush x:Key="KpBgPanel" Color="#252527" />
-      <SolidColorBrush x:Key="KpBgCard" Color="#2A2A2C" />
-      <SolidColorBrush x:Key="KpBgHover" Color="#2E2E30" />
-      <SolidColorBrush x:Key="KpBgActive" Color="#3A3A3C" />
-      <SolidColorBrush x:Key="KpBgActiveHover" Color="#444446" />
-      <!-- A chosen segment, raised over its track. -->
-      <SolidColorBrush x:Key="KpBgRaised" Color="#636366" />
-      <!-- The sidebar and the rail: solid, and translucent over macOS's vibrancy, which the window applies there alone. -->
-      <SolidColorBrush x:Key="KpBgSidebar" Color="#252528" />
-      <SolidColorBrush x:Key="KpBgRail" Color="#1C1C1F" />
-      <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B3252528" />
-      <SolidColorBrush x:Key="KpBgRailVibrant" Color="#CC1C1C1F" />
-      <SolidColorBrush x:Key="KpBgTitleBar" Color="#262628" />
-      <!-- The title bar's search: one fill and an edge at rest, a step darker while it holds the keyboard. -->
-      <SolidColorBrush x:Key="KpBgSearch" Color="#2A2A2C" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="#2E2E30" />
-      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#19191B" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#3C3C42" />
-      <SolidColorBrush x:Key="KpBgPopover" Color="#2C2C2E" />
-      <SolidColorBrush x:Key="KpKeycap" Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="KpKeycapText" Color="#B4B4BA" />
-      <!-- A search's match in a row: dark text on yellow in both themes, 12:1 light and 9:1 dark. -->
-      <SolidColorBrush x:Key="KpMatch" Color="#E8C547" />
-      <SolidColorBrush x:Key="KpOnMatch" Color="#1D1D1F" />
+      <!-- Colour. -->
+      <SolidColorBrush x:Key="KpPage" Color="#05080F" />
+      <SolidColorBrush x:Key="KpWindow" Color="#03060C" />
+      <SolidColorBrush x:Key="KpInk" Color="#E6EBF3" />
+      <SolidColorBrush x:Key="KpText2" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="KpMuted" Color="#8A96A8" />
+      <SolidColorBrush x:Key="KpDim" Color="#5D6878" />
+      <SolidColorBrush x:Key="KpAccent" Color="#4B93FF" />
+      <SolidColorBrush x:Key="KpAccentText" Color="#8FB8FF" />
+      <SolidColorBrush x:Key="KpAgent" Color="#B4A6FF" />
+      <SolidColorBrush x:Key="KpDanger" Color="#FF9B9B" />
+      <SolidColorBrush x:Key="KpSuccess" Color="#9FD8B0" />
+      <SolidColorBrush x:Key="KpWarn" Color="#E8C37A" />
+      <SolidColorBrush x:Key="KpSurface" Color="#0B111C" />
+      <SolidColorBrush x:Key="KpLine" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="KpSel" Color="#244B93FF" />
+      <SolidColorBrush x:Key="KpFillControl" Color="#0DFFFFFF" />
+      <SolidColorBrush x:Key="KpFillHover" Color="#09FFFFFF" />
+      <SolidColorBrush x:Key="KpFillTable" Color="#06FFFFFF" />
+      <SolidColorBrush x:Key="KpAgentTint" Color="#0DB4A6FF" />
+      <SolidColorBrush x:Key="KpAgentTintStrong" Color="#24B4A6FF" />
+      <SolidColorBrush x:Key="KpAgentLine" Color="#38B4A6FF" />
+      <SolidColorBrush x:Key="KpDangerTint" Color="#1FFF7878" />
+      <SolidColorBrush x:Key="KpWarnTint" Color="#12E8C37A" />
+      <SolidColorBrush x:Key="KpWarnLine" Color="#4DE8C37A" />
+      <SolidColorBrush x:Key="KpPaneSide" Color="#EB04070D" />
+      <SolidColorBrush x:Key="KpPaneList" Color="#CC060A12" />
+      <SolidColorBrush x:Key="KpPaneItem" Color="#61050911" />
+      <SolidColorBrush x:Key="KpRingSurface" Color="#17FFFFFF" />
+      <SolidColorBrush x:Key="KpScrim" Color="#8C020408" />
+      <!-- Text and icons on an accent fill: the primary button's white. -->
+      <SolidColorBrush x:Key="KpOnAccent" Color="#FFFFFF" />
 
-      <SolidColorBrush x:Key="KpBorderSubtle" Color="#333336" />
-      <SolidColorBrush x:Key="KpBorderDefault" Color="#444448" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#545458" />
-      <!-- The edge of what a person operates, at 3:1; the lines above are decorative. -->
-      <SolidColorBrush x:Key="KpBorderControl" Color="#7C7C82" />
+      <!-- Effect. -->
+      <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
+      <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
+      <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
 
-      <SolidColorBrush x:Key="KpTextPrimary" Color="#F5F5F7" />
-      <SolidColorBrush x:Key="KpTextSecondary" Color="#B4B4BA" />
-      <SolidColorBrush x:Key="KpTextMuted" Color="#949499" />
-      <SolidColorBrush x:Key="KpTextDisabled" Color="#5A5A5F" />
+      <!-- The parts' own colours. -->
+      <SolidColorBrush x:Key="KpSwitchOff" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="KpTimerAgent" Color="#99B4A6FF" />
+      <SolidColorBrush x:Key="KpTimerPlain" Color="#808A96A8" />
+      <SolidColorBrush x:Key="KpProgressTrack" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="KpSpinnerRing" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="KpSkeleton" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="KpCheckboxRing" Color="#40FFFFFF" />
+      <SolidColorBrush x:Key="KpSuccessTint" Color="#1F9FD8B0" />
+      <!-- Projects. -->
+      <SolidColorBrush x:Key="KpCommandChip" Color="#59000000" />
+      <SolidColorBrush x:Key="KpDropDim" Color="#D103060C" />
+      <SolidColorBrush x:Key="KpDropTarget" Color="#E60B111C" />
+      <SolidColorBrush x:Key="KpDropTargetLine" Color="#8C4B93FF" />
+      <SolidColorBrush x:Key="KpSettingWordLine" Color="#59FFFFFF" />
+      <SolidColorBrush x:Key="KpShareOptionRing" Color="#804B93FF" />
+      <SolidColorBrush x:Key="KpShareOptionFill" Color="#0F4B93FF" />
 
-      <SolidColorBrush x:Key="KpWarn" Color="#FFB340" />
-      <SolidColorBrush x:Key="KpIdle" Color="#8E8E93" />
-      <SolidColorBrush x:Key="KpFocusGap" Color="#1E1E1F" />
-      <SolidColorBrush x:Key="KpMarkInk" Color="#F2F2F0" />
-      <SolidColorBrush x:Key="KpMarkDot" Color="#0A84FF" />
-      <SolidColorBrush x:Key="KpOk" Color="#3DD06B" />
-      <SolidColorBrush x:Key="KpDanger" Color="#FF6961" />
-      <!-- Indigo, a hue apart from system blue, so information never reads as the view's accent. -->
-      <SolidColorBrush x:Key="KpInfo" Color="#A09EFF" />
-      <!-- A shown secret's digits and symbols, apart from its letters so 0 and O, 1, l and | never read alike; 4.5:1 on the panel and the card. -->
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#6CB4FF" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#FF9F5A" />
-      <SolidColorBrush x:Key="KpDangerTint" Color="#24FF6961" />
-      <!-- An added line's ground, as a removed one takes the danger tint. -->
-      <SolidColorBrush x:Key="KpOkTint" Color="#243DD06B" />
-      <SolidColorBrush x:Key="KpDangerTintHover" Color="#38FF6961" />
-      <SolidColorBrush x:Key="KpDangerTintPressed" Color="#4DFF6961" />
-
-      <!-- The terminal stays dark in every palette; these are here, not with the raw palette, because a key outside a palette would win over high contrast's. -->
-      <SolidColorBrush x:Key="KpLine1" Color="#26282C" />
-      <SolidColorBrush x:Key="KpLine2" Color="#2C2E33" />
-      <SolidColorBrush x:Key="KpLine3" Color="#3A3D43" />
-      <SolidColorBrush x:Key="KpTerminalDivider" Color="#1D1E22" />
+      <!-- Today's parts. -->
+      <SolidColorBrush x:Key="KpBgPanel" Color="#06FFFFFF" />
+      <SolidColorBrush x:Key="KpBgActiveHover" Color="#334B93FF" />
+      <SolidColorBrush x:Key="KpBgRaised" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="#0DFFFFFF" />
+      <SolidColorBrush x:Key="KpBgSearchHover" Color="#12FFFFFF" />
+      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#0DFFFFFF" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#17FFFFFF" />
+      <SolidColorBrush x:Key="KpBorderStrong" Color="#24FFFFFF" />
+      <SolidColorBrush x:Key="KpBorderControl" Color="#40FFFFFF" />
+      <SolidColorBrush x:Key="KpMatch" Color="Transparent" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="#8FB8FF" />
+      <SolidColorBrush x:Key="KpInfo" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#8FB8FF" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#E8C37A" />
+      <SolidColorBrush x:Key="KpAccentHover" Color="#4488F0" />
+      <SolidColorBrush x:Key="KpAccentPress" Color="#3D7AD9" />
+      <SolidColorBrush x:Key="KpAccentHalo" Color="#408FB8FF" />
+      <BoxShadows x:Key="KpWaitingHalo">0 0 0 3 #408FB8FF</BoxShadows>
+      <SolidColorBrush x:Key="KpDangerTintHover" Color="#2EFF7878" />
+      <SolidColorBrush x:Key="KpDangerTintPressed" Color="#3DFF7878" />
     </ResourceDictionary>
 
-    <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="KpBgApp" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpBgPanel" Color="#F5F5F7" />
-      <SolidColorBrush x:Key="KpBgCard" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpBgHover" Color="#EDEDEF" />
-      <SolidColorBrush x:Key="KpBgActive" Color="#E5E5EA" />
-      <SolidColorBrush x:Key="KpBgActiveHover" Color="#DCDCE0" />
-      <SolidColorBrush x:Key="KpBgRaised" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpBgSidebar" Color="#EEEEF1" />
-      <SolidColorBrush x:Key="KpBgRail" Color="#E6E6EA" />
-      <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#B8EEEEF1" />
-      <SolidColorBrush x:Key="KpBgRailVibrant" Color="#C7E6E6EA" />
-      <SolidColorBrush x:Key="KpBgTitleBar" Color="#F6F6F8" />
-      <SolidColorBrush x:Key="KpBgSearch" Color="#ECECEF" />
-      <SolidColorBrush x:Key="KpBgSearchHover" Color="#E6E6EA" />
-      <SolidColorBrush x:Key="KpBgSearchFocused" Color="#E1E1E5" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#D4D4DA" />
-      <SolidColorBrush x:Key="KpBgPopover" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpKeycap" Color="#0F000000" />
-      <SolidColorBrush x:Key="KpKeycapText" Color="#6B6B70" />
-      <SolidColorBrush x:Key="KpMatch" Color="#FFE066" />
-      <SolidColorBrush x:Key="KpOnMatch" Color="#1D1D1F" />
-
-      <SolidColorBrush x:Key="KpBorderSubtle" Color="#E4E4E7" />
-      <SolidColorBrush x:Key="KpBorderDefault" Color="#D1D1D6" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#C7C7CC" />
-      <SolidColorBrush x:Key="KpBorderControl" Color="#86868B" />
-
-      <SolidColorBrush x:Key="KpTextPrimary" Color="#1D1D1F" />
-      <SolidColorBrush x:Key="KpTextSecondary" Color="#515154" />
-      <SolidColorBrush x:Key="KpTextMuted" Color="#6B6B70" />
-      <SolidColorBrush x:Key="KpTextDisabled" Color="#A6A6AB" />
-
-      <SolidColorBrush x:Key="KpWarn" Color="#9A5B00" />
-      <SolidColorBrush x:Key="KpIdle" Color="#6B6B70" />
-      <SolidColorBrush x:Key="KpFocusGap" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpMarkInk" Color="#111214" />
-      <SolidColorBrush x:Key="KpMarkDot" Color="#007AFF" />
-      <SolidColorBrush x:Key="KpOk" Color="#1A7A35" />
-      <SolidColorBrush x:Key="KpDanger" Color="#C4261F" />
-      <SolidColorBrush x:Key="KpInfo" Color="#5856D6" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#0A5FC2" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#A0410D" />
-      <SolidColorBrush x:Key="KpDangerTint" Color="#1AC4261F" />
-      <SolidColorBrush x:Key="KpOkTint" Color="#1A1A7A35" />
-      <SolidColorBrush x:Key="KpDangerTintHover" Color="#2BC4261F" />
-      <SolidColorBrush x:Key="KpDangerTintPressed" Color="#3DC4261F" />
-
-      <SolidColorBrush x:Key="KpLine1" Color="#26282C" />
-      <SolidColorBrush x:Key="KpLine2" Color="#2C2E33" />
-      <SolidColorBrush x:Key="KpLine3" Color="#3A3D43" />
-      <SolidColorBrush x:Key="KpTerminalDivider" Color="#1D1E22" />
-    </ResourceDictionary>
-
-    <!-- Each holds only what differs from the palette it inherits; the grounds stay. -->
     <ResourceDictionary x:Key="{x:Static platform:HighContrast.Dark}">
-      <!-- High contrast draws no translucency. -->
-      <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#252528" />
-      <SolidColorBrush x:Key="KpBgRailVibrant" Color="#1C1C1F" />
-      <SolidColorBrush x:Key="KpBorderSubtle" Color="#8E8E93" />
-      <SolidColorBrush x:Key="KpBorderDefault" Color="#A1A1A6" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#C7C7CC" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#A1A1A6" />
-      <SolidColorBrush x:Key="KpBorderControl" Color="#C7C7CC" />
-      <SolidColorBrush x:Key="KpTextPrimary" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpTextSecondary" Color="#F5F5F7" />
-      <SolidColorBrush x:Key="KpTextMuted" Color="#D1D1D6" />
-      <SolidColorBrush x:Key="KpTextDisabled" Color="#A1A1A6" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#A8D2FF" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#FFC896" />
-      <SolidColorBrush x:Key="KpIdle" Color="#C7C7CC" />
-      <SolidColorBrush x:Key="KpLine1" Color="#6E7076" />
-      <SolidColorBrush x:Key="KpLine2" Color="#74767C" />
-      <SolidColorBrush x:Key="KpLine3" Color="#7C7E84" />
-      <SolidColorBrush x:Key="KpTerminalDivider" Color="#6E7076" />
-    </ResourceDictionary>
+      <!-- Text at 7:1 or more on the window and on surfaces: each step of the text ramp moves up one. -->
+      <SolidColorBrush x:Key="KpInk" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="KpText2" Color="#E6EBF3" />
+      <SolidColorBrush x:Key="KpMuted" Color="#C3CBD7" />
+      <SolidColorBrush x:Key="KpDim" Color="#A3ADBC" />
+      <!-- The accent as accent-text, which reads at 10:1 on the window and carries the window's colour as its text. -->
+      <SolidColorBrush x:Key="KpAccent" Color="#8FB8FF" />
+      <SolidColorBrush x:Key="KpOnAccent" Color="#03060C" />
+      <SolidColorBrush x:Key="KpAccentText" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpAgent" Color="#D4CCFF" />
+      <SolidColorBrush x:Key="KpDanger" Color="#FFC2C2" />
+      <SolidColorBrush x:Key="KpSuccess" Color="#C4ECD0" />
+      <SolidColorBrush x:Key="KpWarn" Color="#F5DCA8" />
+      <!-- Hairlines and rings at 3:1 or more on the window and on surfaces. -->
+      <SolidColorBrush x:Key="KpLine" Color="#66FFFFFF" />
+      <SolidColorBrush x:Key="KpRingSurface" Color="#73FFFFFF" />
+      <SolidColorBrush x:Key="KpAgentLine" Color="#99B4A6FF" />
+      <SolidColorBrush x:Key="KpWarnLine" Color="#A6E8C37A" />
+      <SolidColorBrush x:Key="KpCheckboxRing" Color="#73FFFFFF" />
+      <SolidColorBrush x:Key="KpSwitchOff" Color="#66FFFFFF" />
+      <!-- Fills a step stronger, so a selected, hovered or boxed row stands apart without translucency. -->
+      <SolidColorBrush x:Key="KpSel" Color="#4D4B93FF" />
+      <SolidColorBrush x:Key="KpFillControl" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="KpFillHover" Color="#14FFFFFF" />
+      <SolidColorBrush x:Key="KpFillTable" Color="#0FFFFFFF" />
+      <SolidColorBrush x:Key="KpScrim" Color="#CC020408" />
+      <!-- Panes solid: high contrast draws nothing through them. -->
+      <SolidColorBrush x:Key="KpPaneSide" Color="#04070D" />
+      <SolidColorBrush x:Key="KpPaneList" Color="#060A12" />
+      <SolidColorBrush x:Key="KpPaneItem" Color="#050911" />
+      <BoxShadows x:Key="KpEditLine">inset 0 -2 0 0 #8FB8FF</BoxShadows>
+      <BoxShadows x:Key="KpDangerLine">inset 0 -2 0 0 #FFC2C2</BoxShadows>
+      <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #8FB8FF</BoxShadows>
 
-    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Light}">
-      <SolidColorBrush x:Key="KpBgSidebarVibrant" Color="#EEEEF1" />
-      <SolidColorBrush x:Key="KpBgRailVibrant" Color="#E6E6EA" />
-      <SolidColorBrush x:Key="KpBorderSubtle" Color="#6E6E73" />
-      <SolidColorBrush x:Key="KpBorderDefault" Color="#545458" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#3A3A3C" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#545458" />
-      <SolidColorBrush x:Key="KpBorderControl" Color="#3A3A3C" />
-      <SolidColorBrush x:Key="KpTextPrimary" Color="#000000" />
-      <SolidColorBrush x:Key="KpTextSecondary" Color="#1D1D1F" />
-      <SolidColorBrush x:Key="KpTextMuted" Color="#3A3A3C" />
-      <SolidColorBrush x:Key="KpTextDisabled" Color="#545458" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#003A85" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#6E2A00" />
-      <SolidColorBrush x:Key="KpIdle" Color="#3A3A3C" />
-      <SolidColorBrush x:Key="KpLine1" Color="#6E7076" />
-      <SolidColorBrush x:Key="KpLine2" Color="#74767C" />
-      <SolidColorBrush x:Key="KpLine3" Color="#7C7E84" />
-      <SolidColorBrush x:Key="KpTerminalDivider" Color="#6E7076" />
+      <SolidColorBrush x:Key="KpBgSearch" Color="#1FFFFFFF" />
+      <SolidColorBrush x:Key="KpBorderSearch" Color="#73FFFFFF" />
+      <SolidColorBrush x:Key="KpBorderStrong" Color="#80FFFFFF" />
+      <SolidColorBrush x:Key="KpBorderControl" Color="#73FFFFFF" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpInfo" Color="#E6EBF3" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpRevealSymbol" Color="#F5DCA8" />
+      <SolidColorBrush x:Key="KpAccentHover" Color="#A6C7FF" />
+      <SolidColorBrush x:Key="KpAccentPress" Color="#7AA9F5" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>
 
-  <!-- The same in both themes. -->
-  <SolidColorBrush x:Key="KpTerminal" Color="#0C0D0E" />
-  <SolidColorBrush x:Key="KpBackdrop" Color="#66000000" />
+  <!-- Effect: the shadow of cards and windows above others, the same in both variants. -->
+  <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
-  <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. -->
+  <!-- Type. Inter and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own. -->
+  <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Inter</FontFamily>
+  <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono</FontFamily>
+  <x:Double x:Key="KpFontSizeTitle">20</x:Double>
+  <x:Double x:Key="KpFontSizeSheetTitle">16</x:Double>
+  <x:Double x:Key="KpFontSizeListTitle">14</x:Double>
+  <x:Double x:Key="KpFontSizeBody">13</x:Double>
+  <x:Double x:Key="KpLineHeightBody">18.2</x:Double>
+  <x:Double x:Key="KpFontSizeMono">12.5</x:Double>
+  <x:Double x:Key="KpFontSizeMeta">12.5</x:Double>
+  <x:Double x:Key="KpFontSizeSmall">12</x:Double>
+  <x:Double x:Key="KpFontSizeLabel">11.5</x:Double>
+  <x:Double x:Key="KpFontSizeLaterTag">10</x:Double>
+  <!-- Letter spacing is in pixels: the design's em values at the size they go with. -->
+  <x:Double x:Key="KpLetterSpacingMono">-0.125</x:Double>
+  <x:Double x:Key="KpLetterSpacingMask">1.5</x:Double>
+  <!-- A stored value shows this many dots whatever its length; a value being typed shows one per character. -->
+  <x:Int32 x:Key="KpMaskStoredDots">12</x:Int32>
+  <FontWeight x:Key="KpWeightBody">Normal</FontWeight>
+  <FontWeight x:Key="KpWeightEmphasis">Medium</FontWeight>
+  <FontWeight x:Key="KpWeightTitle">SemiBold</FontWeight>
+
+  <!-- Size. -->
+  <x:Double x:Key="KpWindowWidth">1280</x:Double>
+  <x:Double x:Key="KpWindowHeight">800</x:Double>
+  <x:Double x:Key="KpSideWidth">244</x:Double>
+  <x:Double x:Key="KpListWidth">320</x:Double>
+  <x:Double x:Key="KpItemPaneMinWidth">520</x:Double>
+  <x:Double x:Key="KpRailWidth">56</x:Double>
+  <!-- Narrow: under the first width the item pane shrinks, under the second the sidebar folds to the rail, under the third the list and item stack. -->
+  <x:Double x:Key="KpNarrowShrink">1280</x:Double>
+  <x:Double x:Key="KpNarrowRail">1100</x:Double>
+  <x:Double x:Key="KpNarrowStack">860</x:Double>
+  <x:Double x:Key="KpColumnWidth">400</x:Double>
+  <x:Double x:Key="KpBackdropWidth">1600</x:Double>
+  <x:Double x:Key="KpBarHeight">44</x:Double>
+  <x:Double x:Key="KpNavHeight">28</x:Double>
+  <x:Double x:Key="KpRowHeight">30</x:Double>
+  <x:Double x:Key="KpFieldHeight">38</x:Double>
+  <x:Double x:Key="KpButtonHeight">30</x:Double>
+  <x:Double x:Key="KpStripHeight">34</x:Double>
+  <x:Double x:Key="KpMenuHeight">28</x:Double>
+  <x:Double x:Key="KpTileSize">36</x:Double>
+  <x:Double x:Key="KpTileIconSize">18</x:Double>
+  <x:Double x:Key="KpIconSize">16</x:Double>
+  <x:Double x:Key="KpIconSizeHover">14</x:Double>
+  <x:Double x:Key="KpIconSizeChevron">12</x:Double>
+  <x:Double x:Key="KpIconStroke">1.6</x:Double>
+  <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <x:Double x:Key="KpSearchWidth">360</x:Double>
+  <x:Double x:Key="KpSheetWidth">520</x:Double>
+  <x:Double x:Key="KpCardWidth">380</x:Double>
+  <x:Double x:Key="KpHoverButtonSize">26</x:Double>
+  <x:Double x:Key="KpAgentMarkSize">8</x:Double>
+
+  <!-- Spacing. -->
+  <x:Double x:Key="KpRowPad">12</x:Double>
+  <Thickness x:Key="KpCardPad">16,16,16,14</Thickness>
+  <x:Double x:Key="KpBarPad">16</x:Double>
+  <x:Double x:Key="KpItemPad">36</x:Double>
+  <Thickness x:Key="KpItemHeadPad">0,30,0,18</Thickness>
+  <x:Double x:Key="KpSideHeadPad">16</x:Double>
+  <x:Double x:Key="KpRowMargin">6</x:Double>
+  <x:Double x:Key="KpSectionGap">22</x:Double>
+  <Thickness x:Key="KpNotePad">12,10</Thickness>
+
+  <!-- Radius. -->
+  <CornerRadius x:Key="KpRadiusSmall">6</CornerRadius>
+  <CornerRadius x:Key="KpRadiusRow">7</CornerRadius>
+  <CornerRadius x:Key="KpRadiusTable">10</CornerRadius>
+  <CornerRadius x:Key="KpRadiusCard">12</CornerRadius>
+  <CornerRadius x:Key="KpRadiusTag">5</CornerRadius>
+  <CornerRadius x:Key="KpRadiusKeyHint">4</CornerRadius>
+  <CornerRadius x:Key="KpRadiusAgentMark">1.5</CornerRadius>
+
+  <!-- Parts added by the final pass. -->
+  <x:Double x:Key="KpSwitchWidth">28</x:Double>
+  <x:Double x:Key="KpSwitchHeight">16</x:Double>
+  <x:Double x:Key="KpSwitchKnob">12</x:Double>
+  <x:Double x:Key="KpTimerHeight">2</x:Double>
+  <x:Double x:Key="KpProgressHeight">3</x:Double>
+  <x:Double x:Key="KpSpinnerSize">14</x:Double>
+  <x:Double x:Key="KpSpinnerStroke">1.6</x:Double>
+  <x:Double x:Key="KpSkeletonHeight">10</x:Double>
+  <x:Double x:Key="KpTagHeight">20</x:Double>
+  <x:Double x:Key="KpKeyHintMinWidth">18</x:Double>
+  <x:Double x:Key="KpCheckboxSize">14</x:Double>
+  <x:Double x:Key="KpRadioRowHeight">38</x:Double>
+  <x:Double x:Key="KpOptionRowHeight">34</x:Double>
+  <x:Double x:Key="KpFormFieldHeight">34</x:Double>
+  <x:Double x:Key="KpToastHeight">36</x:Double>
+  <x:Double x:Key="KpToastFootGap">16</x:Double>
+  <Thickness x:Key="KpMenuBoxPad">6</Thickness>
+  <x:Double x:Key="KpMenuBoxMinWidth">200</x:Double>
+  <Thickness x:Key="KpSheetBoxPad">24,22,24,18</Thickness>
+  <x:Double x:Key="KpSheetTop">84</x:Double>
+  <x:Double x:Key="KpSheetFooterGap">8</x:Double>
+  <x:Double x:Key="KpGeneratorWidth">340</x:Double>
+  <x:Double x:Key="KpAnswerButtonHeight">32</x:Double>
+
+  <!-- Projects. Column sets are a grid's ColumnDefinitions. -->
+  <x:String x:Key="KpColumnsStage">120,*,Auto</x:String>
+  <x:String x:Key="KpColumnsCompare">200,*,*,110</x:String>
+  <x:String x:Key="KpColumnsRules">200,*,*</x:String>
+  <x:String x:Key="KpColumnsTyped">200,110,*,Auto</x:String>
+  <x:String x:Key="KpColumnsFolders">260,*,Auto,Auto</x:String>
+  <x:Double x:Key="KpPickerWidth">330</x:Double>
+  <x:Double x:Key="KpPickerQueryHeight">34</x:Double>
+  <x:Double x:Key="KpPickerOptionHeight">32</x:Double>
+  <x:Double x:Key="KpStartRowHeight">62</x:Double>
+  <x:Double x:Key="KpStartTileSize">32</x:Double>
+  <CornerRadius x:Key="KpRadiusStartTile">9</CornerRadius>
+  <x:Double x:Key="KpStepRowHeight">44</x:Double>
+  <x:Double x:Key="KpStepDotSize">20</x:Double>
+  <x:Double x:Key="KpCommandChipHeight">28</x:Double>
+  <x:Double x:Key="KpDropTargetWidth">560</x:Double>
+  <x:Double x:Key="KpDropTargetHeight">300</x:Double>
+  <CornerRadius x:Key="KpRadiusDropTarget">16</CornerRadius>
+  <x:Double x:Key="KpDropTargetStroke">1.5</x:Double>
+  <x:Double x:Key="KpDropGhostAngle">-3</x:Double>
+  <x:Double x:Key="KpLaterTagHeight">16</x:Double>
+  <x:Double x:Key="KpRunningDotSize">7</x:Double>
+  <x:Double x:Key="KpAvatarSize">26</x:Double>
+
+  <!-- Today's parts. -->
+  <Thickness x:Key="KpFieldPadding">12,0</Thickness>
+
+  <!-- An item's monogram tile: a hue picked by its UUID, white letters on each. Not in the design, whose tile is the kind's icon on sel. -->
   <SolidColorBrush x:Key="KpMonogram1" Color="#3A7BD5" />
   <SolidColorBrush x:Key="KpMonogram2" Color="#2F9E6E" />
   <SolidColorBrush x:Key="KpMonogram3" Color="#C2410C" />
@@ -197,69 +288,6 @@
   <SolidColorBrush x:Key="KpMonogram6" Color="#5B6472" />
   <SolidColorBrush x:Key="KpMonogram7" Color="#0E7490" />
   <SolidColorBrush x:Key="KpOnMonogram" Color="#FFFFFF" />
-
-  <!-- The raw palette, for the terminal and the marks. -->
-  <SolidColorBrush x:Key="KpInk0" Color="#111214" />
-  <SolidColorBrush x:Key="KpInk1" Color="#18191C" />
-  <SolidColorBrush x:Key="KpInk2" Color="#1D1E22" />
-  <SolidColorBrush x:Key="KpInk3" Color="#24262A" />
-  <SolidColorBrush x:Key="KpInk4" Color="#2A2C30" />
-  <SolidColorBrush x:Key="KpInk5" Color="#33363B" />
-  <SolidColorBrush x:Key="KpGrey7" Color="#55575C" />
-  <SolidColorBrush x:Key="KpGrey5" Color="#8E9096" />
-  <SolidColorBrush x:Key="KpGrey3" Color="#C9CACD" />
-  <SolidColorBrush x:Key="KpPaper" Color="#F2F2F0" />
-  <SolidColorBrush x:Key="KpAmber" Color="#F2B544" />
-
-  <!-- Type: the system's own faces, none embedded. Avalonia draws only a variable font's default instance, so SF and SF Mono,
-       macOS's variable faces, would lose every weight but one: macOS takes Helvetica Neue and Menlo, Windows Segoe UI and Cascadia
-       Mono or Consolas, and Linux the desktop's default face, which Avalonia reads from fontconfig when no name here is installed,
-       and its monospace. Letter spacing is in pixels, so the design's em values are multiplied out at each size. -->
-  <FontFamily x:Key="KpSans">Helvetica Neue, Segoe UI</FontFamily>
-  <FontFamily x:Key="KpMono">Menlo, Cascadia Mono, Consolas, DejaVu Sans Mono, Noto Sans Mono, Liberation Mono, monospace</FontFamily>
-
-  <!-- 4px base: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 56. -->
-  <x:Double x:Key="KpGap2">2</x:Double>
-  <x:Double x:Key="KpGap4">4</x:Double>
-  <x:Double x:Key="KpGap6">6</x:Double>
-  <x:Double x:Key="KpGap8">8</x:Double>
-  <x:Double x:Key="KpGap12">12</x:Double>
-  <x:Double x:Key="KpGap16">16</x:Double>
-  <x:Double x:Key="KpGap20">20</x:Double>
-  <x:Double x:Key="KpGap24">24</x:Double>
-  <x:Double x:Key="KpGap32">32</x:Double>
-  <x:Double x:Key="KpGap40">40</x:Double>
-  <x:Double x:Key="KpGap56">56</x:Double>
-
-  <!-- An earlier spacing scale; no view reads it. -->
-  <x:Double x:Key="KpSpace1">4</x:Double>
-  <x:Double x:Key="KpSpace2">8</x:Double>
-  <x:Double x:Key="KpSpace3">12</x:Double>
-  <x:Double x:Key="KpSpace4">16</x:Double>
-  <x:Double x:Key="KpSpace5">24</x:Double>
-  <x:Double x:Key="KpSpace6">32</x:Double>
-  <x:Double x:Key="KpSpace7">40</x:Double>
-
-  <CornerRadius x:Key="KpRadiusChip">10</CornerRadius>
-  <CornerRadius x:Key="KpRadiusKeycap">4</CornerRadius>
-  <CornerRadius x:Key="KpRadiusField">6</CornerRadius>
-  <!-- Controls are pills and lists square (DESIGN, Shape): half a 28px search field's or segmented track's height, and as near a pill as the radii go on a 30px button. -->
-  <CornerRadius x:Key="KpRadiusButton">14</CornerRadius>
-  <CornerRadius x:Key="KpRadiusRow">0</CornerRadius>
-  <CornerRadius x:Key="KpRadiusTile">8</CornerRadius>
-  <CornerRadius x:Key="KpRadiusCard">10</CornerRadius>
-  <CornerRadius x:Key="KpRadiusLargeTile">12</CornerRadius>
-  <CornerRadius x:Key="KpRadiusDialog">14</CornerRadius>
-  <CornerRadius x:Key="KpRadiusSm">7</CornerRadius>
-  <CornerRadius x:Key="KpRadiusMd">10</CornerRadius>
-
-  <Thickness x:Key="KpCardPadding">20</Thickness>
-  <Thickness x:Key="KpFieldPadding">12,0</Thickness>
-  <Thickness x:Key="KpScreenPadding">32,24</Thickness>
-
-  <BoxShadows x:Key="KpShadowDialog">0 22 60 0 #59000000, 0 0 0 0.5 #2E000000</BoxShadows>
-  <BoxShadows x:Key="KpShadowPopover">0 8 24 0 #40000000, 0 0 0 0.5 #2E000000</BoxShadows>
-  <BoxShadows x:Key="KpShadowControl">0 1 1.5 0 #0F000000</BoxShadows>
 
   <!-- Motion: 120ms and 200ms on one curve, no bounce, for overlays appearing (dialog, toast).
        Hover, press and selection change instantly: a fade leaves a control's drawn state depending

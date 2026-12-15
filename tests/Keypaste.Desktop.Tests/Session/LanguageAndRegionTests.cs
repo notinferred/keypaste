@@ -299,7 +299,7 @@ public sealed partial class LanguageAndRegionTests
         Assert.NotNull(bitmap);
         var (pixels, width, _) = AccentElements.Read(bitmap);
         var row = shell.Window.GetVisualDescendants().OfType<ListBoxItem>().Last(item => item.IsSelected && item.IsEffectivelyVisible);
-        Assert.True(shell.Window.TryFindResource("KpAccentTint", shell.Window.ActualThemeVariant, out var found));
+        Assert.True(shell.Window.TryFindResource("KpSel", shell.Window.ActualThemeVariant, out var found));
         var tint = Assert.IsAssignableFrom<ISolidColorBrush>(found).Color;
         var middle = (int)(row.Bounds.Height / 2);
 

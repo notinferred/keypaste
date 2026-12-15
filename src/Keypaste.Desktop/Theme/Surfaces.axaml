@@ -22,7 +22,7 @@
 
   <Style Selector="Border.card">
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="16" />
   </Style>
@@ -31,20 +31,20 @@
   </Style>
 
   <Style Selector="Border.dialog">
-    <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusDialog}" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowDialog}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
     <Setter Property="Padding" Value="20" />
   </Style>
 
   <Style Selector="Border.toast">
-    <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
     <Setter Property="Padding" Value="16,8" />
   </Style>
 
@@ -62,24 +62,24 @@
   </Style>
 
   <Style Selector="Border.backdrop">
-    <Setter Property="Background" Value="{DynamicResource KpBackdrop}" />
+    <Setter Property="Background" Value="{DynamicResource KpScrim}" />
   </Style>
   <Style Selector="Panel.backdrop">
-    <Setter Property="Background" Value="{DynamicResource KpBackdrop}" />
+    <Setter Property="Background" Value="{DynamicResource KpScrim}" />
   </Style>
 
   <Style Selector="Border.field">
     <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="MinHeight" Value="36" />
   </Style>
 
   <Style Selector="Border.terminal">
-    <Setter Property="Background" Value="{DynamicResource KpTerminal}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine1}" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -87,12 +87,12 @@
   <Style Selector="Border.terminal TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpGrey3}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
   <Style Selector="Border.table">
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
@@ -106,7 +106,7 @@
   </Style>
   <!-- The edge between two heads rests as a hairline, and shows as a control while the head row is pointed at or it has focus. -->
   <Style Selector="Border.column-grip-line">
-    <Setter Property="Background" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
   <Style Selector="Border.table-head:pointerover Border.column-grip-line, views|ColumnGrip:focus Border.column-grip-line">
     <Setter Property="Background" Value="{DynamicResource KpBorderControl}" />
@@ -116,7 +116,7 @@
   </Style>
   <Style Selector="Border.table-row">
     <Setter Property="Padding" Value="16,12" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -125,8 +125,8 @@
   </Style>
 
   <Style Selector="Border.chip">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusChip}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="MinHeight" Value="22" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -134,7 +134,7 @@
   </Style>
   <Style Selector="Border.chip.outline">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderDefault}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="MinHeight" Value="22" />
@@ -142,7 +142,7 @@
   <!-- A tag: a name in words beside its icons, and its remove button while the chip is pointed at or holds the keyboard. -->
   <Style Selector="Border.chip.tag TextBlock">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- A 20px target whose negative margins keep it 16px tall in the chip's row. -->
@@ -157,7 +157,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <!-- Round and bare on the chip's own ground until pointed at, so the chip never shows a square inside its pill. -->
   <Style Selector="Button.chip-remove /template/ ContentPresenter#PART_ContentPresenter">
@@ -165,7 +165,7 @@
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Button.chip-remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
   <Style Selector="Border.chip.tag Button.chip-remove">
@@ -180,44 +180,44 @@
     <Setter Property="Height" Value="22" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusChip}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ToggleButton.chip-add /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="ToggleButton.chip-add:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip-add:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <Style Selector="Border.toast :is(TextBlock).muted">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
   <Style Selector="Border.chip > TextBlock">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.chip.outline > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpTextPrimary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <Style Selector="Border.keycap">
-    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeycap}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
     <Setter Property="Padding" Value="6,2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.keycap > TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
   <Style Selector="Border.dot">
@@ -225,10 +225,10 @@
     <Setter Property="Height" Value="6" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Border.dot.ok">
-    <Setter Property="Background" Value="{DynamicResource KpOk}" />
+    <Setter Property="Background" Value="{DynamicResource KpSuccess}" />
   </Style>
   <Style Selector="Border.dot.warn">
     <Setter Property="Background" Value="{DynamicResource KpWarn}" />
@@ -240,7 +240,7 @@
     <Setter Property="Background" Value="{DynamicResource KpInfo}" />
   </Style>
   <Style Selector="Border.dot.idle">
-    <Setter Property="Background" Value="{DynamicResource KpIdle}" />
+    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- An item that needs attention, in the accent as Mail's unread dot is: a state mark, never a filled button. -->
   <Style Selector="Border.dot.attention">
@@ -255,7 +255,7 @@
   <!-- Agents' mark: these two shapes, against a running agent's filled dot, tell its state without colour. -->
   <Style Selector="Border.dot.stopped">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="BorderThickness" Value="1.5" />
   </Style>
   <Style Selector="Border.dot.refusing">
@@ -266,8 +266,8 @@
   <Style Selector="Border.tile">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="32" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTile}" />
-    <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
   <!-- A count that needs attention, on a rail place: the accent with white, as Mail's unread badge. -->
@@ -280,7 +280,7 @@
   </Style>
   <Style Selector="Border.badge > TextBlock">
     <Setter Property="FontSize" Value="11" />
-    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -288,11 +288,11 @@
 
   <Style Selector="Border.divider">
     <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource KpBorderSubtle}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
 
   <Style Selector="Border.sidebar.overlay">
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
 
   <!-- Every menu, a button's, a row's or the menu button's: 28px rows with an icon gutter, the focused or pointed row filled. -->
@@ -305,7 +305,7 @@
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusField}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
   </Style>
   <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
   <Style Selector="MenuFlyoutPresenter.raised">
@@ -313,7 +313,7 @@
     <Setter Property="MinWidth" Value="232" />
   </Style>
   <Style Selector="MenuFlyoutPresenter.raised /template/ Border">
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowPopover}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
   <!-- A separator spans the pointed row's fill, inside the menu's padding alike, so the two line up. -->
   <Style Selector="MenuFlyoutPresenter.raised Separator">
@@ -324,7 +324,7 @@
     <Setter Property="MinHeight" Value="24" />
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="MenuItem.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

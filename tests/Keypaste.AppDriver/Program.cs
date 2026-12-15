@@ -762,7 +762,7 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _ => { }, _picker);
+        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _picker);
 
         _picker.ExportPath = Path.GetFullPath(destination);
         await PressAsync(settings.ExportCommand, "Export").ConfigureAwait(true);

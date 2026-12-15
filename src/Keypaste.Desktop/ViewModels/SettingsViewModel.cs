@@ -63,14 +63,12 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private readonly AppVaultSession _session;
     private readonly string? _home;
     private readonly DesktopPreferences _preferences;
-    private readonly Action<AppTheme> _applyTheme;
     private readonly IVaultFilePicker? _picker;
 
     private AppSettings _settings;
     private IdleChoice _idle;
     private LogKeepChoice _keepLog;
     private ExpiryReminderChoice _expiryReminder;
-    private AppTheme _theme;
     private bool _lockWhenMinimized;
     private bool _stayInTray;
     private bool _minimizeToTray;
@@ -85,25 +83,21 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         AppVaultSession session,
         string? home,
         DesktopPreferences preferences,
-        Action<AppTheme> applyTheme,
         IVaultFilePicker? picker = null,
         Func<SecretBuffer, Task<PasteOutcome>>? paste = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preferences);
-        ArgumentNullException.ThrowIfNull(applyTheme);
 
         _session = session;
         _home = home;
         _preferences = preferences;
-        _applyTheme = applyTheme;
         _picker = picker;
 
         // The preferences the app was composed from, not a second read of the same file: what is
         // shown here is what is in force.
         _settings = preferences.Current;
         _preferences.Changed += FollowInstallUpdates;
-        _theme = _settings.Theme;
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
         _minimizeToTray = _settings.MinimizeToTray;
@@ -212,13 +206,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The keypaste account share links on keypaste.com need; null where the shell composed none.</summary>
     internal AccountViewModel? Account { get; init; }
 
-    /// <summary>Whether Appearance shows, only where the system reports no light or dark of its own.</summary>
-    internal bool OffersTheme { get; init; }
-
-    /// <summary>The three theme choices; System follows the operating system.</summary>
-    internal static IReadOnlyList<AppTheme> Themes { get; } =
-        [AppTheme.System, AppTheme.Light, AppTheme.Dark];
-
     /// <summary>How long the app may sit untouched.</summary>
     internal IdleChoice Idle
     {
@@ -307,20 +294,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             if (value is not null && SetProperty(ref _certificateWarning, value))
             {
                 Persist(_settings with { CertificateWarningDays = value.Days });
-            }
-        }
-    }
-
-    /// <summary>Light, dark, or whatever the operating system says.</summary>
-    internal AppTheme Theme
-    {
-        get => _theme;
-        set
-        {
-            if (SetProperty(ref _theme, value))
-            {
-                _applyTheme(value);
-                Persist(_settings with { Theme = value });
             }
         }
     }

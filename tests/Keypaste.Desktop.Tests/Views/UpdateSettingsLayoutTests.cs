@@ -29,7 +29,7 @@ public sealed class UpdateSettingsLayoutTests
         var preferences = new DesktopPreferences(home.Path);
         using var updater = new QuitIntoUpdateTests.ReadyUpdater();
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
-        using var settings = new SettingsViewModel(session, home.Path, preferences, _ => { }, new FakeVaultFilePicker()) { Updates = updates };
+        using var settings = new SettingsViewModel(session, home.Path, preferences, new FakeVaultFilePicker()) { Updates = updates };
         await updates.CheckNowCommand.ExecuteAsync(null);
         var window = new MainWindow { Width = 1280, Height = 1900 };
         window.FindControl<ContentControl>("Root")!.Content = new SettingsView { DataContext = settings };

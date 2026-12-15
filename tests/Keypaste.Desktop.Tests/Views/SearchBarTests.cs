@@ -204,12 +204,12 @@ public sealed class SearchBarTests
         TabInto(shell);
         UntilRingShows(ring);
 
-        Assert.True(shell.Window.TryFindResource("KpFocusRing", shell.Window.ActualThemeVariant, out var resource), "no KpFocusRing");
+        Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var resource), "no KpAccent");
         var expected = resource switch
         {
             Avalonia.Media.ISolidColorBrush brush => brush.Color,
             Avalonia.Media.Color color => color,
-            _ => throw new Xunit.Sdk.XunitException($"KpFocusRing is a {resource?.GetType().Name}"),
+            _ => throw new Xunit.Sdk.XunitException($"KpAccent is a {resource?.GetType().Name}"),
         };
 
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);

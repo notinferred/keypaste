@@ -6,7 +6,7 @@
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.UnlockView"
              x:DataType="vm:UnlockViewModel"
-             Background="{DynamicResource KpBgApp}">
+             Background="{DynamicResource KpWindow}">
 
   <UserControl.Styles>
     <!-- A KeePassXC database's row is found by its id, as a click on it lands on the row. -->
@@ -22,8 +22,8 @@
 
     <!-- KeePassXC's databases: a card of 44px rows, each chosen as a whole. -->
     <Style Selector="Border.welcome-list">
-      <Setter Property="Background" Value="{DynamicResource KpBgCard}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpBorderSubtle}" />
+      <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
       <Setter Property="Padding" Value="4" />
@@ -47,8 +47,8 @@
       <Border Name="RecentSidebar"
               Grid.Column="0"
               Width="{x:Static views:WindowChrome.SidebarWidth}"
-              Background="{DynamicResource KpBgSidebar}"
-              BorderBrush="{DynamicResource KpBorderSubtle}"
+              Background="{DynamicResource KpPaneSide}"
+              BorderBrush="{DynamicResource KpLine}"
               BorderThickness="0,0,1,0"
               IsVisible="{Binding HasRecent}">
         <DockPanel Margin="8,0,8,8">
@@ -116,7 +116,7 @@
                          Margin="0,6,0,0"
                          TextAlignment="Center"
                          TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpTextSecondary}"
+                         Foreground="{DynamicResource KpText2}"
                          Text="{x:Static res:Strings.YourPasswordsLiveInAVaultFile}" />
 
               <StackPanel Width="280" Margin="0,24,0,0" Spacing="8">
@@ -163,7 +163,7 @@
                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Classes="caption" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
                           </StackPanel>
-                          <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                          <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
                         </Grid>
                       </DataTemplate>
                     </ListBox.ItemTemplate>
