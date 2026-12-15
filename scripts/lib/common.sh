@@ -140,8 +140,7 @@ resolve() {
 keypaste_bin() { resolve KEYPASTE_BIN artifacts/bin/Keypaste.Cli/release/keypaste; }
 app_driver() { resolve KEYPASTE_APP_DRIVER artifacts/bin/Keypaste.AppDriver/release/Keypaste.AppDriver; }
 
-# A project variable as `project set` writes it: a protected field of the stage's home entry,
-# env/<project>/.env or .env.<stage>, created tagged.
+# A project variable as `project set` writes it: an item of its own, env/<project>/<KEY>, created tagged into its stage.
 #   project_var <keypaste> <vault> <master> <project>[/<stage>] <KEY> <value> [keypaste options...]
 project_var() {
   local cli=$1 vault=$2 master=$3 project=${4%%/*} key=$5 value=$6 stage=dev

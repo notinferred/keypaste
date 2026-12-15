@@ -98,6 +98,9 @@ node -e '
   fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, "utf8")), key }, null, 4));
 ' "$work/edge-build/manifest.json" "$(node extension/keys/ids.js | awk '$1 == "edge" { print $3 }')"
 
+# Git Bash's GNU tar cannot read ZIP files and the Windows runner image has no unzip; Windows supplies bsdtar.
+windows_unzip() { /c/Windows/System32/tar.exe -xf "$1" -C "$2"; }
+
 step "Fetch the browsers"
 brave=''
 case "$os" in
@@ -116,7 +119,7 @@ case "$os" in
     ;;
   *)
     scripts/fetch-pinned-asset.sh "$BRAVE_RELEASE/brave-v$BRAVE_VERSION-win32-x64.zip" "$BRAVE_WINDOWS_SHA256" "$work/brave.zip"
-    mkdir "$work/brave" && unzip -q "$work/brave.zip" -d "$work/brave"
+    mkdir "$work/brave" && windows_unzip "$work/brave.zip" "$work/brave"
     brave="$(find "$work/brave" -iname brave.exe | head -1)"
     ;;
 esac
@@ -140,7 +143,7 @@ case "$os" in
     ;;
   *)
     scripts/fetch-pinned-asset.sh "$LIBREWOLF_RELEASE/librewolf-$LIBREWOLF_VERSION-windows-x86_64-package.zip" "$LIBREWOLF_WINDOWS_SHA256" "$work/librewolf.zip"
-    mkdir "$work/librewolf" && unzip -q "$work/librewolf.zip" -d "$work/librewolf"
+    mkdir "$work/librewolf" && windows_unzip "$work/librewolf.zip" "$work/librewolf"
     librewolf="$(find "$work/librewolf" -iname librewolf.exe | head -1)"
     ;;
 esac
