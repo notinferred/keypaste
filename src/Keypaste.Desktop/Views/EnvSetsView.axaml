@@ -11,7 +11,7 @@
   <!-- One name of a paste or a move as its preview shows it: the name and the item and stage it goes to, the other stages it changes, and what saving does to it, never a value. -->
   <UserControl.Resources>
     <DataTemplate x:Key="PasteRow" x:DataType="vm:EnvPastePreviewRow">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,2">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,2">
         <StackPanel Spacing="2" VerticalAlignment="Center">
           <DockPanel>
             <!-- The name speaks for both, as "DATABASE_URL, field on acme-api, stage dev", so the arrow and dot are never read out. -->
@@ -21,12 +21,19 @@
                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Destination}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
           </DockPanel>
           <TextBlock Classes="size-11 muted" Text="{Binding Also}" IsVisible="{Binding HasAlso}" TextWrapping="Wrap" />
-          <TextBlock Classes="size-11 muted" Text="{Binding TypeText}" IsVisible="{Binding HasType}" />
           <!-- Link to stores a reference to the one other item's field holding the same value, so the value lives once. -->
           <CheckBox Classes="sm" Content="{Binding LinkLabel}" IsVisible="{Binding HasLink}" IsChecked="{Binding IsLinked, Mode=OneWay}" Command="{Binding ToggleLink}" />
         </StackPanel>
         <TextBlock Grid.Column="1" Classes="size-13 secondary" Classes.danger="{Binding IsRefused}" Text="{Binding Change}" TextWrapping="Wrap" MaxWidth="320"
                    TextAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" />
+        <!-- The type it is written as: "guessed Secret" until the person chooses one from the shared type menu, which opens to the chip's left. -->
+        <Button Grid.Column="2" Classes="ghost sm type-chip" IsVisible="{Binding HasTypeMenu}" VerticalAlignment="Center"
+                views:FieldTypeFlyout.Menu="{Binding TypeMenu}" AutomationProperties.Name="{Binding TypeSpoken}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Classes="size-12 secondary" Text="{Binding TypeChip}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
       </Grid>
     </DataTemplate>
   </UserControl.Resources>

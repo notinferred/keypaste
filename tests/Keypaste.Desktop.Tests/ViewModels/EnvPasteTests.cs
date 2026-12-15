@@ -97,9 +97,12 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Null(project.Paste.NewType.Type);
     }
 
-    /// <summary>A pasted line shows its guessed type, and Link to, offered where one other item holds its value, stores a reference rather than a copy.</summary>
+    /// <summary>
+    /// A pasted line shows its guessed type on its chip, and Link to, offered where one other item holds its value, starts ticked and makes the line a
+    /// Reference; unticked, it is copied as its guessed type again.
+    /// </summary>
     [Fact]
-    public async Task A_pasted_line_shows_its_type_and_Link_to_stores_a_reference()
+    public async Task A_pasted_line_shows_its_guessed_type_and_Link_to_starts_ticked_as_a_reference()
     {
         var mail = new EntryName("services", "Mail");
         _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Password = _pastedValue });
@@ -112,13 +115,18 @@ public sealed class EnvPasteTests : IDisposable
         Assert.True(project.Paste.IsPreviewing, screen.Error);
 
         var smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
-        Assert.Equal(("secret, guessed", "Link to Mail · password", false), (smtp.TypeText, smtp.LinkLabel, smtp.IsLinked));
-        Assert.Equal(("checkbox, guessed", false), (project.Paste.Rows.Single(row => row.Key == "DEBUG").TypeText, project.Paste.Rows.Single(row => row.Key == "DEBUG").HasLink));
+        Assert.Equal(("Link to Mail · password", true, FieldType.Reference), (smtp.LinkLabel, smtp.IsLinked, smtp.Type));
+        Assert.Equal("Reference", smtp.TypeChip);
+        var debug = project.Paste.Rows.Single(row => row.Key == "DEBUG");
+        Assert.Equal(("guessed Checkbox", false), (debug.TypeChip, debug.HasLink));
+        Assert.DoesNotContain(debug.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered);
+        Assert.Contains(smtp.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered && option.IsChosen);
 
         smtp.ToggleLink!.Execute(null);
-
         smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
-        Assert.Equal(("reference", true), (smtp.TypeText, smtp.IsLinked));
+        Assert.Equal(("guessed Secret", false), (smtp.TypeChip, smtp.IsLinked));
+
+        smtp.ToggleLink!.Execute(null);
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Error);
@@ -126,6 +134,70 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal(FieldReferences.To(mail with { Uuid = _session.Unlocked.EntryUuid(mail) }, "password"), _session.Unlocked.ReadField(item, "SMTP_PASSWORD"));
         Assert.Equal(FieldType.Reference, _session.Unlocked.TypeOfCustom(item, "SMTP_PASSWORD"));
         Assert.True(project.Paste.IsZeroed);
+    }
+
+    /// <summary>A type chosen from a line's chip is the one written, no longer marked guessed; choosing Reference links the line, another type unlinks it.</summary>
+    [Fact]
+    public async Task A_type_chosen_on_a_pasted_line_is_written_unguessed_and_Reference_links_it()
+    {
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Password = _pastedValue });
+        _session.Unlocked.Save();
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        _clipboard.Plant($"NEWSLETTER_LIST_ID=list-demo-77\nSMTP_PASSWORD={_pastedValue}\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        var list = project.Paste.Rows.Single(row => row.Key == "NEWSLETTER_LIST_ID");
+        Assert.True(list.TypeGuessed);
+
+        list.TypeMenu!.Options.Single(option => option.Type == FieldType.Text).Command.Execute(list.TypeMenu.Options.Single(option => option.Type == FieldType.Text));
+        list = project.Paste.Rows.Single(row => row.Key == "NEWSLETTER_LIST_ID");
+        Assert.Equal((FieldType.Text, false, "Text"), (list.Type, list.TypeGuessed, list.TypeChip));
+        Assert.Contains(list.TypeMenu!.Options, option => option.Type == FieldType.Text && option.IsChosen && !option.IsGuessed);
+
+        // Secret on a linked line copies it as a Secret; Reference from the menu links it again.
+        var smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
+        var secret = smtp.TypeMenu!.Options.Single(option => option.Type == FieldType.Secret);
+        secret.Command.Execute(secret);
+        smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
+        Assert.Equal((false, FieldType.Secret, false), (smtp.IsLinked, smtp.Type, smtp.TypeGuessed));
+        var reference = smtp.TypeMenu!.Options.Single(option => option.Type == FieldType.Reference);
+        reference.Command.Execute(reference);
+        smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
+        Assert.Equal((true, FieldType.Reference), (smtp.IsLinked, smtp.Type));
+        secret = smtp.TypeMenu!.Options.Single(option => option.Type == FieldType.Secret);
+        secret.Command.Execute(secret);
+
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        var listField = Assert.Single(_session.Unlocked.Fields(EnvStore.VariableItem("acme-api", "NEWSLETTER_LIST_ID"))!);
+        Assert.Equal((FieldType.Text, false), (listField.Type, listField.IsTypeGuessed));
+        var smtpItem = EnvStore.VariableItem("acme-api", "SMTP_PASSWORD");
+        Assert.Equal(_pastedValue, _session.Unlocked.ReadField(smtpItem, "SMTP_PASSWORD"));
+        var smtpField = Assert.Single(_session.Unlocked.Fields(smtpItem)!);
+        Assert.Equal((FieldType.Secret, false), (smtpField.Type, smtpField.IsTypeGuessed));
+    }
+
+    /// <summary>A type the value does not fit refuses its line and says why, and its chip stays, so another type can be chosen.</summary>
+    [Fact]
+    public async Task A_chosen_type_the_value_does_not_fit_refuses_the_line_and_keeps_its_chip()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        _clipboard.Plant("NODE_ENV=production\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        var row = project.Paste.Rows.Single();
+        var checkbox = row.TypeMenu!.Options.Single(option => option.Type == FieldType.Checkbox);
+        checkbox.Command.Execute(checkbox);
+
+        row = project.Paste.Rows.Single();
+        Assert.True(row.IsRefused);
+        Assert.Equal("Checkbox", row.TypeChip);
+        var text = row.TypeMenu!.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+        Assert.False(project.Paste.Rows.Single().IsRefused);
     }
 
     /// <summary>Import as variables previews an item's .env text as a paste is previewed, and saves it on Save.</summary>

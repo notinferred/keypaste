@@ -62,7 +62,7 @@ public static class EnvImport
 
         List<KeyValuePair<string, string>> variables = [.. document.Variables.Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
         var links = link ? store.LinkOffers(project, variables) : new Dictionary<string, EntryReference>(StringComparer.Ordinal);
-        return store.Plan(project, profile, Linked(variables, links), entry, ReferenceTypes(links));
+        return store.Plan(project, profile, Linked(variables, links), entry, TypesOf(links, null));
     }
 
     /// <summary>
@@ -159,9 +159,18 @@ public static class EnvImport
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
         [.. variables.Select(variable => links.TryGetValue(variable.Key, out var reference) ? KeyValuePair.Create(variable.Key, FieldReferences.To(reference.Entry, reference.Field)) : variable)];
 
-    /// <summary>Each linked variable typed as a reference.</summary>
-    private static Dictionary<string, FieldType> ReferenceTypes(IReadOnlyDictionary<string, EntryReference> links) =>
-        links.Keys.ToDictionary(key => key, _ => FieldType.Reference, StringComparer.Ordinal);
+    /// <summary>Each variable typed as the person chose, and each linked one as a reference whatever was chosen.</summary>
+    private static Dictionary<string, FieldType> TypesOf(IReadOnlyDictionary<string, EntryReference> links, IReadOnlyDictionary<string, FieldType>? chosen)
+    {
+        Dictionary<string, FieldType> types = chosen is null ? new(StringComparer.Ordinal) : new(chosen, StringComparer.Ordinal);
+
+        foreach (var key in links.Keys)
+        {
+            types[key] = FieldType.Reference;
+        }
+
+        return types;
+    }
 
     /// <summary>
     /// Plans saving pasted text, a whole <c>.env</c> or one <c>NAME=value</c>, into one stage of a project, judging each line
@@ -172,6 +181,7 @@ public static class EnvImport
     /// <param name="stage">The stage's name.</param>
     /// <param name="text">The pasted text, read from the clipboard into memory the caller clears; nothing here keeps it.</param>
     /// <param name="linked">The variables to link to the field <see cref="EnvPasteRow.LinkTo"/> offers rather than copy; a name with no offer is copied.</param>
+    /// <param name="types">The type the person chose for a variable, by name, written unguessed; a variable not named here keeps its type or is guessed, and a linked one is a reference.</param>
     /// <returns>Each line's row, and the write of the rows nothing refused.</returns>
     /// <remarks>
     /// A paste with a line the reader cannot read saves nothing, since the lines after it may not be what they look like.
@@ -180,7 +190,7 @@ public static class EnvImport
     /// is a <see cref="FieldType.Reference"/>.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, IReadOnlySet<string>? linked = null)
+    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, IReadOnlySet<string>? linked = null, IReadOnlyDictionary<string, FieldType>? types = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(project);
@@ -226,7 +236,7 @@ public static class EnvImport
         List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
         var offers = store.LinkOffers(project, kept);
         var links = offers.Where(offer => linked?.Contains(offer.Key) == true).ToDictionary(StringComparer.Ordinal);
-        var write = store.PlanEach(project, stage, Linked(kept, links), ReferenceTypes(links), out var vaultRefusals);
+        var write = store.PlanEach(project, stage, Linked(kept, links), TypesOf(links, types), out var vaultRefusals);
 
         foreach (var (key, reason) in vaultRefusals)
         {
