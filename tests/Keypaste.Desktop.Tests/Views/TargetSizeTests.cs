@@ -14,19 +14,21 @@ public sealed class TargetSizeTests
     private const double _minimum = 20;
 
     [Fact]
-    public Task The_sidebars_folds_and_the_rails_Lock_are_large_enough() => HeadlessSession.On(() =>
+    public Task The_title_bars_New_and_Lock_the_vault_heading_and_the_rails_places_are_large_enough() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-targets-", secondVault: "acme");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
 
-        var buttons = shell.Window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToList();
-        var folds = buttons.Where(button => button.Classes.Contains("fold")).ToList();
-
-        Assert.NotEmpty(folds);
-        Assert.All(folds, AssertLargeEnough);
-
+        AssertLargeEnough(shell.Named<Button>("NewButton"));
         AssertLargeEnough(shell.Named<Button>("LockButton"));
+        AssertLargeEnough(shell.Named<Button>("VaultHeading"));
+
+        shell.Window.Width = 820;
+        shell.Frame();
+        var places = shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(places);
+        Assert.All(places, place => Assert.True(place.Bounds.Width >= _minimum && place.Bounds.Height >= _minimum, $"{place.DataContext} is {place.Bounds.Width}x{place.Bounds.Height}"));
     });
 
     [Fact]

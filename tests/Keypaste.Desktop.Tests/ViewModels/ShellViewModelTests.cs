@@ -51,46 +51,39 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public void The_rail_holds_the_four_places_and_the_sidebar_the_vaults_places_under_its_heading()
+    public void The_sidebar_holds_the_vaults_places_and_its_foot_Security_Agents_and_Settings()
     {
         using var shell = Shell();
 
-        Assert.Equal(["Items", "Agents", "Security", "Settings"], shell.RailPlaces.Select(item => item.Title));
+        Assert.Equal(["Security", "Agents", "Settings"], shell.FootPlaces.Select(item => item.Title));
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
-        Assert.False(shell.ShowsAccounts);
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 4", "Logins 2", "Projects 1", "Work 1", "Trash", "Smart groups"], Titles(shell));
+        Assert.Equal(shell.VaultInView.Title, shell.VaultHeading.Title);
+        Assert.Equal(["All items 4", "Favorites", "Projects", "billing", "Folders", "Work 1", "Trash"], Titles(shell));
     }
 
-    /// <summary>The one vault heads its places as a mail account heads its folders, and folds them away, with no account around it.</summary>
+    /// <summary>The kinds leave the sidebar for the list header's All kinds menu, which narrows All items, and Projects and Trash are places of their own.</summary>
     [Fact]
-    public void The_only_vaults_heading_folds_its_places()
-    {
-        using var shell = Shell();
-        var heading = shell.SidebarRows.OfType<VaultRow>().Single();
-
-        shell.Fold(heading, open: false);
-
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "Smart groups"], Titles(shell));
-        Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow);
-
-        shell.Fold(shell.SidebarRows.OfType<VaultRow>().Single(), open: true);
-
-        Assert.Contains("All items 4", Titles(shell));
-    }
-
-    [Fact]
-    public void Each_place_lists_its_kind_of_item_and_names_its_vault()
+    public void All_kinds_narrows_All_items_to_one_kind_and_Projects_and_Trash_are_places_of_their_own()
     {
         using var shell = Shell();
 
-        shell.SelectedSidebarRow = shell.Place(ItemPlace.Logins);
-        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal("Logins", entries.ListTitle);
+        var entries = shell.ShowKind(ItemPlace.Logins);
+        Assert.Equal("All items", entries.ListTitle);
+        Assert.Equal("Logins", entries.KindTitle);
         Assert.Equal("test", entries.ListSubtitle);
         Assert.Equal(2, entries.Rows.Count);
         Assert.DoesNotContain(entries.Rows, row => row.Kind == EntryKind.Project);
-        Assert.Equal(shell.Place(ItemPlace.Logins), shell.SelectedSidebarRow);
+        Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);
+        Assert.Equal([true], entries.KindChoices.Where(choice => choice.Kind == ItemPlace.Logins).Select(choice => choice.IsChosen));
+
+        // The kind holds while the screen is made again, and All kinds lists every item once more.
+        shell.GoTo(2);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
+        entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        Assert.Equal("Logins", entries.KindTitle);
+        entries.ChooseKindCommand.Execute(ItemPlace.All);
+        Assert.Equal(4, entries.Rows.Count);
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Trash);
         Assert.IsType<TrashViewModel>(shell.Content);
@@ -101,7 +94,8 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.False(shell.HasBack);
         Assert.Equal(["billing"], Assert.IsType<EnvSetsViewModel>(shell.Content).Rows.Select(row => row.Name));
-        Assert.DoesNotContain(shell.SidebarRows, row => row is ProjectRow);
+        Assert.Equal(shell.Place(ItemPlace.Environments), shell.SelectedSidebarRow);
+        Assert.Contains(shell.SidebarRows, row => row is ProjectRow { Name: "billing" });
     }
 
     [Fact]
@@ -192,9 +186,9 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Contains(entries.Rows, row => row.GroupPath == "Work");
     }
 
-    /// <summary>An identity, an SSH key and a Wi-Fi network, which no kind's place lists, are counted and listed under Other, after Notes and before Trash.</summary>
+    /// <summary>An identity, an SSH key and a Wi-Fi network, which no other kind lists, are listed under Other, the All kinds menu's last.</summary>
     [Fact]
-    public void Items_no_kinds_place_lists_are_counted_and_listed_under_Other_before_Trash()
+    public void Items_no_other_kind_lists_are_listed_under_Other_last_in_All_kinds()
     {
         var vault = _session.Unlocked!;
         foreach (var (title, kind) in new[] { ("deploy key", ItemKind.SshKey), ("office", ItemKind.Wifi) })
@@ -208,25 +202,22 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["Favorites", shell.VaultInView.Title, "All items 8", "Logins 2", "Projects 1", "Notes 1", "Other 3", "Work 5", "Trash", "Smart groups"], Titles(shell));
+        Assert.Equal(["All items 8", "Favorites", "Projects", "billing", "Folders", "Work 5", "Trash"], Titles(shell));
 
-        shell.SelectedSidebarRow = shell.Place(ItemPlace.Other);
-        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal("Other", entries.ListTitle);
+        var entries = shell.ShowKind(ItemPlace.Other);
+        Assert.Equal("Other", entries.KindTitle);
         Assert.Equal(["deploy key", "me", "office"], entries.Rows.Select(row => row.Title).Order(StringComparer.Ordinal));
         Assert.Equal("3", entries.ListCount);
-        Assert.Equal(shell.Place(ItemPlace.Other), shell.SelectedSidebarRow);
+        Assert.Equal(ItemPlace.Other, entries.KindChoices[^1].Kind);
     }
 
     private static IEnumerable<string> Titles(ShellViewModel shell) =>
         shell.SidebarRows.Select(row => row switch
         {
             PlaceRow place => place.Count.Length > 0 ? $"{place.Title} {place.Count}" : place.Title,
-            AccountRow account => account.Title,
-            VaultRow vault => vault.Title,
+            SectionRow section => section.Title,
             ProjectRow project => project.Name,
             FolderRow folder => folder.Count.Length > 0 ? $"{folder.Name} {folder.Count}" : folder.Name,
-            SmartGroupsHeading heading => heading.Title,
             _ => "?",
         });
 
@@ -237,7 +228,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.True(shell.GoTo(3));
         Assert.IsType<RecommendationsViewModel>(shell.Content);
-        Assert.Equal("Security", shell.SelectedRailPlace?.Title);
+        Assert.Equal("Security", shell.SelectedFootPlace?.Title);
         Assert.Null(shell.SelectedSidebarRow);
 
         Assert.True(shell.GoTo(4));
@@ -245,7 +236,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.True(shell.GoTo(2));
         Assert.IsType<AgentActivityViewModel>(shell.Content);
-        Assert.Equal("Agents", shell.SelectedRailPlace?.Title);
+        Assert.Equal("Agents", shell.SelectedFootPlace?.Title);
 
         Assert.False(shell.GoTo(5));
         Assert.IsType<AgentActivityViewModel>(shell.Content);
@@ -257,7 +248,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
 
         shell.Current = Destinations.Of(DestinationKind.Log);
-        Assert.Equal("Agents", shell.SelectedRailPlace?.Title);
+        Assert.Equal("Agents", shell.SelectedFootPlace?.Title);
         Assert.True(shell.HasBack);
         Assert.Equal("Agents", shell.BackTitle);
         Assert.Equal("Activity", shell.CurrentTitle);
@@ -285,7 +276,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         shell.OpenSettings(SettingsSectionChoice.Diagnostics);
         Assert.IsType<DiagnosticsViewModel>(shell.Content);
-        Assert.Equal("Settings", shell.SelectedRailPlace?.Title);
+        Assert.Equal("Settings", shell.SelectedFootPlace?.Title);
         Assert.False(shell.HasBack);
         Assert.Equal(0, shell.Current.Shortcut);
 
@@ -312,7 +303,7 @@ public sealed class ShellViewModelTests : IDisposable
     {
         using var shell = Shell();
 
-        Assert.Equal("4", shell.Place(ItemPlace.All).Count);
+        Assert.Equal("4", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
         Assert.Equal([new ProjectRow("billing", 2)], shell.Projects);
     }
 
@@ -601,13 +592,13 @@ public sealed class ShellViewModelTests : IDisposable
     public void Without_an_authority_the_agents_row_has_a_dot_that_is_not_live()
     {
         using var shell = Shell();
-        var agents = shell.RailPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
+        var agents = shell.FootPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
 
         Assert.False(shell.AgentsServing);
         Assert.True(agents.HasDot);
         Assert.False(agents.DotLive);
         Assert.Equal("Agents · Not answering agents", agents.RailTip);
-        Assert.False(shell.RailPlaces.Single(item => item.Destination.Kind == DestinationKind.Entries).HasDot);
+        Assert.False(shell.FootPlaces.Single(item => item.Destination.Kind == DestinationKind.Recommendations).HasDot);
     }
 
     [Fact]

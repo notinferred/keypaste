@@ -65,6 +65,7 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(ListedRows));
             OnPropertyChanged(nameof(OrderChoices));
+            OnPropertyChanged(nameof(OrderTitle));
         }
     }
 

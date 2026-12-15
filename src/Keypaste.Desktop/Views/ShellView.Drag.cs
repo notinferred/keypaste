@@ -36,17 +36,12 @@ internal sealed partial class ShellView
         e.DragEffects = DragDropEffects.Copy;
     }
 
-    /// <summary>Items dragged from the list: a folder of their vault under the pointer is framed with what dropping does, and the rail opens a narrow window's sidebar.</summary>
+    /// <summary>Items dragged from the list: a folder of their vault under the pointer is framed with what dropping does.</summary>
     private void OverFolder(DragEventArgs e)
     {
         if (_shell is not { } shell)
         {
             return;
-        }
-
-        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().Any(visual => visual is Control { Name: "Rail" }) == true)
-        {
-            shell.OpenSidebarOverlay();
         }
 
         if (FolderUnder(e) is { DataContext: FolderRow row } folder && shell.DropCaption(row) is { } caption)

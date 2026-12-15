@@ -62,6 +62,18 @@ internal sealed partial class MainWindow : Window
         };
 
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+        this.FindControl<Button>("FirstCloseDone")!.Click += (_, _) => AnswerFirstClose(this.FindControl<RadioButton>("KeepRunning")!.IsChecked == true);
+        AddHandler(
+            KeyDownEvent,
+            (_, e) =>
+            {
+                if (e.Key == Key.Escape && AsksFirstClose)
+                {
+                    e.Handled = true;
+                    AnswerFirstClose(null);
+                }
+            },
+            RoutingStrategies.Tunnel);
 
         ApplyZoom();
         InterfaceZoom.Changed += ApplyZoom;
@@ -162,7 +174,6 @@ internal sealed partial class MainWindow : Window
             this[!BackgroundProperty] = this.GetResourceObservable("KpWindow").ToBinding();
         }
 
-        (root.Content as ShellView)?.ShowVibrancy(vibrant);
     }
 
     /// <summary>Opens the window as it was left, on the screen it was on or brought back onto one, before it shows.</summary>
@@ -282,6 +293,41 @@ internal sealed partial class MainWindow : Window
     /// </summary>
     internal IInputElement? EditTarget =>
         _beforeMenu is Visual visual && GetTopLevel(visual) == this ? _beforeMenu : FocusManager?.GetFocusedElement();
+
+    private Action<bool>? _firstCloseAnswered;
+
+    /// <summary>Whether the first-close sheet is asking.</summary>
+    internal bool AsksFirstClose => this.FindControl<Border>("FirstClose")!.IsVisible;
+
+    /// <summary>
+    /// Asks, over whatever the window shows, whether closing keeps keypaste running in the menu bar or tray: Keep running or Quit when closed,
+    /// <paramref name="keepRunning"/> chosen first. Done answers; Escape leaves the window open and asks again at the next close.
+    /// </summary>
+    internal void AskFirstClose(bool keepRunning, Action<bool> answered)
+    {
+        ArgumentNullException.ThrowIfNull(answered);
+
+        var tray = WindowChrome.System == TitleBarSystem.MacOS;
+        this.FindControl<TextBlock>("FirstCloseTitle")!.Text = tray ? Keypaste.Desktop.Resources.Strings.FirstCloseTitleMac : Keypaste.Desktop.Resources.Strings.FirstCloseTitleTray;
+        this.FindControl<TextBlock>("FirstCloseLine")!.Text = tray ? Keypaste.Desktop.Resources.Strings.FirstCloseLineMac : Keypaste.Desktop.Resources.Strings.FirstCloseLineTray;
+        this.FindControl<RadioButton>("KeepRunning")!.IsChecked = keepRunning;
+        this.FindControl<RadioButton>("QuitWhenClosed")!.IsChecked = !keepRunning;
+        _firstCloseAnswered = answered;
+        this.FindControl<Border>("FirstClose")!.IsVisible = true;
+        Dispatcher.UIThread.Post(() => this.FindControl<Button>("FirstCloseDone")!.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+    }
+
+    private void AnswerFirstClose(bool? keepRunning)
+    {
+        var answered = _firstCloseAnswered;
+        _firstCloseAnswered = null;
+        this.FindControl<Border>("FirstClose")!.IsVisible = false;
+
+        if (keepRunning is { } keep)
+        {
+            answered?.Invoke(keep);
+        }
+    }
 
     /// <summary>Shows the menu button, which only Windows and Linux use, with the menus it opens.</summary>
     internal void UseMenuButton(MenuFlyout menus)

@@ -307,7 +307,7 @@ public sealed class WaitingListTests
             await Until(() => acme.Session.IsUnlocked && app.UnlockCard is null);
             Assert.False(card.IsVisible);
             Assert.Equal(UnlockWaitState.Unlocked, app.WaitingList!.StateOf(token!));
-            await Until(() => shell.SidebarRows.OfType<VaultRow>().Any(row => ReferenceEquals(row.Vault.Session, acme.Session) && !row.IsLocked));
+            await Until(() => shell.VaultMenuRows.Any(row => ReferenceEquals(row.Vault.Session, acme.Session) && !row.IsLocked));
         });
 
     [Fact]
@@ -621,7 +621,7 @@ public sealed class WaitingListTests
     private static DesktopPreferences Tray(TempHome home)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true });
+        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
         return preferences;
     }
 

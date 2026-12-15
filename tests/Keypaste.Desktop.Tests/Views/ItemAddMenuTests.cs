@@ -14,8 +14,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// The toolbar's New item is the one add control, a split button: its face makes the place's kind, else a login (⌘N), and its arrow opens a menu naming the
-/// vault, the common kinds, the kinds made last in that vault and More templates… (⇧⌘N).
+/// The title bar's New is the one add control: it opens a menu naming the vault, the common kinds, the kinds made last in that vault and More
+/// templates… (⇧⌘N), then Project…, Folder…, Import… and Generate password; ⌘N makes the kind the list shows, else a login.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
@@ -23,26 +23,25 @@ public sealed class ItemAddMenuTests
     private static readonly KeyModifiers _command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     [Fact]
-    public Task The_face_makes_the_kind_of_the_place_in_view_else_a_login() => HeadlessSession.On(() =>
+    public Task New_opens_its_menu_and_the_chord_makes_the_kind_the_list_shows_else_a_login() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-add-face-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var face = shell.Named<Button>("NewItemButton");
+        var button = shell.Named<Button>("NewButton");
 
-        Assert.Null(face.Flyout);
-        Assert.Equal(Strings.NewItem, Avalonia.Automation.AutomationProperties.GetName(face));
-        Assert.NotNull(shell.Named<Button>("NewItemMenuButton").Flyout);
-        Assert.False(string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("NewItemMenuButton"))));
+        Assert.NotNull(button.Flyout);
+        Assert.Equal(Strings.NewLabel, Avalonia.Automation.AutomationProperties.GetName(button));
+        var newItem = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemLabel);
 
-        shell.Tap(face);
+        shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
         RenderedShell.Drain();
         Assert.Equal(ItemTemplate.Login, items.NewItem!.Template);
         items.CancelAddCommand.Execute(null);
         RenderedShell.Drain();
 
-        items.Place = ItemPlace.ApiKeys;
+        items.ChooseKindCommand.Execute(ItemPlace.ApiKeys);
         RenderedShell.Drain();
-        shell.Tap(face);
+        shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
         RenderedShell.Drain();
         Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
     });
@@ -53,7 +52,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
 
         // A heading, not a command: drawn as one and never dimmed as a disabled row is, and the keyboard passes over it.
@@ -64,14 +63,16 @@ public sealed class ItemAddMenuTests
         Assert.False(heading.Focusable);
         Assert.Equal(Avalonia.Automation.Peers.AutomationControlType.Text, Avalonia.Automation.AutomationProperties.GetControlTypeOverride(heading));
 
-        Assert.Equal(TemplateChoice.Common.Select(kind => kind.MenuLabel).Append(Strings.MoreTemplatesLabel), rows.Skip(1).Select(row => row.Header));
+        string[] rest = [Strings.NewProjectLabel, Strings.NewFolderLabel, Strings.ImportFromAnotherAppLabel, Strings.GeneratePasswordXf22f07];
+        Assert.Equal(TemplateChoice.Common.Select(kind => kind.MenuLabel).Append(Strings.MoreTemplatesLabel).Concat(rest), rows.Skip(1).Select(row => row.Header));
         Assert.All(rows.Skip(1), row => Assert.IsType<KpIcon>(row.Icon));
         Assert.Equal(rows.Select(row => row.Header), Menus.Rows(menu).Where(row => row.IsVisible).Select(row => row.Header));
 
-        // In All items the face makes a login, so the login's row carries ⌘N; More templates… carries ⇧⌘N.
-        Assert.Equal(new KeyGesture(Key.N, _command), rows[1].InputGesture);
-        Assert.All(rows.Skip(2).SkipLast(1), row => Assert.Null(row.InputGesture));
-        Assert.Equal(new KeyGesture(Key.N, _command | KeyModifiers.Shift), rows[^1].InputGesture);
+        // In All items ⌘N makes a login, so the login's row carries it; More templates… carries ⇧⌘N.
+        var templates = rows.Skip(1).SkipLast(rest.Length).ToList();
+        Assert.Equal(new KeyGesture(Key.N, _command), templates[0].InputGesture);
+        Assert.All(templates.Skip(1).SkipLast(1), row => Assert.Null(row.InputGesture));
+        Assert.Equal(new KeyGesture(Key.N, _command | KeyModifiers.Shift), templates[^1].InputGesture);
 
         Menus.Choose(menu, Menus.Item(menu, "MoreTemplates"));
 
@@ -93,10 +94,10 @@ public sealed class ItemAddMenuTests
             RenderedShell.Drain();
         }
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).Skip(1).ToList();
 
-        string[] expected = [.. TemplateChoice.Common.Select(kind => kind.MenuLabel), TemplateChoice.Of(ItemTemplate.Wifi).MenuLabel, TemplateChoice.Of(ItemTemplate.SshKey).MenuLabel, Strings.MoreTemplatesLabel];
+        string[] expected = [.. TemplateChoice.Common.Select(kind => kind.MenuLabel), TemplateChoice.Of(ItemTemplate.Wifi).MenuLabel, TemplateChoice.Of(ItemTemplate.SshKey).MenuLabel, Strings.MoreTemplatesLabel, Strings.NewProjectLabel, Strings.NewFolderLabel, Strings.ImportFromAnotherAppLabel, Strings.GeneratePasswordXf22f07];
         Assert.Equal(expected, rows.Select(row => row.Header));
         Assert.Equal(expected, Menus.Rows(menu).Where(row => row.IsVisible && !row.Classes.Contains("heading")).Select(row => row.Header));
         Assert.Equal(["Login", "Wifi", "SshKey"], shell.Shell.Preferences.Current.KindsUsedIn(shell.Session.VaultPath!).Take(3));
@@ -108,7 +109,7 @@ public sealed class ItemAddMenuTests
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task The_menu_opens_4px_under_the_split_button_aligned_to_it_with_a_shadow(int percent) => HeadlessSession.On(() =>
+    public Task The_menu_opens_4px_under_New_aligned_to_it_with_a_shadow(int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
 
@@ -116,12 +117,14 @@ public sealed class ItemAddMenuTests
         {
             using var shell = new RenderedShell("keypaste-item-add-place-");
             shell.Show<EntriesViewModel>(DestinationKind.Entries);
-            var split = shell.Named<Border>("NewItemSplit");
+            var button = shell.Named<Button>("NewButton");
 
-            var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+            var (menu, _) = shell.OpenMenu("NewButton");
             var chrome = Chrome(menu);
-            var under = split.PointToScreen(new Point(0, split.Bounds.Height));
-            var top = chrome.PointToScreen(default);
+
+            // Under New, its left edge under New's on Windows and Linux, and its right edge under New's on macOS, where New sits at the bar's right.
+            var under = button.PointToScreen(new Point(WindowChrome.ActionsAtEnd ? button.Bounds.Width : 0, button.Bounds.Height));
+            var top = chrome.PointToScreen(new Point(WindowChrome.ActionsAtEnd ? chrome.Bounds.Width : 0, 0));
 
             Assert.InRange(top.X, under.X - 1, under.X + 1);
             Assert.InRange(top.Y - under.Y, (4 * percent / 100) - 1, (4 * percent / 100) + 1);
@@ -158,7 +161,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-motion-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var presenter = Menus.Presenter(menu);
         Assert.Equal(RelativePoint.TopLeft, presenter.RenderTransformOrigin);
 
@@ -193,7 +196,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-reduced-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var presenter = Menus.Presenter(menu);
         Assert.Null(presenter.RenderTransform);
 
@@ -216,8 +219,8 @@ public sealed class ItemAddMenuTests
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
         // As a person opens it from the keyboard: the arrow holds the keyboard as its menu opens.
-        shell.Named<Button>("NewItemMenuButton").Focus(NavigationMethod.Tab);
-        var (menu, drawn) = shell.OpenMenu("NewItemMenuButton");
+        shell.Named<Button>("NewButton").Focus(NavigationMethod.Tab);
+        var (menu, drawn) = shell.OpenMenu("NewButton");
         motion.Advance(MenuMotion.Entering);
 
         drawn.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -234,7 +237,7 @@ public sealed class ItemAddMenuTests
         motion.Advance(MenuMotion.Leaving);
         Assert.False(menu.IsOpen);
         Assert.False(items.IsAdding, "Enter chose a row of a closing menu");
-        Assert.Same(shell.Named<Button>("NewItemMenuButton"), shell.Window.FocusManager?.GetFocusedElement());
+        Assert.Same(shell.Named<Button>("NewButton"), shell.Window.FocusManager?.GetFocusedElement());
     });
 
     [Fact]
@@ -243,7 +246,7 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-enter-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, drawn) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, drawn) = shell.OpenMenu("NewButton");
         Menus.WaitOutTheEntrance();
         drawn.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         drawn.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
@@ -262,10 +265,10 @@ public sealed class ItemAddMenuTests
         using var shell = new RenderedShell("keypaste-item-add-insets-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var presenter = Menus.Presenter(menu);
         var fill = Menus.Rows(menu).First(row => row.Focusable).GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LayoutRoot");
-        var separator = presenter.GetVisualDescendants().OfType<Separator>().Single();
+        var separator = presenter.GetVisualDescendants().OfType<Separator>().First(line => line.IsVisible);
         var fillLeft = fill.TranslatePoint(default, presenter)!.Value.X;
         var separatorLeft = separator.TranslatePoint(default, presenter)!.Value.X;
 
@@ -283,7 +286,7 @@ public sealed class ItemAddMenuTests
         items.Place = ItemPlace.ApiKeys;
         RenderedShell.Drain();
 
-        var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+        var (menu, _) = shell.OpenMenu("NewButton");
         var marked = menu.Items.OfType<MenuItem>().Where(row => row.InputGesture == new KeyGesture(Key.N, _command)).ToList();
         Assert.Equal(ItemTemplate.ApiKey, Assert.Single(marked).CommandParameter);
         menu.Hide();
@@ -303,7 +306,7 @@ public sealed class ItemAddMenuTests
 
         foreach (var kind in TemplateChoice.Common)
         {
-            var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+            var (menu, _) = shell.OpenMenu("NewButton");
             Menus.Choose(menu, menu.Items.OfType<MenuItem>().First(entry => Equals(entry.CommandParameter, kind.Template)));
 
             // An environment is a project's stage: Environment… names a new project, not an item no project holds.

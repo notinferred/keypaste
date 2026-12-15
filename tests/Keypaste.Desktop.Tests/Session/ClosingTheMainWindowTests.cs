@@ -94,6 +94,112 @@ public sealed class ClosingTheMainWindowTests
             Assert.DoesNotContain(main, lifetime.Windows);
         });
 
+    /// <summary>
+    /// The first close asks what closing does: a new person has Keep running chosen, Done keeps the window in the
+    /// tray, and the answer is kept, so the next close asks nothing; Escape leaves the window open and asks again at the next close.
+    /// </summary>
+    [Fact]
+    public Task The_first_close_asks_once_with_Keep_running_chosen_and_keeps_the_answer() =>
+        HeadlessSession.On(() =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, TrayHostsIcons = true };
+            app.Launch(lifetime);
+            var requested = false;
+            lifetime.ShutdownRequested += (_, e) =>
+            {
+                requested = true;
+                e.Cancel = true;
+            };
+            var main = (MainWindow)lifetime.MainWindow!;
+            main.Show();
+
+            main.Close();
+            Assert.True(main.IsVisible, "the first close closed the window without asking");
+            Assert.True(main.AsksFirstClose);
+            Assert.True(main.FindControl<RadioButton>("KeepRunning")!.IsChecked);
+            Assert.Equal(OperatingSystem.IsMacOS() ? Keypaste.Desktop.Resources.Strings.FirstCloseTitleMac : Keypaste.Desktop.Resources.Strings.FirstCloseTitleTray, main.FindControl<TextBlock>("FirstCloseTitle")!.Text);
+
+            // Escape leaves the window as it was and asks nothing yet.
+            WindowInput.Escape(main);
+            Assert.False(main.AsksFirstClose);
+            Assert.True(main.IsVisible);
+            Assert.False(preferences.Current.CloseAsked);
+
+            main.Close();
+            Assert.True(main.AsksFirstClose);
+            main.FindControl<Button>("FirstCloseDone")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(main.IsVisible);
+            Assert.False(requested, "Keep running asked the app to quit");
+            Assert.True(preferences.Current.CloseAsked);
+            Assert.True(preferences.Current.StayInTray);
+            Assert.True(app.Tray!.IsShown);
+
+            Item(app, AppTray.OpenHeader).Command!.Press();
+            main.Close();
+            Assert.False(main.AsksFirstClose);
+            Assert.False(main.IsVisible);
+        });
+
+    /// <summary>A person who used an earlier version is asked once too, at their next close, with what closing did for them chosen.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_earlier_versions_person_is_asked_once_with_their_behaviour_chosen(bool stayed) =>
+        HeadlessSession.On(() =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(AppSettings.Default with { StayInTray = stayed, Window = new WindowLayout(40, 40, 1280, 800, WindowMode.Normal, false) });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, TrayHostsIcons = true };
+            app.Launch(lifetime);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            var main = (MainWindow)lifetime.MainWindow!;
+            main.Show();
+
+            main.Close();
+
+            Assert.True(main.AsksFirstClose);
+            Assert.Equal(stayed, main.FindControl<RadioButton>("KeepRunning")!.IsChecked);
+            Assert.Equal(!stayed, main.FindControl<RadioButton>("QuitWhenClosed")!.IsChecked);
+            WindowInput.Escape(main);
+        });
+
+    /// <summary>Where the desktop shows no tray icon, as Linux without a StatusNotifierWatcher, closing quits and the sheet is not shown.</summary>
+    [Fact]
+    public Task Without_a_tray_closing_quits_and_asks_nothing() =>
+        HeadlessSession.On(() =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(AppSettings.Default with { StayInTray = false });
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, TrayHostsIcons = false };
+            app.Launch(lifetime);
+            var requested = false;
+            lifetime.ShutdownRequested += (_, e) =>
+            {
+                requested = true;
+                e.Cancel = true;
+            };
+            var main = (MainWindow)lifetime.MainWindow!;
+            main.Show();
+
+            main.Close();
+
+            Assert.False(main.AsksFirstClose);
+            Assert.True(requested, "closing without a tray did not quit");
+            Assert.False(preferences.Current.CloseAsked);
+        });
+
     [Fact]
     public Task Closing_the_main_window_into_the_tray_keeps_the_vault_unlocked_and_answering_agents_until_Lock() =>
         HeadlessSession.On(async () =>
@@ -166,7 +272,7 @@ public sealed class ClosingTheMainWindowTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, MinimizeToTray = true });
+            preferences.Update(AppSettings.Default with { StayInTray = true, MinimizeToTray = true, CloseAsked = true });
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -463,10 +569,11 @@ public sealed class ClosingTheMainWindowTests
         return unlock.UnlockAsync();
     }
 
+    /// <summary>A person who chose, at an earlier close, whether closing keeps keypaste running in the tray.</summary>
     internal static DesktopPreferences Tray(TempVault fixture, bool stays)
     {
         var preferences = new DesktopPreferences(fixture.Home);
-        preferences.Update(AppSettings.Default with { StayInTray = stays });
+        preferences.Update(AppSettings.Default with { StayInTray = stays, CloseAsked = true });
         return preferences;
     }
 

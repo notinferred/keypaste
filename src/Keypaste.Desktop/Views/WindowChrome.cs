@@ -3,21 +3,23 @@ using Avalonia;
 namespace Keypaste.Desktop.Views;
 
 /// <summary>
-/// The app draws its own 40px title bar, Outlook's way, holding the search, the idle countdown and the save state, and keeps the platform's caption
-/// buttons: on the right on Windows and Linux, the traffic lights on the left on macOS.
+/// The main window's frame: a 44 px title bar the app draws itself, holding the search centred, New and Lock, over three panes, the sidebar,
+/// the list and the item pane. The platform's own window controls stay: the traffic lights at the left on macOS, the caption buttons at the right on
+/// Windows and Linux, where New and Lock move to the left and the ≡ app menu sits before the controls. Each value matches its token in Tokens.axaml.
 /// </summary>
 internal static class WindowChrome
 {
-    public const double TitleBarHeight = 40;
+    /// <summary>The system whose title bar the window draws: the one it runs on, or the one a drawing of another system's window names.</summary>
+    internal static TitleBarSystem System { get; set; } = OperatingSystem.IsMacOS() ? TitleBarSystem.MacOS : OperatingSystem.IsWindows() ? TitleBarSystem.Windows : TitleBarSystem.Linux;
 
-    /// <summary>The height of Items' toolbar under the title bar.</summary>
-    public const double ToolbarHeight = 44;
+    /// <summary>The title bar's height, <c>KpBarHeight</c>.</summary>
+    public const double TitleBarHeight = 44;
 
-    /// <summary>The size the window opens at with nothing kept.</summary>
-    public const double DefaultWidth = 1000;
+    /// <summary>The size the window opens at with nothing kept, <c>KpWindowWidth</c> by <c>KpWindowHeight</c>.</summary>
+    public const double DefaultWidth = 1280;
 
     /// <inheritdoc cref="DefaultWidth"/>
-    public const double DefaultHeight = 680;
+    public const double DefaultHeight = 800;
 
     /// <summary>The smallest the window goes: half of a common laptop's screen wide, so two windows sit side by side.</summary>
     public const double MinimumWidth = 720;
@@ -25,28 +27,79 @@ internal static class WindowChrome
     /// <inheritdoc cref="MinimumWidth"/>
     public const double MinimumHeight = 520;
 
-    /// <summary>Under this width the sidebar hides, leaving the rail, the list and the item, and opens over the content from View › Show sidebar.</summary>
-    public const double NarrowBelow = 900;
+    /// <summary>The sidebar's width, <c>KpSideWidth</c>.</summary>
+    public const double SidebarWidth = 244;
+
+    /// <summary>The list pane's width, <c>KpListWidth</c>.</summary>
+    public const double ListWidth = 320;
+
+    /// <summary>The least the item pane shrinks to before the sidebar folds, <c>KpItemPaneMinWidth</c>.</summary>
+    public const double ItemPaneLeast = 520;
+
+    /// <summary>The icon rail's width, which the sidebar folds to, <c>KpRailWidth</c>.</summary>
+    public const double RailWidth = 56;
+
+    /// <summary>Under this width the sidebar folds to the icon rail, its counts hidden, <c>KpNarrowRail</c>.</summary>
+    public const double RailBelow = 1100;
+
+    /// <summary>Under this width the list and the item pane stack, an opened item taking the list's place with a back arrow, <c>KpNarrowStack</c>.</summary>
+    public const double StackBelow = 860;
+
+    /// <summary>The least the item pane keeps beside the list over the rail, so the two stack exactly under <see cref="StackBelow"/>.</summary>
+    public const double ItemPaneLeastBesideRail = StackBelow - RailWidth - ListWidth;
+
+    /// <summary>The search field's width, centred in the title bar, <c>KpSearchWidth</c>.</summary>
+    public const double SearchWidth = 360;
+
+    /// <summary>The title bar's side padding, <c>KpBarPad</c>.</summary>
+    public const double BarPad = 16;
 
     /// <summary>Under this width the content is as tight as it is beside the rail: the log's table needs 744 to reach its Result, with a margin for a longer word.</summary>
     public const double ContentTightBelow = 768;
 
     /// <summary>Where notices and toasts sit: at the window's foot, over the content, clear of its edges.</summary>
-    public static Thickness NoticeMargin { get; } = new(20, TitleBarHeight + ToolbarHeight + 6, 20, 16);
+    public static Thickness NoticeMargin { get; } = new(20, TitleBarHeight + 6, 20, 16);
 
-    public const double SidebarWidth = 240;
+    /// <summary>Whether New and Lock sit at the title bar's left, as on Windows and Linux, rather than at its right, as on macOS.</summary>
+    public static bool ActionsAtStart => System != TitleBarSystem.MacOS;
 
-    /// <summary>The width of the rail of places, at every width.</summary>
-    public const double RailWidth = 52;
+    /// <summary>Whether New and Lock sit at the title bar's right, as on macOS.</summary>
+    public static bool ActionsAtEnd => System == TitleBarSystem.MacOS;
 
-    /// <summary>Room the titlebar's content leaves for the caption buttons, which the platform draws and no zoom scales.</summary>
+    /// <summary>Room the title bar's content leaves at its right for the ≡ app menu and the window controls the platform draws, which no zoom scales.</summary>
     /// <remarks>
-    /// macOS needs none here: its traffic lights sit in the title bar's first column.
-    /// Windows' three caption buttons are 46px each.
+    /// macOS needs none: its traffic lights sit at the left.
+    /// Windows' three caption buttons are 46 px each; Linux's three GNOME-style circles are 22 px with 8 px between them and the edge.
+    /// The ≡ button takes 36 more in both.
     /// </remarks>
     public static Thickness CaptionInset(double zoom) =>
-        OperatingSystem.IsMacOS() ? default : new Thickness(0, 0, 140 / zoom, 0);
+        System == TitleBarSystem.MacOS ? default : new Thickness(0, 0, (CaptionButtonsWidth / zoom) + MenuButtonWidth, 0);
 
-    /// <summary>The title bar's first column: room for the traffic lights on macOS, which no zoom scales, and the menu button elsewhere, which zooms with it.</summary>
-    public static double LeadingInset(double zoom) => OperatingSystem.IsMacOS() ? 80 / zoom : 48;
+    /// <summary>The width the platform's window controls take at the title bar's right: none on macOS.</summary>
+    public static double CaptionButtonsWidth => CaptionButtonsWidthFor(System);
+
+    /// <summary>The width <paramref name="system"/>'s window controls take: three 46 px buttons on Windows, three 22 px circles 8 apart on Linux.</summary>
+    public static double CaptionButtonsWidthFor(TitleBarSystem system) => system switch
+    {
+        TitleBarSystem.Windows => 3 * 46,
+        TitleBarSystem.Linux => (3 * 22) + (3 * 8) + 8,
+        _ => 0,
+    };
+
+    /// <summary>Where the ≡ app menu's button sits: at the title bar's right, just before the window controls.</summary>
+    public static Thickness MenuButtonMargin => new(0, 0, CaptionButtonsWidth + 4, 0);
+
+    /// <summary>The ≡ app menu's button and the gap after it, on Windows and Linux.</summary>
+    public const double MenuButtonWidth = 40;
+
+    /// <summary>The title bar's room at its left before its first control: the traffic lights' on macOS, which no zoom scales, and the bar's padding elsewhere.</summary>
+    public static double LeadingInset(double zoom) => System == TitleBarSystem.MacOS ? 80 / zoom : BarPad;
+}
+
+/// <summary>The three title bars the window draws, one for each system.</summary>
+internal enum TitleBarSystem
+{
+    MacOS,
+    Windows,
+    Linux,
 }

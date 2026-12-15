@@ -32,7 +32,7 @@ internal sealed partial class EntriesViewModel
         Chosen is [var first, ..] && Chosen.All(row => ReferenceEquals(SessionOf(row), SessionOf(first))) ? SessionOf(first) : null;
 
     /// <summary>
-    /// Move to folder's menu, in the toolbar and an item's menu: the folders of the chosen items' vault, its top level, and New folder…, which moves
+    /// Move to folder's menu, in the item's ⋯ menu and its context menu: the folders of the chosen items' vault, its top level, and New folder…, which moves
     /// them into the folder it makes. Only a heading while nothing, or items of two vaults, are chosen.
     /// </summary>
     internal IReadOnlyList<ListOrderChoice> MoveChoices

@@ -239,7 +239,7 @@ public sealed class EachFactOnceTests
         Assert.Equal(count.ToString(System.Globalization.CultureInfo.InvariantCulture), shell.Shell.SecurityPlace.Count);
         Assert.True(shell.Shell.SecurityPlace.HasBadge);
 
-        shell.Shell.SelectedRailPlace = shell.Shell.SecurityPlace;
+        shell.Shell.SelectedFootPlace = shell.Shell.SecurityPlace;
         RenderedShell.Drain();
 
         Assert.Same(recommendations, shell.Shell.Content);
@@ -274,7 +274,7 @@ public sealed class EachFactOnceTests
         Assert.True(shell.Shell.Recommendations.IsEmpty);
 
         Assert.False(shell.Shell.SecurityPlace.HasBadge);
-        Assert.DoesNotContain(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<Border>(), border => border.Name == "RailBadge" && border.IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
     });
 
     /// <summary>The chosen revision's card shows only what changed, and the revision's row names it; a custom field's value is never read to say so.</summary>

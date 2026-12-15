@@ -321,7 +321,7 @@ public sealed class NewItemSheetTests
         [
             (() =>
             {
-                var (menu, _) = shell.OpenMenu("NewItemMenuButton");
+                var (menu, _) = shell.OpenMenu("NewButton");
                 Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(item => Equals(item.CommandParameter, ItemTemplate.Card)));
             }, ItemTemplate.Card),
             (newItem.Run, ItemTemplate.Login),

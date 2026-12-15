@@ -18,7 +18,7 @@ SOURCE = ROOT / "third_party" / "lucide" / "icons"
 TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons.axaml"
 
 ICONS = """
-activity alert-triangle app-window book-open calendar file hash mail arrow-down arrow-right arrow-up bot braces bug check chevron-down chevron-left chevron-right
+activity alert-triangle app-window book-open box scan calendar file hash mail arrow-down arrow-right arrow-up bot braces bug check chevron-down chevron-left chevron-right
 chevrons-up-down
 circle-check circle-dot clipboard-check clock copy credit-card database download ellipsis ethernet-port
 external-link eye eye-off file-code file-down file-input file-key file-lock-2 file-text file-up filter

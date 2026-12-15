@@ -673,11 +673,11 @@ public sealed class GeneratorPopoverTests : IDisposable
     }
 
     [Fact]
-    public Task The_toolbar_popover_and_History_use_the_vault_in_view_not_the_first_opened() => HeadlessSession.On(async () =>
+    public Task News_generator_and_History_use_the_vault_in_view_not_the_first_opened() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-generator-two-vaults-", secondVault: "acme");
-        var other = shell.Shell.SidebarRows.OfType<VaultRow>().Single(row => !ReferenceEquals(row.Vault.Session, shell.Session));
-        shell.Shell.SelectedSidebarRow = other;
+        var other = shell.Shell.VaultMenuRows.Single(row => !ReferenceEquals(row.Vault.Session, shell.Session));
+        shell.Shell.ShowVaultFromMenuCommand.Execute(other);
         RenderedShell.Drain();
 
         shell.Shell.OpenGeneratorCommand.Execute(null);
@@ -687,7 +687,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
         Assert.Single(other.Vault.Session.Unlocked!.ReadGeneratorHistory());
 
-        shell.Named<Button>("GenerateButton").Focus();
+        shell.Named<Button>("NewButton").Focus();
         shell.Shell.OpenGeneratorHistoryCommand.Execute(null);
         RenderedShell.Drain();
         Assert.Single(shell.Shell.GeneratorHistory!.Rows);
@@ -695,7 +695,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         // Closing History gives the keyboard back to where it was.
         shell.Shell.CloseGeneratorHistoryCommand.Execute(null);
         RenderedShell.Drain();
-        Assert.Equal("GenerateButton", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
+        Assert.Equal("NewButton", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
     });
 
     [Fact]

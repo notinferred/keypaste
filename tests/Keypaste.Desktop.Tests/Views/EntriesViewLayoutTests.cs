@@ -88,7 +88,7 @@ public sealed class EntriesViewLayoutTests
             var search = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
             panes["the list"] = list;
             controls["Search"] = search;
-            controls["New"] = Bounds(shell, shell.Named<Button>("NewItemButton"));
+            controls["New"] = Bounds(shell, shell.Named<Button>("NewButton"));
             Assert.True(search.Width >= _searchMinimum, $"the search box is {search.Width:0} px wide at {at}");
             Assert.Equal(shell.Named<ListDetail>("Split").ListWidth, shell.Named<Border>("ListColumn").Bounds.Width, 0.5);
             Assert.True(list.Height >= _listMinimum, $"the list is {list.Height:0} px tall at {at}");
@@ -109,10 +109,10 @@ public sealed class EntriesViewLayoutTests
             AssertApart(panes, at);
         });
 
-    /// <summary>Where both cannot fit, the list stands alone until an item is chosen, the item replaces it with a Back, and Back returns.</summary>
+    /// <summary>Under 860 wide, the list stands alone until an item is chosen, the item replaces it with a back arrow, and the arrow returns.</summary>
     [Theory]
-    [InlineData(900, 520)]
-    [InlineData(940, 680)]
+    [InlineData(820, 520)]
+    [InlineData(859, 680)]
     public Task Where_both_cannot_fit_the_entry_replaces_the_list_with_a_Back(double width, double height) =>
         HeadlessSession.On(() =>
         {

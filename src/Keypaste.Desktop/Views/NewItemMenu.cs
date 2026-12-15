@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels;
@@ -11,8 +10,9 @@ using Keypaste.Desktop.ViewModels;
 namespace Keypaste.Desktop.Views;
 
 /// <summary>
-/// New item's arrow menu: a heading naming the vault it adds to, the common kinds, the kinds made last in that vault and More templates…, or on Environments
-/// Import .env…, opening 4px under the split button it belongs to, raised on a shadow, pointed at the shell as it opens.
+/// The title bar's New menu: a heading naming the vault it adds to, the common kinds, the kinds made last in that vault and More templates…, then
+/// Project…, Folder…, Import… and Generate password, with Import .env… on Projects, opening 4 px under New, raised on a shadow, pointed at the
+/// shell as it opens.
 /// </summary>
 internal static class NewItemMenu
 {
@@ -34,7 +34,7 @@ internal static class NewItemMenu
             if (change.NewValue is true)
             {
                 Build(menu);
-                menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+                menu.Placement = WindowChrome.ActionsAtEnd ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.BottomEdgeAlignedLeft;
                 menu.FlyoutPresenterClasses.Add("raised");
                 menu.Opening += (_, _) => Point(menu);
                 MenuMotion.Attach(menu);
@@ -77,7 +77,12 @@ internal static class NewItemMenu
             InputGesture = new KeyGesture(Key.N, Command | KeyModifiers.Shift),
         });
 
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Name = "NewProject", Header = Strings.NewProjectLabel, Icon = new KpIcon { Icon = "box", Size = 14 } });
+        menu.Items.Add(new MenuItem { Name = "NewFolder", Header = Strings.NewFolderLabel, Icon = new KpIcon { Icon = "folder", Size = 14 } });
         menu.Items.Add(new MenuItem { Name = "ImportEnv", Header = Strings.ImportEnvLabel, Icon = new KpIcon { Icon = "file-input", Size = 14 }, IsVisible = false });
+        menu.Items.Add(new MenuItem { Name = "Import", Header = Strings.ImportFromAnotherAppLabel, Icon = new KpIcon { Icon = "download", Size = 14 } });
+        menu.Items.Add(new MenuItem { Name = "Generate", Header = Strings.GeneratePasswordXf22f07, Icon = new KpIcon { Icon = "wand-2", Size = 14 } });
     }
 
     private static MenuItem Row(TemplateChoice kind)
@@ -95,7 +100,7 @@ internal static class NewItemMenu
         AutomationProperties.SetName(row, kind.Label);
     }
 
-    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, the kinds made last there, ⌘N on the kind the face makes, and the commands; on Environments, Import .env… alone under the heading.</summary>
+    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, the kinds made last there, ⌘N on the kind it makes, and the commands; on Projects, Import .env… too.</summary>
     private static void Point(MenuFlyout menu)
     {
         if (menu.Target?.DataContext is not ShellViewModel shell)
@@ -106,12 +111,7 @@ internal static class NewItemMenu
         Place(menu);
         var madeLast = new Queue<TemplateChoice>(shell.KindsMadeLast);
         var here = shell.KindHere.Template;
-        var offersKinds = !shell.NewStartsProject;
-
-        foreach (var separator in menu.Items.OfType<Separator>())
-        {
-            separator.IsVisible = offersKinds;
-        }
+        var onProjects = shell.NewStartsProject;
 
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
@@ -121,18 +121,29 @@ internal static class NewItemMenu
                     item.Header = shell.NewItemHeading;
                     break;
                 case "ImportEnv":
-                    item.IsVisible = !offersKinds;
+                    item.IsVisible = onProjects;
                     item.Command = shell.ProjectsInView?.BeginImportCommand;
                     break;
                 case "MoreTemplates":
-                    item.IsVisible = offersKinds;
                     item.Command = shell.NewItemCommand;
                     break;
+                case "NewProject":
+                    item.Command = shell.NewProjectCommand;
+                    item.InputGesture = onProjects ? new KeyGesture(Key.N, Command) : null;
+                    break;
+                case "NewFolder":
+                    item.Command = shell.NewFolderInViewCommand;
+                    break;
+                case "Import":
+                    item.Command = shell.ImportCommand;
+                    break;
+                case "Generate":
+                    item.Command = shell.OpenGeneratorCommand;
+                    break;
                 case "CommonKind":
-                    item.IsVisible = offersKinds;
                     goto default;
                 case "KindMadeLast":
-                    item.IsVisible = madeLast.TryDequeue(out var kind) && offersKinds;
+                    item.IsVisible = madeLast.TryDequeue(out var kind);
                     if (kind is not null)
                     {
                         Show(item, kind);
@@ -141,30 +152,28 @@ internal static class NewItemMenu
                     goto default;
                 default:
                     item.Command = shell.NewItemOfKindCommand;
-                    item.InputGesture = Equals(item.CommandParameter, here) ? new KeyGesture(Key.N, Command) : null;
+                    item.InputGesture = !onProjects && Equals(item.CommandParameter, here) ? new KeyGesture(Key.N, Command) : null;
                     break;
             }
         }
     }
 
-    // The ▾ opens the menu, but it hangs from the whole split button: its left edge under the button's, _gap below it. The offsets are the window's
-    // own units, which the interface's zoom scales the toolbar within, so they are measured there.
+    // The menu hangs from New: its left edge under New's, _gap below it. The offsets are the window's own units, which the interface's zoom scales
+    // the title bar within, so they are measured there.
     private static void Place(MenuFlyout menu)
     {
-        if (menu.Target is not { } chevron
-            || chevron.GetVisualAncestors().OfType<Border>().FirstOrDefault(border => border.Classes.Contains("split")) is not { } split
-            || TopLevel.GetTopLevel(split) is not { } window
-            || split.TranslatePoint(default, window) is not { } splitTop
-            || split.TranslatePoint(new Point(0, split.Bounds.Height), window) is not { } splitBottom
-            || chevron.TranslatePoint(new Point(0, chevron.Bounds.Height), window) is not { } chevronBottom)
+        if (menu.Target is not { } button
+            || TopLevel.GetTopLevel(button) is not { } window
+            || button.TranslatePoint(default, window) is not { } top
+            || button.TranslatePoint(new Point(0, button.Bounds.Height), window) is not { } bottom)
         {
             return;
         }
 
         // The popup sets its content's margin, the shadow's room, back by its unscaled size but draws it scaled with the window, so the rest is
         // taken off here.
-        var zoom = split.Bounds.Height > 0 ? (splitBottom.Y - splitTop.Y) / split.Bounds.Height : 1;
-        menu.HorizontalOffset = splitBottom.X - chevronBottom.X - (ShadowRoom.Left * (zoom - 1));
-        menu.VerticalOffset = splitBottom.Y - chevronBottom.Y + (_gap * zoom) - (ShadowRoom.Top * (zoom - 1));
+        var zoom = button.Bounds.Height > 0 ? (bottom.Y - top.Y) / button.Bounds.Height : 1;
+        menu.HorizontalOffset = WindowChrome.ActionsAtEnd ? ShadowRoom.Right * (zoom - 1) : -(ShadowRoom.Left * (zoom - 1));
+        menu.VerticalOffset = (_gap * zoom) - (ShadowRoom.Top * (zoom - 1));
     }
 }

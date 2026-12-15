@@ -114,7 +114,7 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
         var personalSaved = _personal.Session.Unlocked!.SaveState().SavedAt;
         Assert.True(_acme.Session.Merges);
 
@@ -139,7 +139,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Contains("synced", Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title));
         Assert.StartsWith("updated ", shell.VaultSaveWords, StringComparison.Ordinal);
         Assert.Contains(AcmePath, shell.VaultStatusDetail, StringComparison.Ordinal);
-        Assert.Equal(string.Empty, shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme").SaveMark);
+        Assert.Equal(string.Empty, shell.VaultMenuRows.Single(row => row.Title == "acme").SaveMark);
 
         Assert.Null(_personal.Session.Unlocked!.Find(new EntryName(string.Empty, "synced")));
         Assert.Equal(VaultSaveStatus.Saved, _personal.Session.Unlocked!.SaveState().Status);
@@ -163,7 +163,7 @@ public sealed class OpenVaultsTests : IDisposable
             Vaults = _vaults,
         };
 
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.Environments);
+        ShowIn(shell, "acme", ItemPlace.Environments);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
         Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
@@ -336,24 +336,26 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     [Fact]
-    public void The_sidebar_lists_each_open_vault_its_places_on_its_own_session_and_a_locked_one_as_locked()
+    public void The_vault_menu_lists_each_open_vault_on_its_own_session_and_a_locked_one_as_locked()
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
-        Assert.True(shell.ShowsAccounts);
-        Assert.Equal(["Favorites", "All Accounts", AccountSection.LocalTitle, "test"], shell.SidebarRows.Take(4).Select(row => row.ToString()!.Split(',')[0]));
-        Assert.Contains(shell.SidebarRows, row => row is PlaceRow { Vault.Title: "acme", Place: ItemPlace.All });
+        Assert.Equal("test", shell.VaultHeading.Title);
+        Assert.Equal(["All items", "Favorites"], shell.SidebarRows.Take(2).Select(row => row.ToString()!.Split(',')[0]));
+        Assert.All(shell.SidebarRows.OfType<PlaceRow>().Where(row => !row.IsTop), row => Assert.Equal("test", row.Vault!.Title));
+        Assert.Equal([("test", true), ("acme", false)], shell.VaultMenuRows.Select(row => (row.Title, row.IsInView)));
 
-        // A lock of acme alone reaches the sidebar at the next status tick.
+        // A lock of acme alone reaches the vault menu at the next status tick.
         _vaults.LockAlone(_acme);
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        Assert.Equal(["test", "acme"], shell.SidebarRows.OfType<VaultRow>().Select(row => row.Title));
-        var acme = shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme");
+        var acme = shell.VaultMenuRows.Single(row => row.Title == "acme");
         Assert.True(acme.IsLocked);
-        Assert.DoesNotContain(shell.SidebarRows, row => row is PlaceRow { Vault: var vault } && vault == acme.Vault);
+        Assert.Equal("locked", acme.State);
 
-        shell.SelectedSidebarRow = acme;
+        shell.ShowVaultFromMenuCommand.Execute(acme);
+        Assert.Equal("acme", shell.VaultHeading.Title);
+        Assert.DoesNotContain(shell.SidebarRows, row => row is SectionRow);
         var locked = Assert.IsType<LockedVaultViewModel>(shell.Content);
         Assert.Equal("acme", locked.Unlock.Heading);
         Assert.Equal("acme.kdbx", locked.Unlock.SelectedName);
@@ -362,12 +364,13 @@ public sealed class OpenVaultsTests : IDisposable
         Unlock(_acme.Session, AcmePath);
         _clock.Advance(TimeSpan.FromSeconds(1));
         shell.GoTo(1);
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.Equal(["example"], items.Rows.Select(row => row.Title));
         Assert.Equal("acme", items.ListSubtitle);
-        Assert.Equal("1", shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All).Count);
+        Assert.Equal("1", AllCountOf(shell, "acme"));
+        Assert.Equal("1 · unlocked", shell.VaultMenuRows.Single(row => row.Title == "acme").State);
     }
 
     [Fact]
@@ -383,7 +386,8 @@ public sealed class OpenVaultsTests : IDisposable
         var acme = Assert.Single(_vaults.Listed, vault => vault != _personal);
         var form = Assert.IsType<LockedVaultViewModel>(shell.Content);
         Assert.Equal("acme", form.Unlock.Heading);
-        Assert.Equal(shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme"), shell.SelectedSidebarRow);
+        Assert.Equal("acme", shell.VaultHeading.Title);
+        Assert.Equal(shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.All), shell.SelectedSidebarRow);
         Assert.True(_personal.Session.IsUnlocked);
 
         foreach (var character in TempVault.Password)
@@ -408,14 +412,13 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
 
         shell.CloseVault(shell.Account.Vaults.Single(vault => vault.Title == "acme"));
 
         Assert.False(_acme.Session.IsUnlocked);
-        Assert.False(shell.ShowsAccounts);
-        Assert.DoesNotContain(shell.SidebarRows, row => row is AccountRow or PlaceRow { IsTop: true, Place: ItemPlace.All });
-        Assert.Equal(["test"], shell.SidebarRows.OfType<VaultRow>().Select(row => row.Title));
+        Assert.Equal(["test"], shell.VaultMenuRows.Select(row => row.Title));
+        Assert.Equal("test", shell.VaultHeading.Title);
         Assert.Contains(shell.SidebarRows, row => row is PlaceRow { Vault.Title: "test", Place: ItemPlace.All });
         Assert.Equal([_fixture.Path_], LocalAccount.Vaults(_fixture.Home));
         Assert.True(File.Exists(AcmePath));
@@ -453,14 +456,14 @@ public sealed class OpenVaultsTests : IDisposable
         _vaults.HoldAccount();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
 
-        var acme = shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme");
+        var acme = shell.VaultMenuRows.Single(row => row.Title == "acme");
         Assert.True(acme.IsLocked);
         Assert.Equal(1, _vaults.Listed.Count(vault => _vaults.PathOf(vault.Session) == AcmePath));
 
         shell.ShowAsked(BrowserShow.Unlock, "acme", NewLoginPage.None);
 
         Assert.Equal("acme", Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock.Heading);
-        Assert.Equal(acme, shell.SelectedSidebarRow);
+        Assert.Equal("acme", shell.VaultHeading.Title);
     }
 
     /// <summary>
@@ -488,7 +491,7 @@ public sealed class OpenVaultsTests : IDisposable
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         var form = Assert.IsType<NewItemViewModel>(items.NewItem);
         Assert.Equal("acme", items.ListSubtitle);
-        Assert.Equal(ItemPlace.Logins, items.Place);
+        Assert.Equal(ItemPlace.All, items.Place);
         Assert.Equal(ItemTemplate.Login, form.Template);
         Assert.Equal("github.com", form.Title);
         Assert.Equal("https://www.github.com", form.Url);
@@ -524,11 +527,11 @@ public sealed class OpenVaultsTests : IDisposable
 
         _vaults.LockAlone(_acme);
         Assert.True(_personal.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "notes", Password = "test-notes-7Hn3" }); return true; }, added => added).Outcome == WriteOutcome.Saved);
-        Assert.Equal("2", AccountCountOf(shell));
+        Assert.Equal("2", AllCountOf(shell, "test"));
 
         Unlock(_acme.Session, AcmePath);
         Assert.True(_personal.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "keys", Password = "test-keys-4Rd8" }); return true; }, added => added).Outcome == WriteOutcome.Saved);
-        Assert.Equal(("5", "3", "2"), (AccountCountOf(shell), AllCountOf(shell, "test"), AllCountOf(shell, "acme")));
+        Assert.Equal(("3", "2"), (AllCountOf(shell, "test"), AllCountOf(shell, "acme")));
     }
 
     [Fact]
@@ -536,7 +539,7 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
         var bar = shell.SearchBar;
 
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
@@ -552,7 +555,7 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "test" && row.Place == ItemPlace.All);
+        ShowIn(shell, "test", ItemPlace.All);
         var bar = shell.SearchBar;
 
         Assert.Equal([SearchScope.ThisVault, SearchScope.AllVaults], bar.ScopeChoices.Select(choice => choice.Scope));
@@ -568,24 +571,23 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.False(bar.HasScopeChoice);
     }
 
+    /// <summary>One vault is in view at a time; a search of All vaults lists every unlocked vault's items, each naming its vault, and acts on each item's own vault.</summary>
     [Fact]
-    public void All_Accounts_lists_and_searches_every_unlocked_vault_and_acts_on_each_items_own_vault()
+    public void A_search_of_All_vaults_lists_every_unlocked_vault_and_acts_on_each_items_own_vault()
     {
         UnlockBoth();
         Assert.True(_acme.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "github", Username = "maya@acme.dev", Password = "acme-gh-9Qe2" }); return true; }, added => added).Outcome == WriteOutcome.Saved);
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
 
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All });
+        ShowIn(shell, "test", ItemPlace.All);
+        Assert.Equal(["example"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title));
+        shell.SearchBar.ScopeChoices.Single(choice => choice.Scope == SearchScope.AllVaults).Command.Execute(SearchScope.AllVaults);
+        shell.SearchBar.Run("example");
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal("3", shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All }).Count);
-        Assert.Equal(["example · acme", "example · test", "github · acme"], items.Rows.Select(row => $"{row.Title} · {row.VaultName}").Order(StringComparer.Ordinal));
+        Assert.Equal(["example · acme", "example · test"], items.Rows.Select(row => $"{row.Title} · {row.VaultName}").Order(StringComparer.Ordinal));
         Assert.Equal("All vaults", items.ListSubtitle);
 
-        shell.Search = "maya";
-        Assert.Equal(["github"], items.Rows.Select(row => row.Title));
-
-        shell.Search = string.Empty;
         items.Selected = items.Rows.Single(row => row is { Title: "example", VaultName: "acme" });
         Assert.Equal("acme", items.ItemVaultTitle);
         Assert.NotNull(items.Detail);
@@ -599,7 +601,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         Assert.Null(_acme.Session.Unlocked!.Find(new EntryName(string.Empty, "example")));
         Assert.NotNull(_personal.Session.Unlocked!.Find(new EntryName(string.Empty, "example")));
-        Assert.Equal(["example · test", "github · acme"], items.Rows.Select(row => $"{row.Title} · {row.VaultName}").Order(StringComparer.Ordinal));
+        Assert.Equal(["example · test"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => $"{row.Title} · {row.VaultName}"));
     }
 
     [Fact]
@@ -607,14 +609,14 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All });
+        ShowIn(shell, "test", ItemPlace.All);
 
         await shell.LockAloneAsync(shell.Account.Vaults.Single(vault => vault.Title == "acme"));
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.True(_personal.Session.IsUnlocked);
         Assert.Equal(["test"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.VaultName.Length == 0 ? "test" : row.VaultName).Distinct());
-        Assert.True(shell.SidebarRows.OfType<VaultRow>().Single(row => row.Title == "acme").IsLocked);
+        Assert.True(shell.VaultMenuRows.Single(row => row.Title == "acme").IsLocked);
 
         Unlock(_acme.Session, AcmePath);
         await shell.LockCommand.ExecuteAsync(null);
@@ -680,7 +682,7 @@ public sealed class OpenVaultsTests : IDisposable
         var clipboard = new FakeClipboard();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clipboard: clipboard, clock: _clock) { Vaults = _vaults, ShareTransport = server };
 
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.Selected = items.Rows.Single(row => row.Title == "example");
         Assert.Equal(uuid, items.Detail!.Name.Uuid, ignoreCase: true);
@@ -712,7 +714,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Empty(personalLinks.Rows);
 
         // The share dialog and Share links go with their vault's lock, though the window's own vault stays open.
-        shell.SelectedSidebarRow = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == "acme" && row.Place == ItemPlace.All);
+        ShowIn(shell, "acme", ItemPlace.All);
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.Selected = items.Rows.Single(row => row.Title == "example");
         shell.ShareCommand.Press(items.Detail!.Name);
@@ -785,10 +787,18 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     private static string AllCountOf(ShellViewModel shell, string vault) =>
-        shell.SidebarRows.OfType<PlaceRow>().Single(row => row.Vault?.Title == vault && row.Place == ItemPlace.All).Count;
+        shell.Account.Vaults.Single(section => section.Title == vault).CountOf(ItemPlace.All).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string AccountCountOf(ShellViewModel shell) =>
-        shell.SidebarRows.OfType<PlaceRow>().Single(row => row is { IsTop: true, Place: ItemPlace.All }).Count;
+    /// <summary>A vault chosen from the vault menu, then one of its places.</summary>
+    private static void ShowIn(ShellViewModel shell, string vault, ItemPlace place)
+    {
+        if (shell.VaultHeading.Title != vault)
+        {
+            shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == vault));
+        }
+
+        shell.SelectedSidebarRow = shell.Place(place);
+    }
 
     private static void Unlock(AppVaultSession session, string path)
     {

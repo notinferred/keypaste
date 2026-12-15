@@ -4,7 +4,7 @@ namespace Keypaste.Desktop.Navigation;
 /// <summary>The screens the shell can show.</summary>
 internal enum DestinationKind
 {
-    /// <summary>Every entry in the vault: logins, keys, notes. The sidebar calls it Items.</summary>
+    /// <summary>Every entry in the vault: logins, keys, notes. The sidebar calls it All items.</summary>
     Entries = 0,
 
     /// <summary>A project's variables, reached from its sidebar row or Items' "+" menu.</summary>
@@ -42,7 +42,7 @@ internal enum DestinationKind
 /// Whether the screen draws its own title and padding; for one that does not, the shell draws an h1
 /// with its title above it.
 /// </param>
-/// <param name="Parent">The screen a screen sits under, or null for one of the four places the rail lists.</param>
+/// <param name="Parent">The screen a screen sits under, or null for one of the four places the digits reach.</param>
 /// <param name="InSidebar">Whether the screen is reached from its place's own list, a vault's sidebar or Settings' sections, rather than by Back.</param>
 internal sealed record Destination(
     DestinationKind Kind,
@@ -57,22 +57,22 @@ internal sealed record Destination(
     /// <summary>The digit that reaches it with the platform's command modifier, or 0 for a screen under a place.</summary>
     internal int Shortcut => Destinations.ShortcutOf(this);
 
-    /// <summary>Whether the rail lists it.</summary>
+    /// <summary>Whether it is one of the four places the digits reach: All items, Agents, Security and Settings.</summary>
     internal bool IsPlace => Parent is null;
 
     /// <summary>Whether Back leaves it: a screen under a place that the sidebar does not list.</summary>
     internal bool HasBack => !IsPlace && !InSidebar;
 }
 
-/// <summary>The screens: the four places in rail order, then the screens under them.</summary>
+/// <summary>The screens: the four places in the digits' order, then the screens under them.</summary>
 internal static class Destinations
 {
     /// <summary>Every screen the app has.</summary>
     internal static IReadOnlyList<Destination> All { get; } =
     [
-        new(DestinationKind.Entries, () => Strings.Items, "inbox", OwnsHeader: true),
-        new(DestinationKind.AgentActivity, () => Strings.Agents, "bot", OwnsHeader: true),
-        new(DestinationKind.Recommendations, () => Strings.Security, "shield", OwnsHeader: true),
+        new(DestinationKind.Entries, () => Strings.AllItems, "layers", OwnsHeader: true),
+        new(DestinationKind.AgentActivity, () => Strings.Agents, "shield", OwnsHeader: true),
+        new(DestinationKind.Recommendations, () => Strings.Security, "scan", OwnsHeader: true),
         new(DestinationKind.Settings, () => Strings.Settings, "settings", OwnsHeader: true),
         new(DestinationKind.EnvSets, () => Strings.Projects, "braces", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Trash, () => Strings.Trash, "trash", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
@@ -81,7 +81,7 @@ internal static class Destinations
         new(DestinationKind.Diagnostics, () => Strings.Diagnostics, "bug", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
     ];
 
-    /// <summary>The four places, in the order the rail reads and the digits count.</summary>
+    /// <summary>The four places, in the order the digits count.</summary>
     internal static IReadOnlyList<Destination> Places { get; } = [.. All.Where(d => d.IsPlace)];
 
     internal static Destination Of(DestinationKind kind) => All.Single(d => d.Kind == kind);

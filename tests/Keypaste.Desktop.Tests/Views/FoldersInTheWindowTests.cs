@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>Folders and smart groups as drawn: the sidebar's rows and their menus, the toolbar's Move to folder, and the dialogs, which take the keyboard.</summary>
+/// <summary>Folders and saved searches as drawn: the sidebar's rows and their menus, the item's Move to folder, and the dialogs, which take the keyboard.</summary>
 [Trait("Level", "UI")]
 public sealed class FoldersInTheWindowTests
 {
@@ -24,17 +24,20 @@ public sealed class FoldersInTheWindowTests
         });
 
     [Fact]
-    public Task The_sidebar_draws_each_folder_under_its_vault_and_the_smart_groups_heading_whose_plus_opens_the_editor() => HeadlessSession.On(() =>
+    public Task The_sidebar_draws_each_folder_under_its_label_and_the_vault_headings_menu_opens_the_saved_search_editor() => HeadlessSession.On(() =>
     {
         using var shell = WithFolders("keypaste-folders-sidebar-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var nav = shell.Named<ListBox>("Nav");
 
         Assert.Equal(["Work", "Work / AWS"], nav.GetVisualDescendants().OfType<ListBoxItem>().Select(item => item.DataContext).OfType<FolderRow>().Select(row => row.Name));
-        var heading = nav.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.DataContext is SmartGroupsHeading);
-        Assert.False(heading.Focusable);
+        var label = nav.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.DataContext is SectionRow { IsPlace: false });
+        Assert.False(label.Focusable);
 
-        shell.Tap(heading.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewSmartGroup"));
+        var heading = shell.Named<Button>("VaultHeading");
+        Assert.IsType<VaultRow>(heading.DataContext);
+        var entries = shell.Commands.ContextMenu(heading.DataContext)!;
+        entries.OfType<AppCommand>().Single(command => command.Header == Strings.NewSmartGroupLabel).Run();
         RenderedShell.Drain();
 
         Assert.True(shell.Shell.HasSmartGroupEditor);
@@ -46,18 +49,22 @@ public sealed class FoldersInTheWindowTests
     });
 
     [Fact]
-    public Task The_toolbars_Move_to_folder_lists_the_vaults_folders_and_moves_the_open_item() => HeadlessSession.On(() =>
+    public Task The_items_Move_to_folder_lists_the_vaults_folders_and_moves_the_open_item() => HeadlessSession.On(() =>
     {
-        using var shell = WithFolders("keypaste-folders-toolbar-");
+        using var shell = WithFolders("keypaste-folders-item-menu-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
 
-        var (menu, _) = shell.OpenMenu("MoveToFolderButton");
-        var rows = Menus.Rows(menu).ToList();
+        var (more, _) = shell.OpenMenu("EntryMenu");
+        var move = Menus.Item(more, "MoveToFolderFromPane");
+        move.Open();
+        RenderedShell.Drain();
+        var rows = move.Items.OfType<object>().Select(item => move.ContainerFromItem(item)).OfType<MenuItem>().ToList();
 
         Assert.Equal(["Work", "Work / AWS", Strings.NoFolder, Strings.NewFolderLabel], rows.Select(row => row.Header));
-        Menus.Choose(menu, rows[0]);
+        rows[0].Command!.Execute(rows[0].CommandParameter);
+        more.Hide();
         shell.Settle();
 
         Assert.Null(entries.Error);

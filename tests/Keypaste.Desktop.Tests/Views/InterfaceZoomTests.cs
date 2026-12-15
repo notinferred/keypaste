@@ -140,8 +140,8 @@ public sealed class InterfaceZoomTests
     });
 
     [Theory]
-    [InlineData(1500, true)]
-    [InlineData(1920, false)]
+    [InlineData(2190, true)]
+    [InlineData(2210, false)]
     public Task Under_zoom_the_breakpoint_reads_the_design_sizes_not_the_window_width(int windowWidth, bool narrow) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(200);

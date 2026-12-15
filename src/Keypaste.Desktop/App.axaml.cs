@@ -121,6 +121,10 @@ internal sealed partial class App : Application, IDisposable
         {
             Styles.Add(WindowsCaptionButtons.FullHeight());
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            Styles.Add(LinuxCaptionButtons.Circles());
+        }
 
         // macOS reads the app menu once, as the platform starts and before Launch, so it is made here and filled there.
         if (OperatingSystem.IsMacOS())
@@ -173,6 +177,7 @@ internal sealed partial class App : Application, IDisposable
         if (OperatingSystem.IsLinux())
         {
             _ = FollowTheDesktopsContrastAsync();
+            _ = AskWhetherTrayHostsIconsAsync();
         }
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
@@ -788,10 +793,26 @@ internal sealed partial class App : Application, IDisposable
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        // A person whose window has closed before had a layout kept, so an earlier version's behaviour is theirs to keep.
+        var closedBefore = _preferences?.Current.Window is not null;
         KeepWindowLayout();
 
         if (_quitting || e.CloseReason != WindowCloseReason.WindowClosing)
         {
+            return;
+        }
+
+        // The first close asks what closing does, where a menu bar or tray can hold keypaste; without one, closing quits and nothing is asked.
+        if (_preferences is { Current.CloseAsked: false } asking && TrayHostsIcons && _window is { } window)
+        {
+            e.Cancel = true;
+
+            if (!window.AsksFirstClose)
+            {
+                var keep = asking.Current.StayInTray ?? (!closedBefore || asking.StaysInTray);
+                window.AskFirstClose(keep, AnsweredFirstClose);
+            }
+
             return;
         }
 
@@ -804,6 +825,28 @@ internal sealed partial class App : Application, IDisposable
 
         e.Cancel = true;
         CloseToTray();
+    }
+
+    /// <summary>Whether the desktop shows keypaste's icon in a menu bar or tray; on Linux only once a StatusNotifierWatcher answered, asked at launch.</summary>
+    internal bool TrayHostsIcons { get; set; } = !OperatingSystem.IsLinux();
+
+    private async Task AskWhetherTrayHostsIconsAsync()
+    {
+        var hosts = await SystemTray.HostsIconsAsync(Tmds.DBus.Protocol.DBusAddress.Session).ConfigureAwait(false);
+        UiThread.Post(() => TrayHostsIcons = hosts);
+    }
+
+    /// <summary>The first-close sheet's Done: the choice kept, the icon shown or hidden for it, and the window closed as chosen.</summary>
+    private void AnsweredFirstClose(bool keepRunning)
+    {
+        if (_preferences is not { } preferences)
+        {
+            return;
+        }
+
+        preferences.Update(preferences.Current with { StayInTray = keepRunning, CloseAsked = true });
+        _tray?.Show(keepRunning);
+        _window?.Close();
     }
 
     private AppCommands Commands(MainWindow window, AppVaultSession session, string? home)

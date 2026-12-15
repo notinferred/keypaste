@@ -112,7 +112,7 @@ public sealed class OneGeneratorTests
 
         shell.Shell.OpenGeneratorCommand.Execute(null);
         RenderedShell.Drain();
-        AssertOnePopoverAt(shell, "GenerateButton");
+        AssertOnePopoverAt(shell, "NewButton");
         Assert.False(shell.Named<Button>("UseGenerated").IsEffectivelyVisible);
         Assert.True(shell.Named<Button>("CopyGenerated").IsEffectivelyVisible);
         Assert.True(shell.Named<Button>("CloseStandaloneGenerator").IsEffectivelyVisible);

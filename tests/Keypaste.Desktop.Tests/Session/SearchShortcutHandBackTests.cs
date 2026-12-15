@@ -363,7 +363,7 @@ public sealed class SearchShortcutHandBackTests
             }
 
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, LockWhenMinimized = options.LockWhenMinimized });
+            preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true, LockWhenMinimized = options.LockWhenMinimized });
 
             // A person who has seen the tour, whose dialog would hold the keyboard the search shortcut takes.
             preferences.KeepTourSeen();

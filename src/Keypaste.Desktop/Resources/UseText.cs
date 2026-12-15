@@ -568,6 +568,12 @@ internal static class UseText
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SaveSearchNote(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveSearchNoteValue, query);
 
+    /// <summary>The search field's menu row that keeps the search in effect: Save this search “env”.</summary>
+    internal static string SaveThisSearch(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveThisSearchValue, query);
+
+    /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
+    internal static string SearchItems(int count) => string.Format(CultureInfo.CurrentCulture, Strings.SearchValueItems, count);
+
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SmartGroupAdded(string name) => string.Format(CultureInfo.CurrentCulture, Strings.SmartGroupValueAdded, name);
 

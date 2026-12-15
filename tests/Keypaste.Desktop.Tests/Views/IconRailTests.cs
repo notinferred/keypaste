@@ -16,14 +16,17 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>The rail of places, Outlook's way, at every width: Items, Agents, Security, Access kept for later and Settings; under 840 design pixels the sidebar gives way and opens over the content from the title bar.</summary>
+/// <summary>
+/// The icon rail the sidebar folds to under 1100 wide, or once the person hides it: 56 px, the same places
+/// as icons with the counts hidden and the agent mark kept, Security, Agents and Settings at its foot.
+/// </summary>
 [Trait("Level", "UI")]
 public sealed class IconRailTests
 {
     private static RenderedShell Narrow(string name)
     {
         var shell = new RenderedShell(name);
-        shell.Window.Width = 720;
+        shell.Window.Width = 820;
         shell.Frame();
         return shell;
     }
@@ -31,11 +34,14 @@ public sealed class IconRailTests
     private static Rect Bounds(RenderedShell shell, Control control) =>
         new(control.TranslatePoint(default, shell.Root)!.Value, control.Bounds.Size);
 
-    private static NavItem Place(RenderedShell shell, DestinationKind kind) =>
-        shell.Shell.RailPlaces.Single(place => place.Destination.Kind == kind);
+    private static NavItem Foot(RenderedShell shell, DestinationKind kind) =>
+        shell.Shell.FootPlaces.Single(place => place.Destination.Kind == kind);
 
-    private static ListBoxItem Row(RenderedShell shell, DestinationKind kind) =>
-        (ListBoxItem)shell.Named<ListBox>("RailNav").ContainerFromItem(Place(shell, kind))!;
+    private static ListBoxItem FootRow(RenderedShell shell, DestinationKind kind) =>
+        (ListBoxItem)shell.Named<ListBox>("RailFoot").ContainerFromItem(Foot(shell, kind))!;
+
+    private static ListBoxItem PlaceRow(RenderedShell shell, ItemPlace place) =>
+        (ListBoxItem)shell.Named<ListBox>("RailNav").ContainerFromItem(shell.Shell.Place(place))!;
 
     private static void Key(RenderedShell shell, PhysicalKey key)
     {
@@ -48,9 +54,9 @@ public sealed class IconRailTests
         shell.Commands.All.Single(command => command.Header == header);
 
     [Theory]
-    [InlineData(720)]
-    [InlineData(1000)]
-    public Task The_rail_is_52_wide_at_every_width_keeps_the_places_and_names_each(int width) => HeadlessSession.On(() =>
+    [InlineData(1099)]
+    [InlineData(820)]
+    public Task The_rail_is_56_wide_and_keeps_every_place_as_a_named_icon(int width) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-rail-places-");
         shell.Window.Width = width;
@@ -59,105 +65,111 @@ public sealed class IconRailTests
 
         Assert.Equal(WindowChrome.RailWidth, rail.Bounds.Width);
 
-        foreach (var (kind, name, icon) in new[]
+        foreach (var (place, name, icon) in new[] { (ItemPlace.All, "All items", "layers"), (ItemPlace.Favorites, "Favorites", "star"), (ItemPlace.Environments, "Projects", "box"), (ItemPlace.Trash, "Trash", "trash") })
         {
-            (DestinationKind.Entries, "Items", "inbox"),
-            (DestinationKind.AgentActivity, "Agents", "bot"),
-            (DestinationKind.Recommendations, "Security", "shield"),
-            (DestinationKind.Settings, "Settings", "settings"),
-        })
-        {
-            var row = Row(shell, kind);
-            Assert.StartsWith(name, AutomationProperties.GetName(row), StringComparison.Ordinal);
-            Assert.StartsWith(name, Assert.IsType<string>(ToolTip.GetTip(row)), StringComparison.Ordinal);
+            var row = PlaceRow(shell, place);
+            Assert.Equal(name, AutomationProperties.GetName(row));
+            Assert.Equal(name, ToolTip.GetTip(row));
             var drawn = row.GetVisualDescendants().OfType<KpIcon>().Single();
             Assert.Equal(icon, drawn.Icon);
-            Assert.Equal(20, drawn.Size);
-            Assert.True(row.Bounds.Width >= 20 && row.Bounds.Height >= 20);
+            Assert.Equal(16, drawn.Size);
         }
 
-        // The rail holds only the places, nothing kept for later, and Settings sits at its foot.
-        Assert.Equal(4, shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Count());
-        Assert.All(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>(), row => Assert.True(row.IsEnabled));
-        Assert.True(Bounds(shell, Row(shell, DestinationKind.Settings)).Bottom > shell.Root.Bounds.Height - 24);
+        foreach (var (kind, name, icon) in new[] { (DestinationKind.Recommendations, "Security", "scan"), (DestinationKind.AgentActivity, "Agents", "shield"), (DestinationKind.Settings, "Settings", "settings") })
+        {
+            var row = FootRow(shell, kind);
+            Assert.StartsWith(name, AutomationProperties.GetName(row), StringComparison.Ordinal);
+            Assert.Equal(icon, row.GetVisualDescendants().OfType<KpIcon>().Single().Icon);
+        }
+
+        // The counts are hidden, and a project or folder gives way to its group's icon.
+        Assert.DoesNotContain(rail.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible);
+        Assert.All(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.DataContext is ProjectRow), row => Assert.False(row.IsVisible));
+        Assert.True(Bounds(shell, FootRow(shell, DestinationKind.Settings)).Bottom > shell.Root.Bounds.Height - 24);
+        Assert.Equal(WindowChrome.TitleBarHeight, Bounds(shell, rail).Y);
     });
 
     [Fact]
-    public Task The_rail_starts_under_the_titlebar_so_the_traffic_lights_and_menu_button_stay_clear() => HeadlessSession.On(() =>
-    {
-        using var shell = Narrow("keypaste-rail-top-");
-
-        Assert.Equal(WindowChrome.TitleBarHeight, Bounds(shell, shell.Named<Border>("Rail")).Y);
-    });
-
-    [Fact]
-    public Task The_selected_place_stays_selected_and_the_arrow_keys_walk_the_places() => HeadlessSession.On(() =>
+    public Task The_chosen_place_stays_chosen_and_the_arrow_keys_walk_the_places() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-keys-");
-        var list = shell.Named<ListBox>("RailNav");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
-        Assert.Same(Place(shell, DestinationKind.Entries), list.SelectedItem);
+        Assert.True(PlaceRow(shell, ItemPlace.All).IsSelected);
 
-        Row(shell, DestinationKind.Entries).Focus(NavigationMethod.Directional);
+        PlaceRow(shell, ItemPlace.All).Focus(NavigationMethod.Directional);
         Key(shell, PhysicalKey.ArrowDown);
-        Assert.Equal(DestinationKind.AgentActivity, shell.Shell.Current.Kind);
         Key(shell, PhysicalKey.ArrowDown);
-        Assert.Equal(DestinationKind.Recommendations, shell.Shell.Current.Kind);
-        Key(shell, PhysicalKey.ArrowDown);
-        Assert.Equal(DestinationKind.Settings, shell.Shell.Current.Kind);
-        Assert.True(Row(shell, DestinationKind.Settings).IsSelected);
-        Assert.False(Row(shell, DestinationKind.Entries).IsSelected);
+        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
+        Assert.True(PlaceRow(shell, ItemPlace.Environments).IsSelected);
         Key(shell, PhysicalKey.Home);
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
 
-        // A screen under a place keeps the place selected, and so do Environments and Trash on Items.
+        // A screen under a foot place keeps it chosen, and a project keeps Projects chosen.
         shell.Show<SharingViewModel>(DestinationKind.Sharing);
         RenderedShell.Drain();
-        Assert.True(Row(shell, DestinationKind.Settings).IsSelected);
+        Assert.True(FootRow(shell, DestinationKind.Settings).IsSelected);
 
-        shell.Show<TrashViewModel>(DestinationKind.Trash);
+        shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         RenderedShell.Drain();
-        Assert.True(Row(shell, DestinationKind.Entries).IsSelected);
-
-        shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        RenderedShell.Drain();
-        Assert.True(Row(shell, DestinationKind.Entries).IsSelected);
+        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
+        Assert.False(FootRow(shell, DestinationKind.Settings).IsSelected);
     });
 
     [Fact]
-    public Task A_press_on_a_place_goes_there_and_on_Items_shows_every_item() => HeadlessSession.On(() =>
+    public Task A_press_on_a_place_goes_there_and_on_All_items_shows_every_item() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-press-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         RenderedShell.Drain();
 
-        shell.Tap(Row(shell, DestinationKind.AgentActivity));
+        shell.Tap(FootRow(shell, DestinationKind.AgentActivity));
         RenderedShell.Drain();
         Assert.Equal(DestinationKind.AgentActivity, shell.Shell.Current.Kind);
 
-        shell.Tap(Row(shell, DestinationKind.Entries));
+        shell.Tap(PlaceRow(shell, ItemPlace.All));
         RenderedShell.Drain();
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.Equal(ItemPlace.All, ((EntriesViewModel)shell.Shell.Content!).Place);
 
-        shell.Tap(Row(shell, DestinationKind.Settings));
+        shell.Tap(FootRow(shell, DestinationKind.Settings));
         shell.Frame();
         Assert.Equal(DestinationKind.Settings, shell.Shell.Current.Kind);
+    });
+
+    [Fact]
+    public Task The_rails_Folders_opens_a_menu_of_the_folders() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rail-folders-", vault => vault.AddEntry(new Core.VaultEntry { Title = "aws", Password = "x", GroupPath = "Work" }));
+        shell.Window.Width = 820;
+        shell.Frame();
+        var label = (ListBoxItem)shell.Named<ListBox>("RailNav").ContainerFromItem(shell.Shell.SidebarRows.OfType<SectionRow>().Single(row => !row.IsPlace))!;
+
+        shell.Tap(label);
+        RenderedShell.Drain();
+
+        var menu = Assert.IsType<ButtonMenu>(Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(label));
+        var work = Assert.Single(menu.Items.OfType<MenuItem>());
+        Assert.Equal("Work", work.Header);
+        Menus.Choose(menu, work);
+        RenderedShell.Drain();
+        Assert.Equal("Work", Assert.IsType<EntriesViewModel>(shell.Shell.Content).ListTitle);
+        menu.Hide();
     });
 
     [Fact]
     public Task Leaving_an_edit_with_a_draft_by_the_rail_asks_and_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-draft-");
+        shell.Window.Width = 1000;
+        shell.Frame();
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         entries.Detail!.EditCommand.Press();
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
-        // Edit is in place in the pane, so the rail is in reach, and leaving asks before a draft is lost.
-        shell.Tap(Row(shell, DestinationKind.Settings));
+        shell.Tap(FootRow(shell, DestinationKind.Settings));
         RenderedShell.Drain();
         Assert.True(shell.Shell.HasDiscardPrompt, "the rail left an edit's draft without asking");
         shell.Shell.KeepDraftCommand.Press();
@@ -165,33 +177,18 @@ public sealed class IconRailTests
 
         Assert.Equal("half typed", entries.Detail.DraftUsername);
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
-        Assert.True(Row(shell, DestinationKind.Entries).IsSelected);
-        Assert.False(Row(shell, DestinationKind.Settings).IsSelected);
-    });
-
-    [Fact]
-    public Task A_press_on_the_chosen_Items_leaves_a_project_for_every_item() => HeadlessSession.On(() =>
-    {
-        using var shell = Narrow("keypaste-rail-repress-project-");
-        shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
-        RenderedShell.Drain();
-        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
-
-        shell.Tap(Row(shell, DestinationKind.Entries));
-        RenderedShell.Drain();
-
-        Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
-        Assert.Equal(ItemPlace.All, ((EntriesViewModel)shell.Shell.Content!).Place);
+        Assert.True(PlaceRow(shell, ItemPlace.All).IsSelected);
+        Assert.False(FootRow(shell, DestinationKind.Settings).IsSelected);
     });
 
     [Theory]
     [InlineData(true, false, 2, "ok", "Agents, Answering agents, 2 waiting", "Agents · Answering agents · 2 waiting · 1 connected")]
     [InlineData(true, false, 0, "ok", "Agents, Answering agents", "Agents · Answering agents · 2 waiting · 1 connected")]
     [InlineData(false, true, 0, "danger", "Agents, Refusing agents", "Agents · Refusing agents · 2 waiting · 1 connected")]
-    public Task Agents_keeps_its_signal_and_says_it_in_words(bool live, bool refusing, int waiting, string dotClass, string name, string tip) => HeadlessSession.On(() =>
+    public Task Agents_keeps_its_mark_and_says_it_in_words(bool live, bool refusing, int waiting, string dotClass, string name, string tip) => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-agents-");
-        var agents = Place(shell, DestinationKind.AgentActivity);
+        var agents = Foot(shell, DestinationKind.AgentActivity);
 
         agents.DotLive = live;
         agents.DotDanger = refusing;
@@ -199,56 +196,48 @@ public sealed class IconRailTests
         agents.Detail = "2 waiting · 1 connected";
         RenderedShell.Drain();
 
-        var row = Row(shell, DestinationKind.AgentActivity);
+        var row = FootRow(shell, DestinationKind.AgentActivity);
         var dot = row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot");
         Assert.True(dot.IsEffectivelyVisible);
         Assert.Contains(dotClass, dot.Classes);
         Assert.Equal(name, AutomationProperties.GetName(row));
         Assert.Equal(tip, ToolTip.GetTip(row));
         Assert.Equal("2 waiting · 1 connected", AutomationProperties.GetHelpText(row));
-        Assert.False(Row(shell, DestinationKind.Settings).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot").IsEffectivelyVisible);
+        Assert.False(FootRow(shell, DestinationKind.Settings).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot").IsEffectivelyVisible);
     });
 
+    /// <summary>The rail hides the counts, so Security's says itself in its name and its tooltip.</summary>
     [Fact]
-    public Task Security_counts_what_needs_review_on_a_badge_and_says_it() => HeadlessSession.On(() =>
+    public Task Security_says_its_count_in_words_where_the_rail_hides_it() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-security-");
-        var security = Place(shell, DestinationKind.Recommendations);
+        var security = Foot(shell, DestinationKind.Recommendations);
 
         security.Count = "3";
         RenderedShell.Drain();
 
-        var badge = Row(shell, DestinationKind.Recommendations).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailBadge");
-        Assert.True(badge.IsEffectivelyVisible);
-        Assert.Equal("3", Assert.IsType<TextBlock>(badge.Child).Text);
-        Assert.Equal("Security, 3", AutomationProperties.GetName(Row(shell, DestinationKind.Recommendations)));
-
-        security.Count = string.Empty;
-        RenderedShell.Drain();
-        Assert.False(badge.IsEffectivelyVisible);
+        Assert.Equal("Security, 3", AutomationProperties.GetName(FootRow(shell, DestinationKind.Recommendations)));
+        Assert.DoesNotContain(FootRow(shell, DestinationKind.Recommendations).GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible);
     });
 
     [Theory]
-    [InlineData(720, PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference)]
-    [InlineData(720, PlatformThemeVariant.Light, ColorContrastPreference.NoPreference)]
-    [InlineData(720, PlatformThemeVariant.Dark, ColorContrastPreference.High)]
-    [InlineData(720, PlatformThemeVariant.Light, ColorContrastPreference.High)]
-    [InlineData(1100, PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference)]
-    [InlineData(1100, PlatformThemeVariant.Light, ColorContrastPreference.NoPreference)]
-    public Task Agents_draws_a_different_shape_for_each_state_so_it_reads_without_colour(int width, PlatformThemeVariant variant, ColorContrastPreference contrast) => HeadlessSession.On(() =>
+    [InlineData(820, ColorContrastPreference.NoPreference)]
+    [InlineData(820, ColorContrastPreference.High)]
+    [InlineData(1280, ColorContrastPreference.NoPreference)]
+    public Task Agents_draws_a_different_shape_for_each_state_so_it_reads_without_colour(int width, ColorContrastPreference contrast) => HeadlessSession.On(() =>
     {
-        PlatformTheme.Set(variant, contrast);
+        PlatformTheme.Set(PlatformThemeVariant.Dark, contrast);
         using var shell = new RenderedShell("keypaste-agents-marks-");
         shell.Window.Width = width;
         shell.Frame();
-        var agents = Place(shell, DestinationKind.AgentActivity);
+        var agents = Foot(shell, DestinationKind.AgentActivity);
 
         bool[] ShapeWhile(bool live, bool refusing)
         {
             agents.DotLive = live;
             agents.DotDanger = refusing;
             RenderedShell.Drain();
-            var mark = shell.Root.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailAgentsDot" && border.IsEffectivelyVisible);
+            var mark = shell.Root.GetVisualDescendants().OfType<Border>().Single(border => border.Name is "RailAgentsDot" or "AgentsDot" && border.IsEffectivelyVisible);
             var frame = shell.Frame();
             return frame.Shape(frame.Of(mark, shell.Window));
         }
@@ -266,59 +255,10 @@ public sealed class IconRailTests
     });
 
     [Fact]
-    public Task The_sidebar_opens_over_a_narrow_window_from_the_menu() => HeadlessSession.On(() =>
-    {
-        using var shell = Narrow("keypaste-rail-overlay-");
-        var rail = shell.Named<Border>("Rail");
-        var menu = Command(shell, "Hide sidebar");
-        var content = shell.Named<ContentControl>("EntryPane").Bounds.Width;
-
-        menu.Run();
-        RenderedShell.Drain();
-
-        Assert.True(shell.Shell.SidebarOverlays);
-        Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
-        Assert.True(rail.IsEffectivelyVisible, "the rail stays beside the sidebar over the content");
-        Assert.Equal(content, shell.Named<ContentControl>("EntryPane").Bounds.Width);
-        Assert.True(shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!)!.IsFocused);
-        AccentElements.AssertAtMostOne(shell.Window, "the sidebar opened over a narrow window");
-
-        Key(shell, PhysicalKey.Escape);
-        RenderedShell.Drain();
-        Assert.False(shell.Shell.SidebarOverlays);
-        Assert.True(ChosenRailPlace(shell).IsFocused);
-
-        menu.Run();
-        RenderedShell.Drain();
-        Assert.True(shell.Shell.SidebarOverlays);
-        Assert.False(shell.Shell.SidebarHidden, "opening it over a narrow window is not the person's choice to hide it");
-    });
-
-    [Fact]
-    public Task A_press_on_a_field_outside_the_overlay_keeps_the_keyboard_in_the_field() => HeadlessSession.On(() =>
-    {
-        using var shell = Narrow("keypaste-rail-overlay-press-field-");
-        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.Selected = entries.Rows[0];
-        entries.Detail!.EditCommand.Press();
-        RenderedShell.Drain();
-        shell.Shell.OpenSidebarOverlay();
-        shell.Frame();
-        RenderedShell.Drain();
-        var field = shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible && box.Name != "TitleSearch");
-
-        shell.Tap(field);
-        RenderedShell.Drain();
-
-        Assert.False(shell.Shell.SidebarOverlays);
-        Assert.True(field.IsFocused);
-    });
-
-    [Fact]
-    public Task Hide_sidebar_keeps_the_rail_says_the_way_back_and_holds_at_every_wide_width() => HeadlessSession.On(() =>
+    public Task Hide_sidebar_folds_it_to_the_rail_says_the_way_back_and_holds_at_every_wide_width() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-rail-hide-");
-        shell.Window.Width = 1000;
+        shell.Window.Width = 1280;
         shell.Frame();
         var rail = shell.Named<Border>("Rail");
         var hide = Command(shell, "Hide sidebar");
@@ -332,10 +272,10 @@ public sealed class IconRailTests
         Assert.Equal("Show sidebar", hide.HeaderNow);
         Assert.True(rail.IsEffectivelyVisible);
         Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
-        Assert.Equal(0, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
-        Assert.True(ChosenRailPlace(shell).IsFocused, "the keyboard goes to the rail, the sidebar's way back");
+        Assert.Equal(WindowChrome.RailWidth, shell.Named<Grid>("BodyColumns").ColumnDefinitions[0].Width.Value);
+        Assert.True(PlaceRow(shell, ItemPlace.All).IsFocused, "the keyboard goes to the same place on the rail");
 
-        shell.Window.Width = 1200;
+        shell.Window.Width = 1600;
         shell.Frame();
         Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible, "the choice holds at every wide width");
 
@@ -345,42 +285,29 @@ public sealed class IconRailTests
 
         Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
         Assert.False(shell.Shell.SidebarHidden);
-        Assert.Equal(WindowChrome.SidebarWidth, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
+        Assert.Equal(WindowChrome.SidebarWidth, shell.Named<Grid>("BodyColumns").ColumnDefinitions[0].Width.Value);
     });
 
+    /// <summary>The sidebar stands beside every place, Agents, Security and Settings included, as the three panes do.</summary>
     [Fact]
-    public Task Keyboard_inside_the_sidebar_moves_to_the_rail_as_the_window_narrows() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-rail-narrowing-");
-        shell.Window.Width = 1000;
-        shell.Frame();
-        shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!)!.Focus();
-        RenderedShell.Drain();
-
-        shell.Window.Width = 720;
-        shell.Frame();
-        RenderedShell.Drain();
-
-        Assert.True(ChosenRailPlace(shell).IsFocused);
-    });
-
-    [Fact]
-    public Task Agents_Security_and_Settings_have_no_sidebar_and_the_content_takes_its_width() => HeadlessSession.On(() =>
+    public Task Agents_Security_and_Settings_keep_the_sidebar() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-rail-wide-");
-        shell.Window.Width = 1000;
+        shell.Window.Width = 1280;
         shell.Frame();
-        Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
 
         foreach (var kind in new[] { DestinationKind.AgentActivity, DestinationKind.Recommendations, DestinationKind.Settings })
         {
             shell.Shell.Current = Destinations.Of(kind);
             shell.Frame();
-            Assert.False(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
-            Assert.Equal(0, shell.Named<Grid>("PlaceColumns").ColumnDefinitions[0].Width.Value);
-            Assert.True(shell.Named<Border>("Rail").IsEffectivelyVisible);
+            Assert.True(shell.Named<Border>("Sidebar").IsEffectivelyVisible);
+            Assert.True(FootRowIn(shell, "FootNav", kind).IsSelected);
+            Assert.Null(shell.Named<ListBox>("Nav").SelectedItem);
         }
     });
+
+    private static ListBoxItem FootRowIn(RenderedShell shell, string list, DestinationKind kind) =>
+        (ListBoxItem)shell.Named<ListBox>(list).ContainerFromItem(Foot(shell, kind))!;
 
     [Theory]
     [InlineData(100)]
@@ -393,7 +320,7 @@ public sealed class IconRailTests
         home.Append("env/dev/STRIPE_KEY");
         Directory.CreateDirectory(Path.GetDirectoryName(KeypasteHome.AuditPath(shell.Home))!);
         File.Copy(home.LogPath, KeypasteHome.AuditPath(shell.Home), overwrite: true);
-        shell.Window.Width = 720 * percent / 100d;
+        shell.Window.Width = 820 * percent / 100d;
         var log = shell.Show<LogViewModel>(DestinationKind.Log);
         log.RefreshCommand.Press();
         shell.Frame();
@@ -403,11 +330,9 @@ public sealed class IconRailTests
         var row = Assert.Single(shell.Window.GetVisualDescendants().OfType<LogColumns>(), columns => columns.Parent is Border { Classes: var classes } && classes.Contains("table-row"));
         var result = row.GetVisualDescendants().OfType<TextBlock>().Last(block => block.IsEffectivelyVisible);
         Assert.All(result.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{result.Text} is cut"));
-        Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("where") && block.IsEffectivelyVisible);
-        Assert.True(row.DrawnWidths[3] > 100, $"Secrets is {row.DrawnWidths[3]} wide with Where's room to take");
         Assert.Equal(log.Rows.First(entry => entry.Where.Length > 0).SecretsAndWhere, ToolTip.GetTip(row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("secrets"))));
 
-        shell.Window.Width = 1000 * percent / 100d;
+        shell.Window.Width = 1280 * percent / 100d;
         shell.Frame();
         Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("where") && block.IsEffectivelyVisible);
     });
@@ -415,7 +340,7 @@ public sealed class IconRailTests
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task An_environments_note_keeps_the_name_it_points_to_beside_the_rail(int percent) => HeadlessSession.On(() =>
+    public Task A_projects_note_keeps_the_name_it_points_to_beside_the_rail(int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var shell = new RenderedShell("keypaste-rail-env-note-", vault =>
@@ -423,7 +348,7 @@ public sealed class IconRailTests
             ProjectVariables.Set(vault, "billing", "dev", "SHARED", "value");
             ProjectVariables.Set(vault, "billing", "staging", "SHARED", "value");
         });
-        shell.Window.Width = 720 * percent / 100d;
+        shell.Window.Width = 820 * percent / 100d;
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
@@ -434,27 +359,21 @@ public sealed class IconRailTests
     });
 
     [Fact]
-    public Task Under_zoom_the_rail_reads_design_pixels() => HeadlessSession.On(() =>
+    public Task Under_zoom_the_breakpoints_read_design_pixels() => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(200);
         using var shell = new RenderedShell("keypaste-rail-zoom-");
-        shell.Window.Width = 1440;
+        shell.Window.Width = 2100;
         shell.Window.Height = 1100;
         shell.Frame();
 
         Assert.True(shell.Shell.IsNarrow);
         Assert.Equal(WindowChrome.RailWidth, shell.Named<Border>("Rail").Bounds.Width);
-        Assert.Equal(20, Row(shell, DestinationKind.Entries).GetVisualDescendants().OfType<KpIcon>().Single().Size);
+        Assert.Equal(16, PlaceRow(shell, ItemPlace.All).GetVisualDescendants().OfType<KpIcon>().Single().Size);
 
-        shell.Window.Width = 1800;
+        shell.Window.Width = 2300;
         shell.Frame();
         Assert.False(shell.Shell.IsNarrow);
         Assert.True(shell.Shell.ShowsSidebar);
     });
-
-    private static Control ChosenRailPlace(RenderedShell shell)
-    {
-        var rail = shell.Named<ListBox>("RailNav");
-        return rail.ContainerFromItem(rail.SelectedItem!)!;
-    }
 }

@@ -1,8 +1,5 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Chrome;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Theme;
@@ -12,7 +9,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// The caption buttons as Avalonia draws them on Windows: its Fluent template and the app's styles, laid out in a headless window.
+/// The caption buttons as Avalonia draws them on Windows and Linux: its Fluent template and the app's styles, laid out in a headless window.
 /// </summary>
 /// <remarks>
 /// The headless platform draws no decorations, so each test asks the window's host for the title bar Windows asks for, through Avalonia's internals: an Avalonia upgrade that renames them fails here rather than letting the buttons drift unseen.
@@ -68,35 +65,42 @@ public sealed class WindowsCaptionButtonsTests
         }
     });
 
+    /// <summary>Linux draws its window controls as GNOME does: 22 px circles, 8 px apart and from the edge, centred in the bar.</summary>
     [Fact]
-    public Task Without_the_windows_style_the_theme_centres_its_shorter_buttons_as_linux_keeps_them() => HeadlessSession.On(() =>
+    public Task On_Linux_the_buttons_are_22_px_circles_8_apart_centred_in_the_bar() => HeadlessSession.On(() =>
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The app applies the style on Windows.");
+        var style = LinuxCaptionButtons.Circles();
+        Application.Current!.Styles.Add(style);
 
-        var (window, host) = Decorated(1, WindowState.Maximized);
-        var close = InHost(Part(host, "PART_CloseButton"), host);
+        try
+        {
+            var (window, host) = Decorated(1, WindowState.Normal);
+            var buttons = new[] { "PART_MinimizeButton", "PART_MaximizeButton", "PART_CloseButton" }.Select(name => Part(host, name)).ToList();
 
-        Assert.Equal(30, close.Height);
-        Assert.Equal((WindowChrome.TitleBarHeight - 30) / 2, close.Top);
+            foreach (var button in buttons)
+            {
+                var bounds = InHost(button, host);
+                Assert.Equal((LinuxCaptionButtons.Size, LinuxCaptionButtons.Size), (bounds.Width, bounds.Height));
+                Assert.Equal((WindowChrome.TitleBarHeight - LinuxCaptionButtons.Size) / 2, bounds.Top, 0.5);
+                Assert.Equal(new CornerRadius(LinuxCaptionButtons.Size / 2), button.CornerRadius);
+            }
 
-        window.Close();
+            Assert.Equal(LinuxCaptionButtons.Gap, InHost(buttons[1], host).Left - InHost(buttons[0], host).Right, 0.5);
+            Assert.InRange(_windowWidth - InHost(buttons[2], host).Right, 1, LinuxCaptionButtons.Gap);
+            Assert.True(_windowWidth - InHost(buttons[0], host).Left <= WindowChrome.CaptionButtonsWidthFor(TitleBarSystem.Linux), "the controls take more room than the title bar leaves them");
+            window.Close();
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(style);
+        }
     });
 
     private static (Window Window, Visual Host) Decorated(double zoom, WindowState state)
     {
         var window = new Window { Width = _windowWidth, Height = 600 };
         window.Show();
-
-        var host = (Visual)typeof(TopLevel).GetProperty("TopLevelHost", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
-        var update = host.GetType().GetMethod("UpdateDrawnDecorations", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var titleBar = Enum.Parse(Nullable.GetUnderlyingType(update.GetParameters()[0].ParameterType)!, "TitleBar");
-        update.Invoke(host, [titleBar, state, (ControlTheme?)null]);
-
-        var decorations = (WindowDrawnDecorations)host.GetType().GetProperty("Decorations", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(host)!;
-        typeof(WindowDrawnDecorations).GetProperty("TitleBarHeightOverride", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(decorations, WindowChrome.TitleBarHeight * zoom);
-
-        WindowInput.Drain();
+        var host = DrawnDecorations.Show(window, zoom, state);
         DrawnFrame.Capture(window);
         return (window, host);
     }

@@ -500,51 +500,43 @@
   <!-- The list on the left and the chosen item on the right. -->
   <DockPanel>
 
-    <!-- The list starts 8 below the toolbar, where every screen's list does; the notices that sat here are at the window's foot now. -->
-    <ctl:ListDetail x:Name="Split" ListWidth="280" DetailLeast="380" ShowsDetail="{Binding HasOpenPane}" Margin="0,8,0,0">
+    <!-- The list pane at 320 on its own tint, and the item pane taking the rest; under 860 wide they stack, an open item taking the list's place with a back arrow. -->
+    <ctl:ListDetail x:Name="Split" ListWidth="{x:Static views:WindowChrome.ListWidth}" DetailLeast="{x:Static views:WindowChrome.ItemPaneLeastBesideRail}" ShowsDetail="{Binding HasOpenPane}" Background="{DynamicResource KpPaneItem}">
 
-      <!-- The list: its header with the title and the group and sort menu, then its sections of two-line rows. Drawn above the detail so its menus can lie over it. -->
-      <Border x:Name="ListColumn" ZIndex="1" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
+      <!-- The list: its header with the title, its count and the order menu, the All kinds menu, then its rows. Drawn above the item so its menus can lie over it. -->
+      <Border x:Name="ListColumn" ZIndex="1" Background="{DynamicResource KpPaneList}" BorderBrush="{DynamicResource KpLine}" BorderThickness="0,0,1,0">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="12,8,12,8" Spacing="8">
-            <!-- The place's title, how many items it lists and the vault it is in, muted, on one line with the menu that groups and sorts, as Outlook names a folder and its account. -->
-            <Grid Height="28" Margin="4,0,0,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+          <StackPanel DockPanel.Dock="Top" ZIndex="1" Margin="18,0,12,4">
+            <!-- The place's title and how many items it lists, then the order in force, which opens Group by and Sort by. -->
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
               <TextBlock x:Name="ListTitle"
-                         Classes="list-title"
+                         Classes="list-title size-14"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource KpInk}"
                          Text="{Binding ListTitle}"
                          ToolTip.Tip="{Binding ListTitle}"
                          TextTrimming="CharacterEllipsis"
-                         MaxWidth="150"
+                         MaxWidth="180"
                          VerticalAlignment="Center" />
               <TextBlock x:Name="ListCount"
                          Grid.Column="1"
-                         Classes="size-11 muted"
-                         Margin="6,0,0,0"
+                         Classes="size-14"
+                         Foreground="{DynamicResource KpDim}"
+                         Margin="8,0,0,0"
                          Text="{Binding ListCount}"
                          IsVisible="{Binding ListCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                          VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2"
-                         Classes="size-11 muted"
-                         Margin="6,0,0,0"
-                         Text="·"
-                         IsVisible="{Binding ListSubtitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                         VerticalAlignment="Center" />
-              <TextBlock x:Name="ListSubtitle"
-                         Grid.Column="3"
-                         Classes="size-11 muted"
-                         Margin="6,0,8,0"
-                         Text="{Binding ListSubtitle}"
-                         TextTrimming="CharacterEllipsis"
-                         HorizontalAlignment="Left"
-                         VerticalAlignment="Center" />
               <!-- Group by, then Sort by, the ones in force marked (Interaction 14). -->
               <Button x:Name="SortMenu"
-                      Grid.Column="4"
-                      Classes="icon sm"
+                      Grid.Column="3"
+                      Classes="ghost sm"
                       VerticalAlignment="Center"
                       ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}"
                       AutomationProperties.Name="{x:Static res:Strings.GroupAndSortThisList}">
-                <ctl:KpIcon Icon="list-filter" Size="16" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="{Binding OrderTitle}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                  <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                </StackPanel>
                 <Button.Flyout>
                   <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OrderChoices}">
                     <ctl:ButtonMenu.ItemContainerTheme>
@@ -565,6 +557,36 @@
                 </Button.Flyout>
               </Button>
             </Grid>
+            <!-- All kinds: narrows the list to one kind of item, inside whatever place it shows. -->
+            <Button x:Name="KindMenu"
+                    Classes="ghost sm"
+                    HorizontalAlignment="Left"
+                    Padding="0,0,8,0"
+                    AutomationProperties.Name="{x:Static res:Strings.AllKinds}"
+                    AutomationProperties.HelpText="{Binding KindTitle}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{Binding KindTitle}" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding KindChoices}">
+                  <ctl:ButtonMenu.ItemContainerTheme>
+                    <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:KindChoice">
+                      <Setter Property="Header" Value="{Binding Title}" />
+                      <Setter Property="Command" Value="{Binding Command}" />
+                      <Setter Property="CommandParameter" Value="{Binding Kind}" />
+                      <Setter Property="ToggleType" Value="Radio" />
+                      <Setter Property="IsChecked" Value="{Binding IsChosen, Mode=OneWay}" />
+                      <Setter Property="Icon">
+                        <Template>
+                          <ctl:KpIcon Icon="{Binding Icon}" Size="14" />
+                        </Template>
+                      </Setter>
+                    </ControlTheme>
+                  </ctl:ButtonMenu.ItemContainerTheme>
+                </ctl:ButtonMenu>
+              </Button.Flyout>
+            </Button>
           </StackPanel>
 
           <Panel>
@@ -756,6 +778,18 @@
                       <MenuItem x:Name="GeneratePassword" Header="{x:Static res:Strings.GenerateANewPasswordLabel}" IsVisible="{Binding HasPassword}" Command="{Binding GeneratePasswordCommand}"
                                 AutomationProperties.Name="{x:Static res:Strings.GenerateANewPassword}" />
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).DuplicateCommand}" />
+                      <!-- Move to folder: the vault's folders, No folder and New folder…, one submenu. -->
+                      <MenuItem x:Name="MoveToFolderFromPane" Header="{x:Static res:Strings.MoveToFolder}" ItemsSource="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).MoveChoices}">
+                        <MenuItem.ItemContainerTheme>
+                          <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ListOrderChoice">
+                            <Setter Property="Header" Value="{Binding Name}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+                            <Setter Property="Command" Value="{Binding Command}" />
+                            <Setter Property="CommandParameter" Value="{Binding Parameter}" />
+                            <Setter Property="IsEnabled" Value="{Binding IsChoice}" />
+                          </ControlTheme>
+                        </MenuItem.ItemContainerTheme>
+                      </MenuItem>
                       <Separator />
                       <MenuItem x:Name="AddTotp" Header="{x:Static res:Strings.AddOneTimeCode}" IsVisible="{Binding CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />
                       <MenuItem x:Name="ReplaceTotp" Header="{x:Static res:Strings.ReplaceTheOneTimeCode}" IsVisible="{Binding !CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />

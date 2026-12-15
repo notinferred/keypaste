@@ -35,7 +35,7 @@ public sealed class FinishThePolishTests
             ProjectVariables.Set(vault, "secret-project", "dev", "KEY", "value");
         });
 
-        Assert.Equal("Items - keypaste", shell.Window.Title);
+        Assert.Equal("All items - keypaste", shell.Window.Title);
 
         shell.Show<TrashViewModel>(DestinationKind.Trash);
         Assert.Equal("Trash - keypaste", shell.Window.Title);
@@ -57,7 +57,7 @@ public sealed class FinishThePolishTests
     {
         using var shell = new RenderedShell("keypaste-projects-place-", vault => ProjectVariables.Set(vault, "billing", "dev", "KEY", "value"));
 
-        var place = Assert.Single(shell.Shell.SidebarRows.OfType<PlaceRow>(), row => row.Place == ItemPlace.Environments);
+        var place = Assert.Single(shell.Shell.SidebarRows.OfType<SectionRow>(), row => row.Place == ItemPlace.Environments);
         Assert.Equal("Projects", place.Title);
 
         shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
@@ -73,7 +73,7 @@ public sealed class FinishThePolishTests
     public Task A_title_goes_back_to_the_bare_name_when_the_shell_leaves_the_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-title-lock-");
-        Assert.Equal("Items - keypaste", shell.Window.Title);
+        Assert.Equal("All items - keypaste", shell.Window.Title);
 
         ShellViewOf(shell).DataContext = null;
         var content = shell.Window.Content;
@@ -322,17 +322,23 @@ public sealed class FinishThePolishTests
     });
 
     [Fact]
-    public Task A_wide_window_keeps_the_logs_Where_and_a_hidden_sidebar_gives_it_back() => HeadlessSession.On(() =>
+    public Task The_logs_Where_stays_beside_the_sidebar_at_every_width_and_beside_the_rail_down_to_824() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-tight-wide-");
-        shell.Window.Width = 1060;
+        shell.Window.Width = WindowChrome.RailBelow;
         shell.Frame();
         Assert.False(shell.Shell.ContentIsTight);
 
-        shell.Window.Width = 1059;
+        shell.Window.Width = 824;
+        shell.Frame();
+        Assert.True(shell.Shell.ShowsRail);
+        Assert.False(shell.Shell.ContentIsTight);
+
+        shell.Window.Width = 823;
         shell.Frame();
         Assert.True(shell.Shell.ContentIsTight);
 
+        shell.Window.Width = 1280;
         shell.Shell.ToggleSidebarCommand.Execute(null);
         shell.Frame();
         Assert.False(shell.Shell.ContentIsTight);

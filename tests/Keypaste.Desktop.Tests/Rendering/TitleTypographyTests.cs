@@ -41,12 +41,13 @@ public sealed class TitleTypographyTests
     {
         using var shell = Open("github", secondVault: "acme");
         var frame = shell.Frame();
-        var vault = shell.Named<ListBox>("Nav").GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("vault") && block.Text != "acme");
+        var vault = shell.Named<TextBlock>("VaultTitle");
         var heading = frame.Of(vault, shell.Window);
 
+        // The sidebar's heading: the vault's name in the label size, sans, regular.
         Assert.Equal("vault", vault.Text);
-        Assert.True(frame.Shows("vault", new TextStyle(new Typeface(Sans, weight: FontWeight.SemiBold), 13), heading), "the vault's title is not drawn in sans");
-        Assert.False(frame.Shows("vault", new TextStyle(new Typeface(Mono), 12), heading), "the vault's title is drawn in mono");
+        Assert.True(frame.Shows("vault", new TextStyle(new Typeface(Sans), 11.5), heading), "the vault's title is not drawn in sans");
+        Assert.False(frame.Shows("vault", new TextStyle(new Typeface(Mono), 11.5), heading), "the vault's title is drawn in mono");
         Assert.Equal(Keypaste.Desktop.Resources.Strings.LockNow, Avalonia.Automation.AutomationProperties.GetName(shell.Named<Button>("LockButton")));
     });
 

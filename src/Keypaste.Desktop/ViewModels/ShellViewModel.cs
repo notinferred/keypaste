@@ -71,6 +71,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private string _search = string.Empty;
     private IReadOnlyList<ProjectRow> _projects = [];
     private string? _openProject;
+    private ItemPlace _kind = ItemPlace.All;
     private int _conflictedCopiesSaid;
     private bool _agentsServing;
     private bool _agentsRefusing;
@@ -148,6 +149,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 SearchBar.ScopesChanged();
             }
+
+            if (e.PropertyName == nameof(SelectedSidebarRow))
+            {
+                OnPropertyChanged(nameof(SelectedRailRow));
+            }
         };
         PropertyChanged += ShowWaitingTour;
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
@@ -155,8 +161,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ImportCommand = new AsyncRelayCommand(PickImportAsync, () => _picker is not null && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
-        FoldCommand = new RelayCommand<object>(row => Fold(row, open: null));
-        RailPlaces = [.. Destinations.Places.Select(d => new NavItem(d) { HasDot = d.Kind == DestinationKind.AgentActivity })];
+        FootPlaces = [.. _footOrder.Select(kind => new NavItem(Destinations.Of(kind)) { HasDot = kind == DestinationKind.AgentActivity })];
         _current = Destinations.Places[0];
         _itemsVault = new VaultSection(session);
         Account = new AccountSection(AccountSection.LocalTitle, [_itemsVault]);
@@ -537,8 +542,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Find: the search is on Items, so it goes there from any other place, asking first about a draft it would leave.</summary>
     internal void FocusSearch()
     {
-        CloseSidebarOverlay();
-
         if (_current.Kind == DestinationKind.Entries)
         {
             SearchFocusRequested?.Invoke(this, EventArgs.Empty);
@@ -559,8 +562,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <param name="handsBack">Whether a copy then hides keypaste, as after the search shortcut from another app.</param>
     internal void StartSearch(bool handsBack = false)
     {
-        CloseSidebarOverlay();
-
         // On Items nothing is left, so a draft is asked about only when the search changes, as typing in it asks.
         if (_current.Kind == DestinationKind.Entries)
         {
@@ -718,13 +719,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ShowsHeader));
             OnPropertyChanged(nameof(HasBack));
             OnPropertyChanged(nameof(BackTitle));
-            OnPropertyChanged(nameof(SelectedRailPlace));
+            OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
-            OnPropertyChanged(nameof(ShowsToolbar));
-            OnPropertyChanged(nameof(NewHereLabel));
-            OnPropertyChanged(nameof(NewMenuLabel));
-            OnPropertyChanged(nameof(ShowsSidebar));
-            OnPropertyChanged(nameof(SidebarOverlays));
+            OnPropertyChanged(nameof(NewStartsProject));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
@@ -735,6 +732,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
+                _projectFromSidebar = false;
             }
 
             Show(destination);
@@ -828,8 +826,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>Whatever the current destination shows.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch))]
+    [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes))]
     internal partial object? Content { get; private set; }
+
+    /// <summary>Whether the screen in view draws its own list and item panes over the backdrop, as All items does; any other sits on the item pane's tint.</summary>
+    internal bool DrawsOwnPanes => Content is EntriesViewModel;
 
     /// <summary>Items, while it is the screen in view, whose New item and generator are sheets over the window.</summary>
     internal EntriesViewModel? EntriesInView => Content as EntriesViewModel;
@@ -1180,7 +1181,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { AskDiscard = AskDiscard, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, PaneLabels = Tables.ItemLabels, ShowActivity = () => Current = Destinations.Of(DestinationKind.Log), Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), SaveInPlaces = () => [.. Account.Vaults.Select(vault => new SaveInChoice(vault.Session, Account.Title, vault.Title))], KindMade = KeepKindMade, OfferInToast = (message, first, second) => ShowToast(message, ToastTone.Success, first, second), ShowMoved = ShowMoved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1366,7 +1367,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return new AccountSignIn(client, new AccountStore(KeypasteHome.Resolve(Home)), _clock);
     }
 
-    /// <summary>Generate password…, as the generator's popover at the toolbar's Generate ▾, over whatever screen is showing.</summary>
+    /// <summary>Generate password…, as the generator's popover under the title bar's New, over whatever screen is showing.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGeneratorPopover))]
     internal partial GeneratorPopoverViewModel? GeneratorPopover { get; private set; }
@@ -1580,6 +1581,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void NewProject() => Leave(() =>
     {
+        _projectFromSidebar = false;
         MoveTo(Destinations.Of(DestinationKind.EnvSets));
 
         if (Content is EnvSetsViewModel env)
@@ -1753,7 +1755,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AgentsRow.Waiting = 0;
     }
 
-    private NavItem AgentsRow => RailPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
+    private NavItem AgentsRow => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
 
     private void ShowAgentsDot()
     {

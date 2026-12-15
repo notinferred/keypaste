@@ -22,7 +22,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     /// <summary>Hides keypaste so the app the search shortcut was pressed in is in front again; the app's.</summary>
     internal Action? HandBackFromSearch { get; init; }
 
-    /// <summary>Whether the toolbar offers Save search: Items shows a search's results.</summary>
+    /// <summary>Whether the search's menu offers Save this search: All items shows a search's results.</summary>
     internal bool ShowsSaveSearch => Content is EntriesViewModel && SearchBar.IsSearching;
 
     /// <summary>How many searches the bar offers again for a vault.</summary>
@@ -109,8 +109,19 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     IReadOnlyList<object> ISearchBarHost.Places(SearchScope scope)
     {
         var vaults = VaultsIn(scope);
-        return [.. SidebarRows.Where(row => row is FolderRow folder ? vaults.Contains(folder.Vault) : row is SmartGroupRow smart && vaults.Contains(smart.Vault))];
+        return
+        [
+            .. vaults.SelectMany(vault => vault.Folders.Select(folder => (object)new FolderRow(vault, folder.GroupPath, folder.Name, Shown(folder.Count)))),
+            .. SavedSearchRows(vaults),
+        ];
     }
+
+    /// <summary>The saved searches of <paramref name="vaults"/>, each with how many items meet it, as the search field's menu lists them.</summary>
+    internal static IReadOnlyList<SmartGroupRow> SavedSearchRows(IReadOnlyList<VaultSection> vaults) =>
+        [.. vaults.SelectMany(vault => vault.SmartGroups.Select(smart => new SmartGroupRow(vault, smart.Group, Shown(smart.Count), vaults.Count > 1)))];
+
+    /// <summary>The saved searches of the vault in view, which the search field's menu lists while it holds the keyboard.</summary>
+    internal IReadOnlyList<SmartGroupRow> SavedSearches => _itemsVault.IsLocked ? [] : SavedSearchRows([_itemsVault]);
 
     IReadOnlyList<(string Tag, int Count)> ISearchBarHost.Tags(SearchScope scope) =>
     [
@@ -250,7 +261,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     void ISearchBarHost.HandBackAfterSearch() => HandBackFromSearch?.Invoke();
 
-    /// <summary>Save search's popover opens, its name the bar's search, cut to the longest name a smart group takes.</summary>
+    IReadOnlyList<SmartGroupRow> ISearchBarHost.SavedSearches => SavedSearches;
+
+    /// <summary>Names the search to save after the bar's search, cut to the longest name a saved search takes.</summary>
     internal void BeginSaveSearch()
     {
         var name = SearchBar.Query;

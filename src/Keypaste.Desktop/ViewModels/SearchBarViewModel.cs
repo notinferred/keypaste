@@ -37,6 +37,12 @@ internal enum SuggestionKind
     Tag,
     Website,
     Search,
+
+    /// <summary>Save this search, offered while a search is in effect.</summary>
+    SaveSearch,
+
+    /// <summary>A heading over a group, such as Saved searches, which takes no choice.</summary>
+    Heading,
 }
 
 /// <summary>What the search bar asks of the window it sits in: what to suggest, and what choosing does.</summary>
@@ -86,6 +92,9 @@ internal interface ISearchBarHost
 
     /// <summary>Forgets a recent search.</summary>
     void ForgetSearch(string query);
+
+    /// <summary>The saved searches of the vault in view, which the dropdown lists while nothing is typed.</summary>
+    IReadOnlyList<SmartGroupRow> SavedSearches => [];
 }
 
 /// <summary>One suggestion under the search bar: its icon or tile, its words with what matched bold, its second line, and a trailing action.</summary>
@@ -140,6 +149,7 @@ internal sealed partial class SearchSuggestion : ObservableObject
         SuggestionKind.SmartGroup => "folder-search",
         SuggestionKind.Tag => "tag",
         SuggestionKind.Website => "globe",
+        SuggestionKind.SaveSearch => "plus",
         _ => "search",
     };
 
@@ -156,6 +166,9 @@ internal sealed partial class SearchSuggestion : ObservableObject
 
     /// <summary>The search it writes into the bar: a tag's or website's term, or a whole query; none for an item or a place, which open.</summary>
     internal string? Writes { get; }
+
+    /// <summary>Whether it is a heading, which the arrows pass over and a press does not choose.</summary>
+    internal bool IsHeading => Kind == SuggestionKind.Heading;
 
     /// <summary>The one the arrows rest on, which Return chooses.</summary>
     [ObservableProperty]
@@ -208,13 +221,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>What is typed, which suggests as it changes and searches on Return.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
+    [NotifyPropertyChangedFor(nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(HasSearch))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Text { get; set; } = string.Empty;
 
     /// <summary>The search the list shows, empty while it shows a place.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsFiltered), nameof(GoClears), nameof(GoIcon), nameof(GoLabel))]
+    [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsFiltered), nameof(GoClears), nameof(GoIcon), nameof(GoLabel), nameof(HasSearch))]
     [NotifyCanExecuteChangedFor(nameof(GoCommand))]
     internal partial string Query { get; private set; } = string.Empty;
 
@@ -255,6 +268,16 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>Whether the list shows a search's results.</summary>
     internal bool IsSearching => Query.Length > 0;
 
+    /// <summary>Whether there is something Escape or × clears: a search the list shows, or text typed in the field.</summary>
+    internal bool HasSearch => IsSearching || Text.Trim().Length > 0;
+
+    /// <summary>The field's placeholder: Search, and how many items the vault in view holds once the shell has counted them.</summary>
+    [ObservableProperty]
+    internal partial string Placeholder { get; set; } = Strings.Search;
+
+    /// <summary>The chord that reaches the field, shown dim at its right while it rests.</summary>
+    public static string ShortcutHint => Views.WindowChrome.System == Views.TitleBarSystem.MacOS ? "⌘K" : "Ctrl K";
+
     /// <summary>Whether the search the list shows holds a term, which the filter button shows in the accent.</summary>
     internal bool IsFiltered => SearchQuery.Read(Query).Terms.Count > 0;
 
@@ -269,9 +292,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>The scope pill's name, which says what it chooses.</summary>
     internal string ScopeName => UseText.SearchScope(ScopeLabel);
-
-    /// <summary>The field's placeholder; the pill names the scope.</summary>
-    public static string Placeholder => Strings.Search;
 
     /// <summary>The field's accessible name, which says the scope, since the pill is hidden while the bar rests.</summary>
     internal string FieldName => UseText.SearchWithScope(ScopeLabel);
@@ -595,6 +615,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         if (typed.Length == 0)
         {
+            if (_host.SavedSearches is { Count: > 0 } saved)
+            {
+                rows.Add(new SearchSuggestion(SuggestionKind.Heading, Strings.SavedSearches));
+                rows.AddRange(saved.Select(row => new SearchSuggestion(SuggestionKind.SmartGroup, row.Title, trail: row.Count, place: row)));
+            }
+
             rows.AddRange(_host.RecentSearches.Take(_recentSearches).Select(query => new SearchSuggestion(SuggestionKind.Recent, query, writes: query)));
             rows.AddRange(TopItems().Select(ItemSuggestion));
         }
@@ -602,6 +628,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         {
             rows.AddRange(Suggested(typed).Take(_suggestionsTyping - 1));
             rows.Add(new SearchSuggestion(SuggestionKind.Search, typed, writes: typed) { TextMarks = [new TextSpan(0, typed.Length)] });
+        }
+
+        // The search in effect can be kept as a saved search, from the field's own menu.
+        if (IsSearching && string.Equals(typed, Query, StringComparison.Ordinal))
+        {
+            rows.Add(new SearchSuggestion(SuggestionKind.SaveSearch, UseText.SaveThisSearch(Query)));
         }
 
         Suggestions = rows;
@@ -747,7 +779,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>↓ or ↑: the next or previous suggestion, round from the last to the first.</summary>
     internal void MoveActive(int by)
     {
-        var rows = Suggestions.ToList();
+        var rows = Suggestions.Where(row => !row.IsHeading).ToList();
 
         if (rows.Count == 0)
         {
@@ -857,6 +889,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             case SuggestionKind.Tag or SuggestionKind.Website:
                 Run(Text[..SearchQuery.Typing(Text).Start] + suggestion.Writes);
                 break;
+            case SuggestionKind.SaveSearch:
+                IsDropdownOpen = false;
+                _host.SaveSearch();
+                break;
+            case SuggestionKind.Heading:
+                break;
             default:
                 Run(suggestion.Writes ?? suggestion.Text);
                 break;
@@ -926,6 +964,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         Query = query;
 
         var found = _host.Run(query, Scope);
+
+        // The menu is made again for the search now in effect, so ↓ or the next focus offers Save this search; it stays closed until then.
+        Refresh();
+        IsDropdownOpen = false;
         Announcement = UseText.Results(found);
 
         if (found > 0 && query.Length > 0)

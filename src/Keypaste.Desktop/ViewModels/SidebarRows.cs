@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
@@ -5,7 +6,7 @@ using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>What one of a vault's places, or All Accounts, lists.</summary>
+/// <summary>What one of a vault's places, or the All kinds menu's kind, lists.</summary>
 internal enum ItemPlace
 {
     /// <summary>Every item.</summary>
@@ -90,7 +91,7 @@ internal static class ItemPlaces
         ItemPlace.Trash => "trash",
         ItemPlace.Favorites => "star",
         ItemPlace.Shared => "users",
-        _ => "inbox",
+        _ => "layers",
     };
 
     /// <summary>Whether the sidebar lists the place while it holds nothing: the kinds of item a vault may not have stay out until it has one.</summary>
@@ -235,15 +236,15 @@ internal sealed class VaultSection
     }
 }
 
-/// <summary>A row of the sidebar that goes somewhere: one of a vault's places, or Favorites, Shared with me or All Accounts across the open vaults.</summary>
-/// <param name="Vault">The vault whose place it is, or null for Favorites, Shared with me and All Accounts.</param>
+/// <summary>A row of the sidebar that goes somewhere: one of the vault in view's places, or Favorites or Shared with me across the open vaults.</summary>
+/// <param name="Vault">The vault whose place it is, or null for Favorites and Shared with me.</param>
 /// <param name="Place">What it lists.</param>
 /// <param name="Count">The number at its right, or empty.</param>
 internal sealed record PlaceRow(VaultSection? Vault, ItemPlace Place, string Count)
 {
-    internal string Title => Vault is null && Place == ItemPlace.All ? Strings.AllAccounts : ItemPlaces.Title(Place);
+    internal string Title => ItemPlaces.Title(Place);
 
-    internal string Icon => Vault is null && Place == ItemPlace.All ? "layers" : ItemPlaces.Icon(Place);
+    internal string Icon => ItemPlaces.Icon(Place);
 
     /// <summary>Whether it is drawn at the sidebar's top level rather than under a vault.</summary>
     internal bool IsTop => Vault is null;
@@ -269,11 +270,18 @@ internal sealed record FolderRow(VaultSection Vault, string GroupPath, string Na
     public override string ToString() => Count.Length > 0 ? $"{Name}, {Count}" : Name;
 }
 
-/// <summary>The heading over the smart groups, which cannot be chosen; its + starts a new one.</summary>
-/// <param name="Title">Smart groups.</param>
-internal sealed record SmartGroupsHeading(string Title)
+/// <summary>A group's label in the sidebar: Projects, which opens the Projects place, or Folders, which only names the folders under it.</summary>
+/// <param name="Place">What it heads: <see cref="ItemPlace.Environments"/> or <see cref="ItemPlace.Folder"/>.</param>
+internal sealed record SectionRow(ItemPlace Place)
 {
-    internal static string AutomationId => "SmartGroups";
+    internal string Title => Place == ItemPlace.Environments ? Strings.Projects : Strings.Folders;
+
+    internal string Icon => Place == ItemPlace.Environments ? "box" : "folder";
+
+    /// <summary>Whether choosing it goes somewhere: Projects lists the vault's projects; Folders is a label.</summary>
+    internal bool IsPlace => Place == ItemPlace.Environments;
+
+    internal string AutomationId => Place == ItemPlace.Environments ? "PlaceEnvironments" : "Folders";
 
     public override string ToString() => Title;
 }
@@ -299,14 +307,7 @@ internal sealed record SmartGroupRow(VaultSection Vault, SmartGroup Group, strin
     public override string ToString() => string.Join(", ", new[] { Title, VaultName, Count }.Where(part => part.Length > 0));
 }
 
-/// <summary>The heading over an account's vaults, which cannot be chosen.</summary>
-/// <param name="Title">On this Mac, or On this PC.</param>
-internal sealed record AccountRow(string Title)
-{
-    public override string ToString() => Title;
-}
-
-/// <summary>A vault's heading, which folds its places; choosing it lists every item of the vault, and a locked vault's lists none.</summary>
+/// <summary>A vault as the sidebar's heading and the vault menu name it: its title, whether it is locked, and its count.</summary>
 /// <param name="Vault">The vault.</param>
 /// <param name="IsExpanded">Whether its places show.</param>
 /// <param name="IsLocked">Whether it is locked, which hides its places.</param>
@@ -323,6 +324,12 @@ internal sealed record VaultRow(VaultSection Vault, bool IsExpanded, bool IsLock
     internal string Chevron => IsExpanded ? "chevron-down" : "chevron-right";
 
     internal string FoldLabel => $"{(IsExpanded ? "Hide" : "Show")} {Title}'s places";
+
+    /// <summary>What the vault menu says at the row's end: its count and that it is unlocked, or that it is locked.</summary>
+    internal string State => IsLocked ? Strings.Locked.ToLowerInvariant() : $"{Vault.CountOf(ItemPlace.All).ToString(CultureInfo.InvariantCulture)} · {Strings.Unlocked.ToLowerInvariant()}";
+
+    /// <summary>Whether it is the vault in view, which the vault menu ticks; set by the shell.</summary>
+    internal bool IsInView { get; init; }
 
     public override string ToString() => string.Join(", ", new[] { Title, IsLocked ? "locked" : string.Empty, SaveMark }.Where(part => part.Length > 0));
 }

@@ -53,6 +53,10 @@ internal sealed partial class ShellViewModel
     [RelayCommand]
     internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForScreens, thenMoves: false);
 
+    /// <summary>New's Folder…: a folder in the vault in view.</summary>
+    [RelayCommand]
+    private void NewFolderInView() => NewFolder(null);
+
     /// <summary>Move to folder's New folder…: makes a folder in the chosen items' vault and moves them into it.</summary>
     private void NewFolderForChosen() => AskFolderName(VaultOfChosen, thenMoves: true);
 
@@ -63,7 +67,6 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        CloseSidebarOverlay();
         FolderPrompt = new FolderPrompt(FolderAsk.New, vault, string.Empty, ConfirmFolderAsync, CloseFolderPrompt)
         {
             Heading = $"New folder in {vault.Title}",
@@ -234,7 +237,6 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        CloseSidebarOverlay();
         SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor);
     }
 
@@ -288,7 +290,7 @@ internal sealed partial class ShellViewModel
             ShowVault(vault);
         }
 
-        ShowToast($"Deleted the smart group {EntryNameSanitizer.Sanitize(group.Name).Text}. Its items are where they were.", ToastTone.Success);
+        ShowToast($"Deleted the saved search {EntryNameSanitizer.Sanitize(group.Name).Text}. Its items are where they were.", ToastTone.Success);
     }
 
     /// <summary>
@@ -351,5 +353,5 @@ internal sealed partial class ShellViewModel
     }
 
     private void ShowSmartGroup(VaultSection vault, SmartGroup group) =>
-        ShowPlace(vault, ItemPlace.Smart, (object?)SidebarRows.OfType<SmartGroupRow>().FirstOrDefault(row => row.Vault == vault && row.Group.Id == group.Id) ?? vault, smartGroup: group);
+        ShowPlace(vault, ItemPlace.Smart, vault, smartGroup: group);
 }

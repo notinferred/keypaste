@@ -168,7 +168,7 @@ internal sealed partial class SmartGroupEditor : ObservableObject
     /// <summary>The group changed, or null for a new one.</summary>
     internal SmartGroup? Editing => _editing;
 
-    internal string Heading => _editing is null ? $"New smart group in {Vault.Title}" : "Edit smart group";
+    internal string Heading => _editing is null ? $"New saved search in {Vault.Title}" : "Edit saved search";
 
     /// <summary>Whether the editor offers Delete: only for a group already saved.</summary>
     internal bool CanDelete => _editing is not null;

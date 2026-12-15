@@ -3,7 +3,7 @@ using Keypaste.Desktop.Navigation;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>A place on the rail: its icon, the count on its badge and, for Agents, a status dot.</summary>
+/// <summary>A place at the sidebar's foot, Security, Agents or Settings: its icon, its count and, for Agents, a status dot.</summary>
 internal sealed partial class NavItem : ObservableObject
 {
     internal NavItem(Destination destination)
@@ -52,15 +52,15 @@ internal sealed partial class NavItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(RailTip))]
     internal partial string? Detail { get; set; }
 
-    /// <summary>How many requests are waiting for an answer; the rail's accessible name says it, since the rail has no count.</summary>
+    /// <summary>How many requests are waiting for an answer, which the row's accessible name says.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RailName))]
     internal partial int Waiting { get; set; }
 
-    /// <summary>The rail's row for a screen reader: the rail draws no word, so its name says what the dot's colour and the row's count do.</summary>
+    /// <summary>The row for a screen reader: the icon rail draws no word, so its name says what the dot's colour and the row's count do.</summary>
     internal string RailName => string.Join(", ", new[] { Title, DotWords, Waiting > 0 ? string.Create(CultureInfo.InvariantCulture, $"{Waiting} waiting") : string.Empty, HasDot ? string.Empty : Count }.Where(part => part.Length > 0));
 
-    /// <summary>The rail's tooltip: the place, and what the row would say beside it if there were room.</summary>
+    /// <summary>The row's tooltip: the place, and what the row would say beside it if there were room.</summary>
     internal string RailTip => string.Join(" · ", new[] { Title, DotWords, Detail ?? string.Empty }.Where(part => part.Length > 0));
 
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
