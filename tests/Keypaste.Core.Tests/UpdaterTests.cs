@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
@@ -29,7 +30,7 @@ public sealed class UpdaterTests : IDisposable
 
     public UpdaterTests()
     {
-        _target = new UpdateTarget(UpdateKind.LinuxAppImage, Path.Combine(_directory, "keypaste.AppImage"));
+        _target = new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, Path.Combine(_directory, "keypaste.AppImage"));
         File.WriteAllBytes(_target.InstalledPath, _installed);
     }
 
@@ -269,8 +270,53 @@ public sealed class UpdaterTests : IDisposable
     }
 
     [Theory]
+    [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "keypaste-app-1.0.1-osx-arm64.dmg")]
+    [InlineData(UpdateKind.MacBundle, Architecture.X64, "keypaste-app-1.0.1-osx-x64.dmg")]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.X64, "keypaste-app-1.0.1-win-x64.msi")]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.Arm64, "keypaste-app-1.0.1-win-arm64.msi")]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.X64, "keypaste-app-1.0.1-linux-x64.AppImage")]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.Arm64, "keypaste-app-1.0.1-linux-arm64.AppImage")]
+    public async Task Each_installed_copy_downloads_the_package_built_for_its_own_cpu(UpdateKind kind, Architecture architecture, string package)
+    {
+        var target = _target with { Kind = kind, Architecture = architecture };
+        using var downloads = FakeDownloads.Release(target, "1.0.1", _package);
+
+        using var updater = Updater(downloads, "1.0.0", target);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.True(install.IsReady);
+        Assert.Equal(package, Path.GetFileName(Assert.Single(_platform.Prepared).Package));
+        Assert.Equal(
+            ["https://dl.keypaste.com/latest.json", $"https://dl.keypaste.com/v1.0.1/{package}.sha256", $"https://dl.keypaste.com/v1.0.1/{package}"],
+            downloads.Requests.Select(request => request.Uri.ToString()));
+    }
+
+    [Theory]
+    [InlineData(UpdateKind.MacBundle, Architecture.Arm64)]
+    [InlineData(UpdateKind.MacBundle, Architecture.X64)]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.X64)]
+    [InlineData(UpdateKind.WindowsInstaller, Architecture.Arm64)]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.X64)]
+    [InlineData(UpdateKind.LinuxAppImage, Architecture.Arm64)]
+    public async Task A_release_that_publishes_only_the_other_cpus_package_is_refused_without_fetching_it(UpdateKind kind, Architecture architecture)
+    {
+        var target = _target with { Kind = kind, Architecture = architecture };
+        var other = target with { Architecture = architecture == Architecture.X64 ? Architecture.Arm64 : Architecture.X64 };
+        using var downloads = FakeDownloads.Release(other, "1.0.1", _package);
+
+        using var updater = Updater(downloads, "1.0.0", target);
+        var install = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.Equal(UpdateRefusal.Unreachable, install.Refusal);
+        Assert.DoesNotContain(downloads.Requests, request => request.Uri.AbsolutePath.Contains(other.Rid, StringComparison.Ordinal));
+        Assert.Empty(_platform.Prepared);
+        AssertInstalledUntouched();
+    }
+
+    [Theory]
     [InlineData("{0}  keypaste-app-1.0.1-linux-x64.AppImage.old\n")]
     [InlineData("{0}  keypaste-app-1.0.1-osx-arm64.dmg\n")]
+    [InlineData("{0}  keypaste-app-1.0.1-linux-arm64.AppImage\n")]
     [InlineData("{0}  keypaste-app-1.0.2-linux-x64.AppImage\n")]
     [InlineData("{0} keypaste-app-1.0.1-linux-x64.AppImage\n")]
     [InlineData("{0}\n")]
@@ -479,8 +525,8 @@ public sealed class UpdaterTests : IDisposable
 
     private static UpdateFeed Offer(string version) => new(FakeDownloads.Parse(version), null);
 
-    private Updater Updater(FakeDownloads downloads, string running) =>
-        new(new UpdateClient(downloads, UpdateClient.Origin, running), FakeDownloads.Parse(running), _target, Staging, _platform);
+    private Updater Updater(FakeDownloads downloads, string running, UpdateTarget? target = null) =>
+        new(new UpdateClient(downloads, UpdateClient.Origin, running), FakeDownloads.Parse(running), target ?? _target, Staging, _platform);
 
     private void AssertInstalledUntouched() => Assert.Equal(_installed, File.ReadAllBytes(_target.InstalledPath));
 

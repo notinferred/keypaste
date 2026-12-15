@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
@@ -232,7 +233,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     [InlineData(InstalledBy.Unknown, null, null, "Then delete the app.")]
     public async Task Each_says_last_how_keypaste_itself_is_removed_the_way_it_was_installed(InstalledBy by, UpdateKind? kind, string? command, string last)
     {
-        _route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/installed") : null, null) { RemoveCommand = command };
+        _route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/installed") : null, null) { RemoveCommand = command };
         using var screen = Screen(FakeCliLink.At(CliLinkState.ThisCopy, answer: new CliLinkResult(CliLinkOutcome.Cancelled)));
         await screen.AskCommand.ExecuteAsync(null);
 

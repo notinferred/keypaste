@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
@@ -219,7 +220,7 @@ public sealed class UninstallVerbTests : IDisposable
     public void Its_last_line_names_the_removal_of_the_way_keypaste_was_installed(InstalledBy by, UpdateKind? kind, string? command, string expected)
     {
         SetUpEverything();
-        _harness.Route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/installed") : null, null) { RemoveCommand = command };
+        _harness.Route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/installed") : null, null) { RemoveCommand = command };
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall", "--yes"));
 

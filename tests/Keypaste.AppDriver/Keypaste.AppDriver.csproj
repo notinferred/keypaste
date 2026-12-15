@@ -4,7 +4,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <OutputType>Exe</OutputType>
     <RootNamespace>Keypaste.AppDriver</RootNamespace>
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64</RuntimeIdentifiers>
 
     <!-- Not a test project: a process the cross-process gates start, acting as the desktop app does. -->
     <IsTestProject>false</IsTestProject>

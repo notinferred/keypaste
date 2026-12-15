@@ -19,10 +19,10 @@ die() { echo "::error::$*" >&2; exit 1; }
 [ $# -ge 3 ] || die 'usage: build-upgrade-candidates.sh <rid> <out-dir> <numeric-version>...'
 rid="$1" out="$2"
 shift 2
-case "$rid" in win-x64 | linux-x64 | osx-arm64) ;; *) die "$rid has no desktop package to upgrade" ;; esac
+case "$rid" in win-* | linux-* | osx-*) ;; *) die "$rid has no desktop package to upgrade" ;; esac
 # The Windows package is the app's Windows target, as ci.yml publishes it.
 framework=net11.0
-if [ "$rid" = win-x64 ]; then framework=net11.0-windows10.0.19041.0; fi
+case "$rid" in win-*) framework=net11.0-windows10.0.19041.0 ;; esac
 
 mkdir -p "$out"
 # Each candidate carries the libargon2 its release package does.
@@ -42,7 +42,7 @@ for prefix in "$@"; do
   "$ROOT/scripts/publish-desktop-bridge.sh" "$rid" "$published" -p:VersionPrefix="$prefix" -p:VersionSuffix="$SUFFIX" >&2
 
   binary="$published/keypaste-app"
-  [ "$rid" = win-x64 ] && binary="$published/keypaste-app.exe"
+  case "$rid" in win-*) binary="$published/keypaste-app.exe" ;; esac
   "$binary" --selftest >&2
   reported="$("$binary" --version | tr -d '[:space:]')"
   [ "$reported" = "$version" ] || die "the binary reports $reported, not $version"
@@ -51,16 +51,20 @@ for prefix in "$@"; do
   cp -R "$published"/. "$stage"/
   rm -rf "$stage"/*.pdb "$stage"/*.dSYM
   cp "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_NOTICES.md" "$stage"/
-  if [ "$rid" = win-x64 ]; then
-    "$ROOT/scripts/build-windows-installer.sh" "$stage" "$version" "$reported" "$out"
-  elif [ "$rid" = osx-arm64 ]; then
-    # The DMG is the macOS candidate (release-targets.json); the zip it is made from is not one.
-    zip="$("$ROOT/scripts/build-macos-app.sh" "$stage" "$version" "$reported" "$out")"
-    "$ROOT/scripts/build-macos-dmg.sh" "$zip" "$version" "$reported" "$out"
-    rm -f "$zip"
-  else
-    image="$("$ROOT/scripts/build-linux-appimage.sh" "$stage" "$version" "$out")"
-    "$ROOT/scripts/verify-linux-appimage.sh" "$image" "$version" "$reported" "$stage" >&2
-    echo "$image"
-  fi
+  case "$rid" in
+    win-*)
+      "$ROOT/scripts/build-windows-installer.sh" "$stage" "$version" "$reported" "$out"
+      ;;
+    osx-*)
+      # The DMG is the macOS candidate (release-targets.json); the zip it is made from is not one.
+      zip="$("$ROOT/scripts/build-macos-app.sh" "$stage" "$version" "$reported" "$out")"
+      "$ROOT/scripts/build-macos-dmg.sh" "$zip" "$version" "$reported" "$out"
+      rm -f "$zip"
+      ;;
+    *)
+      image="$("$ROOT/scripts/build-linux-appimage.sh" "$stage" "$version" "$out")"
+      "$ROOT/scripts/verify-linux-appimage.sh" "$image" "$version" "$reported" "$stage" >&2
+      echo "$image"
+      ;;
+  esac
 done

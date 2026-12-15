@@ -20,7 +20,7 @@ Seventeen rules, each short enough to check a change against; the sections below
 
 Code
 
-1. **Portability.** keypaste supports Windows, macOS and Linux: the app on `win-x64`, `osx-arm64` and `linux-x64`, the CLI also on `linux-arm64` ([release-targets.json](release-targets.json)). Text is English with resources and pseudo-locales, and any culture may run it. Code assumes no OS, path separator, line ending, installed library, text length or culture, and a shell script runs on the bash 3.2 macOS ships (`ScriptRulesTests`).
+1. **Portability.** keypaste supports Windows, macOS and Linux on each CPU and system [release-targets.json](release-targets.json) lists for the CLI and the app. Text is English with resources and pseudo-locales, and any culture may run it. Code assumes no OS, path separator, line ending, installed library, text length or culture, and a shell script runs on the bash 3.2 macOS ships (`ScriptRulesTests`).
 2. **Testability.** Time reaches code through a `TimeProvider` a test replaces; network calls go through a seam a test fakes; files live in a directory the test owns.
 
 Tests
@@ -143,7 +143,7 @@ With no argument, `verify.sh` runs every profile but `compat`, `tools`, `aot`, `
 
 ### Lock files
 
-Restore with `dotnet restore --locked-mode`. Don't pass `-r`: the lock files record all four runtime identifiers, so pick a RID only when publishing.
+Restore with `dotnet restore --locked-mode`. Don't pass `-r`: the lock files record every runtime identifier, so pick a RID only when publishing.
 
 A dependency or `RuntimeIdentifiers` change regenerates the lock files with `dotnet restore --force-evaluate` over `keypaste.slnx`, `keypaste.app.slnx` and the consistency project.
 
@@ -261,7 +261,7 @@ dotnet restore keypaste.slnx --locked-mode
 dotnet publish src/Keypaste.Cli -c Release -r linux-x64 --no-restore -o out
 ```
 
-Use `osx-arm64` or `win-x64` for those platforms. Always publish with `--no-restore` after a full restore, as `release.yml` does: an implicit restore rewrites the locks for one target and breaks the next locked restore. `bash scripts/verify.sh aot` does all of this for the machine it runs on, then proves the binary native and runs its gates, as CI does; it needs `keepassxc-cli` or `KPXC_CLI`, which `--prepare-only` leaves out and `--test-only` runs alone on the binary already published.
+Use another RID from [release-targets.json](release-targets.json) for another platform. Always publish with `--no-restore` after a full restore, as `release.yml` does: an implicit restore rewrites the locks for one target and breaks the next locked restore. `bash scripts/verify.sh aot` does all of this for the machine it runs on, then proves the binary native and runs its gates, as CI does; it needs `keepassxc-cli` or `KPXC_CLI`, which `--prepare-only` leaves out and `--test-only` runs alone on the binary already published.
 
 `scripts/verify-aot-trim.sh <publish log>` compares the publish diagnostics with `scripts/aot-trim-baseline.txt`, the accepted vendored-code warnings, and rejects any new warning or any warning from `src/`. Capture the log after changes under `third_party/`.
 

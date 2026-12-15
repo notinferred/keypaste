@@ -175,27 +175,69 @@ sha256_of() {
   printf '%s\n' "$hash"
 }
 
+# A file a release may not carry, such as a CPU's package added after it: its SHA-256, or nothing when it is absent.
+sha256_if_published() {
+  if jq -e --arg n "$2" 'any(.assets[]; .name == $n)' "$1" >/dev/null; then sha256_of "$1" "$2"; fi
+}
+
 render() {
   local dir="$1"
   fetch_manifest "keypaste-app-$VERSION-manifest.json" "$WORK/app.json"
   fetch_manifest "keypaste-$VERSION-manifest.json" "$WORK/cli.json"
 
-  local dmg msi mac_cli linux_x64 linux_arm64 win_cli
+  local dmg dmg_intel msi mac_cli mac_cli_intel linux_x64 linux_arm64 win_cli
   dmg="$(sha256_of "$WORK/app.json" "keypaste-app-$VERSION-osx-arm64.dmg")"
+  dmg_intel="$(sha256_if_published "$WORK/app.json" "keypaste-app-$VERSION-osx-x64.dmg")"
   msi="$(sha256_of "$WORK/app.json" "keypaste-app-$VERSION-win-x64.msi")"
   mac_cli="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-osx-arm64.tar.gz")"
+  mac_cli_intel="$(sha256_if_published "$WORK/cli.json" "keypaste-$VERSION-osx-x64.tar.gz")"
   linux_x64="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-linux-x64.tar.gz")"
   linux_arm64="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-linux-arm64.tar.gz")"
   win_cli="$(sha256_of "$WORK/cli.json" "keypaste-$VERSION-win-x64.zip")"
 
   mkdir -p "$dir/$TAP/Casks" "$dir/$TAP/Formula" "$dir/$BUCKET/bucket"
 
-  cat > "$dir/$TAP/Casks/keypaste.rb" <<RUBY
-cask "keypaste" do
+  # A release before Intel Macs had their own DMG offers Apple silicon's alone.
+  local cask_package cask_arch mac_requirements
+  if [ -n "$dmg_intel" ]; then
+    cask_package="$(cat <<RUBY
+  arch arm: "arm64", intel: "x64"
+
+  version "$VERSION"
+  sha256 arm:   "$dmg",
+         intel: "$dmg_intel"
+
+  url "$ORIGIN/v#{version}/keypaste-app-#{version}-osx-#{arch}.dmg"
+RUBY
+)"
+    cask_arch=''
+  else
+    cask_package="$(cat <<RUBY
   version "$VERSION"
   sha256 "$dmg"
 
   url "$ORIGIN/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"
+RUBY
+)"
+    cask_arch=$'\n  depends_on arch: :arm64'
+  fi
+  if [ -n "$mac_cli_intel" ]; then
+    mac_requirements="$(cat <<RUBY
+depends_on macos: :sequoia
+
+    on_intel do
+      url "$ORIGIN/v#{version}/keypaste-#{version}-osx-x64.tar.gz"
+      sha256 "$mac_cli_intel"
+    end
+RUBY
+)"
+  else
+    mac_requirements=$'depends_on arch: :arm64\n    depends_on macos: :sequoia'
+  fi
+
+  cat > "$dir/$TAP/Casks/keypaste.rb" <<RUBY
+cask "keypaste" do
+$cask_package
   name "keypaste"
   desc "$DESCRIPTION"
   homepage "$HOMEPAGE"
@@ -207,8 +249,7 @@ cask "keypaste" do
     end
   end
 
-  auto_updates true
-  depends_on arch: :arm64
+  auto_updates true$cask_arch
   depends_on macos: :sequoia
 
   app "keypaste.app"
@@ -241,8 +282,8 @@ RUBY
 class Keypaste < Formula
   desc "$DESCRIPTION"
   homepage "$HOMEPAGE"
-  # macOS's archive is the formula's own url, since an on_macos block may hold none; on_linux names Linux's. It names
-  # the version itself, as Ruby reads #{version} here before the version line below sets it.
+  # Apple silicon's archive is the formula's own url, since an on_macos block may hold none; on_intel and on_linux
+  # name the others. It names the version itself, as Ruby reads #{version} here before the version line sets it.
   url "$ORIGIN/v$VERSION/keypaste-$VERSION-osx-arm64.tar.gz"
   version "$VERSION"
   sha256 "$mac_cli"
@@ -256,8 +297,7 @@ class Keypaste < Formula
   end
 
   on_macos do
-    depends_on arch: :arm64
-    depends_on macos: :sequoia
+    $mac_requirements
   end
 
   on_linux do
@@ -479,15 +519,22 @@ lint_homebrew() (
 # Renders a release from fixture manifests through a curl that reads them from a folder, and checks each refusal.
 selftest() {
   local self="$0" fixtures="$WORK/origin" failed=0 entry file asset sha app command value winget
-  mkdir -p "$fixtures/v9.9.9" "$WORK/bin"
+  mkdir -p "$fixtures/v9.9.9" "$fixtures/v9.9.6" "$WORK/bin"
   digest() { printf '%064d' "$1"; }
-  jq -n --arg v 9.9.9 --arg dmg "$(digest 1)" --arg msi "$(digest 2)" '{version: $v, assets: [
-    {name: "keypaste-app-\($v)-osx-arm64.dmg", sha256: $dmg}, {name: "keypaste-app-\($v)-win-x64.msi", sha256: $msi}]}' \
+  jq -n --arg v 9.9.9 --arg dmg "$(digest 1)" --arg msi "$(digest 2)" --arg intel "$(digest 7)" '{version: $v, assets: [
+    {name: "keypaste-app-\($v)-osx-arm64.dmg", sha256: $dmg}, {name: "keypaste-app-\($v)-win-x64.msi", sha256: $msi},
+    {name: "keypaste-app-\($v)-osx-x64.dmg", sha256: $intel}]}' \
     > "$fixtures/v9.9.9/keypaste-app-9.9.9-manifest.json"
-  jq -n --arg v 9.9.9 --arg mac "$(digest 3)" --arg x64 "$(digest 4)" --arg arm "$(digest 5)" --arg win "$(digest 6)" '{version: $v, assets: [
+  jq -n --arg v 9.9.9 --arg mac "$(digest 3)" --arg x64 "$(digest 4)" --arg arm "$(digest 5)" --arg win "$(digest 6)" --arg intel "$(digest 8)" '{version: $v, assets: [
     {name: "keypaste-\($v)-osx-arm64.tar.gz", sha256: $mac}, {name: "keypaste-\($v)-linux-x64.tar.gz", sha256: $x64},
-    {name: "keypaste-\($v)-linux-arm64.tar.gz", sha256: $arm}, {name: "keypaste-\($v)-win-x64.zip", sha256: $win}]}' \
+    {name: "keypaste-\($v)-linux-arm64.tar.gz", sha256: $arm}, {name: "keypaste-\($v)-win-x64.zip", sha256: $win},
+    {name: "keypaste-\($v)-osx-x64.tar.gz", sha256: $intel}]}' \
     > "$fixtures/v9.9.9/keypaste-9.9.9-manifest.json"
+  # A release from before the CPUs 1.1.0 added, which keeps the entries it had.
+  for manifest in keypaste-app keypaste; do
+    jq '.version = "9.9.6" | .assets |= map(select(.name | test("osx-x64") | not) | .name |= sub("9\\.9\\.9"; "9.9.6"))' \
+      "$fixtures/v9.9.9/$manifest-9.9.9-manifest.json" > "$fixtures/v9.9.6/$manifest-9.9.6-manifest.json"
+  done
   cat > "$WORK/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 out='' url=''
@@ -510,8 +557,10 @@ CURL
 
   expect accepted 'a release from https' https://dl.example.test render 9.9.9 "$WORK/good"
   cask="$WORK/good/$TAP/Casks/keypaste.rb" formula="$WORK/good/$TAP/Formula/keypaste.rb"
-  has "$cask" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"'
-  has "$cask" "sha256 \"$(digest 1)\""
+  has "$cask" 'arch arm: "arm64", intel: "x64"'
+  has "$cask" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-#{arch}.dmg"'
+  has "$cask" "sha256 arm:   \"$(digest 1)\","
+  has "$cask" "intel: \"$(digest 7)\""
   has "$cask" 'binary "#{appdir}/keypaste.app/Contents/MacOS/keypaste"'
   has "$cask" 'uninstall quit: "com.keypaste.app"'
   has "$cask" 'zap script: {'
@@ -520,7 +569,9 @@ CURL
   has "$cask" 'Before `brew uninstall --cask keypaste`, use Help › Uninstall keypaste… in the app, or run'
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
   has "$formula" 'Before `brew uninstall keypaste`, run `keypaste uninstall` to take keypaste out of your'
-  for n in 3 4 5; do has "$formula" "sha256 \"$(digest "$n")\""; done
+  for n in 3 4 5 8; do has "$formula" "sha256 \"$(digest "$n")\""; done
+  has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-osx-x64.tar.gz"'
+  if grep -qF 'depends_on arch: :arm64' "$cask" "$formula"; then echo "FAIL: a release with Intel's files still requires Apple silicon" >&2; failed=1; fi
   has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-linux-arm64.tar.gz"'
   has "$formula" 'url "https://dl.example.test/v9.9.9/keypaste-9.9.9-osx-arm64.tar.gz"'
   has "$cask" 'depends_on macos: :sequoia'
@@ -567,6 +618,14 @@ CURL
   else
     echo "brew style and brew audit: skipped, since Homebrew is not installed"
   fi
+  expect accepted 'a release from before Intel Macs had their own files' https://dl.example.test render 9.9.6 "$WORK/older"
+  has "$WORK/older/$TAP/Casks/keypaste.rb" 'url "https://dl.example.test/v#{version}/keypaste-app-#{version}-osx-arm64.dmg"'
+  has "$WORK/older/$TAP/Casks/keypaste.rb" 'depends_on arch: :arm64'
+  has "$WORK/older/$TAP/Formula/keypaste.rb" 'depends_on arch: :arm64'
+  if grep -qF 'osx-x64' "$WORK/older/$TAP/Casks/keypaste.rb" "$WORK/older/$TAP/Formula/keypaste.rb"; then
+    echo "FAIL: a release without Intel's files names them" >&2; failed=1
+  fi
+  if command -v brew >/dev/null 2>&1; then lint_homebrew "$WORK/older/$TAP/Casks/keypaste.rb" "$WORK/older/$TAP/Formula/keypaste.rb" || failed=1; fi
   expect accepted "winget's manifests from https" https://dl.example.test winget 9.9.9 "$WORK/winget"
   winget="$WORK/winget/winget-pkgs/manifests/k/keypaste/keypaste/9.9.9"
   has "$winget/$WINGET_ID.yaml" 'DefaultLocale: "en-US"'

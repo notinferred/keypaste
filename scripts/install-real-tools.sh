@@ -26,6 +26,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 readonly PINS='
 claude-code    linux    https://downloads.claude.ai/claude-code-releases/2.1.296/linux-x64/claude                24972e3bc859fab2b46ed4c1e51f7d6130f06d3bd550811a114640de3370d0de
 claude-code    macos    https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-arm64/claude             c9b5341637becbd423ddffc5b254afb645682a3868cb708bbc6cc0e7bb419937
+claude-code    macos-intel  https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-x64/claude           a6bf4f30be241053a923f3820ad23c5991d2f5ac2935b3a8dd64da218d9cc603
 claude-code    windows  https://downloads.claude.ai/claude-code-releases/2.1.296/win32-x64/claude.exe            76de74f7694a5bdc03378a5f837c9e132827bf004c98c276bc4e9094ff06769a
 devin          linux    https://static.devin.ai/cli/3000.14.30821/devin-3000.14.30821-x86_64-unknown-linux.tar.gz  4dc43e3e4388bace60fe2aa8010cbb399402e724892d7175845b1cdef00e7ddb
 devin          macos    https://static.devin.ai/cli/3000.14.30821/devin-3000.14.30821-aarch64-apple-darwin.tar.gz  46ef1a75d8bd851665179e136b7e39ad597d3d7913b95d67fd2b88e9c8af0061
@@ -49,6 +50,7 @@ if [ "${1:-}" = --claude-code-only ]; then only_claude=true; shift; fi
 case "$(uname -s):$(uname -m)" in
   Linux:x86_64) runner=linux ;;
   Darwin:arm64) runner=macos ;;
+  Darwin:x86_64) runner=macos-intel ;;
   MINGW*:x86_64 | MSYS*:x86_64) runner=windows ;;
   *) die "no pinned tools for $(uname -s) $(uname -m)" ;;
 esac

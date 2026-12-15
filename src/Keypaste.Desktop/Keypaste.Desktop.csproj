@@ -31,7 +31,7 @@
       per RID with no restore. ci.yml publishes three of these; the fourth is here so the set
       matches the CLI's and a lock file does not have to be regenerated to add it later.
     -->
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64</RuntimeIdentifiers>
 
     <!--
       Deliberately not set: PublishAot, IlcTreatWarningsAsErrors and ILLinkTreatWarningsAsErrors.

@@ -44,9 +44,9 @@ expected_name() {
   local version="$1" rid="$2" kind="${3:-}"
   if [ -z "$kind" ]; then
     case "$rid" in
-      win-x64) kind=msi ;;
-      linux-x64) kind=appimage ;;
-      osx-arm64) kind=dmg ;;
+      win-*) kind=msi ;;
+      linux-*) kind=appimage ;;
+      osx-*) kind=dmg ;;
       *) die "no installation candidate is declared for $rid" ;;
     esac
   fi

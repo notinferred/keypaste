@@ -4,7 +4,7 @@
 
 ## macOS
 
-Apple Silicon. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Intel Macs need a [source build](#building-from-source).
+Apple Silicon, and from 1.1.0 Intel Macs. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Before 1.1.0, Intel Macs need a [source build](#building-from-source).
 
 ```sh
 brew install notinferred/keypaste/keypaste
@@ -14,7 +14,7 @@ brew install notinferred/keypaste/keypaste
 
 To remove the command, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`; for the app, [its steps](help/uninstall-keypaste.md#on-a-mac-with-homebrew) end with `brew uninstall --cask keypaste`.
 
-Without Homebrew:
+Without Homebrew, on Apple Silicon; from 1.1.0, an Intel Mac substitutes `osx-x64` for `osx-arm64` in all three filenames:
 
 <!-- install:macos -->
 ```sh
@@ -138,7 +138,7 @@ On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On m
 
 ## Building from source
 
-Build from source to inspect the code you run, or on Intel Macs, musl distributions such as Alpine, and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
+Build from source to inspect the code you run, or, before 1.1.0, on Intel Macs, musl distributions such as Alpine, and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
 
 ```sh
 git clone --recurse-submodules https://github.com/notinferred/keypaste

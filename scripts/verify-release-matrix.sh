@@ -22,8 +22,8 @@
 #     rule (every published rid is still advertised) is one commit away from being edited around;
 #     prior revisions of this file are not.
 #   - `targets` and `source_only` must be DISJOINT. "An added target fails at build time" only
-#     covers typos: osx-x64, win-arm64 and linux-musl-x64 are real RIDs that would build green on a
-#     real runner and publish. Disjointness is what refuses those three by name.
+#     covers typos: a RID listed source_only is a real one that would build green on a real runner
+#     and publish. Disjointness is what refuses each of them by name.
 #   - An advertised target must CARRY ITS EVIDENCE - an OS floor with a named way it was
 #     established, an install check or a written reason it has none. Silence is not an answer, so
 #     adding a target is a wide edit rather than a one-line one.
@@ -248,8 +248,8 @@ validate_definition() {
       [ -n "$runner" ] || note "$c/$rid: no runner"
       [ -n "$archive" ] || note "$c/$rid: no archive format"
 
-      # A target sitting in source_only is not a typo a build failure would catch: osx-x64,
-      # win-arm64 and linux-musl-x64 are valid RIDs that would build and publish.
+      # A target sitting in source_only is not a typo a build failure would catch: each RID there is
+      # a valid one that would build and publish.
       if holds "$source_only" "$rid"; then
         note "$c/$rid: advertised and listed source_only; those sets must be disjoint"
       fi
@@ -1379,7 +1379,7 @@ expect_refusal "no-runner" "no runner" \
 expect_refusal "duplicate-rid" "listed twice" \
   "$(mutate duplicate-rid '.components.cli.targets[1].rid = .components.cli.targets[0].rid')"
 expect_refusal "source-only-collision" "those sets must be disjoint" \
-  "$(mutate source-only-collision '.components.cli.targets[0].rid = "osx-x64" | .components.cli.runtime_identifiers += ["osx-x64"]')"
+  "$(mutate source-only-collision '.source_only += [.components.cli.targets[0].rid]')"
 expect_refusal "floor-without-evidence" "with floor_evidence none" \
   "$(mutate floor-without-evidence '.components.cli.targets[0].floor_evidence = "none"')"
 expect_refusal "unverified-without-caveat" "no floor_caveat to publish" \
@@ -1520,7 +1520,7 @@ expect_repo_refusal "appimage-undeclared" "builds an appimage package and app de
   "$FAKE"
 
 expect_repo_refusal "dmg-undeclared" "builds an dmg package and app declares none" \
-  "$(mutate dmg-undeclared '(.components.app.targets[] | select(.rid == "osx-arm64") | .packages) |= map(select(.kind != "dmg"))')" \
+  "$(mutate dmg-undeclared '(.components.app.targets[] | select(.rid | startswith("osx-")) | .packages) |= map(select(.kind != "dmg"))')" \
   "$FAKE"
 
 expect_repo_refusal "installer-tool-unpinned" "and the definition pins WixToolset.Sdk/6.0.2" \

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
@@ -101,7 +102,7 @@ public sealed class TerminalLinkJourneyTests
     [InlineData(InstalledBy.Homebrew, null, CliLinkState.Absent, null, false, false)]
     public void Only_a_Macs_installed_app_that_Terminal_cant_find_offers_the_link(InstalledBy by, UpdateKind? kind, CliLinkState state, string? thisCopyAt, bool translocated, bool offered)
     {
-        var route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, "/Applications/keypaste.app") : null, null);
+        var route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/Applications/keypaste.app") : null, null);
         var link = FakeCliLink.At(state, translocated: translocated, thisCopyAt: thisCopyAt).Read();
 
         Assert.Equal(offered, App.OffersTerminalLink(route, link));
@@ -127,7 +128,7 @@ public sealed class TerminalLinkJourneyTests
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = preferences,
                 CliLinkFor = () => link,
-                RouteFor = () => new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, "/Applications/keypaste.app"), null),
+                RouteFor = () => new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app"), null),
             };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;

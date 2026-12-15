@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
     <RootNamespace>Keypaste.Browser</RootNamespace>
     <!-- A RID-specific publish of Keypaste.Cli reaches this project through ProjectReference, as it reaches Keypaste.Core. -->
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64</RuntimeIdentifiers>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 

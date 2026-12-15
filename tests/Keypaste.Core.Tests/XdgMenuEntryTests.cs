@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keypaste.Core.Install;
 using Keypaste.Core.Login;
 using Xunit;
@@ -139,13 +140,13 @@ public sealed class XdgMenuEntryTests : IDisposable
     [Fact]
     public void Only_a_running_AppImage_writes_an_entry_never_a_copy_apt_or_dnf_installed()
     {
-        var appImage = new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.LinuxAppImage, "/home/sam/keypaste.AppImage"), null);
+        var appImage = new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, "/home/sam/keypaste.AppImage"), null);
 
         Assert.NotNull(XdgMenuEntry.For(appImage, AppDir, DataHome));
         Assert.Null(XdgMenuEntry.For(appImage, appDir: null, DataHome));
         Assert.Null(XdgMenuEntry.For(new InstallRoute(InstalledBy.Apt, null, "sudo apt install --only-upgrade keypaste") { RemoveCommand = "sudo apt purge keypaste" }, AppDir, DataHome));
         Assert.Null(XdgMenuEntry.For(new InstallRoute(InstalledBy.Dnf, null, "sudo dnf upgrade keypaste") { RemoveCommand = "sudo dnf remove keypaste" }, AppDir, DataHome));
         Assert.Null(XdgMenuEntry.For(new InstallRoute(InstalledBy.Archive, null, null), AppDir, DataHome));
-        Assert.Null(XdgMenuEntry.For(new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.LinuxAppImage, "/home/sam/key\npaste.AppImage"), null), AppDir, DataHome));
+        Assert.Null(XdgMenuEntry.For(new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.LinuxAppImage, Architecture.X64, "/home/sam/key\npaste.AppImage"), null), AppDir, DataHome));
     }
 }

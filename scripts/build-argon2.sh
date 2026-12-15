@@ -18,13 +18,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 # shellcheck source=scripts/lib/native-stamp.sh
 . "$ROOT/scripts/lib/native-stamp.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
 readonly VERSION='20190702'
 # GitHub's archive of the release tag; the pin is what keeps the tag and the archive from changing under it.
 readonly SHA256='daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c'
 readonly URL="https://github.com/P-H-C/phc-winner-argon2/archive/refs/tags/$VERSION.tar.gz"
 # Upstream's Makefile's library sources, beside opt.c or ref.c.
 readonly SOURCES='src/argon2.c src/core.c src/blake2/blake2b.c src/thread.c src/encoding.c'
-# release-targets.json's floor for osx-arm64.
+# release-targets.json's macOS floor.
 readonly MACOS_FLOOR='15.0'
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -36,22 +38,6 @@ file_for() {
     linux-*) ;;
     *) die "keypaste carries no libargon2 for $1" ;;
   esac
-}
-
-host_rid() {
-  local os arch
-  case "$(uname -s)" in
-    Darwin) os=osx ;;
-    Linux) os=linux ;;
-    MINGW* | MSYS* | CYGWIN*) os=win ;;
-    *) die "no RID for $(uname -s)" ;;
-  esac
-  case "$(uname -m)" in
-    x86_64 | amd64) arch=x64 ;;
-    arm64 | aarch64) arch=arm64 ;;
-    *) die "no RID for $(uname -m)" ;;
-  esac
-  echo "$os-$arch"
 }
 
 sha256_of() {

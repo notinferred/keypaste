@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Keypaste.Core;
 using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
@@ -62,7 +63,7 @@ public sealed class UpdateCommandTests
         var bundle = Directory.CreateDirectory(Path.Combine(applications, "keypaste.app")).FullName;
         using var harness = new CliHarness
         {
-            Route = new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, bundle), null),
+            Route = new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, bundle), null),
             LatestRelease = Feed("99.0.0"),
         };
 

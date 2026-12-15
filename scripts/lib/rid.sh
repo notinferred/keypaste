@@ -8,6 +8,8 @@ host_rid() {
     MINGW*|MSYS*|CYGWIN*) os=win ;;
     *) echo "::error::no RID for $(uname -s)" >&2; return 1 ;;
   esac
+  # Git Bash runs as x64 under emulation on Windows on Arm, where Windows still names the machine's own CPU.
+  case "$os:${PROCESSOR_IDENTIFIER:-}" in win:ARM*) echo "$os-arm64"; return ;; esac
   case "$(uname -m)" in
     x86_64|amd64) arch=x64 ;;
     arm64|aarch64) arch=arm64 ;;

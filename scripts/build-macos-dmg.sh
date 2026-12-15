@@ -17,7 +17,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='osx-arm64'
+# The bundle is checked by starting it, so it is this Mac's own build.
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)"
+readonly RID
 # The Python libraries macos-dmg-window.py writes the window's .DS_Store with, without Finder, which a runner may not
 # have a session for: <url> <sha256>, each a pure-Python wheel; these versions run on any Python 3.7 or later.
 readonly WINDOW_LIBRARIES='
@@ -191,9 +195,10 @@ zip="$1" version="$2" binary_version="$3" out="$4"
 # The numeric prefix build-macos-app.sh writes into Info.plist.
 bundle_version="${version%%-*}"
 
-package='.components.app.targets[] | select(.rid == "osx-arm64") | .packages[] | select(.kind == "dmg")'
-[ "$(jqr "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one dmg package for app/$RID"
-name="$(jqr "$package | .pattern" "$DEFINITION" | sed -e "s/{version}/$version/g" -e "s/{rid}/$RID/g")"
+# shellcheck disable=SC2016 # jq expands $rid, not bash.
+package='.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == "dmg")'
+[ "$(jqr --arg rid "$RID" "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one dmg package for app/$RID"
+name="$(jqr --arg rid "$RID" "$package | .pattern" "$DEFINITION" | sed -e "s/{version}/$version/g" -e "s/{rid}/$RID/g")"
 
 new_work
 trap cleanup EXIT

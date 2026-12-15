@@ -58,9 +58,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  targets:
+    name: macOS targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Each Mac's code is checked as Gatekeeper meets it on a Mac of its own CPU.
+      - name: Resolve the macOS targets
+        id: targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ "${{ inputs.mode }}" != finish ] || [ -n "${{ inputs.submit_run }}" ] || { echo "::error::finish needs the submit run"; exit 1; }
+          targets="$(jq -c '[.components.app.targets[] | select(.rid | startswith("osx-")) | {rid, os: .runner}]' release-targets.json)"
+          [ "$targets" != '[]' ] || { echo "::error::release-targets.json packages no macOS app"; exit 1; }
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
   notarize:
-    name: ${{ inputs.mode }}
-    runs-on: macos-15
+    name: ${{ inputs.mode }} (${{ matrix.rid }})
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.targets) }}
+    runs-on: ${{ matrix.os }}
     # submit-and-finish waits up to WAIT_MINUTES for Apple, whose answers have come within 35 minutes.
     timeout-minutes: ${{ inputs.mode == 'submit-and-finish' && 120 || 15 }}
     permissions:
@@ -76,24 +103,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Resolve the macOS target
-        id: target
-        shell: bash
-        run: |
-          set -euo pipefail
-          [ "${{ inputs.mode }}" != finish ] || [ -n "${{ inputs.submit_run }}" ] || { echo "::error::finish needs the submit run"; exit 1; }
-          echo "rid=$(jq -r '.components.app.targets[] | select(.rid | startswith("osx-")) | .rid' release-targets.json)" >> "$GITHUB_OUTPUT"
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: app-${{ steps.target.outputs.rid }}
+          name: app-${{ matrix.rid }}
           path: ${{ env.IN }}/app
           run-id: ${{ inputs.ci_run }}
           github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-bundle-${{ steps.target.outputs.rid }}
+          name: macos-bundle-${{ matrix.rid }}
           path: ${{ env.IN }}/bundle
           run-id: ${{ inputs.ci_run }}
           github-token: ${{ github.token }}
@@ -101,7 +120,7 @@ jobs:
       - if: inputs.release_run != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist-${{ steps.target.outputs.rid }}
+          name: dist-${{ matrix.rid }}
           path: ${{ env.IN }}/cli
           run-id: ${{ inputs.release_run }}
           github-token: ${{ github.token }}
@@ -109,7 +128,7 @@ jobs:
       - if: inputs.mode == 'finish'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: notary-submissions
+          name: notary-submissions-${{ matrix.rid }}
           path: ${{ github.workspace }}/artifacts/submissions
           run-id: ${{ inputs.submit_run }}
           github-token: ${{ github.token }}
@@ -156,7 +175,7 @@ jobs:
       - if: inputs.mode == 'submit'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notary-submissions
+          name: notary-submissions-${{ matrix.rid }}
           path: ${{ env.SUBMISSIONS }}
           if-no-files-found: error
           retention-days: 7
@@ -228,7 +247,7 @@ jobs:
       - if: inputs.mode != 'submit' && steps.finish.outputs.pending != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: notarized-${{ steps.target.outputs.rid }}
+          name: notarized-${{ matrix.rid }}
           path: ${{ env.OUT }}/*
           if-no-files-found: error
           retention-days: 7

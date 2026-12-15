@@ -16,31 +16,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 # shellcheck source=scripts/lib/native-stamp.sh
 . "$ROOT/scripts/lib/native-stamp.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
 readonly VERSION='1.0.22'
 readonly SHA256='adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349'
 readonly URL="https://github.com/jedisct1/libsodium/releases/download/$VERSION-RELEASE/libsodium-$VERSION.tar.gz"
 # The key upstream signs its releases with, as its installation guide gives it.
 readonly PUBLIC_KEY='RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
-# release-targets.json's floor for osx-arm64.
+# release-targets.json's macOS floor.
 readonly MACOS_FLOOR='15.0'
 
 die() { echo "::error::$*" >&2; exit 1; }
-
-host_rid() {
-  local os arch
-  case "$(uname -s)" in
-    Darwin) os=osx ;;
-    Linux) os=linux ;;
-    MINGW* | MSYS* | CYGWIN*) os=win ;;
-    *) die "no RID for $(uname -s)" ;;
-  esac
-  case "$(uname -m)" in
-    x86_64 | amd64) arch=x64 ;;
-    arm64 | aarch64) arch=arm64 ;;
-    *) die "no RID for $(uname -m)" ;;
-  esac
-  echo "$os-$arch"
-}
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum < "$1" | cut -d' ' -f1

@@ -81,9 +81,9 @@ mac_osascript() {
 # The desktop platform of the exercise's RID; die is the exercise's own.
 platform() {
   case "$RID" in
-    win-x64) echo windows ;;
-    linux-x64) echo linux ;;
-    osx-arm64) echo macos ;;
+    win-*) echo windows ;;
+    linux-*) echo linux ;;
+    osx-*) echo macos ;;
     *) die "no desktop candidate for $RID" ;;
   esac
 }

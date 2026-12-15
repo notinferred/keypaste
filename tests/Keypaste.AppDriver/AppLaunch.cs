@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -195,7 +196,7 @@ internal static class AppLaunch
 #pragma warning disable CA2000 // The app's updates own the updater, which owns its transport, and dispose both at quit.
         var transport = UpdateClient.CreateTransport();
         var client = new UpdateClient(transport, UpdateClient.Origin, running.ToString());
-        return new CoreUpdater(new Updater(client, running, new UpdateTarget(UpdateKind.LinuxAppImage, program), Path.Combine(home, Updater.StagingDirectoryName), new LinuxAppImageUpdate(new DetachedLauncher()), transport));
+        return new CoreUpdater(new Updater(client, running, new UpdateTarget(UpdateKind.LinuxAppImage, RuntimeInformation.ProcessArchitecture, program), Path.Combine(home, Updater.StagingDirectoryName), new LinuxAppImageUpdate(new DetachedLauncher()), transport));
 #pragma warning restore CA2000
     }
 
