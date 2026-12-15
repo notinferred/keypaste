@@ -3,6 +3,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Writes a project's variables for tests that need a project as their fixture: one item per stage, <see cref="Home"/>, tagged into
 /// it and holding each new variable as a protected field, as a person or another KeePass app may keep several variables on one item.
+/// It is titled as no home item keypaste 1.0.2 made, <c>.env</c> or <c>.env.&lt;stage&gt;</c>, which the vault upgrade splits.
 /// </summary>
 /// <remarks>
 /// keypaste itself gives each new variable an item of its own (<see cref="EnvStore"/>); a fixture keeps a stage's variables together so a
@@ -46,7 +47,7 @@ internal static class ProjectVariables
         }
     }
 
-    /// <summary>The item a fixture keeps a stage's variables on: <c>env/&lt;project&gt;/.env</c>, or <c>.env.&lt;stage&gt;</c> for another stage.</summary>
+    /// <summary>The item a fixture keeps a stage's variables on: <c>env/&lt;project&gt;/variables</c>, or <c>variables &lt;stage&gt;</c> for another stage.</summary>
     internal static EntryName Home(string project, string environment = EnvProfileNames.Default) =>
-        new(EnvConvention.GroupPath(project), string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) ? ".env" : ".env." + environment);
+        new(EnvConvention.GroupPath(project), string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) ? "variables" : "variables " + environment);
 }

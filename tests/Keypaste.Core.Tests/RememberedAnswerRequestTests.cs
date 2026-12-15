@@ -109,7 +109,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         var password = await RequestAsync("work/github", "password", _other);
         _clock.Advance(TimeSpan.FromMinutes(2));
-        var variable = await RequestAsync("env/acme-api/.env", "DATABASE_URL", _other);
+        var variable = await RequestAsync("env/acme-api/variables", "DATABASE_URL", _other);
 
         Assert.Equal([AuditMethod.Prompt, AuditMethod.Prompt], [password.Method, variable.Method]);
         Assert.Equal(2, _channel.Asked);

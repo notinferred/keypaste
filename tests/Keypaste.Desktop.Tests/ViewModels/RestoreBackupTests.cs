@@ -118,10 +118,11 @@ public sealed class RestoreBackupTests : IDisposable
         // replaced is listed and opens with the later one.
         Assert.Equal("v0", Read(_vaultPath));
 
+        // The first unlock typed the variable, a save of its own with its own copy.
         var backups = VaultBackups.List(_vaultPath);
-        Assert.Equal(2, backups.Count);
-        Assert.Equal(replaced, File.ReadAllBytes(backups[0].Path));
-        Assert.Equal("v1", Read(backups[0].Path));
+        Assert.Equal(3, backups.Count);
+        var kept = Assert.Single(backups, backup => File.ReadAllBytes(backup.Path).AsSpan().SequenceEqual(replaced));
+        Assert.Equal("v1", Read(kept.Path));
     }
 
     /// <summary>A file another program put back to the copy before the app's save is said once in the shell's notice, and the vault still opens.</summary>

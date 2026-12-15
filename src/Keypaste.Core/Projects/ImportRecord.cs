@@ -135,6 +135,33 @@ public static class ImportRecords
         return any;
     }
 
+    /// <summary>Points each variable an import record names on a home item the vault upgrade split at the variable's own item, so undoing the import still finds it.</summary>
+    /// <param name="records">Every record's id and what it says.</param>
+    /// <param name="moved">The variables moved.</param>
+    /// <param name="rewrite">Replaces what one record says.</param>
+    internal static void FollowSplit(IReadOnlyList<(string Id, string? Json)> records, IReadOnlyList<Upgrades.SplitVariable> moved, Func<string, string, bool> rewrite)
+    {
+        foreach (var (id, json) in records)
+        {
+            if (Read(id, json) is not { } record)
+            {
+                continue;
+            }
+
+            List<ImportedVariable> added =
+            [
+                .. record.Added.Select(variable => moved.FirstOrDefault(split => split.Field == variable.Key && new EntryName(split.Home.GroupPath, split.Home.Title) == variable.Entry) is { } split
+                    ? variable with { Entry = new EntryName(split.Own.GroupPath, split.Own.Title) }
+                    : variable),
+            ];
+
+            if (!added.SequenceEqual(record.Added))
+            {
+                _ = rewrite(id, Write(record with { Added = added }));
+            }
+        }
+    }
+
     internal static string Write(ImportRecord record)
     {
         using var buffer = new MemoryStream();

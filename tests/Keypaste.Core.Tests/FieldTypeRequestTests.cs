@@ -131,7 +131,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         { FieldType.Secret, "work/github", "password" },
         { FieldType.Secret, "work/github", "API_TOKEN" },
         { FieldType.Secret, "work/github", "REGION_NAME" },
-        { FieldType.Secret, "env/acme-api/.env", "DATABASE_URL" },
+        { FieldType.Secret, "env/acme-api/variables", "DATABASE_URL" },
         { FieldType.Secret, "cards/Visa", "Number" },
         { FieldType.Secret, "ids/Me", "Social Security number" },
         { FieldType.OneTimeCode, "work/github", "totp" },

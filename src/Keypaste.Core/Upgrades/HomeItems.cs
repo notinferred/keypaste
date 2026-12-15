@@ -1,0 +1,35 @@
+namespace Keypaste.Core.Upgrades;
+
+/// <summary>
+/// The home items keypaste 1.0.2 and earlier wrote a project's new variables on: <c>env/&lt;project&gt;/.env</c> for <c>dev</c> and
+/// <c>env/&lt;project&gt;/.env.&lt;stage&gt;</c> for another, followed by <c> (2)</c> and so on where the title was taken, tagged into the
+/// project, each variable a field of it, a lower-case name included. The vault upgrade gives each variable its own item instead.
+/// </summary>
+internal static class HomeItems
+{
+    private const string _title = ".env";
+
+    /// <summary>Whether a title is one those releases gave a home item.</summary>
+    /// <param name="title">The item's title.</param>
+    /// <returns>True for <c>.env</c> or <c>.env.&lt;stage&gt;</c>, either followed by <c> (n)</c>.</returns>
+    internal static bool IsHomeTitle(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+
+        var bare = title;
+
+        if (title is [.., ')'] && title.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0
+            && title.AsSpan(open + 2, title.Length - open - 3) is { Length: > 0 } number && !number.ContainsAnyExceptInRange('0', '9'))
+        {
+            bare = title[..open];
+        }
+
+        return string.Equals(bare, _title, StringComparison.Ordinal)
+            || (bare.StartsWith(_title + ".", StringComparison.Ordinal) && bare.Length > _title.Length + 1);
+    }
+
+    /// <summary>Whether a field of a home item was one of its project's variables: any name a shell can export, as those releases read it.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <returns>True for a variable.</returns>
+    internal static bool IsVariable(string name) => EnvConvention.IsAnyVariableName(name);
+}

@@ -221,6 +221,17 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         return _vault() is not { } open || open.Types.Seen.Count == 0 || TryChange(rules => rules, out problem);
     }
 
+    /// <summary>
+    /// How many of this computer's rules the upgrade to rules by type resets, read before <see cref="TryRewriteEarlierForm"/> writes the
+    /// file again (<see cref="RulesFileRead.Reset"/>); 0 for a file whose seal does not hold, whose rules are ignored whole anyway.
+    /// </summary>
+    /// <returns>The count.</returns>
+    public int PendingReset()
+    {
+        var open = _vault();
+        return _file.TryReadFile(out var read, out _) && read.Reset > 0 && Sealed(read, open, KeyOf(open)) ? read.Reset : 0;
+    }
+
     /// <inheritdoc/>
     /// <remarks>A file whose seal does not hold is left as it is, so it still says the defaults hold.</remarks>
     public bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)

@@ -53,7 +53,7 @@ internal static class ScreenDrawing
     private const int _width = 1280;
     private const int _height = 800;
 
-    private static readonly EntryName _apiHome = new("env/acme-api", ".env");
+    private static readonly EntryName _apiHome = ProjectVariables.Home("acme-api");
     private static readonly EntryName _openAi = new("Services", "OpenAI");
 
     /// <summary>The agents screen, drawn apart from <see cref="ScreenNames"/> since it is asynchronous and sets up its own vault.</summary>
@@ -706,6 +706,10 @@ internal static class ScreenDrawing
         Words("saved", StatusTone.Ok);
         SetDrawnState(shell, nameof(shell.Notice), "Another program saved acme.kdbx, and keypaste merged it with your changes and saved. github changed in both, and the newer one is kept; the other is in its history.");
         Save(window, output, "61-merge-notice");
+
+        var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };
+        SetDrawnState(shell, nameof(shell.Notice), Core.Upgrades.UpgradeNotice.Text(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3));
+        Save(window, output, "61-upgrade-notice");
         SetDrawnState(shell, nameof(shell.Notice), null);
 
         SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds.");

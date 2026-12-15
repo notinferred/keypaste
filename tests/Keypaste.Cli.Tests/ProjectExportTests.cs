@@ -509,7 +509,7 @@ public sealed class ProjectExportTests
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["API_KEY"] = "sk_live_secret",
-                ["DATABASE_URL"] = "postgres://app:sk_live_secret@db/.env",
+                ["DATABASE_URL"] = "postgres://app:sk_live_secret@db/variables",
             },
             document.Variables.ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal));
     }
@@ -519,7 +519,7 @@ public sealed class ProjectExportTests
     {
         using var harness = Seeded(("API_KEY", "sk_live_secret"), ("OTP_URL", "otpauth://{TOTP}"));
         var path = Target(harness);
-        var said = $"keypaste project export: OTP_URL {new PlaceholderRefusal("{TOTP}", "keypaste does not fill in").Reason} (env/billing/.env); nothing was written.";
+        var said = $"keypaste project export: OTP_URL {new PlaceholderRefusal("{TOTP}", "keypaste does not fill in").Reason} (env/billing/variables); nothing was written.";
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(ExitCode.InternalError, harness.Run("project", "export", "billing", "--dotenv", "--stdout", "--vault", harness.VaultPath));

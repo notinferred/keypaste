@@ -46,7 +46,7 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal([ProjectVariables.Home("acme", "dev"), ProjectVariables.Home("acme", "prod")], deletion.ToTrash.OrderBy(entry => entry.Title, StringComparer.Ordinal));
         Assert.Equal(["Stripe", "shared"], deletion.ToUntag.Select(kept => kept.Entry.Title).Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["2 items move to Trash: env/acme/.env, env/acme/.env.prod.", "'Stripe' stays, untagged (env:acme, env:acme:prod).", "'shared' stays, untagged (env:acme)."],
+            ["2 items move to Trash: env/acme/variables, env/acme/variables prod.", "'Stripe' stays, untagged (env:acme, env:acme:prod).", "'shared' stays, untagged (env:acme)."],
             deletion.Describe().OrderBy(line => line.StartsWith('2') ? 0 : line.Contains("Stripe", StringComparison.Ordinal) ? 1 : 2));
 
         Assert.True(deletion.TryApply(_vault, out var problem), problem);
@@ -106,21 +106,20 @@ public sealed class ProjectEditsTests : IDisposable
     }
 
     [Fact]
-    public void Renaming_a_stage_rewrites_its_tags_and_retitles_its_home_and_says_it_becomes_protected()
+    public void Renaming_a_stage_rewrites_its_tags_leaves_titles_and_says_it_becomes_protected()
     {
         var rename = StageRename.Preview(_vault, "acme", "prod", "qa");
         Assert.Null(rename.Refusal);
         Assert.False(rename.BecomesProtected);
         Assert.Equal(
-            ["2 items are tagged env:acme:qa in place of env:acme:prod.", "env/acme/.env.prod becomes env/acme/.env.qa.", "qa is not a protected name: prod's values stop being asked about every time."],
+            ["2 items are tagged env:acme:qa in place of env:acme:prod.", "qa is not a protected name: prod's values stop being asked about every time."],
             rename.Describe());
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
         _vault.Save();
 
         Assert.Equal(["env:acme", "env:acme:qa", "finance"], _vault.Tags(_stripe)!.Order(StringComparer.Ordinal));
-        Assert.Null(_vault.Find(ProjectVariables.Home("acme", "prod")));
-        Assert.Equal(["env:acme:qa"], _vault.Tags(ProjectVariables.Home("acme", "qa")));
+        Assert.Equal(["env:acme:qa"], _vault.Tags(ProjectVariables.Home("acme", "prod")));
         Assert.Equal(
             [new EnvVariable("API_KEY", "prod-key"), new EnvVariable("STRIPE_KEY", "sk")],
             EnvResolution.Resolve(_vault, "acme", "qa", TimeProvider.System).Variables);

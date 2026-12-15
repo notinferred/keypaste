@@ -280,8 +280,7 @@ public sealed class ProjectRename
 
 /// <summary>
 /// What renaming one stage of an environment does, read before anything is written: every <c>env:&lt;environment&gt;:&lt;old&gt;</c>
-/// tag becomes <c>env:&lt;environment&gt;:&lt;new&gt;</c>, and the stage's home item <c>.env.&lt;old&gt;</c> is retitled; the project's
-/// record keeps the stage's ID under the new name.
+/// tag becomes <c>env:&lt;environment&gt;:&lt;new&gt;</c>, and the project's record keeps the stage's ID under the new name.
 /// </summary>
 /// <remarks>
 /// <c>dev</c> is refused either way: it is the stage a command uses when it names none, and its tag is <c>env:&lt;environment&gt;</c>
@@ -290,13 +289,12 @@ public sealed class ProjectRename
 /// </remarks>
 public sealed class StageRename
 {
-    private StageRename(string project, string stage, string renamed, IReadOnlyList<ProjectTagged> retagged, EntryName? home, string? refusal)
+    private StageRename(string project, string stage, string renamed, IReadOnlyList<ProjectTagged> retagged, string? refusal)
     {
         Project = project;
         Stage = stage;
         Renamed = renamed;
         Retagged = retagged;
-        Home = home;
         Refusal = refusal;
     }
 
@@ -311,9 +309,6 @@ public sealed class StageRename
 
     /// <summary>Each item tagged into the stage, with the tags that change.</summary>
     public IReadOnlyList<ProjectTagged> Retagged { get; }
-
-    /// <summary>The stage's home item, retitled with it, or null when it has none or the new title is taken.</summary>
-    public EntryName? Home { get; }
 
     /// <summary>Why it cannot be renamed, or null.</summary>
     public string? Refusal { get; }
@@ -362,25 +357,14 @@ public sealed class StageRename
             refusal = $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}";
         }
 
-        var oldHome = FormerHome(project, stage);
-        var home = refusal is null && retagged.Any(tagged => tagged.Entry == oldHome) && vault.Find(FormerHome(project, renamed)) is null ? oldHome : null;
-        return new StageRename(project, stage, renamed, retagged, home, refusal);
+        return new StageRename(project, stage, renamed, retagged, refusal);
     }
-
-    /// <summary>A stage's home item as releases before variables had items of their own created it, which the vault upgrade splits.</summary>
-    private static EntryName FormerHome(string project, string stage) =>
-        new(EnvConvention.GroupPath(project), string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal) ? ".env" : ".env." + stage);
 
     /// <summary>What renaming does, in sentences a front end shows before asking; names are sanitized and no value appears.</summary>
     public IReadOnlyList<string> Describe()
     {
         var project = EntryNameSanitizer.Sanitize(Project).Text;
         List<string> lines = [string.Create(CultureInfo.InvariantCulture, $"{Retagged.Count} {(Retagged.Count == 1 ? "item is" : "items are")} tagged env:{project}:{Renamed} in place of env:{project}:{Stage}.")];
-
-        if (Home is { } home)
-        {
-            lines.Add($"{EntryName.Shown(home)} becomes {EntryName.Shown(FormerHome(Project, Renamed))}.");
-        }
 
         if (BecomesProtected is { } protects)
         {
@@ -408,7 +392,7 @@ public sealed class StageRename
             return false;
         }
 
-        if (!now.Retagged.SequenceEqual(Retagged) || now.Home != Home)
+        if (!now.Retagged.SequenceEqual(Retagged))
         {
             problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was renamed; look at it again";
             return false;
@@ -427,12 +411,6 @@ public sealed class StageRename
         }
 
         ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
-
-        if (Home is { } home && vault.RenameEntry(home, FormerHome(Project, Renamed).Title, out _) != OrganizeOutcome.Renamed)
-        {
-            problem = $"{EntryName.Shown(home)} kept its title; the stage is renamed";
-            return true;
-        }
 
         problem = string.Empty;
         return true;

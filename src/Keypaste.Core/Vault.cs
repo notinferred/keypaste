@@ -8,6 +8,7 @@ using Keypaste.Core.Internal;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Recommendations;
 using Keypaste.Core.Totp;
+using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Core;
@@ -40,6 +41,7 @@ public sealed class Vault : IDisposable
     private bool _unflushed;
     private FileRead? _lastRead;
     private bool _keyDerivationChanged;
+    private bool _upgradesFormat;
     private Func<Vault, bool>? _beforeEachSave;
     private ImmutableArray<Action<VaultUpkeep>> _onOpen = [];
     private ImmutableArray<Action<VaultUpkeep>> _beforeEachWrite = [];
@@ -69,8 +71,15 @@ public sealed class Vault : IDisposable
     /// <param name="claim">This process's claim on the file, or null for a vault that never saves.</param>
     /// <param name="clock">What the vault reads the time from (<see cref="Clock"/>).</param>
     /// <param name="copyOf">The open vault this is a fresh copy of, to reload or merge, whose upkeep it takes and runs as it opens; null for an open of its own.</param>
+    /// <exception cref="VaultFormatTooNewException">A newer keypaste wrote the file; <paramref name="interop"/> is disposed.</exception>
     private Vault(KeePassInterop interop, string path, byte[]? stamp, VaultClaim? claim, TimeProvider clock, Vault? copyOf = null)
     {
+        if (interop.FormatVersion is not (>= 0 and <= VaultFormat.Current))
+        {
+            interop.Dispose();
+            throw new VaultFormatTooNewException();
+        }
+
         _interop = interop;
         _interop.Clock = clock;
         Types = copyOf?.Types ?? new TypeLedger();
@@ -159,6 +168,76 @@ public sealed class Vault : IDisposable
 
     /// <summary>The save count of the file as this vault last read or wrote it, or after a merge the larger of both copies'; null when no keypaste save has counted it.</summary>
     internal long? SaveCount => _interop.SaveCount;
+
+    /// <summary>The format version the vault holds now (<see cref="VaultFormat"/>), 0 for none.</summary>
+    internal int FormatVersion
+    {
+        get
+        {
+            lock (_state)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                return _interop.FormatVersion ?? 0;
+            }
+        }
+    }
+
+    /// <summary>Whether the vault holds a shape only an earlier format wrote, which this build reads only after <see cref="ConvertToCurrentFormat"/>.</summary>
+    internal bool HoldsEarlierShapes()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.HoldsEarlierShapes();
+        }
+    }
+
+    /// <summary>
+    /// Converts what an earlier format or another program wrote into the current shape, in memory under the lock, as one change for the
+    /// next save, and writes the current format version: retired type tokens renamed, untyped fields typed, home items split with the
+    /// project records, import records and references that named their variables following them. The save that first writes the version
+    /// keeps a copy of the file from before it apart from rotation.
+    /// </summary>
+    /// <returns>What changed.</returns>
+    internal VaultShapeChanges ConvertToCurrentFormat()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var earlier = (_interop.FormatVersion ?? 0) < VaultFormat.Current;
+            var renamed = _interop.RenameRetiredTokens();
+            var typed = _interop.GuessUntypedFields();
+            var moved = _interop.SplitHomeItems(out var retired);
+            Projects.ProjectRecords.FollowSplit(_interop.ReadProjectRecords(), moved, _interop.WriteProjectRecord);
+            Projects.ImportRecords.FollowSplit(_interop.ReadImports(), moved, _interop.RewriteImport);
+            var references = _interop.FollowSplitReferences(moved);
+            _interop.WriteFormatVersion();
+
+            var changes = new VaultShapeChanges(earlier, renamed, typed, moved.Count, retired, references);
+
+            if (changes.Changed)
+            {
+                _pending = true;
+                _changes++;
+                _upgradesFormat |= earlier;
+            }
+
+            return changes;
+        }
+    }
+
+    /// <summary>The copy of the file the last save kept before replacing it, or null when it kept none.</summary>
+    internal VaultBackup? LastKept
+    {
+        get
+        {
+            lock (_state)
+            {
+                return _lastKept;
+            }
+        }
+    }
 
     /// <summary>Whether saves write through a temporary file. A test seam; nothing else reads it.</summary>
     internal bool UsesFileTransactions => _interop.UsesFileTransactions;
@@ -4642,6 +4721,7 @@ public sealed class Vault : IDisposable
         bool dropsForeignData;
         bool replacesOldFormat;
         bool changesKeyDerivation;
+        bool upgradesFormat;
         VaultBackup? keptBeforeSave = null;
 
         lock (_state)
@@ -4649,9 +4729,10 @@ public sealed class Vault : IDisposable
             dropsForeignData = _holdsForeignData;
             replacesOldFormat = _isOldFormat;
             changesKeyDerivation = _keyDerivationChanged;
+            upgradesFormat = _upgradesFormat;
         }
 
-        var mustKeepCopy = dropsForeignData || replacesOldFormat || changesKeyDerivation;
+        var mustKeepCopy = dropsForeignData || replacesOldFormat || changesKeyDerivation || upgradesFormat;
         long usesWritten;
 
         try
@@ -4682,7 +4763,7 @@ public sealed class Vault : IDisposable
             var stamp = _interop.Save(
                 _state,
                 hasChangedOnDisk, waitBetweenAttempts, clock, attempts, duringAttempt,
-                backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat) : null,
+                backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat) : null,
                 keyChange,
                 () => _changes,
                 () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
@@ -4704,6 +4785,11 @@ public sealed class Vault : IDisposable
                 if (changesKeyDerivation)
                 {
                     _keyDerivationChanged = false;
+                }
+
+                if (upgradesFormat)
+                {
+                    _upgradesFormat = false;
                 }
 
                 if (dropsForeignData || replacesOldFormat)

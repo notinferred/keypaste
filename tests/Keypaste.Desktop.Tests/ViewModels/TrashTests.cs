@@ -179,8 +179,8 @@ public sealed class TrashTests : IDisposable
     {
         using (var context = new UnlockedScreens(_vaultPath, _master, envSets: true))
         {
-            Delete(context, "env/billing/.env");
-            Delete(context, "env/dev/.env");
+            Delete(context, "env/billing/variables");
+            Delete(context, "env/dev/variables");
 
             using var trash = new TrashViewModel(context.Session);
             Assert.Equal(2, trash.Rows.Count);
@@ -188,7 +188,7 @@ public sealed class TrashTests : IDisposable
             trash.Selected = trash.Rows.Single(row => row.Where == "env/dev");
             trash.RestoreCommand.Press();
 
-            Assert.Equal(".env is back in env/dev.", trash.Notice, StringComparer.Ordinal);
+            Assert.Equal("variables is back in env/dev.", trash.Notice, StringComparer.Ordinal);
             Assert.Equal("env/billing", Assert.Single(trash.Rows).Where, StringComparer.Ordinal);
         }
 
@@ -374,7 +374,7 @@ public sealed class TrashTests : IDisposable
         trash.EmptyCommand.Press();
 
         var vault = context.Session.Unlocked!;
-        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("env/billing", ".env")));
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("env/billing", "variables")));
         vault.Save();
         var before = Digest(_vaultPath);
 
@@ -401,7 +401,7 @@ public sealed class TrashTests : IDisposable
         using (var context = new UnlockedScreens(_vaultPath, _master, envSets: true))
         {
             Delete(context, "servers/production");
-            Delete(context, "env/billing/.env");
+            Delete(context, "env/billing/variables");
 
             using var trash = new TrashViewModel(context.Session);
             Assert.Equal(2, trash.Rows.Count);

@@ -306,7 +306,7 @@ public sealed class EnvStoreTests : IDisposable
 
         var plan = new EnvStore(vault).Set("billing", "dev", "Token", "second");
 
-        Assert.Equal("'billing/dev' already has 'TOKEN', which differs from 'Token' only in case (env/billing/.env)", plan.Refusal);
+        Assert.Equal("'billing/dev' already has 'TOKEN', which differs from 'Token' only in case (env/billing/variables)", plan.Refusal);
         Assert.Null(vault.Find(EnvStore.VariableItem("billing", "Token")));
         Assert.Equal(["TOKEN"], vault.Fields(_home)!.Select(field => field.Name));
     }
@@ -484,8 +484,8 @@ public sealed class EnvStoreTests : IDisposable
 
         Assert.Equal(["env:billing"], vault.Tags(created));
         Assert.Equal("v", vault.ReadField(created, "NEW_KEY"), StringComparer.Ordinal);
-        Assert.Null(vault.ReadField(_home, "NEW_KEY"));
-        Assert.Equal("kept", vault.Find(_home)?.Password, StringComparer.Ordinal);
+        Assert.Null(vault.ReadField(new EntryName("env/billing", ".env"), "NEW_KEY"));
+        Assert.Equal("kept", vault.Find(new EntryName("env/billing", ".env"))?.Password, StringComparer.Ordinal);
     }
 
 

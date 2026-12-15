@@ -245,7 +245,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         var asked = Assert.IsType<EnvReleasePrompt>(owner.Channel.Last);
         Assert.Equal("deploy --to staging", asked.Command);
-        Assert.Contains("\"entries\":[\"env/dev/.env\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
+        Assert.Contains("\"entries\":[\"env/dev/variables\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
     }
 
     [Theory]

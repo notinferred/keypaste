@@ -135,7 +135,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.NotNull(reply);
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal([new EnvVariable("DATABASE_URL", _database), new EnvVariable("STRIPE_SECRET_KEY", _stripe)], reply.Set.Variables);
-        Assert.Equal(["env/acme-api/.env"], reply.Entries);
+        Assert.Equal(["env/acme-api/variables"], reply.Entries);
         Assert.Equal(AuditMethod.Prompt, reply.Method);
         Assert.Equal("session-one", reply.Session);
     }
@@ -181,7 +181,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.NotNull(reply);
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal(["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK"], reply.Set.Variables.Select(variable => variable.Key));
-        Assert.Equal(["env/acme-api/.env", "personal/stripe"], reply.Entries);
+        Assert.Equal(["env/acme-api/variables", "personal/stripe"], reply.Entries);
 
         var prompt = Assert.IsType<RunPrompt>(_fixture.Channel.LastRunPrompt);
         Assert.Equal(new RunPromptVariable("STRIPE_WEBHOOK", "personal/stripe", "STRIPE_WEBHOOK"), prompt.Variables[2]);
@@ -205,7 +205,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal("acme-api", prompt.Project);
         Assert.Equal("dev", prompt.Profile);
         Assert.Equal(
-            [new RunPromptVariable("DATABASE_URL", "env/acme-api/.env", "DATABASE_URL"), new RunPromptVariable("STRIPE_SECRET_KEY", "env/acme-api/.env", "STRIPE_SECRET_KEY")],
+            [new RunPromptVariable("DATABASE_URL", "env/acme-api/variables", "DATABASE_URL"), new RunPromptVariable("STRIPE_SECRET_KEY", "env/acme-api/variables", "STRIPE_SECRET_KEY")],
             prompt.Variables);
         Assert.Equal("run the pending migration", prompt.Reason);
         Assert.DoesNotContain(_database, prompt.ToString(), StringComparison.Ordinal);
@@ -249,7 +249,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         var reply = await client.ReleaseRunAsync(References(("DB", "kp://acme-api/prod/DATABASE_URL"), ("GH", "kp:///personal/github#username")), Token);
 
         Assert.Equal([new EnvVariable("DB", _prod), new EnvVariable("GH", _github)], reply!.Set.Variables);
-        Assert.Equal(["env/acme-api/.env.prod", "personal/github"], reply.Entries);
+        Assert.Equal(["env/acme-api/variables prod", "personal/github"], reply.Entries);
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        var narrow = Run() with { Exposure = ["env/acme-api/.env.prod"] };
+        var narrow = Run() with { Exposure = ["env/acme-api/variables prod"] };
         var replies = new[]
         {
             await client.ReleaseRunAsync(Run(project: "billing"), Token),
@@ -446,7 +446,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         RunReply Released(string key, string value) =>
             new(EnvResolved.Released("acme-api", [new EnvVariable(key, value)]), AuditMethod.Prompt, "a person approved this one run")
             {
-                Entries = ["env/acme-api/.env"],
+                Entries = ["env/acme-api/variables"],
                 Session = "session-one",
             };
 
@@ -581,7 +581,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
         await using (var client = await AttachedAsync(owner))
         {
-            Assert.Equal(AuditMethod.Prompt, (await client.RequestAsync(Credential("env/acme-api/.env", "DATABASE_URL"), Token))!.Method);
+            Assert.Equal(AuditMethod.Prompt, (await client.RequestAsync(Credential("env/acme-api/variables", "DATABASE_URL"), Token))!.Method);
             Assert.Equal(AuditMethod.Prompt, (await client.ReleaseRunAsync(References(("GH", "kp:///personal/github#username")), Token))!.Method);
         }
 
@@ -706,7 +706,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await client.ReleaseRunAsync(Run(), Token);
 
         var released = owner.Authority.Released;
-        Assert.Equal(["env/acme-api/.env"], released.Select(seen => seen.Entry));
+        Assert.Equal(["env/acme-api/variables"], released.Select(seen => seen.Entry));
         Assert.All(released, seen => Assert.Equal(("claude-code", "run"), (seen.Client, seen.How)));
 
         _lifetime!.End();

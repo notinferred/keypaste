@@ -532,7 +532,7 @@ public sealed class VaultOrganizeTests : IDisposable
 
         Assert.Equal(["billing"], ProjectCatalog.Read(reopened).Projects.Select(project => project.Name));
         Assert.Equal(
-            [new EnvSource("TOKEN", new EntryName("env/invoicing", ".env"), "TOKEN")],
+            [new EnvSource("TOKEN", new EntryName("env/invoicing", "variables"), "TOKEN")],
             EnvResolution.List(reopened, "billing", "dev").Sources);
     }
 
