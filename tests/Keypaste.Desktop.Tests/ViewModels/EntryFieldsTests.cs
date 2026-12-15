@@ -166,6 +166,9 @@ public sealed class EntryFieldsTests : IDisposable
         detail.Fields.Single(field => field.Name == "PIN").TypeAndRulesCommand.Execute(null);
         var text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
+
+        // Text gives agents the value without asking, so the rules' sheet asks first.
+        detail.Loosening!.Confirm.Execute(null);
         Eventually.Holds(() => detail.Fields.Single(field => field.Name == "PIN").Kind == "plain", TimeSpan.FromSeconds(10), "the type chosen in Type and rules was not saved");
         Assert.Contains(Fields(), field => field is { Name: "PIN", IsProtected: false, Type: FieldType.Text, IsTypeGuessed: false });
         Assert.Equal("9876", Read("PIN"));

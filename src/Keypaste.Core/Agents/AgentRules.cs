@@ -265,6 +265,32 @@ public sealed record AgentRules
     public DecidedRule ForTarget(RuledType target, string? agent = null, IReadOnlyList<string>? projects = null) =>
         DecideTarget(AgentNames.IsNamed(agent) ? agent : null, null, string.Empty, target, projects ?? []);
 
+    /// <summary>
+    /// What rules alone give the agent they give the most, of every agent this computer knows or a rule names, for one target: a page that
+    /// says what agents get says it of that agent, so a rule for one agent is never understated by the rule for every agent.
+    /// </summary>
+    /// <param name="target">The type, or a one-time code's setup key.</param>
+    /// <param name="projects">The projects weighed, none for an item in no project.</param>
+    /// <returns>The loosest decision and the agent it is for, null when the rule for every agent gives as much as any.</returns>
+    public (DecidedRule Decided, string? Agent) LoosestFor(RuledType target, IReadOnlyList<string> projects)
+    {
+        ArgumentNullException.ThrowIfNull(projects);
+
+        var loosest = (Decided: ForTarget(target, null, projects), Agent: (string?)null);
+
+        foreach (var agent in _agents.Select(known => known.Name).Concat(Rules.Select(rule => rule.Agent).OfType<string>()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            var decided = ForTarget(target, agent, projects);
+
+            if (loosest.Decided.IsStricterThan(decided))
+            {
+                loosest = (decided, agent);
+            }
+        }
+
+        return loosest;
+    }
+
     /// <summary>Whether an agent sees a type's values without asking wherever no project's rule says otherwise, as a search shows usernames.</summary>
     /// <param name="agent">The bridge's raw label, or null.</param>
     /// <param name="type">The type.</param>
@@ -421,12 +447,13 @@ public sealed record AgentRules
                     && (!unaskedOnly
                         || (context.After.Rule == AccessRule.Allow && context.Before.Rule != AccessRule.Allow)
                         || (target.NamedOnly && context.Before.Rule == AccessRule.Block)))
-                .Take(1)
                 .ToList();
 
-            if (found is [var gives])
+            if (found is [var gives, ..])
             {
-                var who = gives.Agent ?? "Every agent";
+                // Every agent the change gives more to is named; when that is the rule for every agent, every agent is.
+                var loosened = found.Select(context => context.Agent).Distinct(StringComparer.Ordinal).ToList();
+                var who = loosened.Contains(null) ? "Every agent" : string.Join(", ", loosened);
                 lines.Add(target.NamedOnly
                     ? $"{who} will be able to get {target.Shown} themselves ({Word(gives.After.Rule)})"
                     : gives.After.Rule == AccessRule.Allow

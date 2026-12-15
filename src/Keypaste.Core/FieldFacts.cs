@@ -79,6 +79,44 @@ public static class FieldFacts
         }
     }
 
+    /// <summary>
+    /// Only the certificates a value holds, each written again as its own PEM block, so a bundle's private key or anything else beside them
+    /// never leaves with them (SECURITY law 4).
+    /// </summary>
+    /// <param name="value">The field's value, a PEM certificate or a bundle.</param>
+    /// <returns>The certificates' PEM, one after another; null when it holds none keypaste can read.</returns>
+    public static string? CertificatesOnly(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var written = new StringBuilder();
+        var rest = value.AsSpan();
+
+        // Each PEM block by its label: a CERTIFICATE is read and written again on its own; any other, such as a PRIVATE KEY, is skipped.
+        while (PemEncoding.TryFind(rest, out var fields))
+        {
+            if (rest[fields.Label].SequenceEqual("CERTIFICATE"))
+            {
+                try
+                {
+                    using var certificate = X509Certificate2.CreateFromPem(rest[fields.Location]);
+                    written.Append(certificate.ExportCertificatePem()).Append('\n');
+                }
+                catch (CryptographicException)
+                {
+                    return null;
+                }
+            }
+
+            rest = rest[fields.Location.End..];
+        }
+
+        return written.Length == 0 ? null : written.ToString();
+    }
+
     /// <summary>The days left before a certificate expires, counted in whole days from <paramref name="now"/>; negative once it has.</summary>
     /// <param name="facts">The certificate.</param>
     /// <param name="now">Now.</param>

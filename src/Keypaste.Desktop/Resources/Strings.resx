@@ -1305,8 +1305,8 @@
   <data name="ItsSourceIsGone" xml:space="preserve"><value>Its source is gone</value></data>
   <data name="TypedXElsewhereAgentsGetItAsYUntilYouConfirm" xml:space="preserve"><value>Typed {0} outside this app. Agents still get it as {1} until you confirm {0} here.</value></data>
   <data name="ConfirmX" xml:space="preserve"><value>Confirm {0}</value></data>
-  <data name="AgentsCanGetItsSetupKeyYouAllowedItInKeypaste" xml:space="preserve"><value>Agents can get its setup key: you allowed it in keypaste.</value></data>
-  <data name="AgentsCanGetItsValueYouAllowedItInKeypaste" xml:space="preserve"><value>Agents can get its value: you allowed it in keypaste.</value></data>
+  <data name="XCanGetItsSetupKeyYouAllowedItInKeypaste" xml:space="preserve"><value>{0} can get its setup key: you allowed it in keypaste.</value></data>
+  <data name="XCanGetItsValueYouAllowedItInKeypaste" xml:space="preserve"><value>{0} can get its value: you allowed it in keypaste.</value></data>
   <data name="YourRuleForX" xml:space="preserve"><value>your rule for {0}</value></data>
   <data name="TheXDefault" xml:space="preserve"><value>the {0} default</value></data>
   <data name="AReferenceFollowsTheRuleOfItsSource" xml:space="preserve"><value>A reference gives what its source field gives, under that field's rule.</value></data>
@@ -1349,4 +1349,15 @@
   <data name="OpenNote" xml:space="preserve"><value>Open</value></data>
   <data name="SaveACopy" xml:space="preserve"><value>Save a copy</value></data>
   <data name="SaveACopyOfValue" xml:space="preserve"><value>Save a copy of {0}</value></data>
+  <data name="XGetsYWithoutAsking" xml:space="preserve"><value>{0} gets {1} without asking.</value></data>
+  <data name="XIsAskedForY" xml:space="preserve"><value>{0} is asked before it gets {1}.</value></data>
+  <data name="MakeXY" xml:space="preserve"><value>Change {0} to {1}?</value></data>
+  <data name="ChangeXFieldsTypes" xml:space="preserve"><value>Change the types of {0} fields?</value></data>
+  <data name="MakeItX" xml:space="preserve"><value>Make it {0}</value></data>
+  <data name="ChangeTypes" xml:space="preserve"><value>Change types</value></data>
+  <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>Change the type back in Type and rules to give agents less.</value></data>
+  <data name="AsXYGetsZWithoutAsking" xml:space="preserve"><value>As {0}, {1} gets {2} without asking: {3}, logged.</value></data>
+  <data name="AsXYIsAskedForZ" xml:space="preserve"><value>As {0}, {1} is asked before it gets {2}: {3}.</value></data>
+  <data name="AsXAgentsDontGetY" xml:space="preserve"><value>As {0}, agents don't get {1}.</value></data>
+  <data name="EveryAgentInASentence" xml:space="preserve"><value>every agent</value></data>
 </root>

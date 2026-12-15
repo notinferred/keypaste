@@ -94,6 +94,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         _opening = false;
     }
 
+    /// <summary>The type the field had when the edit opened, which a looser one chosen now is confirmed against.</summary>
+    internal FieldType OpenedType => _openedType;
+
     /// <summary>The field's name as the item holds it, or null for a field the edit adds.</summary>
     internal string? OpenedName { get; }
 

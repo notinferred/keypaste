@@ -1984,7 +1984,10 @@ public sealed class Vault : IDisposable
     /// <param name="destination">Where it goes. Its directory must exist, and nothing may be at the path.</param>
     /// <param name="failure">What the filesystem said, when the outcome is <see cref="CertificateSaveOutcome.Failed"/>; empty otherwise.</param>
     /// <returns>What happened; <see cref="CertificateSaveOutcome.NotFound"/> for a field of any other type, so no secret is written this way.</returns>
-    /// <remarks>A certificate holds its public half only: its private key is a separate Private key field, which this never writes.</remarks>
+    /// <remarks>
+    /// Only its certificates are written, each as its own PEM block: a private key pasted into the same field as a bundle, or anything else
+    /// beside them, never reaches the disk (SECURITY law 4); a certificate's own key belongs in a Private key field.
+    /// </remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public CertificateSaveOutcome SaveCertificate(EntryName name, string field, string destination, out string failure)
     {
@@ -2009,14 +2012,15 @@ public sealed class Vault : IDisposable
             value = _interop.ReadFields(name)?.Any(each => each.Name == field && each.Type == FieldType.Certificate) == true ? _interop.ReadCustomField(name, field) : null;
         }
 
-        if (value is null)
+        // The certificates alone: a bundle's private key, or anything else pasted beside them, stays in the vault.
+        if (FieldFacts.CertificatesOnly(value) is not { } certificates)
         {
             return CertificateSaveOutcome.NotFound;
         }
 
         try
         {
-            using var staged = AtomicFile.Stage(full, Encoding.UTF8.GetBytes(value), AtomicFile.OwnerOnly);
+            using var staged = AtomicFile.Stage(full, Encoding.UTF8.GetBytes(certificates), AtomicFile.OwnerOnly);
             staged.CommitWithoutReplacing();
             return CertificateSaveOutcome.Saved;
         }

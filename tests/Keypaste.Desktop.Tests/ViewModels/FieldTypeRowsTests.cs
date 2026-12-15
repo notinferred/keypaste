@@ -127,6 +127,29 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         Assert.StartsWith("-----BEGIN CERTIFICATE-----", File.ReadAllText(picker.AttachmentDestination), StringComparison.Ordinal);
         Assert.Equal(CertificateSaveOutcome.NotFound, context.Vault.SaveCertificate(_item, "SSH key", Path.Combine(_directory, "key.pem"), out _));
+    }
+
+    /// <summary>A certificate pasted as a bundle with its private key saves the certificate alone: the key never reaches the disk.</summary>
+    [Fact]
+    public void A_bundles_Save_a_copy_writes_its_certificates_and_never_its_private_key()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create();
+        var bundle = FieldScreensExport.DemoCertificate("bundle.acme.dev", AppClock.Start.AddDays(90), "bundle.acme.dev") + "\n" + key.ExportPkcs8PrivateKeyPem();
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.SetFields(_item, [new FieldWrite("Bundle", bundle, Type: FieldType.Certificate)]);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var path = Path.Combine(_directory, "bundle.pem");
+
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Bundle", Type: FieldType.Certificate });
+        Assert.NotNull(FieldFacts.CertificatesOnly(bundle));
+        Assert.Equal(CertificateSaveOutcome.Saved, context.Vault.SaveCertificate(_item, "Bundle", path, out _));
+        var written = File.ReadAllText(path);
+        Assert.Contains("BEGIN CERTIFICATE", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("PRIVATE KEY", written, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(_directory, "key.pem")));
     }
 
@@ -289,6 +312,79 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "GH_TOKEN", Type: FieldType.Reference });
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
+    }
+
+    /// <summary>A Private key made Text in Type and rules waits on the rules' sheet, which names what agents then get; Cancel keeps the type.</summary>
+    [Fact]
+    public void Retyping_a_private_key_as_text_asks_first_and_Cancel_keeps_it()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Row(detail, "SSH key").TypeAndRulesCommand.Execute(null);
+        var text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+
+        var sheet = detail.Loosening!;
+        Assert.Contains("SSH key", sheet.Statement, StringComparison.Ordinal);
+        Assert.Contains("without asking", sheet.Statement, StringComparison.Ordinal);
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.PrivateKey });
+
+        sheet.Cancel.Execute(null);
+        Assert.Null(detail.Loosening);
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.PrivateKey });
+
+        Row(detail, "SSH key").TypeAndRulesCommand.Execute(null);
+        text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+        detail.Loosening!.Confirm.Execute(null);
+        Eventually.Holds(() => context.Vault.Fields(_item)!.Any(field => field is { Name: "SSH key", Type: FieldType.Text }), TimeSpan.FromSeconds(10), "the confirmed type was not saved");
+    }
+
+    /// <summary>A looser type chosen while the item is edited waits on the same sheet at Save; nothing is written until it is confirmed.</summary>
+    [Fact]
+    public async Task A_looser_type_in_Edit_is_confirmed_before_Save_writes_it()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        var before = File.ReadAllBytes(_vaultPath);
+
+        detail.EditCommand.Press();
+        var key = detail.EditedFields.Single(row => row.OpenedName == "SSH key");
+        var text = key.TypeChooser.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+        await detail.SaveCommand.PressAsync();
+
+        Assert.NotNull(detail.Loosening);
+        Assert.True(detail.IsEditing);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+
+        detail.Loosening!.Confirm.Execute(null);
+
+        // Save then says what the edit does as it always does, such as that the key is no longer protected, before it writes.
+        Eventually.Holds(() => !detail.IsEditing || detail.IsConfirmingSave, TimeSpan.FromSeconds(10), "Save did not go on once confirmed");
+        Assert.Null(detail.Loosening);
+
+        if (detail.IsEditing)
+        {
+            await detail.SaveCommand.PressAsync();
+        }
+
+        Assert.False(detail.IsEditing);
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.Text });
+    }
+
+    /// <summary>Type and rules names the agent a rule gives the most, not only what the rule for every agent says (SECURITY guarantee 4).</summary>
+    [Fact]
+    public void Type_and_rules_names_the_agent_a_rule_gives_the_most()
+    {
+        var rules = Core.Agents.AgentRules.Defaults with { Agents = [new Core.Agents.KnownAgent("claude-code", null)] };
+        rules = rules.Setting(new Core.Agents.TypeRule(new Core.Agents.RuledType(FieldType.Secret), "claude-code", false, null, Core.Agents.AccessRule.Allow), Core.Agents.AccessRule.Allow, confirmed: true);
+
+        var popover = new TypeAndRulesViewModel("API token", FieldType.Secret, false, rules, [], true, _ => { }, () => { }, () => { });
+
+        Assert.Equal(Resources.Strings.AllowedLogged, popover.AgentsRule);
+        Assert.Equal("claude-code gets the value without asking.", popover.AgentLine);
     }
 
     private static EntryFieldRow Row(EntryDetailViewModel detail, string name) => detail.Fields.Single(row => row.Name == name);
