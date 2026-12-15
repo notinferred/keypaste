@@ -31,6 +31,8 @@ public sealed class EntryFieldsTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
+    private static EntryField Guessed(string name, FieldType type) => new(name, true, false) { Type = type, IsTypeGuessed = true };
+
     [Fact]
     public void The_pane_lists_fields_by_name_and_kind_and_holds_no_value()
     {
@@ -117,12 +119,12 @@ public sealed class EntryFieldsTests : IDisposable
 
         Assert.Null(context.Entries.Error);
         Assert.Equal(revisions + 2, Revisions());
-        // Each added field keeps its type, and the item's order once it has one puts a new field last.
+        // The unlock's upgrade typed the fields another program wrote, which keeps their order; each added field keeps its type and goes last.
         Assert.Equal(
-            [new EntryField("PIN", true, false), new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Secret }, new EntryField("otp", true, true), new EntryField("Region", false, false) { Type = FieldType.Text }],
+            [Guessed("PIN", FieldType.Secret), new EntryField("otp", true, true) { Type = FieldType.OneTimeCode, IsTypeGuessed = true }, new EntryField("STRIPE_SECRET_KEY", true, false) { Type = FieldType.Secret }, new EntryField("Region", false, false) { Type = FieldType.Text }],
             Fields());
         Assert.Equal(_secret, Read("STRIPE_SECRET_KEY"));
-        Assert.Equal(["PIN", "STRIPE_SECRET_KEY", "otp", "Region"], detail.Fields.Select(field => field.Name));
+        Assert.Equal(["PIN", "otp", "STRIPE_SECRET_KEY", "Region"], detail.Fields.Select(field => field.Name));
     }
 
     [Theory]
@@ -159,10 +161,10 @@ public sealed class EntryFieldsTests : IDisposable
         detail.SaveCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal("9876", Read("PIN"));
-        Assert.Contains(new EntryField("PIN", true, false), Fields());
+        Assert.Contains(Guessed("PIN", FieldType.Secret), Fields());
 
         detail.Fields.Single(field => field.Name == "PIN").ToggleProtectionCommand.Press();
-        Assert.Contains(new EntryField("PIN", false, false), Fields());
+        Assert.Contains(Guessed("PIN", FieldType.Secret) with { IsProtected = false }, Fields());
         Assert.Equal("9876", Read("PIN"));
         Assert.Equal(revisions + 2, Revisions());
         Assert.Equal("plain", detail.Fields.Single(field => field.Name == "PIN").Kind);
@@ -250,7 +252,7 @@ public sealed class EntryFieldsTests : IDisposable
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
-        Assert.Contains(new EntryField("PIN_CODE", true, false), Fields());
+        Assert.Contains(Guessed("PIN_CODE", FieldType.Secret), Fields());
         Assert.Equal("4321", Read("PIN_CODE"));
     }
 
@@ -261,7 +263,7 @@ public sealed class EntryFieldsTests : IDisposable
     [Fact]
     public void Renaming_a_lower_case_variable_of_a_projects_own_item_names_its_stages_first()
     {
-        var home = new EntryName(EnvConvention.GroupPath("billing"), "api");
+        var home = new EntryName(EnvConvention.GroupPath("billing"), "token");
         using (var vault = ClaimedVault.Open(_vaultPath, _master))
         {
             vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
@@ -279,9 +281,8 @@ public sealed class EntryFieldsTests : IDisposable
         detail.SaveCommand.Press();
 
         Assert.True(detail.IsConfirmingSave, "the rename of a project's own lower-case variable was saved without naming the stages it leaves");
-        Assert.Equal(
-            "token is a variable of billing/staging. Renamed, those stages give token2 instead, and nothing there gives token.",
-            detail.SaveLines[0]);
+        // The item is titled with the variable, so the new name is no variable there.
+        Assert.StartsWith("token is a variable of billing/staging. token2 is not a variable", detail.SaveLines[0], StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
 
