@@ -1334,4 +1334,8 @@
   <data name="CarriedOver" xml:space="preserve"><value>carried over</value></data>
   <data name="KeptFromXY" xml:space="preserve"><value>Kept from {0}: {1}.</value></data>
   <data name="ChangeKindOfNewItem" xml:space="preserve"><value>Change kind: {0}</value></data>
+  <data name="StaysHiddenAfterYouSave" xml:space="preserve"><value>Stays hidden after you save.</value></data>
+  <data name="CurrentCode" xml:space="preserve"><value>Current code</value></data>
+  <data name="EnterTheCurrentCodeOnTheSiteToFinish" xml:space="preserve"><value>Enter the current code on the site to finish.</value></data>
+  <data name="SetUpAOneTimeCode" xml:space="preserve"><value>Set up a one-time code</value></data>
 </root>

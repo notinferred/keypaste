@@ -29,7 +29,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         KeePassInterop.WriteForeignUnchecked(_vaultPath, System.Text.Encoding.UTF8.GetBytes(_master), null, "AES-KDF", "AES-256");
 
         using var vault = ClaimedVault.Open(_vaultPath, _master);
-        vault.AddEntry(new VaultEntry { Title = _item.Title, GroupPath = _item.GroupPath, Username = "deploy" });
+        vault.AddEntry(new VaultEntry { Title = _item.Title, GroupPath = _item.GroupPath, Username = "deploy", Notes = _note });
         vault.SetFields(_item,
         [
             new FieldWrite("Runbook", _note, Type: FieldType.Note),
@@ -55,6 +55,22 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Null(note.Value);
         Assert.DoesNotContain(Strings(note), text => text.Contains("Owner", StringComparison.Ordinal));
         Assert.Equal(_note, note.Reveal());
+    }
+
+    /// <summary>The item's own notes are a Note too: hidden until shown, copied through the clipboard that clears itself.</summary>
+    [Fact]
+    public async Task The_items_notes_start_hidden_and_copy_through_the_countdown()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Assert.Equal(EntryFieldRow.MaskWidth, detail.NotesShown.MaskedLength);
+        Assert.Equal(_note, detail.NotesShown.Reveal());
+
+        await detail.CopyNotesCommand.PressAsync();
+
+        Assert.Equal(_note, context.Clipboard.Content);
+        Assert.True(context.Countdown.IsCounting);
     }
 
     [Fact]
@@ -175,6 +191,27 @@ public sealed class FieldTypeRowsTests : IDisposable
         await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
+    }
+
+    /// <summary>The setup sheet computes the code a key gives, to check before saving, and saving keeps the key hidden: the pane then holds only codes.</summary>
+    [Fact]
+    public async Task The_setup_sheet_shows_the_keys_current_code_before_it_is_saved()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.BeginSetTotpCommand.Execute(null);
+        Assert.False(detail.HasSetupCode);
+
+        foreach (var c in "JBSWY3DPEHPK3PXP")
+        {
+            detail.NewTotp.Type(c);
+        }
+
+        Assert.Matches("^[0-9]{3} [0-9]{3}$", detail.SetupCode);
+        await detail.ConfirmSetTotpCommand.PressAsync();
+
+        Assert.Matches("^[0-9]{3} [0-9]{3}$", detail.Totp!.Code);
+        Assert.DoesNotContain(Strings(detail).Concat(Strings(detail.Totp)), text => text.Contains("JBSWY3DP", StringComparison.Ordinal));
     }
 
     private static EntryFieldRow Row(EntryDetailViewModel detail, string name) => detail.Fields.Single(row => row.Name == name);

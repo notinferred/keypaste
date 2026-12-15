@@ -1157,11 +1157,16 @@
                       </StackPanel>
                     </ctl:FieldRow>
 
-                    <!-- Notes start where every value starts, their wrapped lines level under the first. -->
-                    <ctl:FieldRow Classes="item-field top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
-                      <ctl:FieldCell>
-                        <ctl:SelectableValueText Name="NotesText" Classes="value" Text="{Binding DisplayNotes}" TextWrapping="Wrap" LineHeight="19.5" Margin="0,4" CopyingToClipboard="OnNotesCopying" />
-                      </ctl:FieldCell>
+                    <!-- Notes start where every value starts, their wrapped lines level under the first once shown. -->
+                    <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
+                      <!-- A Note starts hidden: dots until its eye shows its lines; its copy goes through the clipboard that clears itself. -->
+                      <ctl:CopyableValue x:Name="CopyNotes" Masked="True" Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}">
+                        <ctl:RevealedValue x:Name="NotesText"
+                                           Source="{Binding NotesShown}"
+                                           MaskedLength="{Binding NotesShown.MaskedLength}"
+                                           WrapsShownValue="True"
+                                           AutomationProperties.Name="{x:Static res:Strings.Notes}" />
+                      </ctl:CopyableValue>
                     </ctl:FieldRow>
 
                     <!-- When it last changed, with when it was made and rotated as the tooltip. -->
@@ -1619,7 +1624,7 @@
                     <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
                     <Border Classes="form" IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
                       <StackPanel Spacing="8">
-                        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.OneTimeCode}" />
+                        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
                         <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
                         <ctl:MaskedInput x:Name="NewTotp"
                                          AllowsPaste="True"
@@ -1634,6 +1639,16 @@
                                    IsVisible="{Binding HasTotpSetupProblem}"
                                    ctl:Announcer.Says="{Binding TotpSetupProblem}" Text="{Binding TotpSetupProblem}" />
                         <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
+                        <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
+                        <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
+                        <Border x:Name="SetupCodeCheck" Classes="group" Width="420" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="14,8">
+                            <TextBlock Text="{x:Static res:Strings.CurrentCode}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="mono" FontSize="18" Text="{Binding SetupCode}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="mono muted size-12" Text="{Binding SetupCodeLeft}" VerticalAlignment="Center" />
+                          </Grid>
+                        </Border>
+                        <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
                           <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />

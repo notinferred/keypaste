@@ -452,13 +452,4 @@ internal sealed partial class EntriesView : UserControl
             open.CloseCommand.Execute(null);
         }
     }
-
-    private void OnNotesCopying(object? sender, RoutedEventArgs e)
-    {
-        if (sender is SelectableTextBlock { SelectedText: { Length: > 0 } selection, DataContext: EntryDetailViewModel detail })
-        {
-            e.Handled = true;
-            _ = detail.CopyNotesSelectionAsync(selection);
-        }
-    }
 }

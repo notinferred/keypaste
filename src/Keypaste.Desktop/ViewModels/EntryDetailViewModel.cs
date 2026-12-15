@@ -152,6 +152,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
+        NewTotp.PropertyChanged += (_, _) => CheckSetupCode();
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
 
@@ -1496,6 +1497,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle = string.Empty;
         CloseTotpForms();
         NewTotp.Dispose();
+        _setupCodeTimer?.Dispose();
         Environments = [];
         DraftTag = string.Empty;
         NewPassword.Dispose();
@@ -1556,9 +1558,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Copies the part of the notes the person selected, cleared after the countdown as a copied password is.</summary>
-    /// <param name="selection">The selected text.</param>
-    internal Task CopyNotesSelectionAsync(string selection) => CopyCountedAsync(() => _clipboard.CopyAsync(selection, "Notes"));
+    /// <summary>Copies the notes, cleared after the countdown as a copied password is, since a Note starts hidden.</summary>
+    [RelayCommand]
+    private Task CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes));
 
     private async Task CopyUsernameAsync() =>
         await CopyFilledAsync(Username, "The username", UsernameLabel).ConfigureAwait(true);

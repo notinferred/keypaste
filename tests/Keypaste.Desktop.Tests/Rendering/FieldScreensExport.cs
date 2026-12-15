@@ -78,6 +78,12 @@ public sealed class FieldScreensExport
         ScreenDrawing.Save(window, output, "fields-every-type-rest", sheet: true);
 
         var detail = entries.Detail!;
+
+        // A field this computer holds as a Secret, typed Text since outside this app, waits in its row for the person's confirmation.
+        Assert.Null(authority.Session.ConfirmTypes(Deploy, [("Region", FieldType.Secret)]));
+        detail.ReadAgain();
+        ScreenDrawing.Save(window, output, "fields-type-held-until-confirmed", sheet: true);
+
         detail.Fields.Single(row => row.Name == "API token").TypeAndRulesCommand.Execute(null);
         ScreenDrawing.Save(window, output, "fields-type-and-rules", sheet: true);
         detail.TypeAndRules?.CloseCommand.Execute(null);
@@ -94,7 +100,20 @@ public sealed class FieldScreensExport
         chip.Flyout!.ShowAt(chip);
         ScreenDrawing.Save(window, output, "fields-add-field-type-menu", sheet: true);
         chip.Flyout.Hide();
+        added.RemoveCommand.Execute(null);
         detail.CancelCommand.Execute(null);
+
+        // The one-time code sheet: the key typed, and the code it gives now to check against the site before saving.
+        entries.Selected = entries.Rows.First(row => row.Title == "github");
+        var github = entries.Detail!;
+        github.BeginSetTotpCommand.Execute(null);
+        foreach (var c in "JBSWY3DPEHPK3PXP")
+        {
+            github.NewTotp.Type(c);
+        }
+
+        ScreenDrawing.Save(window, output, "fields-one-time-code-setup", sheet: true);
+        github.CancelSetTotpCommand.Execute(null);
         window.Close();
     }
 
