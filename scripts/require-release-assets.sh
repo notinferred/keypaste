@@ -7,12 +7,12 @@
 # the most to lose: the decision is here, a fixture drives it, and the workflow calls it.
 #
 # What it refuses, and why each is not covered by the others:
-#   - a checksum that does not verify. The archives were built on four machines and travelled
+#   - a checksum that does not verify. The archives were built on a machine per target and travelled
 #     through artifact storage; a corrupt transport is otherwise invisible.
-#   - the wrong NUMBER of assets, against TWO numbers, per component. Equality with what
-#     release-targets.json advertises catches a target that failed to build. A floor taken from the
-#     largest set that component has already published catches the edit that drops a target from the
-#     definition, which equality alone would happily agree with.
+#   - the wrong assets, against a number and a floor, per component. Equality with the number
+#     release-targets.json advertises catches a target that failed to build. A floor of every RID that
+#     component has already published catches the edit that drops a target from the definition, which
+#     equality alone would happily agree with, even when the same edit adds another target.
 #   - a file that is not a release asset. The upload is recursive, so a stray vault fixture, a build
 #     log or an .env picked up by a future edit to packaging would be published silently. The
 #     expected names come from the definition, not from a list written out here.
@@ -130,7 +130,7 @@ DIR="${2:-}"
 [ -d "$DIR" ] || die "no directory at $DIR"
 
 # ---------------------------------------------------------------------------
-# What each component contributes, and the two numbers it is held to.
+# What each component contributes, and the number and the floor it is held to.
 # ---------------------------------------------------------------------------
 
 # rid and name, so the floor below can be about RIDs rather than about however many files a RID
@@ -168,7 +168,7 @@ want_of() {
 # `// 0` makes an unpublished component the number zero rather than an unreadable answer.
 floor_of() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  jqr --arg c "$1" '[.published[] | select(.component == $c) | .rids | length] | max // 0' "$DEFINITION"
+  jqr --arg c "$1" '[.published[] | select(.component == $c) | .rids[]] | unique | .[]' "$DEFINITION"
 }
 
 provenance_name() {
@@ -230,9 +230,7 @@ for c in "${COMPONENTS[@]}"; do
   put RIDS_OF "$c" "$(printf '%s\n' "$pairs" | sed '/^$/d' | cut -f1)"
   put WANT "$c" "$(want_of "$c")"
   put FLOOR "$c" "$(floor_of "$c")"
-  for n in "$(got WANT "$c")" "$(got FLOOR "$c")"; do
-    case "$n" in '' | *[!0-9]*) die "$DEFINITION gave no count for $c; refusing without a verified answer" ;; esac
-  done
+  case "$(got WANT "$c")" in '' | *[!0-9]*) die "$DEFINITION gave no count for $c; refusing without a verified answer" ;; esac
 
   manifest="$(provenance_name manifest_pattern "$c")"
   bundle="$(provenance_name bundle_pattern "$c")"
@@ -299,14 +297,12 @@ for c in "${COMPONENTS[@]}"; do
     [ -n "$r" ] || continue
     case " $covered " in *" $r "*) ;; *) covered="$covered $r" ;; esac
   done < <(printf '%s\n' "$(got RIDS_OF "$c")")
-  rids=0
-  for r in $covered; do rids=$((rids + 1)); done
 
   # Both on one line each, so verify-release-preflight.sh can delete the floor and get the shape
   # equality alone agrees with, rather than a syntax error. A control that cannot reproduce the old
   # answer proves nothing about the new one.
   [ "$present" -eq "$(got WANT "$c")" ] || { echo "::error::$present built $c assets, $DEFINITION advertises $(got WANT "$c")" >&2; bad=1; }
-  [ "$rids" -ge "$(got FLOOR "$c")" ] || { echo "::error::$rids $c rids built; $(got FLOOR "$c") were already published and a release cannot shrink" >&2; bad=1; }
+  for r in $(got FLOOR "$c"); do case " $covered " in *" $r "*) ;; *) echo "::error::$c $r was already published and is not built; a release cannot shrink" >&2; bad=1 ;; esac; done
 done
 
 [ "$bad" -eq 0 ] || die "refusing to publish $DIR"
