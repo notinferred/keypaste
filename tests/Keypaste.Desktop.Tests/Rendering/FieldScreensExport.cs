@@ -100,6 +100,13 @@ public sealed class FieldScreensExport
         chip.Flyout!.ShowAt(chip);
         ScreenDrawing.Save(window, output, "fields-add-field-type-menu", sheet: true);
         chip.Flyout.Hide();
+
+        // Typing @ opens the picker of other items' fields; choosing one links the field, shown as Item › Field.
+        added.Name = "GH_TOKEN";
+        added.Text = "@git";
+        ScreenDrawing.Save(window, output, "fields-reference-picker", sheet: true);
+        added.ChoosePickCommand.Execute(added.PickOptions.First(pick => pick.Field == "GITHUB_TOKEN"));
+        ScreenDrawing.Save(window, output, "fields-reference-linked", sheet: true);
         added.RemoveCommand.Execute(null);
         detail.CancelCommand.Execute(null);
 

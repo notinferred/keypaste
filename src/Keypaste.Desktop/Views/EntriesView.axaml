@@ -347,7 +347,7 @@
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
                        Classes.lines="{Binding TakesLines}"
-                       IsVisible="{Binding TakesText}"
+                       IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
                        AcceptsReturn="{Binding TakesLines}"
@@ -369,6 +369,42 @@
                                   IsVisible="{Binding TakesDate}"
                                   SelectedDate="{Binding Date}"
                                   AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+              <!-- A linked value shows where it leads, "Item › Field", with Unlink; typing @ in a value opens the picker below (DX-023, DX-038). -->
+              <StackPanel x:Name="EditedFieldLinked" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLinked}" VerticalAlignment="Center" Margin="8,0">
+                <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Linked}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button x:Name="EditedFieldUnlink" Classes="link" Content="{x:Static res:Strings.Unlink}" Command="{Binding UnlinkCommand}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Popup x:Name="EditedFieldPicker"
+                     PlacementTarget="{Binding #EditedFieldText}"
+                     Placement="BottomEdgeAlignedLeft"
+                     IsOpen="{Binding IsPicking, Mode=OneWay}"
+                     ShouldUseOverlayLayer="True">
+                <Border Classes="popover" Width="420" Padding="6" CornerRadius="12" Background="{DynamicResource KpBgPopover}" BorderBrush="{DynamicResource KpBorderDefault}" BorderThickness="1"
+                        AutomationProperties.Name="{x:Static res:Strings.LinkToAField}">
+                  <StackPanel Spacing="2">
+                    <ItemsControl ItemsSource="{Binding PickOptions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FieldPick">
+                          <Button Classes="ghost" Height="30" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  Command="{Binding $parent[ItemsControl].((vm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
+                                  AutomationProperties.Name="{Binding Shown}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                              <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Grid.Column="2" Classes="muted size-12" Text="{Binding TypeName}" VerticalAlignment="Center" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,6,10,4">
+                      <ctl:KpIcon Icon="info" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+                      <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Popup>
               <CheckBox x:Name="EditedFieldCheck"
                         IsVisible="{Binding TakesCheckbox}"
                         IsChecked="{Binding IsChecked}"

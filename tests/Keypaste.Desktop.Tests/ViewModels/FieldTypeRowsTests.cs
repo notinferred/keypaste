@@ -227,6 +227,41 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.DoesNotContain(Strings(detail).Concat(Strings(detail.Totp)), text => text.Contains("JBSWY3DP", StringComparison.Ordinal));
     }
 
+    /// <summary>Typing @ in a new value lists other items' fields with their types; choosing one stores a reference, shown as its source.</summary>
+    [Fact]
+    public async Task Typing_at_links_a_field_to_another_items_field_as_a_reference()
+    {
+        var other = new EntryName("Work", "github");
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            vault.AddEntry(new VaultEntry { Title = other.Title, GroupPath = other.GroupPath, Password = "demo-gh" });
+            vault.SetFields(other, [new FieldWrite("GITHUB_TOKEN", "demo-ghp", Type: FieldType.Secret)]);
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.EditCommand.Press();
+        detail.AddEditedFieldCommand.Execute(null);
+        var added = detail.EditedFields[^1];
+        added.Name = "GH_TOKEN";
+        added.Text = "@git";
+
+        Assert.True(added.IsPicking);
+        var pick = added.PickOptions.Single(option => option.Field == "GITHUB_TOKEN");
+        Assert.Equal(FieldType.Secret, pick.Type);
+        Assert.Equal("Work/github › GITHUB_TOKEN", pick.Shown);
+        added.ChoosePickCommand.Execute(pick);
+
+        Assert.Equal(FieldType.Reference, added.Type);
+        Assert.Equal("Work/github › GITHUB_TOKEN", added.Linked);
+        Assert.False(added.IsPicking);
+        await detail.SaveCommand.PressAsync();
+
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "GH_TOKEN", Type: FieldType.Reference });
+        Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
+    }
+
     private static EntryFieldRow Row(EntryDetailViewModel detail, string name) => detail.Fields.Single(row => row.Name == name);
 
     /// <summary>Every string property a model answers, skipping one that refuses in its state.</summary>

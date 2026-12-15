@@ -286,7 +286,20 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    private EditedFieldRow EditedRow(EntryFieldRow row, PresetField? preset) =>
+    private EditedFieldRow EditedRow(EntryFieldRow row, PresetField? preset)
+    {
+        var edited = OpenedEditedRow(row, preset);
+
+        // A reference shows where it leads while edited too, never its kp:// or {REF:} text.
+        if (row.IsReference && row.Reference?.Source is not null)
+        {
+            edited.ShowLinked(row.ReferenceText);
+        }
+
+        return edited;
+    }
+
+    private EditedFieldRow OpenedEditedRow(EntryFieldRow row, PresetField? preset) =>
         NewEditedField(
             new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType, IsTypeGuessed = row.IsTypeGuessed },
             preset,
