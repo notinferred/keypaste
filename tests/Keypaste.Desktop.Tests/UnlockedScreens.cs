@@ -32,7 +32,8 @@ internal sealed class UnlockedScreens : IDisposable
 
         using (var secret = TempVault.Secret(master))
         {
-            Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(vaultPath, secret.Value));
+            // As after Upgrade now, for a vault an earlier keypaste saved.
+            Assert.Equal(UnlockOutcome.Opened, Session.TryUnlock(vaultPath, secret.Value, asksBeforeUpgrade: false));
         }
 
         Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));

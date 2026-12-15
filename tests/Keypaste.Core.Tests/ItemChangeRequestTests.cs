@@ -375,16 +375,14 @@ public sealed class ItemChangeRequestTests : IDisposable
     }
 
     [Fact]
-    public async Task A_mark_keypaste_1_0_0_wrote_is_kept_through_a_save_and_renamed_by_the_items_next_edit()
+    public async Task A_mark_keypaste_1_0_0_wrote_is_renamed_by_the_unlocks_upgrade_and_still_names_its_agent()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var scratch = new EntryName("work", "scratch-token");
         await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
         ReopenWithMarks("scratch-token", legacy: _label, current: null);
 
-        Assert.True(_vault.AddTag(_github, "untouched-item"));
-        _vault.Save();
-        Assert.Equal((_label, (string?)null), Marks("scratch-token"));
+        Assert.Equal(((string?)null, _label), Marks("scratch-token"));
 
         var tagged = await ChangeAsync(Change("work/scratch-token", ItemChangeRules.MarkNeedsUpdate));
 
@@ -510,7 +508,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         return AgentSave.Saved;
     }
 
-    /// <summary>Closes the vault, gives an item the agent marks named as keypaste 1.0.0 and later releases write them, and opens it again.</summary>
+    /// <summary>Closes the vault, gives an item the agent marks named as keypaste 1.0.0 and later releases write them, and unlocks it again.</summary>
     private void ReopenWithMarks(string title, string? legacy, string? current)
     {
         _vault.Save();
@@ -523,6 +521,9 @@ public sealed class ItemChangeRequestTests : IDisposable
             Mark(entry, _agentCreated, current is null ? null : $"{uuid} {current}");
         });
         _vault = ClaimedVault.Open(VaultPath, _master);
+
+        // As an unlock does, which renames keypaste 1.0.0's mark.
+        Upgrades.VaultUpgrade.Run(_vault);
 
         static void Mark(PwEntry entry, string key, string? value)
         {

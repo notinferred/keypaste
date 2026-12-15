@@ -1,4 +1,6 @@
 using System.Text;
+using KeePassLib;
+using KeePassLib.Security;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
 using Xunit;
@@ -224,6 +226,113 @@ public sealed class VaultUpgradeTests : IDisposable
             VaultUpgrade.Run(vault);
             Assert.Contains("zone", vault.Fields(shared)!.Select(field => field.Name));
         }
+    }
+
+    /// <summary>A home variable typed Text and since protected in KeePassXC stays protected on its own item, as a guessed Secret.</summary>
+    [Fact]
+    public void A_protected_value_typed_as_shown_stays_protected_as_a_guessed_secret()
+    {
+        var fingerprint = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("postgres://shop:pw@db.example/shop"))[..16]);
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Home.Title, $$"""[{"name":"DATABASE_URL","type":"text","fingerprint":"{{fingerprint}}"}]""");
+
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+
+        Assert.Equal(new EntryField("DATABASE_URL", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }, vault.Fields(new EntryName("env/shop", "DATABASE_URL"))!.Single());
+    }
+
+    /// <summary>A 1.0.2 peer writing a variable the stage already has back onto a home item: the variable's item takes the newer value, the older kept in its history.</summary>
+    [Fact]
+    public void A_variable_a_peer_wrote_back_onto_a_home_item_goes_into_its_own_item_with_the_older_value_kept()
+    {
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+        }
+
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database =>
+        {
+            var shop = database.RootGroup.GetEntries(true).First(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "API_KEY").ParentGroup;
+            var home = new PwEntry(true, true);
+            home.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
+            home.Strings.Set("API_KEY", new ProtectedString(true, "sk-live-2"));
+            home.Tags.Add("env:shop");
+            shop.AddEntry(home, true);
+        });
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+        }
+
+        using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        var item = new EntryName("env/shop", "API_KEY");
+        Assert.Equal("sk-live-2", upgraded.ReadField(item, "API_KEY"));
+        Assert.Contains("sk-live-1", ForeignEdit.Read(_path, UpgradeFixture.Password, database =>
+            database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "API_KEY" && entry.ParentGroup.Name == "shop")
+                .History.Select(revision => revision.Strings.ReadSafe("API_KEY")).ToList()));
+        Assert.Null(upgraded.Find(new EntryName("env/shop", "API_KEY (3)")));
+        var dev = EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System);
+        Assert.Equal(EnvOutcome.Resolved, dev.Outcome);
+        Assert.Equal("sk-live-2", dev.Variables.Single(variable => variable.Key == "API_KEY").Value);
+    }
+
+    /// <summary>With the vault's Trash off, an emptied home item stays where it is, out of every stage and retitled, so nothing is deleted.</summary>
+    [Fact]
+    public void With_the_trash_off_an_emptied_home_item_stays_untagged_and_retitled()
+    {
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            vault.SetRecyclesDeletedEntries(false);
+            vault.Save();
+        }
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+        }
+
+        using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        var kept = new EntryName("env/shop", ".env (before 1.1.0)");
+        Assert.Equal("sk-live-1", upgraded.ReadField(kept, "API_KEY"));
+        Assert.Empty(upgraded.Tags(kept)!);
+        Assert.Empty(upgraded.Tags(new EntryName("env/shop", ".env.prod (before 1.1.0)"))!);
+        Assert.Equal("sk-live-1", EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.Single(variable => variable.Key == "API_KEY").Value);
+    }
+
+    /// <summary>A reload of a file a 1.0.2 peer saved during the session converts what it brought back, as the unlock did.</summary>
+    [Fact]
+    public void A_reload_converts_what_a_peer_wrote_during_the_session()
+    {
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+
+        using var reloaded = vault.Reload();
+
+        Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Note }, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region"));
+    }
+
+    /// <summary>Importing a vault 1.0.2 wrote brings its items in as this keypaste keeps them; one a newer keypaste wrote is refused.</summary>
+    [Fact]
+    public void An_import_converts_what_it_brings_in_and_refuses_a_newer_file()
+    {
+        var target = Path.Combine(_directory, "target.kdbx");
+        using (var vault = ClaimedVault.Create(target, "target-pw"))
+        using (var source = Import.KdbxImport.Open(_path, UpgradeFixture.Password, null))
+        {
+            source.ApplyTo(vault, source.DefaultPlan(vault, "imported"));
+            vault.Save();
+        }
+
+        Assert.DoesNotContain(ForeignEdit.Read(target, "target-pw", database => database.RootGroup.GetEntries(true).Select(entry => entry.CustomData.Get("keypaste.fields")).OfType<string>().ToList()), layout => layout.Contains("\"hidden\"", StringComparison.Ordinal));
+        using (var vault = ClaimedVault.Open(target, "target-pw"))
+        {
+            Assert.Contains(vault.ReadEntries(), entry => entry.GroupPath.EndsWith("env/shop", StringComparison.Ordinal) && entry.Title == "api_url");
+        }
+
+        UpgradeFixture.WriteFormat(_path, "2");
+        Assert.Throws<VaultFormatTooNewException>(() => Import.KdbxImport.Open(_path, UpgradeFixture.Password, null).Dispose());
     }
 
     /// <summary>The project's ID and the IDs 1.0.2's export gave API_KEY and api_url on the home item.</summary>

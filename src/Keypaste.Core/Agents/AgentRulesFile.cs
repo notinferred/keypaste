@@ -125,11 +125,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _itemKey = "item";
     private const string _fieldKey = "field";
     private const string _ruleKey = "rule";
-    private const string _fillTable = "fill";
-    private const string _pairingKey = "pairing";
-    private const string _pairedKey = "paired";
-    private const string _originKey = "origin";
-    private const string _siteKey = "site";
+    private const string _fillTable = AgentRulesUpgrade.FillTable;
+    private const string _pairingKey = AgentRulesUpgrade.FillPairingKey;
+    private const string _pairedKey = AgentRulesUpgrade.FillPairedKey;
+    private const string _originKey = AgentRulesUpgrade.FillOriginKey;
+    private const string _siteKey = AgentRulesUpgrade.FillSiteKey;
     private const string _ruleTable = "rule";
     private const string _typesTable = "types";
     private const string _recordsKey = "records";
@@ -401,7 +401,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
             if (numberedRuns)
             {
-                writer.Number(_runKey, agent.Run == true ? 1 : 0, "1 lets it ask to run commands, each run asked");
+                writer.Number(_runKey, AgentRulesUpgrade.NumberedRun(agent.Run), AgentRulesUpgrade.NumberedRunComment);
             }
             else if (agent.Run is { } run)
             {
@@ -835,7 +835,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             {
                 case { Kind: TomlValueKind.Number, Number: 0 or 1 }:
                     numbered = true;
-                    run = runs.Value.Number == 1 ? true : null;
+                    run = AgentRulesUpgrade.RunOfNumber(runs.Value.Number);
                     break;
                 case { Kind: TomlValueKind.Text } when TryOnOff(runs.Value.Text, out var own):
                     run = own;

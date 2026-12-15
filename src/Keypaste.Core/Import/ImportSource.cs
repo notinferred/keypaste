@@ -21,8 +21,17 @@ public sealed class ImportSource : IDisposable
     private readonly List<ImportSkip> _skipped = [];
     private bool _disposed;
 
+    /// <exception cref="Upgrades.VaultFormatTooNewException">A newer keypaste wrote the file; <paramref name="interop"/> is disposed.</exception>
     internal ImportSource(KeePassInterop interop, KdbxProbe probe)
     {
+        // What an earlier keypaste wrote is brought in as this one keeps it, converted in memory; the file is never saved.
+        if (interop.FormatVersion is not (>= 0 and <= Upgrades.VaultFormat.Current))
+        {
+            interop.Dispose();
+            throw new Upgrades.VaultFormatTooNewException();
+        }
+
+        _ = interop.ConvertShapes();
         _interop = interop;
         Probe = probe;
         KeyFactors = interop.KeyFactors;
