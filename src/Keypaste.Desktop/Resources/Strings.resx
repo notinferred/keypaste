@@ -505,7 +505,7 @@
   <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
   <data name="OnlyThese" xml:space="preserve"><value>Only these</value></data>
   <data name="IncludingVaultsYouAddLater" xml:space="preserve"><value>Including vaults you add later.</value></data>
-  <data name="EachKindOfValueIsAskedAllowedOrBlocked" xml:space="preserve"><value>These hold for every agent on this computer. Ask puts each request to you, Allow releases without asking, and Block refuses without asking. Passkeys are always blocked.</value></data>
+  <data name="EachKindOfValueIsAskedAllowedOrBlocked" xml:space="preserve"><value>These hold for every agent on this computer. Ask puts each request to you, Allow releases without asking, and Block refuses without asking. Setup keys, private keys and passkeys stay blocked unless you allow one here, which asks you to confirm.</value></data>
   <data name="EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere" xml:space="preserve"><value>Each release is recorded in the log. Set Ask here to be asked again.</value></data>
   <data name="EveryAgentsSearchesWillShowHostsAndReferences" xml:space="preserve"><value>Every agent's searches will show the host in each item's Host field and which items its fields reference. What an agent sees reaches its AI tool's provider.</value></data>
   <data name="ShowHostsAndReferencesToAgents" xml:space="preserve"><value>Show hosts and references</value></data>
