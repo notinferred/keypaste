@@ -266,6 +266,59 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
+    /// <summary>The Note open for reading, its name and lines, or null while none is; read when opened and dropped when closed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsOpenedNote))]
+    internal partial OpenedNote? OpenedNote { get; private set; }
+
+    internal bool ShowsOpenedNote => OpenedNote is not null;
+
+    /// <summary>Opens a Note's lines to read, as its row's Open does.</summary>
+    internal void OpenNote(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (ReadField(row.Name) is { } text)
+        {
+            OpenedNote = new OpenedNote(row.DisplayName, DisplayTextSanitizer.Sanitize(text, DisplayTextSanitizer.MaximumNotesLength).Text, new RelayCommand(() => OpenedNote = null));
+        }
+    }
+
+    /// <summary>Asks where to save a copy of a certificate, and has the vault write it there only where nothing is.</summary>
+    internal async Task SaveCertificateCopyAsync(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (_picker is null || await _picker.PickAttachmentDestinationAsync(EntryAttachmentRow.SafeFileName(row.CertificateName + ".pem")).ConfigureAwait(true) is not { } picked)
+        {
+            return;
+        }
+
+        try
+        {
+            using var read = _session.Read();
+
+            if (read.Vault is not { } vault)
+            {
+                Report("The vault is locked. Unlock it, then try again.");
+                return;
+            }
+
+            var outcome = vault.SaveCertificate(Name, row.Name, System.IO.Path.GetFullPath(picked), out var failure);
+            Report(outcome switch
+            {
+                CertificateSaveOutcome.Saved => null,
+                CertificateSaveOutcome.PathAlreadyExists => "Something is already at that path, so nothing was saved. Choose another name.",
+                CertificateSaveOutcome.NotFound => $"{row.DisplayName} is no longer a certificate in this item.",
+                _ => $"The copy was not saved: {failure}",
+            });
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+        }
+    }
+
     /// <summary>Opens the item a reference leads to.</summary>
     internal void GoTo(EntryName source) => OpenRequested?.Invoke(source);
 
@@ -341,7 +394,8 @@ internal sealed partial class EntryDetailViewModel
     {
         TypeAndRules = null;
 
-        if (type == row.Type && !row.IsTypeGuessed)
+        // A field shown by a type it doesn't store, or by a guess, is given it all the same, so the type becomes the person's own.
+        if (type == row.StoredType && !row.IsTypeGuessed)
         {
             return;
         }
@@ -353,6 +407,7 @@ internal sealed partial class EntryDetailViewModel
         if (await WriteAsync((vault, item) => vault.EditItem(item, edit).Outcome == ItemEditOutcome.Edited, null).ConfigureAwait(true))
         {
             Report(await _session.WritingAsync(() => _session.ConfirmTypes(name, [(row.Name, type)])).ConfigureAwait(true));
+            FieldRebuilt?.Invoke(row.Name);
         }
     }
 
@@ -362,3 +417,21 @@ internal sealed partial class EntryDetailViewModel
 /// <summary>A one-time code as a row draws it, large, for the person to read out.</summary>
 /// <param name="Code">The code, grouped.</param>
 internal sealed record ShownCode(string Code);
+
+/// <summary>A Note opened to read: its name, its lines, drawn as a revealed value is so no text control publishes them, and what closes it.</summary>
+/// <param name="Name">The field's name.</param>
+/// <param name="Text">Its lines, as the pane draws text.</param>
+/// <param name="Close">Closes it, dropping the lines.</param>
+internal sealed record OpenedNote(string Name, string Text, RelayCommand Close) : IRevealSource
+{
+    public int MaskedLength => EntryFieldRow.MaskWidth;
+
+    public string? Reveal() => Text;
+
+    public void Conceal()
+    {
+    }
+
+    /// <summary>Never the lines, so a debugger or a log shows only the name.</summary>
+    public override string ToString() => Name;
+}

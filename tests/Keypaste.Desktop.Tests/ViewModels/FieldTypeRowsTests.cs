@@ -101,6 +101,35 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.StartsWith("ssh-ed25519 ", context.Clipboard.Content, StringComparison.Ordinal);
     }
 
+    /// <summary>A Note's Open shows its lines to read, drawn as a revealed value, and Close drops them.</summary>
+    [Fact]
+    public void A_notes_Open_shows_its_lines_until_closed()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Row(detail, "Runbook").ClickCommand!.Execute(null);
+        Assert.Equal(_note, detail.OpenedNote!.Reveal());
+
+        detail.OpenedNote.Close.Execute(null);
+        Assert.Null(detail.OpenedNote);
+    }
+
+    /// <summary>Save a copy writes the certificate where the person chose, only where nothing is, and never a field of another type.</summary>
+    [Fact]
+    public async Task A_certificates_Save_a_copy_writes_it_where_chosen_and_nothing_else()
+    {
+        var picker = new FakeVaultFilePicker { AttachmentDestination = Path.Combine(_directory, "api.pem") };
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory, picker: picker);
+        var detail = context.Open(_item);
+
+        await Row(detail, "Certificate").SaveCopyCommand.PressAsync();
+
+        Assert.StartsWith("-----BEGIN CERTIFICATE-----", File.ReadAllText(picker.AttachmentDestination), StringComparison.Ordinal);
+        Assert.Equal(CertificateSaveOutcome.NotFound, context.Vault.SaveCertificate(_item, "SSH key", Path.Combine(_directory, "key.pem"), out _));
+        Assert.False(File.Exists(Path.Combine(_directory, "key.pem")));
+    }
+
     [Fact]
     public void A_certificate_inside_the_warning_window_says_so_and_offers_no_copy()
     {

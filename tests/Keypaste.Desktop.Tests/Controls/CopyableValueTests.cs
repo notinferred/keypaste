@@ -31,7 +31,6 @@ public sealed class CopyableValueTests
         return shell.Named<CopyableValue>(name);
     }
 
-    private const double _faint = 0.35;
 
     private static Control Icons(CopyableValue value) => value.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "Slot");
 
@@ -114,18 +113,20 @@ public sealed class CopyableValueTests
     });
 
     [Fact]
-    public Task The_icons_are_faint_at_rest_and_full_while_the_row_is_pointed_at() => HeadlessSession.On(() =>
+    public Task An_item_rows_hover_buttons_show_only_while_the_row_is_pointed_at() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-copy-hover-");
         var value = Open(shell, new ManualClock(), "CopyPasswordValue");
 
-        Assert.Equal(_faint, Icons(value).Opacity, 2);
-        Assert.True(Icons(value).IsEffectivelyVisible && value.CopyButton.IsHitTestVisible, "the icons at rest are not there to press");
+        // DESIGN, Hover buttons: Reveal and Copy, each with its word, on hover or keyboard focus only; still in place to press.
+        Assert.Equal(0, Icons(value).Opacity, 2);
+        Assert.True(Icons(value).IsEffectivelyVisible && value.CopyButton.IsHitTestVisible, "the buttons at rest are not there to press");
+        Assert.Contains(value.CopyButton.GetVisualDescendants().OfType<TextBlock>(), word => word.Text == Resources.Strings.Copy);
         shell.Hover(value.FindAncestorOfType<FieldRow>()!);
         Assert.Equal(1, Icons(value).Opacity);
 
         WindowInput.Leave(shell.Window);
-        Assert.Equal(_faint, Icons(value).Opacity, 2);
+        Assert.Equal(0, Icons(value).Opacity, 2);
     });
 
     [Fact]

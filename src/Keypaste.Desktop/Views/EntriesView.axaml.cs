@@ -439,4 +439,22 @@ internal sealed partial class EntriesView : UserControl
             open.CloseCommand.Execute(null);
         }
     }
+
+    /// <summary>A Note opened to read shows its lines at once, as Open asked; every way a revealed value hides still hides them.</summary>
+    private void OnOpenedNoteShown(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: { } child })
+        {
+            child.GetVisualDescendants().OfType<RevealedValue>().FirstOrDefault()?.BeginReveal();
+        }
+    }
+
+    /// <summary>A Note closed by a click outside it drops its lines in the pane too.</summary>
+    private void OnOpenedNoteClosed(object? sender, EventArgs e)
+    {
+        if (sender is Popup { DataContext: EntryDetailViewModel { OpenedNote: { } open } })
+        {
+            open.Close.Execute(null);
+        }
+    }
 }

@@ -16,7 +16,7 @@ public sealed partial class HomeFilesSourceRulesTests
     private static readonly Dictionary<string, string> _elsewhere = new(StringComparer.Ordinal)
     {
         ["VaultFiles.cs"] = "vaults and their backups",
-        ["Vault.cs"] = "an attachment saved where the person chose",
+        ["Vault.cs"] = "an attachment or a certificate saved where the person chose",
         ["VaultKeyfile.cs"] = "a keyfile where the person chose",
         ["DotEnvFile.cs"] = "an exported .env",
         ["EnvReferenceFile.cs"] = "a project's reference file",

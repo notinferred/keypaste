@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -72,13 +73,13 @@ public sealed class EachFactOnceTests
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["Copy value", "Generate value…", "Stop protecting field", "-", "Remove field"], Headers(menu));
+        Assert.Equal(["Copy value", "Generate value…", "Type and rules…", "-", "Remove field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Copy value", "Generate value…", "Protect field", "-", "Remove field"], Headers(menu));
+        Assert.Equal(["Copy value", "Generate value…", "Type and rules…", "-", "Remove field"], Headers(menu));
         Assert.False(menu.Items.OfType<MenuItem>().Single(item => item.Header as string == "Generate value…").IsEffectivelyEnabled, "a plain field offers Generate");
         menu.Hide();
     });
@@ -96,9 +97,11 @@ public sealed class EachFactOnceTests
         detail.CancelCommand.Press();
         RenderedShell.Drain();
 
-        Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
+        Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
         shell.Settle();
-        Assert.True(entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected);
+        Assert.Equal("Region", entries.Detail!.TypeAndRules?.Field);
+        entries.Detail.TypeAndRules!.CloseCommand.Execute(null);
+        shell.Settle();
 
         Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Remove field");
         Assert.True(entries.Detail!.IsRemovingField);
@@ -121,7 +124,7 @@ public sealed class EachFactOnceTests
 
         Assert.True(Command("Copy value").CanRun());
         Assert.False(Command("Generate value…").CanRun());
-        Assert.Equal("Protect field", Command("Protect field").HeaderNow);
+        Assert.True(Command("Type and rules…").CanRun());
 
         Command("Remove field").Run();
         RenderedShell.Drain();
@@ -361,20 +364,21 @@ public sealed class EachFactOnceTests
         Assert.Same(detail.EditedFields.Single(field => field.OpenedName == "API_TOKEN").Value, detail.GeneratorPopover?.Target);
     });
 
-    /// <summary>Protection rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
+    /// <summary>A type chosen in Type and rules rebuilds the rows, and the keyboard stays on the field it acted on.</summary>
     [Fact]
-    public Task Protecting_a_field_keeps_the_keyboard_on_its_row() => HeadlessSession.On(() =>
+    public Task Retyping_a_field_keeps_the_keyboard_on_its_row() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-field-protect-focus-");
+        using var shell = new RenderedShell("keypaste-field-retype-focus-");
         var entries = OpenGithub(shell);
         var field = shell.Commands.Menus.Single(menu => menu.Header == "Item").Entries.OfType<AppSubmenu>().Single(submenu => submenu.Header == "Field");
 
-        Choose(PressMenu(FieldMenu(shell, "Region")), "Protect field");
-        shell.Settle();
+        Choose(PressMenu(FieldMenu(shell, "Region")), "Type and rules…");
+        var secret = entries.Detail!.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Secret);
+        secret.Command.Execute(secret);
+        Eventually.Holds(() => { shell.Settle(); return entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected; }, TimeSpan.FromSeconds(10), "the type was not saved");
 
         Assert.True(FieldMenu(shell, "Region").CopyButton!.IsFocused, "the keyboard went nowhere");
         Assert.True(field.Entries().OfType<AppCommand>().Single(command => command.Header == "Copy value").CanRun());
-        Assert.True(entries.Detail!.Fields.Single(field => field.Name == "Region").IsProtected);
     });
 
     /// <summary>An item with no password offers neither Copy password nor Rotate, which would replace it.</summary>

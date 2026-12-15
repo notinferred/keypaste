@@ -79,6 +79,20 @@ public sealed class FieldScreensExport
 
         var detail = entries.Detail!;
 
+        // DESIGN's hover buttons, shown on the row the pointer is over: each type's own.
+        foreach (var (field, name) in new[] { ("API token", "secret"), ("Console", "url"), ("2FA", "one-time-code"), ("Certificate", "certificate"), ("GitHub token", "reference"), ("Runbook", "note") })
+        {
+            var row = window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FieldRow>().First(found => found.DataContext is EntryFieldRow { Name: var named } && named == field);
+            WindowInput.Hover(window, row);
+            ScreenDrawing.Save(window, output, $"fields-hover-{name}", sheet: true);
+        }
+
+        WindowInput.Leave(window);
+        detail.Fields.Single(row => row.Name == "Runbook").ClickCommand!.Execute(null);
+        ScreenDrawing.Save(window, output, "fields-note-open", sheet: true);
+        detail.OpenedNote!.Close.Execute(null);
+        Keypaste.Desktop.Controls.RevealedValue.HideShown();
+
         // A field this computer holds as a Secret, typed Text since outside this app, waits in its row for the person's confirmation.
         Assert.Null(authority.Session.ConfirmTypes(Deploy, [("Region", FieldType.Secret)]));
         detail.ReadAgain();

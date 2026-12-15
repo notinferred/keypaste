@@ -58,6 +58,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private readonly Action<EntryName> _restored;
     private readonly IWebLauncher? _web;
     private readonly Action<Action> _post;
+    private readonly IVaultFilePicker? _picker;
     private EntryTotpRow? _totp;
     private string _entryPath;
     private string _title;
@@ -165,6 +166,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
         };
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, History.Refresh);
+        _picker = picker;
         ReadGeneratedPasswords();
 
         ReadTimes();
@@ -888,18 +890,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         else
         {
             open();
-        }
-    }
-
-    /// <summary>Protects a plain field or stops protecting a protected one, keeping its value; the rows are rebuilt, so the view hands the keyboard to its new row.</summary>
-    internal async Task ToggleProtectionAsync(EntryFieldRow row)
-    {
-        var field = row.Name;
-        var protect = !row.IsProtected;
-
-        if (await WriteAsync((vault, name) => vault.SetFields(name, [new FieldWrite(field, Value: null, Protect: protect)]), null).ConfigureAwait(true))
-        {
-            FieldRebuilt?.Invoke(field);
         }
     }
 

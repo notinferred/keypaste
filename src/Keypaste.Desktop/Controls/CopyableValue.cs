@@ -63,6 +63,17 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly StyledProperty<string?> ClickVerbProperty =
         AvaloniaProperty.Register<CopyableValue, string?>(nameof(ClickVerb));
 
+    /// <summary>
+    /// Whether its actions are DESIGN's hover buttons, an icon and a word each, such as Reveal and Copy, shown only while the row is pointed at
+    /// or holds the keyboard (DESIGN, Hover buttons; Field row); otherwise faint icons in the slot.
+    /// </summary>
+    internal static readonly StyledProperty<bool> WordsProperty =
+        AvaloniaProperty.Register<CopyableValue, bool>(nameof(Words));
+
+    /// <summary>The copy button's word in <see cref="Words"/>, such as Copy code for a one-time code; Copy by default.</summary>
+    internal static readonly StyledProperty<string?> CopyWordProperty =
+        AvaloniaProperty.Register<CopyableValue, string?>(nameof(CopyWord));
+
     /// <summary>The clock <see cref="CheckShownFor"/> runs on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
@@ -83,7 +94,8 @@ internal sealed class CopyableValue : FieldCell
     {
         _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
         _open = new Button { Name = "OpenButton", Classes = { "icon", "ghost", "sm" }, IsVisible = false, Content = new KpIcon { Icon = "external-link", Size = 14 } };
-        _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = new Panel { Children = { _copyGlyph, _copiedGlyph } } };
+        _glyphs = new Panel { Children = { _copyGlyph, _copiedGlyph } };
+        _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = _glyphs };
         _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpOk"));
         Grid.SetColumn(_copy, 1);
 
@@ -120,6 +132,18 @@ internal sealed class CopyableValue : FieldCell
     {
         get => GetValue(CopyTipProperty);
         set => SetValue(CopyTipProperty, value);
+    }
+
+    internal bool Words
+    {
+        get => GetValue(WordsProperty);
+        set => SetValue(WordsProperty, value);
+    }
+
+    internal string? CopyWord
+    {
+        get => GetValue(CopyWordProperty);
+        set => SetValue(CopyWordProperty, value);
     }
 
     internal string ClickIcon
@@ -203,9 +227,14 @@ internal sealed class CopyableValue : FieldCell
         {
             NameIcons();
         }
-        else if (change.Property == ClickIconProperty)
+        else if (change.Property == WordsProperty)
         {
-            _open.Content = new KpIcon { Icon = ClickIcon, Size = 14 };
+            DressButtons();
+            ShowOpen();
+        }
+        else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
+        {
+            DressButtons();
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
         {
@@ -260,6 +289,7 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
+        _copyWord.Text = Strings.Copied;
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
             _ => Dispatcher.UIThread.Post(HideCheck),
@@ -273,6 +303,38 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", false);
         _copyGlyph.IsVisible = true;
         _copiedGlyph.IsVisible = false;
+        _copyWord.Text = CopyWord ?? Strings.Copy;
+    }
+
+    private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private readonly Panel _glyphs;
+
+    /// <summary>Draws the buttons as faint icons, or as DESIGN's hover buttons with their words.</summary>
+    private void DressButtons()
+    {
+        Classes.Set("words", Words);
+        _reveal.ShowsWord = Words;
+        var openIcon = new KpIcon { Icon = ClickIcon, Size = 14 };
+        _open.Content = Words
+            ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { openIcon, new TextBlock { Text = ClickVerb ?? Strings.Open, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } }
+            : openIcon;
+        _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
+        _copy.Content = null;
+        (_glyphs.Parent as StackPanel)?.Children.Clear();
+        _copy.Content = Words
+            ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
+            : _glyphs;
+
+        foreach (var button in new Button[] { _reveal, _open, _copy })
+        {
+            button.Classes.Set("icon", !Words);
+            button.Classes.Set("hover-button", Words);
+        }
+
+        // Words lay Reveal, Open and Copy side by side; icons share the slot's first place, as only one of the eye and open shows.
+        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(Words ? "Auto,Auto,Auto" : "24,24");
+        Grid.SetColumn(_open, Words ? 1 : 0);
+        Grid.SetColumn(_copy, Words ? 2 : 1);
     }
 
     private void NameIcons()
@@ -297,7 +359,8 @@ internal sealed class CopyableValue : FieldCell
 
     private void OnOpenChanged(object? sender, EventArgs e) => ShowOpen();
 
-    private void ShowOpen() => _open.IsVisible = !Masked && CommandClick?.CanExecute(null) == true;
+    // A masked value opens only through DESIGN's hover buttons, as a Note's Open does; its text is never clicked.
+    private void ShowOpen() => _open.IsVisible = (!Masked || Words) && CommandClick?.CanExecute(null) == true;
 
     private void OnCopyClicked(object? sender, RoutedEventArgs e)
     {
