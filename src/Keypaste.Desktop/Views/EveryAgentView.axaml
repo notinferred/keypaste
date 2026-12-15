@@ -106,7 +106,7 @@
 
     <!-- Rules narrower than the table above: for an agent, this vault, a project or every type. The most specific rule decides. -->
     <StackPanel Name="ScopedRulesSection" Classes="section" IsVisible="{Binding !HasProblem}">
-      <TextBlock Classes="section-heading" Text="More specific rules" />
+      <TextBlock Classes="section-heading" Text="{x:Static res:Strings.MoreSpecificRules}" />
       <Border Classes="group" IsVisible="{Binding HasScopedRules}">
         <ItemsControl Name="ScopedRules" ItemsSource="{Binding ScopedRules}">
           <ItemsControl.ItemsPanel>
@@ -132,16 +132,16 @@
           <ctl:FieldRow Label="{x:Static res:Strings.FieldType}">
             <ComboBox Name="NewRuleType" MinWidth="220" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
           </ctl:FieldRow>
-          <ctl:FieldRow Label="Agent">
-            <ComboBox Name="NewRuleAgent" MinWidth="220" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="Agent" />
+          <ctl:FieldRow Label="{x:Static res:Strings.Agent}">
+            <ComboBox Name="NewRuleAgent" MinWidth="220" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" />
           </ctl:FieldRow>
-          <ctl:FieldRow Label="Vault">
-            <ComboBox Name="NewRuleVault" MinWidth="220" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="Vault" />
+          <ctl:FieldRow Label="{x:Static res:Strings.Vault}">
+            <ComboBox Name="NewRuleVault" MinWidth="220" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
           </ctl:FieldRow>
-          <ctl:FieldRow Label="Project">
-            <ComboBox Name="NewRuleProject" MinWidth="220" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="Project" />
+          <ctl:FieldRow Label="{x:Static res:Strings.Project}">
+            <ComboBox Name="NewRuleProject" MinWidth="220" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" />
           </ctl:FieldRow>
-          <ctl:FieldRow Label="Rule">
+          <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
               <Border Classes="segmented" HorizontalAlignment="Left">
                 <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
@@ -163,7 +163,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Border>
-              <Button Grid.Column="2" Name="AddScopedRule" Classes="sm" Content="Set rule" Command="{Binding AddRuleCommand}" />
+              <Button Grid.Column="2" Name="AddScopedRule" Classes="sm" Content="{x:Static res:Strings.SetRule}" Command="{Binding AddRuleCommand}" />
             </Grid>
           </ctl:FieldRow>
         </ctl:GroupedRows>

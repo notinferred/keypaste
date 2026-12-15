@@ -620,4 +620,70 @@ internal static class UseText
         1 => names[0],
         _ => And(names),
     };
+
+    /// <summary>A certificate's expiry date and how long until it, as its field row says them.</summary>
+    internal static string ExpiresOn(string date, string inDays) => string.Format(CultureInfo.CurrentCulture, Strings.ExpiresOnXInY, date, inDays);
+
+    /// <summary>How many days before expiry a certificate's row warns.</summary>
+    internal static string WarnsAt(int days) => string.Format(CultureInfo.CurrentCulture, Strings.WarnsAtXDays, days);
+
+    /// <summary>A field typed outside this app, which agents still get as its confirmed type.</summary>
+    internal static string TypedElsewhere(string type, string heldAs) => string.Format(CultureInfo.CurrentCulture, Strings.TypedXElsewhereAgentsGetItAsYUntilYouConfirm, type, heldAs);
+
+    /// <summary>The button that confirms a field's type on this computer.</summary>
+    internal static string ConfirmType(string type) => string.Format(CultureInfo.CurrentCulture, Strings.ConfirmX, type);
+
+    /// <summary>The question before one field's type changes.</summary>
+    internal static string ChangeFieldType(string field, string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeXY, field, type);
+
+    /// <summary>The question before several fields' types change.</summary>
+    internal static string ChangeFieldsTypes(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeXFieldsTypes, count);
+
+    /// <summary>The button that changes one field's type.</summary>
+    internal static string MakeIt(string type) => string.Format(CultureInfo.CurrentCulture, Strings.MakeItX, type);
+
+    /// <summary>What a field's new type lets an agent get without asking.</summary>
+    internal static string AsTypeGetsWithoutAsking(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYGetsZWithoutAsking, type, who, field, gives);
+
+    /// <summary>What a field's new type has an agent asked for first.</summary>
+    internal static string AsTypeIsAsked(string type, string who, string field, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, type, who, field, gives);
+
+    /// <summary>A field's new type that gives agents nothing.</summary>
+    internal static string AsTypeAgentsDontGet(string type, string field) => string.Format(CultureInfo.CurrentCulture, Strings.AsXAgentsDontGetY, type, field);
+
+    /// <summary>What agents get from a Reference: what its source gives.</summary>
+    internal static string AgentsGetWhatGives(string source) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsGetWhatXGives, source);
+
+    /// <summary>Which of the person's rules decides a field's release.</summary>
+    internal static string YourRuleFor(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, scope);
+
+    /// <summary>A type's own default rule, when it decides a field's release.</summary>
+    internal static string TypeDefault(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TheXDefault, type);
+
+    /// <summary>What a release hands an agent, when that is not the value.</summary>
+    internal static string AReleaseGives(string gives) => string.Format(CultureInfo.CurrentCulture, Strings.AReleaseGivesX, gives);
+
+    /// <summary>A new item's kind button, as a screen reader says it.</summary>
+    internal static string ChangeKind(string kind) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, kind);
+
+    /// <summary>The fields a new item kept when its kind changed.</summary>
+    internal static string KeptFrom(string kind, string fields) => string.Format(CultureInfo.CurrentCulture, Strings.KeptFromXY, kind, fields);
+
+    /// <summary>A pasted line's type chip when keypaste guessed the type.</summary>
+    internal static string Guessed(string type) => string.Format(CultureInfo.CurrentCulture, Strings.GuessedType, type);
+
+    /// <summary>A pasted line's type, as a screen reader says it.</summary>
+    internal static string TypeOf(string key, string type) => string.Format(CultureInfo.CurrentCulture, Strings.TypeOfXIsY, key, type);
+
+    /// <summary>Which agent can get a one-time code's setup key, as the person allowed it.</summary>
+    internal static string CanGetItsSetupKey(string who) => string.Format(CultureInfo.CurrentCulture, Strings.XCanGetItsSetupKeyYouAllowedItInKeypaste, who);
+
+    /// <summary>Which agent can get a field's value, as the person allowed it.</summary>
+    internal static string CanGetItsValue(string who) => string.Format(CultureInfo.CurrentCulture, Strings.XCanGetItsValueYouAllowedItInKeypaste, who);
+
+    /// <summary>What an agent gets from a field without asking.</summary>
+    internal static string GetsWithoutAsking(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XGetsYWithoutAsking, agent, gives);
+
+    /// <summary>What an agent is asked before it gets from a field.</summary>
+    internal static string IsAsked(string agent, string gives) => string.Format(CultureInfo.CurrentCulture, Strings.XIsAskedForY, agent, gives);
 }

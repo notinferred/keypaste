@@ -1346,7 +1346,6 @@
   <data name="WarnBeforeACertificateExpires" xml:space="preserve"><value>Warn before a certificate expires</value></data>
   <data name="WarnBeforeACertificateExpiresHelp" xml:space="preserve"><value>How many days before a certificate field expires its row shows the expiry in the warning colour.</value></data>
   <data name="Copied" xml:space="preserve"><value>Copied</value></data>
-  <data name="OpenNote" xml:space="preserve"><value>Open</value></data>
   <data name="SaveACopy" xml:space="preserve"><value>Save a copy</value></data>
   <data name="SaveACopyOfValue" xml:space="preserve"><value>Save a copy of {0}</value></data>
   <data name="XGetsYWithoutAsking" xml:space="preserve"><value>{0} gets {1} without asking.</value></data>
@@ -1360,4 +1359,12 @@
   <data name="AsXYIsAskedForZ" xml:space="preserve"><value>As {0}, {1} is asked before it gets {2}: {3}.</value></data>
   <data name="AsXAgentsDontGetY" xml:space="preserve"><value>As {0}, agents don't get {1}.</value></data>
   <data name="EveryAgentInASentence" xml:space="preserve"><value>every agent</value></data>
+  <data name="X509" xml:space="preserve"><value>X.509</value></data>
+  <data name="GuessedTypesAgentsGetWithoutAsking" xml:space="preserve"><value>Guessed types agents get without asking</value></data>
+  <data name="GuessedTypesAgentsGetWithoutAskingHelp" xml:space="preserve"><value>keypaste guessed these fields' types from their names and values. Their type's rule gives them to agents without asking, so confirm each type or change it on the item.</value></data>
+  <data name="OpenAnItemToChangeAFieldsType" xml:space="preserve"><value>Open an item to change a field's type, such as to Secret, so agents are asked first.</value></data>
+  <data name="MoreSpecificRules" xml:space="preserve"><value>More specific rules</value></data>
+  <data name="Agent" xml:space="preserve"><value>Agent</value></data>
+  <data name="Rule" xml:space="preserve"><value>Rule</value></data>
+  <data name="SetRule" xml:space="preserve"><value>Set rule</value></data>
 </root>

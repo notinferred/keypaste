@@ -213,7 +213,7 @@
                 <Border Classes="chip" IsVisible="{Binding HasCertificateFacts}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <ctl:KpIcon Icon="shield-check" Size="14" VerticalAlignment="Center" />
-                    <TextBlock Text="X.509" />
+                    <TextBlock Text="{x:Static res:Strings.X509}" />
                   </StackPanel>
                 </Border>
                 <TextBlock Classes="value" Text="{Binding CertificateName}" VerticalAlignment="Center" />
@@ -438,12 +438,13 @@
                 <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" HorizontalAlignment="Right" VerticalAlignment="Center" Height="24" MinHeight="0" Padding="6,0" ClipToBounds="True" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
                         ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <!-- A dock panel, not a stack: a stack gives its words all the width they ask for, so they would never trim and the chip would cut them. -->
+                  <DockPanel>
+                    <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,6,0" Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
+                    <ctl:KpIcon DockPanel.Dock="Right" Margin="6,0,0,0" Icon="chevron-down" Size="14" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Left" Margin="0,0,6,0" Classes="caption" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsTypeGuessed}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <ctl:KpIcon Icon="chevron-down" Size="14" VerticalAlignment="Center" />
-                  </StackPanel>
+                  </DockPanel>
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedRight">
                       <views:FieldTypeMenuView DataContext="{Binding TypeChooser}" />

@@ -161,7 +161,7 @@ public sealed partial class LanguageAndRegionTests
     {
         foreach (var (key, words) in Labels().Where(label => label.Value.Contains('{', StringComparison.Ordinal)))
         {
-            var filled = string.Format(CultureInfo.InvariantCulture, words, 7, 8, 9);
+            var filled = string.Format(CultureInfo.InvariantCulture, words, 7, 8, 9, 10);
 
             Assert.DoesNotContain("{", filled, StringComparison.Ordinal);
             Assert.True(filled.Contains('7', StringComparison.Ordinal), key);

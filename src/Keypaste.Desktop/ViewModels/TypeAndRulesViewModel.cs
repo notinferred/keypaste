@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
@@ -44,16 +43,14 @@ internal sealed class TypeAndRulesViewModel
         var (decided, agent) = rules?.LoosestFor(target, projects) ?? (new DecidedRule(target.Default, RuleLevel.Default, target, target.Release), null);
         AgentsRule = Word(decided.Rule);
         AgentsWhy = decided.By is { } by
-            ? string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, EntryNameSanitizer.Sanitize(by.Scope).Text)
-            : string.Format(CultureInfo.CurrentCulture, Strings.TheXDefault, FieldTypeWords.Name(type));
+            ? UseText.YourRuleFor(EntryNameSanitizer.Sanitize(by.Scope).Text)
+            : UseText.TypeDefault(FieldTypeWords.Name(type));
         AgentLine = agent is null || decided.Rule == AccessRule.Block ? null
-            : string.Format(
-                CultureInfo.CurrentCulture,
-                decided.Rule == AccessRule.Allow ? Strings.XGetsYWithoutAsking : Strings.XIsAskedForY,
-                EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text,
-                FieldTypes.Gives(decided.Release));
+            : decided.Rule == AccessRule.Allow
+                ? UseText.GetsWithoutAsking(EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text, FieldTypes.Gives(decided.Release))
+                : UseText.IsAsked(EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text, FieldTypes.Gives(decided.Release));
         Gives = type == FieldType.Reference ? Strings.AReferenceFollowsTheRuleOfItsSource
-            : decided.Release != ReleaseForm.Value && decided.Rule != AccessRule.Block ? string.Format(CultureInfo.CurrentCulture, Strings.AReleaseGivesX, FieldTypes.Gives(decided.Release))
+            : decided.Release != ReleaseForm.Value && decided.Rule != AccessRule.Block ? UseText.AReleaseGives(FieldTypes.Gives(decided.Release))
             : null;
         CloseCommand = new RelayCommand(close);
         LimitsCommand = new RelayCommand(() =>

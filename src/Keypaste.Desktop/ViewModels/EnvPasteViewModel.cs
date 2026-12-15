@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -743,11 +742,11 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
 
     /// <summary>The line's type chip, such as "guessed Secret" or, once chosen, "Secret"; empty when it keeps its own type.</summary>
     internal string TypeChip => (Type ?? TypeMenu?.Options.FirstOrDefault(option => option.IsChosen)?.Type) is { } type
-        ? TypeGuessed ? string.Format(CultureInfo.CurrentCulture, Strings.GuessedType, FieldTypeWords.Name(type)) : FieldTypeWords.Name(type)
+        ? TypeGuessed ? UseText.Guessed(FieldTypeWords.Name(type)) : FieldTypeWords.Name(type)
         : string.Empty;
 
     /// <summary>What a screen reader hears for the chip, such as "Type of NODE_ENV: guessed Text".</summary>
-    internal string TypeSpoken => string.Format(CultureInfo.CurrentCulture, Strings.TypeOfXIsY, Key, TypeChip);
+    internal string TypeSpoken => UseText.TypeOf(Key, TypeChip);
 
     /// <summary>The grouped type menu the chip opens, on the line's type; null for a line whose type is not chosen here.</summary>
     internal FieldTypeMenu? TypeMenu { get; init; }
