@@ -18,7 +18,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 - **Approver**: the keypaste app, answering agents for each vault it has unlocked; `keypaste approve` (`keypaste agent` in `v0.3.0`) answered too until 1.0.1 removed it. The code calls it the owner. A vault is open in one app at a time (T-29).
 - **Bridge**: `keypaste mcp`, which an AI tool starts. It holds no vault and forwards requests to the approver.
-- **Agents' rules**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. `v0.3.0` uses a user-written `policy.toml` instead.
+- **Agents' rules**: this computer's rules for each vault, in `~/.keypaste/agents/<vault>.toml`. For each category of value (password, custom field, project variable, card value, identity value, one-time code, notes, attachment) they say Ask, Allow or Block, for every agent and per agent, and whether each agent may run commands. Unreleased: they say Ask, Allow or Block for each field type, or every type, for every agent or one, in this vault or every one and in one project or every item, carry a format version of their own, and record the type this computer last saw for each field. `v0.3.0` uses a user-written `policy.toml` instead.
 - **Unasked release**: a value released under an Allow, with no prompt.
 - **Same-user process**: any program running as the person's own account.
 - **Threat IDs** are permanent and grouped below by surface. T-45, T-46, T-47 and T-61 are retired.
@@ -28,12 +28,12 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83, T-86 to T-88 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
-| Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76, T-82, T-85 |
+| Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76, T-82, T-85, T-86 |
 | The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70, T-80 |
 | Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
@@ -117,7 +117,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A connected agent tries to see or reach more items than intended: titles can reveal banks, employers and recovery accounts, and a wider view brings more values into an Allow's reach.
 
-**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`; `setup` takes no narrower `--expose` from 1.0.1, and one an earlier `setup` wrote holds until `setup` is run again): titles, groups, tags, Website and, unless Every agent hides it, the username. Every other value is decided by its category, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
+**Mitigation.** An agent sees only what its bridge's `--expose` reaches (`**` as `keypaste setup` and Connect register it, otherwise `tag:env:*`; `setup` takes no narrower `--expose` from 1.0.1, and one an earlier `setup` wrote holds until `setup` is run again): titles, groups, tags, Website and, unless Every agent hides it, the username. Every other value is decided by its category, unreleased by its field type, no listing or search argument widens the view, and the approver re-checks every request. With several vaults open, a bridge reaches only the vaults its `--vault` names, or with `--all-vaults` those of the local account (T-63).
 
 **Limit.** A wide view with a category set to Allow releases every such value unasked; `--expose "**"` reaches every item whole. A variable naming another field by placeholder carries that field out (T-8). An agent with a shell can test whether a guessed path names an item, beyond its `--expose`, by asking the app from a terminal (T-43).
 
@@ -131,9 +131,23 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** Listing, search and credential replies are separate message kinds, and a credential reply carries one field, or the linked set the person allowed (T-56). One-time-code seeds are refused before anything is read, passkey fields are always Blocked, and `totp` releases only the current code. 1.0.1: KeePass 2's HOTP seed fields (`HmacOtp-*`) are seeds too; 1.0.0 released them as ordinary custom fields, under a custom fields Allow without asking, and listed them; 1.0.1 refuses and hides them as it does TOTP seeds. Placeholders fill only from the same item's releasable fields and its unprotected fields that keypaste's templates write for values that are not secret, such as a database's Host, Port and Database, and a value past its limits is refused whole, never truncated.
 
-**Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period.
+Unreleased: the field's type decides, not its name. A field typed One-time code, whatever its name, gives only its current code, and a Private key or a Passkey gives nothing, unless a rule naming that type, confirmed in the app, lets the stored value leave; a rule for every type never does. 1.0.1 and 1.0.2 refused setup keys by name alone, so a custom field typed One-time code under another name, such as `GITHUB_2FA`, gave its setup key to an agent, on request or under a custom fields Allow, and to a run, a `{S:}` placeholder, a share link, `get --field` and `show --reveal`. Every path that reads a value now goes through the type's release form: an agent's request, listing and suggestions, a run and the shell hook, `kp://` references, `{S:}` placeholders, auto-type, the browser relay's code fill, share links, a project's export and `.env` copy, and `get` and `show --reveal`. A field with no type, or a type the build doesn't know, counts as Secret. A placeholder on an agent's request or a run never fills in another item's value through a reference, so such a value is refused (T-88).
 
-**Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments 1.0.0; unprotected template fields in a variable unreleased.
+**Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period. A device still on keypaste 1.0.2 or earlier releases setup keys, private keys and passkeys under its old rules (T-86). A value composed from several items through placeholders has no rule yet that weighs each source, so it is refused whole rather than released under the strictest.
+
+**Status.** `v0.3.0` for one field per release and oversized values; custom fields, codes, placeholders and attachments 1.0.0; unprotected template fields in a variable, release forms by type and refusing composed values unreleased.
+
+**Protected by.** [One field per release](docs/security-features.md#one-field-per-release).
+
+### T-88 — A reference reaches another item's value
+
+**Threat.** A field whose value is a reference, KeePass's `{REF:…}` or a `kp:///` item reference, gives an agent, a run or a share link another item's value under the referring item's rule, exposure or project, so the reference carries a value past what its source allows.
+
+**Mitigation.** A reference gives its source's value under the source's type and rule, as one credential: a one-time code's current code, a Private key nothing. An agent's request is decided as the source, through a bridge that must reach both items, in one prompt naming both fields, and the audit line names both. A reference is followed up to 10 steps; a missing source, a loop, a reference by title or text, or one naming no single item is refused, never given as its text. A linked set and a value prompt's suggestion refuse a reference, and a placeholder on an agent's request or a run never fills in a reference's source, so a value reaching another item that way is refused. keypaste writes a reference to a standard field as `{REF:<T|U|P|A|N>@I:<UUID>}`, as KeePassXC does, and to a custom field as `kp:///<group>/<title>?id=<UUID>#<field>`. A field typed Reference whose value another program replaced with a plain one is guessed again, safe-first.
+
+**Limit.** Browser fill, auto-type, the person's own copy and show follow a reference to its source, under the source's release form. A share link seals the source's value under the source's type, so the recipient gets that value, not a reference. Whoever can edit the vault can point a reference at another item, as they could edit the value itself.
+
+**Status.** Unreleased.
 
 **Protected by.** [One field per release](docs/security-features.md#one-field-per-release).
 
@@ -251,11 +265,11 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-12 — A standing approval used under a reason nobody read
 
-**Threat.** A client asks under an Allow, for any purpose it states, for every value of that category, and for any item's Website and username.
+**Threat.** A client asks under an Allow, for any purpose it states, for every value of that category, unreleased of that type, and for any item's Website and username.
 
 **Mitigation.** An Allow is a rule, a standing setting that holds until the person removes it and applies only while the vault is unlocked. It takes effect only once the person confirms in the app that every value of the category will go to every agent unasked. Each unasked release is recorded as `allowed`, with the reason's excerpt and hash. A linked set and a value in a protected stage (an item tagged `prod`, `production`, `prod-…` or `production-…`) are asked every time, as no rule releases a set today (T-30, T-38, T-56). A rule that can't be read or checked denies (T-15).
 
-**Limit.** Nobody reads the reason before an unasked release, and reasons are not judged. An untagged item follows its category's Allow, and Websites and shown usernames always leave unasked. Nothing revokes a released credential at its issuer. A grant that ends by a count of uses or a length of time is permitted by the laws and not built.
+**Limit.** Nobody reads the reason before an unasked release, and reasons are not judged. An untagged item follows its category's Allow, and Websites and shown usernames always leave unasked. Unreleased: Text, URL, Email, Date and Checkbox are Allow by default (law 2), so every value of those types, usernames included, leaves unasked and logged until a rule says otherwise; a rule that releases more without asking takes effect only once the person confirms it in the app. Nothing revokes a released credential at its issuer. A grant that ends by a count of uses or a length of time is permitted by the laws and not built.
 
 **Status.** 1.0.0; `v0.3.0` releases unasked under `policy.toml` rules, recorded as `policy`.
 
@@ -267,7 +281,9 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** A field's category comes from its standard place, the item's project tag or the item's kind, never its name, and every unasked release names its category. The kind is the one the app shows, read by one rule: once keypaste keeps an item's kind in the file, a rule's card and identity categories follow the kept kind, not an icon or a tag another app can change; until then, they follow the kind inferred from its tags, icon and fields. Changing an item's kind in keypaste asks first when it moves fields to a category agents' rules release more freely, naming the fields and the rules, and the audit log records each kind change that moves fields. On an item tagged into a project, only fields named in capitals are its variables, so a login's or card's ordinary fields never join a stage; only the project's own items, under `env/<project>`, count a lower-case name. The app warns when renaming moves items into or out of an agent's view, and a tag change made in keypaste names the stage joined.
 
-**Limit.** A rule covers whatever values of its category exist when a request arrives. A pattern not ending in exactly `**` constrains the title, so `env/dev*` matches `env/devops_ROOT_TOKEN`. Nothing previews which values a rule covers, and a tag added in KeePassXC or by a merge says nothing. An item keeping no kind, such as one made in another app, takes it from its `Credit Card` or `Identity` tag, its icon, then its fields until keypaste's next save keeps it, so changing those in another app before then moves its protected fields into or out of card and identity values. Once the kind is kept, a tag or icon changed in another app no longer changes it; only Change kind in keypaste does.
+Unreleased: the field's type decides in place of its category. A type guessed for an untyped field is safe-first: a protected or secret-looking value is never guessed a type shown in the clear, and a type shown in the clear holds only while the field keeps the value keypaste typed, so a value another program changed is decided again. A loosening type change made outside this computer's app is held to the type recorded here until confirmed (T-86).
+
+**Limit.** A rule covers whatever values of its category exist when a request arrives. Unreleased: of its type; a value that looks plain but is secret, such as a URL carrying a token, is guessed a type released by default until the person corrects it. A pattern not ending in exactly `**` constrains the title, so `env/dev*` matches `env/devops_ROOT_TOKEN`. Nothing previews which values a rule covers, and a tag added in KeePassXC or by a merge says nothing. An item keeping no kind, such as one made in another app, takes it from its `Credit Card` or `Identity` tag, its icon, then its fields until keypaste's next save keeps it, so changing those in another app before then moves its protected fields into or out of card and identity values. Once the kind is kept, a tag or icon changed in another app no longer changes it; only Change kind in keypaste does.
 
 1.0.1: a variable two items in a stage hold with different values is no longer refused outright; a run that needs it, an agent's, `keypaste run`'s or the shell hook's, waits on the person's pick in keypaste's prompt, which lists each item with what tells it apart, starts with none picked and takes a click on one, and the pick is kept in the project's record for that stage, so later runs use it without asking until the person changes it in Projects. Only the person picks: no tool or command lets an agent answer it, equal values resolve silently, and every pick, in the prompt, in the terminal or in Projects, is logged before the vault is saved. A tag added elsewhere that puts a second item holding the variable in the stage, with no pick yet, brings the picker up again rather than releasing either value.
 
@@ -279,7 +295,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user process starts `keypaste mcp --expose "**"` under any label or none, or speaks the pipe itself, to collect every value released unasked.
 
-**Mitigation.** Keep categories at Ask, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow is a grant that ends when the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock or a count. Agents › Every agent can make new ones a rule that lasts until removed, as every one kept before did; those stay in the rules file until removed and apply only while the vault is unlocked.
+**Mitigation.** Keep categories at Ask, unreleased types, and Block what agents never need. An Always allow covers one field for one label, every run is asked (T-35), and the approver records each unasked release in its own log. A new Always allow is a grant that ends when the vault locks by default: held in the approver's memory only, it ends at that vault's lock, at quit and at any change to that agent's rules, whichever comes first, and never by a clock or a count. Agents › Every agent can make new ones a rule that lasts until removed, as every one kept before did; those stay in the rules file until removed and apply only while the vault is unlocked.
 
 **Limit.** A person who sets a wider rule or a longer grant has chosen that exposure, and keypaste doesn't decide it for them. Such a process obtains every Allowed value except a protected stage's, and under another agent's label that agent's Allows and answers too, those lasting until the vault locks while the vault stays unlocked (T-73). Any 1.0.0 session (the app or 1.0.0's `keypaste approve`) keeps every Always allow it is given until removed. The pipe admits only the account without authenticating the peer.
 
@@ -303,7 +319,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Threat.** A same-user program writes a vault's file in `~/.keypaste/agents/`, or a synced or edited vault carries agent records, to change the agent rules.
 
-**Mitigation.** The approver follows the file only while its seal holds: an HMAC under a key the vault keeps, which an older or copied file fails. Anything unsealed reads as the defaults (every category Ask, run off) and the app says so; an unreadable file refuses every request. Agent records inside a vault are ignored. A file 1.0.0 sealed keeps its seal and is written once in the current form at the next unlock, each agent's run that was off then following Every agent's, which is off, so no agent gets more.
+**Mitigation.** The approver follows the file only while its seal holds: an HMAC under a key the vault keeps, which an older or copied file fails. Anything unsealed reads as the defaults (every category Ask, run off; unreleased, each type's default) and the app says so; an unreadable file refuses every request. Unreleased: the file carries its own format version, rewritten once per computer under its seal at the first open after the vault's upgrade, and a file with a newer version than the build's is not read, which refuses every request. Agent records inside a vault are ignored. A file 1.0.0 sealed keeps its seal and is written once in the current form at the next unlock, each agent's run that was off then following Every agent's, which is off, so no agent gets more.
 
 **Limit.** The seal authenticates the process holding the unlocked vault, not the person, so a same-user process holding it or reading its memory can seal any settings. The seal does not name its vault, so a copy of the vault unlocked first could take the file.
 
@@ -311,11 +327,23 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Protected by.** [Agent rules](docs/security-features.md#agent-rules).
 
+### T-86 — A field's type changed outside this computer's app
+
+**Threat.** Another device, another program such as KeePassXC, a sync or a merge changes a field's stored type to one that gives more, such as Secret to Text or a one-time code to Secret, so agents get a value the person never let go.
+
+**Mitigation.** Each computer records, in its sealed agents' rules, the type it last saw for each field, under a hash of the item and field so the file names neither. A request is decided by both the stored type and the recorded one, the stricter answer and the stricter release form taken apart, until the person confirms the change in this computer's app. A type shown in the clear holds only while the field keeps the value keypaste typed. Every unlock types again any field another program added without a type, and converts again anything an older keypaste or a merged copy brings back.
+
+**Limit.** A field this computer never saw, such as one a sync brings before any unlock here, has no record and is decided by its stored type. Past 8192 records, every unrecorded field counts as at least Secret. A device on keypaste 1.0.2 or earlier knows no types and releases a one-time code's setup key, a Private key and a Passkey under its old rules; the upgrade notice, SECURITY and the changelog say to update every device first. A crash before the record is written loses what this unlock saw.
+
+**Status.** Unreleased.
+
+**Protected by.** [Agent rules](docs/security-features.md#agent-rules).
+
 ### T-17 — A timing oracle over Allow
 
-**Threat.** A client times unasked replies against human-delayed ones to learn which categories are set to Allow or Block.
+**Threat.** A client times unasked replies against human-delayed ones to learn which categories, unreleased which types, are set to Allow or Block.
 
-**Mitigation.** None; a Block refusal names no category.
+**Mitigation.** None; a Block refusal names no category or type.
 
 **Limit.** Unmitigated, since a delay would not hide the difference from the next prompted request. The client learns nothing it could not learn by asking.
 
@@ -739,6 +767,18 @@ That is the person's own act and a known limit until logging ships, as it is for
 
 **Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
 
+### T-87 — A File variable served to a run
+
+**Threat.** A File variable, an attachment such as an SSH key that a run needs as a file, is written to disk for the run and left there, or another process or user reads it while it is served.
+
+**Mitigation.** keypaste serves the content from its own memory while the run lasts, and the variable holds the path (law 4). On Linux it is a memfd set to 0400 before it is sealed against writing, shrinking and growing, passed as `/proc/<keypaste's pid>/fd/N`, so a tool that closes the descriptors it inherited, as ssh does, still opens it. On macOS it is a FIFO, mode 0600, in a folder of its own, mode 0700, refilled for each reader in turn; its content passes through the kernel and never reaches the disk, only its name does. On Windows it is a named pipe with a random name, a DACL granting the current user alone, remote clients rejected and the first instance required, so a process already holding the name is refused rather than joined; its buffers are in the nonpaged pool. A file that can't be served starts nothing (law 7), a macOS reader that reads nothing for a while is given up on, and the end of the run stops serving, removes every pipe, folder and descriptor, and zeroes the content held. The shell hook loads no File variable. Tests cover each system's path.
+
+**Limit.** Any process running as the person can read a served file while the run lasts (assumption 1). On macOS and Windows a reader can't seek in it, learn its size or map it, and two readers opening a macOS FIFO at the same moment share one stream; a tool that needs those needs the person's own export, which writes the file to disk. A memfd's pages can be swapped like keypaste's own memory (T-18). A macOS run folder left by a keypaste that was killed keeps an empty FIFO's name, never its content, until the next run that serves a file removes it. The macOS path has been run on a developer's Mac only, and runs in CI first on the release tag's run.
+
+**Status.** Unreleased.
+
+**Protected by.** [Runs asked every time](docs/security-features.md#runs-asked-every-time).
+
 ### T-31 — A committed reference file chooses what a run injects
 
 **Threat.** Whoever controls a cloned repository's `.env.keypaste` chooses what a run or the shell hook injects, including literals such as `HTTPS_PROXY` or `NODE_OPTIONS` that send secrets elsewhere, or which project, stage or vault it reaches.
@@ -1123,4 +1163,5 @@ Each entry states its own limits. These cut across many of them.
 - **Agent labels are not authenticated** (T-3, T-36).
 - **Who sent and who opened a share link is keypaste.com's word**, not signed by the apps: a compromised service could misreport either (T-33).
 - **Builds are not reproducible, and Linux binaries are unsigned**, as are all binaries up to `v0.3.0` (T-21).
-- **One threat is unmitigated**: timing shows which categories are set to Allow (T-17).
+- **One threat is unmitigated**: timing shows which categories, unreleased which types, are set to Allow (T-17).
+- **Devices on keypaste 1.0.2 or earlier don't know field types** and release one-time-code setup keys, private keys and passkeys under their old rules; update every device that uses a vault (unreleased; T-8, T-86).
