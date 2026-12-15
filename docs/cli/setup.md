@@ -19,7 +19,7 @@ keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [-
 | `--yes` | Answers the question; needed without a terminal. |
 | `--link` | Prints links that have Cursor and VS Code add keypaste. |
 
-Each tool's bridge gets `--client-label` with the tool's id, the agent's name its rules and the audit log follow, `--expose '**'` and `--allow-run` ([the bridge's flags](../mcp.md#flags)). What each agent gets is then set in the app's Agents or with [`keypaste agents`](agents.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; block a kind of value in Agents instead. No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path. Where a tool's registration still holds a narrower `--expose` an earlier `setup` wrote, the plan says before the question that it becomes `**`, and the app's Connect says the same beside its button.
+Each tool's bridge gets `--client-label` with the tool's id, the agent's name its rules and the audit log follow, `--expose '**'` and `--allow-run` ([the bridge's flags](../mcp.md#flags)). What each agent gets is then set in the app's Agents or with [`keypaste agents`](agents.md). `--label` and `--expose` were removed in 1.0.1: each exits 1 saying so; block a field type in Agents instead. No master password or key file goes into a tool's configuration. Running it again is safe and updates a moved vault path. Where a tool's registration still holds a narrower `--expose` an earlier `setup` wrote, the plan says before the question that it becomes `**`, and the app's Connect says the same beside its button.
 
 ## Exit codes
 

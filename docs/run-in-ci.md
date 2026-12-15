@@ -22,7 +22,7 @@ Confirm master password:
 Created /home/you/ci.kdbx
 › Master password:
 Value for DATABASE_URL:
-Set DATABASE_URL on env/ci/.env, created and tagged env:ci
+Set DATABASE_URL on env/ci/DATABASE_URL, created and tagged env:ci
 ```
 
 Give it a long random master password. A vault committed to a public repository can be guessed offline for as long as it exists, so keep it out of the repository if you can.

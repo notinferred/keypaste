@@ -57,7 +57,7 @@ A project's variables are fields on items tagged for that project, so a value li
 ### AI agents ask, you answer
 
 - **[Connect your AI tools](docs/mcp.md)**: Claude Code, Codex, Cursor, Claude Desktop, VS Code, Gemini CLI and Devin, from the app or `keypaste setup`.
-- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a rule you set already answers. Each kind of value is Ask, Allow or Block, for every agent or for one.
+- **[One value per request](docs/approvals.md)**: an agent asks for one value at a time, and keypaste asks you, unless a rule you set already answers. Each field type is Ask, Allow or Block, for every agent or for one.
 - **Allow until you lock**: Always allow lasts until the vault locks, unless you choose until you remove it.
 - **Values the agent never sees**: a value the vault lacks you type in keypaste, not the chat, and keypaste puts it into one command or your vault without returning it to the agent.
 - **[A local log](docs/audit-log.md)**: every request, allowed or refused, is recorded before keypaste answers, and `keypaste log verify` shows that no line was changed.

@@ -28,7 +28,7 @@ Confirm master password:
 Created /home/you/keypaste-demo.kdbx
 › Master password:
 Value for STRIPE_KEY:
-Set STRIPE_KEY on env/demo/.env, created and tagged env:demo
+Set STRIPE_KEY on env/demo/STRIPE_KEY, created and tagged env:demo
 ```
 
 At the value prompt, paste this fake key:
@@ -86,7 +86,7 @@ The script never names keypaste. Claude has to decide how to get the key.
 
 ## 6. Review the request
 
-Claude calls `request_credential`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/.env` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
+Claude calls `request_credential`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
 
 - The agent's name is the one the AI tool gave itself. Nothing checks it; the log records `--client-label`.
 - The item and field are what the request resolved to.
@@ -118,9 +118,9 @@ keypaste log --since 5m
 ```
 2 records of 2 in /home/you/.keypaste/audit.jsonl, since 2026-07-27 09:53:07Z
 
-  time (UTC)           agent        item           decision  method
-  2026-07-27 09:57:42  claude-code  -              granted   exposure
-  2026-07-27 09:57:42  claude-code  env/demo/.env  granted   prompt
+  time (UTC)           agent        item                 decision  method
+  2026-07-27 09:57:42  claude-code  -                    granted   exposure
+  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt
 ```
 
 `exposure` is a listing, and `prompt` the request you approved. The value is never logged; item names and the agent's reason are. `keypaste log verify` checks the hash chain ([Approvals](audit-log.md#knowing-it-has-not-been-edited)).
@@ -146,7 +146,7 @@ For a minute, the same request is refused without asking you.
 | What you see | What to do |
 |---|---|
 | `DENIED. Nobody can approve this right now` | Open keypaste and unlock the same vault, then ask again. |
-| Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/.env`. |
+| Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/STRIPE_KEY`. |
 | `DENIED. That item is outside what this agent can see` | The request named another item, or the key was not stored with `project set`. |
 | No prompt appears | Check the app has this vault unlocked, not another one. |
 | The server fails to start | Check the absolute path to `keypaste` and that `~/.keypaste` is writable. |
@@ -159,6 +159,6 @@ For a minute, the same request is refused without asking you.
 - keypaste cannot tell whether the agent's reason is true.
 - Claude's behavior varies, so one recording says nothing about future runs.
 - The app keeps the vault unlocked until you lock it, quit, or it locks itself after the idle time Settings sets.
-- A kind of value you allowed for every agent is not asked about ([agents' rules](policy.md)).
+- A field type you allowed for every agent is not asked about ([agents' rules](policy.md)).
 
 `scripts/verify-demo.sh` checks this page's terminal output against the real CLI and bridge on Linux, macOS and Windows. The app's prompt is checked by `scripts/verify-approval-e2e.sh`, and Claude's half only by running the demo.

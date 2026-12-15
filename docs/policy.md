@@ -1,25 +1,24 @@
 # Agents' rules
 
-What each agent gets without asking you: Ask, Allow or Block for each kind of value, and whether it may run commands. Agents › Every agent in the app sets what every agent gets, and an agent follows it until you add an exception on that agent's page. [`keypaste agents`](cli/agents.md) lists the rules and changes what a terminal may change. [Set what each agent gets](developers/set-what-each-agent-gets.md) walks through it.
+What each agent gets without asking you: Ask, Allow or Block for each type of field, and whether it may run commands. Agents › Every agent in the app sets what every agent gets, and an agent follows it until you add an exception on that agent's page. [`keypaste agents`](cli/agents.md) lists the rules and changes what a terminal may change. [Set what each agent gets](developers/set-what-each-agent-gets.md) walks through it.
 
 A terminal proves no person agreed, so a change from `keypaste agents` that would give an agent more, such as turning a run on, a Block to Ask, or removing an agent whose own rules are stricter than Every agent's, waits for you to confirm it in the app; one that gives less is made at once. Make an Allow, or remove an Always block, in the app. Each change is a `rules-changed` line in the [audit log](audit-log.md), or `prompt` once you confirmed it.
 
-## Kinds
+## Types
 
-Each kind is Ask, Allow or Block in Agents › Every agent, and an agent's page can set it differently for that agent. Ask is the default.
+A rule names a field type or every type, an agent or Every agent, and optionally this vault and a project; the most specific rule decides. Until you set one, each type follows its default:
 
-| Kind | What it holds |
-|---|---|
-| Passwords | An item's password |
-| Custom fields | A custom field of an item in no project, other than a card's or identity's protected field |
-| Environment variables | A custom field of an item tagged `env:<project>` or `env:<project>:<stage>` |
-| Card values | A protected custom field of a card |
-| Identity values | A protected custom field of an identity |
-| One-time codes | An item's current code, never its seed |
-| Notes | An item's notes |
-| Attachments | One attachment, by name, at most 5 MiB |
+| Type | Default | What a release gives |
+|---|---|---|
+| Text, URL, Email, Date, Checkbox | Allow, logged | The value |
+| Secret, Note, Certificate | Ask | The value |
+| File | Ask | One attachment, by name, at most 5 MiB |
+| One-time code | Ask | Its current code only |
+| One-time code's setup key | Block | The setup key |
+| Private key, Passkey | Block | Nothing, unless a rule naming the type allows it |
+| Reference | Its source's | Its source's value, under its source's type and rule |
 
-A field's kind depends on its item's project tags, the item's kind and whether the field is protected, never on its name. An item's kind is the one the app shows: the kind keypaste keeps in the file, or for an item keeping none, such as one made in another app, the one its `Credit Card` or `Identity` tag, its icon or its fields give. A passkey's fields are always blocked.
+An item's password is Secret, its username Text, its website URL and its notes Note. A field with no type counts as Secret. A rule for every type never lets a setup key, a Private key or a Passkey leave; only a rule naming it, made in the app, which names what it allows, does.
 
 | Rule | What it does |
 |---|---|
@@ -29,7 +28,7 @@ A field's kind depends on its item's project tags, the item's kind and whether t
 
 ## What an agent sees
 
-An agent sees each item its bridge's `--expose` reaches ([what it can see](mcp.md#what-the-agent-can-see)): title, group, tags, website and, unless Every agent's Can see hides it, username. Hosts and references, off by default, also shows Host fields and which items reference others; those then reach the agent's AI provider too.
+An agent sees each item its bridge's `--expose` reaches ([what it can see](mcp.md#what-the-agent-can-see)): title, group, tags, website and, while Every agent's rule for Text is Allow, as by default, username. Hosts and references, off by default, also shows Host fields and which items reference others; those then reach the agent's AI provider too.
 
 <a id="protected-stages"></a>
 
@@ -39,7 +38,7 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 ## One agent's own rules
 
-An agent's page in Agents can set any kind differently for that agent, and lists its Always allow answers with Remove: those kept until removed, and those lasting until the vault locks, which are held in memory only and also end when keypaste quits or any rule for that agent changes, every agent's included. Every agent's Always allow lasts sets which a new one is: Until the vault locks, the default, or Until I remove it. It is kept in the vault, for this computer, never in the rules file, so no other program can change it. The most specific setting decides: a kept answer, then the agent's rule, then Every agent. Rules follow the agent's name its bridge was registered with, never the name the agent calls itself.
+An agent's page in Agents can set any type differently for that agent, and lists its Always allow answers with Remove: those kept until removed, and those lasting until the vault locks, which are held in memory only and also end when keypaste quits or any rule for that agent changes, every agent's included. Every agent's Always allow lasts sets which a new one is: Until the vault locks, the default, or Until I remove it. It is kept in the vault, for this computer, never in the rules file, so no other program can change it. The most specific setting decides: a kept answer, then the agent's rule, then Every agent. Rules follow the agent's name its bridge was registered with, never the name the agent calls itself.
 
 ## Running commands
 
@@ -47,7 +46,7 @@ An agent may run a command with values in its environment only once run is on fo
 
 ## Where they are kept
 
-Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every kind is asked and no agent may run commands until you set the rules again.
+Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every type follows its default and no agent may run commands until you set the rules again.
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 

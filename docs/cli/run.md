@@ -15,7 +15,7 @@ keypaste run dev -- npm start
 keypaste run --stage staging acme-api -- ./deploy.sh
 ```
 
-`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields are the variables. With none, keypaste uses the nearest sealed `.env.keypaste` at or above this folder, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)): its project's whole stage, `dev` unless you choose another, with the file's own lines. With no terminal attached, as in a script or a CI job, keypaste doesn't assume `dev`: unless `keypaste stage` chose one, name it with `--stage`, or nothing starts. A folder with no such file names no project, so name one; a `.env.keypaste` without a project line, as 1.0.0 wrote, is refused and nothing starts: `keypaste project use <project>` seals it. The desktop app sealed the folders 1.0.0's `projects.json` linked when it first unlocked each vault after the update.
+`<project>` names a project in the vault: the items tagged `env:<project>`, or `env:<project>:<stage>` for one stage, whose custom fields, and attachments named like a variable, are the variables. With none, keypaste uses the nearest sealed `.env.keypaste` at or above this folder, up to the repository's root or your home folder ([Which file a folder uses](../references.md#which-file-a-folder-uses)): its project's whole stage, `dev` unless you choose another, with the file's own lines. With no terminal attached, as in a script or a CI job, keypaste doesn't assume `dev`: unless `keypaste stage` chose one, name it with `--stage`, or nothing starts. A folder with no such file names no project, so name one; a `.env.keypaste` without a project line, as 1.0.0 wrote, is refused and nothing starts: `keypaste project use <project>` seals it. The desktop app sealed the folders 1.0.0's `projects.json` linked when it first unlocked each vault after the update.
 
 ## A folder's `.env.keypaste`
 
@@ -38,7 +38,7 @@ When the folder's file, or a file you name with `--env-file`, names a variable t
   └ What you type isn't shown or kept in shell history.
   › STRIPE_KEY (hidden):
   › Use once, save as a field, or link? [U/s/l] s
-    1 new item .env
+    1 new item STRIPE_KEY
     2 Stripe (test) · Personal › Dev
   › Save in [1]: 2
     ✓ saved STRIPE_KEY · Personal/Dev/Stripe (test) · myapp dev · kp://myapp/STRIPE_KEY?id=q81mzt
@@ -74,6 +74,8 @@ While the keypaste app has the vault locked, or once `run` has opened it, `run` 
 ## What the command receives
 
 The command inherits your environment with the stage's variables laid over it, and keypaste's standard input, output and error, so terminal prompts and output work as usual.
+
+A Checkbox variable arrives as `true` or `false`, a Date as `yyyy-MM-dd` and a one-time code as its current code. A File variable, an attachment named like a variable such as `SSH_KEY`, arrives as a path to its content, which keypaste serves from memory while the command runs, an in-memory file on Linux and a pipe on macOS and Windows, gone when the command ends. A tool that seeks in its file, needs its size or maps it can't read a pipe; save the attachment with `keypaste get <item> --attachment <name> -o <file>` for it.
 
 A variable named `PATH` is passed to the command, but the command itself is still found through your own `PATH`, and keypaste warns. An invalid variable name, or two names that differ only in case, stops the run before anything starts, and the error lists every such name.
 

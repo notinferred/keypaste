@@ -33,7 +33,7 @@ One prompt shows at a time. Up to three requests per agent wait their turn; a fo
 
 <a id="approving-in-the-desktop-app"></a>
 
-A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, held in memory only and also ended by quitting or a change to that agent's rules, or Always allow where Agents › Every agent makes it last until you remove it ([agents' rules](policy.md#one-agents-own-rules)). It is not offered past 128 answers or in a [protected stage](policy.md#protected-stages). Protected stages, commands and linked sets offer no Always allow. To block a kind of value, use the agent's page in Agents.
+A card opens over whatever you are doing, such as "Give claude-code STRIPE_SECRET_KEY?", with the item, its vault and the agent's own words. Deny and Allow once sit at its bottom right. For an agent with a name, the lasting answer sits apart at the bottom left and keeps that answer at once: Allow until locked by default, held in memory only and also ended by quitting or a change to that agent's rules, or Always allow where Agents › Every agent makes it last until you remove it ([agents' rules](policy.md#one-agents-own-rules)). It is not offered past 128 answers or in a [protected stage](policy.md#protected-stages). Protected stages, commands and linked sets offer no Always allow. To block a field type, use the agent's page in Agents.
 
 Where several prompts wait, each says which it is, such as "1 of 3", and the next opens where you left the last. You answer each on its own, and each keeps its own 45 seconds.
 
@@ -95,9 +95,9 @@ keypaste's shell hook loads a project's stage, in the project's folder, into an 
 
 ## When you say no
 
-A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that kind in agents' rules ends the wait. A timeout allows a retry. A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
+A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that type's rule ends the wait. A timeout allows a retry. A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
 
-To stop an agent that keeps asking, block the kind of value, or turn its commands off with `keypaste agents set <agent> --run off`.
+To stop an agent that keeps asking, block the field type, such as `keypaste agents set <agent> secret=block`, or turn its commands off with `keypaste agents set <agent> --run off`.
 
 ## Requests that don't reach you
 

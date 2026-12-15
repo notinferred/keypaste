@@ -16,19 +16,21 @@ New in 1.0.1: opening with nothing focused, and an Always allow that ends at the
 
 ### Agent rules
 
-Each category of value is Ask, Allow or Block, for every agent or for one, Ask by default; the rules file counts only while your vault seals it, and only you, in the app, can loosen a rule.
+Each field type is Ask, Allow or Block, for every agent or one, in every vault or one, and in every project or one: text, URLs, emails, dates and checkboxes are given and logged by default, secrets and the rest asked, and a private key, a passkey or a one-time code's setup key blocked; the rules file counts only while your vault seals it, and only you, in the app, can loosen a rule.
+
+New in 1.1.0: rules by field type, in place of rules by category and the usernames switch.
 
 **Limits →** Agent names aren't verified, so an Allow serves anything using that name: [T-3](../THREATS.md#t-3--confused-deputy-a-malicious-or-impersonating-client), [T-12](../THREATS.md#t-12--a-standing-approval-used-under-a-reason-nobody-read), [T-13](../THREATS.md#t-13--an-allow-covers-a-kind-of-value-not-the-values-you-pictured), [T-15](../THREATS.md#t-15--agent-rules-are-a-file-any-program-of-the-persons-can-write), [T-36](../THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them), [T-41](../THREATS.md#t-41--an-agent-asks-for-more-access), [T-63](../THREATS.md#t-63--all-vaults-reaches-vaults-added-later).
 
 ### What agents see
 
-Agents search titles, groups, tags and websites, never a value, and item text is cleaned before an agent reads it.
+Agents search titles, groups, tags and websites and see each field's name and type, never a value, and item text is cleaned before an agent reads it.
 
 **Limits →** Plain-language instructions in a title survive cleaning: [T-1](../THREATS.md#t-1--prompt-injection-through-item-names), [T-4](../THREATS.md#t-4--over-exposure-of-the-listing-surface), [T-55](../THREATS.md#t-55--a-search-maps-the-persons-infrastructure).
 
 ### One field per release
 
-A release carries one field, or a linked set of up to four that you allowed whole.
+A release carries one field, in the form its type allows, such as a one-time code's current code only, or a linked set of up to four that you allowed whole; a reference gives its source's value under its source's type and rule.
 
 **Limits →** A variable holding `{PASSWORD}` carries that password under its own name: [T-8](../THREATS.md#t-8--only-the-requested-field-leaves-and-only-on-one-path), [T-53](../THREATS.md#t-53--what-two-items-of-one-name-did-is-recorded-under-the-name-they-share), [T-56](../THREATS.md#t-56--a-linked-set-rides-one-approval).
 

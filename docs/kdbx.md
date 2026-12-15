@@ -54,7 +54,7 @@ An item's kind, such as login or card, is kept in the entry's custom data as `ke
 
 The values are the names keypaste's agent tools already use for kinds, so a vault and an agent never need a translation. The icon numbers are KeePass's standard icon indices; an entry with a custom icon keeps it. A blank item has no kind and no `keypaste.kind`. A value of `none`, or one not in the table, is read as if the key were absent, and keypaste leaves it as it is. `environment`, which keypaste 1.0.0 wrote for a project's items, is read as `project`, and keypaste's next save rewrites it as `project` without changing the entry's modification time or adding a history version, as it keeps an inferred kind below.
 
-Why a hidden key and not the icon or a tag: a person changes an item's icon for looks, and KeePass apps let them; a tag is the person's own word and shows on every screen. The kind decides what keypaste shows, which fields its form offers and which category an agent's request falls under, so it needs a place no cosmetic change moves. The icon is still written, so other apps draw the kind as keypaste does.
+Why a hidden key and not the icon or a tag: a person changes an item's icon for looks, and KeePass apps let them; a tag is the person's own word and shows on every screen. The kind decides what keypaste shows, which fields its form offers and the fixed types of its fields, so it needs a place no cosmetic change moves. The icon is still written, so other apps draw the kind as keypaste does.
 
 **An entry from elsewhere.** For an entry without `keypaste.kind`, keypaste reads a kind from its tags, then its icon, then its fields, in this order:
 
@@ -67,7 +67,7 @@ Why a hidden key and not the icon or a tag: a person changes an item's icon for 
 
 keypaste's next save writes the kind it read into `keypaste.kind`, for every entry outside its [own records](#keypastes-own-records) that has no `keypaste.kind` at all, without changing the entry's modification time or adding a history version, so other devices do not see every item as changed. A copy that lost the key is read the same way again.
 
-Once kept, the kind no longer follows the entry's tags or icon: a tag or icon another app changes leaves `keypaste.kind` as it is, since the kind decides which category an agent's request falls under. Changing the kind is keypaste's Change kind, which writes the new kind's icon unless the entry has a custom one, removes a `Credit Card` or `Identity` tag naming another kind, and asks first when the new kind's fields fall under a category the person's agent rules release more freely.
+Once kept, the kind no longer follows the entry's tags or icon: a tag or icon another app changes leaves `keypaste.kind` as it is, since the kind decides the fixed types of the item's fields. Changing the kind is keypaste's Change kind, which writes the new kind's icon unless the entry has a custom one, and removes a `Credit Card` or `Identity` tag naming another kind, and asks first when the new kind moves a field to a type the person's agent rules release more freely.
 
 When two copies of a vault merge and differ in nothing but the kind they keep for one entry, the kind its tags, icon and fields give wins, then the one that sorts first, so the result is the same whichever copy merges into which. When they differ in more, the merged entry keeps the kind of the version the merge chose, or, if that version keeps none, the kind either copy kept.
 
@@ -93,11 +93,11 @@ Options holds the rest of a pasted connection string, which can carry a password
 
 An identity's title, such as Dr, is Name title, because Title is KeePass's standard field for the item's own name.
 
-**Protection.** keypaste shows an unprotected field in the clear only when its name is one of the set's plain fields above, spelled exactly; any other unprotected field is masked and released to an agent as a protected one is, because KeePass items often keep a secret in an unprotected field. A name only one kind's set holds, such as a card's Brand or an identity's Company, is plain only on an item of that kind.
+**Protection.** A field's type, below, decides whether it is protected. A field with no type gets keypaste's guess when the vault unlocks, safe-first: Text for an unprotected field named one of the set's plain fields above, spelled exactly, and never a type shown in the clear for a protected one, because KeePass items often keep a secret in an unprotected field. A name only one kind's set holds, such as a card's Brand or an identity's Company, is plain only on an item of that kind.
 
 Importers map other managers' names into this set: Bitwarden's Expiration month and Expiration year become one Expiration date, and its Address 1, 2 and 3 become the lines of one Address. An item written before these names keeps its own: keypaste never renames an item's fields unasked.
 
-**Field types.** keypaste keeps each custom field's type and order in the entry's custom data `keypaste.fields`, as a JSON list such as `[{"name":"Region","type":"text","fingerprint":"…"}]`. The types are `text`, `hidden`, `url`, `email`, `date` (written `yyyy-MM-dd`), `multiline`, `otp` and `checkbox`. The values stay ordinary fields. A plain type holds only while the field keeps the value keypaste wrote, which the fingerprint checks, since another app may since have put a secret there.
+**Field types.** keypaste keeps each custom field's type and order in the entry's custom data `keypaste.fields`, as a JSON list such as `[{"name":"Region","type":"text","fingerprint":"…"}]`, with `"guessed":true` on a type keypaste guessed and the person hasn't confirmed. The types are `text`, `url`, `email`, `date` (written `yyyy-MM-dd`), `checkbox`, `secret`, `note`, `file`, `certificate`, `otp`, `private-key`, `passkey` and `reference`; keypaste 1.0.2 and earlier wrote `hidden` and `multiline`, which the upgrade rewrites as `secret` and `note`, and a type keypaste doesn't know counts as `secret`. An item's password is always `secret`, its username `text`, its URL `url` and its notes `note`. The values stay ordinary fields. A plain type holds only while the field keeps the value keypaste wrote, which the fingerprint checks, since another app may since have put a secret there.
 
 ### Names keypaste refuses
 
@@ -109,7 +109,7 @@ keypaste writes an item's one-time code as the protected `otp` field holding an 
 
 ### Passkeys
 
-KeePassXC keeps a passkey in fields named `KPEX_PASSKEY_*` and tags the item `Passkey`. keypaste reads and keeps every such field and never releases one to an agent, since a passkey's private key signs in wherever it is registered. An import from another manager writes an item's first passkey the same way: `KPEX_PASSKEY_CREDENTIAL_ID`, `KPEX_PASSKEY_PRIVATE_KEY_PEM`, `KPEX_PASSKEY_RELYING_PARTY`, `KPEX_PASSKEY_USERNAME` and `KPEX_PASSKEY_USER_HANDLE`, all protected, and the `Passkey` tag.
+KeePassXC keeps a passkey in fields named `KPEX_PASSKEY_*` and tags the item `Passkey`. keypaste reads and keeps every such field, typed Passkey, and releases none to an agent unless a rule naming Passkeys, made in the app, allows it, since a passkey's private key signs in wherever it is registered. An import from another manager writes an item's first passkey the same way: `KPEX_PASSKEY_CREDENTIAL_ID`, `KPEX_PASSKEY_PRIVATE_KEY_PEM`, `KPEX_PASSKEY_RELYING_PARTY`, `KPEX_PASSKEY_USERNAME` and `KPEX_PASSKEY_USER_HANDLE`, all protected, and the `Passkey` tag.
 
 ### More websites
 
@@ -165,11 +165,11 @@ LastAccessTime and UsageCount live inside the encrypted file, readable by whoeve
 A project is the set of variables one codebase needs. keypaste keeps it in ordinary KeePass structure, so a project survives any KeePass app:
 
 - An entry is in a project's stage when it carries the tag `env:<project>:<stage>`; `env:<project>` alone is the stage `dev`.
-- The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`.
+- The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`, and a lower-case field, such as `api_url`, on the entry titled with its name.
 - A folder's `.env.keypaste` names its project by the ID its record gives it, `[<project> id=<project ID>]`, and is sealed with the project's seal key ([below](#project-records); [kp:// references](references.md#envkeypaste)). It never holds a value. A reference elsewhere names a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, with `?id=` and the variable's ID from its project's record when keypaste wrote it.
-- Entries keypaste creates for a project sit in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled `.env` for `dev` and `.env.<stage>` for another stage. Which entries are in a project is always their tags' answer, never their group's.
+- keypaste creates each new variable as its own entry in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled with the variable's name and tagged into its stage. keypaste 1.0.2 and earlier kept a stage's variables on one entry titled `.env` for `dev` and `.env.<stage>` for another stage; the upgrade moves each to its own entry, leaving on it only a variable whose value holds a placeholder and the variables it names. Which entries are in a project is always their tags' answer, never their group's.
 
-A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the project's own entries in `env/<project>`, a group named `<project>` inside a top-level group named `env`, matched group by group, so a top-level group whose own name is `env/<project>` is a person's own group. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
+A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the entry titled with it; the project's own entries are those in `env/<project>`, a group named `<project>` inside a top-level group named `env`, matched group by group, so a top-level group whose own name is `env/<project>` is a person's own group. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
 
 ### Project records
 

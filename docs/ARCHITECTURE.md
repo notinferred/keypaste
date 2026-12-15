@@ -159,7 +159,7 @@ Paths are in `src/Keypaste.Core/`.
 | Open, save, items, fields, history, Trash; a whole item's edit as one revision | `Vault.cs`, `VaultEntry.cs`, `EntryField.cs`, `ItemEdit.cs`, `FieldNameRules.cs`, `EntryName.cs`, `EntryHandle.cs`, `EntryRevision.cs`, `RecycledEntry.cs` |
 | A feature's upkeep of its own records at each open and save, which the feature attaches after the open (`Vault.AddOnOpen`, `AddBeforeEachWrite`, `VaultUpkeep.cs`; projects' in `Projects/ProjectUpkeep.cs`, which the app, the command line, `VaultCreation` and `VaultBackups` attach), so the vault calls no feature above it | `Vault.cs`, `VaultUpkeep.cs` |
 | A field's type, how it shows and what a new one starts as, and the item's field order, kept in the item's CustomData as `keypaste.fields` | `FieldType.cs`, `Internal/KeePassInterop.FieldLayout.cs` |
-| Every shape earlier releases wrote and the one step that converts it: the vault's format version (`VaultFormat.cs`), the upgrade at each unlock in the app and each open by a command that can write (`VaultUpgrade.cs`, `Internal/KeePassInterop.Upgrades.cs`), its notice, the home items it splits (`HomeItems.cs`), retired type tokens and `agents.toml`'s earlier form | `Upgrades/` |
+| Every shape earlier releases wrote and the one step that converts it: the vault's format version (`VaultFormat.cs`), the upgrade at each unlock in the app and each open by a command that can write (`VaultUpgrade.cs`, `Internal/KeePassInterop.Upgrades.cs`), its notice, the `.env` items of keypaste 1.0.2 it splits into one item per variable (`HomeItems.cs`), retired type tokens and `agents.toml`'s earlier form | `Upgrades/` |
 | Organize, search, an agent's search, linked items | `VaultOrganization.cs`, `VaultNameRules.cs`, `VaultSearch.cs`, `SearchMatcher.cs`, `AccessIndex.cs`, `IndexedEntry.cs`, `FieldReferences.cs` |
 | Attachments (5 MiB cap) | `EntryAttachment.cs`, `Internal/KeePassInterop.Attachments.cs` |
 | A terminal's edit to items | `Requests/TerminalEdit.cs`, `Editing/TerminalEdits.cs`, `Ownership/SessionEditor.cs`, `VaultCheckpoint.cs`; an attachment's file, sent ahead in parts and held per connection until its edit, in `Editing/TerminalEdits.Attachments.cs`, `Ipc/ApproverProtocol.Attachments.cs`, `Ownership/AttachmentStaging.cs` and `Ownership/SessionAuthority.Attachments.cs` |
@@ -171,7 +171,7 @@ Paths are in `src/Keypaste.Core/`.
 | The KDBX boundary; what it writes and reads is listed in [kdbx.md](kdbx.md) | `Internal/KeePassInterop.cs` and `KeePassInterop.<Concern>.cs` |
 | Every time the vault stamps, from the clock it is opened or created with (`Vault.Clock`, the system's outside tests): its objects' times and deletion records, its backups' names and the waits between save attempts | `Internal/KeePassInterop.Times.cs`, `Vault.cs` |
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
-| Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: any shell name on a project's own items, capitals on any other), where a new key goes (`EnvStore.HomeFor`), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
+| Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: capitals on any item, any shell name on the item titled with it), where a new key goes (`EnvStore.Plan`: its own item in `env/<project>`, typed), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]` | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs` |
 | Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
@@ -188,7 +188,7 @@ Paths are in `src/Keypaste.Core/`.
 | Crash reports: scrubber, outbox, sender | `CrashReports/` |
 | The terms of use for keypaste's online services and their one agreement in `app.toml`, which the app and the CLI both ask for | `Terms/` |
 | Import | `Import/`, `Internal/KeePassInterop.Import.cs` |
-| Starting a program with a stage's variables | `Launch/` |
+| Starting a program with a stage's variables, a File variable served from memory (`ServedFiles.cs`: `MemoryFile.cs` on Linux, `FifoFile.cs` on macOS, `PipeFile.cs` on Windows) | `Launch/` |
 | The shell hook: each shell's script and install line, quoting a value for each shell, refused names, and the names-only state a shell keeps | `Shell/ShellScripts.cs`, `Shell/ShellExport.cs`, `Shell/HookState.cs` |
 | A project's folder file and this computer's allows (see above), moving 1.0.0's `projects.json` into sealed files at each vault's first unlock in the app (`ProjectsJsonMigration.cs`), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), its record in the vault and undoing it (`ImportRecord.cs`, `ImportUndo.cs`), `.gitignore` (`GitIgnore.cs`), and each project's IDs, kept through renames and matched back at unlock (`ProjectRecord.cs`, `Internal/KeePassInterop.ProjectRecords.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |
@@ -198,7 +198,7 @@ Paths are in `src/Keypaste.Core/`.
 | Approval and release | `Approval/` |
 | The pipe protocol and caller identity: the wire version, kind names, words and limits every frame reads (`ApproverWire.cs`), the frames (`ApproverJsonContext.cs`) and the codec above them (`ApproverProtocol*.cs`) | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
-| Agent rules (`agents/<vault>.toml`): Every agent's and each agent's own | `Agents/` |
+| Agent rules (`agents/<vault>.toml`): rules by field type, for Every agent or one agent, this vault and a project (`TypeRule.cs`, `AgentRules.cs`) | `Agents/` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`) | `Home/` |
 | Audit log, the tool names its lines carry (`AuditTools.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | Each request's audit line, built in one place for every process that records one, above the request types and below their callers (`RequestRecords.cs`, `BrowserAct.cs`) | `AuditRecords/` |

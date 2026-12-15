@@ -21,7 +21,7 @@ keypaste says it's up to date, or which version is available.
 2. A notice at the bottom of the window says **keypaste <version> is ready.** **What's new** shows what changed, and **×** hides the notice until keypaste next opens.
 3. Click **Update now**. keypaste quits and opens the new version. Unlock your vault again, since quitting always locks it.
 
-If you don't, the update installs the next time you quit keypaste yourself, once two days have passed since keypaste found it, and keypaste stays closed until you open it. To install only when you click **Update now**, click **Disable automatic updates** in the notice, or turn off **Install updates automatically** in **Settings › General**. Your vaults and settings stay as they were.
+If you don't, the update waits for **Update now**. To have it install the next time you quit keypaste yourself, once two days have passed since keypaste found it, turn on **Install updates automatically** in **Settings › General**; keypaste then stays closed until you open it, and **Disable automatic updates** in the notice turns it off again. Your vaults and settings stay as they were.
 
 ## If it doesn't work
 
