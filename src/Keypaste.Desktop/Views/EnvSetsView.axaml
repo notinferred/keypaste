@@ -651,7 +651,8 @@
                         <!-- The last row adds a variable: a Name, typed in capitals whatever is pressed, and a masked Value with Generate.
                              Return saves, Escape cancels. A paste into the Name that holds NAME=value lines is previewed instead. -->
                         <Border Name="AddRow" Classes="add-row" ctl:FormKeys.Confirm="{Binding Paste.SaveNewCommand}" ctl:FormKeys.Cancel="{Binding Paste.CancelNewCommand}">
-                          <Grid Margin="14,8" ColumnDefinitions="2*,3*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                          <!-- When the row is too narrow, the Type picker drops its word, kept in its tooltip, so the Name and Value stay inside the row. -->
+                          <ctl:TightRow Margin="14,8" ColumnDefinitions="2*,3*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                             <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.Value}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="3" Classes="label" Text="{x:Static res:Strings.Type}" TextTrimming="CharacterEllipsis" />
@@ -675,14 +676,21 @@
                             </Button>
                             <ComboBox x:Name="NewVariableType" Grid.Row="1" Grid.Column="3" Classes="in-row" VerticalAlignment="Center"
                                       ItemsSource="{Binding Paste.Types}" SelectedItem="{Binding Paste.NewType}"
-                                      AutomationProperties.Name="{x:Static res:Strings.Type}" />
+                                      ToolTip.Tip="{Binding Paste.NewType.Label}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Type}">
+                              <ComboBox.SelectionBoxItemTemplate>
+                                <DataTemplate x:DataType="vm:VariableTypeChoice">
+                                  <TextBlock Classes="gives-way" Text="{Binding Label}" />
+                                </DataTemplate>
+                              </ComboBox.SelectionBoxItemTemplate>
+                            </ComboBox>
                             <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                               <Button x:Name="CancelNewVariable" Classes="sm ghost quiet-until-draft" Classes.drafting="{Binding Paste.HasDraft}"
                                       Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CancelNewCommand}" />
                               <Button x:Name="SaveNewVariable" Classes="sm" Classes.primary="{Binding AddRowLeads}"
                                       Content="{x:Static res:Strings.Save}" Command="{Binding Paste.SaveNewCommand}" />
                             </StackPanel>
-                          </Grid>
+                          </ctl:TightRow>
                         </Border>
                       </ctl:GroupedRows>
                     </Border>
