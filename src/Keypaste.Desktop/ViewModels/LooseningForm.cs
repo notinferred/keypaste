@@ -77,11 +77,12 @@ internal sealed record LooseningForm(string Title, string Statement, IReadOnlyLi
 
         var who = AgentShown(scope.Agent);
         var shown = scope.Type?.Shown ?? "every type of value";
+        var where = $"{(scope.Project is { } project ? $" in project {Sanitized(project)}" : string.Empty)}{(scope.ThisVault ? " in this vault" : string.Empty)}";
         return rule switch
         {
-            AccessRule.Allow => $"Allow {who} to get {shown} without asking?",
-            AccessRule.Ask => $"Let {who} ask for {shown}?",
-            AccessRule.Block => $"Block {shown} for {who}?",
+            AccessRule.Allow => $"Allow {who} to get {shown} without asking{where}?",
+            AccessRule.Ask => $"Let {who} ask for {shown}{where}?",
+            AccessRule.Block => $"Block {shown} for {who}{where}?",
             _ => $"Remove the rule for {Sanitized(scope.Scope)}?",
         };
     }

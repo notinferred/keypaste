@@ -15,7 +15,7 @@
       <Border Background="{DynamicResource KpWarn}" Opacity="0.08" CornerRadius="{DynamicResource KpRadiusCard}" />
       <Border BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" Opacity="0.35" CornerRadius="{DynamicResource KpRadiusCard}" />
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="12,10">
-        <ctl:KpIcon Icon="triangle-alert" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+        <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" Margin="0,1,0,0" VerticalAlignment="Top" />
         <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
