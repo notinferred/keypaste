@@ -82,8 +82,9 @@ public sealed class OneHomeJourneyTests
             AssertNamesNone(main, "Settings");
             AccentElements.AssertOne(main, null, "Settings");
 
-            // The facts a support question needs, from Settings › Diagnostics.
-            OpenSection(main, SettingsSectionChoice.Diagnostics);
+            // The facts a support question needs, from Settings › About › Diagnostics.
+            OpenSection(main, SettingsSectionChoice.About);
+            Press(main, Named<Button>(main, "OpenDiagnostics"));
             var diagnostics = Assert.IsType<DiagnosticsViewModel>(shell.Content);
             var facts = AutomationNames(main);
             Assert.Contains(vault, facts);
@@ -145,9 +146,9 @@ public sealed class OneHomeJourneyTests
     }
 
     /// <summary>Chooses a section in the Settings section list in view, as a press on its row does.</summary>
-    private static void OpenSection(Window window, SettingsSectionChoice section)
+    private static void OpenSection(Window window, PlaceSection section)
     {
-        window.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "SettingsSections", IsEffectivelyVisible: true }).SelectedItem = section;
+        window.GetVisualDescendants().OfType<ListBox>().Single(list => list is { Name: "PlaceSections", IsEffectivelyVisible: true }).SelectedItem = section;
         Dispatcher.UIThread.RunJobs();
     }
 

@@ -108,8 +108,9 @@
   <Style Selector="Border.column-grip-line">
     <Setter Property="Background" Value="{DynamicResource KpLine}" />
   </Style>
+  <!-- Shown as a control in the muted text, at 3:1 or more, while its head row is pointed at or it holds the keyboard (WCAG 1.4.11). -->
   <Style Selector="Border.table-head:pointerover Border.column-grip-line, views|ColumnGrip:focus Border.column-grip-line">
-    <Setter Property="Background" Value="{DynamicResource KpBorderControl}" />
+    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="views|ColumnGrip:pointerover Border.column-grip-line">
     <Setter Property="Background" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
@@ -263,6 +264,15 @@
     <Setter Property="RenderTransform" Value="rotate(45deg)" />
   </Style>
 
+  <!-- The agent mark (DESIGN, Agent mark): an 8 px square turned 45°, radius 1.5, in the agent's colour; it means only that an agent acted or has access. -->
+  <Style Selector="Border.agent-mark">
+    <Setter Property="Width" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpAgentMarkSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusAgentMark}" />
+    <Setter Property="Background" Value="{DynamicResource KpAgent}" />
+    <Setter Property="RenderTransform" Value="rotate(45deg)" />
+  </Style>
+
   <Style Selector="Border.tile">
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="32" />
@@ -333,4 +343,44 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
+
+  <!-- A place's tile and name in the item pane's header: the item header's 36 tile with its icon in the accent, and the name at the title size, 600, or the monospace's 500 for a machine name. -->
+  <Style Selector="Border.place-tile">
+    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+  </Style>
+  <Style Selector="Border.place-tile ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+  <!-- The open section's name, a heading under the place's own in its list. -->
+  <Style Selector="TextBlock.place-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="TextBlock.place-title.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+
+<!-- An agent's tile: the agent's strong tint with its icon in the agent's colour (DESIGN, Item header). -->
+<Style Selector="Border.place-tile.agent">
+  <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
+</Style>
+<Style Selector="Border.place-tile.agent ctl|KpIcon">
+  <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+</Style>
+  <!-- A loading row's bar (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <Style Selector="Border.skeleton">
+    <Setter Property="Background" Value="{DynamicResource KpSkeleton}" />
+  </Style>
+  <!-- A note across a pane (DESIGN, note): the hover fill, radius 10, padding 10 by 12. -->
+  <Style Selector="Border.pane-note">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
 </Styles>

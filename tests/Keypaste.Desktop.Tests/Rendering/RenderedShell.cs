@@ -189,8 +189,7 @@ internal sealed class RenderedShell : IDisposable
             case "CurrentPassword" or "AccessNewPassword" or "AccessConfirmPassword":
                 var settings = Show<SettingsViewModel>(DestinationKind.Settings);
                 settings.Section = SettingsSectionChoice.ThisVault;
-                settings.Access.OpenFormCommand.Execute(null);
-                settings.Access.SetPassword = true;
+                settings.Access.ChangeMethodCommand.Execute(UnlockMethod.Password);
                 break;
 
             case "NewEntryPassword":

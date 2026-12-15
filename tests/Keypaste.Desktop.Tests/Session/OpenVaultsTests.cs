@@ -699,7 +699,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Single(new ShareStore(_acme.Session.Unlocked!).List());
         Assert.Empty(new ShareStore(_personal.Session.Unlocked!).List());
 
-        shell.OpenSettings(SettingsSectionChoice.ShareLinks);
+        shell.OpenSection(SecuritySectionChoice.SharedLinks);
         var acmeLinks = Assert.IsType<SharingViewModel>(shell.Content);
         await acmeLinks.RefreshCommand.PressAsync();
         Assert.Single(acmeLinks.Rows);
@@ -708,7 +708,7 @@ public sealed class OpenVaultsTests : IDisposable
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);
         Assert.Equal("acme", settings.ShownVault?.Title);
         settings.ShownVault = settings.VaultChoices.Single(choice => choice.Title == "test");
-        shell.OpenSettings(SettingsSectionChoice.ShareLinks);
+        shell.OpenSection(SecuritySectionChoice.SharedLinks);
         var personalLinks = Assert.IsType<SharingViewModel>(shell.Content);
         await personalLinks.RefreshCommand.PressAsync();
         Assert.Empty(personalLinks.Rows);
@@ -729,7 +729,7 @@ public sealed class OpenVaultsTests : IDisposable
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Settings);
         settings = Assert.IsType<SettingsViewModel>(shell.Content);
         settings.ShownVault = settings.VaultChoices.Single(choice => choice.Title == "acme");
-        shell.OpenSettings(SettingsSectionChoice.ShareLinks);
+        shell.OpenSection(SecuritySectionChoice.SharedLinks);
         acmeLinks = Assert.IsType<SharingViewModel>(shell.Content);
         await acmeLinks.RefreshCommand.PressAsync();
         Assert.Single(acmeLinks.Rows);

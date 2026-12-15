@@ -149,7 +149,7 @@ public sealed class HeldSavesTests
                 Assert.NotEqual(0, closedExit);
                 Assert.Contains($"(process {holder})", closed, StringComparison.Ordinal);
                 Assert.Contains(next, closed, StringComparison.Ordinal);
-                Assert.Contains(verb == "access" ? "Settings › This vault › Vault access › Change…" : "File › Import…", closed, StringComparison.Ordinal);
+                Assert.Contains(verb == "access" ? "Settings › This vault › Unlock methods › Change…" : "File › Import…", closed, StringComparison.Ordinal);
                 Assert.DoesNotMatch("no master password given|no password given", closed);
 
                 var (answeredExit, answered) = Run(verb, "refused", Answers(verb, "refused"));

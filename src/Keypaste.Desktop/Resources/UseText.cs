@@ -21,6 +21,16 @@ internal static class UseText
     }
 
     /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
+    internal static string NoResultsFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.NoResultsForValue, query);
+
+    internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
+
+    internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);
+
+    internal static string LastAsked(string when) => string.Format(CultureInfo.CurrentCulture, Strings.LastAskedValue, when);
+
+    internal static string YubiKeySlot(int slot) => string.Format(CultureInfo.CurrentCulture, Strings.YubiKeySlotValue, slot);
+
     internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
 
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>

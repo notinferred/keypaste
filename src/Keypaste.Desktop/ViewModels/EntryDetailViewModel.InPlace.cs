@@ -98,6 +98,11 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool HasEditProblem => EditProblem is not null;
 
+    /// <summary>Why nothing here can be changed, said once across the item pane (DESIGN, Read-only), or null while the vault's file can be written.</summary>
+    internal string? ReadOnlyReason => _session.VaultPath is { } path && File.Exists(path) && new FileInfo(path).IsReadOnly ? Resources.Strings.ReadOnlyTheVaultFileCantBeWritten : null;
+
+    internal bool IsReadOnlyVault => ReadOnlyReason is not null;
+
     /// <summary>Whether the tags row shows: the item has tags of its own, or they are being edited.</summary>
     internal bool ShowsTagsRow => HasChipTags || IsEditingTags;
 
@@ -216,6 +221,12 @@ internal sealed partial class EntryDetailViewModel
     internal async Task<bool> EditPartAsync(string part)
     {
         ArgumentNullException.ThrowIfNull(part);
+
+        if (ReadOnlyReason is { } why)
+        {
+            Report(why);
+            return false;
+        }
 
         if (EditingPart == part)
         {

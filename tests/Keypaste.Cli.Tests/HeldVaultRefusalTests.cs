@@ -64,7 +64,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         Assert.Contains(
             (holder, verb) switch
             {
-                (OwnerKind.DesktopApp, "unlock-methods") => "Change its master password or key file there, in Settings › This vault › Vault access › Change…, or run `keypaste lock` and try again.",
+                (OwnerKind.DesktopApp, "unlock-methods") => "Change its master password or key file there, in Settings › This vault › Unlock methods › Change…, or run `keypaste lock` and try again.",
                 (OwnerKind.DesktopApp, "import") => "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
                 (OwnerKind.DesktopApp, _) => "Make the change there, or run `keypaste lock` and try again.",
                 _ => "Run `keypaste lock` and try again.",

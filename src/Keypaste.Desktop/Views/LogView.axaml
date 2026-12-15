@@ -34,13 +34,11 @@
   </UserControl.Styles>
 
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <Grid Name="LogPage" Margin="24,16,24,24">
+    <Grid Name="LogPage" Margin="0,0,36,24">
       <StackPanel Spacing="16">
 
-        <!-- The heading, then whether the log holds and how many records show, the file's path on its tooltip. -->
+        <!-- Whether the log holds and how many records show, the file's path on its tooltip; the log is plaintext machine state, hash-chained, not stored inside the vault or signed. -->
         <ctl:HeaderRow Spacing="16">
-          <!-- The log is plaintext machine state, hash-chained; it is not stored inside the vault or signed. -->
-          <TextBlock Classes="h1" Text="{x:Static res:Strings.Activity}" ToolTip.Tip="{x:Static vm:LogViewModel.Subtitle}" VerticalAlignment="Center" />
 
           <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
             <StackPanel Name="LogStatus" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Background="Transparent"
@@ -126,16 +124,18 @@
           </Grid>
         </Border>
 
+        <!-- The first read, off the screen's thread, shows loading rows until it comes back. -->
+        <ctl:SkeletonRows Name="LogLoading" Margin="0" IsVisible="{Binding IsReading}" />
+
         <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
         <ctl:EmptyState Name="Empty"
-                        Icon="activity"
                         Text="{x:Static res:Strings.NoActivityYet}"
-                        Helper="{Binding Message}"
+                        ToolTip.Tip="{Binding Message}"
                         IsVisible="{Binding IsEmpty}"
                         VerticalAlignment="Top"
                         Margin="0,56,0,0">
           <Button Name="ConnectFromLog"
-                  Classes="sm"
+                  Classes="link"
                   Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
                   IsVisible="{Binding OffersConnect}"
                   Command="{Binding ConnectCommand}" />

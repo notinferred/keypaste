@@ -31,6 +31,21 @@ public sealed class LogViewModelTests : IDisposable
     /// the table cannot drift from what <c>keypaste log</c> reads.
     /// </summary>
     [Fact]
+    public void A_log_read_off_the_screens_thread_shows_loading_rows_until_the_read_comes_back()
+    {
+        Action? posted = null;
+        var model = new LogViewModel(_home.Home, post: run => posted = run);
+
+        Assert.True(model.IsReading);
+        Assert.False(model.IsEmpty);
+
+        SpinWait.SpinUntil(() => posted is not null, TimeSpan.FromSeconds(10));
+        posted!();
+
+        Assert.False(model.IsReading);
+    }
+
+    [Fact]
     public void The_rows_are_the_core_readers_records_newest_first()
     {
         _home.Append("env/dev/STRIPE_KEY", "env/prod/GITHUB_TOKEN");

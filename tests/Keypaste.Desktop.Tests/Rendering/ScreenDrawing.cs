@@ -1230,10 +1230,16 @@ internal static class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.ThisVault;
         WindowInput.Drain();
         Save(window, output, "04-settings-this-vault");
-        settingsScreen.Access.OpenFormCommand.Execute(null);
+        settingsScreen.Access.ChangeMethodCommand.Execute(UnlockMethod.Password);
         WindowInput.Drain();
         Save(window, output, "04-settings-this-vault-change");
         settingsScreen.Access.CloseFormCommand.Execute(null);
+        settingsScreen.Section = SettingsSectionChoice.LockingAndPrivacy;
+        WindowInput.Drain();
+        Save(window, output, "04-settings-locking-and-privacy");
+        settingsScreen.Section = SettingsSectionChoice.About;
+        WindowInput.Drain();
+        Save(window, output, "04-settings-about");
         settingsScreen.Section = SettingsSectionChoice.Account;
         WindowInput.Drain();
         Save(window, output, "04-settings-account");
@@ -2715,23 +2721,23 @@ internal static class ScreenDrawing
         var log = (LogViewModel)shell.Content!;
 
         log.Filter = log.Filters.Single(option => option.Filter == LogFilter.Denied);
-        Save(window, output, "04-settings-activity-log-denied");
+        Save(window, output, "03-security-activity-log-denied");
 
         log.Filter = log.Filters.Single(option => option.Filter == LogFilter.You);
-        Save(window, output, "04-settings-activity-log-you");
+        Save(window, output, "03-security-activity-log-you");
 
         log.Filter = log.Filters.Single(option => option.Filter == LogFilter.Browser);
-        Save(window, output, "04-settings-activity-log-browser");
+        Save(window, output, "03-security-activity-log-browser");
 
         log.Filter = log.Filters[0];
         log.VerifyCommand.Press();
-        Save(window, output, "04-settings-activity-log-verify");
+        Save(window, output, "03-security-activity-log-verify");
         log.VerifyCommand.Press();
 
         window.Width = 960;
-        Save(window, output, "04-settings-activity-log-narrow");
+        Save(window, output, "03-security-activity-log-narrow");
         window.Width = 720;
-        SaveSorted(window, shell, "04-settings-activity-log", output);
+        SaveSorted(window, shell, "03-security-activity-log", output);
         window.Width = _width;
 
         var path = KeypasteHome.AuditPath(home);
@@ -2740,15 +2746,15 @@ internal static class ScreenDrawing
         lines[denied] = lines[denied].Replace("the person denied it", "the person okayed it", StringComparison.Ordinal);
         File.WriteAllText(path, string.Join('\n', lines) + '\n');
         log.Refresh();
-        Save(window, output, "04-settings-activity-log-broken");
+        Save(window, output, "03-security-activity-log-broken");
 
         log.VerifyCommand.Press();
-        Save(window, output, "04-settings-activity-log-broken-verify");
+        Save(window, output, "03-security-activity-log-broken-verify");
 
         var fresh = Directory.CreateTempSubdirectory("keypaste-screens-empty-").FullName;
         try
         {
-            DrawLogAlone(new LogViewModel(fresh, new ManualClock(AppClock.Start)), output, "04-settings-activity-log-empty");
+            DrawLogAlone(new LogViewModel(fresh, new ManualClock(AppClock.Start)), output, "03-security-activity-log-empty");
 
             var clock = new ManualClock(new DateTimeOffset(2026, 7, 28, 8, 1, 53, TimeSpan.Zero));
             Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(fresh), clock, out var agentsOnly, out var error), error);
@@ -2768,7 +2774,7 @@ internal static class ScreenDrawing
 
             var agents = new LogViewModel(fresh, new ManualClock(AppClock.Start));
             agents.Filter = agents.Filters.Single(option => option.Filter == LogFilter.You);
-            DrawLogAlone(agents, output, "04-settings-activity-log-you-empty");
+            DrawLogAlone(agents, output, "03-security-activity-log-you-empty");
 
             // 8A: a request for a value whose name the person denied, refused unasked, with Let it ask again open under it.
             Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(fresh), clock, out var refusals, out error), error);
@@ -2784,7 +2790,7 @@ internal static class ScreenDrawing
 
             var refused = new LogViewModel(fresh, new ManualClock(AppClock.Start), letAskAgain: _ => true);
             refused.Chosen = refused.Rows.First(row => row.Source.Method == "name-denied");
-            DrawLogAlone(refused, output, "04-settings-activity-log-refused-unasked");
+            DrawLogAlone(refused, output, "03-security-activity-log-refused-unasked");
         }
         finally
         {

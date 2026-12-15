@@ -292,12 +292,17 @@ public sealed class AgentActivityViewModelTests
         string[] ours = ["ci-probe", "claude-code", "gemini-cli", "vscode", "cursor"];
         Assert.Equal(ours, model.Rows.Select(row => row.Key).Where(ours.Contains));
         Assert.DoesNotContain(model.Rows, row => row.Key == AgentNames.Any);
+        // Each section lists by name, so agents asking in turn never swap places.
         Assert.Equal(
-            ["Connected", "ci-probe", "claude-code", "Found on this computer", "gemini-cli", "vscode", "cursor"],
+            ["Connected", "ci-probe", "claude-code", "Found on this computer", "cursor", "gemini-cli", "vscode"],
             model.Listed.Select(listed => listed is AgentRow row ? row.Key : listed.ToString()!).Where(key => ours.Contains(key) || key is "Connected" or "Found on this computer"));
 
         var claude = Row(model, "claude-code");
         Assert.Equal(("Connected", false, true), (claude.Status, claude.OffersConnect, claude.OffersDisconnect));
+        Assert.Equal(model.Rows.Count(row => row.IsConnected).ToString(System.Globalization.CultureInfo.CurrentCulture), model.AgentCount);
+        Assert.Equal(("Set up", false), (claude.State, claude.InSession));
+        Assert.Equal("Not set up", Row(model, "cursor").State);
+        Assert.Equal("Can't tell", Row(model, "gemini-cli").State);
         var gemini = Row(model, "gemini-cli");
         Assert.Equal("Can't read its settings", gemini.Status);
         Assert.False(string.IsNullOrEmpty(gemini.StatusDetail));

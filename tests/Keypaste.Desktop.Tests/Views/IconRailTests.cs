@@ -109,12 +109,12 @@ public sealed class IconRailTests
         // A screen under a foot place keeps it chosen, and a project keeps Projects chosen.
         shell.Show<SharingViewModel>(DestinationKind.Sharing);
         RenderedShell.Drain();
-        Assert.True(FootRow(shell, DestinationKind.Settings).IsSelected);
+        Assert.True(FootRow(shell, DestinationKind.Recommendations).IsSelected);
 
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         RenderedShell.Drain();
         Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
-        Assert.False(FootRow(shell, DestinationKind.Settings).IsSelected);
+        Assert.False(FootRow(shell, DestinationKind.Recommendations).IsSelected);
     });
 
     [Fact]

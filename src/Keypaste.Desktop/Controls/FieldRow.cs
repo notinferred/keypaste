@@ -42,6 +42,10 @@ internal sealed class FieldRow : ContentControl
     public static readonly AttachedProperty<double> LabelWidthProperty =
         AvaloniaProperty.RegisterAttached<FieldRow, Control, double>("LabelWidth", double.NaN, inherits: true, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
+    /// <summary>A fixed label column the rows under an ancestor share, such as a boxed table's name column, or NaN for the row's own; no drag changes it.</summary>
+    public static readonly AttachedProperty<double> FixedLabelWidthProperty =
+        AvaloniaProperty.RegisterAttached<FieldRow, Control, double>("FixedLabelWidth", double.NaN, inherits: true);
+
     internal const double LeastLabelWidth = 80;
     internal const double MostLabelWidth = 260;
     private const double _fixedLabelWidth = 130;
@@ -56,6 +60,10 @@ internal sealed class FieldRow : ContentControl
     public static double GetLabelWidth(Control control) => control.GetValue(LabelWidthProperty);
 
     public static void SetLabelWidth(Control control, double value) => control.SetValue(LabelWidthProperty, value);
+
+    public static double GetFixedLabelWidth(Control control) => control.GetValue(FixedLabelWidthProperty);
+
+    public static void SetFixedLabelWidth(Control control, double value) => control.SetValue(FixedLabelWidthProperty, value);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -99,10 +107,11 @@ internal sealed class FieldRow : ContentControl
     private void ShowLabelWidth()
     {
         var width = GetValue(LabelWidthProperty);
+        var fixedWidth = GetValue(FixedLabelWidthProperty);
 
         if (_columns is { ColumnDefinitions.Count: > 0 } columns)
         {
-            columns.ColumnDefinitions[0].Width = new GridLength(double.IsNaN(width) ? _fixedLabelWidth : width);
+            columns.ColumnDefinitions[0].Width = new GridLength(double.IsNaN(width) ? (double.IsNaN(fixedWidth) ? _fixedLabelWidth : fixedWidth) : width);
         }
 
         PseudoClasses.Set(":resizable", !double.IsNaN(width));
@@ -160,7 +169,7 @@ internal sealed class FieldRow : ContentControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == LabelWidthProperty)
+        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty)
         {
             ShowLabelWidth();
         }

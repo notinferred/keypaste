@@ -1783,19 +1783,52 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Holds the pane still while <paramref name="write"/> saves, so nothing typed meanwhile is lost to the end of the save.</summary>
-    private async Task<T> SavingAsync<T>(Task<T> write)
+    private async Task<WriteResult<T>> SavingAsync<T>(Task<WriteResult<T>> write)
     {
         IsSaving = true;
+        SaveWords = Strings.Saving;
+        var saved = false;
 
         try
         {
-            return await write.ConfigureAwait(true);
+            var result = await write.ConfigureAwait(true);
+            saved = result.Outcome == WriteOutcome.Saved;
+            return result;
         }
         finally
         {
             IsSaving = false;
+            SaveWords = saved ? Strings.Saved : string.Empty;
+
+            if (saved)
+            {
+                _ = ForgetSavedAsync();
+            }
         }
     }
+
+    /// <summary>Takes "Saved" from the header once it has been seen, unless another save has begun.</summary>
+    private async Task ForgetSavedAsync()
+    {
+        await Task.Delay(SavedShowsFor).ConfigureAwait(false);
+        _post(() =>
+        {
+            if (!IsSaving && SaveWords == Strings.Saved)
+            {
+                SaveWords = string.Empty;
+            }
+        });
+    }
+
+    /// <summary>How long the header says "Saved" after a save.</summary>
+    internal static TimeSpan SavedShowsFor { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>What the item's header says of a save (DESIGN, Loading and saving): "Saving…" with the spinner while one runs, then "Saved" for a moment.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveWords))]
+    internal partial string SaveWords { get; private set; } = string.Empty;
+
+    internal bool HasSaveWords => SaveWords.Length > 0;
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]

@@ -14,7 +14,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// Settings › General keeps every row's label whole with an update ready, both with Install updates automatically free and
+/// Settings › About keeps every row's label whole with an update ready, both with Install updates automatically free and
 /// held off by Check for updates automatically being off; the reason it is held off gets a row of its own.
 /// </summary>
 /// <remarks>The mutation it must fail: a value in a switch's row, which narrows its label to the label column and cuts it.</remarks>
@@ -22,14 +22,14 @@ namespace Keypaste.Desktop.Tests.Views;
 public sealed class UpdateSettingsLayoutTests
 {
     [Fact]
-    public Task Every_general_label_stays_whole_with_an_update_ready_and_with_installing_held_off() => HeadlessSession.On(async () =>
+    public Task Every_about_label_stays_whole_with_an_update_ready_and_with_installing_held_off() => HeadlessSession.On(async () =>
     {
         using var home = new TempHome();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path);
         var preferences = new DesktopPreferences(home.Path);
         using var updater = new QuitIntoUpdateTests.ReadyUpdater();
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
-        using var settings = new SettingsViewModel(session, home.Path, preferences, new FakeVaultFilePicker()) { Updates = updates };
+        using var settings = new SettingsViewModel(session, home.Path, preferences, new FakeVaultFilePicker()) { Updates = updates, Section = SettingsSectionChoice.About };
         await updates.CheckNowCommand.ExecuteAsync(null);
         var window = new MainWindow { Width = 1280, Height = 1900 };
         window.FindControl<ContentControl>("Root")!.Content = new SettingsView { DataContext = settings };

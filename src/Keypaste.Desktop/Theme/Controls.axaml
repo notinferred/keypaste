@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows. Stock controls are restyled by class in
+  <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
        Buttons.axaml, Inputs.axaml, Lists.axaml, Surfaces.axaml and Typography.axaml. -->
 
   <!-- A stored secret edited in place: drawn in the monospace with its caret, its digits and symbols tinted as a revealed value's are, and one dot per character while masked. -->
@@ -117,6 +117,7 @@
     </Style>
   </ControlTheme>
 
+  <!-- An empty pane (DESIGN, Empty and error states): one muted line centred in the pane, and under it the one action as an accent link; no icon, no further explanation. -->
   <ControlTheme x:Key="{x:Type ctl:EmptyState}" TargetType="ctl:EmptyState">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -124,28 +125,15 @@
     <Setter Property="Margin" Value="24" />
     <Setter Property="Template">
       <ControlTemplate>
-        <StackPanel Spacing="6">
-          <ctl:KpIcon Icon="{TemplateBinding Icon}"
-                      Size="20"
-                      HorizontalAlignment="Center"
-                      Foreground="{DynamicResource KpMuted}"
-                      IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Spacing="4">
           <TextBlock Name="PART_Text"
                      Text="{TemplateBinding Text}"
-                     FontSize="15"
-                     FontWeight="SemiBold"
+                     FontSize="{DynamicResource KpFontSizeBody}"
                      TextAlignment="Center"
                      TextWrapping="Wrap"
-                     Foreground="{DynamicResource KpInk}" />
-          <TextBlock Name="PART_Helper"
-                     Classes="caption"
                      ctl:MachineRuns.InText="True"
-                     ctl:MachineRuns.Words="{TemplateBinding HelperWords}"
-                     Text="{TemplateBinding Helper}"
-                     TextAlignment="Center"
-                     IsVisible="{TemplateBinding Helper, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                     Foreground="{DynamicResource KpMuted}" />
           <ContentPresenter Name="PART_ContentPresenter"
-                            Margin="0,6,0,0"
                             HorizontalAlignment="Center"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -153,6 +141,29 @@
         </StackPanel>
       </ControlTemplate>
     </Setter>
+  </ControlTheme>
+
+  <!-- The spinner (DESIGN, 1.16): a ring at 14 px in the spinner's line, its accent arc turning once a second. -->
+  <ControlTheme x:Key="{x:Type ctl:Spinner}" TargetType="ctl:Spinner">
+    <Setter Property="Width" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Stroke="{DynamicResource KpSpinnerRing}" StrokeThickness="{DynamicResource KpSpinnerStroke}" />
+          <Arc Name="PART_Arc" Stroke="{DynamicResource KpAccent}" StrokeThickness="{DynamicResource KpSpinnerStroke}" StartAngle="-90" SweepAngle="90" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Arc#PART_Arc">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
   </ControlTheme>
 
   <ControlTheme x:Key="KpCard" TargetType="Border">

@@ -139,7 +139,8 @@
       <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#244B93FF" />
       <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#334B93FF" />
 
-      <Color x:Key="ScrollBarThumbBackgroundColor">#3DFFFFFF</Color>
+      <!-- 40% white, 3:1 or more against every pane and the backdrop's glow (WCAG 1.4.11). -->
+      <Color x:Key="ScrollBarThumbBackgroundColor">#66FFFFFF</Color>
       <Color x:Key="ScrollBarPanningThumbBackgroundColor">#1AFFFFFF</Color>
       <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#5D6878" />
       <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#5D6878" />

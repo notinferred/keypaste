@@ -202,11 +202,18 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>The links made from this vault, soonest to expire first.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasRows))]
     internal partial IReadOnlyList<SharingRow> Rows { get; private set; } = [];
 
+    internal bool HasRows => Rows.Count > 0;
+
     /// <summary>Whether the vault remembers no link.</summary>
-    internal bool IsEmpty => Rows.Count == 0;
+    internal bool IsEmpty => Rows.Count == 0 && !IsLoading;
+
+    /// <summary>Whether the links have not been read yet, while the list shows its loading rows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    internal partial bool IsLoading { get; private set; } = true;
 
     /// <summary>When the share server was last asked, said once beside Check status; opening the screen asks nothing.</summary>
     [ObservableProperty]
@@ -659,6 +666,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         {
             Rows = [];
             Candidates = [];
+            IsLoading = false;
             return;
         }
 
@@ -710,6 +718,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         Rows = rows;
+        IsLoading = false;
         Selected = wanted is null ? null : Rows.FirstOrDefault(row => row.Id == wanted);
 
         if (online)

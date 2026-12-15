@@ -185,10 +185,11 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>The part of this screen in view.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsBrowser), nameof(ShowsAccount))]
-    internal partial SettingsSectionChoice Section { get; set; } = SettingsSectionChoice.General;
+    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsThisVault), nameof(ShowsLockingAndPrivacy), nameof(ShowsBrowser), nameof(ShowsAccount), nameof(ShowsAbout))]
+    [NotifyPropertyChangedFor(nameof(SectionHeading), nameof(SectionSubheading))]
+    internal partial PlaceSection Section { get; set; } = SettingsSectionChoice.General;
 
-    partial void OnSectionChanged(SettingsSectionChoice value) => SectionIsOpen = true;
+    partial void OnSectionChanged(PlaceSection value) => SectionIsOpen = true;
 
     /// <summary>Whether the part in view stands where a narrow window would otherwise show the list of parts.</summary>
     [ObservableProperty]
@@ -198,10 +199,41 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     internal bool ShowsThisVault => Section == SettingsSectionChoice.ThisVault;
 
+    internal bool ShowsLockingAndPrivacy => Section == SettingsSectionChoice.LockingAndPrivacy;
+
     internal bool ShowsBrowser => Section == SettingsSectionChoice.Browser;
 
-
     internal bool ShowsAccount => Section == SettingsSectionChoice.Account;
+
+    internal bool ShowsAbout => Section == SettingsSectionChoice.About;
+
+    /// <summary>The open section's name in its header: the vault's for This vault, keypaste's for About, else the section's own.</summary>
+    internal string? SectionHeading =>
+        Section == SettingsSectionChoice.ThisVault ? VaultName
+        : Section == SettingsSectionChoice.About ? "keypaste"
+        : null;
+
+    /// <summary>The one line under the open section's name: whose it is, or what it holds.</summary>
+    internal string SectionSubheading =>
+        Section == SettingsSectionChoice.General ? Strings.KeypasteOnThisComputer
+        : Section == SettingsSectionChoice.ThisVault ? Strings.KeePassFile
+        : Section == SettingsSectionChoice.LockingAndPrivacy ? Strings.ForEveryVaultOnThisComputer
+        : Section == SettingsSectionChoice.Browser ? Strings.BrowsersThatCanFillLoginsFromThisVault
+        : Section == SettingsSectionChoice.Account ? Strings.YourAccountMakesShareLinks
+        : Section == SettingsSectionChoice.About ? UseText.Version(CoreInfo.Version)
+        : string.Empty;
+
+    /// <summary>The vault This vault shows, by its file's name.</summary>
+    internal string VaultName => _session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : Strings.ThisVault;
+
+    /// <summary>Where the vault's file is, for This vault's Location row.</summary>
+    internal string VaultLocation => _session.VaultPath is { } path ? Core.Approval.FolderAllowPrompt.ShownFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : string.Empty;
+
+    /// <summary>Opens Diagnostics, About's screen of its own; null where the shell composed none.</summary>
+    internal Action? OpenDiagnostics { get; init; }
+
+    [RelayCommand]
+    private void ShowDiagnostics() => OpenDiagnostics?.Invoke();
 
     /// <summary>The keypaste account share links on keypaste.com need; null where the shell composed none.</summary>
     internal AccountViewModel? Account { get; init; }
@@ -220,8 +252,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
-    /// <summary>The periods the agent log may be kept for, never under 30 days.</summary>
-    internal static IReadOnlyList<LogKeepChoice> OfferedLogKeeps { get; } =
+    /// <summary>The periods the agent log may be kept for, never under 30 days; read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<LogKeepChoice> OfferedLogKeeps =>
     [
         new(90, Strings.LogKeptNinetyDays),
         new(AuditRetention.DefaultDays, Strings.LogKeptOneYear),
@@ -245,8 +277,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
-    /// <summary>How many days before an item expires Recommendations may list it.</summary>
-    internal static IReadOnlyList<ExpiryReminderChoice> OfferedExpiryReminders { get; } =
+    /// <summary>How many days before an item expires Recommendations may list it; read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<ExpiryReminderChoice> OfferedExpiryReminders =>
     [
         new(0, Strings.ExpiryReminderOff),
         new(7, Strings.ExpiryReminderSevenDays),
@@ -270,8 +302,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
-    /// <summary>How many days before a certificate expires its row may warn.</summary>
-    internal static IReadOnlyList<ExpiryReminderChoice> OfferedCertificateWarnings { get; } =
+    /// <summary>How many days before a certificate expires its row may warn; read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<ExpiryReminderChoice> OfferedCertificateWarnings =>
     [
         new(0, Strings.ExpiryReminderOff),
         new(14, Strings.ExpiryReminderFourteenDays),

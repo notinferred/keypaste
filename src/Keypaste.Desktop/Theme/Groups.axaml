@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:views="using:Keypaste.Desktop.Views"
         xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!--
@@ -352,4 +353,41 @@
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
   </Style>
 
+
+  <!-- A boxed table (DESIGN, Boxed table): the table fill in a hairline ring, radius 10, rows 38 high, the name in the secondary text. -->
+  <Style Selector="Border.group.boxed">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+  </Style>
+  <Style Selector="Border.group.boxed ctl|FieldRow">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+  </Style>
+  <Style Selector="Border.group.boxed ctl|FieldRow /template/ TextBlock#Label">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <!-- A place's tables are boxed (DESIGN, Boxed table), as Border.group.boxed draws them, filling the item pane's width. -->
+  <Style Selector="views|PlaceFrame Border.group">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+  </Style>
+  <Style Selector="views|PlaceFrame StackPanel.sections">
+    <Setter Property="MaxWidth" Value="Infinity" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSectionGap}" />
+  </Style>
+  <Style Selector="views|PlaceFrame StackPanel.section">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <!-- A table's label above it, Unlock methods or Limits for an agent: the label size in the dim text. -->
+  <Style Selector="views|PlaceFrame TextBlock.section-heading, StackPanel#AgentDetail TextBlock.section-heading">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
 </Styles>

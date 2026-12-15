@@ -104,6 +104,29 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial string? StatusDetail { get; private set; }
 
+    /// <summary>Whether one of its bridges is attached now, which the agent mark beside its name says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
+    internal partial bool InSession { get; private set; }
+
+    /// <summary>
+    /// Its state in a word or two at its row's end: In session while a bridge is attached, Recently seen once it has asked, Set up while
+    /// its tool holds keypaste, else whether it can be set up.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Spoken))]
+    internal partial string State { get; private set; } = string.Empty;
+
+    /// <summary>When it last asked, for its Recent use; or that it has asked nothing yet.</summary>
+    [ObservableProperty]
+    internal partial string LastAsked { get; private set; } = string.Empty;
+
+    /// <summary>Its row's icon: the agent's for an agent that asked, the plug for a tool found here.</summary>
+    internal string Icon => Tool is null ? "activity" : "plug";
+
+    /// <summary>What its row says to a screen reader: its name, its state and, while in session, that it is.</summary>
+    internal string Spoken => string.Join(", ", new[] { Title, Named.Length > 0 ? Named : null, State }.OfType<string>());
+
     /// <summary>Whether its status dot says all is well: its tool holds keypaste, or one of its bridges is attached now.</summary>
     [ObservableProperty]
     internal partial bool IsLive { get; private set; }
@@ -202,6 +225,19 @@ internal sealed partial class AgentRow : ObservableObject, IDisposable
         }
 
         IsLive = card.Connections > 0 || card.Presence?.State == McpToolState.Connected;
+        InSession = card.Connections > 0;
+        LastAsked = card.LastSeen is { } seen
+            ? UseText.LastAsked(UseText.Ago(seen, now))
+            : Strings.NothingAskedYet;
+        State = card switch
+        {
+            { Connections: > 0 } => Strings.InSession,
+            { LastSeen: not null } => Strings.RecentlySeen,
+            { Presence.State: McpToolState.Connected } => Strings.SetUp,
+            { Presence.State: McpToolState.NotConnected } => Strings.NotSetUp,
+            { Presence.State: McpToolState.CannotTell or McpToolState.Problem } => Strings.CantTell,
+            _ => Strings.SetUp,
+        };
         Status = string.Join(" · ", StatusParts(card));
         StatusDetail = card.Presence?.State is McpToolState.CannotTell or McpToolState.Problem ? card.Presence.Reason : null;
     }

@@ -4,14 +4,14 @@ Check whether each link you sent has been opened, and by whom.
 
 **Before you start:** unlock the vault you shared the item from.
 
-1. Open **Settings › Share links**. It lists each link you made from this vault. With several vaults unlocked, choose the vault at the top.
+1. Open **Security › Shared links**. It lists each link you made from this vault. With several vaults unlocked, choose the vault at the top.
 2. Click **Check status**. Each link then says what keypaste.com recorded, such as:
    - **Opened by bob@example.com · 29 Nov**: they opened it signed in to their keypaste account.
    - **Opened (not signed in) · 29 Nov**: someone opened it without an account.
    - **Not opened yet**.
 3. To stop a link that hasn't been used up, click **Revoke…** beside it and confirm. It stops working for good.
 
-![Settings › Share links after Check status, showing who opened each link](images/share-links-status.png)
+![Security › Shared links after Check status, showing who opened each link](images/share-links-status.png)
 
 ## If it doesn't work
 

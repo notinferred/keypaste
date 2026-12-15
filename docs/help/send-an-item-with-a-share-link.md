@@ -22,9 +22,9 @@ A link opens once and expires in 24 hours unless you choose otherwise. One-time 
 
 ## If it doesn't work
 
-- **You closed the sheet before copying the link.** keypaste doesn't keep the link, so it can't show it again. Open **Settings › Share links**, click **Revoke…** beside it, and share the item again.
+- **You closed the sheet before copying the link.** keypaste doesn't keep the link, so it can't show it again. Open **Security › Shared links**, click **Revoke…** beside it, and share the item again.
 - **The sign-in link says it was asked for on another computer.** Open the email on the computer where you clicked **Send sign-in link**. On a computer without keypaste, its page shows a code: type it into keypaste.
-- **You sent it to the wrong person.** Click **Revoke…** beside it in **Settings › Share links**. It stops working for good.
+- **You sent it to the wrong person.** Click **Revoke…** beside it in **Security › Shared links**. It stops working for good.
 
 ## Related
 

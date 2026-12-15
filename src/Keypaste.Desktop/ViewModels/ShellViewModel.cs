@@ -89,7 +89,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private IReadOnlyList<AppVaultSession> _contentVaults = [];
     private bool _contentSpansVaults;
     private VaultSection? _settingsVault;
-    private SettingsSectionChoice? _openingSettingsSection;
+    private PlaceSection? _openingSettingsSection;
     private VaultSection? _agentsVault;
     private VaultSection? _securityVault;
 
@@ -1037,6 +1037,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return new SettingsViewModel(vault.Session, Home, Preferences, _picker, Clipboard.TryPasteIntoAsync)
         {
             Section = section,
+            OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),
             Login = LoginItem,
             CliLink = CliLink,
             Clipboard = Clipboard,
@@ -1057,7 +1058,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Opens one of Settings' sections, on Settings itself or on the screen of its own that shows it.</summary>
-    internal void OpenSettings(SettingsSectionChoice section)
+    internal void OpenSettings(PlaceSection section) => OpenSection(section);
+
+    /// <summary>Opens a place's section, Settings' or Security's, on its place or on the screen of its own that shows it.</summary>
+    internal void OpenSection(PlaceSection section)
     {
         ArgumentNullException.ThrowIfNull(section);
 

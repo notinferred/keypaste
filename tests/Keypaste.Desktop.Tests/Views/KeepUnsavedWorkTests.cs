@@ -119,8 +119,7 @@ public sealed class KeepUnsavedWorkTests
                 var accessScreen = shell.Show<SettingsViewModel>(DestinationKind.Settings);
                 accessScreen.Section = SettingsSectionChoice.ThisVault;
                 var access = accessScreen.Access;
-                access.OpenFormCommand.Execute(null);
-                access.SetPassword = true;
+                access.ChangeMethodCommand.Execute(UnlockMethod.Password);
                 RenderedShell.Drain();
                 foreach (var (field, typed) in new[] { ("CurrentPassword", RenderedShell.Master), ("AccessNewPassword", "a much later password"), ("AccessConfirmPassword", "a much later password") })
                 {

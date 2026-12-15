@@ -14,7 +14,15 @@ internal enum KeyfileChoice
     Remove = 2,
 }
 
-/// <summary>One way the access sheet's pop-up can change the master password, the key file or the YubiKey.</summary>
+/// <summary>One way a vault unlocks, each with its own row and Change… in Settings › This vault.</summary>
+internal enum UnlockMethod
+{
+    Password,
+    KeyFile,
+    HardwareKey,
+}
+
+/// <summary>One way a method's form can change the master password, the key file or the YubiKey.</summary>
 /// <param name="Choice">What the change does to it.</param>
 /// <param name="Label">How the pop-up reads.</param>
 internal sealed record AccessChangeChoice(KeyfileChoice Choice, string Label)
@@ -182,8 +190,57 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     internal partial bool IsFormOpen { get; private set; }
 
+    /// <summary>The method whose form is open in place under Unlock methods, or null while none is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangesPassword), nameof(ChangesKeyfile), nameof(ChangesHardwareKey))]
+    internal partial UnlockMethod? FormMethod { get; private set; }
+
+    internal bool ChangesPassword => FormMethod == UnlockMethod.Password;
+
+    internal bool ChangesKeyfile => FormMethod == UnlockMethod.KeyFile;
+
+    internal bool ChangesHardwareKey => FormMethod == UnlockMethod.HardwareKey;
+
+    /// <summary>The master password's state in its row: needed at every unlock, or not used.</summary>
+    internal string PasswordState => Now?.Password == true ? Strings.Always : Strings.Off;
+
+    /// <summary>The key file's state in its row: off, or the file's name.</summary>
+    internal string KeyfileState => Now?.Keyfile is { } keyfile ? Path.GetFileName(keyfile) : Strings.Off;
+
+    internal bool KeyfileIsOn => Now?.Keyfile is not null;
+
+    /// <summary>The YubiKey's state in its row: off, or the slot it answers from.</summary>
+    internal string HardwareKeyState => Now?.Slot is { } slot ? UseText.YubiKeySlot(slot) : Strings.Off;
+
+    /// <summary>Whether the YubiKey's row shows: this build reaches hardware keys, or the vault already needs one.</summary>
+    internal bool ShowsHardwareKeyRow => OffersHardwareKey || HasHardwareKey;
+
+    /// <summary>Opens one method's form in place, the change it starts already chosen: a new password, or a key file or YubiKey added where none is.</summary>
     [RelayCommand]
-    private void OpenForm() => IsFormOpen = true;
+    private void ChangeMethod(UnlockMethod method)
+    {
+        if (Busy || IsConfirming)
+        {
+            return;
+        }
+
+        Forget(string.Empty);
+        FormMethod = method;
+        IsFormOpen = true;
+
+        switch (method)
+        {
+            case UnlockMethod.Password:
+                SetPassword = true;
+                break;
+            case UnlockMethod.KeyFile:
+                Choose(true, HasKeyfile ? KeyfileChoice.Keep : KeyfileChoice.Attach);
+                break;
+            case UnlockMethod.HardwareKey:
+                ChooseHardwareKey(true, HasHardwareKey ? KeyfileChoice.Keep : KeyfileChoice.Attach);
+                break;
+        }
+    }
 
     [RelayCommand]
     private void CloseForm()
@@ -192,6 +249,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         {
             Forget(string.Empty);
             IsFormOpen = false;
+            FormMethod = null;
         }
     }
 
@@ -517,6 +575,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
         Forget(message);
         IsFormOpen = false;
+        FormMethod = null;
     }
 
     public void Dispose()
@@ -734,6 +793,10 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(Now));
         OnPropertyChanged(nameof(Factors));
         OnPropertyChanged(nameof(FactorNames));
+        OnPropertyChanged(nameof(PasswordState));
+        OnPropertyChanged(nameof(KeyfileState));
+        OnPropertyChanged(nameof(KeyfileIsOn));
+        OnPropertyChanged(nameof(HardwareKeyState));
         OnPropertyChanged(nameof(KeyfileChanges));
         OnPropertyChanged(nameof(HardwareKeyChanges));
         OnPropertyChanged(nameof(KeyfileChange));

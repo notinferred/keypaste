@@ -296,9 +296,10 @@ public sealed class SortAndSizeTablesTests
 
         Assert.Equal(Resource("KpLine"), Drawn());
 
+        // In the muted text, at 3:1 or more on the window, as a control's edge must read.
         shell.Window.MouseMove(InWindow(Head(shell, TableStates.Time), shell.Window).Center);
         shell.Frame();
-        Assert.Equal(Resource("KpBorderControl"), Drawn());
+        Assert.Equal(Resource("KpMuted"), Drawn());
 
         shell.Window.MouseMove(InWindow(grip, shell.Window).Center);
         shell.Frame();
