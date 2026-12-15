@@ -50,6 +50,9 @@ namespace Keypaste.Desktop.Tests.Rendering;
 internal static class ScreenDrawing
 {
     private const string _master = "correct horse battery staple";
+
+    /// <summary>The demo vault's master password, for screens drawn from another file.</summary>
+    internal const string Master = _master;
     private const int _width = 1280;
     private const int _height = 800;
 
@@ -1847,7 +1850,7 @@ internal static class ScreenDrawing
         }
     }
 
-    private static MainWindow Show(Control content)
+    internal static MainWindow Show(Control content)
     {
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = content;
@@ -3279,7 +3282,7 @@ internal static class ScreenDrawing
     /// <param name="output">The folder, which a walk for reach only names in its messages.</param>
     /// <param name="name">The file's name.</param>
     /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which neither the accent rule nor the reach check applies to.</param>
-    private static void Save(TopLevel window, string output, string name, bool sheet = false)
+    internal static void Save(TopLevel window, string output, string name, bool sheet = false)
     {
         var walkingForReach = CutOff is not null;
 
