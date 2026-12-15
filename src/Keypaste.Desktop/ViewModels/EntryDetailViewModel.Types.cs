@@ -257,9 +257,7 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
-#pragma warning disable RS0030 // The address the person asked to write to.
-        if (_web is null || !await _web.OpenAsync(mail).ConfigureAwait(true))
-#pragma warning restore RS0030
+        if (!await LaunchAsync(mail).ConfigureAwait(true))
         {
             Report($"Your system didn't open a mail app for {row.DisplayValue}. Copy the address instead.");
         }

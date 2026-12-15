@@ -1593,12 +1593,19 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-#pragma warning disable RS0030 // The item's web address, which the person asked to open.
-        if (_web is null || !await _web.OpenAsync(address).ConfigureAwait(true))
-#pragma warning restore RS0030
+        if (!await LaunchAsync(address).ConfigureAwait(true))
         {
             Report($"Your system didn't open {shown}. Copy it and paste it into your browser.");
         }
+    }
+
+    /// <summary>Has the platform open an address the person asked to open: a web address, or an email address to write to.</summary>
+    /// <returns>Whether the platform said it opened it.</returns>
+    private async Task<bool> LaunchAsync(Uri address)
+    {
+#pragma warning disable RS0030 // An address the person asked to open.
+        return _web is not null && await _web.OpenAsync(address).ConfigureAwait(true);
+#pragma warning restore RS0030
     }
 
     private async Task CopyUrlAsync() =>
