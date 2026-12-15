@@ -213,6 +213,19 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
     public override string ToString() => Label;
 }
 
+/// <summary>How New item shows the fields a change of kind carried over, one of three drawn for the founder to choose from (F-3); the others go once one is chosen.</summary>
+internal enum CarryOverShown
+{
+    /// <summary>Carried fields sit among the rest with nothing said.</summary>
+    Quietly,
+
+    /// <summary>Each custom field carried over is marked "carried over" beside its name.</summary>
+    Marked,
+
+    /// <summary>One line under the title names what was kept from the kind before.</summary>
+    Noted,
+}
+
 /// <summary>An open vault a new item can be saved in, as the Save in pop-up names it.</summary>
 internal sealed record SaveInChoice(AppVaultSession Session, string Account, string Vault)
 {
@@ -233,6 +246,9 @@ internal enum NewItemField
     CustomField,
     ProtectedField,
 }
+
+/// <summary>One kind as the menu of New item's icon shows it, with its icon, or a check on the kind it has, and what switches to it.</summary>
+internal sealed record NewItemKindOption(string Label, string Icon, ItemTemplate Template, System.Windows.Input.ICommand Command);
 
 /// <summary>One field option as the add button's list shows it, with its icon.</summary>
 internal sealed record NewItemFieldOption(NewItemField Field, string Label, string Icon);
@@ -293,6 +309,49 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     /// <summary>Raised when its value changes, typed as text or masked.</summary>
     internal event Action? ValueChanged;
+
+    /// <summary>Whether a change of kind brought it from the kind before, whose own field it was.</summary>
+    internal bool IsCarried { get; init; }
+
+    /// <summary>Whether its row says "carried over", as <see cref="CarryOverShown.Marked"/> draws it.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsCarried { get; set; }
+
+    /// <summary>
+    /// A field of the person's own, of <paramref name="type"/>, carrying a template's field the next kind does not have: its name, its type and its
+    /// value, a hidden one moved masked and never through text.
+    /// </summary>
+    internal static NewItemCustomField CarriedFrom(NewItemCustomField from, FieldType type, Action<NewItemCustomField> remove, ClipboardCountdown clipboard)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+
+        var carried = new NewItemCustomField(FieldTypeChoice.Masks(type), remove, clipboard) { IsCarried = true, Name = from.Name };
+        carried.TypeChoice = FieldTypeChoice.Of(type);
+        carried.Take(from);
+        return carried;
+    }
+
+    /// <summary>Takes <paramref name="from"/>'s value: a hidden one moved masked, a plain one as text, so a secret never lands in a plain input.</summary>
+    internal void Take(NewItemCustomField from)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+
+        if (from.IsProtected)
+        {
+            Secret.TakeFrom(from.Secret);
+        }
+        else if (IsProtected)
+        {
+            Secret.Replace(from.Value);
+        }
+        else
+        {
+            Value = from.Value;
+        }
+    }
+
+    /// <summary>Whether it holds a value typed or pasted, not one built from the other fields.</summary>
+    internal bool IsFilled => HasValue;
 
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
     internal bool IsProtected => IsPreset ? _presetProtected : FieldWrite.ProtectsNew(Type);
@@ -549,6 +608,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         AddFieldCommand = new RelayCommand<NewItemField>(AddField);
         RemoveFieldCommand = new RelayCommand<NewItemField>(RemoveField);
         ChooseTemplateCommand = new RelayCommand<ItemTemplate>(ChooseTemplate, _ => IsChoosingTemplate);
+        SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
         // A new item starts with a generated password in its field, where it can be copied before Save.
         Password.GeneratedValueReplaced += (_, _) => SetProperty(ref _generatePassword, false, nameof(GeneratePassword));
@@ -653,6 +713,246 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HostExample));
         OnPropertyChanged(nameof(IsChoosingTemplate));
         ChooseTemplateCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>A kind in the menu the item's icon opens: switches the form to that kind's template, carrying over what was filled in.</summary>
+    internal RelayCommand<ItemTemplate> SwitchTemplateCommand { get; }
+
+    /// <summary>The kinds the item's icon offers: every template the grid does, the one it has marked.</summary>
+    internal IReadOnlyList<NewItemKindOption> SwitchTemplates =>
+        [.. TemplateChoice.All.Select(choice => new NewItemKindOption(choice.Label, choice.Template == _template ? "check" : choice.Icon, choice.Template, SwitchTemplateCommand))];
+
+    /// <summary>What the item's icon is called, such as "Change kind: Login".</summary>
+    internal string ChangeKindSpoken => string.Format(CultureInfo.CurrentCulture, Strings.ChangeKindOfNewItem, SelectedTemplate?.Label ?? string.Empty);
+
+    /// <summary>How the fields a switch carried over are shown, until the founder picks one of the three (F-3).</summary>
+    internal CarryOverShown CarryOverShown
+    {
+        get => _carryOverShown;
+        set
+        {
+            if (SetProperty(ref _carryOverShown, value))
+            {
+                ShowCarried();
+            }
+        }
+    }
+
+    private CarryOverShown _carryOverShown = CarryOverShown.Noted;
+
+    private List<string> _carried = [];
+
+    private string _carriedFrom = string.Empty;
+
+    /// <summary>The line under the title naming what a switch kept from the kind before, such as "Kept from Login: Website, One-time code."; empty when nothing was or it isn't shown this way.</summary>
+    internal string CarriedOver => _carryOverShown == CarryOverShown.Noted && _carried.Count > 0
+        ? string.Format(CultureInfo.CurrentCulture, Strings.KeptFromXY, _carriedFrom, string.Join(", ", _carried))
+        : string.Empty;
+
+    internal bool HasCarriedOver => CarriedOver.Length > 0;
+
+    /// <summary>
+    /// Switches the form to <paramref name="template"/>'s fields. What was filled in stays: a standard field in its row, a template's field in the
+    /// new kind's field of the same name, and any other as a custom field of its own type, a hidden one moved masked; empty fields follow the new kind.
+    /// </summary>
+    private void SwitchTemplate(ItemTemplate template)
+    {
+        if (_template is not { } from || from == template)
+        {
+            return;
+        }
+
+        var was = TemplateChoice.Of(from);
+        var next = TemplateChoice.Of(template);
+        List<string> carried = [];
+        List<NewItemCustomField> moved = [];
+        CloseGenerator();
+
+        // A template's own fields: the filled ones wait for the next kind's rows, the empty ones go with their kind.
+        foreach (var preset in CustomFields.Where(custom => custom.IsPreset).ToList())
+        {
+            CustomFields.Remove(preset);
+
+            if (preset.IsFilled)
+            {
+                moved.Add(preset);
+            }
+            else
+            {
+                preset.Dispose();
+            }
+        }
+
+        // Rows only some kinds keep: a host, a database's engine and connection string, an API key.
+        if (!next.Fields.Contains(NewItemField.Username) && Username.Trim().Length > 0 && Username.Trim() != _presetUsername)
+        {
+            carried.Add(was.UsernameLabel);
+        }
+
+        var host = Host.Trim();
+        var keepsHost = template is ItemTemplate.Database or ItemTemplate.Server;
+
+        if (!keepsHost && host.Length > 0)
+        {
+            var field = new NewItemCustomField(false, RemoveCustomField, _clipboard) { IsCarried = true, Name = HostField };
+            field.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+            field.Value = host;
+            CustomFields.Add(field);
+            carried.Add(HostField);
+            Host = string.Empty;
+        }
+
+        if (template != ItemTemplate.Database && ConnectionString.HasValue)
+        {
+            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard) { IsCarried = true, Name = ConnectionStringField };
+            field.Secret.TakeFrom(ConnectionString);
+            CustomFields.Add(field);
+            carried.Add(ConnectionStringField);
+        }
+
+        ConnectionString.Clear();
+        ConnectionStringNote = null;
+
+        if (template != ItemTemplate.ApiKey && KeyValue.HasValue)
+        {
+            var name = KeyName.Trim();
+            var field = new NewItemCustomField(true, RemoveCustomField, _clipboard) { IsCarried = true, Name = name.Length > 0 ? name : Strings.Key };
+            field.Secret.TakeFrom(KeyValue);
+            CustomFields.Add(field);
+            carried.Add(field.Name);
+        }
+
+        if (template != ItemTemplate.ApiKey)
+        {
+            KeyName = string.Empty;
+            KeyValue.Clear();
+            KeyValueProblem = null;
+        }
+
+        // A password the person entered stays; one keypaste generated follows the next kind, as a new form of it would start.
+        var typedPassword = _hasPassword && Password.HasValue && !Password.IsGenerated;
+        _hasUsername = next.Fields.Contains(NewItemField.Username) || Username.Trim().Length > 0;
+        _hasPassword = next.Fields.Contains(NewItemField.Password) || typedPassword;
+        _hasUrl = next.Fields.Contains(NewItemField.Url) || Url.Trim().Length > 0;
+        _hasOneTimeCode = next.Fields.Contains(NewItemField.OneTimeCode) || OneTimeCode.HasValue;
+        _hasHost = keepsHost;
+        _hasEngine = template == ItemTemplate.Database;
+        _hasConnectionString = template == ItemTemplate.Database;
+        _hasKey = template == ItemTemplate.ApiKey;
+
+        // A standard field the next kind's template leaves out keeps its row, since every KeePass item has one.
+        carried.AddRange(new (bool Kept, NewItemField Field, string Label)[]
+        {
+            (typedPassword, NewItemField.Password, Strings.Password),
+            (Url.Trim().Length > 0 && Url.Trim() != _presetUrl, NewItemField.Url, Strings.Website),
+            (OneTimeCode.HasValue, NewItemField.OneTimeCode, Strings.OneTimeCode),
+            (Notes.Trim().Length > 0, NewItemField.Notes, Strings.Notes),
+        }.Where(standard => standard.Kept && !next.Fields.Contains(standard.Field)).Select(standard => standard.Label));
+
+        foreach (var field in new[] { NewItemField.Notes, NewItemField.Tags })
+        {
+            var keeps = next.Fields.Contains(field) || (field == NewItemField.Notes ? Notes.Trim().Length > 0 : Tags.Any(chip => chip.Tag != was.Tag) || DraftTag.Trim().Length > 0);
+
+            if (keeps)
+            {
+                _added.Add(field);
+            }
+            else
+            {
+                _added.Remove(field);
+            }
+        }
+
+        // The tag that made the item a card or an identity goes with its kind, and the next kind's comes.
+        Tags = [.. Tags.Where(chip => chip.Tag != was.Tag)];
+
+        if (next.Tag is { } tag && Tags.All(chip => chip.Tag != tag))
+        {
+            Tags = [new EntryTagChip(tag, RemoveTag), .. Tags];
+        }
+
+        _presetTags = [.. _presetTags.Where(preset => preset != was.Tag).Concat(next.Tag is { } added ? [added] : [])];
+        _template = template;
+
+        foreach (var preset in next.CustomFields)
+        {
+            AddPreset(preset);
+        }
+
+        foreach (var field in moved)
+        {
+            var into = CustomFields.FirstOrDefault(custom => custom.IsPreset && custom.Name == field.Name && (custom.IsProtected || !field.IsProtected));
+
+            if (into is not null)
+            {
+                into.Take(field);
+            }
+            else
+            {
+                // A template's field is written with no type of its own, so a carried one is typed as a new field is, a hidden one always Secret.
+                var type = field.IsProtected ? FieldType.Secret : FieldTypeGuesser.Guess(field.Name, field.Value, isProtected: false);
+                var custom = NewItemCustomField.CarriedFrom(field, type, RemoveCustomField, _clipboard);
+                custom.ValueChanged += RefreshDatabaseUrl;
+                CustomFields.Add(custom);
+                carried.Add(field.Name);
+            }
+
+            field.Dispose();
+        }
+
+        if (_hasEngine)
+        {
+            Engine ??= DatabaseEngines.All[0];
+            Generator.LeaveOutSymbolsForDatabase();
+        }
+        else
+        {
+            Engine = null;
+
+            if (from == ItemTemplate.Database)
+            {
+                Generator.TakeBackSymbols();
+            }
+        }
+
+        if (!typedPassword)
+        {
+            // A Wi-Fi network's password is the one its router already has, so the form waits for it to be typed.
+            SetProperty(ref _generatePassword, template != ItemTemplate.Wifi, nameof(GeneratePassword));
+
+            if (_hasPassword && _generatePassword)
+            {
+                FillPassword();
+            }
+            else
+            {
+                Password.Clear();
+            }
+        }
+
+        _carried = carried;
+        _carriedFrom = was.Label;
+        ShowCarried();
+        OnPropertyChanged(nameof(Template));
+        OnPropertyChanged(nameof(SelectedTemplate));
+        OnPropertyChanged(nameof(SwitchTemplates));
+        OnPropertyChanged(nameof(ChangeKindSpoken));
+        OnPropertyChanged(nameof(HostExample));
+        OnPropertyChanged(nameof(ShownTags));
+        SwitchTemplateCommand.NotifyCanExecuteChanged();
+        FieldsChanged();
+    }
+
+    /// <summary>Shows what a switch carried over as <see cref="CarryOverShown"/> says.</summary>
+    private void ShowCarried()
+    {
+        foreach (var field in CustomFields)
+        {
+            field.ShowsCarried = field.IsCarried && _carryOverShown == CarryOverShown.Marked;
+        }
+
+        OnPropertyChanged(nameof(CarriedOver));
+        OnPropertyChanged(nameof(HasCarriedOver));
     }
 
     /// <summary>

@@ -108,7 +108,7 @@ public sealed class NewItemSheetTests
         AssertEdged(title);
         Assert.Contains("title-input", title.Classes);
         Assert.Equal(Avalonia.Media.TextAlignment.Center, title.TextAlignment);
-        var tile = shell.Named<Panel>("NewItemTile");
+        var tile = shell.Named<Button>("NewItemTile");
         Assert.True(Math.Abs(Centre(tile, shell) - Centre(sheet, shell)) < 1, "the tile is not centred");
 
         var rows = shell.Named<ScrollViewer>("NewItemRows").GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible).ToList();

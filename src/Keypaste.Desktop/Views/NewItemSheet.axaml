@@ -15,7 +15,10 @@
     <DataTemplate x:Key="CustomFieldRow" x:DataType="vm:NewItemCustomField">
       <ctl:FieldRow Classes="item-field adaptive" Label="{Binding Name}" Classes.top-label="{Binding TakesLines}">
         <ctl:FieldRow.LabelContent>
-          <TextBox Classes="name-input size-12" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+          <StackPanel Spacing="2" IsVisible="{Binding !IsPreset}">
+            <TextBox Classes="name-input size-12" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+            <TextBlock Classes="caption" Margin="4,0,0,0" Text="{x:Static res:Strings.CarriedOver}" IsVisible="{Binding ShowsCarried}" />
+          </StackPanel>
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>
           <Panel>
@@ -254,10 +257,30 @@
               <Border Classes="group">
                 <StackPanel>
                   <StackPanel Spacing="10" Margin="14,20,14,12">
-                    <Panel x:Name="NewItemTile" Width="64" Height="64" HorizontalAlignment="Center">
-                      <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
-                      <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Panel>
+                    <!-- The item's icon switches its kind, and with it the template; what was filled in carries over (F-3). -->
+                    <Button x:Name="NewItemTile" Classes="ghost kind-tile" Width="64" Height="64" Padding="0" HorizontalAlignment="Center"
+                            ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
+                      <Panel>
+                        <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource KpBorderDefault}" StrokeThickness="1" StrokeDashArray="3,3" />
+                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="26" Foreground="{DynamicResource KpTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Panel>
+                      <Button.Flyout>
+                        <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
+                          <ctl:ButtonMenu.ItemContainerTheme>
+                            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:NewItemKindOption">
+                              <Setter Property="Header" Value="{Binding Label}" />
+                              <Setter Property="Command" Value="{Binding Command}" />
+                              <Setter Property="CommandParameter" Value="{Binding Template}" />
+                              <Setter Property="Icon">
+                                <Template>
+                                  <ctl:KpIcon Icon="{Binding Icon}" Size="14" />
+                                </Template>
+                              </Setter>
+                            </ControlTheme>
+                          </ctl:ButtonMenu.ItemContainerTheme>
+                        </ctl:ButtonMenu>
+                      </Button.Flyout>
+                    </Button>
                     <TextBox x:Name="NewItemTitle" Classes="title title-input size-20" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Title}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                     <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True"
                                Classes="caption danger"
@@ -265,6 +288,8 @@
                                TextAlignment="Center"
                                IsVisible="{Binding HasTitleProblem}"
                                ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
+                    <TextBlock x:Name="NewItemCarriedOver" Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
+                               IsVisible="{Binding HasCarriedOver}" ctl:Announcer.Says="{Binding CarriedOver}" Text="{Binding CarriedOver}" />
                   </StackPanel>
                   <Border Classes="divider" Margin="14,0" IsVisible="{Binding HasPresetRows}" />
                   <ctl:GroupedRows IsVisible="{Binding HasPresetRows}">
