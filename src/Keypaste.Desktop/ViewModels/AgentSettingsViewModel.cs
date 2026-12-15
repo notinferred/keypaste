@@ -231,9 +231,15 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
                 OnPropertyChanged(nameof(IsConfirming));
                 OnPropertyChanged(nameof(ConfirmText));
                 OnPropertyChanged(nameof(ConfirmAction));
+                OnPropertyChanged(nameof(Form));
             }
         }
     }
+
+    /// <summary>The waiting change as DESIGN's Confirmation form draws it, or null.</summary>
+    internal LooseningForm? Form => Confirming is { } waiting
+        ? new LooseningForm(waiting.Title, waiting.Text, waiting.Facts, waiting.Action, Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere, ConfirmAllowCommand, CancelAllowCommand)
+        : null;
 
     /// <summary>Whether a change that releases a kind unasked waits on the person's confirmation.</summary>
     internal bool IsConfirming => Confirming is not null;
@@ -464,7 +470,11 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
             toDefaults,
             $"{made} Each release is recorded in the log.",
             RuledType.All,
-            released);
+            released)
+        {
+            Title = $"Let {Shown} follow Every agent?",
+            Facts = [new("Agent", Shown), new("Types released", Capitalized(Joined(released.Select(type => type.Shown)))), new("Rule", "Every agent's, each type's default")],
+        };
     }
 
     /// <summary>Sets one kind: Allow, and the default where it is Allow, ask first; Ask and Block are made at once.</summary>
@@ -477,10 +487,14 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         {
             Message = string.Empty;
             Confirming = new Pending(
-                allows,
+                LooseningForm.StatementOf(Own(category), allows),
                 loosening == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
                 held => Confirmed(held, Own(category), loosening, allows),
-                loosening == AccessRule.Allow ? $"{Shown} gets {shown} without asking. Each release is recorded in the log." : $"You're asked before {Shown} gets {shown}.");
+                loosening == AccessRule.Allow ? $"{Shown} gets {shown} without asking. Each release is recorded in the log." : $"You're asked before {Shown} gets {shown}.")
+            {
+                Title = LooseningForm.TitleOf(Own(category), loosening),
+                Facts = LooseningForm.FactsOf(Own(category), loosening),
+            };
             return;
         }
 
@@ -488,12 +502,16 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         {
             Message = string.Empty;
             Confirming = new Pending(
-                rules.AllowConfirmation(Own(category), null),
+                LooseningForm.StatementOf(Own(category), rules.AllowConfirmation(Own(category), null)),
                 Strings.UseTheDefault,
                 held => Confirmed(held, Own(category), null, rules.AllowConfirmation(Own(category), null)),
                 $"{Shown} gets {shown} without asking, as the default says. Each release is recorded in the log.",
                 [category],
-                [category]);
+                [category])
+            {
+                Title = $"Let {Shown} follow the default for {shown}?",
+                Facts = LooseningForm.FactsOf(Own(category), null),
+            };
             return;
         }
 
@@ -578,5 +596,12 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     /// <param name="Made">What the message says once it holds.</param>
     /// <param name="Following">The kinds it sets to follow the default, or null for an Allow.</param>
     /// <param name="Released">Which of them the default then released unasked, as <paramref name="Text"/> names them.</param>
-    private sealed record Pending(string Text, string Action, Func<AgentRules, AgentRules> Change, string Made, IReadOnlyList<RuledType>? Following = null, IReadOnlyList<RuledType>? Released = null);
+    private sealed record Pending(string Text, string Action, Func<AgentRules, AgentRules> Change, string Made, IReadOnlyList<RuledType>? Following = null, IReadOnlyList<RuledType>? Released = null)
+    {
+        /// <summary>The action, asked, as the form's title.</summary>
+        public string Title { get; init; } = string.Empty;
+
+        /// <summary>What the change covers.</summary>
+        public IReadOnlyList<LooseningFact> Facts { get; init; } = [];
+    }
 }

@@ -358,16 +358,9 @@
                                 </ItemsControl.ItemTemplate>
                               </ItemsControl>
                             </Expander>
-                            <Border Name="AgentAllowConfirmation" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
-                                    ctl:FormKeys.Cancel="{Binding CancelAllowCommand}">
-                              <StackPanel Spacing="8">
-                                <TextBlock Name="AgentAllowConfirmationText" Text="{Binding ConfirmText}" TextWrapping="Wrap" Classes="primary size-13" />
-                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere}" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                  <Button Name="AgentCancelAllow" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelAllowCommand}" />
-                                  <Button Name="AgentConfirmAllow" Classes="sm" Content="{Binding ConfirmAction}" Command="{Binding ConfirmAllowCommand}" />
-                                </StackPanel>
-                              </StackPanel>
+                            <Border Name="AgentAllowConfirmation" Classes="group padded" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True"
+                                    BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="1">
+                              <views:LooseningFormView DataContext="{Binding Form}" />
                             </Border>
                           </StackPanel>
                         </Panel>

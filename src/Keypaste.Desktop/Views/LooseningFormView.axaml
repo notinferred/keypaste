@@ -1,0 +1,46 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.LooseningFormView"
+             x:DataType="vm:LooseningForm">
+
+  <!-- DESIGN's Confirmation form for a change that gives agents more: the action asked, one warn-boxed statement of exactly what it
+       allows, what it covers, then Cancel, the default, and a button named for the action. -->
+  <StackPanel Spacing="12" ctl:FormKeys.Cancel="{Binding Cancel}">
+    <TextBlock Name="LooseningTitle" Classes="size-13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+               AutomationProperties.HeadingLevel="3" Text="{Binding Title}" />
+    <Panel>
+      <Border Background="{DynamicResource KpWarn}" Opacity="0.08" CornerRadius="{DynamicResource KpRadiusCard}" />
+      <Border BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" Opacity="0.35" CornerRadius="{DynamicResource KpRadiusCard}" />
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="12,10">
+        <ctl:KpIcon Icon="triangle-alert" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+        <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpTextPrimary}"
+                   ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
+      </Grid>
+    </Panel>
+    <Border Classes="group" IsVisible="{Binding HasFacts}" BorderBrush="{DynamicResource KpBorderSubtle}" BorderThickness="1">
+      <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <ctl:GroupedRows />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:LooseningFact">
+            <ctl:FieldRow Label="{Binding Name}">
+              <TextBlock Classes="size-13" Text="{Binding Value}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
+            </ctl:FieldRow>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Caption}" />
+      <Button Grid.Column="1" Name="CancelLoosening" Classes="sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding Cancel}" />
+      <Button Grid.Column="2" Name="ConfirmLoosening" Classes="sm primary" Content="{Binding Action}" Command="{Binding Confirm}" />
+    </Grid>
+  </StackPanel>
+
+</UserControl>

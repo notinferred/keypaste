@@ -200,6 +200,101 @@ public sealed class AgentRulesViewModelTests : IDisposable
         Assert.True(Choice(model, FieldType.Secret, AccessRule.Ask).IsChosen);
     }
 
+    [Fact]
+    public void A_narrowing_rule_for_a_project_is_set_listed_and_removed_at_once()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        Scope(model, FieldType.Secret, agent: null, project: "acme", AccessRule.Block);
+
+        model.AddRuleCommand.Press();
+
+        Assert.False(model.IsConfirming);
+        Assert.Equal(AccessRule.Block, Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+        var row = Assert.Single(model.ScopedRules);
+        Assert.Equal("Secrets for every agent in project acme", row.Scope);
+        Assert.Contains(model.ProjectOptions, option => option.Name == "acme");
+
+        model.RemoveRuleCommand.Press(row);
+
+        Assert.False(model.IsConfirming);
+        Assert.Null(Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+        Assert.Empty(model.ScopedRules);
+    }
+
+    /// <summary>A scoped Allow is put to the person as the Confirmation form, naming its scope, and holds only once confirmed.</summary>
+    [Fact]
+    public void A_scoped_allow_holds_only_once_confirmed()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        Scope(model, FieldType.Secret, agent: null, project: "acme", AccessRule.Allow);
+
+        model.AddRuleCommand.Press();
+
+        Assert.True(model.IsConfirming);
+        var form = Assert.IsType<LooseningForm>(model.Form);
+        Assert.Equal("Allow Every agent to get secrets without asking?", form.Title);
+        Assert.Equal("Every agent will receive every secret value without asking (the value).", form.Statement);
+        Assert.Contains(new LooseningFact("Project", "acme"), form.Facts);
+        Assert.Null(Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+
+        form.Confirm.Execute(null);
+
+        Assert.False(model.IsConfirming);
+        Assert.Equal(AccessRule.Allow, Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+        Assert.Equal(AccessRule.Ask, Held(FieldType.Secret));
+    }
+
+    /// <summary>A rule naming a private key for one agent says it releases the raw key, and Cancel leaves the rules as they were.</summary>
+    [Fact]
+    public void Cancel_leaves_the_rules_unchanged_and_a_private_key_rule_says_it_releases_the_raw_value()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        var before = Rules();
+        Scope(model, FieldType.PrivateKey, agent: "claude-code", project: null, AccessRule.Allow);
+
+        model.AddRuleCommand.Press();
+
+        Assert.True(model.IsConfirming);
+        Assert.Contains("This releases the raw private key itself", model.ConfirmText, StringComparison.Ordinal);
+        Assert.Contains(new LooseningFact("Agent", "claude-code"), model.Form!.Facts);
+
+        model.CancelGrantCommand.Press();
+
+        Assert.False(model.IsConfirming);
+        Assert.Equal(before, Rules());
+        Assert.Null(Rules().RuleFor(new RuledType(FieldType.PrivateKey), "claude-code"));
+    }
+
+    /// <summary>Removing a Block that holds back an Allow releases values unasked, so the removal is confirmed first.</summary>
+    [Fact]
+    public void Removing_a_scoped_block_under_an_allow_is_confirmed_first()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+        model.ChooseCommand.Press(Choice(model, FieldType.Secret, AccessRule.Allow));
+        model.ConfirmGrantCommand.Press();
+        Scope(model, FieldType.Secret, agent: null, project: "acme", AccessRule.Block);
+        model.AddRuleCommand.Press();
+        var row = Assert.Single(model.ScopedRules);
+
+        model.RemoveRuleCommand.Press(row);
+
+        Assert.True(model.IsConfirming);
+        Assert.Equal("Remove rule", model.ConfirmAction);
+        Assert.Equal(AccessRule.Block, Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+
+        model.ConfirmGrantCommand.Press();
+
+        Assert.Null(Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
+    }
+
+    private static void Scope(AgentRulesViewModel model, FieldType type, string? agent, string? project, AccessRule rule)
+    {
+        model.NewType = model.TypeOptions.Single(option => option.Type == new RuledType(type));
+        model.NewAgent = new ScopeOption(agent ?? "Every agent", Name: agent);
+        model.NewProject = new ScopeOption(project ?? "Every project", Name: project);
+        model.ChooseNewRuleCommand.Press(model.NewRuleChoices.Single(choice => choice.Rule == rule));
+    }
+
     private AccessRule Held(FieldType type) => Rules().ForTarget(new RuledType(type)).Rule;
 
     private AgentRules Rules()

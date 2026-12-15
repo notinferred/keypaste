@@ -52,7 +52,7 @@ public sealed class AgentRulesMenuTests
         // Text values are Allow by default, so following the defaults again is confirmed first.
         Choose(agents, Single(agents, "AgentAsks"), "Each category's default");
         Assert.StartsWith("Claude Code will receive every text, URL, email", ConfirmationText(agents), StringComparison.Ordinal);
-        Press(agents, "AgentConfirmAllow");
+        Press(agents, "ConfirmLoosening");
 
         rules = Sealed(agents);
         Assert.All(RuledType.All, category => Assert.Null(rules.RuleFor(category, _agent)));
@@ -113,7 +113,7 @@ public sealed class AgentRulesMenuTests
                 if (Confirmation(agents).IsEffectivelyVisible)
                 {
                     Assert.Equal(before, after);
-                    Press(agents, "AgentCancelAllow");
+                    Press(agents, "CancelLoosening");
                     Assert.Equal(before, Released(Sealed(agents)));
                 }
                 else
@@ -126,7 +126,7 @@ public sealed class AgentRulesMenuTests
         Reset(agents);
         Choose(agents, Menu(agents, "Notes"), "Allow without asking (default)");
         Assert.Contains("every note value without asking", ConfirmationText(agents), StringComparison.Ordinal);
-        Press(agents, "AgentConfirmAllow");
+        Press(agents, "ConfirmLoosening");
         Assert.Null(Sealed(agents).RuleFor(new RuledType(FieldType.Note), _agent));
         Assert.Contains(new RuledType(FieldType.Note), Released(Sealed(agents)));
     });
@@ -147,12 +147,12 @@ public sealed class AgentRulesMenuTests
         Assert.Equal("Claude Code will receive every note value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
         Change(agents, "every agent", rules => rules.Allowing(FieldType.Secret));
-        Press(agents, "AgentConfirmAllow");
+        Press(agents, "ConfirmLoosening");
 
         Assert.Equal(AccessRule.Ask, Sealed(agents).RuleFor(new RuledType(FieldType.Secret), _agent));
         Assert.Equal("Claude Code will receive every secret and note value without asking, as the defaults give every agent.", ConfirmationText(agents));
 
-        Press(agents, "AgentConfirmAllow");
+        Press(agents, "ConfirmLoosening");
         Assert.All(RuledType.All, category => Assert.Null(Sealed(agents).RuleFor(category, _agent)));
     });
 
@@ -230,7 +230,7 @@ public sealed class AgentRulesMenuTests
     private static string ConfirmationText(AgentsFirstLevelTests.Agents agents)
     {
         Assert.True(Confirmation(agents).IsEffectivelyVisible);
-        return Confirmation(agents).GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "AgentAllowConfirmationText").Text!;
+        return Confirmation(agents).GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "LooseningStatement").Text!;
     }
 
     /// <summary>The entries the open menu draws a check beside.</summary>
