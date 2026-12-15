@@ -1,0 +1,201 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography.X509Certificates;
+
+namespace Keypaste.Core;
+
+/// <summary>What identifies a private key without showing it: its kind, such as <c>ED25519</c>, and its SHA256 fingerprint as <c>ssh-keygen -l</c> writes it.</summary>
+/// <param name="KeyType">The key's kind, upper-case.</param>
+/// <param name="Fingerprint">Such as <c>SHA256:koeAjKq…</c>.</param>
+public sealed record PrivateKeyFacts(string KeyType, string Fingerprint);
+
+/// <summary>What a certificate says about itself, for its row's boxed table.</summary>
+/// <param name="Subject">Its subject's distinguished name.</param>
+/// <param name="Issuer">Its issuer's common name, or its whole name when it has none.</param>
+/// <param name="Expires">When it stops being valid.</param>
+/// <param name="Names">The DNS names it covers, from its subject alternative names.</param>
+public sealed record CertificateFacts(string Subject, string Issuer, DateTimeOffset Expires, IReadOnlyList<string> Names);
+
+/// <summary>Reads what identifies a Private key or a Certificate field from its value, so the app can show that instead of the value.</summary>
+public static class FieldFacts
+{
+    private const string _openSshBegin = "-----BEGIN OPENSSH PRIVATE KEY-----";
+    private const string _openSshEnd = "-----END OPENSSH PRIVATE KEY-----";
+    private static readonly byte[] _openSshMagic = "openssh-key-v1\0"u8.ToArray();
+
+    /// <summary>A private key's kind and fingerprint, read from its public half; an encrypted OpenSSH key's public half is stored in the clear.</summary>
+    /// <param name="value">The field's value: an OpenSSH or PKCS#8 PEM private key.</param>
+    /// <param name="facts">The facts, when they can be read.</param>
+    /// <returns>Whether the value is a key whose public half can be read without its passphrase.</returns>
+    public static bool TryReadPrivateKey(string? value, [NotNullWhen(true)] out PrivateKeyFacts? facts)
+    {
+        facts = null;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        try
+        {
+            return TryReadOpenSsh(value, out facts) || TryReadPkcs(value, out facts);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException or ArgumentException)
+        {
+            facts = null;
+            return false;
+        }
+    }
+
+    /// <summary>A PEM certificate's subject, issuer, expiry and names.</summary>
+    /// <param name="value">The field's value.</param>
+    /// <param name="facts">The facts, when the value is a certificate.</param>
+    /// <returns>Whether it is one.</returns>
+    public static bool TryReadCertificate(string? value, [NotNullWhen(true)] out CertificateFacts? facts)
+    {
+        facts = null;
+
+        if (string.IsNullOrWhiteSpace(value) || !value.Contains("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var certificate = X509Certificate2.CreateFromPem(value);
+            var issuer = certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: true);
+            List<string> names = [];
+
+            if (certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault() is { } alternative)
+            {
+                names.AddRange(alternative.EnumerateDnsNames());
+            }
+
+            facts = new CertificateFacts(certificate.Subject, issuer.Length > 0 ? issuer : certificate.Issuer, new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), names);
+            return true;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The days left before a certificate expires, counted in whole days from <paramref name="now"/>; negative once it has.</summary>
+    /// <param name="facts">The certificate.</param>
+    /// <param name="now">Now.</param>
+    /// <returns>The days.</returns>
+    public static int DaysLeft(CertificateFacts facts, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return (int)Math.Floor((facts.Expires - now).TotalDays);
+    }
+
+    private static bool TryReadOpenSsh(string value, out PrivateKeyFacts? facts)
+    {
+        facts = null;
+        var begin = value.IndexOf(_openSshBegin, StringComparison.Ordinal);
+        var end = value.IndexOf(_openSshEnd, StringComparison.Ordinal);
+
+        if (begin < 0 || end < begin)
+        {
+            return false;
+        }
+
+        var body = Convert.FromBase64String(string.Concat(value[(begin + _openSshBegin.Length)..end].Where(c => !char.IsWhiteSpace(c))));
+
+        if (!body.AsSpan().StartsWith(_openSshMagic))
+        {
+            return false;
+        }
+
+        var reader = new WireReader(body, _openSshMagic.Length);
+        _ = reader.String(); // cipher
+        _ = reader.String(); // KDF
+        _ = reader.String(); // KDF options
+
+        if (reader.UInt32() < 1)
+        {
+            return false;
+        }
+
+        var publicKey = reader.String().ToArray();
+        var kind = Encoding.ASCII.GetString(new WireReader(publicKey, 0).String());
+        facts = new PrivateKeyFacts(KindOf(kind), "SHA256:" + Convert.ToBase64String(SHA256.HashData(publicKey)).TrimEnd('='));
+        return true;
+    }
+
+    private static bool TryReadPkcs(string value, out PrivateKeyFacts? facts)
+    {
+        facts = null;
+
+        if (!value.Contains("-----BEGIN ", StringComparison.Ordinal) || !value.Contains("PRIVATE KEY-----", StringComparison.Ordinal)
+            || value.Contains("ENCRYPTED PRIVATE KEY", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var make in new Func<AsymmetricAlgorithm>[] { () => RSA.Create(), () => ECDsa.Create() })
+        {
+            using var key = make();
+
+            try
+            {
+                key.ImportFromPem(value);
+            }
+            catch (Exception ex) when (ex is CryptographicException or ArgumentException)
+            {
+                continue;
+            }
+
+            var spki = key.ExportSubjectPublicKeyInfo();
+            var kind = key switch
+            {
+                RSA rsa => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"RSA {rsa.KeySize}"),
+                ECDsa ec => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ECDSA P-{ec.KeySize}"),
+                _ => "KEY",
+            };
+
+            facts = new PrivateKeyFacts(kind, "SHA256:" + Convert.ToBase64String(SHA256.HashData(spki)).TrimEnd('='));
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string KindOf(string sshName) => sshName switch
+    {
+        "ssh-ed25519" => "ED25519",
+        "ssh-rsa" => "RSA",
+        "ssh-dss" => "DSA",
+        _ when sshName.StartsWith("ecdsa-sha2-nistp", StringComparison.Ordinal) => "ECDSA P-" + sshName["ecdsa-sha2-nistp".Length..],
+        _ when sshName.StartsWith("sk-", StringComparison.Ordinal) => "SECURITY KEY",
+        _ => InvariantUpper.Of(sshName),
+    };
+
+    /// <summary>Reads SSH's wire format: big-endian lengths before each string.</summary>
+    private ref struct WireReader(ReadOnlySpan<byte> data, int at)
+    {
+        private readonly ReadOnlySpan<byte> _data = data;
+        private int _at = at;
+
+        public uint UInt32()
+        {
+            var value = BinaryPrimitives.ReadUInt32BigEndian(_data[_at..]);
+            _at += 4;
+            return value;
+        }
+
+        public ReadOnlySpan<byte> String()
+        {
+            var length = checked((int)UInt32());
+
+            if (length < 0 || _at + length > _data.Length)
+            {
+                throw new FormatException("an SSH string runs past its key");
+            }
+
+            var value = _data.Slice(_at, length);
+            _at += length;
+            return value;
+        }
+    }
+}

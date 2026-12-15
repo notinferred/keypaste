@@ -1,0 +1,75 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+[Trait("Level", "Unit")]
+public sealed class FieldFactsTests
+{
+    /// <summary>A demo key made for these tests, never used anywhere; ssh-keygen -l gives its fingerprint as below.</summary>
+    internal const string DemoOpenSshKey = """
+        -----BEGIN OPENSSH PRIVATE KEY-----
+        b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+        QyNTUxOQAAACBAPdR/Igae9N/zANLfNXC4aOoV5//hvQIFzXkpPmALEwAAAJBoA/rSaAP6
+        0gAAAAtzc2gtZWQyNTUxOQAAACBAPdR/Igae9N/zANLfNXC4aOoV5//hvQIFzXkpPmALEw
+        AAAEA7yXA6HjFLgw/IeBaSSKfmrCh434khLHzyA4PwNW0p1UA91H8iBp703/MA0t81cLho
+        6hXn/+G9AgXNeSk+YAsTAAAAC2RlcGxveUBhY21lAQI=
+        -----END OPENSSH PRIVATE KEY-----
+        """;
+
+    [Fact]
+    public void An_openssh_key_gives_its_kind_and_the_fingerprint_ssh_keygen_gives()
+    {
+        Assert.True(FieldFacts.TryReadPrivateKey(DemoOpenSshKey, out var facts));
+        Assert.Equal("ED25519", facts.KeyType);
+        Assert.Equal("SHA256:koeAjKqLBqXOX+tpPSqA1Qy/eOBcrCU6pk3FR8QbJvY", facts.Fingerprint);
+    }
+
+    [Fact]
+    public void A_pkcs8_key_gives_its_kind_and_a_fingerprint()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.True(FieldFacts.TryReadPrivateKey(key.ExportPkcs8PrivateKeyPem(), out var facts));
+        Assert.Equal("ECDSA P-256", facts.KeyType);
+        Assert.StartsWith("SHA256:", facts.Fingerprint, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not a key")]
+    [InlineData("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----")]
+    public void Anything_else_gives_nothing(string value) => Assert.False(FieldFacts.TryReadPrivateKey(value, out _));
+
+    [Fact]
+    public void A_certificate_gives_its_subject_issuer_expiry_and_names()
+    {
+        var expires = new DateTimeOffset(2027, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        var pem = DemoCertificate("api.acme.dev", expires, "api.acme.dev", "acme.dev");
+
+        Assert.True(FieldFacts.TryReadCertificate(pem, out var facts));
+        Assert.Equal("CN=api.acme.dev", facts.Subject);
+        Assert.Equal("api.acme.dev", facts.Issuer);
+        Assert.Equal(expires, facts.Expires);
+        Assert.Equal(["api.acme.dev", "acme.dev"], facts.Names);
+        Assert.Equal(20, FieldFacts.DaysLeft(facts, expires.AddDays(-20)));
+        Assert.False(FieldFacts.TryReadCertificate("not a certificate", out _));
+    }
+
+    /// <summary>A self-signed certificate's PEM, for screens and tests.</summary>
+    internal static string DemoCertificate(string subject, DateTimeOffset expires, params string[] names)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest($"CN={subject}", key, HashAlgorithmName.SHA256);
+        var alternative = new SubjectAlternativeNameBuilder();
+
+        foreach (var name in names)
+        {
+            alternative.AddDnsName(name);
+        }
+
+        request.CertificateExtensions.Add(alternative.Build());
+        using var certificate = request.CreateSelfSigned(expires.AddYears(-1), expires);
+        return certificate.ExportCertificatePem();
+    }
+}
