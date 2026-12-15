@@ -61,22 +61,17 @@ public static class TotpSetup
     /// <param name="fieldName">The field's name.</param>
     public static bool Removes(string fieldName) => TotpSpec.KeePassXcFields.Contains(fieldName, StringComparer.Ordinal);
 
-    /// <summary>The code a setup gives now, so the person can check it against the site before it is saved; null when it is refused.</summary>
+    /// <summary>
+    /// The TOTP a setup gives, so the person can check its codes against the site before it is saved; null when it is refused. The caller
+    /// disposes it, which zeroes its seed, and computes each code from it without reading the setup again.
+    /// </summary>
     /// <param name="setup">An <c>otpauth://totp/</c> URI or a base32 setup key, as typed so far.</param>
-    /// <param name="clock">The clock the code is computed at.</param>
-    /// <returns>The current code and its time left, or null.</returns>
-    public static TotpCode? CurrentCode(string setup, TimeProvider clock)
+    /// <returns>The spec, or null.</returns>
+    public static TotpSpec? Read(string setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
-        ArgumentNullException.ThrowIfNull(clock);
 
-        if (Compose(setup, string.Empty, out _) is not { } uri)
-        {
-            return null;
-        }
-
-        using var spec = TotpSpec.FromUri(uri, out _);
-        return spec?.Code(clock);
+        return Compose(setup, string.Empty, out _) is { } uri ? TotpSpec.FromUri(uri, out _) : null;
     }
 
     /// <summary>The <c>otp</c> URI a setup is kept as, or null when it is refused.</summary>

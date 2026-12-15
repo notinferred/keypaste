@@ -1086,6 +1086,17 @@
 
                   <!-- What the item holds, one card of rows, each only once it holds something: a value's copy icon, and a hidden one's eye, at its row's end
                        while the row is pointed at or holds the keyboard; a click on a plain value selects it, and the item's menus and the row's context menu hold the rest. -->
+                  <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
+                  <Popup x:Name="LooseningPopup"
+                         PlacementTarget="{Binding #ItemFields}"
+                         Placement="Center"
+                         IsOpen="{Binding ShowsLoosening}"
+                         ShouldUseOverlayLayer="True">
+                    <Border x:Name="TypeLoosening" Classes="dialog" Width="520">
+                      <views:LooseningFormView DataContext="{Binding Loosening}" />
+                    </Border>
+                  </Popup>
+
                   <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->
                   <Popup x:Name="OpenedNotePopup"
                          PlacementTarget="{Binding #ItemFields}"
@@ -1167,6 +1178,7 @@
                             </ctl:FieldRow>
                           </ctl:GroupedRows>
                         </Border>
+                        <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
                         <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
                         <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />
                       </StackPanel>

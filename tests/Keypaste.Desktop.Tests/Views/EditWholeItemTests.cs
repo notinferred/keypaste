@@ -65,7 +65,7 @@ public sealed class EditWholeItemTests
     public Task A_field_and_a_tag_are_added_and_removed_and_a_type_changes_in_the_same_save() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-fields-");
-        OpenGithub(shell);
+        var entries = OpenGithub(shell);
         var revisions = Revisions(shell, _github);
 
         PressEdit(shell);
@@ -82,6 +82,11 @@ public sealed class EditWholeItemTests
         Press(shell, PhysicalKey.Enter);
         Assert.True(shell.Named<Button>("SaveEdit").IsEffectivelyVisible, "Return in the tag box saved instead of adding the tag");
         PressButton(shell, "SaveEdit");
+
+        // The token made Text gives agents its value without asking, which the rules' sheet confirms first.
+        Assert.NotNull(entries.Detail!.Loosening);
+        entries.Detail.Loosening!.Confirm.Execute(null);
+        RenderedShell.Drain();
 
         // The token stops being protected, which Save says before Save again writes it.
         Assert.Contains("API_TOKEN will no longer be protected.", shell.Named<Border>("SaveLines").GetVisualDescendants().OfType<TextBlock>().Select(line => line.Text));

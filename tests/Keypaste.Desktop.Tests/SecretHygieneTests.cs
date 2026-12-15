@@ -724,6 +724,41 @@ public sealed class SecretHygieneTests
         Assert.Equal(answeredBefore, Probe(entries).Answered);
     }
 
+    /// <summary>A Note opened to read, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
+    [Fact]
+    public void A_lock_takes_an_opened_note_type_and_rules_and_a_setup_code()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.All[0];
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelTitle);
+        var detail = entries.Detail!;
+        var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
+
+        detail.OpenNote(token);
+        Assert.Equal(SentinelFieldValue, detail.OpenedNote!.Reveal());
+        detail.OpenTypeAndRules(token);
+        detail.BeginSetTotpCommand.Execute(null);
+
+        foreach (var c in "JBSWY3DPEHPK3PXP")
+        {
+            detail.NewTotp.Type(c);
+        }
+
+        Assert.True(detail.HasSetupCode);
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Null(detail.OpenedNote);
+        Assert.Null(detail.TypeAndRules);
+        Assert.Equal(string.Empty, detail.SetupCode);
+        Assert.All(Surface(detail), text => Assert.DoesNotContain(SentinelFieldValue, text, StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// The recent list records the vault's path — which is the point — and nothing from inside it.
     /// </summary>

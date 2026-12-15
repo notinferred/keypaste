@@ -59,6 +59,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private readonly IWebLauncher? _web;
     private readonly Action<Action> _post;
     private readonly IVaultFilePicker? _picker;
+
+    // Set once the person confirmed the looser types an edit gives, until the edit ends.
+    private bool _looseningConfirmed;
     private EntryTotpRow? _totp;
     private string _entryPath;
     private string _title;
@@ -153,7 +156,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewPasswordRevealed = new SecretFieldReveal(NewPassword, this);
         NewPassword.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasswordChanged));
         NewTotp = new SecretField(clipboard);
-        NewTotp.PropertyChanged += (_, _) => CheckSetupCode();
+        NewTotp.PropertyChanged += (_, _) => SetupChanged();
         _restored = restored;
         History = new EntryHistoryViewModel(session, clipboard, this, Restored);
 
@@ -1487,7 +1490,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle = string.Empty;
         CloseTotpForms();
         NewTotp.Dispose();
-        _setupCodeTimer?.Dispose();
+        ForgetSetup();
+        OpenedNote = null;
+        TypeAndRules = null;
+        Loosening = null;
         Environments = [];
         DraftTag = string.Empty;
         NewPassword.Dispose();
@@ -2186,6 +2192,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void EndEdit()
     {
         IsEditing = false;
+        _looseningConfirmed = false;
+        Loosening = null;
         _usedInEdit = false;
         _passwordFromPopover = false;
         NewPassword.Clear();
@@ -2216,6 +2224,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (RefusesWithdrawn(NewPassword) || AllEditedFields.Any(row => RefusesWithdrawn(row.Value)))
         {
+            return;
+        }
+
+        // A field given a type that lets agents get more is confirmed first, in the rules' sheet; Cancel leaves the edit open as it is.
+        if (!_looseningConfirmed
+            && AllEditedFields.Where(row => !row.IsNew && row.IsNamed && Loosens(row.OpenedType, row.Type)).Select(row => (row.Name.Trim(), row.OpenedType, row.Type)).ToList() is { Count: > 0 } looser)
+        {
+            AskLoosening(looser, () =>
+            {
+                _looseningConfirmed = true;
+                SaveCommand.Execute(null);
+            });
             return;
         }
 

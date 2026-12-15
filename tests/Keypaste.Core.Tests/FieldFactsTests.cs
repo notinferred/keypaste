@@ -56,6 +56,21 @@ public sealed class FieldFactsTests
         Assert.False(FieldFacts.TryReadCertificate("not a certificate", out _));
     }
 
+    [Fact]
+    public void A_bundle_gives_its_certificates_alone_never_its_private_key()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var first = DemoCertificate("a.acme.dev", DateTimeOffset.UtcNow.AddDays(30), "a.acme.dev");
+        var second = DemoCertificate("b.acme.dev", DateTimeOffset.UtcNow.AddDays(30), "b.acme.dev");
+        var bundle = $"{first}\n{key.ExportPkcs8PrivateKeyPem()}\n{second}\n";
+
+        var certificates = FieldFacts.CertificatesOnly(bundle)!;
+
+        Assert.Equal(2, certificates.Split("BEGIN CERTIFICATE").Length - 1);
+        Assert.DoesNotContain("PRIVATE KEY", certificates, StringComparison.Ordinal);
+        Assert.Null(FieldFacts.CertificatesOnly(key.ExportPkcs8PrivateKeyPem()));
+    }
+
     /// <summary>A self-signed certificate's PEM, for screens and tests.</summary>
     internal static string DemoCertificate(string subject, DateTimeOffset expires, params string[] names)
     {

@@ -109,4 +109,23 @@ public sealed class GuessedTypeFindingTests : IDisposable
         Assert.False(field.IsTypeGuessed);
         Assert.True(Assert.Single(_authority.Session.Unlocked!.Fields(_database)!, field => field.Name == "DB_TOKEN").IsTypeGuessed);
     }
+
+    /// <summary>A field retyped after the check is not confirmed as the type the finding showed: its new type stays, and Security checks again.</summary>
+    [Fact]
+    public async Task Confirm_type_confirms_nothing_once_the_field_changed_since_the_check()
+    {
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home);
+        var row = security.GuessedFields[0];
+
+        var vault = _authority.Session.Unlocked!;
+        vault.EditItem(_database, new ItemEdit { Fields = [new FieldEdit("DB_HOST", "DB_HOST", Type: FieldType.Secret, TypeGuessed: true)] });
+        vault.Save();
+
+        await security.ConfirmTypeAsync(row);
+        await security.Checking;
+
+        Assert.Contains("changed since this check", security.Message, StringComparison.Ordinal);
+        var field = Assert.Single(vault.Fields(_database)!, field => field.Name == "DB_HOST");
+        Assert.Equal((FieldType.Secret, true), (field.Type, field.IsTypeGuessed));
+    }
 }

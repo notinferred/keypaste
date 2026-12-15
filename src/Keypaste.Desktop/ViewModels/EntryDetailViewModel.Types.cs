@@ -110,9 +110,14 @@ internal sealed partial class EntryDetailViewModel
         {
             using var read = _session.Read();
 
-            if (read.Vault is { } vault && _session.ReadAgentRules(vault).ForTarget(target).Rule != AccessRule.Block)
+            // The agent the rules give the most, named, so a rule for one agent shows here too.
+            if (read.Vault is { } vault && _session.ReadAgentRules(vault).LoosestFor(target, ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag))) is { Decided.Rule: not AccessRule.Block } loosest)
             {
-                return type == FieldType.OneTimeCode ? Strings.AgentsCanGetItsSetupKeyYouAllowedItInKeypaste : Strings.AgentsCanGetItsValueYouAllowedItInKeypaste;
+                var who = loosest.Agent is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.EveryAgent;
+                return string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    type == FieldType.OneTimeCode ? Strings.XCanGetItsSetupKeyYouAllowedItInKeypaste : Strings.XCanGetItsValueYouAllowedItInKeypaste,
+                    who);
             }
         }
         catch (VaultException)
@@ -139,10 +144,21 @@ internal sealed partial class EntryDetailViewModel
 
     private ITimer? _setupCodeTimer;
 
-    /// <summary>Computes the setup's current code while the sheet is open: at each change to the key, and each second.</summary>
+    // The setup as last typed, read once per change, so each second's code comes from it without the key being composed again.
+    private Keypaste.Core.Totp.TotpSpec? _setupSpec;
+
+    /// <summary>Reads the setup typed into the one-time code sheet again, once it changed, and shows its code.</summary>
+    private void SetupChanged()
+    {
+        _setupSpec?.Dispose();
+        _setupSpec = IsSettingTotp && NewTotp.HasValue ? Keypaste.Core.Totp.TotpSetup.Read(NewTotp.Compose()) : null;
+        CheckSetupCode();
+    }
+
+    /// <summary>Shows the code the setup gives now and its time left, from the setup as last read.</summary>
     private void CheckSetupCode()
     {
-        if (!IsSettingTotp || !NewTotp.HasValue || Keypaste.Core.Totp.TotpSetup.CurrentCode(NewTotp.Compose(), _session.Clock) is not { } code)
+        if (_setupSpec?.Code(_session.Clock) is not { } code)
         {
             SetupCode = string.Empty;
             SetupCodeLeft = string.Empty;
@@ -153,11 +169,26 @@ internal sealed partial class EntryDetailViewModel
         SetupCodeLeft = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(int)Math.Ceiling(code.Remaining.TotalSeconds)} s");
     }
 
-    partial void OnIsSettingTotpChanged(bool value)
+    /// <summary>Drops the sheet's code and the setup read for it: its seed zeroed, its timer stopped.</summary>
+    private void ForgetSetup()
     {
         _setupCodeTimer?.Dispose();
-        _setupCodeTimer = value ? _session.Clock.CreateTimer(_ => _post(CheckSetupCode), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)) : null;
-        CheckSetupCode();
+        _setupCodeTimer = null;
+        _setupSpec?.Dispose();
+        _setupSpec = null;
+        SetupCode = string.Empty;
+        SetupCodeLeft = string.Empty;
+    }
+
+    partial void OnIsSettingTotpChanged(bool value)
+    {
+        ForgetSetup();
+
+        if (value)
+        {
+            _setupCodeTimer = _session.Clock.CreateTimer(_ => _post(CheckSetupCode), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            SetupChanged();
+        }
     }
 
     /// <summary>How many fields the <c>@</c> picker lists at most.</summary>
@@ -389,10 +420,81 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>
     internal event Action? LimitsRequested;
 
+    /// <summary>The confirmation a type change that gives agents more waits on, or null while none does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLoosening))]
+    internal partial LooseningForm? Loosening { get; private set; }
+
+    internal bool ShowsLoosening => Loosening is not null;
+
+    /// <summary>
+    /// Whether a field going from one type to another gives agents more: a type less strict, or one that leaves a Private key, a Passkey or a
+    /// one-time code, whose stored value no rule for every type releases (founder, 2026-12-14: #25, #26).
+    /// </summary>
+    internal static bool Loosens(FieldType from, FieldType to) =>
+        from != to && (FieldTypes.Strictness(to) < FieldTypes.Strictness(from) || from is FieldType.PrivateKey or FieldType.Passkey or FieldType.OneTimeCode);
+
+    /// <summary>Puts type changes that give agents more to the person, as the rules' sheet does, naming what agents then get; Cancel keeps the types.</summary>
+    private void AskLoosening(List<(string Field, FieldType From, FieldType To)> changes, Action confirmed)
+    {
+        AgentRules? rules = null;
+
+        try
+        {
+            using var read = _session.Read();
+            rules = read.Vault is { } vault ? _session.ReadAgentRules(vault) : null;
+        }
+        catch (VaultException)
+        {
+            // Said by the defaults when the rules can't be read.
+        }
+
+        var projects = ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag));
+        var statement = string.Join(" ", changes.Select(change => GetsAfter(rules, projects, change)));
+        var first = changes[0];
+        var title = changes.Count == 1
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.MakeXY, EntryNameSanitizer.Sanitize(first.Field).Text, FieldTypeWords.Name(first.To))
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.ChangeXFieldsTypes, changes.Count);
+        Loosening = new LooseningForm(
+            title,
+            statement,
+            [.. changes.Select(change => new LooseningFact(EntryNameSanitizer.Sanitize(change.Field).Text, $"{FieldTypeWords.Name(change.From)} → {FieldTypeWords.Name(change.To)}"))],
+            changes.Count == 1 ? string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.MakeItX, FieldTypeWords.Name(first.To)) : Strings.ChangeTypes,
+            Strings.ChangeTheTypeBackToGiveLess,
+            new RelayCommand(() =>
+            {
+                Loosening = null;
+                confirmed();
+            }),
+            new RelayCommand(() => Loosening = null));
+    }
+
+    /// <summary>What agents get from a field once it has its new type, naming the agent the rules give the most.</summary>
+    private static string GetsAfter(AgentRules? rules, IReadOnlyList<string> projects, (string Field, FieldType From, FieldType To) change)
+    {
+        var target = new RuledType(change.To);
+        var (decided, agent) = rules?.LoosestFor(target, projects) ?? (new DecidedRule(target.Default, RuleLevel.Default, target, target.Release), null);
+        var who = agent is { } named ? EntryNameSanitizer.Sanitize(named, AgentNames.MaximumLength).Text : Strings.EveryAgentInASentence;
+        var field = EntryNameSanitizer.Sanitize(change.Field).Text;
+
+        return decided.Rule switch
+        {
+            AccessRule.Allow => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXYGetsZWithoutAsking, FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
+            AccessRule.Ask => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXYIsAskedForZ, FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
+            _ => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.AsXAgentsDontGetY, FieldTypeWords.Name(change.To), field),
+        };
+    }
+
     /// <summary>Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer.</summary>
-    private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type)
+    private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type, bool confirmed = false)
     {
         TypeAndRules = null;
+
+        if (!confirmed && Loosens(row.Type, type))
+        {
+            AskLoosening([(row.Name, row.Type, type)], () => _ = RetypeFieldAsync(row, type, confirmed: true));
+            return;
+        }
 
         // A field shown by a type it doesn't store, or by a guess, is given it all the same, so the type becomes the person's own.
         if (type == row.StoredType && !row.IsTypeGuessed)

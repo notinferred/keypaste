@@ -102,6 +102,13 @@ public sealed class FieldScreensExport
         ScreenDrawing.Save(window, output, "fields-type-and-rules", sheet: true);
         detail.TypeAndRules?.CloseCommand.Execute(null);
 
+        // A Private key made Text waits on the rules' sheet, naming what agents then get.
+        detail.Fields.Single(row => row.Name == "SSH key").TypeAndRulesCommand.Execute(null);
+        var asText = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        asText.Command.Execute(asText);
+        ScreenDrawing.Save(window, output, "fields-retype-looser-sheet", sheet: true);
+        detail.Loosening!.Cancel.Execute(null);
+
         detail.EditCommand.Execute(null);
         ScreenDrawing.Save(window, output, "fields-every-type-edit", sheet: true);
 

@@ -39,11 +39,19 @@ internal sealed class TypeAndRulesViewModel
         _close = close;
         Menu = new FieldTypeMenu(type, guessed, Choose, retypes ? null : _ => false);
         var target = new RuledType(type);
-        var decided = rules?.ForTarget(target, projects: projects) ?? new DecidedRule(target.Default, RuleLevel.Default, target, target.Release);
+
+        // The agent the rules give the most, so a rule for one agent is never hidden behind the rule for every agent.
+        var (decided, agent) = rules?.LoosestFor(target, projects) ?? (new DecidedRule(target.Default, RuleLevel.Default, target, target.Release), null);
         AgentsRule = Word(decided.Rule);
         AgentsWhy = decided.By is { } by
-            ? string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, by.Scope)
+            ? string.Format(CultureInfo.CurrentCulture, Strings.YourRuleForX, EntryNameSanitizer.Sanitize(by.Scope).Text)
             : string.Format(CultureInfo.CurrentCulture, Strings.TheXDefault, FieldTypeWords.Name(type));
+        AgentLine = agent is null || decided.Rule == AccessRule.Block ? null
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                decided.Rule == AccessRule.Allow ? Strings.XGetsYWithoutAsking : Strings.XIsAskedForY,
+                EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text,
+                FieldTypes.Gives(decided.Release));
         Gives = type == FieldType.Reference ? Strings.AReferenceFollowsTheRuleOfItsSource
             : decided.Release != ReleaseForm.Value && decided.Rule != AccessRule.Block ? string.Format(CultureInfo.CurrentCulture, Strings.AReleaseGivesX, FieldTypes.Gives(decided.Release))
             : null;
@@ -83,6 +91,11 @@ internal sealed class TypeAndRulesViewModel
 
     /// <summary>What decides it, such as "the Secret default" or "your rule for secrets for every agent".</summary>
     internal string AgentsWhy { get; }
+
+    /// <summary>The agent a rule gives the most, and what it gets, such as "claude-code gets the value without asking"; null when the rule for every agent says it.</summary>
+    internal string? AgentLine { get; }
+
+    internal bool HasAgentLine => AgentLine is not null;
 
     /// <summary>What a release carries, when the type gives less than the value or is ruled by another field; null otherwise.</summary>
     internal string? Gives { get; }

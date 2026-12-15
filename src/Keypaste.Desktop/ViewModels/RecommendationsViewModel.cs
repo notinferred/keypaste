@@ -812,9 +812,20 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         var field = row.Finding.Field;
         var type = row.Finding.Type;
+
+        // Only the type the finding showed is confirmed: one changed since, here or by another program, is checked again instead.
         var write = await _session.WriteAsync(
-            vault => vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(field, field, Type: type)] }),
+            vault => vault.Fields(name)?.SingleOrDefault(each => each.Name == field) is { IsTypeGuessed: true } held && held.Type == type
+                ? vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(field, field, Type: type)] })
+                : new ItemEditResult(ItemEditOutcome.Unchanged),
             edited => edited.Outcome == ItemEditOutcome.Edited).ConfigureAwait(true);
+
+        if (write.Value is { Outcome: ItemEditOutcome.Unchanged })
+        {
+            Message = $"{row.Field} on {row.Entry} changed since this check, so nothing was confirmed. Check its type on the item.";
+            Check();
+            return;
+        }
 
         if (write.Problem("confirm the type again") is { } problem)
         {
