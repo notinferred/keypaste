@@ -125,8 +125,11 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>The code the setup typed into the one-time code sheet gives now, grouped, for the person to check against the site; empty until it gives one.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSetupCode))]
+    [NotifyPropertyChangedFor(nameof(HasSetupCode), nameof(SetupCheck))]
     internal partial string SetupCode { get; private set; } = string.Empty;
+
+    /// <summary>That code as its row draws it, large, as a code is drawn.</summary>
+    internal ShownCode SetupCheck => new(SetupCode);
 
     /// <summary>The seconds that code has left, as its row says them.</summary>
     [ObservableProperty]
@@ -355,3 +358,7 @@ internal sealed partial class EntryDetailViewModel
 
     private string ReadPlain(string field) => ReadField(field) is { } value ? DisplayTextSanitizer.Sanitize(value, DisplayTextSanitizer.MaximumLength).Text : string.Empty;
 }
+
+/// <summary>A one-time code as a row draws it, large, for the person to read out.</summary>
+/// <param name="Code">The code, grouped.</param>
+internal sealed record ShownCode(string Code);

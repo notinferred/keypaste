@@ -30,8 +30,8 @@
         <Button Grid.Column="2" Classes="ghost sm type-chip" IsVisible="{Binding HasTypeMenu}" VerticalAlignment="Center"
                 views:FieldTypeFlyout.Menu="{Binding TypeMenu}" AutomationProperties.Name="{Binding TypeSpoken}">
           <StackPanel Orientation="Horizontal" Spacing="4">
-            <TextBlock Classes="size-12 secondary" Text="{Binding TypeChip}" VerticalAlignment="Center" />
-            <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+            <TextBlock Classes="caption" Text="{Binding TypeChip}" VerticalAlignment="Center" />
+            <ctl:KpIcon Icon="chevron-down" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </Grid>

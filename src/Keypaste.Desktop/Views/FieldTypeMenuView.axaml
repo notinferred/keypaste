@@ -9,7 +9,6 @@
              x:DataType="vm:FieldTypeMenu">
   <UserControl.Styles>
     <Style Selector="TextBlock.group">
-      <Setter Property="FontSize" Value="11.5" />
       <Setter Property="Foreground" Value="{DynamicResource KpTextMuted}" />
       <Setter Property="Margin" Value="10,6,0,4" />
     </Style>
@@ -31,7 +30,6 @@
     </Style>
     <Style Selector="TextBlock.guessed">
       <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
-      <Setter Property="FontSize" Value="12" />
     </Style>
   </UserControl.Styles>
   <UserControl.Resources>
@@ -45,8 +43,8 @@
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
           <ctl:KpIcon Icon="{Binding Icon}" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="2" Classes="guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
-          <ctl:KpIcon Grid.Column="3" Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Classes="caption guessed" Text="{x:Static res:Strings.Guessed}" IsVisible="{Binding IsGuessed}" VerticalAlignment="Center" />
+          <ctl:KpIcon Grid.Column="3" Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
         </Grid>
       </Button>
     </DataTemplate>
@@ -54,16 +52,16 @@
 
   <Grid ColumnDefinitions="240,240" ColumnSpacing="8" Margin="2">
     <StackPanel>
-      <TextBlock Classes="group" Text="{x:Static res:Strings.CanBeShown}" />
+      <TextBlock Classes="group size-11-5" Text="{x:Static res:Strings.CanBeShown}" />
       <ItemsControl ItemsSource="{Binding CanBeShown}" ItemTemplate="{StaticResource TypeOption}" />
-      <TextBlock Classes="group" Text="{x:Static res:Strings.Asked}" />
+      <TextBlock Classes="group size-11-5" Text="{x:Static res:Strings.Asked}" />
       <ItemsControl ItemsSource="{Binding Asked}" ItemTemplate="{StaticResource TypeOption}" />
     </StackPanel>
     <StackPanel Grid.Column="1">
-      <TextBlock Classes="group" Text="{x:Static res:Strings.Special}" />
+      <TextBlock Classes="group size-11-5" Text="{x:Static res:Strings.Special}" />
       <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,10,0,0">
-        <ctl:KpIcon Icon="eye-off" Size="12" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
+        <ctl:KpIcon Icon="eye-off" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
         <TextBlock Classes="caption" Text="{x:Static res:Strings.StartsHidden}" VerticalAlignment="Center" />
       </StackPanel>
     </StackPanel>
