@@ -5,20 +5,17 @@ using Keypaste.Desktop.Presentation;
 namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>
-/// An item's TOTP in the entry pane: a mask as wide as its code, the seconds until the next code, and a way
-/// to see or copy the current one.
+/// A one-time code in the entry pane, the item's own or a field typed One-time code: its current code, shown, with the time left on it as a
+/// bar and in seconds, and a way to copy it (DESIGN, Field row: One-time code shows its current code and hides its setup key).
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Neither the code nor the seed is a property of this object.</b> <see cref="Reveal"/> and Copy compute
-/// the code from the open vault at the moment it is asked for, as <see cref="EntryFieldRow"/> reads a value,
-/// and the spec holding the seed is zeroed before either returns. The countdown is worked out from the
-/// period alone, so a tick reads nothing from the vault; the tick that finds a new period raises
-/// <see cref="Changed"/>, so a reveal in progress reads the new code from the vault in its turn.
+/// <b>The seed is never a property of this object.</b> The code is computed from the open vault once per period, and the spec holding the
+/// seed is zeroed before that returns. The countdown is worked out from the period alone, so the other ticks read nothing from the vault.
 /// </para>
 /// <para>
-/// The code is masked until revealed, as the password is: while it is current it is a credential, and a
-/// screen share or a recording would carry it.
+/// The code shows, as the founder chose for the type (2026-12-14, #1): it is what the person types into a site, and it is good only until
+/// its period ends.
 /// </para>
 /// </remarks>
 internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, IDisposable, ICountsCopies
@@ -29,9 +26,18 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     private readonly TimeProvider _clock;
     private readonly TimeSpan _period;
     private readonly ITimer _timer;
+    private readonly Func<string?> _read;
+    private readonly string _label;
     private long _step;
 
-    internal EntryTotpRow(EntryDetailViewModel owner, TimeProvider clock, Action<Action> post, int digits, TimeSpan period)
+    /// <param name="owner">The pane.</param>
+    /// <param name="clock">The clock codes are computed at.</param>
+    /// <param name="post">Runs a tick on the window's thread.</param>
+    /// <param name="digits">How many digits a code has.</param>
+    /// <param name="period">How long a code lasts.</param>
+    /// <param name="read">Computes the current code from the open vault, or null once what went wrong was reported; the item's own TOTP when null.</param>
+    /// <param name="label">What a copy lands under: the field's name, or the item's TOTP.</param>
+    internal EntryTotpRow(EntryDetailViewModel owner, TimeProvider clock, Action<Action> post, int digits, TimeSpan period, Func<string?>? read = null, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(clock);
@@ -40,6 +46,8 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         _owner = owner;
         _clock = clock;
         _period = period;
+        _read = read ?? owner.ReadTotpCode;
+        _label = label ?? Resources.Strings.TOTP;
         MaskedLength = digits;
 
         Tick();
@@ -58,10 +66,17 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     internal partial int SecondsLeft { get; private set; }
 
     /// <summary>The countdown as the pane draws it.</summary>
-    internal string Countdown => Invariant($"{SecondsLeft}s");
+    internal string Countdown => Invariant($"{SecondsLeft} s");
+
+    /// <summary>How much of the code's period is left, from 1 to 0, for its bar.</summary>
+    internal double Left => _period.TotalSeconds <= 0 ? 0 : Math.Clamp(SecondsLeft / _period.TotalSeconds, 0, 1);
+
+    /// <summary>The current code, in groups of three as a person reads it out, such as <c>482 913</c>; empty when it can't be computed.</summary>
+    [ObservableProperty]
+    internal partial string Code { get; private set; } = string.Empty;
 
     /// <inheritdoc/>
-    public string? Reveal() => _owner.ReadTotpCode();
+    public string? Reveal() => _read();
 
     /// <inheritdoc/>
     /// <remarks>The code was only ever the control's; there is nothing here to give back.</remarks>
@@ -78,6 +93,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         var step = (now - DateTimeOffset.UnixEpoch).Ticks / _period.Ticks;
 
         SecondsLeft = (int)Math.Ceiling(TotpSpec.Remaining(_period, now).TotalSeconds);
+        OnPropertyChanged(nameof(Left));
 
         if (step == _step)
         {
@@ -85,6 +101,7 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
         }
 
         _step = step;
+        Code = Grouped(_read());
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -92,11 +109,19 @@ internal sealed partial class EntryTotpRow : ObservableObject, IRevealSource, ID
     [RelayCommand]
     private async Task CopyAsync()
     {
-        if (_owner.ReadTotpCode() is { } code)
+        if (_read() is { } code)
         {
-            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, Resources.Strings.TOTP)).ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(code, _label)).ConfigureAwait(true);
         }
     }
+
+    /// <summary>A code split in the middle, or in threes when long, as authenticator apps show one.</summary>
+    internal static string Grouped(string? code) => code switch
+    {
+        null => string.Empty,
+        { Length: 6 or 8 } => string.Concat(code.AsSpan(0, code.Length / 2), " ", code.AsSpan(code.Length / 2)),
+        _ => code,
+    };
 
     /// <inheritdoc/>
     public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(clipboard, copy);

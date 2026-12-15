@@ -523,6 +523,14 @@ internal static class UseText
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
+    /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
+    internal static string InDays(int days) => days switch
+    {
+        < 0 => string.Format(CultureInfo.CurrentCulture, Strings.ExpiredDaysAgo, -days),
+        1 => Strings.InOneDay,
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.InDays, days),
+    };
+
     /// <summary>When a database user's item expires, as the server card says it: "Expired", "expires tomorrow" or "expires in 5 days".</summary>
     internal static string ExpiresIn(int days) => days switch
     {

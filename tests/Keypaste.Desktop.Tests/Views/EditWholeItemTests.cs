@@ -73,7 +73,7 @@ public sealed class EditWholeItemTests
         var added = FieldName(shell, string.Empty);
         added.Text = "DEPLOY_KEY";
         RenderedShell.Drain();
-        TypeInto(shell, FieldValue(shell, "DEPLOY_KEY"), "deploy-secret");
+        TypeNew(shell, "DEPLOY_KEY", "deploy-secret");
         ChooseInRowMenu(shell, "Region", "EditedFieldRemove");
         ChooseType(shell, "API_TOKEN", FieldType.Text);
         RenderedShell.Drain();
@@ -118,7 +118,7 @@ public sealed class EditWholeItemTests
 
         WindowInput.Type(shell.Window, "DEPLOY_KEY");
         RenderedShell.Drain();
-        TypeInto(shell, FieldValue(shell, "DEPLOY_KEY"), "deploy-secret");
+        TypeNew(shell, "DEPLOY_KEY", "deploy-secret");
         PressButton(shell, "SaveEdit");
 
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
@@ -348,8 +348,8 @@ public sealed class EditWholeItemTests
         PressButton(shell, "AddEditedField");
         FieldName(shell, string.Empty).Text = "GITHUB_TOKEN";
         RenderedShell.Drain();
-        Assert.True(FieldValue(shell, "GITHUB_TOKEN").IsEffectivelyVisible, "a field named like a secret did not start hidden");
-        TypeInto(shell, FieldValue(shell, "GITHUB_TOKEN"), "ghp-secret");
+        Assert.Equal(FieldType.Secret, entries.Detail!.EditedFields.Single(row => row.Name == "GITHUB_TOKEN").Type);
+        TypeNew(shell, "GITHUB_TOKEN", "ghp-secret");
 
         PressButton(shell, "AddEditedField");
         FieldName(shell, string.Empty).Text = "Host";
@@ -450,15 +450,24 @@ public sealed class EditWholeItemTests
         RenderedShell.Drain();
     }
 
-    /// <summary>Gives <paramref name="field"/> a type from its ⋯ menu's Type.</summary>
+    /// <summary>Gives <paramref name="field"/> a type from the grouped menu its type chip opens.</summary>
     private static void ChooseType(RenderedShell shell, string field, FieldType type)
     {
-        var (menu, _) = Menus.Open(RowControl<Button>(shell, field, "EditedFieldMenu"));
-        var types = Menus.Item(menu, "EditedFieldType");
-        var row = Assert.IsType<EditedFieldRow>(types.DataContext);
-        Assert.Contains(row.TypeMenu, choice => choice.Choice.Type == type);
-        row.ChooseTypeCommand.Execute(FieldTypeChoice.Of(type));
-        menu.Hide();
+        var chip = RowControl<Button>(shell, field, "EditedFieldType");
+        Assert.True(chip.IsEffectivelyVisible, $"{field} shows no type chip while edited");
+        var row = Assert.IsType<EditedFieldRow>(chip.DataContext);
+        var option = row.TypeChooser.Options.Single(choice => choice.Type == type);
+        option.Command.Execute(option);
+        RenderedShell.Drain();
+    }
+
+    /// <summary>Types a new field's value, which shows in the clear while it is added, whatever its type.</summary>
+    private static void TypeNew(RenderedShell shell, string field, string value)
+    {
+        var box = RowControl<TextBox>(shell, field, "EditedFieldText");
+        Assert.True(box.IsEffectivelyVisible, $"{field}'s value box is not drawn");
+        WindowInput.Click(shell.Window, box);
+        WindowInput.Type(shell.Window, value);
         RenderedShell.Drain();
     }
 

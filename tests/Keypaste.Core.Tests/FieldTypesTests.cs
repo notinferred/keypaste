@@ -60,7 +60,8 @@ public sealed class FieldTypesTests
     public void A_protected_field_shows_as_secret_unless_its_type_is_a_special_one()
     {
         Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Region", IsProtected: true, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
-        Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Lines", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        Assert.Equal(FieldType.Note, FieldTypes.ShownAs(new EntryField("Lines", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        Assert.Equal(FieldType.Certificate, FieldTypes.ShownAs(new EntryField("TLS", IsProtected: true, IsReadOnly: false) { Type = FieldType.Certificate }, ItemKind.None));
         Assert.Equal(FieldType.Secret, FieldTypes.ShownAs(new EntryField("Host", IsProtected: true, IsReadOnly: false), ItemKind.None));
         Assert.Equal(FieldType.OneTimeCode, FieldTypes.ShownAs(new EntryField("Code", IsProtected: true, IsReadOnly: false) { Type = FieldType.OneTimeCode }, ItemKind.None));
         Assert.Equal(FieldType.PrivateKey, FieldTypes.ShownAs(new EntryField("SSH", IsProtected: true, IsReadOnly: false) { Type = FieldType.PrivateKey }, ItemKind.None));

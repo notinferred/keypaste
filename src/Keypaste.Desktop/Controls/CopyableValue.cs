@@ -55,6 +55,14 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly StyledProperty<ICommand?> CommandClickProperty =
         AvaloniaProperty.Register<CopyableValue, ICommand?>(nameof(CommandClick));
 
+    /// <summary>The icon of the button that runs <see cref="CommandClick"/>: <c>external-link</c> to open, <c>mail</c> to write.</summary>
+    internal static readonly StyledProperty<string> ClickIconProperty =
+        AvaloniaProperty.Register<CopyableValue, string>(nameof(ClickIcon), "external-link");
+
+    /// <summary>What that button does, its name and tooltip before the subject: Open by default, Write for an email address.</summary>
+    internal static readonly StyledProperty<string?> ClickVerbProperty =
+        AvaloniaProperty.Register<CopyableValue, string?>(nameof(ClickVerb));
+
     /// <summary>The clock <see cref="CheckShownFor"/> runs on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
@@ -112,6 +120,18 @@ internal sealed class CopyableValue : FieldCell
     {
         get => GetValue(CopyTipProperty);
         set => SetValue(CopyTipProperty, value);
+    }
+
+    internal string ClickIcon
+    {
+        get => GetValue(ClickIconProperty);
+        set => SetValue(ClickIconProperty, value);
+    }
+
+    internal string? ClickVerb
+    {
+        get => GetValue(ClickVerbProperty);
+        set => SetValue(ClickVerbProperty, value);
     }
 
     internal bool Masked
@@ -179,9 +199,13 @@ internal sealed class CopyableValue : FieldCell
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == SubjectProperty || change.Property == CopyTipProperty)
+        if (change.Property == SubjectProperty || change.Property == CopyTipProperty || change.Property == ClickVerbProperty)
         {
             NameIcons();
+        }
+        else if (change.Property == ClickIconProperty)
+        {
+            _open.Content = new KpIcon { Icon = ClickIcon, Size = 14 };
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
         {
@@ -257,7 +281,8 @@ internal sealed class CopyableValue : FieldCell
         var copy = subject is null ? Strings.Copy : UseText.Copy(subject);
         AutomationProperties.SetName(_copy, copy);
         ToolTip.SetTip(_copy, CopyTip ?? copy);
-        var open = subject is null ? Strings.Open : UseText.Open(subject);
+        var open = ClickVerb is { Length: > 0 } verb ? subject is null ? verb : $"{verb} {subject}"
+            : subject is null ? Strings.Open : UseText.Open(subject);
         AutomationProperties.SetName(_open, open);
         ToolTip.SetTip(_open, open);
         _reveal.Subject = subject;

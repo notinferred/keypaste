@@ -23,6 +23,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
     private readonly string? _openedText;
+    private readonly bool _openedGuessed;
     private bool _typeChosen;
     private readonly bool _opening = true;
 
@@ -61,10 +62,11 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         IsReadOnly = field?.IsReadOnly ?? false;
         var shownAs = field is not null ? FieldTypes.ShownAs(field, kind)
             : preset is not null ? (preset.IsProtected ? FieldType.Secret : FieldType.Text)
-            : FieldTypeGuesser.Guess(Name, string.Empty, isProtected: false);
+            : FieldType.Text;
         _openedType = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
+        _openedGuessed = field?.IsTypeGuessed ?? (preset is null);
         Type = _openedType;
-        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldTypeChoice.Masks(_openedType);
+        _openedProtected = field?.IsProtected ?? preset?.IsProtected ?? FieldWrite.ProtectsNew(_openedType);
         IsProtected = _openedProtected;
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
@@ -111,14 +113,14 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu))]
+    [NotifyPropertyChangedFor(nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TakesCell), nameof(TypeMenu), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType value)
     {
         if (!_opening && IsNamed && !IsReadOnly)
         {
-            IsProtected = FieldTypeChoice.Masks(value);
+            IsProtected = FieldWrite.ProtectsNew(value);
         }
     }
 
@@ -128,22 +130,39 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         get => FieldTypeChoice.Of(Type);
         set
         {
-            if (value is not null && value.Type != Type)
+            if (value is not null && (value.Type != Type || !_typeChosen))
             {
                 _typeChosen = true;
                 Type = value.Type;
+                OnPropertyChanged(nameof(IsTypeGuessed));
+                OnPropertyChanged(nameof(TypeChooser));
             }
         }
     }
 
-    /// <summary>Whether its value is a masked input that keeps the value unless typed over.</summary>
-    internal bool TakesSecret => FieldTypeChoice.Masks(Type);
+    /// <summary>
+    /// Whether its value is a masked input that keeps the value unless typed over; a new field's value is typed or pasted in the clear and
+    /// shows while it is edited (DESIGN, DX-034, Add field), whatever type it is then guessed or given.
+    /// </summary>
+    internal bool TakesSecret => FieldTypeChoice.Masks(Type) && !IsNew;
 
     /// <summary>Whether its value is typed as text, on one line or on several.</summary>
     internal bool TakesText => TakesLine || TakesLines;
 
-    /// <summary>Whether its value is one line of text: text, a web address or an email address.</summary>
-    internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email;
+    /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
+    internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference || (IsNew && FieldTypeChoice.Masks(Type));
+
+    /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess (DESIGN, Add field; DX-039).</summary>
+    internal FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
+
+    /// <summary>The type's name on its chip.</summary>
+    internal string TypeName => FieldTypeWords.Name(Type);
+
+    /// <summary>Whether its type starts hidden, which its chip marks with the eye-off icon.</summary>
+    internal bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
+
+    /// <summary>Whether its type is keypaste's guess, from its name and value, until the person chooses one.</summary>
+    internal bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
@@ -181,7 +200,21 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     {
         if (!_opening && IsNew && IsNamed && !_typeChosen)
         {
-            Type = FieldTypeGuesser.Guess(value.Trim(), string.Empty, isProtected: false);
+            Type = FieldTypeGuesser.Guess(value.Trim(), Text, isProtected: false);
+        }
+    }
+
+    // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does (DX-039).
+    partial void OnTextChanged(string value)
+    {
+        if (_opening || !IsNew || !IsNamed)
+        {
+            return;
+        }
+
+        if (!_typeChosen)
+        {
+            Type = FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
         }
     }
 
@@ -256,7 +289,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     private bool HoldsValue => TextTyped || Value.HasValue;
 
-    private bool TypeChanged => IsNamed && Type != _openedType;
+    private bool TypeChanged => IsNamed && (Type != _openedType || (_typeChosen && _openedGuessed));
 
     // A template's row the item lacks is offered empty, and left so, Save skips it as it skips an added row left empty.
     private bool IsUntouched => IsNew && (IsTemplate || Name.Trim().Length == 0) && Name.Trim() == (Preset?.Name ?? string.Empty) && !HoldsValue;
@@ -293,7 +326,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         var value = ComposeValue() ?? (IsNew ? string.Empty : null);
         var protect = IsNew || IsProtected != _openedProtected ? IsProtected : (bool?)null;
 
-        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged) ? Type : null);
+        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, IsTypeGuessed);
     }
 
     // The input of the type it has now speaks first; a value typed under another type before the change still counts.
@@ -346,9 +379,9 @@ internal sealed record FieldTypeChoice(FieldType Type)
     internal static FieldTypeChoice Of(FieldType type) => All.FirstOrDefault(choice => choice.Type == type) ?? new(type);
 
     /// <summary>Whether a field of this type is drawn masked and kept protected: one that starts hidden, or a special one, which never shows its stored value as is.</summary>
-    /// <remarks>A Note's row here shows its lines in the clear, as the multi-line rows before it did, since the masked input takes one line.</remarks>
+    /// <remarks>A Note's row shows its lines while edited (DX-034), since the masked input takes one line; a Reference shows where it leads.</remarks>
     internal static bool Masks(FieldType type) =>
-        type != FieldType.Note && FieldTypes.Of(type) is { StartsHidden: true } or { Group: FieldMenuGroup.Special };
+        type is not (FieldType.Note or FieldType.Reference) && FieldTypes.Of(type) is { StartsHidden: true } or { Group: FieldMenuGroup.Special };
 
     /// <inheritdoc/>
     public override string ToString() => Label;

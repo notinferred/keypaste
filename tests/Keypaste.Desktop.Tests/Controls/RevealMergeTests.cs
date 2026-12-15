@@ -74,7 +74,6 @@ public sealed class RevealMergeTests
 
     /// <summary>A merge ends a reveal wherever it stands, which reaches a code and a generated value alike.</summary>
     [Theory]
-    [InlineData("totp")]
     [InlineData("generated")]
     public Task A_merge_takes_a_code_and_a_generated_value_off_the_frame(string surface) => HeadlessSession.On(async () =>
     {
@@ -118,9 +117,6 @@ public sealed class RevealMergeTests
     {
         switch (surface)
         {
-            case "totp":
-                return ("CurrentTotp", entries.Detail!.Totp!.Reveal()!);
-
             default:
                 shell.OpenGeneratorCommand.Press();
                 return ("GeneratedValue", shell.GeneratorPopover!.Reveal()!);

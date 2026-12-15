@@ -295,7 +295,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     internal event Action? ValueChanged;
 
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
-    internal bool IsProtected => IsPreset ? _presetProtected : FieldTypeChoice.Masks(Type);
+    internal bool IsProtected => IsPreset ? _presetProtected : FieldWrite.ProtectsNew(Type);
 
     /// <summary>A named field's type, which its type menu chooses; a template's own field keeps its template's.</summary>
     [ObservableProperty]

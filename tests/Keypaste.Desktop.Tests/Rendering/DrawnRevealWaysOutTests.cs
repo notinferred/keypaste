@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Controls;
@@ -31,7 +30,6 @@ public sealed class DrawnRevealWaysOutTests
 
     private static readonly IReadOnlyDictionary<string, string[]> _waysOut = new Dictionary<string, string[]>
     {
-        ["totp"] = ["hide", "window focus", "minimize", "window hidden", "lock", "another item", "search", "another place", "edit form", "saved change", "another value", "menu"],
         ["generated"] = ["hide", "window focus", "minimize", "window hidden", "lock", "cancel", "escape"],
     };
 
@@ -88,29 +86,6 @@ public sealed class DrawnRevealWaysOutTests
         }
 
         opened.AssertForgotten?.Invoke(way);
-    });
-
-    [Fact]
-    public Task A_code_shown_as_its_period_ends_is_drawn_again_as_the_next_code() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-ways-out-", seed: SeedItems);
-        var opened = Open(shell, "totp");
-        var style = TextStyle.Of(opened.Cell);
-        var row = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.Totp!;
-
-        shell.Toggle(shell.ToggleOf(opened.Cell));
-        var shown = shell.Frame();
-        Assert.True(shown.Shows(opened.Value, style, shown.Of(opened.Cell, shell.Window)), "the code is not drawn before its period ends");
-
-        ((ManualClock)shell.Session.Clock).Advance(TimeSpan.FromSeconds(row.SecondsLeft));
-        RenderedShell.Drain();
-
-        var next = row.Reveal()!;
-        Assert.NotEqual(opened.Value, next);
-        var redrawn = shell.Frame();
-        Assert.True(redrawn.Shows(next, style, redrawn.Of(opened.Cell, shell.Window)), "the next code is not drawn");
-        Assert.False(redrawn.Shows(opened.Value, style, redrawn.Everywhere), "the old code is still in the frame");
-        opened.Cell.EndReveal();
     });
 
     /// <summary>
@@ -196,13 +171,6 @@ public sealed class DrawnRevealWaysOutTests
     {
         switch (surface)
         {
-            case "totp":
-                var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-                entries.Selected = entries.Rows.Single(row => row.Title == _otpItem);
-                RenderedShell.Drain();
-                var code = entries.Detail!.Totp!.Reveal()!;
-                return new Opened(shell.Named<RevealedValue>("CurrentTotp"), code, code, null);
-
             case "generated":
                 shell.Shell.OpenGeneratorCommand.Press();
                 RenderedShell.Drain();

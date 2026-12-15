@@ -1299,4 +1299,34 @@
   <data name="AgentsDontGetItsValueUnlessYouAllowItInKeypaste" xml:space="preserve"><value>Agents don't get its value unless you allow it in keypaste.</value></data>
   <data name="AgentsGetWhatXGives" xml:space="preserve"><value>Agents get what {0} gives.</value></data>
   <data name="ItsSourceField" xml:space="preserve"><value>its source field</value></data>
+  <data name="NotAKeyKeypasteCanRead" xml:space="preserve"><value>A key keypaste can't read without its passphrase</value></data>
+  <data name="NotACertificateKeypasteCanRead" xml:space="preserve"><value>Not a certificate keypaste can read</value></data>
+  <data name="ExpiresOnXInY" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="WarnsAtXDays" xml:space="preserve"><value>warns at {0} days</value></data>
+  <data name="ItsSourceIsGone" xml:space="preserve"><value>Its source is gone</value></data>
+  <data name="TypedXElsewhereAgentsGetItAsYUntilYouConfirm" xml:space="preserve"><value>Typed {0} outside this app. Agents still get it as {1} until you confirm {0} here.</value></data>
+  <data name="ConfirmX" xml:space="preserve"><value>Confirm {0}</value></data>
+  <data name="AgentsCanGetItsSetupKeyYouAllowedItInKeypaste" xml:space="preserve"><value>Agents can get its setup key: you allowed it in keypaste.</value></data>
+  <data name="AgentsCanGetItsValueYouAllowedItInKeypaste" xml:space="preserve"><value>Agents can get its value: you allowed it in keypaste.</value></data>
+  <data name="YourRuleForX" xml:space="preserve"><value>your rule for {0}</value></data>
+  <data name="TheXDefault" xml:space="preserve"><value>the {0} default</value></data>
+  <data name="AReferenceFollowsTheRuleOfItsSource" xml:space="preserve"><value>A reference gives what its source field gives, under that field's rule.</value></data>
+  <data name="AReleaseGivesX" xml:space="preserve"><value>A release gives {0}.</value></data>
+  <data name="AllowedLogged" xml:space="preserve"><value>Allowed, logged</value></data>
+  <data name="Blocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="AskedEachTime" xml:space="preserve"><value>Asked</value></data>
+  <data name="TypeAndRules" xml:space="preserve"><value>Type and rules</value></data>
+  <data name="TypeAndRulesMenu" xml:space="preserve"><value>Type and rules…</value></data>
+  <data name="ChangeInAgents" xml:space="preserve"><value>Change in Agents</value></data>
+  <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
+  <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
+  <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>
+  <data name="CopyCode" xml:space="preserve"><value>Copy code</value></data>
+  <data name="GoToField" xml:space="preserve"><value>Go to field</value></data>
+  <data name="Write" xml:space="preserve"><value>Write</value></data>
+  <data name="Subject" xml:space="preserve"><value>Subject</value></data>
+  <data name="Issuer" xml:space="preserve"><value>Issuer</value></data>
+  <data name="Names" xml:space="preserve"><value>Names</value></data>
+  <data name="StartsHiddenLabel" xml:space="preserve"><value>Starts hidden</value></data>
+  <data name="ItsTypeDecidesWhetherItStartsHidden" xml:space="preserve"><value>Its type decides whether it starts hidden. Change the type to change it.</value></data>
 </root>
