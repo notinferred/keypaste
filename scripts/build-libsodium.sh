@@ -106,12 +106,16 @@ build_unix() {
 # Upstream's ReleaseLIB settings, from builds/msvc/properties and vs2022/libsodium/libsodium.props, without the program
 # database; the DLL is linked from the same objects and exports only what Keypaste.Browser calls.
 build_windows() {
-  local src="$1" out="$2" vswhere vcvars bat
+  local src="$1" out="$2" vswhere component script vcvars bat
   vswhere='/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe'
   [ -x "$vswhere" ] || die "no vswhere.exe at $vswhere: the Windows build needs Visual Studio's C compiler"
-  vcvars="$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
-    -find 'VC\Auxiliary\Build\vcvars64.bat' | tr -d '\r' | head -n 1)"
-  [ -n "$vcvars" ] || die "Visual Studio has no x64 C compiler"
+  case "$rid" in
+    win-arm64) component=Microsoft.VisualStudio.Component.VC.Tools.ARM64 script=vcvarsarm64.bat ;;
+    *) component=Microsoft.VisualStudio.Component.VC.Tools.x86.x64 script=vcvars64.bat ;;
+  esac
+  vcvars="$("$vswhere" -latest -products '*' -requires "$component" \
+    -find "VC\\Auxiliary\\Build\\$script" | tr -d '\r' | head -n 1)"
+  [ -n "$vcvars" ] || die "Visual Studio has no ${rid#win-} C compiler"
   cp "$src/builds/msvc/version.h" "$src/src/libsodium/include/sodium/version.h"
   mkdir -p "$src/obj"
   (

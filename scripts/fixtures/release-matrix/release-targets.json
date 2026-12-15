@@ -10,7 +10,8 @@
         "linux-arm64",
         "osx-arm64",
         "osx-x64",
-        "win-x64"
+        "win-x64",
+        "win-arm64"
       ],
       "declared_not_packaged": {},
       "archive_pattern": "keypaste-{version}-{rid}.{ext}",
@@ -110,6 +111,19 @@
           "install_runner": "windows-2025",
           "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
           "floor_caveat": "no run backs this floor"
+        },
+        {
+          "rid": "win-arm64",
+          "runner": "windows-11-arm",
+          "archive": "zip",
+          "cpu": "arm64",
+          "advertised": false,
+          "os_floor": "Windows 11 or later",
+          "floor_evidence": "cited",
+          "install_check": null,
+          "install_check_absent": "No release publishes win-arm64 yet. 1.1.0 is its first; install.yml installs the published archive once that release is advertised, and until then release.yml builds, signs and runs its gates on windows-11-arm.",
+          "floor_citation": "https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md",
+          "floor_caveat": "no run backs this floor"
         }
       ]
     },
@@ -123,7 +137,8 @@
         "linux-arm64",
         "osx-arm64",
         "osx-x64",
-        "win-x64"
+        "win-x64",
+        "win-arm64"
       ],
       "declared_not_packaged": {
         "linux-arm64": "No desktop arm64 package job exists. 3.9d owns adding one; docs/RELEASE.md records the RID as declared but absent from the package matrix."
@@ -269,6 +284,29 @@
           "floor_evidence": "none",
           "install_check": null,
           "install_check_absent": "There is no public desktop release to install. 4.7a packages candidates and 4.7b exercises them."
+        },
+        {
+          "rid": "win-arm64",
+          "runner": "windows-11-arm",
+          "archive": "zip",
+          "cpu": "arm64",
+          "advertised": false,
+          "packages": [
+            {
+              "kind": "msi",
+              "pattern": "keypaste-app-{version}-{rid}.msi",
+              "internal": false,
+              "signed": true,
+              "project": "packaging/windows/Keypaste.Installer.wixproj",
+              "tool": "WixToolset.Sdk",
+              "tool_version": "5.0.2",
+              "tool_sha512": "V6RzTWKEi35XdXySYygQ6YSuai9eaF3dPN+ADLN6+dORyqOdJ2uGOA0R/velRLtbiRHdOp+cYwHtKt2zM0396w=="
+            }
+          ],
+          "os_floor": null,
+          "floor_evidence": "none",
+          "install_check": null,
+          "install_check_absent": "No release publishes win-arm64 yet. install-desktop.yml installs a candidate MSI on windows-11-arm and upgrade-desktop.yml upgrades it there."
         }
       ]
     }
@@ -289,7 +327,6 @@
     "src/Keypaste.Browser/Keypaste.Browser.csproj"
   ],
   "source_only": [
-    "win-arm64",
     "linux-musl-x64"
   ],
   "published": [

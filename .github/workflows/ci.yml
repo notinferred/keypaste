@@ -622,13 +622,13 @@ jobs:
         run: bash scripts/package-desktop.sh '${{ matrix.rid }}' payload
 
       - name: Restore the pinned signing dlib
-        if: matrix.rid == 'win-x64'
+        if: startsWith(matrix.rid, 'win-')
         shell: bash
         run: scripts/sign-windows.sh --restore-dlib
 
       - name: Resolve the signing policy
         id: signing
-        if: matrix.rid == 'win-x64'
+        if: startsWith(matrix.rid, 'win-')
         shell: bash
         run: |
           set -euo pipefail
@@ -636,7 +636,7 @@ jobs:
           scripts/sign-windows.sh --identity | tee -a "$GITHUB_OUTPUT"
 
       - name: Sign in to Azure for Artifact Signing
-        if: matrix.rid == 'win-x64' && !inputs.signing_rehearsal && steps.signing.outputs.identity == 'keypaste' && steps.signing.outputs.policy == 'authenticode'
+        if: startsWith(matrix.rid, 'win-') && !inputs.signing_rehearsal && steps.signing.outputs.identity == 'keypaste' && steps.signing.outputs.policy == 'authenticode'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.KEYPASTE_SIGNING_CLIENT_ID }}
@@ -645,12 +645,12 @@ jobs:
 
       - name: Create the runner-trusted rehearsal identity
         id: rehearsal
-        if: matrix.rid == 'win-x64' && inputs.signing_rehearsal
+        if: startsWith(matrix.rid, 'win-') && inputs.signing_rehearsal
         shell: bash
         run: scripts/rehearse-windows-signing.sh identity | tee -a "$GITHUB_OUTPUT"
 
       - name: Sign the payload as the definition's policy says
-        if: matrix.rid == 'win-x64'
+        if: startsWith(matrix.rid, 'win-')
         shell: bash
         env:
           REHEARSAL: ${{ steps.rehearsal.outputs.trusted }}
@@ -718,7 +718,7 @@ jobs:
           name="$(basename "$msi")"
           if [ -n "$REHEARSAL" ]; then
             scripts/sign-windows.sh --component app --rehearsal "$REHEARSAL" "artifacts/dist/$name"
-            scripts/rehearse-windows-signing.sh refusals "$REHEARSAL" "$UNTRUSTED" artifacts/app/win-x64/keypaste-app.exe "artifacts/dist/$name"
+            scripts/rehearse-windows-signing.sh refusals "$REHEARSAL" "$UNTRUSTED" artifacts/app/${{ matrix.rid }}/keypaste-app.exe "artifacts/dist/$name"
           else
             scripts/sign-windows.sh --component app "artifacts/dist/$name"
           fi

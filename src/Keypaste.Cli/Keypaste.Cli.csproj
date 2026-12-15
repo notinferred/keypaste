@@ -16,7 +16,7 @@
       only the singular RuntimeIdentifier appends a pivot to artifacts/bin/<Proj>/release/.
     -->
     <PublishAot>true</PublishAot>
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</RuntimeIdentifiers>
 
     <!--
       ILC analyses IL app-wide from this project, so the quarantine in third_party does not reach

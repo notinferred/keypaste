@@ -159,6 +159,15 @@ public sealed class InstallRouteTests
     public void An_unpacked_mac_command_is_an_archive_on_each_cpu_its_archive_is_published_for(Architecture architecture, InstalledBy expected) =>
         Assert.Equal(expected, Route(KeypasteProgram.Cli, Mac("/Users/maya/.local/bin/keypaste") with { Architecture = architecture }).By);
 
+    [Theory]
+    [InlineData(KeypasteProgram.App, Architecture.X64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.App, Architecture.Arm64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.App, Architecture.X86, InstalledBy.Unknown)]
+    [InlineData(KeypasteProgram.Cli, Architecture.Arm64, InstalledBy.Archive)]
+    [InlineData(KeypasteProgram.Cli, Architecture.X86, InstalledBy.Unknown)]
+    public void An_unpacked_windows_copy_is_an_archive_on_each_cpu_its_package_is_published_for(KeypasteProgram program, Architecture architecture, InstalledBy expected) =>
+        Assert.Equal(expected, Route(program, Windows(@"C:\Users\maya\Downloads\keypaste\keypaste-app.exe") with { Architecture = architecture }).By);
+
     [Fact]
     public void An_unpacked_windows_copy_is_an_archive() =>
         Assert.Equal(

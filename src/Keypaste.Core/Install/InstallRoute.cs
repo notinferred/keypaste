@@ -150,9 +150,10 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
 
     // What release-targets.json publishes: the command's archives, and the installers an app archive's copy can move to.
     private static readonly (HostSystem, Architecture)[] _commandArchives =
-        [(HostSystem.MacOS, Architecture.Arm64), (HostSystem.MacOS, Architecture.X64), (HostSystem.Linux, Architecture.X64), (HostSystem.Linux, Architecture.Arm64), (HostSystem.Windows, Architecture.X64)];
+        [(HostSystem.MacOS, Architecture.Arm64), (HostSystem.MacOS, Architecture.X64), (HostSystem.Linux, Architecture.X64), (HostSystem.Linux, Architecture.Arm64), (HostSystem.Windows, Architecture.X64), (HostSystem.Windows, Architecture.Arm64)];
 
-    private static readonly (HostSystem, Architecture)[] _appInstallers = [(HostSystem.Windows, Architecture.X64), (HostSystem.Linux, Architecture.X64)];
+    private static readonly (HostSystem, Architecture)[] _appInstallers =
+        [(HostSystem.Windows, Architecture.X64), (HostSystem.Windows, Architecture.Arm64), (HostSystem.Linux, Architecture.X64)];
 
     /// <summary>The running copy's route.</summary>
     /// <param name="program">Which program is asking: the app, or the <c>keypaste</c> command.</param>

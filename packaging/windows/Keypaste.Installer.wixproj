@@ -2,8 +2,9 @@
 
   <PropertyGroup>
     <OutputName>keypaste-app</OutputName>
-    <Platform>x64</Platform>
-    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- build-windows-installer.sh names the payload's CPU: x64 or arm64. -->
+    <InstallerPlatform Condition="'$(InstallerPlatform)' == ''">x64</InstallerPlatform>
+    <Platform>$(InstallerPlatform)</Platform>
     <!-- wix.exe accepts only full or none; Directory.Build.props sets portable for the .NET projects. -->
     <DebugType>none</DebugType>
     <FullVersion Condition="'$(FullVersion)' == ''">$(VersionPrefix)</FullVersion>
@@ -28,7 +29,7 @@
   </ItemGroup>
 
   <Target Name="RequirePayload" BeforeTargets="HarvestDirectory">
-    <Error Condition="'$(PayloadDir)' == '' Or !Exists('$(PayloadDir)keypaste-app.exe')" Text="PayloadDir must name a staged win-x64 payload ending in a separator; got '$(PayloadDir)'" />
+    <Error Condition="'$(PayloadDir)' == '' Or !Exists('$(PayloadDir)keypaste-app.exe')" Text="PayloadDir must name a staged win-x64 or win-arm64 payload ending in a separator; got '$(PayloadDir)'" />
   </Target>
 
 </Project>

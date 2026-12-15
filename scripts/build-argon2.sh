@@ -33,7 +33,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 
 file_for() {
   case "$1" in
-    win-x64) echo argon2.dll ;;
+    win-x64 | win-arm64) echo argon2.dll ;;
     osx-arm64 | osx-x64) echo libargon2.1.dylib ;;
     linux-*) ;;
     *) die "keypaste carries no libargon2 for $1" ;;
@@ -65,13 +65,17 @@ build_macos() {
 
 # Upstream's Visual Studio release settings, with the C runtime linked in.
 build_windows() {
-  local src="$1" name="$2" vswhere vcvars bat sources cl
+  local src="$1" name="$2" vswhere component script impl vcvars bat sources cl
   vswhere='/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe'
   [ -x "$vswhere" ] || die "no vswhere.exe at $vswhere: the Windows build needs Visual Studio's C compiler"
-  vcvars="$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
-    -find 'VC\Auxiliary\Build\vcvars64.bat' | tr -d '\r' | head -n 1)"
-  [ -n "$vcvars" ] || die "Visual Studio has no x64 C compiler"
-  sources="${SOURCES//\//\\} src\\opt.c"
+  case "$rid" in
+    win-arm64) component=Microsoft.VisualStudio.Component.VC.Tools.ARM64 script=vcvarsarm64.bat impl=ref.c ;;
+    *) component=Microsoft.VisualStudio.Component.VC.Tools.x86.x64 script=vcvars64.bat impl=opt.c ;;
+  esac
+  vcvars="$("$vswhere" -latest -products '*' -requires "$component" \
+    -find "VC\\Auxiliary\\Build\\$script" | tr -d '\r' | head -n 1)"
+  [ -n "$vcvars" ] || die "Visual Studio has no ${rid#win-} C compiler"
+  sources="${SOURCES//\//\\} src\\$impl"
   cl='cl /nologo /O2 /W3 /sdl /MT /Iinclude /Isrc /D_CRT_SECURE_NO_WARNINGS'
   bat="$src/build.bat"
   printf '%s\r\n' '@echo off' \

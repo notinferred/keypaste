@@ -28,6 +28,7 @@ claude-code    linux    https://downloads.claude.ai/claude-code-releases/2.1.296
 claude-code    macos    https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-arm64/claude             c9b5341637becbd423ddffc5b254afb645682a3868cb708bbc6cc0e7bb419937
 claude-code    macos-intel  https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-x64/claude           a6bf4f30be241053a923f3820ad23c5991d2f5ac2935b3a8dd64da218d9cc603
 claude-code    windows  https://downloads.claude.ai/claude-code-releases/2.1.296/win32-x64/claude.exe            76de74f7694a5bdc03378a5f837c9e132827bf004c98c276bc4e9094ff06769a
+claude-code    windows-arm64  https://downloads.claude.ai/claude-code-releases/2.1.296/win32-arm64/claude.exe    a652a17f5a324d2d9ad9995cc047145f8176b9a4b4f28bbd3aa0708a22679e3b
 devin          linux    https://static.devin.ai/cli/3000.14.30821/devin-3000.14.30821-x86_64-unknown-linux.tar.gz  4dc43e3e4388bace60fe2aa8010cbb399402e724892d7175845b1cdef00e7ddb
 devin          macos    https://static.devin.ai/cli/3000.14.30821/devin-3000.14.30821-aarch64-apple-darwin.tar.gz  46ef1a75d8bd851665179e136b7e39ad597d3d7913b95d67fd2b88e9c8af0061
 devin          windows  https://static.devin.ai/cli/3000.14.30821/devin-3000.14.30821-x86_64-pc-windows.zip       23e723a68f4bebe4c5f57f42e0f9d8b069c91407d62584afefa05e246c51cf4d
@@ -47,19 +48,22 @@ only_claude=false
 if [ "${1:-}" = --claude-code-only ]; then only_claude=true; shift; fi
 [ $# -eq 1 ] || die 'usage: install-real-tools.sh [--claude-code-only] <dest-dir>'
 
-case "$(uname -s):$(uname -m)" in
-  Linux:x86_64) runner=linux ;;
-  Darwin:arm64) runner=macos ;;
-  Darwin:x86_64) runner=macos-intel ;;
-  MINGW*:x86_64 | MSYS*:x86_64) runner=windows ;;
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+case "$(host_rid)" in
+  linux-x64) runner=linux ;;
+  osx-arm64) runner=macos ;;
+  osx-x64) runner=macos-intel ;;
+  win-x64) runner=windows ;;
+  win-arm64) runner=windows-arm64 ;;
   *) die "no pinned tools for $(uname -s) $(uname -m)" ;;
 esac
 
 # Prints a directory to put on PATH, in the form this runner's PATH takes.
-on_path() { if [ "$runner" = windows ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi; }
+on_path() { case "$runner" in windows*) cygpath -w "$1" ;; *) printf '%s\n' "$1" ;; esac; }
 
 dest="$1"
-if [ "$runner" = windows ]; then dest="$(cygpath -u "$dest")"; fi
+case "$runner" in windows*) dest="$(cygpath -u "$dest")" ;; esac
 mkdir -p "$dest/bin"
 dest="$(cd "$dest" && pwd)"
 
@@ -75,7 +79,7 @@ fetch() {
 inno() { MSYS2_ARG_CONV_EXCL='*' "$1" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART '/MERGETASKS=!runcode' >&2; }
 
 claude="$dest/bin/claude"
-[ "$runner" != windows ] || claude="$claude.exe"
+case "$runner" in windows*) claude="$claude.exe" ;; esac
 fetch claude-code "$claude"
 chmod +x "$claude"
 on_path "$dest/bin"

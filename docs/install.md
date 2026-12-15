@@ -103,7 +103,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command
 
 ## Windows
 
-x64. Windows 10 1809 or later. The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. On Windows 10 Home and Pro, which Microsoft no longer supports, keypaste works but runs on a system [.NET 11 does not list or test](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
+x64, and from 1.1.0 Arm64. x64 needs Windows 10 1809 or later, and Arm64 Windows 11 or later. Each floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. On Windows 10 Home and Pro, which Microsoft no longer supports, keypaste works but runs on a system [.NET 11 does not list or test](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md).
 
 ```powershell
 scoop bucket add keypaste https://github.com/notinferred/scoop-keypaste
@@ -114,7 +114,7 @@ scoop install keypaste/keypaste
 
 To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-windows-with-scoop), which ends with `scoop uninstall keypaste`, or `scoop uninstall keypaste-app` for the app.
 
-Without Scoop:
+Without Scoop, on x64; from 1.1.0, Windows on Arm substitutes `win-arm64` for `win-x64` in the filename:
 
 <!-- install:windows -->
 ```powershell
@@ -138,7 +138,7 @@ On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On m
 
 ## Building from source
 
-Build from source to inspect the code you run, or, before 1.1.0, on Intel Macs, musl distributions such as Alpine, and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
+Build from source to inspect the code you run, on musl distributions such as Alpine, or, before 1.1.0, on Intel Macs and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
 
 ```sh
 git clone --recurse-submodules https://github.com/notinferred/keypaste

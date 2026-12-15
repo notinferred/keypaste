@@ -41,7 +41,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='win-x64'
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)"
+readonly RID
 readonly CR=$'\r'
 
 die() { echo "::error::$*" >&2; exit 1; }

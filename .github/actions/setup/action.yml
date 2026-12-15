@@ -67,6 +67,7 @@ runs:
           Linux-X64) rid=linux-x64 ;;
           Linux-ARM64) rid=linux-arm64 ;;
           Windows-X64) rid=win-x64 ;;
+          Windows-ARM64) rid=win-arm64 ;;
           macOS-X64) rid=osx-x64 ;;
           macOS-ARM64) rid=osx-arm64 ;;
           *) echo "no RID for $RUNNER_OS-$RUNNER_ARCH, so the native libraries are built without a cache"; exit 0 ;;

@@ -23,6 +23,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Typed project variables:** `keypaste project set --type <type>` sets a variable's type, and the app's add row has a Type menu. `keypaste project import` and the app's paste give each new variable a guessed type and name it. Where another item's field already holds a pasted value, the app's review offers Link to, and `project import --link` stores a reference to that field rather than a copy.
 - **Import as variables:** An item whose notes or `.env` attachment hold a `.env` offers Import as variables in its menu, which reviews it in a project like a paste; `keypaste project import --from-item <item>` does the same from a terminal.
 - **Intel Macs:** The app and the `keypaste` command now come for Intel Macs too, as a DMG and an archive of their own, signed and notarized as Apple silicon's are, and Homebrew's cask and formula install them there. They need macOS 15 or later.
+- **Windows on Arm:** The app and the `keypaste` command now come for Windows on Arm, as an MSI and a ZIP of their own, signed as x64's are, and Scoop and winget install them there. They need Windows 11.
 
 ### Improved
 

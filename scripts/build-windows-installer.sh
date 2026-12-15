@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wraps a staged win-x64 desktop payload in the per-user MSI release-targets.json declares.
+# Wraps a staged win-x64 or win-arm64 desktop payload, this machine's, in the per-user MSI release-targets.json declares.
 #
 # WixToolset.Sdk resolves outside packages.lock.json, so its restored package is held to the definition's
 # SHA-512 before anything is built. The built MSI is then held to the definition by
@@ -14,7 +14,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='win-x64'
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)"
+readonly RID
 
 die() { echo "::error::$*" >&2; exit 1; }
 jqr() { command jq -r "$@" | tr -d '\r'; }
@@ -24,9 +27,10 @@ payload="$1" version="$2" binary_version="$3" out="$4"
 [ -f "$payload/keypaste-app.exe" ] || die "no keypaste-app.exe in $payload"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) die "an MSI can only be built on Windows" ;; esac
 
-package='.components.app.targets[] | select(.rid == "win-x64") | .packages[] | select(.kind == "msi")'
-[ "$(jqr "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one msi package for app/$RID"
-read_package() { jqr "$package | .$1 // empty" "$DEFINITION"; }
+# shellcheck disable=SC2016 # jq expands $rid, not bash.
+package='.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == "msi")'
+[ "$(jqr --arg rid "$RID" "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one msi package for app/$RID"
+read_package() { jqr --arg rid "$RID" "$package | .$1 // empty" "$DEFINITION"; }
 
 project="$ROOT/$(read_package project)"
 tool_version="$(read_package tool_version)"
@@ -45,7 +49,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 dotnet build "$(cygpath -w "$project")" -c Release --no-restore -o "$(cygpath -w "$work")" \
   -p:PayloadDir="$(cygpath -w "$(cd "$payload" && pwd)")\\" \
-  -p:FullVersion="$version" -p:ProductVersion="${version%%-*}" >&2
+  -p:FullVersion="$version" -p:ProductVersion="${version%%-*}" -p:InstallerPlatform="${RID#win-}" >&2
 
 mkdir -p "$out"
 mv "$work/keypaste-app.msi" "$out/$name"

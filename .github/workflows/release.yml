@@ -741,6 +741,8 @@ jobs:
             os: macos-15-intel
           - route: Scoop
             os: windows-2025
+          - route: Scoop
+            os: windows-11-arm
           - route: apt and dnf
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}

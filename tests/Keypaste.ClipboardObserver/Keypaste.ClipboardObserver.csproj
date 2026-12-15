@@ -5,7 +5,7 @@
     <RootNamespace>Keypaste.ClipboardObserver</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</RuntimeIdentifiers>
 
     <!-- Not a test project: a process with a real windowing backend, which a headless test host cannot be. -->
     <IsTestProject>false</IsTestProject>
