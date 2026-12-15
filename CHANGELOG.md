@@ -22,6 +22,7 @@ Each version groups its changes the same way: **Security**, **New**, **Improved*
 
 - **Confirming what a rule gives:** A change in the app that gives agents more, on Every agent or an agent's page, now asks in one form: the action, exactly what it allows, the type, agent, vault and project it covers, then Cancel and a button named for the action. A rule naming a setup key, a Private key or a Passkey says it releases the raw value.
 - **Attach to a new item:** `keypaste set <item> --attach <file>` creates the item holding the file when it isn't there yet, instead of refusing; before, it took a `keypaste set` for a password first.
+- **Typing a pasted `.env`:** The app's review of a paste shows each line's type as a chip reading "guessed Secret" until you choose another from the type menu, and the type you choose is the one written, no longer marked guessed. Link to starts ticked where another item's field holds the value, and makes the line a Reference.
 
 ### New
 

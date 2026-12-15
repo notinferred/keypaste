@@ -863,8 +863,8 @@
     <value>Unlock a vault to finish signing in.</value>
   </data>
   <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
-  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the engine, host, port, user, password and database. keypaste keeps the fields, not the string.</value></data>
-  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string, so nothing was filled in or kept. Fill in the fields below.</value></data>
+  <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the engine, host, port, user, password and database. keypaste keeps the string as you pasted it too.</value></data>
+  <data name="ConnectionStringNotRead" xml:space="preserve"><value>keypaste can't read that as a connection string, so it keeps it as pasted and fills in nothing. Fill in the fields below.</value></data>
   <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
   <data name="StrongPassword" xml:space="preserve"><value>Strong password</value></data>
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
@@ -1329,4 +1329,9 @@
   <data name="Names" xml:space="preserve"><value>Names</value></data>
   <data name="StartsHiddenLabel" xml:space="preserve"><value>Starts hidden</value></data>
   <data name="ItsTypeDecidesWhetherItStartsHidden" xml:space="preserve"><value>Its type decides whether it starts hidden. Change the type to change it.</value></data>
+  <data name="GuessedType" xml:space="preserve"><value>guessed {0}</value></data>
+  <data name="TypeOfXIsY" xml:space="preserve"><value>Type of {0}: {1}</value></data>
+  <data name="CarriedOver" xml:space="preserve"><value>carried over</value></data>
+  <data name="KeptFromXY" xml:space="preserve"><value>Kept from {0}: {1}.</value></data>
+  <data name="ChangeKindOfNewItem" xml:space="preserve"><value>Change kind: {0}</value></data>
 </root>

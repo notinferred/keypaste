@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
@@ -41,6 +42,8 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     private IReadOnlyList<EnvKeyWrite> _shownKeys = [];
     private FieldType? _pendingType;
     private readonly HashSet<string> _linked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unlinked = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FieldType> _chosen = new(StringComparer.Ordinal);
     private bool _disposed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -207,7 +210,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         Cancel();
-        _linked.Clear();
+        ForgetChoices();
         NewValue.Clear();
         SetNameAsIs(string.Empty);
         NewType = TypeChoices[0];
@@ -342,7 +345,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         var text = new SecretBuffer();
         text.Append(held);
         Note = string.Empty;
-        _linked.Clear();
+        ForgetChoices();
         Plan(text);
     }
 
@@ -368,7 +371,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         if (pasted.IndexOfAny('=', '\n') >= 0)
         {
             Note = string.Empty;
-            _linked.Clear();
+            ForgetChoices();
             Plan(text);
             return;
         }
@@ -406,7 +409,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         Note = string.Empty;
-        _linked.Clear();
+        ForgetChoices();
         Plan(text);
     }
 
@@ -425,13 +428,14 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         var stage = _stage();
-        var plan = EnvImport.PlanText(new EnvStore(vault), _project, stage, text.Value, _linked);
+        var plan = Planned(new EnvStore(vault), stage, text.Value);
 
         _pendingText = text;
         _shownRows = plan.Rows;
         Rows = [.. plan.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, stage) with
         {
             ToggleLink = row.LinkTo is null ? null : new RelayCommand(() => ToggleLink(row.Key)),
+            TypeMenu = TypeMenuFor(row),
         })];
         var refusal = plan.Refusal is { } refused ? EntryNameSanitizer.SanitizeProse(refused, 1024).Text.TrimEnd('.') + "." : string.Empty;
         Notes = string.Join(" ", new[] { refusal, NotesOf(plan.Notes) }.Where(note => note.Length > 0));
@@ -443,23 +447,101 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         _report(null);
     }
 
+    /// <summary>
+    /// Plans the paste with the person's choices: Link to starts ticked on every line another item's field holds, unless the person unticked it,
+    /// and a type the person chose is written as chosen.
+    /// </summary>
+    private EnvPastePlan Planned(EnvStore store, string stage, ReadOnlySpan<char> text)
+    {
+        var plan = EnvImport.PlanText(store, _project, stage, text, _linked, _chosen);
+        var offered = plan.Rows.Where(row => row.LinkTo is not null && !_linked.Contains(row.Key) && !_unlinked.Contains(row.Key)).Select(row => row.Key).ToList();
+
+        if (offered.Count == 0)
+        {
+            return plan;
+        }
+
+        _linked.UnionWith(offered);
+        return EnvImport.PlanText(store, _project, stage, text, _linked, _chosen);
+    }
+
+    /// <summary>
+    /// The line's type menu, on the type it is given: every type a variable can be written as, and Reference only where Link to is offered, since
+    /// a reference is made by linking; null for a line that keeps its own type or is refused for another reason than the type chosen.
+    /// </summary>
+    private FieldTypeMenu? TypeMenuFor(EnvPasteRow row)
+    {
+        var chosen = row.Type ?? (_chosen.TryGetValue(row.Key, out var picked) ? picked : null);
+
+        if (chosen is not { } type || row.Key.Length == 0)
+        {
+            return null;
+        }
+
+        var key = row.Key;
+        var linkable = row.LinkTo is not null;
+        return new FieldTypeMenu(
+            type,
+            row.TypeGuessed,
+            choice => ChooseType(key, choice),
+            offered => offered == FieldType.Reference ? linkable : EnvStore.IsSettableType(offered, out _));
+    }
+
+    /// <summary>A type chosen on a preview's line: Reference links it to the field holding its value, any other copies it as that type; the paste is planned anew.</summary>
+    private void ChooseType(string key, FieldType type)
+    {
+        if (type == FieldType.Reference)
+        {
+            _chosen.Remove(key);
+            _unlinked.Remove(key);
+            _linked.Add(key);
+        }
+        else
+        {
+            _chosen[key] = type;
+            _linked.Remove(key);
+            _unlinked.Add(key);
+        }
+
+        PlanAgain();
+    }
+
     /// <summary>Link to, on a preview's line: links the variable to the field that holds its value, or copies it again, and plans the paste anew.</summary>
     private void ToggleLink(string key)
+    {
+        if (_linked.Remove(key))
+        {
+            _unlinked.Add(key);
+        }
+        else
+        {
+            _unlinked.Remove(key);
+            _chosen.Remove(key);
+            _linked.Add(key);
+        }
+
+        PlanAgain();
+    }
+
+    private void PlanAgain()
     {
         if (_pendingText is not { } text)
         {
             return;
         }
 
-        if (!_linked.Remove(key))
-        {
-            _linked.Add(key);
-        }
-
         // Plan takes the text over and Cancel disposes the old buffer, so it goes on in a copy.
         var copy = new SecretBuffer();
         copy.Append(text.Value);
         Plan(copy);
+    }
+
+    /// <summary>Forgets which lines the person linked, unlinked and typed, as a new paste does.</summary>
+    private void ForgetChoices()
+    {
+        _linked.Clear();
+        _unlinked.Clear();
+        _chosen.Clear();
     }
 
     private void Cancel()
@@ -499,6 +581,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         var stage = _stage();
         var shown = _shownRows;
         HashSet<string> linked = [.. _linked];
+        Dictionary<string, FieldType> chosen = new(_chosen, StringComparer.Ordinal);
         string? stopped = null;
 
         // Planned again on the vault as it is now: a key someone else added since the preview must not be replaced unseen.
@@ -506,7 +589,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             vault =>
             {
                 var store = new EnvStore(vault);
-                var plan = EnvImport.PlanText(store, _project, stage, text.Value, linked);
+                var plan = EnvImport.PlanText(store, _project, stage, text.Value, linked, chosen);
 
                 if (!plan.Rows.SequenceEqual(shown))
                 {
@@ -652,7 +735,24 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>The type the line is given, such as "secret, guessed"; empty when it keeps its own.</summary>
     internal string TypeText { get; init; } = string.Empty;
 
-    internal bool HasType => TypeText.Length > 0;
+    /// <summary>The type the line is given, or null when it keeps its own.</summary>
+    internal FieldType? Type { get; init; }
+
+    /// <summary>Whether <see cref="Type"/> is keypaste's guess, which its chip says until the person chooses one.</summary>
+    internal bool TypeGuessed { get; init; }
+
+    /// <summary>The line's type chip, such as "guessed Secret" or, once chosen, "Secret"; empty when it keeps its own type.</summary>
+    internal string TypeChip => (Type ?? TypeMenu?.Options.FirstOrDefault(option => option.IsChosen)?.Type) is { } type
+        ? TypeGuessed ? string.Format(CultureInfo.CurrentCulture, Strings.GuessedType, FieldTypeWords.Name(type)) : FieldTypeWords.Name(type)
+        : string.Empty;
+
+    /// <summary>What a screen reader hears for the chip, such as "Type of NODE_ENV: guessed Text".</summary>
+    internal string TypeSpoken => string.Format(CultureInfo.CurrentCulture, Strings.TypeOfXIsY, Key, TypeChip);
+
+    /// <summary>The grouped type menu the chip opens, on the line's type; null for a line whose type is not chosen here.</summary>
+    internal FieldTypeMenu? TypeMenu { get; init; }
+
+    internal bool HasTypeMenu => TypeMenu is not null;
 
     /// <summary>"Link to Stripe · password": the one other item's field that holds the same value; empty when none does.</summary>
     internal string LinkLabel { get; init; } = string.Empty;
@@ -686,6 +786,8 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
         TypeText = TypeOf(row.Type, row.TypeGuessed),
+        Type = row.Type,
+        TypeGuessed = row.TypeGuessed,
         LinkLabel = row.LinkTo is { } link ? $"Link to {EntryNameSanitizer.Sanitize(link.Entry.Title).Text} · {EntryNameSanitizer.Sanitize(link.Field).Text}" : string.Empty,
         IsLinked = row.IsLinked,
     }.Going(row.Change != EnvPasteChange.Refused ? row.Entry : null, row.IsOwnItem, project, stage);
