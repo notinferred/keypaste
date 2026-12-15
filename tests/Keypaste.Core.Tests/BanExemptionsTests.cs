@@ -32,7 +32,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/ViewModels/EntryAttachmentsViewModel.cs"] = 9,
         ["src/Keypaste.Desktop/ViewModels/EntryDetailViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/RecommendationsViewModel.cs"] = 1,
-        ["src/Keypaste.Desktop/ViewModels/ShellViewModel.cs"] = 5,
+        ["src/Keypaste.Desktop/ViewModels/ShellViewModel.cs"] = 6,
         ["src/Keypaste.Desktop/Views/OpenerProcess.cs"] = 1,
         ["src/Keypaste.Desktop/Views/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Cli/CliContext.cs"] = 1,

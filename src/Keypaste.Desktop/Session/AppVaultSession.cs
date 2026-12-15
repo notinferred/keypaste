@@ -87,7 +87,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private OwnerMerge? _ownerMerge;
     private MergeResult? _refusal;
     private VaultLeftBehind? _leftBehind;
-    private string? _upgradeNotice;
+    private Core.Upgrades.UpgradeNoticeText? _upgradeNotice;
     private bool _unflushed;
     private byte[]? _refusedDigest;
     private ITimer? _timer;
@@ -801,12 +801,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// and unlock policy be tested without an async harness.
     /// </para>
     /// </remarks>
+    /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked; otherwise it is upgraded.</param>
     internal UnlockOutcome TryUnlock(
-        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null)
+        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = false)
     {
         try
         {
-            return Unlock(path, master, keyfilePath, hardwareKeySlot);
+            return Unlock(path, master, keyfilePath, hardwareKeySlot, asksBeforeUpgrade);
         }
         finally
         {
@@ -814,7 +815,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot)
+    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -861,10 +862,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 #pragma warning disable CA2000
         var hardwareKey = hardwareKeySlot is { } slot ? NewHardwareKey(slot) : null;
 #pragma warning restore CA2000
-        return Open(path, master, keyfilePath, hardwareKey, claim);
+        return Open(path, master, keyfilePath, hardwareKey, claim, asksBeforeUpgrade);
     }
 
-    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim)
+    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim, bool asksBeforeUpgrade)
     {
         Vault opened;
 
@@ -882,7 +883,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return Refused(ex, hardwareKey, claim);
         }
 
-        return Adopt(opened, claim, hardwareKey);
+        return Adopt(opened, claim, hardwareKey, asksBeforeUpgrade);
     }
 
     /// <summary>Gives back what an open that threw took, and says why it was refused.</summary>
@@ -1319,9 +1320,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// place that disposes whatever it replaced. Two of these would be two chances to leak a vault
     /// that is still holding a master key.
     /// </remarks>
-    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey)
+    private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, bool asksBeforeUpgrade = false)
     {
         ProjectUpkeep.Attach(opened);
+
+        // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now.
+        if (asksBeforeUpgrade && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
+        {
+            opened.Dispose();
+            hardwareKey?.Dispose();
+            Release(claim);
+            return UnlockOutcome.NeedsUpgrade;
+        }
 
         // Before anything else reads the vault, so every path reads only the current shapes.
         Core.Upgrades.VaultUpgradeReport? upgraded;
@@ -1343,7 +1353,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
-        var upgradeNotice = Core.Upgrades.UpgradeNotice.Text(upgraded, rulesReset);
+        var upgradeNotice = Core.Upgrades.UpgradeNotice.For(upgraded, rulesReset);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -2254,7 +2264,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>The notice of the upgrade this unlock made (<see cref="Core.Upgrades.UpgradeNotice"/>), the first time it is asked after it; null when it made none.</summary>
-    internal string? TakeUpgradeNotice()
+    internal Core.Upgrades.UpgradeNoticeText? TakeUpgradeNotice()
     {
         lock (_gate)
         {

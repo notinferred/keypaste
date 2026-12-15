@@ -80,9 +80,9 @@ internal static class VaultSession
                 return refused;
             }
 
-            if (claim is not null && UpgradeNotice.Text(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+            if (claim is not null && !Upgraded(vault, context))
             {
-                context.Stderr.WriteLine($"keypaste: {upgraded}");
+                return ExitCode.Refused;
             }
 
             ProjectUpkeep.Attach(vault);
@@ -163,6 +163,33 @@ internal static class VaultSession
         return upgraded;
     }
 
+    /// <summary>
+    /// Upgrades a vault opened under its claim and prints the notice. The first upgrade of a vault is asked first in a terminal, as the
+    /// app asks; with no terminal to ask, such as in CI, it is made, and the notice says to update every device.
+    /// </summary>
+    /// <returns>False when the person said not now, which changes nothing and refuses the command.</returns>
+    /// <exception cref="VaultException">The upgrade could not be saved.</exception>
+    private static bool Upgraded(Vault vault, CliContext context)
+    {
+        if (VaultUpgrade.AsksFirst(vault) && context.Prompt.IsInteractive)
+        {
+            context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Ask(vault.Path)}");
+
+            if (!EditLines.Confirmed(context.Prompt.ReadLine(EditLines.Ask(context, "Upgrade now? [y/N] "))))
+            {
+                context.Stderr.WriteLine("keypaste: nothing was changed; this keypaste reads the vault once it is upgraded.");
+                return false;
+            }
+        }
+
+        if (UpgradeNotice.For(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+        {
+            context.Stderr.WriteLine($"keypaste: {upgraded.Printed}");
+        }
+
+        return true;
+    }
+
     /// <summary>Takes the vault's claim, upgrades and saves it, and prints the notice, for a command that reads it.</summary>
     /// <returns>False with the exit code when it can't be written, which refuses the command.</returns>
     private static bool UpgradedFirst(string path, ReadOnlySpan<char> master, string? keyfile, string home, CliContext context, out int refused)
@@ -185,9 +212,10 @@ internal static class VaultSession
                 using var vault = Vault.Open(claim, path, master, keyfile);
                 ProjectUpkeep.Attach(vault);
 
-                if (UpgradeNotice.Text(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+                if (!Upgraded(vault, context))
                 {
-                    context.Stderr.WriteLine($"keypaste: {upgraded}");
+                    refused = ExitCode.Refused;
+                    return false;
                 }
 
                 return true;

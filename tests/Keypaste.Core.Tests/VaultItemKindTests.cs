@@ -46,11 +46,11 @@ public sealed class VaultItemKindTests : IDisposable
     }
 
     /// <summary>
-    /// A vault keypaste 1.0.0 saved keeps a project's items as <c>environment</c>: they read as projects at once, and the next save
-    /// renames the kept kind to <c>project</c> with no new time or history, so other devices see nothing changed.
+    /// A vault keypaste 1.0.0 saved keeps a project's items as <c>environment</c>: the vault upgrade renames the kept kind to
+    /// <c>project</c> with no new time or history, so other devices see nothing changed.
     /// </summary>
     [Fact]
-    public void A_kept_environment_kind_reads_as_a_project_and_the_next_save_renames_it_with_no_new_time_or_history()
+    public void A_kept_environment_kind_is_renamed_by_the_upgrade_with_no_new_time_or_history()
     {
         var path = NewVaultPath();
 
@@ -61,13 +61,13 @@ public sealed class VaultItemKindTests : IDisposable
         }
 
         ForeignEdit.InFile(path, _master, database =>
-            database.RootGroup.GetEntries(true).Single().CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.FormerProjectName));
+            database.RootGroup.GetEntries(true).Single().CustomData.Set(ItemKinds.CustomDataKey, "environment"));
         var before = Stamps(path);
 
         using (var vault = ClaimedVault.Open(path, _master))
         {
+            Upgrades.VaultUpgrade.Run(vault);
             Assert.Equal(ItemKind.Project, vault.ReadEntries().Single().Kind);
-            vault.Save();
         }
 
         Assert.Equal(("project", PwIcon.Console), Raw(path));
@@ -76,13 +76,17 @@ public sealed class VaultItemKindTests : IDisposable
 
     [Theory]
     [InlineData("project", ItemKind.Project)]
-    [InlineData("environment", ItemKind.Project)]
     [InlineData("login", ItemKind.Login)]
-    public void A_kind_name_reads_as_its_kind_the_former_project_name_included(string name, ItemKind kind)
+    public void A_kind_name_reads_as_its_kind(string name, ItemKind kind)
     {
         Assert.True(ItemKinds.TryParse(name, out var read), $"'{name}' did not read as a kind");
         Assert.Equal(kind, read);
     }
+
+    /// <summary>keypaste 1.0.0's name for a project's kind is no kind this build reads; the vault upgrade rewrites it.</summary>
+    [Fact]
+    public void The_former_project_kind_name_is_read_only_by_the_upgrade() =>
+        Assert.False(ItemKinds.TryParse("environment", out _));
 
     /// <summary>An item in the recycle bin keeps its inferred kind too, and an item with its own icon keeps that icon.</summary>
     [Fact]

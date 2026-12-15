@@ -174,6 +174,58 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// The folder file 1.0.2's <c>project export shop</c> sealed, as it printed it, verifies and loads the whole stage after the upgrade
+    /// unchanged: a folder's file holds only its project's ID and references by variable ID or name, which the split keeps, so it needs no rewrite.
+    /// </summary>
+    [Fact]
+    public void The_folder_file_102_sealed_still_verifies_and_loads_every_variable_after_the_upgrade()
+    {
+        var exported = Encoding.UTF8.GetBytes("[shop id=dq9ri2fn]\n# keypaste-seal: 1 m44ewhqx 2tW_pd55E75oHF9sYJFNQg6ciPcrhqBtGaQ_v5MlL2I\n");
+
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+
+        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(exported, out var file, out var problem));
+        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(vault, out var verified, out problem));
+        var dev = verified!.Resolve(vault, "dev", TimeProvider.System).Variables.ToDictionary(variable => variable.Key, variable => variable.Value);
+        Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), dev.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("https://api.shop.example", dev["api_url"]);
+    }
+
+    [Fact]
+    public void A_lower_case_variable_on_any_other_item_in_the_projects_folder_moves_at_the_upgrade_and_only_then()
+    {
+        var shared = new EntryName("env/shop", "shared");
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = shared.GroupPath, Title = shared.Title, Username = "deploy" });
+            Assert.True(vault.SetFields(shared, [new FieldWrite("region", "eu-west-1"), new FieldWrite("SHARED_TOKEN", "st-1")]));
+            vault.AddTag(shared, "env:shop");
+            vault.Save();
+        }
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+        }
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.Equal(["SHARED_TOKEN"], vault.Fields(shared)!.Select(field => field.Name));
+            Assert.Equal("eu-west-1", vault.ReadField(new EntryName("env/shop", "region"), "region"));
+            var dev = EnvResolution.Resolve(vault, "shop", "dev", TimeProvider.System).Variables.Select(variable => variable.Key).ToList();
+            Assert.Contains("region", dev);
+            Assert.Contains("SHARED_TOKEN", dev);
+
+            // Once upgraded, a lower-case field on such an item is the person's own and stays where it is.
+            Assert.True(vault.SetFields(shared, [new FieldWrite("zone", "a")]));
+            vault.Save();
+            VaultUpgrade.Run(vault);
+            Assert.Contains("zone", vault.Fields(shared)!.Select(field => field.Name));
+        }
+    }
+
     /// <summary>The project's ID and the IDs 1.0.2's export gave API_KEY and api_url on the home item.</summary>
     private (string Id, string ApiKeyId, string ApiUrlId) ProjectIdsBefore()
     {

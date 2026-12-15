@@ -1493,8 +1493,6 @@ public sealed class VaultMergeTests : IDisposable
     [InlineData("login", "card", "login")]
     [InlineData("card", "wifi", "card")]
     [InlineData("wifi", "card", "card")]
-    [InlineData("environment", "project", "project")]
-    [InlineData("project", "environment", "project")]
     public void TwoCopiesDifferingOnlyInTheirKind_KeepOneKindByTheRule_AndNeitherChanges(string? mine, string? theirs, string kept)
     {
         Seed(database => SetKind(Entry(database, "stripe"), mine), "stripe");

@@ -376,6 +376,15 @@
       </WrapPanel>
     </StackPanel>
 
+    <!-- Before a vault's one-time upgrade: what it does, where the copy goes, and to update every device first. Locked until Upgrade now. -->
+    <StackPanel Name="UpgradeAsk" Spacing="8" IsVisible="{Binding IsAskingUpgrade}">
+      <TextBlock Classes="body primary" TextWrapping="Wrap" ctl:Announcer.Says="{Binding UpgradeAsk}" Text="{Binding UpgradeAsk}" />
+      <WrapPanel Classes="form-actions" Margin="0,6,0,0">
+        <Button Name="NotNow" Classes="ghost" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" />
+        <Button Name="UpgradeNow" Classes="primary" Content="{x:Static res:Strings.UpgradeNow}" Command="{Binding UpgradeNowCommand}" />
+      </WrapPanel>
+    </StackPanel>
+
     <!-- Putting a backup in the vault's place. Locked throughout: the check shows counts and a time, never a name or a value. -->
     <StackPanel IsVisible="{Binding IsRestoring}">
       <StackPanel Spacing="16" DataContext="{Binding Restore}" x:DataType="vm:RestoreBackupViewModel">

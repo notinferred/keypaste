@@ -26,13 +26,14 @@ public sealed class VaultUpgradeVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--json", "--vault", _path));
 
-        Assert.Contains("keypaste: keypaste upgraded this vault to its new format.", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains("5 project variables moved to items of their own.", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains(UpgradeNotice.OldDevices, _harness.Err, StringComparison.Ordinal);
+        // With no terminal to ask, as in CI, it upgrades and says to update every device.
+        Assert.Contains("keypaste: keypaste upgraded this vault; update keypaste on every device that uses it.", _harness.Err, StringComparison.Ordinal);
+        Assert.Matches(@"\n  [0-9]+ fields got a type; check the guesses\.\n  5 project variables moved to items of their own\.\n", _harness.Err);
+        Assert.DoesNotContain("Upgrade now?", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("api_url", _harness.Out, StringComparison.Ordinal);
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
         var kept = Assert.Single(VaultBackups.List(_path), backup => backup.KeptApart);
-        Assert.Contains($"'{kept.Path}'", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"  A copy from before the upgrade is at '{kept.Path}' for four weeks.", _harness.Err, StringComparison.Ordinal);
 
         // The next command finds nothing to upgrade and says nothing of it.
         _harness.ResetOutput();
@@ -48,10 +49,33 @@ public sealed class VaultUpgradeVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=new-value", "--vault", _path));
 
-        Assert.Contains("keypaste upgraded this vault to its new format.", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste upgraded this vault;", _harness.Err, StringComparison.Ordinal);
         using var vault = Vault.OpenReadOnly(_path, UpgradeFixture.Password);
         Assert.Null(vault.Find(UpgradeFixture.Home));
         Assert.Equal("new-value", vault.ReadField(new EntryName("env/shop", "NEW_KEY"), "NEW_KEY"));
+    }
+
+    [Theory]
+    [InlineData("project", "show", "shop")]
+    [InlineData("project", "set", "shop", "NEW_KEY=new-value")]
+    public void In_a_terminal_the_first_upgrade_is_asked_and_not_now_changes_nothing(params string[] verb)
+    {
+        _harness.Prompt.Interactive = true;
+        var before = File.ReadAllBytes(_path);
+        _harness.Prompt.Enqueue(UpgradeFixture.Password, "n");
+
+        _harness.AssertExit(ExitCode.Refused, _harness.Run([.. verb, "--vault", _path]));
+
+        Assert.Contains($"keypaste: {UpgradeNotice.Ask(_path)}", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste: nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+        Assert.Empty(VaultBackups.List(_path));
+
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password, "y");
+        _harness.AssertExit(ExitCode.Success, _harness.Run([.. verb, "--vault", _path]));
+        Assert.Contains("keypaste upgraded this vault;", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
     }
 
     [Fact]

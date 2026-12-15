@@ -2,11 +2,15 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
 
-/// <summary>The app's unlock upgrades a vault keypaste 1.0.2 wrote before anything reads it, and says so once; a newer vault is refused.</summary>
+/// <summary>
+/// The app asks before a vault's first upgrade and leaves it locked and unchanged on Not now; Upgrade now upgrades it before anything reads
+/// it and says so once, with the copy to show; a newer vault is refused.
+/// </summary>
 [Trait("Level", "Integration")]
 public sealed class VaultUpgradeUnlockTests : IDisposable
 {
@@ -15,18 +19,51 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void An_unlock_upgrades_the_vault_and_keeps_its_notice_for_the_shell_once()
+    public async Task The_form_asks_first_and_not_now_leaves_the_vault_locked_and_unchanged()
+    {
+        var path = UpgradeFixture.Copy(_directory);
+        var before = File.ReadAllBytes(path);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
+        using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+
+        await unlock.UnlockAsync();
+
+        Assert.True(unlock.IsAskingUpgrade);
+        Assert.False(unlock.IsOpening);
+        Assert.Equal(UpgradeNotice.Ask(path), unlock.UpgradeAsk);
+        Assert.Contains(VaultBackups.DirectoryFor(path), unlock.UpgradeAsk, StringComparison.Ordinal);
+        Assert.Contains(UpgradeNotice.OldDevices, unlock.UpgradeAsk, StringComparison.Ordinal);
+        Assert.False(session.IsUnlocked);
+
+        unlock.NotNowCommand.Execute(null);
+
+        Assert.False(unlock.IsAskingUpgrade);
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Empty(VaultBackups.List(path));
+    }
+
+    [Fact]
+    public async Task Upgrade_now_upgrades_the_vault_and_the_notice_names_each_change_once()
     {
         var path = UpgradeFixture.Copy(_directory);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
+        using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
+        Assert.True(unlock.Offer(path));
+        Type(unlock);
+        await unlock.UnlockAsync();
 
-        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, UpgradeFixture.Password));
+        await unlock.UpgradeNowAsync();
 
-        var notice = session.TakeUpgradeNotice();
-        Assert.NotNull(notice);
-        Assert.StartsWith("keypaste upgraded this vault to its new format.", notice, StringComparison.Ordinal);
-        Assert.Contains(Assert.Single(VaultBackups.List(path), backup => backup.KeptApart).Path, notice, StringComparison.Ordinal);
-        Assert.EndsWith(UpgradeNotice.OldDevices, notice, StringComparison.Ordinal);
+        Assert.True(session.IsUnlocked);
+        var kept = Assert.Single(VaultBackups.List(path), backup => backup.KeptApart);
+        Assert.Equal(kept.Path, unlock.UpgradeBackup);
+        Assert.StartsWith(
+            "keypaste upgraded this vault; update keypaste on every device that uses it.\n11 fields got a type; check the guesses.\n5 project variables moved to items of their own.",
+            unlock.Notice,
+            StringComparison.Ordinal);
         Assert.Null(session.TakeUpgradeNotice());
         Assert.Null(session.Unlocked!.Find(UpgradeFixture.Home));
         Assert.Equal("sk-live-1", session.Unlocked.ReadField(new EntryName("env/shop", "API_KEY"), "API_KEY"));
@@ -40,7 +77,15 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         UpgradeFixture.WriteFormat(path, "2");
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
 
-        Assert.Equal(UnlockOutcome.NewerFormat, session.TryUnlock(path, UpgradeFixture.Password));
+        Assert.Equal(UnlockOutcome.NewerFormat, session.TryUnlock(path, UpgradeFixture.Password, asksBeforeUpgrade: true));
         Assert.Null(session.Unlocked);
+    }
+
+    private static void Type(UnlockViewModel unlock)
+    {
+        foreach (var c in UpgradeFixture.Password)
+        {
+            unlock.Type(c);
+        }
     }
 }
