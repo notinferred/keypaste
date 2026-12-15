@@ -708,8 +708,11 @@ internal static class ScreenDrawing
         Save(window, output, "61-merge-notice");
 
         var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };
-        SetDrawnState(shell, nameof(shell.Notice), Core.Upgrades.UpgradeNotice.Text(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3));
+        var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3)!;
+        SetDrawnState(shell, nameof(shell.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
+        shell.UpgradeBackup = upgraded.Backup;
         Save(window, output, "61-upgrade-notice");
+        shell.UpgradeBackup = null;
         SetDrawnState(shell, nameof(shell.Notice), null);
 
         SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds.");
@@ -2307,6 +2310,10 @@ internal static class ScreenDrawing
         Wait(unlock.UnlockAsync());
         Assert.True(unlock.IsPasswordRefused);
         Save(window, output, "00-unlock-wrong-password");
+
+        SetDrawnState(unlock, nameof(unlock.UpgradeAsk), Core.Upgrades.UpgradeNotice.Ask(Path.Combine(Path.GetPathRoot(Path.GetTempPath())!, "Users", "maya", "vaults", "acme.kdbx")));
+        Save(window, output, "00-unlock-upgrade-ask");
+        SetDrawnState(unlock, nameof(unlock.UpgradeAsk), null);
 
         unlock.Type('x');
         SetDrawnState(unlock, nameof(unlock.Busy), true);

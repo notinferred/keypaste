@@ -74,9 +74,11 @@
   <data name="OpenAsItsOwnVault" xml:space="preserve"><value>Open as its own vault</value></data>
   <data name="RotateValuePassword" xml:space="preserve"><value>Rotate {0}'s password? Change it where you use it too.</value></data>
   <data name="RotateValuePasswordOnValue" xml:space="preserve"><value>Rotate {0}'s password? Change it on {1} too.</value></data>
+  <data name="ShowBackup" xml:space="preserve"><value>Show backup</value></data>
   <data name="StrengthStrong" xml:space="preserve"><value>Strong</value></data>
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
+  <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
   <data name="ValueChangedElsewhere" xml:space="preserve"><value>{0} changed elsewhere. Agents are refused until you reload it.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>

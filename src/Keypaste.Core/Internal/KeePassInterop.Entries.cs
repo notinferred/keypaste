@@ -731,8 +731,7 @@ internal sealed partial class KeePassInterop
     ];
 
     /// <summary>
-    /// Keeps in each item without a kept kind the one <see cref="ItemKinds"/> infers for it, and renames a kept
-    /// <see cref="ItemKinds.FormerProjectName"/> to the project kind's name, as its custom data alone: no modification
+    /// Keeps in each item without a kept kind the one <see cref="ItemKinds"/> infers for it, as its custom data alone: no modification
     /// time, history version or icon changes, so other devices and a list sorted by change see nothing changed. keypaste's own records
     /// and items inferred to have no kind are left as they are.
     /// </summary>
@@ -740,11 +739,7 @@ internal sealed partial class KeePassInterop
     {
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            if (string.Equals(entry.CustomData.Get(ItemKinds.CustomDataKey), ItemKinds.FormerProjectName, StringComparison.Ordinal))
-            {
-                entry.CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.Name(ItemKind.Project));
-            }
-            else if (!entry.CustomData.Exists(ItemKinds.CustomDataKey)
+            if (!entry.CustomData.Exists(ItemKinds.CustomDataKey)
                 && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty)
                 && InferredKindOf(entry) is var kind and not ItemKind.None)
             {

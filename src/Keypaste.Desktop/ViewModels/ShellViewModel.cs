@@ -214,7 +214,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// replaced file was kept, was already kept, or was never there.
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    [NotifyPropertyChangedFor(nameof(HasNotice), nameof(ShowsUpgradeBackup))]
     internal partial string? Notice { get; private set; }
 
     internal bool HasNotice => Notice is not null;
@@ -2109,7 +2109,28 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void DismissNotice()
     {
         Notice = null;
+        UpgradeBackup = null;
         _noticeStays = false;
+    }
+
+    /// <summary>The copy of the vault the unlock's upgrade kept, which the notice offers to show in the file manager; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsUpgradeBackup))]
+    internal partial string? UpgradeBackup { get; set; }
+
+    /// <summary>Whether the notice offers Show backup.</summary>
+    internal bool ShowsUpgradeBackup => UpgradeBackup is not null && HasNotice;
+
+    /// <summary>Show backup: the folder holding the copy the upgrade kept, in Finder, Explorer or the file manager.</summary>
+    [RelayCommand]
+    private async Task ShowBackupAsync()
+    {
+        if (UpgradeBackup is { } copy && Path.GetDirectoryName(copy) is { } folder && _web is not null)
+        {
+#pragma warning disable RS0030 // The backups folder the person asked to see with Show backup.
+            await _web.OpenAsync(new Uri(folder)).ConfigureAwait(true);
+#pragma warning restore RS0030
+        }
     }
 
     /// <summary>

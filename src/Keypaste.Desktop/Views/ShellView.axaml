@@ -648,11 +648,16 @@
                      Text="{Binding Notice}"
                      TextWrapping="Wrap"
                      VerticalAlignment="Center" />
-          <Button Grid.Column="2"
-                  Classes="ghost sm"
-                  VerticalAlignment="Center"
-                  Content="{x:Static res:Strings.Dismiss}"
-                  Command="{Binding DismissNoticeCommand}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Name="ShowBackup"
+                    Classes="ghost sm"
+                    Content="{x:Static res:Strings.ShowBackup}"
+                    Command="{Binding ShowBackupCommand}"
+                    IsVisible="{Binding ShowsUpgradeBackup}" />
+            <Button Classes="ghost sm"
+                    Content="{x:Static res:Strings.Dismiss}"
+                    Command="{Binding DismissNoticeCommand}" />
+          </StackPanel>
         </Grid>
       </Border>
 

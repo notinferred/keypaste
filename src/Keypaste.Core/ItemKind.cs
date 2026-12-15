@@ -50,9 +50,6 @@ public static class ItemKinds
     /// <summary>The entry's custom-data key holding its kind, by <see cref="Name"/>.</summary>
     public const string CustomDataKey = "keypaste.kind";
 
-    /// <summary>What keypaste 1.0.0 kept and agents received for <see cref="ItemKind.Project"/>, still read as it.</summary>
-    public const string FormerProjectName = "environment";
-
     /// <summary>The tag that makes an item without a kept kind a card, as 1Password's import and keypaste's Bitwarden import write it; matched in any case.</summary>
     public const string CardTag = "Credit Card";
 
@@ -64,18 +61,12 @@ public static class ItemKinds
     /// <returns>Its name in snake case.</returns>
     public static string Name(ItemKind kind) => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString());
 
-    /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it, or <see cref="FormerProjectName"/> for a project.</summary>
+    /// <summary>The kind a name gives, exactly as <see cref="Name"/> spells it.</summary>
     /// <param name="name">The name.</param>
     /// <param name="kind">The kind, or <see cref="ItemKind.None"/> when the name gives none.</param>
-    /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included, or the former name.</returns>
+    /// <returns>Whether the name is one <see cref="Name"/> spells, <c>none</c> included.</returns>
     public static bool TryParse(string? name, out ItemKind kind)
     {
-        if (string.Equals(name, FormerProjectName, StringComparison.Ordinal))
-        {
-            kind = ItemKind.Project;
-            return true;
-        }
-
         kind = Enum.GetValues<ItemKind>().FirstOrDefault(each => string.Equals(Name(each), name, StringComparison.Ordinal));
         return name is not null && string.Equals(Name(kind), name, StringComparison.Ordinal);
     }

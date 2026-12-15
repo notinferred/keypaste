@@ -343,7 +343,44 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private string? OlderCopy() => _session.Unlocked is { IsOlderCopy: true } ? OlderCopyNotice : null;
 
     /// <summary>What the shell says after an unlock: that the file is older than a copy this computer saw, and what the unlock's upgrade did.</summary>
-    private string? Unlocked() => string.Join(' ', new[] { OlderCopy(), _session.TakeUpgradeNotice() }.OfType<string>()) is { Length: > 0 } said ? said : null;
+    private string? Unlocked()
+    {
+        var upgraded = _session.TakeUpgradeNotice();
+        UpgradeBackup = upgraded?.Backup;
+        var said = upgraded is null ? null : string.Join('\n', [upgraded.Headline, .. upgraded.Details]);
+        return string.Join(' ', new[] { OlderCopy(), said }.OfType<string>()) is { Length: > 0 } notice ? notice : null;
+    }
+
+    /// <summary>The copy of the vault kept before the unlock's upgrade, which the shell's notice offers to show; null when none was kept.</summary>
+    internal string? UpgradeBackup { get; private set; }
+
+    /// <summary>What the form asks before a vault's one-time upgrade, while it asks; null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAskingUpgrade), nameof(IsOpening), nameof(ShowsWelcome))]
+    internal partial string? UpgradeAsk { get; private set; }
+
+    /// <summary>Whether the form asks before a vault's one-time upgrade, in the password's place.</summary>
+    internal bool IsAskingUpgrade => UpgradeAsk is not null;
+
+    // The vault the person said Upgrade now for, which the next unlock upgrades without asking again.
+    private string? _upgradeAllowed;
+
+    /// <summary>Upgrade now: unlocks the vault again with what was entered, upgrading it.</summary>
+    [RelayCommand]
+    internal async Task UpgradeNowAsync()
+    {
+        _upgradeAllowed = _selectedPath;
+        UpgradeAsk = null;
+        await UnlockAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Not now: the vault stays locked and unchanged.</summary>
+    [RelayCommand]
+    internal void NotNow()
+    {
+        UpgradeAsk = null;
+        ResetPassword();
+    }
 
     /// <summary>What the shell says when the first create or unlock chose this vault for agents and the CLI.</summary>
     internal const string ChosenNotice =
@@ -430,7 +467,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal partial bool IsCreating { get; private set; }
 
     /// <summary>The other half of <see cref="IsCreating"/>, for the open controls' visibility.</summary>
-    internal bool IsOpening => !IsCreating && Restore is null;
+    internal bool IsOpening => !IsCreating && Restore is null && UpgradeAsk is null;
 
     /// <summary>Whether the screen welcomes rather than asks for a vault: nothing is chosen to open.</summary>
     internal bool ShowsWelcome => IsOpening && _selectedPath is null;
@@ -1297,8 +1334,16 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             var keyfile = KeyfilePath;
             var slot = HardwareKeySlot;
             var typed = _master.Length > 0;
-            var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot))
+            var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
+            _upgradeAllowed = null;
+            var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot, asksBeforeUpgrade: asks))
                 .ConfigureAwait(true);
+
+            if (outcome == UnlockOutcome.NeedsUpgrade)
+            {
+                UpgradeAsk = Core.Upgrades.UpgradeNotice.Ask(path);
+                return;
+            }
 
             if (outcome == UnlockOutcome.Opened)
             {

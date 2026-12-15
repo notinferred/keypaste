@@ -207,6 +207,7 @@ public sealed class Vault : IDisposable
 
             var earlier = (_interop.FormatVersion ?? 0) < VaultFormat.Current;
             var renamed = _interop.RenameRetiredTokens();
+            var kinds = _interop.RenameFormerKinds();
             var typed = _interop.GuessUntypedFields();
             var moved = _interop.SplitHomeItems(out var retired);
             Projects.ProjectRecords.FollowSplit(_interop.ReadProjectRecords(), moved, _interop.WriteProjectRecord);
@@ -214,7 +215,7 @@ public sealed class Vault : IDisposable
             var references = _interop.FollowSplitReferences(moved);
             _interop.WriteFormatVersion();
 
-            var changes = new VaultShapeChanges(earlier, renamed, typed, moved.Count, retired, references);
+            var changes = new VaultShapeChanges(earlier, renamed, typed, moved.Count, retired, references) { KindsRenamed = kinds, Moved = moved };
 
             if (changes.Changed)
             {

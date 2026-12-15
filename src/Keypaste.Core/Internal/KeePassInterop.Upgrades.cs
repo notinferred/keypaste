@@ -32,6 +32,32 @@ internal sealed partial class KeePassInterop
             || FindHomeItems().Count > 0;
     }
 
+    /// <summary>Renames the kind keypaste 1.0.0 kept for a project's item, in every entry and revision, in custom data alone.</summary>
+    /// <returns>How many were renamed.</returns>
+    internal int RenameFormerKinds()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var renamed = 0;
+
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true).SelectMany(entry => new[] { entry }.Concat(entry.History)))
+        {
+            if (string.Equals(entry.CustomData.Get(ItemKinds.CustomDataKey), KindNameUpgrade.FormerProject, StringComparison.Ordinal))
+            {
+                entry.CustomData.Set(ItemKinds.CustomDataKey, ItemKinds.Name(ItemKind.Project));
+                renamed++;
+            }
+        }
+
+        if (KindNameUpgrade.RewriteSmartGroups(ReadRootData(SmartGroups.CustomDataKey)) is { } rewritten)
+        {
+            WriteRootData(SmartGroups.CustomDataKey, rewritten);
+            renamed++;
+        }
+
+        return renamed;
+    }
+
     /// <summary>Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone.</summary>
     /// <returns>How many fields were rewritten.</returns>
     internal int RenameRetiredTokens()
@@ -128,7 +154,8 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Gives each variable on a home item (<see cref="Upgrades.HomeItems"/>) an item of its own, as a new variable is written: in the home item's
+    /// Gives each variable that leaves an item in a project's own folder (<see cref="Splittable"/>), most often a home item
+    /// (<see cref="Upgrades.HomeItems"/>), an item of its own, as a new variable is written: in the home item's
     /// folder, titled with its name or the first free <c> (n)</c> after it, its value in a field of the same name, typed (the type it kept, or a
     /// guess marked guessed) and tagged as the home item is. A variable whose value holds a placeholder stays, with every variable it names,
     /// since a placeholder fills in from its own item. A home item left holding nothing else goes to the Trash whole, or, with the Trash off,
@@ -147,7 +174,7 @@ internal sealed partial class KeePassInterop
         {
             var groupPath = EnvConvention.GroupPath(project);
             var homeName = new EntryName(groupPath, home.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = home.Uuid.ToHexString() };
-            List<EntryField> variables = Splittable(home);
+            List<EntryField> variables = Splittable(home, (FormatVersion ?? 0) < VaultFormat.Current);
 
             List<string> tags = TagsOf(home);
 
@@ -272,9 +299,13 @@ internal sealed partial class KeePassInterop
         return true;
     }
 
-    /// <summary>Every home item holding a variable that can leave it, with its group and its project, in traversal order.</summary>
+    /// <summary>
+    /// Every item in a project's own folder, tagged into it, holding a variable that can leave it (<see cref="Splittable"/>), with its group
+    /// and its project, in traversal order.
+    /// </summary>
     private List<(PwGroup Group, PwEntry Entry, string Project)> FindHomeItems()
     {
+        var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
         List<(PwGroup, PwEntry, string)> found = [];
 
         foreach (PwGroup env in _database.RootGroup.Groups.Where(group => string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal)))
@@ -283,9 +314,8 @@ internal sealed partial class KeePassInterop
             {
                 foreach (PwEntry entry in own.Entries)
                 {
-                    if (HomeItems.IsHomeTitle(entry.Strings.ReadSafe(PwDefs.TitleField))
-                        && TagsOf(entry).Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, own.Name, StringComparison.Ordinal))
-                        && Splittable(entry).Count > 0)
+                    if (TagsOf(entry).Select(ProjectTag.Read).Any(tag => tag.Kind == ProjectTagKind.Member && string.Equals(tag.Project, own.Name, StringComparison.Ordinal))
+                        && Splittable(entry, earlier).Count > 0)
                     {
                         found.Add((own, entry, own.Name));
                     }
@@ -296,10 +326,19 @@ internal sealed partial class KeePassInterop
         return found;
     }
 
-    /// <summary>A home item's variables that can leave it: all but those whose value holds a placeholder and those such a value names.</summary>
-    private static List<EntryField> Splittable(PwEntry home)
+    /// <summary>
+    /// The variables that leave an item in a project's own folder: on a home item every variable, and, at the upgrade from an earlier
+    /// format, on any other item each lower-case one its title does not name, which those releases counted on every item there and this
+    /// one counts only on the item titled with it. A variable whose value holds a placeholder stays, with every variable it names.
+    /// </summary>
+    private static List<EntryField> Splittable(PwEntry home, bool earlier)
     {
-        List<EntryField> variables = FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name));
+        var title = home.Strings.ReadSafe(PwDefs.TitleField);
+        List<EntryField> variables = HomeItems.IsHomeTitle(title)
+            ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name))
+            : earlier
+                ? FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name) && !EnvConvention.IsVariableField(field.Name, title))
+                : [];
         HashSet<string> staying = new(StringComparer.Ordinal);
 
         foreach (EntryField variable in variables)

@@ -312,9 +312,6 @@ public static class Strings
     public static string ExampleWebAddress => Manager.GetString("ExampleWebAddress", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
-    public static string Type => Manager.GetString("Type", CultureInfo.CurrentUICulture)!;
-    public static string ImportAsVariables => Manager.GetString("ImportAsVariables", CultureInfo.CurrentUICulture)!;
-    public static string UnlockCardTitle => Manager.GetString("UnlockCardTitle", CultureInfo.CurrentUICulture)!;
     public static string ExpiredNothingWasGiven => Manager.GetString("ExpiredNothingWasGiven", CultureInfo.CurrentUICulture)!;
     public static string ExpiredValue => Manager.GetString("ExpiredValue", CultureInfo.CurrentUICulture)!;
     public static string Expires => Manager.GetString("Expires", CultureInfo.CurrentUICulture)!;
@@ -435,6 +432,7 @@ public static class Strings
     public static string ImportAndConvertToReferences => Manager.GetString("ImportAndConvertToReferences", CultureInfo.CurrentUICulture)!;
     public static string ImportAndKeepTheFile => Manager.GetString("ImportAndKeepTheFile", CultureInfo.CurrentUICulture)!;
     public static string ImportAnotherAppsExport => Manager.GetString("ImportAnotherAppsExport", CultureInfo.CurrentUICulture)!;
+    public static string ImportAsVariables => Manager.GetString("ImportAsVariables", CultureInfo.CurrentUICulture)!;
     public static string ImportEnvLabel => Manager.GetString("ImportEnvLabel", CultureInfo.CurrentUICulture)!;
     public static string ImportFileValue => Manager.GetString("ImportFileValue", CultureInfo.CurrentUICulture)!;
     public static string ImportFromAnotherApp => Manager.GetString("ImportFromAnotherApp", CultureInfo.CurrentUICulture)!;
@@ -936,6 +934,7 @@ public static class Strings
     public static string ShellHookNoteValue => Manager.GetString("ShellHookNoteValue", CultureInfo.CurrentUICulture)!;
     public static string Show => Manager.GetString("Show", CultureInfo.CurrentUICulture)!;
     public static string ShowAll => Manager.GetString("ShowAll", CultureInfo.CurrentUICulture)!;
+    public static string ShowBackup => Manager.GetString("ShowBackup", CultureInfo.CurrentUICulture)!;
     public static string ShowBrowserLookups => Manager.GetString("ShowBrowserLookups", CultureInfo.CurrentUICulture)!;
     public static string ShowEachKey => Manager.GetString("ShowEachKey", CultureInfo.CurrentUICulture)!;
     public static string ShowEachKeyInValue => Manager.GetString("ShowEachKeyInValue", CultureInfo.CurrentUICulture)!;
@@ -1085,6 +1084,7 @@ public static class Strings
     public static string TryAgain => Manager.GetString("TryAgain", CultureInfo.CurrentUICulture)!;
     public static string TurnOnForThisBrowser => Manager.GetString("TurnOnForThisBrowser", CultureInfo.CurrentUICulture)!;
     public static string TurnTheSwitchOffHereToStopIt => Manager.GetString("TurnTheSwitchOffHereToStopIt", CultureInfo.CurrentUICulture)!;
+    public static string Type => Manager.GetString("Type", CultureInfo.CurrentUICulture)!;
     public static string TypeASearchToSave => Manager.GetString("TypeASearchToSave", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
     public static string UndidImportValue => Manager.GetString("UndidImportValue", CultureInfo.CurrentUICulture)!;
@@ -1105,6 +1105,7 @@ public static class Strings
     public static string UninstallKeypasteEllipsis => Manager.GetString("UninstallKeypasteEllipsis", CultureInfo.CurrentUICulture)!;
     public static string UnknownWhileAgentsCantReachTheVault => Manager.GetString("UnknownWhileAgentsCantReachTheVault", CultureInfo.CurrentUICulture)!;
     public static string Unlock => Manager.GetString("Unlock", CultureInfo.CurrentUICulture)!;
+    public static string UnlockCardTitle => Manager.GetString("UnlockCardTitle", CultureInfo.CurrentUICulture)!;
     public static string UnlockToFinishSigningIn => Manager.GetString("UnlockToFinishSigningIn", CultureInfo.CurrentUICulture)!;
     public static string UnlockToOpenTheShareLink => Manager.GetString("UnlockToOpenTheShareLink", CultureInfo.CurrentUICulture)!;
     public static string UnlockValue => Manager.GetString("UnlockValue", CultureInfo.CurrentUICulture)!;
@@ -1144,6 +1145,7 @@ public static class Strings
     public static string UpdatedToValue => Manager.GetString("UpdatedToValue", CultureInfo.CurrentUICulture)!;
     public static string Updates => Manager.GetString("Updates", CultureInfo.CurrentUICulture)!;
     public static string UpdatesNotCheckedYet => Manager.GetString("UpdatesNotCheckedYet", CultureInfo.CurrentUICulture)!;
+    public static string UpgradeNow => Manager.GetString("UpgradeNow", CultureInfo.CurrentUICulture)!;
     public static string UppercaseLetters => Manager.GetString("UppercaseLetters", CultureInfo.CurrentUICulture)!;
     public static string UppercaseRange => Manager.GetString("UppercaseRange", CultureInfo.CurrentUICulture)!;
     public static string Use => Manager.GetString("Use", CultureInfo.CurrentUICulture)!;
