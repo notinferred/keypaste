@@ -74,7 +74,7 @@ public sealed class EntriesOrganizeTests : IDisposable
         }
     }
 
-    /// <summary>A new title typed in Edit says nothing of agents while none sees the item by its title.</summary>
+    /// <summary>A new title typed in place says nothing of agents while none sees the item by its title.</summary>
     [Fact]
     public void A_new_title_warns_only_when_an_agent_sees_the_item_by_title()
     {
@@ -82,7 +82,7 @@ public sealed class EntriesOrganizeTests : IDisposable
         var entries = context.Entries;
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
 
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
         entries.Detail.DraftTitle = "renamed";
 
         Assert.Null(entries.Detail.RenameAgentNote);
@@ -119,9 +119,9 @@ public sealed class EntriesOrganizeTests : IDisposable
             Assert.Equal(new EntryName("servers", "PROD_DB"), entries.Selected?.Name);
 
             var detail = entries.Detail!;
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Notes);
             detail.DraftNotes = "rotated";
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
 
             Assert.False(detail.IsEditing, entries.Error);
         }
@@ -224,9 +224,9 @@ public sealed class EntriesOrganizeTests : IDisposable
         var entries = context.Entries;
 
         Select(entries, "servers", "production");
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
         entries.Detail.DraftTitle = "something-else";
-        entries.Detail.CancelCommand.Press();
+        entries.Detail.RestoreCommand.Press();
 
         Assert.False(entries.Detail.IsEditing);
         Assert.Equal(before, Digest(_vaultPath));
@@ -248,6 +248,11 @@ public sealed class EntriesOrganizeTests : IDisposable
             Retitle(entries, "staging");
 
             Assert.NotNull(entries.Error);
+
+            // The refused title stays in its editor with the problem under it, and Esc puts back what the item holds.
+            Assert.NotNull(entries.Detail!.EditProblem);
+            entries.Detail.RestoreCommand.Press();
+            Assert.False(entries.Detail.IsEditingPart);
 
             var form = NewItemForm.Open(entries, "unrelated");
             entries.ConfirmAddCommand.Press();
@@ -411,7 +416,7 @@ public sealed class EntriesOrganizeTests : IDisposable
 
         entries.Search = "dba@example.test";
         Select(entries, "servers", "production");
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
 
         Assert.True(entries.Detail.IsEditing);
 
@@ -426,13 +431,13 @@ public sealed class EntriesOrganizeTests : IDisposable
 
     // ---------------------------------------------------------------- helpers
 
-    /// <summary>Gives the open item another title through Edit, as a person does.</summary>
+    /// <summary>Gives the open item another title by editing it in place and keeping it, as a person does.</summary>
     private static void Retitle(EntriesViewModel entries, string title)
     {
         var detail = entries.Detail!;
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Title);
         detail.DraftTitle = title;
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
     }
 
     private static void Select(EntriesViewModel entries, string groupPath, string title) =>

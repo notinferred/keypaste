@@ -96,6 +96,12 @@ internal sealed class CopyableValue : FieldCell
     // The actions' width with their words, measured while they last showed.
     private double _wordsWidth;
 
+    // The value cell's padding and edge on both sides (Groups.axaml, FieldCell).
+    private const double _valueInset = 18;
+
+    // The space before a key hint, as its stack and the slot's columns lay it.
+    private const double _hintGap = 6;
+
     public CopyableValue()
     {
         _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
@@ -110,8 +116,9 @@ internal sealed class CopyableValue : FieldCell
         {
             ColumnDefinitions = new ColumnDefinitions("24,24"),
             ColumnSpacing = 4,
-            Children = { _reveal, _open, _copy },
+            Children = { _reveal, _open, _copy, _editHint },
         };
+        Grid.SetColumn(_editHint, 3);
 
         _copy.Click += OnCopyClicked;
         _open.Click += OnOpenClicked;
@@ -212,6 +219,7 @@ internal sealed class CopyableValue : FieldCell
 
         // A value built inside its content after the content was set, as a template's is, is found once it is in the tree.
         AimReveal();
+
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -239,7 +247,7 @@ internal sealed class CopyableValue : FieldCell
             DressButtons();
             ShowOpen();
         }
-        else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
+        else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty || change.Property == KeyHintsProperty)
         {
             _tight = false;
             DressButtons();
@@ -315,6 +323,20 @@ internal sealed class CopyableValue : FieldCell
     }
 
     private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+
+    private readonly TextBlock _copyHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, Text = "↵" };
+
+    private readonly TextBlock _editHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, IsVisible = false };
+
+    /// <summary>Whether the row holds the keyboard, so its buttons show with their keys: Reveal ⌘R, Copy ↵, and Edit ⌘E or Return twice.</summary>
+    internal static readonly StyledProperty<bool> KeyHintsProperty =
+        AvaloniaProperty.Register<CopyableValue, bool>(nameof(KeyHints));
+
+    internal bool KeyHints
+    {
+        get => GetValue(KeyHintsProperty);
+        set => SetValue(KeyHintsProperty, value);
+    }
     private readonly Panel _glyphs;
 
     /// <summary>Gives the hover buttons' words up for their icons while the words would not fit beside the value, and takes them back once they do.</summary>
@@ -328,7 +350,14 @@ internal sealed class CopyableValue : FieldCell
                 _wordsWidth = actions.DesiredSize.Width;
             }
 
-            var tight = _wordsWidth + SlotSpacing > finalSize.Width;
+            // Beside the value, not merely inside the cell. A hidden value keeps the room a long secret takes whether or not it
+            // is shown, so the buttons never change as a reveal starts or ends: what they look like and what they publish says nothing of the value's length.
+            var value = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault() is { } masked
+                ? masked.RoomForASecret
+                : 0;
+            // The keys a focused row adds after the words never take the words away: they are counted out.
+            var hints = KeyHints ? _reveal.HintWidth + (_copyHint.Parent is null ? 0 : _copyHint.DesiredSize.Width + _hintGap) + (_editHint.IsVisible ? _editHint.DesiredSize.Width + _hintGap : 0) : 0;
+            var tight = _wordsWidth - hints + SlotSpacing + value + _valueInset > finalSize.Width;
 
             // Dressing them again invalidates the measure, so the layout pass runs once more with the new buttons before anything is drawn.
             if (tight != _tight)
@@ -354,9 +383,16 @@ internal sealed class CopyableValue : FieldCell
         _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
         _copy.Content = null;
         (_glyphs.Parent as StackPanel)?.Children.Clear();
+        var hints = words && KeyHints;
+        (_copyHint.Parent as StackPanel)?.Children.Remove(_copyHint);
         _copy.Content = words
-            ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
+            ? hints
+                ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord, _copyHint } }
+                : new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
             : _glyphs;
+        _reveal.KeyHint = hints ? Platform.ShortcutText.Chord("R") : null;
+        _editHint.Text = Platform.ShortcutText.EditHint;
+        _editHint.IsVisible = hints;
 
         foreach (var button in new Button[] { _reveal, _open, _copy })
         {
@@ -365,7 +401,7 @@ internal sealed class CopyableValue : FieldCell
         }
 
         // Words lay Reveal, Open and Copy side by side; icons share the slot's first place, as only one of the eye and open shows.
-        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto" : "24,24");
+        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto,Auto" : "24,24,0");
         Grid.SetColumn(_open, words ? 1 : 0);
         Grid.SetColumn(_copy, words ? 2 : 1);
     }

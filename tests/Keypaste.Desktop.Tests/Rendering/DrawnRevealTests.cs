@@ -154,10 +154,13 @@ public sealed class DrawnRevealTests
         AssertNoSecretExposed(shell);
     });
 
-    /// <summary>A stray click must not leave a secret on the screen: a value is revealed only by its eye, and a click on its dots shows and copies nothing.</summary>
+    /// <summary>
+    /// A click on a value's dots reveals and copies nothing: on the open item it edits the field in place, its value drawn only in the editor that
+    /// holds the keyboard and never published; where nothing is edited, as on a revision or Env, the dots stay.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Surfaces))]
-    public Task A_click_on_a_masked_cell_leaves_it_masked(string surface) => HeadlessSession.On(() =>
+    public Task A_click_on_a_masked_cell_reveals_and_copies_nothing(string surface) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         shell.Window.Width = _roomForValues;
@@ -167,6 +170,17 @@ public sealed class DrawnRevealTests
         shell.Tap(cell);
         WindowInput.Leave(shell.Window);
         RenderedShell.Drain();
+
+        if (surface is "current" or "field" or "plain-field")
+        {
+            var editor = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), each => each.IsEffectivelyVisible);
+            Assert.True(editor.IsFocused, "the click edited nothing in place");
+            Assert.False(cell.IsRevealed);
+            Assert.Null(RevealedValue.Shown);
+            Assert.Null(shell.Clipboard.Content);
+            AssertNoSecretExposed(shell);
+            return;
+        }
 
         var frame = shell.Frame();
         Assert.False(cell.IsRevealed);
@@ -256,7 +270,8 @@ public sealed class DrawnRevealTests
     public Task A_click_on_Reveal_draws_the_value_where_the_detail_replaces_the_list() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        shell.Window.Width = 900;
+        // Under 860 wide the list and the item pane stack, an opened item taking the list's place.
+        shell.Window.Width = 820;
         var (cell, value) = shell.Open("current");
         var style = TextStyle.Of(cell);
         var toggle = shell.ToggleOf(cell);
@@ -382,21 +397,21 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(shell.Frame(), style);
     });
 
-    /// <summary>Editing in place hides the password row and leaves it attached; cancelling must find dots.</summary>
+    /// <summary>Editing the password in place puts its editor where the revealed cell was and leaves the cell attached; Esc must find dots.</summary>
     [Fact]
-    public Task The_edit_form_hides_the_value_and_cancelling_finds_dots() => HeadlessSession.On(() =>
+    public Task Editing_the_password_ends_its_reveal_and_restoring_finds_dots() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var (cell, _) = shell.Open("current");
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
         cell.BeginReveal();
 
-        detail.EditCommand.Execute(null);
+        detail.EditPartCommand.Press(ItemParts.Password);
         RenderedShell.Drain();
         shell.Frame();
         Assert.False(cell.IsRevealed);
 
-        detail.CancelCommand.Execute(null);
+        detail.RestoreCommand.Execute(null);
         RenderedShell.Drain();
         Assert.False(cell.IsRevealed);
     });

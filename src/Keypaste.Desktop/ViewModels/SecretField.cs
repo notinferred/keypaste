@@ -34,7 +34,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// way in and cannot be wiped (THREATS.md T-18).
 /// </para>
 /// </remarks>
-internal sealed partial class SecretField(ClipboardCountdown clipboard) : ObservableObject, ISecretSink, IDisposable
+internal sealed partial class SecretField(ClipboardCountdown clipboard) : ObservableObject, ICaretSink, IDisposable
 {
     private readonly SecretBuffer _buffer = new();
 
@@ -164,6 +164,103 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         Changed();
     }
+
+    /// <inheritdoc/>
+    public int Length => MaskedLength;
+
+    /// <inheritdoc/>
+    public void Insert(int at, char value)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (ReplaceGenerated())
+        {
+            at = 0;
+        }
+
+        _buffer.Insert(Math.Clamp(at, 0, _buffer.Length), value);
+        Changed();
+    }
+
+    /// <inheritdoc/>
+    public void RemoveAt(int at)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (!ReplaceGenerated() && at >= 0 && at < _buffer.Length)
+        {
+            _buffer.RemoveAt(at);
+        }
+
+        Changed();
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> PasteAt(int at)
+    {
+        if (_disposed)
+        {
+            return 0;
+        }
+
+        // Read into a buffer of its own, so a refused paste changes nothing here, then moved in where the caret stands.
+        using var pasted = new SecretBuffer();
+        var outcome = await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+
+        if (_disposed)
+        {
+            return 0;
+        }
+
+        Note = NoteFor(outcome);
+
+        if (outcome != PasteOutcome.Pasted)
+        {
+            return 0;
+        }
+
+        if (ReplaceGenerated())
+        {
+            at = 0;
+        }
+
+        at = Math.Clamp(at, 0, _buffer.Length);
+
+        for (var i = 0; i < pasted.Length; i++)
+        {
+            _buffer.Insert(at + i, pasted.Value[i]);
+        }
+
+        Changed();
+        Pasted?.Invoke(this, EventArgs.Empty);
+        return pasted.Length;
+    }
+
+    /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as (THREATS T-18).</summary>
+    internal void Load(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _buffer.Clear();
+        _buffer.Append(value);
+        Note = string.Empty;
+        IsGenerated = false;
+        Changed();
+    }
+
+    /// <summary>Whether it holds exactly <paramref name="value"/>, so a kept edit that changed nothing writes nothing.</summary>
+    internal bool Holds(string value) => !_disposed && _buffer.Value.SequenceEqual(value);
 
     /// <inheritdoc/>
     public IRevealSource? RevealEntered() => new SecretFieldReveal(this);

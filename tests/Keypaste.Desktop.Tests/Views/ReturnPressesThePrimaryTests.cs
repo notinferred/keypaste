@@ -45,7 +45,7 @@ public sealed class ReturnPressesThePrimaryTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Tags);
         RenderedShell.Drain();
         shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
@@ -53,9 +53,9 @@ public sealed class ReturnPressesThePrimaryTests
 
         Press(shell, PhysicalKey.Enter);
 
-        // The tag box's Return is its own Add tag, so Edit stays open for Save to write it.
+        // The tag box's Return is its own Add tag, so the tags stay in their edit for the next keep to write them.
         Assert.Contains("work", entries.Detail!.DraftTags.Select(chip => chip.Tag));
-        Assert.True(entries.Detail.IsEditing);
+        Assert.True(entries.Detail.IsEditingTags);
     });
 
     private static void Press(RenderedShell shell, PhysicalKey key)

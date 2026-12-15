@@ -52,14 +52,21 @@ public sealed class ItemKindViewTests
         AutomationSurface.AssertNothingExposes(shell.Window, _plainSecret);
         AutomationSurface.AssertNothingExposes(shell.Window, _password);
 
-        entries.Detail!.EditCommand.Press();
+        // Each field is edited in place on its own: a known plain value as text, anything else in the drawn secret editor.
+        entries.Detail!.EditPartCommand.Press(ItemParts.Field("Port"));
         RenderedShell.Drain();
 
         var port = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "TemplateFieldText" && box.IsEffectivelyVisible && box.DataContext is EditedFieldRow { Name: "Port" });
         Assert.Equal("5432", port.Text);
+        entries.Detail.RestoreCommand.Press();
+        RenderedShell.Drain();
+
+        entries.Detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        RenderedShell.Drain();
         Assert.Contains(
-            shell.Window.GetVisualDescendants().OfType<MaskedInput>(),
-            input => input.Name == "EditedFieldValue" && input.IsEffectivelyVisible && input.DataContext is EditedFieldRow { Name: "Region" });
+            shell.Window.GetVisualDescendants().OfType<SecretEditor>(),
+            editor => editor.Name == "EditedFieldValue" && editor.IsEffectivelyVisible && editor.DataContext is EditedFieldRow { Name: "Region" });
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => box.IsEffectivelyVisible && box.Text == _plainSecret);
         AutomationSurface.AssertNothingExposes(shell.Window, _plainSecret);
         AutomationSurface.AssertNothingExposes(shell.Window, _password);
     });

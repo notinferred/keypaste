@@ -175,9 +175,11 @@ public sealed class ExistingSecretTests : IDisposable
         {
             var detail = Github(context);
 
-            detail.EditCommand.Press();
+            // The editor starts holding the stored password; the replacement is typed over it.
+            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.NewPassword.Clear();
             Enter(detail.NewPassword, _typed);
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
 
             Assert.Null(context.Entries.Error);
         }
@@ -186,8 +188,8 @@ public sealed class ExistingSecretTests : IDisposable
     }
 
     /// <summary>
-    /// An empty replacement field is how somebody says they are not touching the password, so an
-    /// edit to another field must not blank it.
+    /// An edit to another field never touches the password, so it must not blank it; nor does a password
+    /// edit kept as it started, holding the stored value, write anything.
     /// </summary>
     [Fact]
     public void An_edit_that_leaves_the_password_field_empty_keeps_the_password()
@@ -196,11 +198,18 @@ public sealed class ExistingSecretTests : IDisposable
         {
             var detail = Github(context);
 
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Username);
             detail.DraftUsername = "someone-else";
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
 
             Assert.Null(context.Entries.Error);
+
+            detail.EditPartCommand.Press(ItemParts.Password);
+            Assert.True(detail.NewPassword.Holds("the-old-one"));
+            detail.KeepCommand.Press();
+
+            Assert.Null(context.Entries.Error);
+            Assert.False(detail.IsEditingPart);
         }
 
         Assert.Equal("the-old-one", Reread("github"));
@@ -255,9 +264,9 @@ public sealed class ExistingSecretTests : IDisposable
         using var context = New();
         var detail = Github(context);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Password);
         Enter(detail.NewPassword, _typed);
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
 
         Assert.True(detail.NewPassword.IsZeroed);
     }
@@ -272,7 +281,7 @@ public sealed class ExistingSecretTests : IDisposable
         form.GeneratePassword = false;
         Enter(form.Password, _typed);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Password);
         Enter(detail.NewPassword, _pasted);
 
         context.Session.Lock(VaultLockReason.Manual);

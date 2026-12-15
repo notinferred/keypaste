@@ -1376,4 +1376,13 @@
   <data name="QuitWhenClosed" xml:space="preserve"><value>Quit when closed</value></data>
   <data name="FirstCloseSettingsNote" xml:space="preserve"><value>You can change this in Settings › General.</value></data>
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
+  <data name="EditDiscardedAtLock" xml:space="preserve"><value>Your edit to {0} on {1} was not saved: keypaste locked while it was open.</value></data>
+  <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
+  <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>Deleted {0}. It stays in the item's history.</value></data>
+  <data name="ClickNameOrValueToEdit" xml:space="preserve"><value>Click a name or value to edit</value></data>
+  <data name="NewItemKeysHint" xml:space="preserve"><value>Tab moves to the next field · Esc discards</value></data>
+  <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
+  <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
+  <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
+  <data name="TypeOrGenerateOne" xml:space="preserve"><value>Type, or generate one</value></data>
 </root>

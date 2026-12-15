@@ -79,8 +79,8 @@ public sealed class SearchByTheListTests
         var title = shell.Named<TextBlock>("ListTitle");
 
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
-        entries.Detail!.EditCommand.Press();
-        entries.Detail.CancelCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail.RestoreCommand.Press();
         RenderedShell.Drain();
 
         Assert.Equal("All items", title.Text);
@@ -246,9 +246,10 @@ public sealed class SearchByTheListTests
         shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         AssertListSelects("crate", "after the Down key");
 
+        // A form's draft that moving would lose asks first, and Keep holds the row.
         var pane = entries.Detail!;
-        entries.Detail!.BeginAddFieldCommand.Press();
-        entries.Detail.EditedFields[^1].Name = "half typed";
+        entries.Detail!.BeginSetTotpCommand.Press();
+        entries.Detail.NewTotp.Type('t');
         RenderedShell.Drain();
         list.SelectedItem = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();
@@ -256,34 +257,41 @@ public sealed class SearchByTheListTests
         shell.Shell.KeepDraftCommand.Press();
         AssertListSelects("crate", "after Cancel on the question");
         Assert.Same(pane, entries.Detail);
-        Assert.Equal("half typed", entries.Detail.EditedFields[^1].Name);
+        Assert.True(entries.Detail.NewTotp.HasValue, "Keep lost the draft");
     });
 
+    /// <summary>
+    /// A group or a search keeps a field edited in place, as clicking away does; a form's draft it would lose, such as a one-time code being set
+    /// up, asks first, Keep holding it and Discard rebuilding the list.
+    /// </summary>
     [Fact]
     public Task A_search_or_a_group_asks_before_it_loses_a_draft_in_the_pane() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-search-draft-", Seed);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        var search = shell.Named<TextBox>("TitleSearch");
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
-        // Edit is a sheet over the window, so Find leaves the keyboard in it and the search out of reach.
-        Find(shell);
+        shell.Named<ListBox>("Nav").SelectedItem = shell.Shell.Place(ItemPlace.Trash);
+        shell.Settle();
+        Assert.False(shell.Shell.HasDiscardPrompt, "a group asked about an edit that leaving keeps");
+        Assert.Equal("half typed", shell.Session.Unlocked!.Find(new EntryName("servers", "box"))!.Username);
+
+        entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "box");
         RenderedShell.Drain();
-        Assert.False(search.IsFocused, "Find reached the search behind Edit's sheet");
-        Assert.Equal("half typed", entries.Detail!.DraftUsername);
-        Assert.Equal(string.Empty, search.Text);
-        Assert.Same(entries, shell.Shell.Content);
+        entries.Detail!.BeginSetTotpCommand.Press();
+        entries.Detail.NewTotp.Type('t');
+        RenderedShell.Drain();
 
         shell.Named<ListBox>("Nav").SelectedItem = shell.Shell.Place(ItemPlace.Trash);
         RenderedShell.Drain();
         Assert.True(shell.Shell.HasDiscardPrompt);
         shell.Shell.KeepDraftCommand.Press();
         RenderedShell.Drain();
-        Assert.Equal("half typed", entries.Detail!.DraftUsername);
+        Assert.True(entries.Detail!.NewTotp.HasValue, "Keep lost the draft");
 
         shell.Shell.Search = "s";
         RenderedShell.Drain();
@@ -320,7 +328,7 @@ public sealed class SearchByTheListTests
         shell.Shell.Search = "ops";
         entries.Selected = entries.Rows.Single(row => row.Title == "box");
 
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
         entries.Detail.DraftUsername = "nobody";
         entries.Detail.SaveCommand.Press();
         RenderedShell.Drain();

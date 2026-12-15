@@ -70,8 +70,9 @@ public sealed class EntryTotpTests : IDisposable
 
         Assert.Equal(_codeAt09, totp.Reveal());
 
-        detail.EditCommand.Press();
-        Assert.False(detail.ShowsTotp);
+        // One field edits at a time, in place: the code stays shown beside the title being edited.
+        detail.EditPartCommand.Press(ItemParts.Title);
+        Assert.True(detail.ShowsTotp);
     }
 
     [Fact]
@@ -343,7 +344,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.IsSettingTotp);
         Assert.True(detail.NewTotp.IsZeroed);
 
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
         detail.BeginSetTotpCommand.Press();
 
         Assert.False(detail.IsEditing);
@@ -356,7 +357,7 @@ public sealed class EntryTotpTests : IDisposable
         using var context = New();
         var detail = context.Open(_plain);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Title);
 
         Assert.False(detail.CanAddTotp);
         Assert.False(detail.BeginSetTotpCommand.CanExecute(null));
@@ -399,7 +400,7 @@ public sealed class EntryTotpTests : IDisposable
             row.Value.Type(c);
         }
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Equal(TotpSetup.CodeRefusal, context.Entries.Error);
         Assert.True(detail.IsEditing);

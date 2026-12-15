@@ -1448,6 +1448,9 @@ internal sealed partial class App : Application, IDisposable
     internal const string ReloadRefusedMessage =
         "Another program changed this vault's password or key file, so it locked instead of reloading. Unlock it with the new ones.";
 
+    // The field whose edit the last lock dropped, said in one line once the vault is unlocked again.
+    private string? _editDroppedByLock;
+
     private void ShowUnlock(string? home, string? message = null, VaultLockReason? reason = null)
     {
         if (_session is null || _window is null)
@@ -1459,6 +1462,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
+        _editDroppedByLock = _shell?.EditDroppedByLock ?? _editDroppedByLock;
         _shell?.Dispose();
         _shell = null;
 
@@ -1587,6 +1591,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         notice = SayDroppedShare(notice);
+        notice = _editDroppedByLock is { } dropped ? (notice is null ? dropped : notice + " " + dropped) : notice;
+        _editDroppedByLock = null;
         notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.Desktop.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.Desktop.Resources.Strings.UsesNotSaved) : notice;
         _shell?.Dispose();
         _lockedAll = false;

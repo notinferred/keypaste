@@ -157,7 +157,7 @@ public sealed class ContextMenuTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(entry => entry.Title == "github");
         RenderedShell.Drain();
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
         entries.Detail.DraftUsername = "someone-else";
         RenderedShell.Drain();
 
@@ -171,7 +171,7 @@ public sealed class ContextMenuTests
         Assert.Null(shell.Commands.ForChord(shell.Commands.Mac ? Avalonia.Input.Key.Back : Avalonia.Input.Key.Delete, shell.Commands.Mac ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.None));
         Assert.Null(shell.Commands.ContextMenu(entries.Rows.Single(entry => entry.Title == "github")));
 
-        entries.Detail.CancelCommand.Press();
+        entries.Detail.RestoreCommand.Press();
         RenderedShell.Drain();
         shell.Shell.ConfirmDiscardCommand.Press();
     });

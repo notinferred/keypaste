@@ -11,6 +11,12 @@ internal static class ShortcutText
     /// <summary>A chord with Shift too, such as ⇧⌘C or Ctrl+Shift+C.</summary>
     public static string ShiftChord(string key) => OperatingSystem.IsMacOS() ? $"⇧⌘{key}" : $"Ctrl+Shift+{key}";
 
+    /// <summary>How a field that holds the keyboard is edited, after its Reveal and Copy hints.</summary>
+    public static string EditHint => $"{Strings.Edit} {Chord("E")}";
+
+    /// <summary>The notice's Undo, with its key.</summary>
+    public static string UndoHint => $"{Strings.Undo}, {Chord("Z")}";
+
     public static string CopyUsername => $"{Strings.CopyUsername}, {ShiftChord("C")}";
 
     public static string CopyPassword => $"{Strings.CopyThePassword}, {Chord("C")}";

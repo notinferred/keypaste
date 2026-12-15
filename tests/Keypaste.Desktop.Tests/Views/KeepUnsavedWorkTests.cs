@@ -24,10 +24,13 @@ public sealed class KeepUnsavedWorkTests
 
     public static TheoryData<string> ConfirmingForms =>
     [
-        "new item", "rotate", "add field",
-        "edit", "new project", "new environment", "paste preview", "replace key", "tag change",
+        "new item", "rotate",
+        "new project", "new environment", "paste preview", "replace key", "tag change",
         "restore revision", "import env",
     ];
+
+    /// <summary>A field edited in place, which has no buttons: Return or clicking away keeps it and Esc restores it.</summary>
+    public static TheoryData<string> InPlaceEdits => ["add field", "edit"];
 
     public static TheoryData<string> DangerForms =>
         ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash"];
@@ -156,7 +159,7 @@ public sealed class KeepUnsavedWorkTests
 
             case "add field":
                 pane.BeginAddFieldCommand.Press();
-                return new Form(() => pane.IsEditing, () => pane.EditedFields[^1].Name = "MADE_KEY");
+                return new Form(() => pane.IsEditingPart, () => pane.EditingRow!.Name = "MADE_KEY");
 
             case "remove field":
                 pane.BeginRemoveField(pane.Fields.Single(row => row.Name == "Region"));
@@ -179,8 +182,8 @@ public sealed class KeepUnsavedWorkTests
                 return new Form(() => pane.History.IsConfirmingRestore, () => { });
 
             case "edit":
-                pane.EditCommand.Press();
-                return new Form(() => pane.IsEditing, () => pane.DraftUsername = "you");
+                pane.EditPartCommand.Press(ItemParts.Username);
+                return new Form(() => pane.IsEditingPart, () => pane.DraftUsername = "you");
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "no such form");
@@ -198,6 +201,7 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [MemberData(nameof(ConfirmingForms))]
+    [MemberData(nameof(InPlaceEdits))]
     public Task Return_confirms_a_form_and_writes(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: Seed);
@@ -247,6 +251,7 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [MemberData(nameof(ConfirmingForms))]
+    [MemberData(nameof(InPlaceEdits))]
     [MemberData(nameof(DangerForms))]
     public Task Escape_closes_an_untouched_form_without_asking(string name) => HeadlessSession.On(() =>
     {
@@ -264,8 +269,6 @@ public sealed class KeepUnsavedWorkTests
 
     [Theory]
     [InlineData("new item")]
-    [InlineData("add field")]
-    [InlineData("edit")]
     [InlineData("new project")]
     [InlineData("new environment")]
     public Task Escape_on_a_form_holding_a_draft_asks_first(string name) => HeadlessSession.On(() =>
@@ -289,8 +292,43 @@ public sealed class KeepUnsavedWorkTests
         Assert.False(form.IsOpen());
     });
 
+    /// <summary>Esc on a field edited in place restores what the item holds without asking, since the item itself loses nothing, and writes nothing.</summary>
     [Theory]
-    [InlineData("edit", "ReplacementPassword")]
+    [MemberData(nameof(InPlaceEdits))]
+    public Task Escape_on_an_edit_in_place_restores_it_without_asking(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: Seed);
+        var form = Open(shell, name);
+        form.Fill();
+        RenderedShell.Drain();
+        var before = VaultBytes(shell);
+
+        Press(shell, PhysicalKey.Escape);
+
+        Assert.False(shell.Shell.HasDiscardPrompt, $"Escape asked on {name}");
+        Assert.False(form.IsOpen(), $"Escape left {name} open");
+        Assert.Equal(before, VaultBytes(shell));
+    });
+
+    /// <summary>Esc in a stored secret's editor restores it: the edit ends and the characters typed are zeroed, nothing written.</summary>
+    [Fact]
+    public Task Escape_in_a_secret_editor_zeroes_it_and_restores_the_field() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(seed: Seed);
+        var editor = shell.OpenEditor("ReplacementPassword");
+        var pane = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
+        var before = VaultBytes(shell);
+        WindowInput.Type(shell.Window, "typed");
+        Assert.Equal(RenderedShell.Current.Length + 5, editor.Sink!.Length);
+
+        Press(shell, PhysicalKey.Escape);
+
+        Assert.True(pane.NewPassword.IsZeroed, "the restored edit left its characters in the buffer");
+        Assert.False(pane.IsEditingPart);
+        Assert.Equal(before, VaultBytes(shell));
+    });
+
+    [Theory]
     [InlineData("replace key", "ReplacementEnvValue")]
     public Task Escape_in_a_masked_field_clears_it_and_reaches_the_form(string name, string field) => HeadlessSession.On(() =>
     {
@@ -485,21 +523,33 @@ public sealed class KeepUnsavedWorkTests
         Assert.Equal("shop", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject?.Name);
     });
 
+    /// <summary>A shortcut leaves as the sidebar does: it keeps a field edited in place and goes, and asks first about a form's draft it would lose.</summary>
     [Fact]
     public Task A_shortcut_asks_as_the_sidebar_does() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
         var pane = shell.OpenPane();
-        pane.EditCommand.Press();
+        pane.EditPartCommand.Press(ItemParts.Username);
         pane.DraftUsername = "half typed";
 
         var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind != DestinationKind.Entries);
         Assert.True(shell.Shell.GoTo(settings.Shortcut));
+        shell.Settle();
 
-        Assert.Equal("Discard your changes to this item?", shell.Shell.DiscardPrompt);
+        Assert.False(shell.Shell.HasDiscardPrompt, "a shortcut asked about an edit that leaving keeps");
+        Assert.Equal(settings.Kind, shell.Shell.Current.Kind);
+        Assert.Equal("half typed", shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Username);
+
+        pane = shell.OpenPane();
+        pane.BeginSetTotpCommand.Press();
+        pane.NewTotp.Type('t');
+        RenderedShell.Drain();
+        Assert.True(shell.Shell.GoTo(settings.Shortcut));
+
+        Assert.True(shell.Shell.HasDiscardPrompt, "a shortcut left a form's draft without asking");
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         shell.Shell.KeepDraftCommand.Press();
-        Assert.Equal("half typed", pane.DraftUsername);
+        Assert.True(pane.NewTotp.HasValue, "Keep lost the draft");
     });
 
     [Fact]
@@ -591,7 +641,7 @@ public sealed class KeepUnsavedWorkTests
         {
             case "TitleProblem":
                 var editing = shell.OpenPane();
-                editing.EditCommand.Press();
+                editing.EditPartCommand.Press(ItemParts.Title);
                 field = "DraftTitle";
                 RenderedShell.Drain();
                 Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);

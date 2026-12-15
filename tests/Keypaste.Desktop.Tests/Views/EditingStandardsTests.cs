@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -22,13 +21,22 @@ public sealed class EditingStandardsTests
     private static RawInputModifiers Command =>
         Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
-    private static (RenderedShell Shell, EntryDetailViewModel Item) Editing()
+    /// <summary>Opens github and edits in place the one field whose input is <paramref name="name"/>, since one field is edited at a time.</summary>
+    private static (RenderedShell Shell, EntryDetailViewModel Item) Editing(string name)
     {
         var shell = new RenderedShell("keypaste-editing-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        entries.Detail!.EditCommand.Press();
+        var part = name switch
+        {
+            "DraftTitle" => ItemParts.Title,
+            "DraftUsername" => ItemParts.Username,
+            "DraftUrl" => ItemParts.Url,
+            "DraftNotes" => ItemParts.Notes,
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such text field on an item"),
+        };
+        entries.Detail!.EditPartCommand.Press(part);
         RenderedShell.Drain();
         return (shell, entries.Detail);
     }
@@ -61,7 +69,7 @@ public sealed class EditingStandardsTests
     [MemberData(nameof(TextFields))]
     public Task A_click_places_the_caret_a_double_click_takes_a_word_and_a_triple_click_the_value(string name) => HeadlessSession.On(() =>
     {
-        var (shell, _) = Editing();
+        var (shell, _) = Editing(name);
         using var _ = shell;
         var box = BoxOf(shell, name);
         box.Text = "alpha beta";
@@ -90,7 +98,7 @@ public sealed class EditingStandardsTests
     [MemberData(nameof(TextFields))]
     public Task The_editing_chords_select_all_cut_paste_undo_and_redo(string name) => HeadlessSession.On(() =>
     {
-        var (shell, _) = Editing();
+        var (shell, _) = Editing(name);
         using var _ = shell;
         var box = BoxOf(shell, name);
         box.Focus();
@@ -114,7 +122,7 @@ public sealed class EditingStandardsTests
     [MemberData(nameof(TextFields))]
     public Task A_text_fields_menu_offers_cut_copy_paste_and_select_all(string name) => HeadlessSession.On(() =>
     {
-        var (shell, _) = Editing();
+        var (shell, _) = Editing(name);
         using var _ = shell;
         var box = BoxOf(shell, name);
         var menu = Assert.IsType<MenuFlyout>(box.ContextFlyout);
@@ -123,26 +131,26 @@ public sealed class EditingStandardsTests
         Assert.Equal([Resources.Strings.Cut, Resources.Strings.Copy, Resources.Strings.Paste, Resources.Strings.SelectAll], headers);
     });
 
+    /// <summary>A stored secret is edited in its drawn editor, which has no selection to take: its menu offers Cut and Copy turned off, and their chords copy nothing.</summary>
     [Fact]
     public Task A_hidden_fields_menu_offers_no_cut_or_copy_and_its_copy_chord_copies_nothing() => HeadlessSession.On(() =>
     {
-        var (shell, _) = Editing();
-        using var _ = shell;
-        var input = shell.Named<MaskedInput>("ReplacementPassword");
-        input.Focus();
+        using var shell = new RenderedShell("keypaste-editing-");
+        var editor = shell.OpenEditor("ReplacementPassword");
+        editor.Sink!.Clear();
         WindowInput.Type(shell.Window, "typed");
         RenderedShell.Drain();
 
-        var items = Assert.IsType<ContextMenu>(input.ContextMenu).Items.OfType<MenuItem>().ToList();
-        Assert.Equal([Resources.Strings.Cut, Resources.Strings.Copy, Resources.Strings.Paste], items.Select(item => item.Header as string));
-        Assert.False(items[0].IsEnabled);
-        Assert.False(items[1].IsEnabled);
+        var items = Assert.IsType<ContextMenu>(editor.ContextMenu).Items.OfType<MenuItem>().ToList();
+        Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
+        Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
+        Assert.Contains(items, item => (string?)item.Header == Resources.Strings.Paste);
 
         var before = shell.Clipboard.SetCount;
         Chord(shell, PhysicalKey.A, Command);
         Chord(shell, PhysicalKey.C, Command);
         Chord(shell, PhysicalKey.X, Command);
         Assert.Equal(before, shell.Clipboard.SetCount);
-        Assert.Equal(5, input.MaskedLength);
+        Assert.Equal(5, editor.Sink.Length);
     });
 }

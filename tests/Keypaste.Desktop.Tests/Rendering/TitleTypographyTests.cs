@@ -8,7 +8,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// An item's title is words, drawn in the system's interface face, and a field's label takes the label face whatever it names, so the face never tells protected from plain.
+/// An item's title in its header is drawn in the monospace at the title size, 500, as the design draws every item's header; in the list a title that
+/// reads as words stays in the interface face. A field's label takes the label face whatever it names, so the face never tells protected from plain.
 /// </summary>
 /// <remarks>
 /// Read from the frame: each claim that a text is drawn in one face sits beside the claim that the
@@ -18,14 +19,14 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed class TitleTypographyTests
 {
     [Fact]
-    public Task A_login_is_titled_in_sans_and_its_field_labels_share_one_face() => HeadlessSession.On(() =>
+    public Task A_login_is_titled_in_mono_in_its_header_in_sans_in_the_list_and_its_field_labels_share_one_face() => HeadlessSession.On(() =>
     {
         using var shell = Open("github");
         var frame = shell.Frame();
         var title = frame.Of(shell.Named<TextBlock>("EntryTitle"), shell.Window);
 
-        Assert.True(frame.Shows("github", Heading(Sans), title), "the pane's title is not drawn in sans");
-        Assert.False(frame.Shows("github", Heading(Mono), title), "the pane's title is drawn in mono");
+        Assert.True(frame.Shows("github", Heading(Mono), title), "the header's title is not drawn in mono");
+        Assert.False(frame.Shows("github", Heading(Sans), title), "the header's title is drawn in sans");
 
         var row = frame.Of(RowTitle(shell, "github"), shell.Window);
         Assert.True(frame.Shows("github", Row(Sans), row), "the list row's title is not drawn in sans");
@@ -55,7 +56,7 @@ public sealed class TitleTypographyTests
 
     private static FontFamily Mono => (FontFamily)Avalonia.Application.Current!.FindResource("KpMono")!;
 
-    private static TextStyle Heading(FontFamily family) => new(new Typeface(family, weight: FontWeight.SemiBold), 20, -0.2);
+    private static TextStyle Heading(FontFamily family) => new(new Typeface(family, weight: FontWeight.Medium), 20);
 
     private static TextStyle Row(FontFamily family) => new(new Typeface(family, weight: FontWeight.SemiBold), 13);
 

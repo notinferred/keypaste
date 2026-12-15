@@ -230,17 +230,19 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Region", Type: FieldType.Secret, IsProtected: true });
     }
 
-    /// <summary>A new field's value pasted in the clear guesses its type, marked guessed until the person chooses; Save keeps the mark on a guess.</summary>
+    /// <summary>
+    /// A new field starts hidden until it is named; its value then pasted in the clear guesses its type, marked guessed until the person chooses,
+    /// and a hidden type chosen moves the value into the drawn editor. Keeping it keeps the mark on a guess.
+    /// </summary>
     [Fact]
     public async Task A_new_fields_pasted_value_guesses_its_type_and_a_choice_clears_the_guess()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditCommand.Press();
-        detail.AddEditedFieldCommand.Execute(null);
-        var added = detail.EditedFields[^1];
+        detail.EditPartCommand.Press(ItemParts.NewField);
+        var added = detail.EditingRow!;
 
-        Assert.Equal(FieldType.Text, added.Type);
+        Assert.Equal(FieldType.Secret, added.Type);
         added.Name = "Deploy hook";
         added.Text = "https://hooks.acme.dev/deploy";
         Assert.Equal(FieldType.Url, added.Type);
@@ -251,9 +253,10 @@ public sealed class FieldTypeRowsTests : IDisposable
         secret.Command.Execute(secret);
         Assert.Equal(FieldType.Secret, added.Type);
         Assert.False(added.IsTypeGuessed);
-        Assert.True(added.TakesText, "a new field's value stopped showing while it is added");
+        Assert.True(added.TakesSecret, "a new field made hidden kept its value in a text box");
+        Assert.True(added.Value.Holds("https://hooks.acme.dev/deploy"));
 
-        await detail.SaveCommand.PressAsync();
+        await detail.KeepCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
     }
@@ -293,9 +296,8 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
-        detail.EditCommand.Press();
-        detail.AddEditedFieldCommand.Execute(null);
-        var added = detail.EditedFields[^1];
+        detail.EditPartCommand.Press(ItemParts.NewField);
+        var added = detail.EditingRow!;
         added.Name = "GH_TOKEN";
         added.Text = "@git";
 
@@ -308,7 +310,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(FieldType.Reference, added.Type);
         Assert.Equal("Work/github › GITHUB_TOKEN", added.Linked);
         Assert.False(added.IsPicking);
-        await detail.SaveCommand.PressAsync();
+        await detail.KeepCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "GH_TOKEN", Type: FieldType.Reference });
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
@@ -341,7 +343,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Eventually.Holds(() => context.Vault.Fields(_item)!.Any(field => field is { Name: "SSH key", Type: FieldType.Text }), TimeSpan.FromSeconds(10), "the confirmed type was not saved");
     }
 
-    /// <summary>A looser type chosen while the item is edited waits on the same sheet at Save; nothing is written until it is confirmed.</summary>
+    /// <summary>A looser type chosen while the field is edited in place waits on the same sheet when it is kept; nothing is written until it is confirmed.</summary>
     [Fact]
     public async Task A_looser_type_in_Edit_is_confirmed_before_Save_writes_it()
     {
@@ -349,11 +351,11 @@ public sealed class FieldTypeRowsTests : IDisposable
         var detail = context.Open(_item);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("SSH key"));
         var key = detail.EditedFields.Single(row => row.OpenedName == "SSH key");
         var text = key.TypeChooser.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
-        await detail.SaveCommand.PressAsync();
+        await detail.KeepCommand.PressAsync();
 
         Assert.NotNull(detail.Loosening);
         Assert.True(detail.IsEditing);
@@ -361,13 +363,13 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         detail.Loosening!.Confirm.Execute(null);
 
-        // Save then says what the edit does as it always does, such as that the key is no longer protected, before it writes.
-        Eventually.Holds(() => !detail.IsEditing || detail.IsConfirmingSave, TimeSpan.FromSeconds(10), "Save did not go on once confirmed");
+        // The keep then says what the edit does as it always does, such as that the key is no longer protected, and Return again writes it.
+        Eventually.Holds(() => !detail.IsEditing || detail.IsConfirmingSave, TimeSpan.FromSeconds(10), "the keep did not go on once confirmed");
         Assert.Null(detail.Loosening);
 
         if (detail.IsEditing)
         {
-            await detail.SaveCommand.PressAsync();
+            await detail.KeepCommand.PressAsync();
         }
 
         Assert.False(detail.IsEditing);

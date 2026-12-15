@@ -151,11 +151,12 @@ public sealed class FourPlacesJourneyTests
             await Until(() => !shell.HasImport);
             Assert.Contains(app.Authority!.Session.Unlocked!.ReadEntries(), entry => entry.Title == "Checking");
 
-            // Share…, from the item's toolbar.
+            // Share…, from the item's ⋯ menu.
             Chord(main, PhysicalKey.Digit1);
             items = Assert.IsType<EntriesViewModel>(shell.Content);
             PressRow(main, "Rows", row => row is EntryRow { Title: "github" });
-            Press(main, Named<Button>(main, "ShareItem"));
+            var (itemMenu, _) = Menus.Open(Named<Button>(main, "EntryMenu"));
+            Menus.Choose(itemMenu, Menus.Item(itemMenu, "ShareItem"));
             Assert.True(shell.HasShare);
 
             // Signed out, the sheet signs in by an emailed link first, asking for the terms of use before the first link is mailed.

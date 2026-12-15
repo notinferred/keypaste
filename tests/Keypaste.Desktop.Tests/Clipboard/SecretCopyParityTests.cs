@@ -199,9 +199,9 @@ public sealed class SecretCopyParityTests
         var entries = screen.OpenRevision("github");
         var stale = entries.Detail!.History.Selected!;
 
-        entries.Detail.EditCommand.Press();
+        entries.Detail.EditPartCommand.Press(ItemParts.Username);
         entries.Detail.DraftUsername = "someone else";
-        entries.Detail.SaveCommand.Press();
+        entries.Detail.KeepCommand.Press();
         ShellScreen.Drain();
 
         await stale.CopyPasswordCommand.PressAsync();

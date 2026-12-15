@@ -255,7 +255,8 @@ public sealed class ItemAddMenuTests
         RenderedShell.Drain();
 
         Assert.Equal(ItemTemplate.Login, items.NewItem?.Template);
-        Assert.Same(shell.Named<TextBox>("NewItemTitle"), shell.Window.FocusManager?.GetFocusedElement());
+        var focused = shell.Window.FocusManager?.GetFocusedElement();
+        Assert.True(ReferenceEquals(shell.Named<TextBox>("NewItemTitle"), focused), $"the keyboard went to {(focused as Avalonia.Controls.Control)?.Name ?? focused?.ToString()}, not the title");
     });
 
     /// <summary>The pointed row's fill and the separator share their insets, and the fill's corners are the inputs' radius.</summary>

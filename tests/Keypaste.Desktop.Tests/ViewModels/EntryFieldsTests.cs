@@ -151,13 +151,17 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var revisions = Revisions();
 
-        detail.EditCommand.Press();
+        // The value's editor starts holding the stored value, which the replacement is typed over.
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
+        Assert.True(Edited(detail, "PIN").Value.Holds("4321"));
+        Edited(detail, "PIN").Value.Clear();
+
         foreach (var c in "9876")
         {
             Edited(detail, "PIN").Value.Type(c);
         }
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal("9876", Read("PIN"));
         Assert.Contains(Guessed("PIN", FieldType.Secret), Fields());
@@ -195,7 +199,7 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     /// <summary>
-    /// A field that is not a variable and that nothing names is renamed by Edit's Save at once, as one revision that
+    /// A field that is not a variable and that nothing names is renamed in place and kept at once, as one revision that
     /// keeps its value and protection.
     /// </summary>
     [Fact]
@@ -206,11 +210,11 @@ public sealed class EntryFieldsTests : IDisposable
         Add(detail, "Region", "eu", protect: false);
         var revisions = Revisions();
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("Region"));
         Assert.Equal("Region", Edited(detail, "Region").Name);
 
         Edited(detail, "Region").Name = "Zone";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
@@ -222,8 +226,8 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     /// <summary>
-    /// A field named as a project variable is renamed only after Save has named the environments it
-    /// leaves and the references it breaks, never a value; cancelling writes nothing.
+    /// A field named as a project variable is renamed only after its keep has named the environments it
+    /// leaves and the references it breaks, never a value; Esc writes nothing.
     /// </summary>
     [Fact]
     public void Renaming_a_variable_names_what_it_breaks_first_and_cancelled_writes_nothing()
@@ -235,9 +239,9 @@ public sealed class EntryFieldsTests : IDisposable
         detail.ConfirmTagChangeCommand.Press();
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
         Edited(detail, "PIN").Name = "PIN_CODE";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.True(detail.IsConfirmingSave);
         Assert.Equal(
@@ -247,14 +251,14 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.All(detail.SaveLines, line => Assert.DoesNotContain("4321", line, StringComparison.Ordinal));
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
         Edited(detail, "PIN").Name = "PIN_CODE";
-        detail.SaveCommand.Press();
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Entries.Error);
         Assert.False(detail.IsEditing);
@@ -283,9 +287,9 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(home);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("token"));
         Edited(detail, "token").Name = "token2";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.True(detail.IsConfirmingSave, "the rename of a project's own lower-case variable was saved without naming the stages it leaves");
         Assert.Equal(
@@ -331,10 +335,10 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var before = File.ReadAllBytes(_vaultPath);
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
         Edited(detail, "PIN").Name = name;
-        detail.SaveCommand.Press();
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.NotNull(Edited(detail, "PIN").NameProblem);
         Assert.True(detail.IsEditing);
@@ -493,7 +497,7 @@ public sealed class EntryFieldsTests : IDisposable
         detail.SaveCommand.CanExecuteChanged += (_, _) => asked.Add("save");
         detail.AddEditedFieldCommand.CanExecuteChanged += (_, _) => asked.Add("add field");
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Title);
 
         Assert.Equal(["add field", "rotate", "save"], asked.Order(StringComparer.Ordinal));
         Assert.False(detail.RotateCommand.CanExecute(null));
@@ -531,7 +535,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(0, added.MaskedLength);
     }
 
-    /// <summary>Add field…, then the new row's name, value and protection, then Save.</summary>
+    /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>
     private static void Add(EntryDetailViewModel detail, string name, string value, bool protect)
     {
         detail.BeginAddFieldCommand.Press();
@@ -544,7 +548,7 @@ public sealed class EntryFieldsTests : IDisposable
             added.Value.Type(c);
         }
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
     }
 
     private int Revisions()

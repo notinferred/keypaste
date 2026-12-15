@@ -109,12 +109,14 @@ public sealed class FieldScreensExport
         ScreenDrawing.Save(window, output, "fields-retype-looser-sheet", sheet: true);
         detail.Loosening!.Cancel.Execute(null);
 
-        detail.EditCommand.Execute(null);
+        // One field edited in place, its type chip showing; the rest of the item as it shows.
+        detail.EditPartCommand.Press(ItemParts.Field("API token"));
         ScreenDrawing.Save(window, output, "fields-every-type-edit", sheet: true);
+        detail.RestoreCommand.Press();
 
         // Add field, value first: a pasted value guesses its type, and the chip opens the grouped menu on the guess.
-        detail.AddEditedFieldCommand.Execute(null);
-        var added = detail.EditedFields[^1];
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.EditingRow!;
         added.Text = "re_9fK2vTq81LmPx4Ws";
         ScreenDrawing.Save(window, output, "fields-add-field-guessed", sheet: true);
         var chip = window.GetVisualDescendants().OfType<Button>().Last(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
@@ -129,7 +131,7 @@ public sealed class FieldScreensExport
         added.ChoosePickCommand.Execute(added.PickOptions.First(pick => pick.Field == "GITHUB_TOKEN"));
         ScreenDrawing.Save(window, output, "fields-reference-linked", sheet: true);
         added.RemoveCommand.Execute(null);
-        detail.CancelCommand.Execute(null);
+        detail.RestoreCommand.Execute(null);
 
         // The one-time code sheet: the key typed, and the code it gives now to check against the site before saving.
         entries.Selected = entries.Rows.First(row => row.Title == "github");

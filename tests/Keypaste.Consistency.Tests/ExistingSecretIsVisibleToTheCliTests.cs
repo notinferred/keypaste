@@ -87,9 +87,11 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
         var detail = screen.Model.Detail!;
 
-        detail.EditCommand.Execute(null);
+        // The password's editor starts holding the stored value; the replacement is typed over it.
+        await detail.EditPartCommand.ExecuteAsync(ItemParts.Password);
+        detail.NewPassword.Clear();
         Enter(detail.NewPassword, _typed);
-        await detail.SaveCommand.ExecuteAsync(null);
+        await detail.KeepCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -100,8 +102,8 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     }
 
     /// <summary>
-    /// The same edit that replaces the password also changes a field beside it, and the two cost
-    /// one history item between them rather than one each.
+    /// A field is edited in place one at a time and each keep is one save: a username kept and then a
+    /// password replaced cost one history item each, never more, and the CLI reads both.
     /// </summary>
     [Fact]
     public async Task A_replacement_alongside_a_field_edit_costs_one_history_item()
@@ -112,13 +114,22 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
         var detail = screen.Model.Detail!;
 
-        detail.EditCommand.Execute(null);
+        await detail.EditPartCommand.ExecuteAsync(ItemParts.Username);
         detail.DraftUsername = "someone-else";
-        Enter(detail.NewPassword, _typed);
-        await detail.SaveCommand.ExecuteAsync(null);
+        await detail.KeepCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(1, HistoryOf(fixture, string.Empty, "github"));
+
+        await detail.EditPartCommand.ExecuteAsync(ItemParts.Password);
+        detail.NewPassword.Clear();
+        Enter(detail.NewPassword, _typed);
+        await detail.KeepCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Model.Error);
+        Assert.Equal(2, HistoryOf(fixture, string.Empty, "github"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
+        Assert.Equal(_typed, fixture.Cli.Out.Trim());
     }
 
     [Fact]

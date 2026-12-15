@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels;
@@ -235,10 +236,13 @@ public sealed class EntriesViewModelTests : IDisposable
         context.Entries.Selected = context.Entries.Rows.Single(row => row.Title == "github");
         var detail = context.Entries.Detail!;
 
-        detail.EditCommand.Press();
+        // One field at a time, each kept as it is left.
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "someone-else";
+        detail.KeepCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Url);
         detail.DraftUrl = "https://github.example";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.False(detail.IsEditing);
         Assert.Equal("someone-else", detail.Username);
@@ -268,9 +272,9 @@ public sealed class EntriesViewModelTests : IDisposable
         context.Entries.Selected = context.Entries.Rows.Single(row => row.GroupPath == "env/dev/nested");
         var detail = context.Entries.Detail!;
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "chosen";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Entries.Error);
 
@@ -305,9 +309,9 @@ public sealed class EntriesViewModelTests : IDisposable
         context.Entries.Selected = context.Entries.Rows.Single(row => row.Title == "github");
         var detail = context.Entries.Detail!;
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "someone-else";
-        detail.CancelCommand.Press();
+        detail.RestoreCommand.Press();
 
         Assert.Equal("me", detail.Username);
 
@@ -337,9 +341,9 @@ public sealed class EntriesViewModelTests : IDisposable
             elsewhere.Save();
         }
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Username);
         detail.DraftUsername = "someone-else";
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.NotNull(context.Entries.Error);
         Assert.Contains("changed this vault", context.Entries.Error, StringComparison.Ordinal);

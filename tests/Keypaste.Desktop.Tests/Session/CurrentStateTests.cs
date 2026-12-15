@@ -74,14 +74,15 @@ public sealed class CurrentStateTests : IDisposable
         OnScreen(entries =>
         {
             var detail = Select(entries, _token);
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.NewPassword.Clear();
 
             foreach (var c in "v2")
             {
                 detail.NewPassword.Type(c);
             }
 
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         });
 
@@ -201,9 +202,10 @@ public sealed class CurrentStateTests : IDisposable
         OnScreen(entries =>
         {
             var detail = Select(entries, _token);
-            detail.EditCommand.Press();
+            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.NewPassword.Clear();
             detail.NewPassword.Type('x');
-            detail.SaveCommand.Press();
+            detail.KeepCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         });
 
@@ -356,9 +358,9 @@ public sealed class CurrentStateTests : IDisposable
     private static void Rename(EntriesViewModel entries, string path, string title)
     {
         entries.Selected = entries.Rows.Single(candidate => candidate.Path == path);
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
         entries.Detail.DraftTitle = title;
-        entries.Detail.SaveCommand.Press();
+        entries.Detail.KeepCommand.Press();
     }
 
     /// <summary>An agent attached to the app's session over its real endpoint.</summary>

@@ -680,14 +680,15 @@ public sealed class RestoreBackupTests : IDisposable
         entries.Selected = entries.Rows.Single(row => row.Path == _entry);
         var detail = entries.Detail!;
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.NewPassword.Clear();
 
         foreach (var c in password)
         {
             detail.NewPassword.Type(c);
         }
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         session.Lock(VaultLockReason.Manual);
 

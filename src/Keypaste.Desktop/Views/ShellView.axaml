@@ -5,6 +5,7 @@
              xmlns:sys="using:System"
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:plat="using:Keypaste.Desktop.Platform"
              x:Class="Keypaste.Desktop.Views.ShellView"
              x:DataType="vm:ShellViewModel"
              ctl:CopyableValue.Clipboard="{Binding Clipboard}"
@@ -532,6 +533,7 @@
                   <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
                   <Button Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" />
+                  <Button x:Name="UndoFieldDelete" Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
                 </Grid>
               </Border>
 
@@ -665,9 +667,6 @@
     <Border Classes="backdrop" IsVisible="{Binding HasReceived}" Padding="24">
       <views:ReceiveShareView DataContext="{Binding Received}" />
     </Border>
-
-    <!-- New item, from the list's add, the File menu, its chord or a generator, as a sheet over the window. -->
-    <views:NewItemSheet DataContext="{Binding EntriesInView}" />
 
     <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
     <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->

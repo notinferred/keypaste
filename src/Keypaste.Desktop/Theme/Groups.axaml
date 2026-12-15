@@ -218,6 +218,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
+  <!-- A value edited in place: no box and no fill, only the edit line under the whole cell, and the danger line while what was typed cannot be kept. -->
+  <Style Selector="ctl|FieldCell.in-place /template/ Border#Cell">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.in-place.error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
   <Style Selector="ctl|FieldCell.input:disabled /template/ Border#Cell">
     <Setter Property="Opacity" Value="0.5" />
   </Style>

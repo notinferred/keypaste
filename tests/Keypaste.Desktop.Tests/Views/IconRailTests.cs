@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -157,25 +158,43 @@ public sealed class IconRailTests
         menu.Hide();
     });
 
+    /// <summary>
+    /// Leaving by the rail keeps a field being edited in place, as clicking away does, and goes; a form's draft that leaving would lose, such as a
+    /// one-time code being set up, asks first, and Keep holds the rail's place.
+    /// </summary>
     [Fact]
-    public Task Leaving_an_edit_with_a_draft_by_the_rail_asks_and_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
+    public Task Leaving_by_the_rail_keeps_an_edit_and_asks_about_a_forms_draft_whose_Keep_holds_the_rails_place() => HeadlessSession.On(() =>
     {
         using var shell = Narrow("keypaste-rail-draft-");
         shell.Window.Width = 1000;
         shell.Frame();
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
-        entries.Detail!.EditCommand.Press();
+        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
         entries.Detail.DraftUsername = "half typed";
         RenderedShell.Drain();
 
         shell.Tap(FootRow(shell, DestinationKind.Settings));
+        Assert.False(shell.Shell.HasDiscardPrompt, "the rail asked about an edit that clicking away keeps");
+        Assert.Equal(DestinationKind.Settings, shell.Shell.Current.Kind);
+        using (var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master))
+        {
+            Assert.Equal("half typed", file.Find(new EntryName(string.Empty, "github"))!.Username);
+        }
+
+        entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        Assert.True(shell.Shell.HasDiscardPrompt, "the rail left an edit's draft without asking");
+        entries.Detail!.BeginSetTotpCommand.Press();
+        entries.Detail.NewTotp.Type('t');
+        RenderedShell.Drain();
+
+        shell.Tap(FootRow(shell, DestinationKind.Settings));
+        Assert.True(shell.Shell.HasDiscardPrompt, "the rail left a form's draft without asking");
         shell.Shell.KeepDraftCommand.Press();
         RenderedShell.Drain();
 
-        Assert.Equal("half typed", entries.Detail.DraftUsername);
+        Assert.True(entries.Detail.NewTotp.HasValue, "Keep lost the draft");
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.True(PlaceRow(shell, ItemPlace.All).IsSelected);
         Assert.False(FootRow(shell, DestinationKind.Settings).IsSelected);

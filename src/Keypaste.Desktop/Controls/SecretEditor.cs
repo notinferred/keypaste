@@ -1,0 +1,511 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.Controls;
+
+/// <summary>
+/// A stored secret edited in place: its value drawn with a caret while the person edits it, its characters kept only in the sink behind it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Why not a <c>TextBox</c>.</b> A text box holds its text as a <c>string</c> in a styled property, publishes it through its
+/// automation peer's value pattern, and keeps an undo stack of earlier strings; each is a copy of the secret nobody can wipe and the
+/// first is readable over AT-SPI or UI Automation by any process of the person's (THREATS T-22). This control holds nothing: each key
+/// goes to an <see cref="ICaretSink"/>, a buffer that zeroes what it frees, and the value is read back through
+/// <see cref="ISecretSink.RevealEntered"/> only to draw a frame, as <see cref="RevealedValue"/> draws a revealed one.
+/// </para>
+/// <para>
+/// <b>What it offers.</b> A caret that the arrows, Home, End and a click move; typing, Backspace, Delete and paste where it stands.
+/// It has no selection, so nothing can be cut or copied out of it, and no undo, so no earlier value is kept: Esc restores the stored value
+/// by ending the edit, which is the row's, not this control's.
+/// </para>
+/// <para>
+/// <b>When it masks.</b> While its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
+/// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. A lock ends the
+/// edit, and its sink with it.
+/// </para>
+/// <para>
+/// <b>The honest limit.</b> Drawing text takes a <c>string</c>, so each frame drawn while the value shows makes one, as a reveal does, and
+/// keys and pastes arrive as strings (THREATS T-18).
+/// </para>
+/// </remarks>
+internal sealed class SecretEditor : Control
+{
+    internal static readonly StyledProperty<ICaretSink?> SinkProperty =
+        AvaloniaProperty.Register<SecretEditor, ICaretSink?>(nameof(Sink));
+
+    /// <summary>How many characters the sink holds, bound so the editor draws again as it changes; never the value.</summary>
+    internal static readonly StyledProperty<int> MaskedLengthProperty =
+        AvaloniaProperty.Register<SecretEditor, int>(nameof(MaskedLength));
+
+    internal static readonly StyledProperty<FontFamily> FontFamilyProperty =
+        AvaloniaProperty.Register<SecretEditor, FontFamily>(nameof(FontFamily), FontFamily.Default);
+
+    internal static readonly StyledProperty<double> FontSizeProperty =
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(FontSize), 14d);
+
+    internal static readonly StyledProperty<IBrush?> ForegroundProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(Foreground));
+
+    internal static readonly StyledProperty<IBrush?> CaretBrushProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(CaretBrush));
+
+    internal static readonly StyledProperty<IBrush?> PlaceholderBrushProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(PlaceholderBrush));
+
+    internal static readonly StyledProperty<IBrush?> DigitBrushProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(DigitBrush));
+
+    internal static readonly StyledProperty<IBrush?> SymbolBrushProperty =
+        AvaloniaProperty.Register<SecretEditor, IBrush?>(nameof(SymbolBrush));
+
+    /// <summary>What the empty editor says, in words, never a value.</summary>
+    internal static readonly StyledProperty<string?> PlaceholderTextProperty =
+        AvaloniaProperty.Register<SecretEditor, string?>(nameof(PlaceholderText));
+
+    /// <summary>Whether the value stays masked even while edited, as the vault's own password does.</summary>
+    internal static readonly StyledProperty<bool> AlwaysMaskedProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(AlwaysMasked));
+
+    private const double _caretWidth = 1.5;
+
+    private int _caret;
+    private int _lengthSeen;
+    private bool _menuOpen;
+    private Window? _window;
+
+    static SecretEditor()
+    {
+        FocusableProperty.OverrideDefaultValue<SecretEditor>(true);
+        AffectsRender<SecretEditor>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, PlaceholderTextProperty, AlwaysMaskedProperty);
+        AffectsMeasure<SecretEditor>(FontFamilyProperty, FontSizeProperty);
+    }
+
+    public SecretEditor()
+    {
+        FlowDirection = FlowDirection.LeftToRight;
+        Cursor = new Cursor(StandardCursorType.Ibeam);
+
+        // A hidden field's menu: no Cut or Copy, ever, and Paste where the caret stands.
+        var paste = new MenuItem { Header = Strings.Paste };
+        paste.Click += (_, _) => Paste();
+        ContextMenu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = Strings.Cut, IsEnabled = false },
+                new MenuItem { Header = Strings.Copy, IsEnabled = false },
+                paste,
+            },
+        };
+        ContextMenu.Opening += (_, _) => paste.IsEnabled = Sink is not null;
+    }
+
+    /// <summary>The person pressed Return: the row keeps the edit.</summary>
+    internal event EventHandler? Kept;
+
+    /// <summary>The person pressed Esc: the row restores the stored value.</summary>
+    internal event EventHandler? Restored;
+
+    internal ICaretSink? Sink
+    {
+        get => GetValue(SinkProperty);
+        set => SetValue(SinkProperty, value);
+    }
+
+    internal int MaskedLength
+    {
+        get => GetValue(MaskedLengthProperty);
+        set => SetValue(MaskedLengthProperty, value);
+    }
+
+    internal FontFamily FontFamily
+    {
+        get => GetValue(FontFamilyProperty);
+        set => SetValue(FontFamilyProperty, value);
+    }
+
+    internal double FontSize
+    {
+        get => GetValue(FontSizeProperty);
+        set => SetValue(FontSizeProperty, value);
+    }
+
+    internal IBrush? Foreground
+    {
+        get => GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
+    }
+
+    internal IBrush? CaretBrush
+    {
+        get => GetValue(CaretBrushProperty);
+        set => SetValue(CaretBrushProperty, value);
+    }
+
+    internal IBrush? PlaceholderBrush
+    {
+        get => GetValue(PlaceholderBrushProperty);
+        set => SetValue(PlaceholderBrushProperty, value);
+    }
+
+    internal IBrush? DigitBrush
+    {
+        get => GetValue(DigitBrushProperty);
+        set => SetValue(DigitBrushProperty, value);
+    }
+
+    internal IBrush? SymbolBrush
+    {
+        get => GetValue(SymbolBrushProperty);
+        set => SetValue(SymbolBrushProperty, value);
+    }
+
+    internal string? PlaceholderText
+    {
+        get => GetValue(PlaceholderTextProperty);
+        set => SetValue(PlaceholderTextProperty, value);
+    }
+
+    internal bool AlwaysMasked
+    {
+        get => GetValue(AlwaysMaskedProperty);
+        set => SetValue(AlwaysMaskedProperty, value);
+    }
+
+    /// <summary>Where the caret stands, from 0 to the value's length.</summary>
+    internal int Caret => Math.Clamp(_caret, 0, Length);
+
+    /// <summary>Whether the value is drawn now rather than its dots: the editor has the keyboard, its window is in front and no menu is open.</summary>
+    internal bool ShowsValue =>
+        !AlwaysMasked && IsKeyboardFocusWithin && !_menuOpen
+        && _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
+
+    /// <summary>What the frame draws, for a test: the dots, or a marker that the value is drawn, never the value itself.</summary>
+    internal string Drawn => ShowsValue ? "(value)" : new string('•', Length);
+
+    private int Length => Sink?.Length ?? 0;
+
+    /// <summary>Inserts what is on the clipboard where the caret stands.</summary>
+    internal void Paste()
+    {
+        if (Sink is { } sink)
+        {
+            PasteCompleted = PasteAsync(sink);
+        }
+    }
+
+    /// <summary>The paste this control last started, for a test to await.</summary>
+    internal Task PasteCompleted { get; private set; } = Task.CompletedTask;
+
+    private async Task PasteAsync(ICaretSink sink)
+    {
+        var at = Caret;
+        var added = await sink.PasteAt(at).ConfigureAwait(true);
+        MoveCaret(at + added);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        base.OnPropertyChanged(change);
+
+        if (change.Property == SinkProperty)
+        {
+            _lengthSeen = Length;
+            _caret = Length;
+            InvalidateVisual();
+        }
+        else if (change.Property == MaskedLengthProperty)
+        {
+            // A change this control did not make, such as Generate filling the value, leaves the caret at its end.
+            if (Length != _lengthSeen)
+            {
+                _caret = Length;
+                _lengthSeen = Length;
+            }
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        RevealedValue.HidingAll += OnMenuOpened;
+
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            _window = window;
+            window.Activated += OnWindowChanged;
+            window.Deactivated += OnWindowChanged;
+            window.PropertyChanged += OnWindowPropertyChanged;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        RevealedValue.HidingAll -= OnMenuOpened;
+
+        if (_window is { } window)
+        {
+            window.Activated -= OnWindowChanged;
+            window.Deactivated -= OnWindowChanged;
+            window.PropertyChanged -= OnWindowPropertyChanged;
+            _window = null;
+        }
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnMenuOpened()
+    {
+        _menuOpen = true;
+        InvalidateVisual();
+    }
+
+    private void OnWindowChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property == Window.WindowStateProperty || change.Property == IsVisibleProperty)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        _menuOpen = false;
+        InvalidateVisual();
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnPointerPressed(e);
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _menuOpen = false;
+        Focus(NavigationMethod.Pointer);
+        MoveCaret(CaretAt(e.GetPosition(this).X));
+        e.Handled = true;
+    }
+
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        if (Sink is { } sink && e.Text is { Length: > 0 } text)
+        {
+            foreach (var c in text)
+            {
+                // A control character is a keystroke, not part of the value.
+                if (!char.IsControl(c))
+                {
+                    var at = Caret;
+                    var before = sink.Length;
+                    sink.Insert(at, c);
+
+                    // Typing over a generated value replaces it whole, so the caret follows what is there now.
+                    MoveCaret(sink.Length == before + 1 ? at + 1 : sink.Length);
+                }
+            }
+        }
+
+        e.Handled = true;
+        base.OnTextInput(e);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+
+        switch (e.Key)
+        {
+            case Key.Left:
+                MoveCaret(e.KeyModifiers.HasFlag(command) ? 0 : Caret - 1);
+                e.Handled = true;
+                break;
+
+            case Key.Right:
+                MoveCaret(e.KeyModifiers.HasFlag(command) ? Length : Caret + 1);
+                e.Handled = true;
+                break;
+
+            case Key.Home:
+                MoveCaret(0);
+                e.Handled = true;
+                break;
+
+            case Key.End:
+                MoveCaret(Length);
+                e.Handled = true;
+                break;
+
+            case Key.Back when Sink is { } sink:
+                var before = sink.Length;
+                var at = Caret;
+
+                if (at > 0)
+                {
+                    sink.RemoveAt(at - 1);
+                }
+
+                MoveCaret(sink.Length == before - 1 ? at - 1 : Math.Min(at, sink.Length));
+                e.Handled = true;
+                break;
+
+            case Key.Delete when Sink is { } sink:
+                if (Caret < sink.Length)
+                {
+                    var here = Caret;
+                    sink.RemoveAt(here);
+                    MoveCaret(Math.Min(here, sink.Length));
+                }
+
+                e.Handled = true;
+                break;
+
+            case Key.V when e.KeyModifiers == command:
+                Paste();
+                e.Handled = true;
+                break;
+
+            // Nothing is selected, nothing leaves, and nothing earlier is kept to go back to.
+            case Key.C or Key.X or Key.A or Key.Z or Key.Y when e.KeyModifiers.HasFlag(command):
+                e.Handled = true;
+                break;
+
+            // Left to the row around it, whose Return keeps, unless something listens here.
+            case Key.Enter:
+                Kept?.Invoke(this, EventArgs.Empty);
+                e.Handled = Kept is not null;
+                break;
+
+            case Key.Escape:
+                Restored?.Invoke(this, EventArgs.Empty);
+                e.Handled = Restored is not null;
+                break;
+
+            default:
+                break;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    private void MoveCaret(int to)
+    {
+        _caret = Math.Clamp(to, 0, Length);
+        _lengthSeen = Length;
+        InvalidateVisual();
+    }
+
+    private int CaretAt(double x)
+    {
+        if (!ShowsValue && !IsKeyboardFocusWithin)
+        {
+            return Length;
+        }
+
+        var drawn = ShowsValue ? Sink?.RevealEntered()?.Reveal() : new string('•', Length);
+
+        if (string.IsNullOrEmpty(drawn))
+        {
+            return 0;
+        }
+
+        for (var i = 1; i <= drawn.Length; i++)
+        {
+            var left = Layout(drawn[..(i - 1)]).WidthIncludingTrailingWhitespace;
+            var right = Layout(drawn[..i]).WidthIncludingTrailingWhitespace;
+
+            if (x < (left + right) / 2)
+            {
+                return i - 1;
+            }
+        }
+
+        return drawn.Length;
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var line = Layout("•");
+        return new Size(0, line.Height);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Brushes.Transparent, bounds);
+
+        var length = Length;
+
+        if (length == 0 && PlaceholderText is { Length: > 0 } placeholder)
+        {
+            var words = Layout(placeholder, PlaceholderBrush ?? Foreground, sans: true);
+            context.DrawText(words, new Point(0, (bounds.Height - words.Height) / 2));
+        }
+
+        // The value is read for this frame alone and goes out of scope with it.
+        var shown = ShowsValue ? Sink?.RevealEntered()?.Reveal() : null;
+        var drawn = shown ?? new string('•', length);
+        var text = Layout(drawn);
+
+        if (shown is not null)
+        {
+            RevealedValue.Colour(text, shown, DigitBrush, SymbolBrush);
+        }
+
+        var caretX = Layout(drawn[..Math.Min(Caret, drawn.Length)]).WidthIncludingTrailingWhitespace;
+
+        // A value longer than the cell scrolls so the caret stays in it.
+        var offset = Math.Min(0, bounds.Width - _caretWidth - caretX);
+        var top = (bounds.Height - text.Height) / 2;
+
+        using (context.PushClip(bounds))
+        {
+            context.DrawText(text, new Point(offset, top));
+
+            if (shown is not null)
+            {
+                context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top, _caretWidth, text.Height));
+            }
+        }
+    }
+
+    private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>
+        new(
+            drawn,
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            sans ? new Typeface(FontFamily.Default) : new Typeface(FontFamily),
+            FontSize,
+            brush ?? Foreground);
+
+    /// <summary>A peer with a name and no value pattern: nothing on the accessibility bus returns what is typed here.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);
+}

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Controls;
 using Xunit;
@@ -37,10 +38,12 @@ public sealed class DrawnMaskTests
     public static TheoryData<string> ShellFields =>
     [
         "CurrentPassword", "AccessNewPassword", "AccessConfirmPassword",
-        "NewEntryPassword", "NewItemKeyValue", "ReplacementPassword", "NewVariableValue", "ReplacementEnvValue",
-        "EditedFieldValue",
+        "NewEntryPassword", "NewItemKeyValue", "NewVariableValue", "ReplacementEnvValue",
         "SharePassphrase",
     ];
+
+    /// <summary>The stored secrets edited in place, whose editor draws the value while it is edited in front and its dots otherwise.</summary>
+    public static TheoryData<string> SecretEditors => ["ReplacementPassword", "EditedFieldValue"];
 
     [Theory]
     [MemberData(nameof(UnlockFields))]
@@ -106,6 +109,86 @@ public sealed class DrawnMaskTests
     {
         using var shell = new RenderedShell();
         Differential(shell.Window, shell.OpenField(name));
+    });
+
+    /// <summary>
+    /// A stored secret edited in place draws what is typed in its own cell while the window is in front, as the person edits it, and
+    /// nowhere once the window loses the front, where its dots show one per character.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(SecretEditors))]
+    public Task A_secret_editor_draws_what_is_typed_only_in_its_cell_and_only_in_front(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.Window.Width = 1400;
+        var editor = shell.OpenEditor(name);
+        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+
+        foreach (var length in new[] { 5, 24 })
+        {
+            shell.Window.Activate();
+            WindowInput.Drain();
+            editor.Sink!.Clear();
+            var value = Secret(length);
+            WindowInput.Type(shell.Window, value);
+
+            var frame = shell.Frame();
+            Assert.True(frame.Shows(value, style, frame.Of(editor, shell.Window)), $"{name} does not draw the {length}-character value being edited");
+            AutomationSurface.AssertNothingExposes(shell.Window, value);
+
+            WindowInput.Deactivate(shell.Window);
+            var masked = shell.Frame();
+            Assert.False(masked.Shows(value, style, masked.Everywhere), $"{name} draws a {length}-character value once the window lost the front");
+            Assert.Equal(new string('•', length), editor.Drawn);
+        }
+    });
+
+    [Theory]
+    [MemberData(nameof(SecretEditors))]
+    public Task Locking_mid_edit_leaves_neither_value_nor_mask_in_the_next_frame(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var editor = shell.OpenEditor(name);
+        var style = new TextStyle(new Typeface(editor.FontFamily), editor.FontSize);
+        var value = Secret(24);
+
+        editor.Sink!.Clear();
+        WindowInput.Type(shell.Window, value);
+        var typed = shell.Frame();
+        Assert.True(typed.Shows(value, style, typed.Of(editor, shell.Window)), "the value is not drawn before the lock");
+
+        shell.PressLock();
+        Assert.True(shell.IsLocked);
+
+        var locked = shell.Frame();
+        Assert.False(locked.Shows(value, style, locked.Everywhere), "the typed value is drawn after the lock");
+        Assert.False(locked.Shows(new string('•', value.Length), style, locked.Everywhere), "the mask is drawn after the lock");
+        AutomationSurface.AssertNothingExposes(shell.Window, value);
+    });
+
+    [Theory]
+    [MemberData(nameof(SecretEditors))]
+    public Task A_secret_editor_leaves_the_window_surface_the_same_for_any_value(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        var editor = shell.OpenEditor(name);
+        Assert.Equal(_alpha.Length, _beta.Length);
+        Assert.Empty(_alpha.Intersect(_beta));
+
+        WindowInput.Leave(shell.Window);
+        editor.Sink!.Clear();
+        WindowInput.Type(shell.Window, _alpha);
+        var first = AutomationSurface.Of(shell.Window);
+
+        editor.Sink.Clear();
+        WindowInput.Type(shell.Window, _beta);
+        var second = AutomationSurface.Of(shell.Window);
+        Assert.NotEmpty(second);
+
+        var difference = FirstDifference(first, second);
+        AutomationSurface.AssertNothingExposes(shell.Window, _alpha);
+        AutomationSurface.AssertNothingExposes(shell.Window, _beta);
+        Assert.True(difference is null, difference);
     });
 
     private static void NeverDrawn(Window window, MaskedInput field)

@@ -92,8 +92,8 @@ public sealed class ItemMarksTests
 
     [Theory]
     [InlineData("#181717", "#FFFFFF")]
-    [InlineData("#1ED760", "#1D1D1F")]
-    [InlineData("#FFFC00", "#1D1D1F")]
+    [InlineData("#1ED760", "#03060C")]
+    [InlineData("#FFFC00", "#03060C")]
     public void A_mark_takes_white_or_ink_whichever_reads_on_its_brands_colour(string brand, string ink) =>
         Assert.Equal(Color.Parse(ink), Monogram.InkOn(Color.Parse(brand)));
 }

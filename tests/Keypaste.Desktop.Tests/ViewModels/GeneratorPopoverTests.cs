@@ -78,13 +78,13 @@ public sealed class GeneratorPopoverTests : IDisposable
         detail.GeneratePasswordCommand.Execute(null);
 
         Assert.True(detail.IsEditing);
-        Assert.False(detail.NewPassword.HasValue);
+        Assert.True(detail.NewPassword.Holds(before), "the password's editor did not start from the stored password");
         detail.NewPasswordGenerator!.UseCommand.Press();
 
         Assert.True(detail.NewPassword.IsGenerated);
         Assert.Equal(PasswordGenerator.DefaultLength, detail.NewPassword.MaskedLength);
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         var after = context.Vault.Find(_checking)!.Password;
         Assert.NotEqual(before, after);
@@ -106,9 +106,9 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.True(detail.IsEditing);
         Assert.False(detail.HasGeneratorPopover);
-        Assert.False(detail.NewPassword.HasValue);
+        Assert.True(detail.NewPassword.Holds(before));
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Equal(before, context.Vault.Find(_checking)!.Password);
     }
@@ -118,7 +118,7 @@ public sealed class GeneratorPopoverTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
-        detail.EditCommand.Execute(null);
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
         var pin = Edited(detail, "PIN").Value;
         detail.OpenFieldGeneratorCommand.Execute(pin);
         detail.GeneratorPopover!.UseCommand.Press();
@@ -149,7 +149,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.True(detail.IsEditing);
         var edited = Edited(detail, "PIN");
-        Assert.False(edited.Value.HasValue);
+        Assert.True(edited.Value.Holds("4321"), "the field's editor did not start from the stored value");
         var panel = detail.GeneratorPopover!;
         Assert.Same(edited.Value, panel.Target);
         panel.Generator.UseWords = true;
@@ -159,7 +159,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(edited.Value.IsGenerated);
         Assert.Equal(chosen, edited.Value.Compose());
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         var written = context.Vault.ReadField(_checking, "PIN");
         Assert.NotEqual("4321", written);
@@ -198,13 +198,13 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(Edited(detail, "PIN").Value.IsGenerated);
         Assert.False(Edited(detail, "PIN").Value.HasValue);
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.True(detail.IsEditing);
         Assert.Equal("4321", context.Vault.ReadField(_checking, "PIN"));
 
         detail.Generator.Digits = true;
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         var written = context.Vault.ReadField(_checking, "PIN")!;
         Assert.False(detail.IsEditing);
@@ -228,7 +228,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.False(detail.NewPassword.HasValue);
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.True(detail.IsEditing);
         Assert.Equal(before, context.Vault.Find(_checking)!.Password);
@@ -266,7 +266,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(detail.Generator.UseWords);
 
         added.GenerateCommand.Execute(null);
-        detail.CancelCommand.Execute(null);
+        detail.RestoreCommand.Execute(null);
         Assert.False(detail.HasGeneratorPopover);
     }
 
@@ -275,12 +275,12 @@ public sealed class GeneratorPopoverTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
-        detail.EditCommand.Execute(null);
+        detail.EditPartCommand.Press(ItemParts.Password);
 
         detail.OpenGeneratorCommand.Execute(null);
         var panel = detail.NewPasswordGenerator!;
         Assert.False(panel.StandsAlone);
-        Assert.False(detail.NewPassword.HasValue);
+        Assert.True(detail.NewPassword.Holds(context.Vault.Find(_checking)!.Password));
 
         var chosen = panel.Reveal();
         panel.UseCommand.Press();
@@ -288,7 +288,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         detail.OpenGeneratorCommand.Execute(null);
         Assert.Equal(chosen, detail.NewPasswordGenerator!.Reveal());
-        detail.CancelCommand.Execute(null);
+        detail.RestoreCommand.Execute(null);
 
         Assert.False(detail.IsEditing);
         Assert.False(detail.HasGeneratorPopover);
@@ -301,7 +301,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         context.Vault.AddEntry(new VaultEntry { Title = "mail", Username = "dan@example.com", Password = "dan-secret-password" });
         var detail = context.Open(_checking);
 
-        detail.EditCommand.Execute(null);
+        detail.EditPartCommand.Press(ItemParts.Username);
         Assert.Empty(detail.SuggestedUsernames);
 
         detail.DraftUsername = "example";
@@ -310,7 +310,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.DoesNotContain(detail.SuggestedUsernames, username => username.Contains("secret", StringComparison.Ordinal));
         Assert.NotNull(detail.SuggestedUsernamesSpoken);
 
-        detail.CancelCommand.Execute(null);
+        detail.RestoreCommand.Execute(null);
         Assert.Empty(detail.SuggestedUsernames);
     }
 
@@ -431,7 +431,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         var remembered = context.Vault.ReadGeneratorSettings(_checking)!.Value;
         Assert.Equal(SecretRecipeKind.Words, remembered.Kind);
@@ -456,7 +456,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         detail.GeneratePasswordCommand.Execute(null);
         detail.NewPasswordGenerator!.Generator.UseWords = true;
         detail.NewPasswordGenerator!.CancelCommand.Execute(null);
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Empty(context.Vault.ReadGeneratorHistory());
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
@@ -502,7 +502,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         detail.GeneratePasswordCommand.Execute(null);
         var first = detail.NewPasswordGenerator!.Reveal();
         detail.NewPasswordGenerator!.UseCommand.Press();
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         var row = Assert.Single(detail.GeneratedPasswords);
         Assert.Equal(first, row.Reveal());
@@ -510,7 +510,7 @@ public sealed class GeneratorPopoverTests : IDisposable
 
         detail.GeneratePasswordCommand.Execute(null);
         detail.NewPasswordGenerator!.UseCommand.Press();
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
         Assert.Equal(2, detail.GeneratedPasswords.Count);
 
         detail.GeneratedPasswords[^1].UseCommand.Press();
@@ -519,7 +519,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(detail.NewPassword.IsGenerated);
         Assert.Equal(first, detail.NewPassword.Compose());
 
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Equal(first, context.Vault.Find(_checking)!.Password);
     }
@@ -531,6 +531,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         var detail = context.Open(_checking);
         detail.GeneratePasswordCommand.Execute(null);
         detail.NewPasswordGenerator!.UseCommand.Press();
+        detail.RestoreCommand.Press();
 
         var another = context.Vault.ReadEntries().First(entry => entry.Title != _checking.Title);
         var other = context.Open(new EntryName(another.GroupPath, another.Title));
@@ -554,7 +555,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Equal(context.Vault.EntryUuid(_checking), kept.ItemUuid);
         using var value = context.Vault.ReadGenerated(kept.Id);
         Assert.Equal(copied, new string(value!.Value));
-        Assert.False(detail.NewPassword.HasValue);
+        Assert.True(detail.NewPassword.Holds(context.Vault.Find(_checking)!.Password), "a cancelled popover changed the password being edited");
     }
 
     [Fact]
@@ -656,15 +657,15 @@ public sealed class GeneratorPopoverTests : IDisposable
         detail.NewPasswordGenerator!.Generator.UseWords = true;
         detail.NewPasswordGenerator!.UseCommand.Press();
         detail.NewPassword.Type('x');
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
 
-        detail.EditCommand.Execute(null);
+        detail.EditPartCommand.Press(ItemParts.Field("PIN"));
         var pin = Edited(detail, "PIN").Value;
         detail.OpenFieldGeneratorCommand.Execute(pin);
         detail.GeneratorPopover!.UseCommand.Press();
-        detail.SaveCommand.Press();
+        detail.KeepCommand.Press();
 
         Assert.Null(context.Vault.ReadGeneratorSettings(_checking));
         var pinRow = Assert.Single(detail.GeneratedPasswords, row => row.Field == "PIN");

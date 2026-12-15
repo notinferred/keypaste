@@ -341,11 +341,11 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Single(items.Rows);
         detail.CancelRemoveFieldCommand.Press();
 
-        detail.EditCommand.Press();
+        detail.EditPartCommand.Press(ItemParts.Field("Region"));
         focused = new Button { DataContext = detail };
-        Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while it was being edited");
+        Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while one of its fields was being edited");
         focused = new Button { DataContext = detail.EditedFields.Single(field => field.OpenedName == "Region") };
-        Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while the item was being edited");
+        Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while it was being edited");
         Assert.Single(items.Rows);
     });
 

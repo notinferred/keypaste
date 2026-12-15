@@ -46,8 +46,29 @@ internal sealed partial class EntriesView : UserControl
         // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
         AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
 
+        // Clicking away from a field being edited keeps it, as Return does; so does the keyboard leaving it while the window stays in front.
+        AddHandler(PointerPressedEvent, OnPressedAway, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(GotFocusEvent, OnFocusedAway, RoutingStrategies.Bubble);
+
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
         this.FindControl<Button>("ClearSearch")!.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected ?? (_entries?.Rows is [var first, ..] ? first : null)), DispatcherPriority.Loaded);
+    }
+
+    private void OnPressedAway(object? sender, PointerPressedEventArgs e)
+    {
+        if (_entries?.Detail is { IsEditingPart: true } detail && !EditInPlace.IsInEditor(e.Source as Visual) && !detail.HasGeneratorPopover)
+        {
+            detail.KeepCommand.Execute(null);
+        }
+    }
+
+    private void OnFocusedAway(object? sender, FocusChangedEventArgs e)
+    {
+        if (_entries?.Detail is { IsEditingPart: true } detail && !EditInPlace.IsInEditor(e.Source as Visual) && !detail.HasGeneratorPopover
+            && TopLevel.GetTopLevel(this) is Window { IsActive: true })
+        {
+            detail.KeepCommand.Execute(null);
+        }
     }
 
     private static void OnFieldGotFocus(object? sender, FocusChangedEventArgs e)
