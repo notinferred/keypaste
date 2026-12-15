@@ -340,6 +340,7 @@ internal sealed partial class EntriesView : UserControl
             _detail.FieldRebuilt -= FocusField;
             _detail.EditedFieldAdded -= FocusEditedFieldName;
             _detail.EditedFieldMoved -= FocusMovedField;
+            _detail.PropertyChanged -= OnTypeAndRulesChanged;
         }
 
         _detail = _entries?.Detail;
@@ -349,6 +350,7 @@ internal sealed partial class EntriesView : UserControl
             _detail.FieldRebuilt += FocusField;
             _detail.EditedFieldAdded += FocusEditedFieldName;
             _detail.EditedFieldMoved += FocusMovedField;
+            _detail.PropertyChanged += OnTypeAndRulesChanged;
         }
     }
 
@@ -407,35 +409,20 @@ internal sealed partial class EntriesView : UserControl
     }
 
     // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
-    private EntryDetailViewModel? _typeAndRulesOf;
-
-    /// <summary>Follows the pane's Type and rules, which opens under the field it was opened for.</summary>
-    private void OnTypeAndRulesContext(object? sender, EventArgs e)
-    {
-        if (_typeAndRulesOf is not null)
-        {
-            _typeAndRulesOf.PropertyChanged -= OnTypeAndRulesChanged;
-        }
-
-        _typeAndRulesOf = (sender as Popup)?.DataContext as EntryDetailViewModel;
-
-        if (_typeAndRulesOf is not null)
-        {
-            _typeAndRulesOf.PropertyChanged += OnTypeAndRulesChanged;
-        }
-    }
-
+    /// <summary>Type and rules opens under the field it was opened for.</summary>
     private void OnTypeAndRulesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules) || this.FindControl<Popup>("TypeAndRulesPopup") is not { } popup)
+        // The popup sits in the pane's template, a name scope of its own.
+        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
+            || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)
         {
             return;
         }
 
-        if (_typeAndRulesOf?.TypeAndRules is { Anchor: { } anchor })
+        if (_detail?.TypeAndRules is { Anchor: { } anchor })
         {
             popup.PlacementTarget = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, anchor))
-                ?? this.FindControl<Control>("ItemFields");
+                ?? popup.PlacementTarget;
             popup.IsOpen = true;
         }
         else

@@ -1066,7 +1066,6 @@
                   <Popup x:Name="TypeAndRulesPopup"
                          PlacementTarget="{Binding #ItemFields}"
                          Placement="BottomEdgeAlignedRight"
-                         DataContextChanged="OnTypeAndRulesContext"
                          IsLightDismissEnabled="True"
                          ShouldUseOverlayLayer="True"
                          Closed="OnTypeAndRulesClosed">
