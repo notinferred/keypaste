@@ -42,7 +42,7 @@ public sealed class PersonUseTests
             await detail.CopyPasswordCommand.ExecuteAsync(null);
             app.Clock.Advance(TimeSpan.FromMinutes(1));
             await detail.CopyPasswordCommand.ExecuteAsync(null);
-            await detail.CopyNotesSelectionAsync("a note");
+            await detail.CopyNotesCommand.ExecuteAsync(null);
 
             Assert.Equal(app.Clock.GetUtcNow().UtcTicks, screen.Entries.Rows.Single(row => row.Path == "example").CopiedTicks);
         }

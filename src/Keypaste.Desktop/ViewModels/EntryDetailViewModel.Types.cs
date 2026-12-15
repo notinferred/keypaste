@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
@@ -120,6 +121,57 @@ internal sealed partial class EntryDetailViewModel
         }
 
         return line;
+    }
+
+    /// <summary>The code the setup typed into the one-time code sheet gives now, grouped, for the person to check against the site; empty until it gives one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSetupCode))]
+    internal partial string SetupCode { get; private set; } = string.Empty;
+
+    /// <summary>The seconds that code has left, as its row says them.</summary>
+    [ObservableProperty]
+    internal partial string SetupCodeLeft { get; private set; } = string.Empty;
+
+    internal bool HasSetupCode => SetupCode.Length > 0;
+
+    private ITimer? _setupCodeTimer;
+
+    /// <summary>Computes the setup's current code while the sheet is open: at each change to the key, and each second.</summary>
+    private void CheckSetupCode()
+    {
+        if (!IsSettingTotp || !NewTotp.HasValue || Keypaste.Core.Totp.TotpSetup.CurrentCode(NewTotp.Compose(), _session.Clock) is not { } code)
+        {
+            SetupCode = string.Empty;
+            SetupCodeLeft = string.Empty;
+            return;
+        }
+
+        SetupCode = EntryTotpRow.Grouped(code.Value);
+        SetupCodeLeft = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(int)Math.Ceiling(code.Remaining.TotalSeconds)} s");
+    }
+
+    partial void OnIsSettingTotpChanged(bool value)
+    {
+        _setupCodeTimer?.Dispose();
+        _setupCodeTimer = value ? _session.Clock.CreateTimer(_ => _post(CheckSetupCode), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)) : null;
+        CheckSetupCode();
+    }
+
+    /// <summary>What the notes' eye shows: the item's notes are a Note, which starts hidden (founder, 2026-12-14: "Also Note and Certificate").</summary>
+    internal IRevealSource NotesShown => _notesShown ??= new NotesReveal(this);
+
+    private NotesReveal? _notesShown;
+
+    /// <summary>The notes as their eye reads them, while shown.</summary>
+    private sealed class NotesReveal(EntryDetailViewModel owner) : IRevealSource
+    {
+        public int MaskedLength => EntryFieldRow.MaskWidth;
+
+        public string? Reveal() => owner.DisplayNotes;
+
+        public void Conceal()
+        {
+        }
     }
 
     /// <summary>What agents get from the item's own one-time code, as its row says under it.</summary>

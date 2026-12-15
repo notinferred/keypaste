@@ -120,22 +120,6 @@ public sealed class ItemFieldLayoutTests
         Assert.True(drawn.Left - cell.Left is >= 0 and <= 12, $"{field}'s value is drawn at {drawn}, not at its cell's start {cell}");
     });
 
-    /// <summary>Notes start where every value starts, and their wrapped lines start level.</summary>
-    [Fact]
-    public Task Notes_start_where_every_value_starts_with_their_wrapped_lines_level() => HeadlessSession.On(() =>
-    {
-        var (shell, _) = OnGithub();
-        using var _ = shell;
-        var notes = shell.Named<SelectableTextBlock>("NotesText");
-        var row = notes.FindAncestorOfType<FieldRow>()!;
-        Assert.Equal(At(shell, shell.Named<SelectableTextBlock>("UsernameText")).Left, At(shell, notes).Left, 0.5);
-        Assert.True(At(shell, LabelOf(row)).Right <= At(shell, notes).Left, "the notes run into their label");
-
-        var lines = notes.TextLayout.TextLines;
-        Assert.True(lines.Count > 2, $"the notes take {lines.Count} lines, too few to show how a wrapped line aligns");
-        Assert.All(lines, line => Assert.Equal(0, line.Start, 0.5));
-    });
-
     [Theory]
     [InlineData("Password")]
     [InlineData("Website")]
@@ -196,7 +180,9 @@ public sealed class ItemFieldLayoutTests
         // A custom field's name is typed where its label reads and its value in the value's cell beside it.
         Assert.True(At(shell, In("EditedFieldName")).Right <= At(shell, In("EditedFieldValue")).Left, "the value is not after the field's name");
         Assert.True(TabsFrom(shell, In("EditedFieldName"), In("EditedFieldValue")), "Tab from the name does not reach the value");
-        After(In("EditedFieldValue"), In("EditedFieldReveal"));
+        // Its type chip follows the value inside the cell, then the eye and the menu in the slot.
+        After(In("EditedFieldValue"), In("EditedFieldType"));
+        After(In("EditedFieldType"), In("EditedFieldReveal"));
         Assert.True(At(shell, In("EditedFieldReveal")).Right <= At(shell, In("EditedFieldMenu")).Left);
     });
 

@@ -85,40 +85,6 @@ public sealed class SelectableValuesTests
     });
 
     [Fact]
-    public Task A_double_click_takes_a_word_and_a_triple_click_its_line_of_the_notes() => HeadlessSession.On(() =>
-    {
-        using var shell = OnGithub(WithNotesAndTypedRegion);
-        var notes = shell.Named<SelectableTextBlock>("NotesText");
-
-        Assert.True(notes.Focusable, "the notes take no keyboard");
-        notes.Focus(NavigationMethod.Tab);
-        notes.SelectionStart = 0;
-        notes.SelectionEnd = 0;
-        Assert.Equal((0, _notes.IndexOf('\n', StringComparison.Ordinal)), SelectableValueText.ParagraphAround(_notes, 3));
-
-        // Clicks in quick succession at one point, as the platform counts a double and a triple click.
-        var at = notes.TranslatePoint(new Point(4, 6), shell.Window)!.Value;
-        shell.Frame();
-        void Click()
-        {
-            shell.Window.MouseDown(at, MouseButton.Left);
-            shell.Window.MouseUp(at, MouseButton.Left);
-        }
-
-        Click();
-        Click();
-        RenderedShell.Drain();
-        Assert.Equal("Recovery", notes.SelectedText);
-
-        Click();
-        Click();
-        Click();
-        RenderedShell.Drain();
-        Assert.Equal(_notes.Split('\n')[0], notes.SelectedText);
-        Assert.Null(shell.Clipboard.Content);
-    });
-
-    [Fact]
     public Task Modified_is_selectable_text() => HeadlessSession.On(() =>
     {
         using var shell = OnGithub();
@@ -167,13 +133,6 @@ public sealed class SelectableValuesTests
         await Session.JourneyDriver.Until(() => shell.Clipboard.Content is not null);
         Assert.Equal("me", shell.Clipboard.Content);
 
-        var notes = shell.Named<SelectableTextBlock>("NotesText");
-        notes.Focus(NavigationMethod.Tab);
-        RenderedShell.Drain();
-        Session.JourneyDriver.Chord(shell.Window, PhysicalKey.C);
-        await Session.JourneyDriver.Until(() => shell.Clipboard.Content == _notes);
-        Assert.True(shell.Shell.Clipboard.IsCounting, "the notes were not copied through the clipboard that clears itself");
-        Assert.DoesNotContain(shell.Clipboard.Content, RenderedShell.Secrets);
     });
 
     [Fact]

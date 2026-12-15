@@ -29,7 +29,8 @@ internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Fi
 
         foreach (var entry in entries.Where(entry => entry.Uuid is not null))
         {
-            var name = EntryName.Of(entry);
+            // By its UUID, as two items may share a title in one folder.
+            var name = EntryName.Of(entry) with { Uuid = entry.Uuid };
 
             if (vault.Fields(name) is not { } fields || !fields.Any(field => field.IsTypeGuessed))
             {
