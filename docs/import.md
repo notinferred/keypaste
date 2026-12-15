@@ -8,6 +8,7 @@ Bring in another KeePass file, or another password manager's export. An import c
 - Bitwarden JSON, 1Password 1PUX, LastPass CSV, 1Password CSV and KeePassXC CSV exports. An encrypted export is refused with how to make one keypaste reads.
 - A Bitwarden or 1Password item, or a LastPass typed note, lands as the kind its category names, such as Card, Identity, Database, Server, Wi-Fi, API key or SSH key, so the app shows it with that kind's icon and rows. A category keypaste has no kind for lands as a plain item.
 - Its fields take that kind's names, the ones New item's templates write, whichever manager it came from: a card's expiry is one Expiration date as `MM/YY`, and an identity's street lines are one Address beside City, State, Postal code and Country. A field the kind has no name for keeps the export's name, and an expiry keypaste cannot read as a month and year keeps the export's fields as they were. A KeePass file's fields keep their names.
+- Each field gets a type: the one a KeePass file keeps for it, or keypaste's guess from its name and value, safe-first. A KeePass file an earlier keypaste wrote is converted as the [vault upgrade](desktop.md#a-vault-an-earlier-keypaste-used) converts one, and one a newer keypaste wrote is refused.
 
 Every part of an export that cannot be copied is named, with why.
 

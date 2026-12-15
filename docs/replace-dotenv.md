@@ -18,8 +18,11 @@ keypaste project import shop
 ```
 › Master password:
 shop/dev: 3 new, 0 updated, 0 unchanged
-  new       DATABASE_URL, PORT, STRIPE_KEY on env/shop/.env
-env/shop/.env will be created and tagged into shop/dev.
+  new       DATABASE_URL on env/shop/DATABASE_URL
+  new       PORT on env/shop/PORT
+  new       STRIPE_KEY on env/shop/STRIPE_KEY
+  typed     DATABASE_URL, PORT, STRIPE_KEY: secret (guessed)
+Each new variable gets an item of its own, created and tagged into shop/dev.
 Import 3 variables into shop/dev? [y/N] y
 Imported 3 variables into shop/dev.
 Deleting removes the file from the directory. It does not overwrite the blocks it
@@ -28,7 +31,7 @@ backups, the old contents can outlive the file. If these values may have leaked,
 Delete '/repo/shop/.env'? [y/N] y
 ```
 
-`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
+`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
 
 ## 2. Link the folder
 
@@ -62,7 +65,7 @@ keypaste project set shop SENTRY_DSN
 
 ```
 Value for SENTRY_DSN:
-Set SENTRY_DSN on env/shop/.env
+Set SENTRY_DSN on env/shop/SENTRY_DSN, created and tagged env:shop
 ```
 
 It asks for the value, so it stays out of your shell history. Export the reference file again to add it there.

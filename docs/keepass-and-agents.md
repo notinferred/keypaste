@@ -20,7 +20,7 @@ A coding agent that needs a credential often asks you to paste it into the chat,
 
 **An agent sees names, not values.** It sees each item's title, group, tags and URL, and cannot name an item outside that.
 
-**You decide each value.** The agent's [settings](policy.md) set each kind of value to Ask, Allow or Block, and Ask is the default. Silence for 45 seconds denies ([Approvals](approvals.md)).
+**You decide each value.** The agent's [settings](policy.md) set each field type to Ask, Allow or Block: text, URLs and the like are given and logged by default, secrets are asked, and private keys and passkeys are blocked. Silence for 45 seconds denies ([Approvals](approvals.md)).
 
 The app asks in a window of its own: it names the agent, the item, its group and the field, and shows the agent's reason as the agent's claim, not keypaste's. You choose Deny, Allow once or Always allow.
 
@@ -29,9 +29,9 @@ The app asks in a window of its own: it names the agent, the item, its group and
 ```
 2 records in /home/you/.keypaste/audit.jsonl
 
-  time (UTC)           agent        item           decision  method
-  2026-07-27 09:57:42  claude-code  -              granted   exposure
-  2026-07-27 09:57:42  claude-code  env/demo/.env  granted   prompt
+  time (UTC)           agent        item                 decision  method
+  2026-07-27 09:57:42  claude-code  -                    granted   exposure
+  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt
 ```
 
 [The demo](demo.md) runs this flow in about sixty seconds.

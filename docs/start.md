@@ -33,7 +33,7 @@ keypaste project set demo STRIPE_KEY
 ```
 › Master password:
 Value for STRIPE_KEY:
-Set STRIPE_KEY on env/demo/.env, created and tagged env:demo
+Set STRIPE_KEY on env/demo/STRIPE_KEY, created and tagged env:demo
 ```
 
 Paste a fake value, such as `sk_test_EXAMPLE_ONLY_not_a_real_key_0000`: an AI tool can keep what it receives.
@@ -60,7 +60,7 @@ Open the keypaste app and unlock the vault. The app answers agents; with it clos
 
 ## 5. Ask, and answer
 
-Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you, naming the agent, the item `env/demo/.env` and the field `STRIPE_KEY`, with Deny, Allow once and Allow until locked.
+Start a new session in your AI tool and ask: "use keypaste to get STRIPE_KEY from the demo project". The app asks you, naming the agent, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, with Deny, Allow once and Allow until locked.
 
 Press Allow once to allow this one request.
 
@@ -73,9 +73,9 @@ keypaste log --since 5m
 ```
 2 records of 2 in /home/you/.keypaste/audit.jsonl, since 2026-07-27 09:53:07Z
 
-  time (UTC)           agent        item           decision  method
-  2026-07-27 09:57:42  claude-code  -              granted   exposure
-  2026-07-27 09:57:42  claude-code  env/demo/.env  granted   prompt
+  time (UTC)           agent        item                 decision  method
+  2026-07-27 09:57:42  claude-code  -                    granted   exposure
+  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt
 ```
 
 `exposure` is the agent listing names, and `prompt` the request you answered. The log records every request, allowed or refused, and never the value.
