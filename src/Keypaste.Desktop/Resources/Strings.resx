@@ -1075,7 +1075,7 @@
   <data name="Selection" xml:space="preserve"><value>Selection</value></data>
   <data name="FieldTypeText" xml:space="preserve"><value>Text</value></data>
   <data name="FieldTypeSecret" xml:space="preserve"><value>Secret</value></data>
-  <data name="FieldTypeUrl" xml:space="preserve"><value>Web address</value></data>
+  <data name="FieldTypeUrl" xml:space="preserve"><value>URL</value></data>
   <data name="FieldTypeEmail" xml:space="preserve"><value>Email</value></data>
   <data name="FieldTypeDate" xml:space="preserve"><value>Date</value></data>
   <data name="FieldTypeNote" xml:space="preserve"><value>Note</value></data>
@@ -1285,4 +1285,18 @@
   <data name="ThenDeleteTheKeypasteAppImage" xml:space="preserve"><value>Then delete the keypaste AppImage.</value></data>
   <data name="ThenDeleteTheFilesYouUnpackedFromKeypastesArchive" xml:space="preserve"><value>Then delete the files you unpacked from keypaste's archive.</value></data>
   <data name="ThenDeleteTheApp" xml:space="preserve"><value>Then delete the app.</value></data>
+  <data name="FieldTypeFile" xml:space="preserve"><value>File</value></data>
+  <data name="FieldTypeCertificate" xml:space="preserve"><value>Certificate</value></data>
+  <data name="FieldTypePrivateKey" xml:space="preserve"><value>Private key</value></data>
+  <data name="FieldTypePasskey" xml:space="preserve"><value>Passkey</value></data>
+  <data name="FieldTypeReference" xml:space="preserve"><value>Reference</value></data>
+  <data name="StartsHidden" xml:space="preserve"><value>starts hidden</value></data>
+  <data name="Guessed" xml:space="preserve"><value>guessed</value></data>
+  <data name="CanBeShown" xml:space="preserve"><value>Can be shown</value></data>
+  <data name="Asked" xml:space="preserve"><value>Asked</value></data>
+  <data name="Special" xml:space="preserve"><value>Special</value></data>
+  <data name="AgentsGetOnlyTheCurrentCode" xml:space="preserve"><value>Agents get only the current code.</value></data>
+  <data name="AgentsDontGetItsValueUnlessYouAllowItInKeypaste" xml:space="preserve"><value>Agents don't get its value unless you allow it in keypaste.</value></data>
+  <data name="AgentsGetWhatXGives" xml:space="preserve"><value>Agents get what {0} gives.</value></data>
+  <data name="ItsSourceField" xml:space="preserve"><value>its source field</value></data>
 </root>
