@@ -10,6 +10,11 @@
 
   <UserControl.Styles>
     <!-- The warning tone: an expiring certificate, a reference whose source is gone, a type that waits for confirmation. -->
+    <!-- A value beside its type chip keeps to one line, its dots cut rather than wrapped, so the row keeps its height while edited. -->
+    <Style Selector="ctl|MaskedInput.with-chip /template/ TextBlock#Dots">
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
     <Style Selector="TextBlock.warn">
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
@@ -154,6 +159,8 @@
           <Panel>
             <!-- A plain value is selectable text, as the username is; a masked one is drawn, never text. Never both. -->
             <ctl:CopyableValue x:Name="CopyFieldValue"
+                               Words="True"
+                               CopyWord="{Binding CopyWord}"
                                IsVisible="{Binding Copies}"
                                Masked="{Binding IsMasked}"
                                Command="{Binding CopyValueCommand}"
@@ -182,13 +189,13 @@
             </ctl:CopyableValue>
 
             <!-- A checkbox toggles on a click and has no editing state. -->
-            <ctl:FieldCell IsVisible="{Binding IsCheckbox}">
+            <ctl:FieldCell Classes="words" IsVisible="{Binding IsCheckbox}">
               <CheckBox x:Name="FieldCheck" IsChecked="{Binding IsChecked, Mode=OneWay}" Command="{Binding ToggleCommand}" IsEnabled="{Binding IsWritable}"
                         Content="{Binding CheckedText}" AutomationProperties.Name="{Binding DisplayName}" />
             </ctl:FieldCell>
 
             <!-- A private key: its kind and fingerprint, never the key; Copy public key sits in the item's header. -->
-            <ctl:FieldCell IsVisible="{Binding IsPrivateKey}">
+            <ctl:FieldCell Classes="words" IsVisible="{Binding IsPrivateKey}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip" IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -201,7 +208,7 @@
             </ctl:FieldCell>
 
             <!-- A certificate: the name it is for and until when, its facts in the table under it. -->
-            <ctl:FieldCell IsVisible="{Binding IsCertificate}">
+            <ctl:FieldCell Classes="words" IsVisible="{Binding IsCertificate}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip" IsVisible="{Binding HasCertificateFacts}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -211,10 +218,19 @@
                 </Border>
                 <TextBlock Classes="value" Text="{Binding CertificateName}" VerticalAlignment="Center" />
               </StackPanel>
+              <ctl:FieldCell.Actions>
+                <Button x:Name="SaveCertificateCopy" Classes="ghost hover-button" Command="{Binding SaveCopyCommand}" IsVisible="{Binding HasCertificateFacts}"
+                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.SaveACopyOfValue}}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="download" Size="14" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.SaveACopy}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </ctl:FieldCell.Actions>
             </ctl:FieldCell>
 
             <!-- A passkey: its site and account; no Copy or Reveal, since it is never released. -->
-            <ctl:FieldCell IsVisible="{Binding IsPasskey}">
+            <ctl:FieldCell Classes="words" IsVisible="{Binding IsPasskey}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Border Classes="chip">
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -228,15 +244,18 @@
             </ctl:FieldCell>
 
             <!-- A reference: its source as Item › Field, in the warning tone once the source is gone; Go to field opens the source. -->
-            <ctl:FieldCell IsVisible="{Binding IsReference}">
+            <ctl:FieldCell Classes="words" IsVisible="{Binding IsReference}">
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <ctl:KpIcon Icon="link" Size="14" Foreground="{DynamicResource KpTextMuted}" VerticalAlignment="Center" />
                 <TextBlock x:Name="ReferenceSource" Classes="value" Classes.warn="{Binding ReferenceMissing}" Text="{Binding ReferenceText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <ctl:FieldCell.Actions>
-                <Button x:Name="GoToSource" Classes="icon ghost sm" Command="{Binding GoToSourceCommand}"
-                        ToolTip.Tip="{x:Static res:Strings.GoToField}" AutomationProperties.Name="{x:Static res:Strings.GoToField}">
-                  <ctl:KpIcon Icon="arrow-right" Size="14" />
+                <Button x:Name="GoToSource" Classes="ghost hover-button" Command="{Binding GoToSourceCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.GoToField}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:KpIcon Icon="chevron-right" Size="14" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.GoToField}" VerticalAlignment="Center" />
+                  </StackPanel>
                 </Button>
               </ctl:FieldCell.Actions>
             </ctl:FieldCell>
@@ -354,7 +373,7 @@
                        TextWrapping="Wrap"
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <ctl:MaskedInput x:Name="EditedFieldValue"
-                               Classes="bare"
+                               Classes="bare with-chip"
                                IsVisible="{Binding TakesSecret}"
                                AllowsPaste="True"
                                ShowsEye="False"
@@ -411,7 +430,7 @@
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
                 <!-- Its type, shown only while the row is edited: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses. -->
-                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" VerticalAlignment="Center" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
+                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" VerticalAlignment="Center" Height="24" MinHeight="0" Padding="6,0" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
                         ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -1062,6 +1081,34 @@
 
                   <!-- What the item holds, one card of rows, each only once it holds something: a value's copy icon, and a hidden one's eye, at its row's end
                        while the row is pointed at or holds the keyboard; a click on a plain value selects it, and the item's menus and the row's context menu hold the rest. -->
+                  <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->
+                  <Popup x:Name="OpenedNotePopup"
+                         PlacementTarget="{Binding #ItemFields}"
+                         Placement="Center"
+                         IsOpen="{Binding ShowsOpenedNote}"
+                         IsLightDismissEnabled="True"
+                         ShouldUseOverlayLayer="True"
+                         Opened="OnOpenedNoteShown"
+                         Closed="OnOpenedNoteClosed">
+                    <Border x:Name="OpenedNote" Classes="dialog" Width="520" MaxHeight="520"
+                            DataContext="{Binding OpenedNote}" x:DataType="vm:OpenedNote"
+                            AutomationProperties.Name="{Binding Name}"
+                            ctl:FormKeys.Cancel="{Binding Close}">
+                      <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                          <TextBlock Classes="dialog-title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                          <Button Grid.Column="1" x:Name="CloseOpenedNote" Classes="sm" Content="{x:Static res:Strings.Close}" Command="{Binding Close}" />
+                        </Grid>
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                          <!-- Drawn, never a text control, as every hidden value is; shown from the moment it opens. -->
+                          <ctl:FieldCell Classes="words">
+                            <ctl:RevealedValue x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True" AutomationProperties.Name="{Binding Name}" />
+                          </ctl:FieldCell>
+                        </ScrollViewer>
+                      </DockPanel>
+                    </Border>
+                  </Popup>
+
                   <!-- Type and rules for the field its ⋯ menu opened it from (DESIGN, Menu and popover; final F2-8). -->
                   <Popup x:Name="TypeAndRulesPopup"
                          PlacementTarget="{Binding #ItemFields}"
@@ -1132,14 +1179,14 @@
 
                     <ctl:FieldRow Classes="item-field" Label="{Binding UsernameLabel}" IsVisible="{Binding HasUsername}">
                       <!-- A plain value is selectable text, as in any text view: a click places the insertion point, a double-click takes a word, a drag what it passes. -->
-                      <ctl:CopyableValue x:Name="CopyUsername" Command="{Binding CopyUsernameCommand}" Subject="{Binding UsernameLabel}" CopyTip="{x:Static platform:ShortcutText.CopyUsername}">
+                      <ctl:CopyableValue x:Name="CopyUsername" Words="True" Command="{Binding CopyUsernameCommand}" Subject="{Binding UsernameLabel}" CopyTip="{x:Static platform:ShortcutText.CopyUsername}">
                         <ctl:SelectableValueText x:Name="UsernameText" Classes="value" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:CopyableValue>
                     </ctl:FieldRow>
 
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Password}" IsVisible="{Binding HasPassword}">
                       <!-- Dots until its eye shows it; its copy icon or the Copy command copies it through the clipboard that clears itself. Never selectable text. -->
-                      <ctl:CopyableValue x:Name="CopyPasswordValue" Masked="True" Command="{Binding CopyPasswordCommand}" Subject="{x:Static res:Strings.Password}" CopyTip="{x:Static platform:ShortcutText.CopyPassword}">
+                      <ctl:CopyableValue x:Name="CopyPasswordValue" Words="True" Masked="True" Command="{Binding CopyPasswordCommand}" Subject="{x:Static res:Strings.Password}" CopyTip="{x:Static platform:ShortcutText.CopyPassword}">
                         <!-- Not a TextBlock: its automation peer publishes its text as the element's name. RevealedValue draws the characters itself, only while revealed. -->
                         <ctl:RevealedValue x:Name="CurrentPassword"
                                            Source="{Binding}"
@@ -1151,7 +1198,7 @@
                     <!-- The one-time code shows its current code, large, with its time left as a bar and in seconds; its setup key never shows here. -->
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.TOTP}" IsVisible="{Binding ShowsTotp}">
                       <StackPanel Spacing="2">
-                        <ctl:CopyableValue x:Name="CopyTotp" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
+                        <ctl:CopyableValue x:Name="CopyTotp" Words="True" CopyWord="{x:Static res:Strings.CopyCode}" Command="{Binding Totp.CopyCommand}" Subject="{x:Static res:Strings.TOTP}" CopyTip="{x:Static platform:ShortcutText.CopyOneTimeCode}">
                           <StackPanel x:Name="CurrentTotp" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <TextBlock Classes="mono size-20" DataContext="{Binding Totp}" x:DataType="vm:EntryTotpRow" Text="{Binding Code}" VerticalAlignment="Center" />
                             <ProgressBar Classes="thin" Width="70" MinWidth="0" Minimum="0" Maximum="1" Value="{Binding Totp.Left, FallbackValue=0}" VerticalAlignment="Center" />
@@ -1188,7 +1235,7 @@
                     <!-- Its copy icon copies the website, a ⌘-click (Ctrl-click elsewhere) opens it in the browser, as its context menu and the Item menu do; anything else is text and says why. -->
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.URL}" IsVisible="{Binding HasUrl}">
                       <StackPanel Spacing="4">
-                        <ctl:CopyableValue x:Name="CopyUrl" Command="{Binding CopyUrlCommand}" CommandClick="{Binding OpenUrlCommand}" Subject="{x:Static res:Strings.URL}">
+                        <ctl:CopyableValue x:Name="CopyUrl" Words="True" Command="{Binding CopyUrlCommand}" CommandClick="{Binding OpenUrlCommand}" Subject="{x:Static res:Strings.URL}">
                           <ctl:SelectableValueText x:Name="UrlText" Classes="value" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </ctl:CopyableValue>
                         <TextBlock x:Name="UrlNote"
@@ -1203,7 +1250,7 @@
                     <!-- Notes start where every value starts, their wrapped lines level under the first once shown. -->
                     <ctl:FieldRow Classes="item-field" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
                       <!-- A Note starts hidden: dots until its eye shows its lines; its copy goes through the clipboard that clears itself. -->
-                      <ctl:CopyableValue x:Name="CopyNotes" Masked="True" Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}">
+                      <ctl:CopyableValue x:Name="CopyNotes" Words="True" Masked="True" Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}">
                         <ctl:RevealedValue x:Name="NotesText"
                                            Source="{Binding NotesShown}"
                                            MaskedLength="{Binding NotesShown.MaskedLength}"

@@ -481,7 +481,6 @@
   <data name="KeyMenu" xml:space="preserve"><value>Key</value></data>
   <data name="OpenUrl" xml:space="preserve"><value>Open website</value></data>
   <data name="OpenRecent" xml:space="preserve"><value>Open recent</value></data>
-  <data name="ProtectField" xml:space="preserve"><value>Protect field</value></data>
   <data name="RemoveAttachment" xml:space="preserve"><value>Remove attachment</value></data>
   <data name="RemoveField" xml:space="preserve"><value>Remove field</value></data>
   <data name="RemoveKey" xml:space="preserve"><value>Remove key</value></data>
@@ -1346,4 +1345,8 @@
   <data name="NinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="WarnBeforeACertificateExpires" xml:space="preserve"><value>Warn before a certificate expires</value></data>
   <data name="WarnBeforeACertificateExpiresHelp" xml:space="preserve"><value>How many days before a certificate field expires its row shows the expiry in the warning colour.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="OpenNote" xml:space="preserve"><value>Open</value></data>
+  <data name="SaveACopy" xml:space="preserve"><value>Save a copy</value></data>
+  <data name="SaveACopyOfValue" xml:space="preserve"><value>Save a copy of {0}</value></data>
 </root>

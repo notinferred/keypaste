@@ -199,3 +199,19 @@ public static class FieldFacts
         }
     }
 }
+
+/// <summary>What became of <see cref="Vault.SaveCertificate"/>.</summary>
+public enum CertificateSaveOutcome
+{
+    /// <summary>The file holds the certificate, at the path asked for.</summary>
+    Saved = 0,
+
+    /// <summary>No entry answers to that name, or it has no Certificate field so named; nothing was written.</summary>
+    NotFound = 1,
+
+    /// <summary>Something is already at that path, and it was not touched.</summary>
+    PathAlreadyExists = 2,
+
+    /// <summary>The path was reachable and the write still failed; nothing was left at it.</summary>
+    Failed = 3,
+}

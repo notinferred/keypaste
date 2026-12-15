@@ -72,11 +72,12 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
         OpenCommand = new AsyncRelayCommand(() => _owner.OpenFieldAsync(this), () => Type == FieldType.Url);
         WriteCommand = new AsyncRelayCommand(() => _owner.WriteToFieldAsync(this), () => Type == FieldType.Email);
+        OpenNoteCommand = new RelayCommand(() => _owner.OpenNote(this), () => Type == FieldType.Note);
+        SaveCopyCommand = new AsyncRelayCommand(() => _owner.SaveCertificateCopyAsync(this), () => HasCertificateFacts);
         GoToSourceCommand = new RelayCommand(() => _owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
         ToggleCommand = new AsyncRelayCommand(() => _owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
         ConfirmTypeCommand = new AsyncRelayCommand(() => _owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
         GenerateCommand = new RelayCommand(() => _owner.GenerateField(this), () => !IsReadOnly && IsProtected);
-        ToggleProtectionCommand = new AsyncRelayCommand(() => _owner.ToggleProtectionAsync(this), () => !IsReadOnly);
         RemoveCommand = new RelayCommand(() => _owner.BeginRemoveField(this), () => !IsReadOnly);
         TypeAndRulesCommand = new RelayCommand(() => _owner.OpenTypeAndRules(this));
     }
@@ -240,15 +241,21 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     internal AsyncRelayCommand CopyValueCommand { get; }
 
     /// <summary>What the value's own button does: opens a web address, writes to an email address; null for every other type.</summary>
-    internal AsyncRelayCommand? ClickCommand => Type switch
+    internal System.Windows.Input.ICommand? ClickCommand => Type switch
     {
         FieldType.Url => OpenCommand,
         FieldType.Email => WriteCommand,
+        FieldType.Note => OpenNoteCommand,
         _ => null,
     };
 
     /// <summary>That button's icon.</summary>
-    internal string ClickIcon => Type == FieldType.Email ? "mail" : "external-link";
+    internal string ClickIcon => Type switch
+    {
+        FieldType.Email => "mail",
+        FieldType.Note => "book-open",
+        _ => "external-link",
+    };
 
     /// <summary>That button's verb, before the field's name.</summary>
     internal string? ClickVerb => Type == FieldType.Email ? Strings.Write : null;
@@ -258,6 +265,15 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
 
     /// <summary>Writes to an email address in the person's mail app.</summary>
     internal AsyncRelayCommand WriteCommand { get; }
+
+    /// <summary>Opens a Note's lines to read.</summary>
+    internal RelayCommand OpenNoteCommand { get; }
+
+    /// <summary>Saves a copy of a certificate where the person chooses.</summary>
+    internal AsyncRelayCommand SaveCopyCommand { get; }
+
+    /// <summary>The copy button's word: Copy code for a one-time code.</summary>
+    internal string? CopyWord => Type == FieldType.OneTimeCode ? Strings.CopyCode : null;
 
     /// <summary>Opens the item a Reference leads to.</summary>
     internal RelayCommand GoToSourceCommand { get; }
@@ -271,15 +287,10 @@ internal sealed partial class EntryFieldRow : ObservableObject, IRevealSource, I
     /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
 
-    internal AsyncRelayCommand ToggleProtectionCommand { get; }
-
     internal RelayCommand RemoveCommand { get; }
 
     /// <summary>Opens Type and rules for the field.</summary>
     internal RelayCommand TypeAndRulesCommand { get; }
-
-    /// <summary>What the row's menu says for its protection: it names no field, as a menu's words are written once.</summary>
-    internal string ProtectionHeader => IsProtected ? "Stop protecting field" : "Protect field";
 
     /// <inheritdoc/>
     public string? Reveal() => Type switch

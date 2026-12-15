@@ -1978,6 +1978,60 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Writes a Certificate field's value once to a new file where the person chose, as <see cref="SaveAttachment"/> writes an attachment.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name, matched exactly; it must be typed <see cref="FieldType.Certificate"/>.</param>
+    /// <param name="destination">Where it goes. Its directory must exist, and nothing may be at the path.</param>
+    /// <param name="failure">What the filesystem said, when the outcome is <see cref="CertificateSaveOutcome.Failed"/>; empty otherwise.</param>
+    /// <returns>What happened; <see cref="CertificateSaveOutcome.NotFound"/> for a field of any other type, so no secret is written this way.</returns>
+    /// <remarks>A certificate holds its public half only: its private key is a separate Private key field, which this never writes.</remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public CertificateSaveOutcome SaveCertificate(EntryName name, string field, string destination, out string failure)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentException.ThrowIfNullOrEmpty(destination);
+
+        failure = string.Empty;
+        var full = System.IO.Path.GetFullPath(destination);
+
+        if (File.Exists(full) || Directory.Exists(full))
+        {
+            return CertificateSaveOutcome.PathAlreadyExists;
+        }
+
+        string? value;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            value = _interop.ReadFields(name)?.Any(each => each.Name == field && each.Type == FieldType.Certificate) == true ? _interop.ReadCustomField(name, field) : null;
+        }
+
+        if (value is null)
+        {
+            return CertificateSaveOutcome.NotFound;
+        }
+
+        try
+        {
+            using var staged = AtomicFile.Stage(full, Encoding.UTF8.GetBytes(value), AtomicFile.OwnerOnly);
+            staged.CommitWithoutReplacing();
+            return CertificateSaveOutcome.Saved;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (File.Exists(full) || Directory.Exists(full))
+            {
+                return CertificateSaveOutcome.PathAlreadyExists;
+            }
+
+            failure = ex.Message;
+            return CertificateSaveOutcome.Failed;
+        }
+    }
+
     /// <summary>The names of the item's other fields whose value holds a <c>{S:…}</c> naming this one, which a rename would leave naming nothing.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>

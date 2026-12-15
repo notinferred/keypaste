@@ -44,7 +44,6 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.All(detail.Fields, field => Assert.Equal(EntryFieldRow.MaskWidth, field.MaskedLength));
         Assert.False(detail.Fields[1].GenerateCommand.CanExecute(null));
         Assert.False(detail.Fields[1].RemoveCommand.CanExecute(null));
-        Assert.False(detail.Fields[1].ToggleProtectionCommand.CanExecute(null));
         Assert.Equal("4321", detail.Fields[0].Reveal());
     }
 
@@ -146,7 +145,7 @@ public sealed class EntryFieldsTests : IDisposable
     }
 
     [Fact]
-    public void Replacing_a_value_keeps_its_protection_and_switching_protection_keeps_its_value()
+    public void Replacing_a_value_keeps_its_protection_and_retyping_it_keeps_its_value()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
@@ -163,8 +162,12 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("9876", Read("PIN"));
         Assert.Contains(Guessed("PIN", FieldType.Secret), Fields());
 
-        detail.Fields.Single(field => field.Name == "PIN").ToggleProtectionCommand.Press();
-        Assert.Contains(Guessed("PIN", FieldType.Secret) with { IsProtected = false }, Fields());
+        // Its type decides its protection: made Text in Type and rules, it is no longer protected.
+        detail.Fields.Single(field => field.Name == "PIN").TypeAndRulesCommand.Execute(null);
+        var text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+        Eventually.Holds(() => detail.Fields.Single(field => field.Name == "PIN").Kind == "plain", TimeSpan.FromSeconds(10), "the type chosen in Type and rules was not saved");
+        Assert.Contains(Fields(), field => field is { Name: "PIN", IsProtected: false, Type: FieldType.Text, IsTypeGuessed: false });
         Assert.Equal("9876", Read("PIN"));
         Assert.Equal(revisions + 2, Revisions());
         Assert.Equal("plain", detail.Fields.Single(field => field.Name == "PIN").Kind);

@@ -237,6 +237,31 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
+  <!-- DESIGN's hover buttons on a field row, an icon and a word each (Copy, Reveal, Open, Write, Copy code), shown only while the row is pointed at
+       or holds the keyboard; the slot takes their width, so they never lie over the value. -->
+  <Style Selector="ctl|FieldCell.words /template/ ContentPresenter#Slot">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ctl|FieldRow:pointerover ctl|FieldCell.words /template/ ContentPresenter#Slot,
+                   ctl|FieldRow:focus-within ctl|FieldCell.words /template/ ContentPresenter#Slot,
+                   ctl|FieldCell.words:pointerover /template/ ContentPresenter#Slot,
+                   ctl|FieldCell.words:focus-within /template/ ContentPresenter#Slot,
+                   ctl|FieldCell.words:copied /template/ ContentPresenter#Slot">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.hover-button">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource KpBgHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTextSecondary}" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton">
+    <Setter Property="Foreground" Value="{DynamicResource KpOk}" />
+  </Style>
+
   <!-- Inputs set bare inside an input cell: the cell draws their edge, ground and padding, so their text starts where a read value's does. -->
   <Style Selector="TextBox.bare">
     <Setter Property="MinHeight" Value="26" />
