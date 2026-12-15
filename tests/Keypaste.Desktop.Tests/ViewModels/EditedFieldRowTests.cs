@@ -14,7 +14,6 @@ public sealed class EditedFieldRowTests
     [InlineData(FieldType.PrivateKey)]
     [InlineData(FieldType.OneTimeCode)]
     [InlineData(FieldType.Passkey)]
-    [InlineData(FieldType.Reference)]
     public void A_type_that_starts_hidden_or_is_special_is_masked(FieldType type) =>
         Assert.True(FieldTypeChoice.Masks(type), $"{type} is drawn in the clear");
 
@@ -26,6 +25,7 @@ public sealed class EditedFieldRowTests
     [InlineData(FieldType.Checkbox)]
     [InlineData(FieldType.File)]
     [InlineData(FieldType.Note)]
+    [InlineData(FieldType.Reference)]
     public void A_type_shown_in_the_clear_a_file_and_a_note_are_not_masked(FieldType type) =>
         Assert.False(FieldTypeChoice.Masks(type), $"{type} is masked");
 

@@ -200,6 +200,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 
+    // A one-time code row's countdown runs on a timer, which the rows read before stop.
+    partial void OnFieldsChanged(IReadOnlyList<EntryFieldRow> oldValue, IReadOnlyList<EntryFieldRow> newValue)
+    {
+        foreach (var row in oldValue.Except(newValue))
+        {
+            row.Dispose();
+        }
+    }
+
     internal bool HasFields => Fields.Count > 0;
 
     /// <summary>

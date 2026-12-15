@@ -325,7 +325,7 @@ internal sealed class AppCommands : IShellMenus
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand);
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand);
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand);
-        var protectField = Routed(Strings.ProtectField, Field, field => field.ToggleProtectionCommand) with { Says = () => Field()?.ProtectionHeader ?? Strings.ProtectField };
+        var typeAndRules = Routed(Strings.TypeAndRulesMenu, Field, field => field.TypeAndRulesCommand);
         var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand);
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand);
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand);
@@ -406,7 +406,7 @@ internal sealed class AppCommands : IShellMenus
             new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))),
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
-        _fieldMenu = [copyField, generateField, protectField, _line, removeField];
+        _fieldMenu = [copyField, generateField, typeAndRules, _line, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _memberMenu = [removeMember];
@@ -432,7 +432,7 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment, removeTag,
-            Folder(Strings.Field, copyField, generateField, protectField, _line, removeField),
+            Folder(Strings.Field, copyField, generateField, typeAndRules, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
             _line,

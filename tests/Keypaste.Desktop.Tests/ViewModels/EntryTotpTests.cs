@@ -53,7 +53,7 @@ public sealed class EntryTotpTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void An_item_with_a_TOTP_shows_a_masked_code_and_its_countdown_and_holds_neither_code_nor_seed()
+    public void An_item_with_a_TOTP_shows_its_current_code_and_countdown_and_never_holds_its_seed()
     {
         using var context = New();
         var detail = context.Open(_github);
@@ -63,13 +63,10 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.ShowsTotpProblem);
         Assert.Equal(8, totp.MaskedLength);
         Assert.Equal(1, totp.SecondsLeft);
-        Assert.Equal("1s", totp.Countdown);
+        Assert.Equal("1 s", totp.Countdown);
+        Assert.Equal(EntryTotpRow.Grouped(_codeAt09), totp.Code);
 
-        Assert.All(Strings(detail).Concat(Strings(totp)), text =>
-        {
-            Assert.DoesNotContain(_codeAt09, text, StringComparison.Ordinal);
-            Assert.DoesNotContain(_seed, text, StringComparison.Ordinal);
-        });
+        Assert.All(Strings(detail).Concat(Strings(totp)), text => Assert.DoesNotContain(_seed, text, StringComparison.Ordinal));
 
         Assert.Equal(_codeAt09, totp.Reveal());
 
@@ -88,7 +85,8 @@ public sealed class EntryTotpTests : IDisposable
         context.Clock.Advance(TimeSpan.FromSeconds(2));
 
         Assert.Equal(29, totp.SecondsLeft);
-        Assert.Equal("29s", totp.Countdown);
+        Assert.Equal("29 s", totp.Countdown);
+        Assert.Equal(EntryTotpRow.Grouped(_codeAt11), totp.Code);
         Assert.Contains(nameof(EntryTotpRow.Countdown), raised);
         Assert.Equal(_codeAt11, totp.Reveal());
     }

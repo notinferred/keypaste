@@ -20,7 +20,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
-    <Style Selector="Button.type-option.chosen">
+    <Style Selector="Button.type-option.chosen /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource KpBgActive}" />
     </Style>
     <Style Selector="Button.type-option:disabled ctl|KpIcon">

@@ -85,7 +85,8 @@ internal sealed partial class EntryDetailViewModel
     internal IReadOnlyList<EntryFieldRow> TrailFields => Placed(leads: false);
 
     /// <summary>The fields the pane draws: <see cref="Fields"/> without the ones the one-time code row already shows a code from.</summary>
-    private IEnumerable<EntryFieldRow> Shown => _totp is null ? Fields : Fields.Where(row => !TotpSpec.IsSourceField(row.Name));
+    /// <remarks>KeePassXC's passkey parts are drawn as the one passkey row they make up.</remarks>
+    private IEnumerable<EntryFieldRow> Shown => (_totp is null ? Fields : Fields.Where(row => !TotpSpec.IsSourceField(row.Name))).Where(row => !IsPasskeyPart(row));
 
     private List<EntryFieldRow> Placed(bool leads) =>
     [
@@ -286,7 +287,17 @@ internal sealed partial class EntryDetailViewModel
     }
 
     private EditedFieldRow EditedRow(EntryFieldRow row, PresetField? preset) =>
-        NewEditedField(new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType }, preset, row.Value, row.IsMasked ? row : null);
+        NewEditedField(
+            new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType, IsTypeGuessed = row.IsTypeGuessed },
+            preset,
+            // A Note starts hidden, and editing shows its lines (DESIGN, DX-034), since a masked input takes one.
+            row.Type switch
+            {
+                FieldType.Note => ReadField(row.Name),
+                FieldType.Reference => ReadField(row.Name),
+                _ => row.Value,
+            },
+            FieldTypeChoice.Masks(row.Type) ? row : null);
 
     /// <summary>The expiry the edit writes, or null when it keeps the one the item has: the day chosen is the last it works, so it expires as that day ends, where the person is.</summary>
     private ItemExpiry? ComposeExpiry() =>

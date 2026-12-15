@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -406,6 +407,52 @@ internal sealed partial class EntriesView : UserControl
     }
 
     // Notes often hold secrets, so a copied selection goes through the clipboard that clears itself, as Copy password does.
+    private EntryDetailViewModel? _typeAndRulesOf;
+
+    /// <summary>Follows the pane's Type and rules, which opens under the field it was opened for.</summary>
+    private void OnTypeAndRulesContext(object? sender, EventArgs e)
+    {
+        if (_typeAndRulesOf is not null)
+        {
+            _typeAndRulesOf.PropertyChanged -= OnTypeAndRulesChanged;
+        }
+
+        _typeAndRulesOf = (sender as Popup)?.DataContext as EntryDetailViewModel;
+
+        if (_typeAndRulesOf is not null)
+        {
+            _typeAndRulesOf.PropertyChanged += OnTypeAndRulesChanged;
+        }
+    }
+
+    private void OnTypeAndRulesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules) || this.FindControl<Popup>("TypeAndRulesPopup") is not { } popup)
+        {
+            return;
+        }
+
+        if (_typeAndRulesOf?.TypeAndRules is { Anchor: { } anchor })
+        {
+            popup.PlacementTarget = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, anchor))
+                ?? this.FindControl<Control>("ItemFields");
+            popup.IsOpen = true;
+        }
+        else
+        {
+            popup.IsOpen = false;
+        }
+    }
+
+    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
+    private void OnTypeAndRulesClosed(object? sender, EventArgs e)
+    {
+        if (sender is Popup { DataContext: EntryDetailViewModel { TypeAndRules: { } open } })
+        {
+            open.CloseCommand.Execute(null);
+        }
+    }
+
     private void OnNotesCopying(object? sender, RoutedEventArgs e)
     {
         if (sender is SelectableTextBlock { SelectedText: { Length: > 0 } selection, DataContext: EntryDetailViewModel detail })

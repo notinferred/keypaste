@@ -164,8 +164,8 @@ public static class FieldTypes
     /// <param name="field">The field, with the type stored for it.</param>
     /// <param name="kind">The item's kind, whose set may name the field plain.</param>
     /// <returns>
-    /// For a protected field, <see cref="FieldType.Secret"/> unless its stored type is a special one, which never shows its
-    /// stored value as is, since protection in the file wins over any other type. Otherwise its stored type; with none,
+    /// For a protected field, <see cref="FieldType.Secret"/> unless its stored type is one that is asked or special, which never
+    /// shows its value in the clear either, since protection in the file wins over a type that would. Otherwise its stored type; with none,
     /// <see cref="FieldType.Text"/> for a <see cref="KnownPlainFields"/> name and <see cref="FieldType.Secret"/> for any
     /// other, because an imported item often keeps a secret in an unprotected field.
     /// </returns>
@@ -175,7 +175,7 @@ public static class FieldTypes
 
         if (field.IsProtected)
         {
-            return field.Type is { } stored && Of(stored).Group == FieldMenuGroup.Special ? stored : FieldType.Secret;
+            return field.Type is { } stored && Of(stored).Group != FieldMenuGroup.CanBeShown ? stored : FieldType.Secret;
         }
 
         return field.Type ?? (KnownPlainFields.IsPlain(field.Name, false, kind) ? FieldType.Text : FieldType.Secret);

@@ -1,0 +1,239 @@
+using Keypaste.Core;
+using Keypaste.Core.Agents;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.ViewModels;
+
+/// <summary>What each field type's row reads and does beyond a value: a code's countdown, a reference's source, a type held stricter, and what agents get.</summary>
+internal sealed partial class EntryDetailViewModel
+{
+    /// <summary>How many days before a certificate expires its row turns the warning colour (DESIGN, Field row; final F2-3).</summary>
+    internal int CertificateWarnDays { get; init; } = 30;
+
+    /// <summary>Now, by the session's clock.</summary>
+    internal DateTimeOffset Now => _session.Clock.GetUtcNow();
+
+    /// <summary>A passkey's account, as KeePassXC keeps it beside the passkey.</summary>
+    internal string PasskeyAccount => ReadPlain(CredentialFields.PasskeyPrefix + "USERNAME");
+
+    /// <summary>A passkey's site, as KeePassXC keeps it beside the passkey.</summary>
+    internal string PasskeySite => ReadPlain(CredentialFields.PasskeyPrefix + "RELYING_PARTY");
+
+    /// <summary>The passkey field the pane draws as the item's one passkey row; KeePassXC's other passkey fields are parts of it.</summary>
+    private string? PasskeyRow => Fields.Where(row => row.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))
+        .OrderBy(row => row.Name == CredentialFields.PasskeyPrefix + "PRIVATE_KEY_PEM" ? 0 : 1)
+        .Select(row => row.Name)
+        .FirstOrDefault();
+
+    /// <summary>Whether a field is one of KeePassXC's passkey parts that its passkey row stands for.</summary>
+    private bool IsPasskeyPart(EntryFieldRow row) =>
+        row.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) && row.Name != PasskeyRow;
+
+    /// <summary>Where a field holding a reference leads, or null when it holds none.</summary>
+    internal FollowedReference? FollowField(string field)
+    {
+        try
+        {
+            using var read = _session.Read();
+            return read.Vault?.FollowReference(Name, field);
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+            return null;
+        }
+    }
+
+    /// <summary>A one-time code field's code and countdown, its setup key read only to compute each code; null when it is not one keypaste can compute.</summary>
+    internal EntryTotpRow? CodeRowFor(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        try
+        {
+            using var read = _session.Read();
+            using var spec = read.Vault?.ReadFieldTotp(Name, row.Name, out _);
+
+            return spec is null ? null : new EntryTotpRow(this, _session.Clock, _post, spec.Digits, spec.Period, () => ReadFieldCode(row), row.DisplayName);
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+            return null;
+        }
+    }
+
+    /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
+    internal FieldType? HeldTypeOf(string field)
+    {
+        if (_uuid is not { Length: > 0 } uuid)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var read = _session.Read();
+            return read.Vault is { } vault ? _session.ReadAgentRules(vault).ConfirmedFor(uuid, field) : null;
+        }
+        catch (VaultException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The line under a Special type's row saying what agents get (DESIGN, Field row): its default, or once the person loosened the type's
+    /// rule for every agent in the app, what it gives now; null for every other type.
+    /// </summary>
+    internal string? AgentsGetLine(FieldType type, string? source)
+    {
+        if (FieldTypeWords.AgentsGet(type, source) is not { } line)
+        {
+            return null;
+        }
+
+        var loosened = type switch
+        {
+            FieldType.OneTimeCode => new RuledType(type, SetupKey: true),
+            FieldType.PrivateKey or FieldType.Passkey => new RuledType(type),
+            _ => (RuledType?)null,
+        };
+
+        if (loosened is not { } target)
+        {
+            return line;
+        }
+
+        try
+        {
+            using var read = _session.Read();
+
+            if (read.Vault is { } vault && _session.ReadAgentRules(vault).ForTarget(target).Rule != AccessRule.Block)
+            {
+                return type == FieldType.OneTimeCode ? Strings.AgentsCanGetItsSetupKeyYouAllowedItInKeypaste : Strings.AgentsCanGetItsValueYouAllowedItInKeypaste;
+            }
+        }
+        catch (VaultException)
+        {
+            // The default holds when the rules can't be read: agents get no more than it says.
+        }
+
+        return line;
+    }
+
+    /// <summary>What agents get from the item's own one-time code, as its row says under it.</summary>
+    internal string TotpAgentsGet => AgentsGetLine(FieldType.OneTimeCode, null) ?? string.Empty;
+
+    /// <summary>Writes to an email field's address in the person's mail app.</summary>
+    internal async Task WriteToFieldAsync(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (row.Value is not { Length: > 0 } address || address.Any(char.IsWhiteSpace) || !address.Contains('@', StringComparison.Ordinal)
+            || !Uri.TryCreate("mailto:" + Uri.EscapeDataString(address).Replace("%40", "@", StringComparison.Ordinal), UriKind.Absolute, out var mail))
+        {
+            Report($"{row.DisplayName} is not an email address keypaste can write to. Copy it to use it.");
+            return;
+        }
+
+#pragma warning disable RS0030 // The address the person asked to write to.
+        if (_web is null || !await _web.OpenAsync(mail).ConfigureAwait(true))
+#pragma warning restore RS0030
+        {
+            Report($"Your system didn't open a mail app for {row.DisplayValue}. Copy the address instead.");
+        }
+    }
+
+    /// <summary>Opens the item a reference leads to.</summary>
+    internal void GoTo(EntryName source) => OpenRequested?.Invoke(source);
+
+    /// <summary>Toggles a checkbox field and saves it, as one revision.</summary>
+    internal async Task ToggleCheckboxAsync(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        var value = FieldTypes.Checkbox(!row.IsChecked);
+        await WriteAsync((vault, name) => vault.SetFields(name, [new FieldWrite(row.Name, value)]), null).ConfigureAwait(true);
+    }
+
+    /// <summary>Records on this computer the type a field was given elsewhere, so agents get it as that type from now on.</summary>
+    internal async Task ConfirmFieldTypeAsync(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        var problem = await _session.WritingAsync(() => _session.ConfirmTypes(Name, [(row.Name, row.Type)])).ConfigureAwait(true);
+        Report(problem);
+        ReadFieldsAndTags();
+    }
+
+    /// <summary>Type and rules for the field it was opened from, or null while it is closed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTypeAndRules))]
+    internal partial TypeAndRulesViewModel? TypeAndRules { get; private set; }
+
+    internal bool ShowsTypeAndRules => TypeAndRules is not null;
+
+    /// <summary>Opens Type and rules for a field.</summary>
+    internal void OpenTypeAndRules(EntryFieldRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        AgentRules? rules = null;
+        IReadOnlyList<string> projects = [];
+
+        try
+        {
+            using var read = _session.Read();
+
+            if (read.Vault is { } vault)
+            {
+                rules = _session.ReadAgentRules(vault);
+                projects = ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag));
+            }
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+        }
+
+        TypeAndRules = new TypeAndRulesViewModel(
+            row.DisplayName,
+            row.Type,
+            row.IsTypeGuessed,
+            rules,
+            projects,
+            row.IsWritable && !IsEditing,
+            type => _ = RetypeFieldAsync(row, type),
+            () => TypeAndRules = null,
+            () => LimitsRequested?.Invoke())
+        {
+            Anchor = row,
+        };
+    }
+
+    /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>
+    internal event Action? LimitsRequested;
+
+    /// <summary>Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer.</summary>
+    private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type)
+    {
+        TypeAndRules = null;
+
+        if (type == row.Type && !row.IsTypeGuessed)
+        {
+            return;
+        }
+
+        var protect = FieldWrite.ProtectsNew(type);
+        var edit = new ItemEdit { Fields = [new FieldEdit(row.Name, row.Name, null, protect == row.IsProtected ? null : protect, type)] };
+        var name = Name;
+
+        if (await WriteAsync((vault, item) => vault.EditItem(item, edit).Outcome == ItemEditOutcome.Edited, null).ConfigureAwait(true))
+        {
+            Report(await _session.WritingAsync(() => _session.ConfirmTypes(name, [(row.Name, type)])).ConfigureAwait(true));
+        }
+    }
+
+    private string ReadPlain(string field) => ReadField(field) is { } value ? DisplayTextSanitizer.Sanitize(value, DisplayTextSanitizer.MaximumLength).Text : string.Empty;
+}
