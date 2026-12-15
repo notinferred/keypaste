@@ -185,7 +185,10 @@
   <x:Double x:Key="KpNarrowRail">1100</x:Double>
   <x:Double x:Key="KpNarrowStack">860</x:Double>
   <x:Double x:Key="KpColumnWidth">400</x:Double>
+  <!-- The backdrop: the owner's banner behind the panes, 1600 wide, placed as CSS places it at 62% 40% of the room it overhangs. -->
   <x:Double x:Key="KpBackdropWidth">1600</x:Double>
+  <x:Double x:Key="KpBackdropAlignX">0.62</x:Double>
+  <x:Double x:Key="KpBackdropAlignY">0.4</x:Double>
   <x:Double x:Key="KpBarHeight">44</x:Double>
   <x:Double x:Key="KpNavHeight">28</x:Double>
   <x:Double x:Key="KpRowHeight">30</x:Double>

@@ -21,6 +21,7 @@
        other content gets DragStrip, so the window can still be moved from its top edge. -->
 
   <Panel>
+    <ctl:WindowBackdrop Name="Backdrop" />
     <TextBlock Classes="live" />
     <ContentControl Name="Root" />
     <!-- The unlock screen as it leaves, fading over the window that takes its place; it takes no pointer, keyboard or focus meanwhile. -->

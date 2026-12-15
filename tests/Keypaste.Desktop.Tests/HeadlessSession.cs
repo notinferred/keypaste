@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Theme;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -45,7 +46,7 @@ internal static class HeadlessSession
         Keypaste.Desktop.Views.MainWindow.CrossFadesUnlock = false;
         return AppBuilder.Configure(() => new App { KeyDerivation = CheapKeyDerivation.Policy })
             .UseSkia()
-            .WithInterFont()
+            .WithBundledFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 

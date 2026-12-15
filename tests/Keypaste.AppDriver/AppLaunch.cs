@@ -17,6 +17,7 @@ using Keypaste.Desktop;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Theme;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 
@@ -91,7 +92,7 @@ internal static class AppLaunch
             Clipboards = window => new WatchedClipboard(new AvaloniaClipboard(window)),
         })
             .UseSkia()
-            .WithInterFont()
+            .WithBundledFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .AfterSetup(builder => Dispatcher.UIThread.Post(() => Watch((Desktop.App)builder.Instance!)));
 
