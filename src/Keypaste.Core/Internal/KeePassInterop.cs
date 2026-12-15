@@ -72,6 +72,7 @@ internal sealed partial class KeePassInterop : IDisposable
         {
             database.New(LocalFile(path), BuildKey(utf8Password, keyfilePath, hardwareKey));
             database.KdfParameters = Argon2Parameters(policy.Standard);
+            database.RootGroup.CustomData.Set(Upgrades.VaultFormat.Key, Upgrades.VaultFormat.Written);
             ApplyWriteSafety(database);
         }
         catch

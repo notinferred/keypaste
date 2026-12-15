@@ -443,6 +443,26 @@ public static class ProjectRecords
         }
     }
 
+    /// <summary>Points each variable the vault upgrade moved from a home item at its own item in every record, keeping its ID.</summary>
+    /// <param name="stored">The records as the vault holds them.</param>
+    /// <param name="moved">The variables moved.</param>
+    /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
+    internal static void FollowSplit(
+        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<Upgrades.SplitVariable> moved, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        foreach (var record in Parse(stored))
+        {
+            List<ProjectVariableId> variables =
+                [.. record.Variables.Select(variable => moved.FirstOrDefault(split => split.Moves(variable)) is { Own.Uuid: { } item } ? variable with { Item = item } : variable)];
+
+            if (!variables.SequenceEqual(record.Variables))
+            {
+                var updated = record with { Variables = variables };
+                write(updated.Entry, updated.Name, Encode(updated));
+            }
+        }
+    }
+
     /// <summary>
     /// Writes, as the vault opens, the variables a merge of two edits dropped that its history still holds (<see cref="Restore"/>)
     /// and every match <see cref="Plan"/> finds clear; nothing when there is neither.

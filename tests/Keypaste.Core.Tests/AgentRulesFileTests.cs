@@ -155,7 +155,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal((true, false, true, true), (read.Runs("claude-code"), read.Runs("cursor"), read.Runs("codex"), read.Runs("gemini-cli")));
         Assert.Equal((null, false, true), (read.RunFor("claude-code"), read.RunFor("cursor"), read.RunFor("codex")));
         Assert.False(read.Runs(null));
-        Assert.Contains("[[rules]]\nrun = \"on\"\n", text, StringComparison.Ordinal);
+        Assert.Contains("[[rules]]\nformat = 1\nrun = \"on\"\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"claude-code\"\n\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"cursor\"\nrun = \"off\"\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("run = \"", AgentRulesFile.Canonical(AgentRules.Defaults.WithRun("claude-code", run: null)), StringComparison.Ordinal);
@@ -188,6 +188,51 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.DoesNotContain("password", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
         Assert.DoesNotContain("run = 0", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
         Assert.Contains("run = \"on\"", AgentRulesFile.Canonical(read.Rules), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A file without its format version, as keypaste 1.0.2 wrote it, reads with its rules by category, its usernames switch and every
+    /// remembered answer but an Always block left out, counting each, and is covered as it was written; this keypaste writes it with its version.
+    /// </summary>
+    [Fact]
+    public void A_file_keypaste_102_wrote_keeps_only_its_always_block_answers_and_counts_what_it_resets()
+    {
+        const string allowed = "0123456789abcdef0123456789abcdef";
+        const string blocked = "fedcba9876543210fedcba9876543210";
+        var written = "[[rules]]\nusername = \"shown\"\nrun = \"on\"\npassword = \"allow\"\n"
+            + "\n[[agent]]\nname = \"claude-code\"\nnotes = \"allow\"\n"
+            + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{allowed}\"\nfield = \"password\"\nrule = \"allow\"\n"
+            + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{blocked}\"\nfield = \"password\"\nrule = \"block\"\n"
+            + $"\n[[pick]]\nagent = \"claude-code\"\nname = \"Mail\"\nfield = \"password\"\nitem = \"{allowed}\"\n";
+        System.IO.File.WriteAllText(File.Path, written);
+
+        Assert.True(File.TryReadFile(out var read, out var problem), problem);
+
+        Assert.Equal(written, read.Covered);
+        Assert.True(read.HoldsEarlierForm);
+        Assert.Equal(5, read.Reset);
+        Assert.Equal([new RememberedAnswer("claude-code", blocked, "password", AccessRule.Block)], read.Rules.Answers);
+        Assert.Empty(read.Rules.Picks);
+        Assert.True(read.Rules.EveryAgentRuns);
+
+        var canonical = AgentRulesFile.Canonical(read.Rules);
+        Assert.StartsWith("[[rules]]\nformat = 1\n", canonical, StringComparison.Ordinal);
+        Assert.DoesNotContain(allowed, canonical, StringComparison.Ordinal);
+        Assert.Contains(blocked, canonical, StringComparison.Ordinal);
+
+        Assert.True(File.TryWrite(read.Rules, seal: null, out problem), problem);
+        Assert.True(File.TryReadFile(out var again, out problem), problem);
+        Assert.Equal((false, 0), (again.HoldsEarlierForm, again.Reset));
+        Assert.Equal(read.Rules, again.Rules);
+    }
+
+    [Fact]
+    public void A_file_a_newer_keypaste_wrote_is_not_read()
+    {
+        System.IO.File.WriteAllText(File.Path, "[[rules]]\nformat = 2\n");
+
+        Assert.False(File.TryRead(out _, out var problem));
+        Assert.Contains("a newer keypaste wrote this file; update keypaste", problem, StringComparison.Ordinal);
     }
 
     [Fact]

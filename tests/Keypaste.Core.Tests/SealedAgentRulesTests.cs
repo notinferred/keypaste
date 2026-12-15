@@ -611,6 +611,40 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
+    /// A file keypaste 1.0.2 sealed, without its format version, is upgraded once by the first owner under its seal: its Always allow is
+    /// gone and its Always block stays, the reset is counted before and nothing after, and the next owner finds nothing to do.
+    /// </summary>
+    [Fact]
+    public async Task An_owner_upgrades_a_file_keypaste_102_sealed_once_keeping_its_always_block()
+    {
+        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        var earlier = "[[rules]]\npassword = \"allow\"\n\n[[agent]]\nname = \"claude-code\"\nrun = \"on\"\n"
+            + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{item.ToLowerInvariant()}\"\nfield = \"password\"\nrule = \"allow\"\n"
+            + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{item.ToLowerInvariant()}\"\nfield = \"notes\"\nrule = \"block\"\n";
+        var covered = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{earlier}";
+        var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(covered)));
+        File.WriteAllText(_file.Path, $"{earlier}\n[[seal]]\nmac = \"{seal}\"\n");
+
+        Assert.Equal(2, _rules.PendingReset());
+        Assert.True(_rules.TryRead(out var before, out _));
+        Assert.Null(_rules.Ignored);
+        Assert.Equal([new RememberedAnswer(_agent, item.ToLowerInvariant(), "notes", AccessRule.Block)], before.Answers);
+        Assert.Equal(AuditMethod.Prompt, (await RequestAsync()).Method);
+
+        StartOwner();
+        var rewritten = File.ReadAllText(_file.Path);
+        StartOwner();
+
+        Assert.Contains("format = 1", rewritten, StringComparison.Ordinal);
+        Assert.Equal(rewritten, File.ReadAllText(_file.Path));
+        Assert.Equal(0, _rules.PendingReset());
+        Assert.True(_rules.TryRead(out var after, out _));
+        Assert.Equal(before, after);
+        Assert.Null(_rules.Ignored);
+    }
+
+    /// <summary>
     /// The first owner started over a file sealed with remembered fills writes it again, sealed, without them, keeping every
     /// agent rule and Always allow, and records that on one line; the next owner finds nothing to do.
     /// </summary>

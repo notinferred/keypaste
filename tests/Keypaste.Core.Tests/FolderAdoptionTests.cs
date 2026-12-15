@@ -12,7 +12,7 @@ namespace Keypaste.Core.Tests;
 public sealed class FolderAdoptionTests : IDisposable
 {
     private const string _dotenv = "DATABASE_URL=postgres://db-secret\nAPI_KEY=api-secret\n";
-    private static readonly EntryName _home = new("env/acme", ".env");
+    private static readonly EntryName _home = ProjectVariables.Home("acme");
 
     private readonly GitFolder _folder = new();
     private readonly string _vaults = Directory.CreateTempSubdirectory("keypaste-adoption-").FullName;

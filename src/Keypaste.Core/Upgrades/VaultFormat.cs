@@ -1,0 +1,56 @@
+using System.Globalization;
+
+namespace Keypaste.Core.Upgrades;
+
+/// <summary>
+/// The vault's format version: which shape of keypaste's own data a vault holds, kept in the root group's custom data, which KeePassXC
+/// keeps and ignores. A vault without one was last written by keypaste 1.0.2 or earlier, or by another program.
+/// </summary>
+public static class VaultFormat
+{
+    /// <summary>The version this build writes: field types, Secret and Note, and project variables as their own items.</summary>
+    public const int Current = 1;
+
+    /// <summary>The root group's custom-data key holding the version, as a decimal number.</summary>
+    internal const string Key = "keypaste.format";
+
+    /// <summary>The version a stored value names: 0 for none, null for a value no build of keypaste writes.</summary>
+    /// <param name="stored">The stored value, or null when the vault keeps none.</param>
+    /// <returns>The version, or null.</returns>
+    internal static int? Read(string? stored) =>
+        stored is null ? 0
+        : int.TryParse(stored, NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version
+        : null;
+
+    /// <summary>The value written for <see cref="Current"/>.</summary>
+    internal static string Written => Current.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>Raised when a vault was written by a newer keypaste, whose data this build would misread, so nothing opens it here.</summary>
+public sealed class VaultFormatTooNewException : VaultException
+{
+    /// <summary>What a person is told.</summary>
+    public const string Text =
+        "This vault was saved by a newer keypaste, which keeps it in a format this version can't read. Update keypaste to open it; KeePassXC still opens it.";
+
+    /// <summary>Creates the exception with <see cref="Text"/>.</summary>
+    public VaultFormatTooNewException()
+        : base(Text)
+    {
+    }
+
+    /// <summary>Creates the exception with a message.</summary>
+    /// <param name="message">A description of the failure.</param>
+    public VaultFormatTooNewException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>Creates the exception with a message and cause.</summary>
+    /// <param name="message">A description of the failure.</param>
+    /// <param name="innerException">The underlying failure.</param>
+    public VaultFormatTooNewException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core;
 
@@ -159,7 +158,7 @@ public static class FieldTypes
     /// confirms a type.
     /// </returns>
     internal static (FieldType Type, bool Guessed) Read(string token) =>
-        TryParse(token, out FieldType type) || FieldTokenUpgrade.TryRead(token, out type) ? (type, false) : (FieldType.Secret, true);
+        TryParse(token, out FieldType type) ? (type, false) : (FieldType.Secret, true);
 
     /// <summary>How a field shows.</summary>
     /// <param name="field">The field, with the type stored for it.</param>

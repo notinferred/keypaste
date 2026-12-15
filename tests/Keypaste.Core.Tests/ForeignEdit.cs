@@ -36,6 +36,24 @@ internal static class ForeignEdit
     private static PwEntry Single(PwDatabase database, string title) =>
         database.RootGroup.GetEntries(true).Single(candidate => candidate.Strings.ReadSafe(PwDefs.TitleField) == title);
 
+    /// <summary>Reads the file through KeePassLib, as another KeePass program sees it, without saving it.</summary>
+    internal static T Read<T>(string path, string masterPassword, Func<PwDatabase, T> read)
+    {
+        CompositeKey key = new();
+        key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(masterPassword), false));
+        PwDatabase database = new();
+
+        try
+        {
+            database.Open(IOConnectionInfo.FromPath(path), key, null);
+            return read(database);
+        }
+        finally
+        {
+            database.Close();
+        }
+    }
+
     /// <summary>Opens the file, runs <paramref name="work"/> on it and saves it, as another KeePass program does.</summary>
     internal static void InFile(string path, string masterPassword, Action<PwDatabase> work)
     {

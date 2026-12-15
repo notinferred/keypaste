@@ -91,7 +91,7 @@ public sealed class EnvMatrixTests : IDisposable
         Assert.Equal(["staging"], api.Cells[0].SameValueAs);
         Assert.Equal(["dev"], api.Cells[1].SameValueAs);
         Assert.Equal(EnvCellState.Unusable, api.Cells[2].State);
-        Assert.Equal("holds the KeePass placeholder {S:…}, which names no field of its item (env/acme-api/.env.prod)", api.Cells[2].Problem);
+        Assert.Equal("holds the KeePass placeholder {S:…}, which names no field of its item (env/acme-api/variables prod)", api.Cells[2].Problem);
         Assert.Contains(new EnvDiffLine("API_URL", EnvDiffKind.SameValue, "dev", "staging"), EnvDiff.Compare(matrix, "dev", "staging"));
     }
 

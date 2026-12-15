@@ -148,7 +148,7 @@ public sealed class GeneratedPassphraseTests : IDisposable
     private string RereadHomeField(string key)
     {
         using var vault = ClaimedVault.Open(_vaultPath, Master);
-        var value = vault.ReadField(new EntryName("env/billing", ".env"), key);
+        var value = vault.ReadField(new EntryName("env/billing", "variables"), key);
 
         Assert.NotNull(value);
         return value;

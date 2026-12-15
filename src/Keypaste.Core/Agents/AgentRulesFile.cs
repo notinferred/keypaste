@@ -71,10 +71,16 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
     public string Covered { get; init; } = AgentRulesFile.Canonical(Rules);
 
     /// <summary>
-    /// Whether an earlier keypaste wrote the file in a form this one writes differently: with <c>[[fill]]</c> sections, which nothing reads,
-    /// or with each agent's run as a number, which this keypaste reads as the same rules.
+    /// Whether an earlier keypaste wrote the file in a form this one writes differently: without its format version, with <c>[[fill]]</c>
+    /// sections, which nothing reads, or with each agent's run as a number, which this keypaste reads as the same rules.
     /// </summary>
     public bool HoldsEarlierForm => !string.Equals(Covered, AgentRulesFile.Canonical(Rules), StringComparison.Ordinal);
+
+    /// <summary>
+    /// How many of the file's rules the upgrade to rules by type left out, for a file without the current format version: the usernames
+    /// switch, each rule by category and each remembered answer but an Always block (<see cref="AgentRulesUpgrade"/>).
+    /// </summary>
+    public int Reset { get; init; }
 }
 
 /// <summary>
@@ -89,8 +95,10 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// not silently lost or lifted.
 /// </para>
 /// <para>
-/// A file an earlier build wrote with rules by category is read with those rules left out (<see cref="AgentRulesUpgrade"/>), so every type
-/// starts at its default, and its seal is checked over the text as that build wrote it; the owner writes it again in this form once.
+/// The file carries its own format version, <c>format</c> in <c>[[rules]]</c>. A file without it, which an earlier build wrote with rules by
+/// category, is read with those rules and every remembered answer but an Always block left out (<see cref="AgentRulesUpgrade"/>), so every
+/// type starts at its default, and its seal is checked over the text as that build wrote it; the owner writes it again in this form once.
+/// A file with a newer version than this build's is not read, which refuses every agent request.
 /// </para>
 /// <para>
 /// keypaste 1.0.0 kept no run for every agent and wrote each agent's run as the number 0 or 1. Such a file is read as the same rules:
@@ -205,14 +213,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         if (!Toml.TryDecode(bytes, _limits, out var text, out var error)
             || !Toml.TryParse(text, _limits, out var document, out error)
-            || !TryParse(document, out var rules, out var seal, out var covered, out error))
+            || !TryParse(document, out var rules, out var seal, out var covered, out var reset, out error))
         {
             read = null;
             problem = $"{Path}: {error}";
             return false;
         }
 
-        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered };
+        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Reset = reset };
         problem = string.Empty;
         return true;
     }
@@ -333,6 +341,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         writer.Table(_rulesTable);
 
+        if (retired.Format is { } format)
+        {
+            writer.Number(AgentRulesUpgrade.FormatKey, format);
+        }
+
         foreach (var (key, text) in retired.Rules.Where(pair => pair.Key == AgentRulesUpgrade.UsernameKey))
         {
             writer.Text(key, text);
@@ -401,12 +414,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
-        foreach (var answer in rules.Answers)
+        foreach (var answer in retired.Answers ?? rules.Answers)
         {
             writer.BlankLine().Table(_alwaysTable).Text(_agentKey, answer.Agent).Text(_itemKey, answer.Item).Text(_fieldKey, answer.Field).Text(_ruleKey, Word(answer.Rule));
         }
 
-        foreach (var pick in rules.Picks)
+        foreach (var pick in retired.Picks ?? rules.Picks)
         {
             writer.BlankLine().Table(_pickTable).Text(_agentKey, pick.Agent).Text(_nameKey, pick.Name).Text(_fieldKey, pick.Field).Text(_itemKey, pick.Item);
         }
@@ -431,10 +444,21 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return writer;
     }
 
-    /// <summary>The keys an earlier build wrote that this one does not read: those of <c>[[rules]]</c>, and each <c>[[agent]]</c>'s by its name, in file order.</summary>
+    /// <summary>
+    /// What the file says apart from the rules this build reads, rendered where the file has it so a seal over it is checked: its format
+    /// version, null where it has none; the keys an earlier build wrote that this one does not read, those of <c>[[rules]]</c> and each
+    /// <c>[[agent]]</c>'s by its name, in file order; and the remembered answers and picks as an earlier build wrote them, null where they
+    /// are the rules' own.
+    /// </summary>
     private sealed record Retired(List<(string Key, string Text)> Rules, List<(string Agent, string Key, string Text)> Agents)
     {
-        public static Retired None { get; } = new([], []);
+        public static Retired None { get; } = new([], []) { Format = AgentRulesUpgrade.CurrentFormat };
+
+        public int? Format { get; set; }
+
+        public IReadOnlyList<RememberedAnswer>? Answers { get; set; }
+
+        public IReadOnlyList<RememberedPick>? Picks { get; set; }
     }
 
     /// <summary>What the seal covers in a file an earlier keypaste wrote: the rules, then its <c>[[fill]]</c> sections as it rendered them.</summary>
@@ -452,11 +476,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     private static bool CanWrite(string value) => new TomlWriter(_limits).CanWrite(_nameKey, value);
 
-    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out string error)
+    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out int reset, out string error)
     {
         rules = null;
         seal = null;
         covered = string.Empty;
+        reset = 0;
         var parsed = AgentRules.Defaults;
         List<KnownAgent> agents = [];
         List<TypeRule> typeRules = [];
@@ -596,8 +621,18 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, answers, picks);
+        var earlier = retired.Format is null;
+        List<RememberedAnswer> kept = earlier ? answers.FindAll(AgentRulesUpgrade.Survives) : answers;
+        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, kept, earlier ? [] : picks);
+
+        if (earlier)
+        {
+            retired.Answers = answers;
+            retired.Picks = picks;
+        }
+
         covered = Covered(rules, numberedRuns, retired, fills);
+        reset = earlier ? retired.Rules.Count + retired.Agents.Count + (answers.Count - kept.Count) + picks.Count : 0;
         error = string.Empty;
         return true;
     }
@@ -608,6 +643,24 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         foreach (var pair in table.Pairs)
         {
+            if (string.Equals(pair.Key, AgentRulesUpgrade.FormatKey, StringComparison.Ordinal))
+            {
+                if (pair.Value is not { Kind: TomlValueKind.Number, Number: > 0 and var format })
+                {
+                    error = $"{At(pair.Line)}: {AgentRulesUpgrade.FormatKey} is a whole number";
+                    return false;
+                }
+
+                if (format > AgentRulesUpgrade.CurrentFormat)
+                {
+                    error = $"{At(pair.Line)}: a newer keypaste wrote this file; update keypaste to read it";
+                    return false;
+                }
+
+                retired.Format = format;
+                continue;
+            }
+
             if (pair.Value.Kind != TomlValueKind.Text)
             {
                 error = $"{At(pair.Line)}: {pair.Key} is a quoted word";

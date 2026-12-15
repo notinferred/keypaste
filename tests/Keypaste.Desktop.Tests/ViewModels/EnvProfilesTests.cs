@@ -491,8 +491,8 @@ public sealed class EnvProfilesTests : IDisposable
     {
         using var entries = new EntriesViewModel(_session, _countdown);
 
-        entries.Selected = entries.Rows.Single(row => row.GroupPath == "env/acme-api" && row.Title == ".env.prod");
-        Assert.Equal("kp:///env/acme-api/.env.prod", entries.Detail!.Reference);
+        entries.Selected = entries.Rows.Single(row => row.GroupPath == "env/acme-api" && row.Title == "variables prod");
+        Assert.Equal("kp:///env/acme-api/variables%20prod", entries.Detail!.Reference);
 
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         Assert.Equal("kp:///example", entries.Detail!.Reference);
@@ -627,7 +627,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Equal(["", "", "also staging, billing/dev"], dev.Members.Select(member => member.AlsoText));
         Assert.Equal("also dev, billing/dev", Assert.Single(project.Environments[1].Members).AlsoText);
         var prod = Assert.Single(project.Environments[2].Members);
-        Assert.Equal((".env.prod", "env/acme-api/.env.prod"), (prod.Display, prod.DisplayPath));
+        Assert.Equal(("variables prod", "env/acme-api/variables prod"), (prod.Display, prod.DisplayPath));
 
         var cells = project.Rows.Single(row => row.Key == "STRIPE_KEY").Cells;
         Assert.Equal(["services/Stripe · also staging, billing/dev", "services/Stripe · also dev, billing/dev", ""], cells.Select(cell => cell.FullSourceNote));
@@ -640,9 +640,9 @@ public sealed class EnvProfilesTests : IDisposable
         var named = project.Rows.Single(row => row.Key == "DATABASE_URL");
         Assert.Empty(named.From);
         Assert.Empty(named.FromNote);
-        Assert.Equal("env/acme-api/.env", named.FromTip);
-        Assert.Equal("••••••, from env/acme-api/.env", named.Spoken);
-        Assert.Contains("env/acme-api/.env", named.Selected.Tip, StringComparison.Ordinal);
+        Assert.Equal("env/acme-api/variables", named.FromTip);
+        Assert.Equal("••••••, from env/acme-api/variables", named.Spoken);
+        Assert.Contains("env/acme-api/variables", named.Selected.Tip, StringComparison.Ordinal);
         Assert.Equal("Missing in staging", named.MissingNote);
 
         project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));

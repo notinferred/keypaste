@@ -87,6 +87,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private OwnerMerge? _ownerMerge;
     private MergeResult? _refusal;
     private VaultLeftBehind? _leftBehind;
+    private string? _upgradeNotice;
     private bool _unflushed;
     private byte[]? _refusedDigest;
     private ITimer? _timer;
@@ -894,6 +895,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             case InvalidMasterPasswordException:
                 return UnlockOutcome.WrongPassword;
+            case Core.Upgrades.VaultFormatTooNewException:
+                return UnlockOutcome.NewerFormat;
             case UnreadableKeyfileException:
                 return UnlockOutcome.KeyfileUnusable;
             case HardwareKeyException failed:
@@ -1318,10 +1321,28 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </remarks>
     private UnlockOutcome Adopt(Vault opened, VaultClaim claim, HardwareKey? hardwareKey)
     {
+        // Before anything else reads the vault, so every path reads only the current shapes.
+        Core.Upgrades.VaultUpgradeReport? upgraded;
+
+        try
+        {
+            upgraded = Core.Upgrades.VaultUpgrade.Run(opened);
+        }
+        catch (VaultException)
+        {
+            opened.Dispose();
+            hardwareKey?.Dispose();
+            Release(claim);
+            return UnlockOutcome.UpgradeFailed;
+        }
+
         ProjectUpkeep.Attach(opened);
+        var rules = RulesOf(opened, claim.Vault);
+        var rulesReset = (rules as Core.Agents.SealedAgentRules)?.PendingReset() ?? 0;
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
-        _ = RulesOf(opened, claim.Vault).TryRead(out _, out _);
+        _ = rules.TryRead(out _, out _);
+        var upgradeNotice = Core.Upgrades.UpgradeNotice.Text(upgraded, rulesReset);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -1375,6 +1396,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _claim = claim;
                 _lifetime = new SessionLifetime();
                 _ownerMerge = null;
+                _upgradeNotice = upgradeNotice;
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();
@@ -2228,6 +2250,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         ForgetUnsaved();
         Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The notice of the upgrade this unlock made (<see cref="Core.Upgrades.UpgradeNotice"/>), the first time it is asked after it; null when it made none.</summary>
+    internal string? TakeUpgradeNotice()
+    {
+        lock (_gate)
+        {
+            var notice = _upgradeNotice;
+            _upgradeNotice = null;
+            return notice;
+        }
     }
 
     /// <summary>What a save could not carry over from the file it replaced, the first time it is asked after that save (<see cref="Vault.TakeLeftBehind"/>).</summary>

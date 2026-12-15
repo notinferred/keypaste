@@ -394,13 +394,13 @@ public sealed class ProjectVerbTests
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(ExitCode.Success, harness.Run("project", "ls", "--json", "--vault", harness.VaultPath));
-        const string stages = """[{"name":"dev","protected":false,"members":[{"path":"env/acme-api/.env","group":"env/acme-api","title":".env"}]},{"name":"staging","protected":false,"members":[{"path":"env/acme-api/.env.staging","group":"env/acme-api","title":".env.staging"}]},{"name":"prod","protected":true,"members":[{"path":"env/acme-api/.env.prod","group":"env/acme-api","title":".env.prod"}]}]""";
+        const string stages = """[{"name":"dev","protected":false,"members":[{"path":"env/acme-api/variables","group":"env/acme-api","title":"variables"}]},{"name":"staging","protected":false,"members":[{"path":"env/acme-api/variables staging","group":"env/acme-api","title":"variables staging"}]},{"name":"prod","protected":true,"members":[{"path":"env/acme-api/variables prod","group":"env/acme-api","title":"variables prod"}]}]""";
         Assert.Equal($$"""[{"project":"acme-api","stages":{{stages}},"environments":{{stages}}}]""", harness.Out.Trim());
 
         harness.Stdout.GetStringBuilder().Clear();
         harness.Prompt.Enqueue(Master);
         Assert.Equal(ExitCode.Success, harness.Run("project", "show", "acme-api", "--stage", "staging", "--json", "--vault", harness.VaultPath));
-        const string staging = """[{"name":"staging","protected":false,"members":[{"path":"env/acme-api/.env.staging","group":"env/acme-api","title":".env.staging","keys":["DATABASE_URL"]}]}]""";
+        const string staging = """[{"name":"staging","protected":false,"members":[{"path":"env/acme-api/variables staging","group":"env/acme-api","title":"variables staging","keys":["DATABASE_URL"]}]}]""";
         Assert.Equal($$"""[{"project":"acme-api","stages":{{staging}},"environments":{{staging}}}]""", harness.Out.Trim());
 
         harness.Stdout.GetStringBuilder().Clear();

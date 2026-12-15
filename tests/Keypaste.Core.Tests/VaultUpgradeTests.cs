@@ -1,0 +1,196 @@
+using System.Text;
+using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>The vault upgrade converts every shape keypaste 1.0.2 wrote, once and again whenever one comes back, keeping a copy first.</summary>
+[Trait("Level", "Integration")]
+public sealed class VaultUpgradeTests : IDisposable
+{
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-upgrade-").FullName;
+    private readonly string _path;
+
+    public VaultUpgradeTests() => _path = UpgradeFixture.Copy(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void An_earlier_vault_needs_the_upgrade_and_keeps_its_shapes_until_it_runs()
+    {
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+
+        Assert.True(VaultUpgrade.MustConvert(vault));
+        Assert.Equal(0, vault.FormatVersion);
+        Assert.Null(UpgradeFixture.FormatIn(_path));
+
+        // Unconverted, a retired token is no type this build knows: it counts as a guessed Secret, never as Note.
+        Assert.Equal(new EntryField("Memo", false, false) { Type = FieldType.Secret, IsTypeGuessed = true }, vault.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Memo"));
+    }
+
+    [Fact]
+    public void The_upgrade_keeps_a_copy_then_converts_every_shape_and_writes_the_version()
+    {
+        var project = ProjectIdsBefore();
+        AddImportRecord();
+        var before = File.ReadAllBytes(_path);
+
+        VaultUpgradeReport report;
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            report = VaultUpgrade.Run(vault)!;
+        }
+
+        // The copy is the file as it was, kept apart from rotation.
+        Assert.NotNull(report.Backup);
+        Assert.Equal(before, File.ReadAllBytes(report.Backup!.Path));
+        Assert.True(VaultBackups.List(_path).Single(backup => backup.Path == report.Backup.Path).KeptApart);
+        Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(_path));
+        Assert.Equal(5, report.VariablesSplit);
+
+        // No retired token is left, in any item or revision.
+        Assert.DoesNotContain(UpgradeFixture.Layouts(_path), layout => layout.Contains("\"hidden\"", StringComparison.Ordinal) || layout.Contains("\"multiline\"", StringComparison.Ordinal));
+
+        using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        Assert.False(VaultUpgrade.MustConvert(upgraded));
+
+        var stripe = upgraded.Fields(UpgradeFixture.Stripe)!.ToDictionary(field => field.Name);
+        Assert.Equal((FieldType.Secret, false), (stripe["TOKEN"].Type!.Value, stripe["TOKEN"].IsTypeGuessed));
+        Assert.Equal((FieldType.Note, false), (stripe["Memo"].Type!.Value, stripe["Memo"].IsTypeGuessed));
+
+        // A plain value whose shape proves no type shown in the clear is guessed Secret, safe-first.
+        Assert.Equal((FieldType.Secret, true), (stripe["Region"].Type!.Value, stripe["Region"].IsTypeGuessed));
+        Assert.Equal((FieldType.OneTimeCode, true), (stripe["GitHub 2FA"].Type!.Value, stripe["GitHub 2FA"].IsTypeGuessed));
+        Assert.Equal(["cert.pem"], upgraded.Attachments(UpgradeFixture.Stripe)!.Select(attachment => attachment.Name));
+
+        // Each variable is its own item in env/shop, titled with its name, typed and tagged into its stage; the home items are in the Trash.
+        Assert.Null(upgraded.Find(UpgradeFixture.Home));
+        Assert.Null(upgraded.Find(UpgradeFixture.ProdHome));
+        Assert.Equal(2, upgraded.ReadRecycled().Count(recycled => recycled.Title.StartsWith(".env", StringComparison.Ordinal)));
+        Assert.Equal(["env:shop"], upgraded.Tags(new EntryName("env/shop", "API_KEY")));
+        Assert.Equal(["env:shop"], upgraded.Tags(new EntryName("env/shop", "api_url")));
+        Assert.Equal(["env:shop:prod"], upgraded.Tags(new EntryName("env/shop", "API_KEY (2)")));
+        Assert.Equal("sk-prod-1", upgraded.ReadField(new EntryName("env/shop", "API_KEY (2)"), "API_KEY"));
+        Assert.Equal(FieldType.OneTimeCode, upgraded.Fields(new EntryName("env/shop", "GITHUB_2FA"))!.Single().Type);
+        Assert.Equal(FieldType.Secret, upgraded.Fields(new EntryName("env/shop", "API_KEY"))!.Single().Type);
+
+        // A run gets the same environment, but the setup key, which now gives only its current code.
+        var dev = EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.ToDictionary(variable => variable.Key, variable => variable.Value);
+        Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), dev.Keys.Order(StringComparer.Ordinal));
+        Assert.All(UpgradeFixture.DevBefore.Where(pair => pair.Key != "GITHUB_2FA"), pair => Assert.Equal(pair.Value, dev[pair.Key]));
+        Assert.Matches("^[0-9]{6}$", dev["GITHUB_2FA"]);
+        Assert.Equal("sk-prod-1", EnvResolution.Resolve(upgraded, "shop", "prod", TimeProvider.System).Variables.Single().Value);
+
+        // Variable IDs, a .env.keypaste's references by ID and by name, an import's undo record and a kp:/// reference follow the moved variables.
+        var record = ProjectRecords.Find(upgraded, "shop")!;
+        Assert.Equal(project.Id, record.Id);
+        var apiKey = upgraded.Find(new EntryName("env/shop", "API_KEY"))!.Uuid!;
+        Assert.Equal(project.ApiKeyId, record.VariableId(apiKey, "API_KEY"));
+        Assert.Equal(project.ApiUrlId, record.VariableId(upgraded.Find(new EntryName("env/shop", "api_url"))!.Uuid, "api_url"));
+
+        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes($"KEY=kp://shop/API_KEY?id={project.ApiKeyId}\nURL=kp://shop/api_url?id={project.ApiUrlId}\nDB=kp://shop/dev/DATABASE_URL\n"), out var document));
+        var resolved = EnvReferenceResolution.Resolve(upgraded, EnvReferenceFile.WithStage(document, "shop", "dev"), TimeProvider.System);
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal(
+            ["KEY=sk-live-1", "URL=https://api.shop.example", "DB=postgres://shop:pw@db.example/shop"],
+            resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}"));
+
+        Assert.Equal([new EntryName("env/shop", "API_KEY")], ImportRecords.Latest(upgraded, "shop", DateTimeOffset.UtcNow, "home-1")!.Added.Select(added => added.Entry));
+        Assert.Equal(FieldReferences.To(new EntryName("env/shop", "API_KEY") { Uuid = apiKey }, "API_KEY"), upgraded.ReadField(UpgradeFixture.Deploy, "SHOP_KEY"));
+    }
+
+    [Fact]
+    public void Every_open_converts_a_shape_another_device_brought_back_without_a_second_kept_copy()
+    {
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.NotNull(VaultUpgrade.Run(vault));
+        }
+
+        var kept = VaultBackups.List(_path).Count(backup => backup.KeptApart);
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.False(VaultUpgrade.MustConvert(vault));
+            var report = VaultUpgrade.Run(vault);
+            Assert.NotNull(report);
+            Assert.Null(report.Backup);
+            Assert.Equal(FieldType.Note, vault.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
+        }
+
+        Assert.Equal(kept, VaultBackups.List(_path).Count(backup => backup.KeptApart));
+
+        // With nothing left to convert, an open writes nothing.
+        var settled = File.ReadAllBytes(_path);
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.Null(VaultUpgrade.Run(vault));
+        }
+
+        Assert.Equal(settled, File.ReadAllBytes(_path));
+    }
+
+    [Fact]
+    public void A_vault_keypaste_creates_carries_the_current_version_and_needs_no_upgrade()
+    {
+        var path = Path.Combine(_directory, "new.kdbx");
+        using (var vault = ClaimedVault.Create(path, "pw"))
+        {
+            vault.Save();
+        }
+
+        Assert.Equal(VaultFormat.Written, ForeignEdit.Read(path, "pw", database => database.RootGroup.CustomData.Get("keypaste.format")));
+        using var reopened = ClaimedVault.Open(path, "pw");
+        Assert.Null(VaultUpgrade.Run(reopened));
+    }
+
+    [Theory]
+    [InlineData("2")]
+    [InlineData("one")]
+    public void A_vault_a_newer_keypaste_wrote_is_refused_by_every_open(string version)
+    {
+        UpgradeFixture.WriteFormat(_path, version);
+
+        Assert.Throws<VaultFormatTooNewException>(() => ClaimedVault.Open(_path, UpgradeFixture.Password).Dispose());
+        Assert.Throws<VaultFormatTooNewException>(() => Vault.OpenReadOnly(_path, UpgradeFixture.Password).Dispose());
+    }
+
+    [Fact]
+    public void A_home_item_holding_more_than_its_variables_keeps_the_rest_and_its_tag()
+    {
+        ForeignEdit.Apply(_path, UpgradeFixture.Password, UpgradeFixture.Home.Title, DateTime.UtcNow, entry =>
+            entry.Strings.Set(KeePassLib.PwDefs.NotesField, new KeePassLib.Security.ProtectedString(false, "how to rotate these")));
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+        }
+
+        using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        Assert.Equal("how to rotate these", upgraded.Find(UpgradeFixture.Home)!.Notes);
+        Assert.Empty(upgraded.Fields(UpgradeFixture.Home)!);
+        Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The project's ID and the IDs 1.0.2's export gave API_KEY and api_url on the home item.</summary>
+    private (string Id, string ApiKeyId, string ApiUrlId) ProjectIdsBefore()
+    {
+        using var vault = Vault.OpenReadOnly(_path, UpgradeFixture.Password);
+        var record = ProjectRecords.Find(vault, "shop")!;
+        var home = vault.Find(UpgradeFixture.Home)!.Uuid;
+        return (record.Id, record.VariableId(home, "API_KEY")!, record.VariableId(home, "api_url")!);
+    }
+
+    /// <summary>Keeps the undo record of an import that added API_KEY to the home item, as the app's Import and convert kept one.</summary>
+    private void AddImportRecord()
+    {
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        ImportRecords.Keep(
+            vault,
+            new ImportRecord(string.Empty, DateTimeOffset.UtcNow, Path.Combine(_directory, ".env"), "shop", "dev", "home-1") { Added = [new ImportedVariable("API_KEY", UpgradeFixture.Home)] },
+            Encoding.UTF8.GetBytes("API_KEY=sk-live-1\n"));
+        vault.Save();
+    }
+}

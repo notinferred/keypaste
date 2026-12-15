@@ -327,7 +327,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>
     /// What the shell says once on opening: what a restore did, that the vault's keyfile is one
-    /// edit from lost (T-28), that the file is older than a copy this computer saw, and that agents and the CLI now use this vault.
+    /// edit from lost (T-28), that the file is older than a copy this computer saw, what the unlock's upgrade did, and that agents and the CLI now use this vault.
     /// </summary>
     internal string? Notice
     {
@@ -341,6 +341,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         "and choose Restore a backup on the unlock screen to see the copies keypaste kept before its saves.";
 
     private string? OlderCopy() => _session.Unlocked is { IsOlderCopy: true } ? OlderCopyNotice : null;
+
+    /// <summary>What the shell says after an unlock: that the file is older than a copy this computer saw, and what the unlock's upgrade did.</summary>
+    private string? Unlocked() => string.Join(' ', new[] { OlderCopy(), _session.TakeUpgradeNotice() }.OfType<string>()) is { Length: > 0 } said ? said : null;
 
     /// <summary>What the shell says when the first create or unlock chose this vault for agents and the CLI.</summary>
     internal const string ChosenNotice =
@@ -1171,7 +1174,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 var keyfile = _session.Read(vault => vault.KeyfilePath, null);
                 Remember(path, keyfile, _session.HardwareKeySlot);
                 ResetPassword();
-                Notice = OlderCopy();
+                Notice = Unlocked();
                 _unlocked();
                 return;
             }
@@ -1301,7 +1304,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             {
                 Remember(path, keyfile, slot);
                 ResetPassword();
-                Notice = OlderCopy();
+                Notice = Unlocked();
                 await LandAsync().ConfigureAwait(true);
                 return;
             }
@@ -1763,6 +1766,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         UnlockOutcome.KeyfileUnusable => "That key file can't be used. Choose it again, or another.",
         UnlockOutcome.NotFound => "That file isn't there any more. Choose it from where it is now.",
         UnlockOutcome.NotAKdbx => "That isn't a KeePass vault. Choose a .kdbx file.",
+        UnlockOutcome.NewerFormat => Core.Upgrades.VaultFormatTooNewException.Text,
+        UnlockOutcome.UpgradeFailed =>
+            "This vault needs a one-time upgrade to keypaste's new format, and keypaste couldn't save it. Check that you can write the file and its folder, then try again.",
         _ => "That vault couldn't be opened. Check that you can read the file, then try again.",
     };
 

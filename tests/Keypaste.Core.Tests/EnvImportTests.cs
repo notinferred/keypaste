@@ -10,7 +10,7 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class EnvImportTests : IDisposable
 {
-    private static readonly EntryName _home = new("env/dev", ".env");
+    private static readonly EntryName _home = new("env/dev", "variables");
     private static readonly EntryName _stripe = new("services", "Stripe");
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-env-import-").FullName;
@@ -91,7 +91,7 @@ public sealed class EnvImportTests : IDisposable
         var againstVault = EnvImport.Plan(store, "dev", Parsed("NEW=a\nToken=b\n"));
 
         Assert.Equal("the file sets both 'KEY' and 'key', which differ only in case", inFile.Refusal);
-        Assert.Equal("'dev/dev' already has 'TOKEN', which differs from 'Token' only in case (env/dev/.env)", againstVault.Refusal);
+        Assert.Equal("'dev/dev' already has 'TOKEN', which differs from 'Token' only in case (env/dev/variables)", againstVault.Refusal);
         Assert.False(againstVault.WritesAnything);
         Assert.False(store.TryApply(againstVault, out _));
         Assert.Equal([new EnvVariable("TOKEN", "stored")], EnvResolution.List(vault, "dev", "dev").Variables);

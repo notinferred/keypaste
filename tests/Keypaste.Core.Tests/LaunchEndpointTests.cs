@@ -95,7 +95,7 @@ public sealed class LaunchEndpointTests : IDisposable
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.Equal("1 variable(s), confirmed in the app", line.GetProperty("reason").GetString());
-        Assert.Equal(["env/dev/.env"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.DoesNotContain(_token, AuditText(), StringComparison.Ordinal);
     }
 
@@ -229,7 +229,7 @@ public sealed class LaunchEndpointTests : IDisposable
 
     private CredentialRequest Credential() => new()
     {
-        Entry = "env/dev/.env",
+        Entry = "env/dev/variables",
         Field = "TOKEN",
         Reason = "deploy",
         Exposure = ["**"],

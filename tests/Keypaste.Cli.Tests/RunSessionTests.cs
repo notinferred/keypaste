@@ -114,7 +114,7 @@ public sealed class RunSessionTests : IDisposable
         var child = _harness.ProcessLauncher.Environment;
         Assert.All(large, variable => Assert.Equal(variable.Value, child[variable.Key]));
         Assert.Equal(_value, child["TOKEN"]);
-        Assert.Contains("\"entries\":[\"env/dev/.env\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
+        Assert.Contains("\"entries\":[\"env/dev/variables\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
         Assert.DoesNotContain(large[0].Value, _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
@@ -515,7 +515,7 @@ public sealed class RunSessionTests : IDisposable
         Assert.False(child.ContainsKey("TOKEN"));
         Assert.Equal(confirmedInTheApp ? "/bin/sh" : "deploy", Assert.Single(_harness.ProcessLauncher.Started).FileName);
         Assert.Equal(confirmedInTheApp ? null : "--help", owner.Channel.Last?.Project);
-        Assert.Contains("\"entries\":[\"env/--help/.env\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
+        Assert.Contains("\"entries\":[\"env/--help/variables\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
 
         if (confirmedInTheApp)
         {

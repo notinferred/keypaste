@@ -266,8 +266,9 @@ public sealed class SessionServer : IDisposable
 
     /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>
     internal const string RewroteEarlierFormReason =
-        "keypaste wrote this computer's agent rules again in its own form: without the sites where a browser filled a login, which it no longer keeps, "
-        + "and with each agent's run that was off following Every agent, whose run is off; nothing any agent gets changed";
+        "keypaste wrote this computer's agent rules again in its own form, with its format version: rules by field type, leaving out rules by "
+        + "category, the usernames switch and every remembered answer but an Always block, which an earlier keypaste kept and this one no longer reads, "
+        + "and the sites where a browser filled a login; each agent's run that was off follows Every agent, whose run is off";
 
     /// <summary>Builds what answers agents for one unlock and binds its endpoint.</summary>
     /// <param name="pipeName">The vault's endpoint, as <see cref="ApproverEndpoint"/> names it.</param>

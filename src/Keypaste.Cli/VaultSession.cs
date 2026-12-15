@@ -5,6 +5,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Recent;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Cli;
 
@@ -68,9 +69,22 @@ internal static class VaultSession
         try
         {
             var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+
+            var refused = ExitCode.Success;
             using var vault = claim is null
-                ? Vault.OpenReadOnly(path, master.Value, keyfile, home: home)
+                ? OpenToRead(path, master.Value, keyfile, home, context, out refused)
                 : Vault.Open(claim, path, master.Value, keyfile);
+
+            if (vault is null)
+            {
+                return refused;
+            }
+
+            if (claim is not null && UpgradeNotice.Text(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+            {
+                context.Stderr.WriteLine($"keypaste: {upgraded}");
+            }
+
             ProjectUpkeep.Attach(vault);
             FieldRelease.ReadRecordedTypes(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), path);
 
@@ -114,6 +128,66 @@ internal static class VaultSession
         {
             context.Stderr.WriteLine($"keypaste: {ex.Message}");
             return ExitCode.InternalError;
+        }
+    }
+
+    /// <summary>
+    /// Opens the vault to read without its claim, as it is, unless it holds an earlier keypaste's shapes (<see cref="VaultUpgrade.MustConvert"/>):
+    /// then takes the claim, upgrades and saves it, prints the notice and opens it again.
+    /// </summary>
+    /// <returns>The vault, or null with the exit code when it needs the upgrade and can't be written, which refuses the command.</returns>
+    private static Vault? OpenToRead(string path, ReadOnlySpan<char> master, string? keyfile, string home, CliContext context, out int refused)
+    {
+        refused = ExitCode.Success;
+
+        // Disposed here only when the upgrade needs the file; otherwise the caller owns it.
+#pragma warning disable CA2000
+        var read = Vault.OpenReadOnly(path, master, keyfile, home: home);
+#pragma warning restore CA2000
+
+        if (!VaultUpgrade.MustConvert(read))
+        {
+            return read;
+        }
+
+        read.Dispose();
+        return UpgradedFirst(path, master, keyfile, home, context, out refused) ? Vault.OpenReadOnly(path, master, keyfile, home: home) : null;
+    }
+
+    /// <summary>Takes the vault's claim, upgrades and saves it, and prints the notice, for a command that reads it.</summary>
+    /// <returns>False with the exit code when it can't be written, which refuses the command.</returns>
+    private static bool UpgradedFirst(string path, ReadOnlySpan<char> master, string? keyfile, string home, CliContext context, out int refused)
+    {
+        refused = ExitCode.Success;
+
+        const string Needs = "this vault needs a one-time upgrade to keypaste's current format before this keypaste can read it";
+
+        if (!VaultClaim.TryAcquire(home, path, OwnerKind.CommandLine, out var claim, out var refusal, out var holder))
+        {
+            context.Stderr.WriteLine($"keypaste: {Needs}, and it can't be written now: {HeldRefusal(refusal, holder, "Unlock it there, which upgrades it")}");
+            refused = ExitCode.Refused;
+            return false;
+        }
+
+        using (claim)
+        {
+            try
+            {
+                using var vault = Vault.Open(claim, path, master, keyfile);
+
+                if (UpgradeNotice.Text(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+                {
+                    context.Stderr.WriteLine($"keypaste: {upgraded}");
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException && ex is not InvalidMasterPasswordException)
+            {
+                context.Stderr.WriteLine($"keypaste: {Needs}, and keypaste can't write it: {ex.Message} Open it where it can be written.");
+                refused = ExitCode.Refused;
+                return false;
+            }
         }
     }
 

@@ -45,4 +45,10 @@ internal enum UnlockOutcome
 
     /// <summary>The key a quick unlock kept no longer opens the vault, whose key was changed, so the copy was dropped.</summary>
     KeyChanged = 9,
+
+    /// <summary>A newer keypaste wrote the vault in a format this build can't read, so it was not opened.</summary>
+    NewerFormat = 10,
+
+    /// <summary>The vault needed its one-time upgrade to the current format and the upgrade couldn't be saved, so it was not opened.</summary>
+    UpgradeFailed = 11,
 }

@@ -172,7 +172,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             Assert.Equal("prompt", line.GetProperty("method").GetString());
             Assert.Equal("session-one", line.GetProperty("session").GetString());
         });
-        Assert.Equal(["env/dev/.env"], lines[0].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()).Distinct());
+        Assert.Equal(["env/dev/variables"], lines[0].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()).Distinct());
 
         var text = AuditText();
         Assert.DoesNotContain(_token1, text, StringComparison.Ordinal);
@@ -267,7 +267,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
 
         var line = Assert.Single(AuditLines());
         Assert.Equal("granted", line.GetProperty("decision").GetString());
-        Assert.Equal(["env/dev/.env"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()).Distinct());
+        Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()).Distinct());
         Assert.DoesNotContain(large[0].Value, AuditText(), StringComparison.Ordinal);
     }
 
@@ -290,7 +290,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal(["DATABASE_URL", "STRIPE_KEY", "TOKEN"], reply.Set.Variables.Select(variable => variable.Key));
         var prompt = Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt);
-        Assert.Equal(["env/dev/.env", "services/Stripe", "env/dev/.env"], prompt.Entries);
+        Assert.Equal(["env/dev/variables", "services/Stripe", "env/dev/variables"], prompt.Entries);
         Assert.DoesNotContain("stripe-field-sentinel", prompt.ToString(), StringComparison.Ordinal);
 
         Assert.True(_vault.AddTag(stripe, "env:dev:prod"));
@@ -504,7 +504,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         var credential = agent.RequestAsync(
             new CredentialRequest
             {
-                Entry = "env/dev/.env",
+                Entry = "env/dev/variables",
                 Field = "password",
                 Reason = "deploy",
                 Exposure = ["env/**"],
@@ -819,7 +819,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal([new EnvVariable("DATABASE_URL", _token2), new EnvVariable("TOKEN", _token1)], reply.Set.Variables);
         Assert.Equal(0, _fixture.Channel.Asked);
-        Assert.Contains(owner.Authority.Released, seen => seen is { Entry: "env/dev/.env", How: "run --session" });
+        Assert.Contains(owner.Authority.Released, seen => seen is { Entry: "env/dev/variables", How: "run --session" });
 
         var line = Assert.Single(AuditLines());
         Assert.Equal("keypaste run --session", line.GetProperty("client").GetProperty("name").GetString());
@@ -827,7 +827,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.Equal("2 variable(s), confirmed in the app", line.GetProperty("reason").GetString());
         Assert.Equal("session-one", line.GetProperty("session").GetString());
-        Assert.Equal(["env/dev/.env"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
 
         var text = AuditText();
         Assert.DoesNotContain(_token1, text, StringComparison.Ordinal);
@@ -907,7 +907,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.True(owner.Authority.RecordAppRun(set, "session-one", pressed: false));
 
         Assert.Equal(0, _fixture.Channel.Asked);
-        Assert.Contains(owner.Authority.Released, seen => seen is { Entry: "env/dev/.env", How: "run --session" });
+        Assert.Contains(owner.Authority.Released, seen => seen is { Entry: "env/dev/variables", How: "run --session" });
 
         var line = Assert.Single(AuditLines());
         Assert.Equal("run", line.GetProperty("tool").GetString());
@@ -916,7 +916,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.Equal("2 variable(s), confirmed in the app", line.GetProperty("reason").GetString());
         Assert.Equal("session-one", line.GetProperty("session").GetString());
-        Assert.Equal(["env/dev/.env"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
 
         var text = AuditText();
         Assert.DoesNotContain(_token1, text, StringComparison.Ordinal);
@@ -942,7 +942,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("pressed", line.GetProperty("method").GetString());
         Assert.Equal("2 variable(s), pressed in the app", line.GetProperty("reason").GetString());
-        Assert.Equal(["env/dev/.env"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.DoesNotContain(_token1, AuditText(), StringComparison.Ordinal);
     }
 

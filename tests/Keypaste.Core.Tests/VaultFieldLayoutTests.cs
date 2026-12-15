@@ -360,14 +360,16 @@ public sealed class VaultFieldLayoutTests : IDisposable
     [Theory]
     [InlineData("hidden", FieldType.Secret)]
     [InlineData("multiline", FieldType.Note)]
-    public void A_token_older_builds_wrote_reads_as_the_type_that_replaced_it(string token, FieldType type)
+    public void A_token_older_builds_wrote_counts_as_Secret_until_the_upgrade_writes_the_type_that_replaced_it(string token, FieldType type)
     {
         var path = SeededPath();
         ForeignEdit.InFile(path, _master, database =>
             database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "Stripe").CustomData.Set(_layoutKey, $"[{{\"name\":\"Region\",\"type\":\"{token}\",\"fingerprint\":\"stale\"}}]"));
 
         using var vault = ClaimedVault.Open(path, _master);
+        Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Secret, IsTypeGuessed = true }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
 
+        Upgrades.VaultUpgrade.Run(vault);
         Assert.Equal(new EntryField("Region", false, false) { Type = type }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
     }
 

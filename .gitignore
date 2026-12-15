@@ -26,6 +26,7 @@ Thumbs.db
 # Never commit these — keypaste is a secrets tool
 *.kdbx
 !tests/Keypaste.Core.Tests/ReleaseVaults/*/*.kdbx
+!tests/Keypaste.Core.Tests/UpgradeVaults/*/*.kdbx
 *.kdbx.lock
 *.key
 *.keyx
