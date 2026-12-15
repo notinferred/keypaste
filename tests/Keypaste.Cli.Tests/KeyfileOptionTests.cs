@@ -60,7 +60,7 @@ public sealed class KeyfileOptionTests
             verbs.Add(["project", "rm", "demo", "TOKEN", "--yes", _vault, _keyfile]);
             verbs.Add(["project", "export", "demo", "--dotenv", "--stdout", "--yes", _vault, _keyfile]);
             verbs.Add(["run", "demo", _vault, _keyfile, "--", "true"]);
-            verbs.Add(["access", "--password", _vault, _keyfile]);
+            verbs.Add(["unlock-methods", "--password", _vault, _keyfile]);
             return verbs;
         }
     }
@@ -235,8 +235,9 @@ public sealed class KeyfileOptionTests
         harness.Prompt.Enqueue(_master);
         harness.Run("ls", "--vault", harness.VaultPath, "--keyfile", keyfile);
 
-        Assert.Contains("locks the vault for good", harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("locks the vault for good", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("opens only while that file stays exactly as it is", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste unlock-methods --new-keyfile", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("opens only while that file stays", harness.Out, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------------------------------

@@ -84,14 +84,14 @@ internal static class BrowserCommand
                 return Change(line, context, "on", line.GetValue(_replace));
             }
 
-            context.Stderr.WriteLine($"{verb}: name a browser ({Names}), or --found for every browser keypaste's extension is installed in");
+            context.Refuse($"{verb}: name a browser ({Names}), or --found for every browser keypaste's extension is installed in");
             context.Stderr.WriteLine($"see {verb} --help");
             return ExitCode.UsageError;
         }
 
         if (named.Length > 0 || line.GetValue(_replace))
         {
-            context.Stderr.WriteLine($"{verb}: --found names no browser and never replaces another program's manifest; name the browser to turn on, with --replace to replace one");
+            context.Refuse($"{verb}: --found names no browser and never replaces another program's manifest; name the browser to turn on, with --replace to replace one");
             context.Stderr.WriteLine($"see {verb} --help");
             return ExitCode.UsageError;
         }
@@ -141,7 +141,7 @@ internal static class BrowserCommand
 
         if (check.GaveUp is { } gaveUp)
         {
-            context.Stderr.WriteLine($"{verb}: not every browser was checked: {DoctorCommand.Shown(gaveUp)}; try again");
+            context.Refuse($"{verb}: not every browser was checked: {DoctorCommand.Shown(gaveUp)}; try again");
             return ExitCode.InternalError;
         }
 
@@ -160,7 +160,7 @@ internal static class BrowserCommand
 
         if (named.FirstOrDefault(name => Parse(name) is null) is { } unknown)
         {
-            context.Stderr.WriteLine($"{verb}: unknown browser '{DoctorCommand.Shown(unknown)}'; name {Names}");
+            context.Refuse($"{verb}: unknown browser '{DoctorCommand.Shown(unknown)}'; name {Names}");
             context.Stderr.WriteLine($"see {verb} --help");
             return ExitCode.UsageError;
         }
@@ -242,7 +242,7 @@ internal static class BrowserCommand
     private static void Done(CliContext context, HostBrowser browser, string what)
     {
         var style = context.ConsoleStyle;
-        var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         context.Stderr.WriteLine($"  {done} {browser} {style.Glyph(context.Stderr, Mark.Dot)} {what}");
     }
 

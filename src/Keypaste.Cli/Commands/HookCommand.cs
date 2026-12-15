@@ -98,7 +98,7 @@ internal static class HookCommand
 
         if (context.ProcessPath is not { } path || !Path.IsPathFullyQualified(path))
         {
-            context.Stderr.WriteLine("keypaste hook init: cannot tell where this keypaste is, so the hook could not name it");
+            context.Refuse("keypaste hook init: cannot tell where this keypaste is, so the hook could not name it");
             return ExitCode.InternalError;
         }
 
@@ -111,11 +111,11 @@ internal static class HookCommand
     {
         if (!EnvProfileNames.IsValid(line.GetValue(_stageName)!, out var error))
         {
-            context.Stderr.WriteLine($"keypaste stage: {error}");
+            context.Refuse($"keypaste stage: {error}");
             return ExitCode.UsageError;
         }
 
-        context.Stderr.WriteLine(
+        context.Refuse(
             "keypaste stage: this terminal doesn't run keypaste's shell hook, which loads a stage; "
             + $"`keypaste hook zsh` (or bash, fish, pwsh) prints the line that adds it, and `keypaste run --stage <stage>` runs one command with a stage");
         return ExitCode.UsageError;
@@ -130,7 +130,7 @@ internal static class HookCommand
 
         if (!int.TryParse(line.GetValue(_shellPid), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) || pid <= 1)
         {
-            context.Stderr.WriteLine("keypaste hook export: --shell-pid takes the shell's process id");
+            context.Refuse("keypaste hook export: --shell-pid takes the shell's process id");
             return ExitCode.UsageError;
         }
 
@@ -138,7 +138,7 @@ internal static class HookCommand
 
         if (chosen is not null && !EnvProfileNames.IsValid(chosen, out var stageError))
         {
-            context.Stderr.WriteLine($"keypaste stage: {stageError}");
+            context.Refuse($"keypaste stage: {stageError}");
             return ExitCode.UsageError;
         }
 

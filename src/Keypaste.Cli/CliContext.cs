@@ -61,6 +61,9 @@ internal sealed class CliContext
     /// <summary>How output is coloured and marked on a terminal, and left plain everywhere else.</summary>
     internal required IConsoleStyle ConsoleStyle { get; init; }
 
+    /// <summary>Writes a refusal or error to stderr in the danger tone, what to do after it muted.</summary>
+    internal void Refuse(string line) => Stderr.WriteLine(ConsoleStyle.Refusal(Stderr, line));
+
     /// <summary>Whether stdout reaches a terminal rather than a pipe or a file, whether or not it is coloured.</summary>
     internal bool StdoutIsTerminal { get; init; }
 

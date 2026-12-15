@@ -31,7 +31,7 @@ internal static class UseCommand
         {
             if (ChosenVault.Read(home) is not { } chosen)
             {
-                context.Stderr.WriteLine("keypaste use: no vault is chosen. Open one in the keypaste app or run `keypaste use <path>`.");
+                context.Refuse("keypaste use: no vault is chosen. Open one in the keypaste app or run `keypaste use <path>`.");
                 return ExitCode.NotFound;
             }
 
@@ -43,7 +43,7 @@ internal static class UseCommand
 
         if (!File.Exists(path))
         {
-            context.Stderr.WriteLine($"keypaste use: no vault at '{path}'. Create it with `keypaste init {path}`.");
+            context.Refuse($"keypaste use: no vault at '{path}'. Create it with `keypaste init {path}`.");
             return ExitCode.NotFound;
         }
 
@@ -55,15 +55,15 @@ internal static class UseCommand
                 return ExitCode.Success;
 
             case ChooseOutcome.Unreadable:
-                context.Stderr.WriteLine($"keypaste use: {KeypasteHome.SettingsPath(home)} could not be read, so it was left as it is. Fix or delete it, then try again.");
+                context.Refuse($"keypaste use: {KeypasteHome.SettingsPath(home)} could not be read, so it was left as it is. Fix or delete it, then try again.");
                 return ExitCode.InternalError;
 
             case ChooseOutcome.Unrecordable:
-                context.Stderr.WriteLine($"keypaste use: '{path}' holds a quote, a control character or a backslash, which app.toml cannot record. Move or rename the vault, or name it with --vault.");
+                context.Refuse($"keypaste use: '{path}' holds a quote, a control character or a backslash, which app.toml cannot record. Move or rename the vault, or name it with --vault.");
                 return ExitCode.UsageError;
 
             default:
-                context.Stderr.WriteLine($"keypaste use: {KeypasteHome.SettingsPath(home)} could not be written.");
+                context.Refuse($"keypaste use: {KeypasteHome.SettingsPath(home)} could not be written.");
                 return ExitCode.InternalError;
         }
     }

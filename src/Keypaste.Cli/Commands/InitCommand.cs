@@ -18,7 +18,7 @@ internal static class InitCommand
 
         if (positional is not null && flag is not null)
         {
-            context.Stderr.WriteLine("keypaste init: give the vault path once, not both positionally and with --vault");
+            context.Refuse("keypaste init: give the vault path once, not both positionally and with --vault");
             return ExitCode.UsageError;
         }
 
@@ -29,7 +29,7 @@ internal static class InitCommand
         }
         else if (!VaultLocator.TryResolve(line, context.Environment, out path, out _))
         {
-            context.Stderr.WriteLine("keypaste init: give the path of the vault to create: keypaste init <path>");
+            context.Refuse("keypaste init: give the path of the vault to create: keypaste init <path>");
             return ExitCode.UsageError;
         }
 
@@ -37,7 +37,7 @@ internal static class InitCommand
         // password twice before being told the file was never going to be written.
         if (VaultCreation.Inspect(path) == VaultDestination.Occupied)
         {
-            context.Stderr.WriteLine($"keypaste init: '{path}' already exists");
+            context.Refuse($"keypaste init: '{path}' already exists");
             return ExitCode.UsageError;
         }
 
@@ -73,19 +73,19 @@ internal static class InitCommand
                         break;
 
                     case VaultCreationOutcome.PathAlreadyExists:
-                        context.Stderr.WriteLine($"keypaste init: '{path}' already exists");
+                        context.Refuse($"keypaste init: '{path}' already exists");
                         return ExitCode.UsageError;
 
                     case VaultCreationOutcome.EmptyPassword:
-                        context.Stderr.WriteLine("keypaste: the master password cannot be empty");
+                        context.Refuse("keypaste: the master password cannot be empty");
                         return ExitCode.AuthFailed;
 
                     case VaultCreationOutcome.PasswordsDoNotMatch:
-                        context.Stderr.WriteLine("keypaste: the passwords do not match");
+                        context.Refuse("keypaste: the passwords do not match");
                         return ExitCode.AuthFailed;
 
                     default:
-                        context.Stderr.WriteLine($"keypaste init: {failure}");
+                        context.Refuse($"keypaste init: {failure}");
                         return ExitCode.InternalError;
                 }
             }

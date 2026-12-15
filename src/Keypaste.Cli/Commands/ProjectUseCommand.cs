@@ -92,7 +92,7 @@ internal static class ProjectUseCommand
 
             if (!made.Sealed)
             {
-                context.Stderr.WriteLine($"keypaste project use: {EnvReferenceFile.FileName} could not be sealed: {Shown(made.Problem)}");
+                context.Refuse($"keypaste project use: {EnvReferenceFile.FileName} could not be sealed: {Shown(made.Problem)}");
                 return named is not null && made.Record is null && existing is null ? ExitCode.NotFound : ExitCode.UsageError;
             }
 
@@ -104,7 +104,7 @@ internal static class ProjectUseCommand
 
             if (!FolderSeal.TryReplace(found, existing, made.Text, out var writeProblem))
             {
-                context.Stderr.WriteLine($"keypaste project use: {Shown(writeProblem)}");
+                context.Refuse($"keypaste project use: {Shown(writeProblem)}");
                 return ExitCode.InternalError;
             }
 
@@ -117,7 +117,7 @@ internal static class ProjectUseCommand
             var style = context.ConsoleStyle;
             var dot = style.Glyph(context.Stderr, Mark.Dot);
             context.Stderr.WriteLine(
-                $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} sealed {EnvReferenceFile.FileName} for {Shown(made.Record.Name)}" +
+                $"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} sealed {EnvReferenceFile.FileName} for {Shown(made.Record.Name)}" +
                 (allowed ? $" {dot} this folder allowed on this computer" : string.Empty) +
                 (literals > 0 ? $" {dot} {literals} literal{(literals == 1 ? string.Empty : "s")} in the clear" : string.Empty));
 
@@ -238,7 +238,7 @@ internal static class ProjectUseCommand
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste project use: {message}");
+        context.Refuse($"keypaste project use: {message}");
         return ExitCode.UsageError;
     }
 }

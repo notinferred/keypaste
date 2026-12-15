@@ -107,7 +107,7 @@ internal static class LogCommand
         // had. This is the same reasoning as `verify` refusing to call a missing file intact.
         if (report.Verdict == AuditChainVerdict.Unreadable)
         {
-            context.Stderr.WriteLine($"keypaste log: {path} could not be checked: {report.Error}");
+            context.Refuse($"keypaste log: {path} could not be checked: {report.Error}");
             context.Stderr.WriteLine("keypaste log: nothing below has been verified against the chain.");
             return ExitCode.InternalError;
         }
@@ -130,7 +130,7 @@ internal static class LogCommand
 
         int CouldNotRead(string error)
         {
-            context.Stderr.WriteLine($"keypaste log: {path} could not be read: {error}");
+            context.Refuse($"keypaste log: {path} could not be read: {error}");
             return ExitCode.InternalError;
         }
     }

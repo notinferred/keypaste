@@ -138,7 +138,7 @@ internal static class AgentsCommand
 
         if (kind == RulesChangeKind.Remove && !rules.Agents.Any(known => string.Equals(known.Name, agent, StringComparison.Ordinal)))
         {
-            context.Stderr.WriteLine($"{verb}: this computer knows no agent named {Shown(agent)}, so nothing was removed");
+            context.Refuse($"{verb}: this computer knows no agent named {Shown(agent)}, so nothing was removed");
             return ExitCode.UsageError;
         }
 
@@ -161,7 +161,7 @@ internal static class AgentsCommand
 
         if (kind is RulesChangeKind.RunOn or RulesChangeKind.EveryRunOn)
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 $"{verb}: the keypaste app does not have the vault unlocked, and only the app can seal a change that lets agents run commands. "
                 + "Unlock the vault in the keypaste app, then run this again.");
             return ExitCode.InternalError;
@@ -169,7 +169,7 @@ internal static class AgentsCommand
 
         if (loosens)
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 $"{verb}: this would give {shown} more than it gets now, which holds only once you allow it in the keypaste app, "
                 + "and the keypaste app does not have the vault unlocked to ask you. Unlock the vault in the keypaste app, then run this again.");
             return ExitCode.InternalError;
@@ -191,13 +191,13 @@ internal static class AgentsCommand
         }
         catch (ArgumentException refused)
         {
-            context.Stderr.WriteLine($"{verb}: {refused.Message}");
+            context.Refuse($"{verb}: {refused.Message}");
             return ExitCode.UsageError;
         }
 
         if (!file.TryWrite(changed, seal: null, out problem))
         {
-            context.Stderr.WriteLine($"{verb}: nothing was changed: {problem}");
+            context.Refuse($"{verb}: nothing was changed: {problem}");
             return ExitCode.InternalError;
         }
 
@@ -224,7 +224,7 @@ internal static class AgentsCommand
         {
             if (attachment.Refusal is { } refusal)
             {
-                context.Stderr.WriteLine($"{verb}: {EntryNameSanitizer.SanitizeProse(refusal, 512).Text}");
+                context.Refuse($"{verb}: {EntryNameSanitizer.SanitizeProse(refusal, 512).Text}");
                 return ExitCode.InternalError;
             }
 
@@ -240,13 +240,13 @@ internal static class AgentsCommand
 
         if (reply is null)
         {
-            context.Stderr.WriteLine($"{verb}: {_noAnswer}");
+            context.Refuse($"{verb}: {_noAnswer}");
             return ExitCode.InternalError;
         }
 
         if (!reply.Changed)
         {
-            context.Stderr.WriteLine($"{verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 512).Text}");
+            context.Refuse($"{verb}: {EntryNameSanitizer.SanitizeProse(reply.Reason, 512).Text}");
             return reply.Refusal is { } method && EditLines.IsRefusal(method) ? ExitCode.Refused : ExitCode.InternalError;
         }
 
@@ -321,7 +321,7 @@ internal static class AgentsCommand
     private static void Done(CliContext context, string shown, string what)
     {
         var style = context.ConsoleStyle;
-        var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         var dot = style.Glyph(context.Stderr, Mark.Dot);
         context.Stderr.WriteLine($"  {done} {shown} {dot} {what}");
     }
@@ -404,7 +404,7 @@ internal static class AgentsCommand
         string Line(string[] cells) =>
             ("  " + string.Concat(widths.Select((width, column) => cells[column].PadRight(width) + "  ")) + cells[^1]).TrimEnd();
 
-        writer.WriteLine(style.Paint(writer, Tone.Muted, Line(headings)));
+        writer.WriteLine(style.Paint(writer, Tone.Dim, Line(headings)));
 
         foreach (var row in rows)
         {
@@ -517,13 +517,13 @@ internal static class AgentsCommand
 
     private static int Malformed(CliContext context, string verb, string problem)
     {
-        context.Stderr.WriteLine($"{verb}: {problem}; fix it or delete it, which asks about every value again");
+        context.Refuse($"{verb}: {problem}; fix it or delete it, which asks about every value again");
         return ExitCode.InternalError;
     }
 
     private static int Usage(CliContext context, string verb, string error)
     {
-        context.Stderr.WriteLine($"{verb}: {error}");
+        context.Refuse($"{verb}: {error}");
         context.Stderr.WriteLine($"see {verb} --help");
         return ExitCode.UsageError;
     }

@@ -56,7 +56,7 @@ internal static class CliApp
 
             // The removed spellings are refused before anything parses, their help included.
             case [..] when ReservedNames.Of(args) is { } reserved:
-                context.Stderr.WriteLine(reserved.Said);
+                context.Refuse(reserved.Said);
                 return ExitCode.UsageError;
         }
 
@@ -72,7 +72,7 @@ internal static class CliApp
         if (Syntax.Problem(line, args) is { } problem)
         {
             var path = Syntax.Path(line);
-            context.Stderr.WriteLine($"{path}: {problem}{OperandHint(line, problem)}");
+            context.Refuse($"{path}: {problem}{OperandHint(line, problem)}");
             context.Stderr.WriteLine($"see {path} --help");
             return ExitCode.UsageError;
         }
@@ -131,9 +131,9 @@ internal static class CliApp
     /// <summary>Parses a whole command line, its verb first, without running anything.</summary>
     internal static ParseResult Parse(string[] args) => _root.Parse(args, Syntax.Parsing);
 
-    /// <summary>A verb's help: its name amber and its headings grey on a terminal, plain anywhere else.</summary>
+    /// <summary>A verb's help: its name blue and its headings dim on a terminal, plain anywhere else.</summary>
     internal static void WriteHelp(TextWriter writer, ParseResult line, IConsoleStyle style) =>
-        Syntax.WriteHelp(writer, line, text => style.Paint(writer, Tone.Accent, text), text => style.Paint(writer, Tone.Muted, text));
+        Syntax.WriteHelp(writer, line, text => style.Paint(writer, Tone.Accent, text), text => style.Paint(writer, Tone.Dim, text));
 
     /// <summary>The verbs, grouped as a person looks for them, in the order they are printed.</summary>
     /// <remarks>
@@ -156,7 +156,7 @@ internal static class CliApp
         ("VAULT",
         [
             ImportCommand.Command, AccountCommand.Command, BrowserCommand.Command, LockCommand.Command, InitCommand.Command,
-            UseCommand.Command, AccessCommand.Command,
+            UseCommand.Command, UnlockMethodsCommand.Command,
         ]),
     ];
 
@@ -175,37 +175,42 @@ internal static class CliApp
         root.Subcommands.Add(UpdateCommand.Command);
         root.Subcommands.Add(UninstallCommand.Command);
 
+        // A renamed command keeps working under its former name through 1.x, out of help.
+        root.Subcommands.Add(UnlockMethodsCommand.Former);
+
         return root;
     }
 
-    /// <summary>The top-level help: verbs amber and headings grey on a terminal, plain anywhere else.</summary>
+    /// <summary>The top-level help: verbs blue, headings dim and the summary grey on a terminal, plain anywhere else.</summary>
     internal static void WriteUsage(TextWriter writer, IConsoleStyle style)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(style);
 
-        var column = _groups.SelectMany(group => group.Verbs).Max(verb => verb.Name.Length) + 2;
+        // A name longer than the column is followed by two spaces, so one long name doesn't push every summary past 80 columns.
+        const int column = 10;
         string Muted(string text) => style.Paint(writer, Tone.Muted, text);
+        string Heading(string text) => style.Paint(writer, Tone.Dim, text);
 
         writer.WriteLine($"keypaste {CoreInfo.Version}{Muted($" {style.Glyph(writer, Mark.Dot)} a simple, local password manager on your KeePass file")}");
         writer.WriteLine();
-        writer.WriteLine(Muted("USAGE"));
+        writer.WriteLine(Heading("USAGE"));
         writer.WriteLine("  keypaste <command> [flags]");
 
         foreach (var (heading, verbs) in _groups)
         {
             writer.WriteLine();
-            writer.WriteLine(Muted(heading));
+            writer.WriteLine(Heading(heading));
 
             foreach (var verb in verbs)
             {
                 var summary = (verb.Description ?? "").Split('\n')[0];
-                writer.WriteLine($"  {style.Paint(writer, Tone.Accent, verb.Name)}{new string(' ', column - verb.Name.Length)}{summary}");
+                writer.WriteLine($"  {style.Paint(writer, Tone.Accent, verb.Name)}{new string(' ', Math.Max(2, column - verb.Name.Length))}{summary}");
             }
         }
 
         writer.WriteLine();
-        writer.WriteLine(Muted("FLAGS"));
+        writer.WriteLine(Heading("FLAGS"));
         writer.WriteLine($"  --vault <path>    which vault to use, or set {VaultLocator.EnvironmentVariable}");
         writer.WriteLine($"  --keyfile <path>  the key file it needs too, or set {VaultLocator.KeyfileEnvironmentVariable}");
         writer.WriteLine("  --json            machine-readable output from every command a script reads");
@@ -214,7 +219,7 @@ internal static class CliApp
         writer.WriteLine("  version prints the version, and update says how to update this copy.");
         writer.WriteLine("  uninstall removes what keypaste added to this computer.");
         writer.WriteLine();
-        writer.WriteLine(Muted("EXIT CODES"));
+        writer.WriteLine(Heading("EXIT CODES"));
         writer.WriteLine("  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered");
         writer.WriteLine("  6 every AI tool refused (setup)  7 something to fix (doctor)");
         writer.WriteLine("  8 refused: you or a rule you set said no");

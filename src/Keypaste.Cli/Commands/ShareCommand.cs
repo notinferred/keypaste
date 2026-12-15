@@ -187,7 +187,7 @@ internal static class ShareCommand
             }
             else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
             {
-                context.Stderr.WriteLine(uncopied(clipboardError));
+                context.Refuse(uncopied(clipboardError));
                 return ExitCode.InternalError;
             }
             else
@@ -233,7 +233,7 @@ internal static class ShareCommand
         {
             if (done is not { Handover: { } handover, Names: [var id, ..] })
             {
-                asked.Stderr.WriteLine("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Settings › Share links");
+                asked.Refuse("keypaste share: the keypaste app said the link was made but did not hand it over; end it in the app's Settings › Share links");
                 return ExitCode.InternalError;
             }
 

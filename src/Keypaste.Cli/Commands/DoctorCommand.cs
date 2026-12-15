@@ -102,7 +102,7 @@ internal static class DoctorCommand
 
     private static string Marked(TextWriter writer, IConsoleStyle style, HealthStatus status) => status switch
     {
-        HealthStatus.Ok => style.Paint(writer, Tone.Ok, style.Glyph(writer, Mark.Done)),
+        HealthStatus.Ok => style.Paint(writer, Tone.Success, style.Glyph(writer, Mark.Done)),
         HealthStatus.Fix => style.Paint(writer, Tone.Danger, ConsoleMarks.Carried(writer, "✗", "x")),
         _ => style.Paint(writer, Tone.Muted, style.Glyph(writer, Mark.Dot)),
     };

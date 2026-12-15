@@ -172,7 +172,7 @@ internal static class ShareOpenCommand
         {
             if (attachment is not { Client: { } client, Session: { } session })
             {
-                context.Stderr.WriteLine($"keypaste: {attachment.Refusal ?? refusal}");
+                context.Refuse($"keypaste: {attachment.Refusal ?? refusal}");
                 return ExitCode.InternalError;
             }
 
@@ -236,7 +236,7 @@ internal static class ShareOpenCommand
 
         if (!assumeYes && !EditLines.Confirmed(context.Prompt.ReadLine("Open it? [y/N] ")))
         {
-            context.Stderr.WriteLine("Cancelled. No view was used.");
+            context.Refuse("Cancelled. No view was used.");
             return ExitCode.Refused;
         }
 

@@ -62,7 +62,7 @@ internal static class UpdateCommand
 
         if (latest is null)
         {
-            context.Stderr.WriteLine("keypaste update: dl.keypaste.com did not answer; check your connection and try again");
+            context.Refuse("keypaste update: dl.keypaste.com did not answer; check your connection and try again");
             return ExitCode.InternalError;
         }
 
@@ -86,7 +86,7 @@ internal static class UpdateCommand
     {
         if (current)
         {
-            return "this copy is up to date";
+            return route.UpdateCommand is { } later ? $"this copy is up to date; `{later}` updates it when a new version is out" : "this copy is up to date";
         }
 
         return route switch

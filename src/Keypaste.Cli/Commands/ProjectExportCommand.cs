@@ -178,7 +178,7 @@ internal static class ProjectExportCommand
                         ?? ExitCode.NotFound;
 
                 case EnvReferenceExportOutcome.Refused:
-                    context.Stderr.WriteLine($"keypaste project export: {export.Problem}");
+                    context.Refuse($"keypaste project export: {export.Problem}");
                     context.Stderr.WriteLine("Nothing was written.");
                     return ExitCode.InternalError;
 
@@ -186,7 +186,7 @@ internal static class ProjectExportCommand
                     return VaultOverwriteGuard.Refuse("keypaste project export", vaultPath, targetPath!, export.Overwrite, "a .env", context);
 
                 case EnvReferenceExportOutcome.Unwritable:
-                    context.Stderr.WriteLine($"keypaste project export: could not write '{targetPath}': {export.Problem}");
+                    context.Refuse($"keypaste project export: could not write '{targetPath}': {export.Problem}");
                     return ExitCode.InternalError;
             }
 
@@ -198,7 +198,7 @@ internal static class ProjectExportCommand
             var style = context.ConsoleStyle;
             var dot = style.Glyph(context.Stderr, Mark.Dot);
             context.Stderr.WriteLine(
-                $"  {style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done))} " +
+                $"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} " +
                 $"sealed {EnvReferenceFile.FileName} for {project} {dot} loads the stage chosen at run time, {Count(export.Count, "variable")} in {profile} now {dot} safe to commit");
 
             return Exported(context, json, project, profile, targetPath, export.Count, values: false, targetPath is null ? export.Text : null);
@@ -211,11 +211,11 @@ internal static class ProjectExportCommand
         switch (outcome)
         {
             case EnvOutcome.NoProject:
-                context.Stderr.WriteLine($"keypaste project export: no project '{project}'");
+                context.Refuse($"keypaste project export: no project '{project}'");
                 return ExitCode.NotFound;
 
             case EnvOutcome.NoProfile:
-                context.Stderr.WriteLine($"keypaste project export: '{project}' has no '{profile}' stage");
+                context.Refuse($"keypaste project export: '{project}' has no '{profile}' stage");
                 return ExitCode.NotFound;
 
             default:
@@ -231,7 +231,7 @@ internal static class ProjectExportCommand
             return null;
         }
 
-        context.Stderr.WriteLine($"keypaste project export: {repeated}; nothing was written.");
+        context.Refuse($"keypaste project export: {repeated}; nothing was written.");
         return ExitCode.InternalError;
     }
 
@@ -243,7 +243,7 @@ internal static class ProjectExportCommand
             return null;
         }
 
-        context.Stderr.WriteLine(
+        context.Refuse(
             $"keypaste project export: {EntryNameSanitizer.Sanitize(named.Key).Text} is a custom field named like a standard one, which keypaste never releases ({EntryName.Shown(named.Entry)}); nothing was written.");
         return ExitCode.InternalError;
     }
@@ -260,7 +260,7 @@ internal static class ProjectExportCommand
         }
 
         var reasons = string.Join("; ", refused.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {problem.Reason}"));
-        context.Stderr.WriteLine($"keypaste project export: {reasons}; nothing was written.");
+        context.Refuse($"keypaste project export: {reasons}; nothing was written.");
         return ExitCode.InternalError;
     }
 
@@ -328,7 +328,7 @@ internal static class ProjectExportCommand
 
         if (!DotEnvWriter.TryFormat(variables, out var file, out var formatError))
         {
-            context.Stderr.WriteLine($"keypaste project export: '{setName}' {formatError}");
+            context.Refuse($"keypaste project export: '{setName}' {formatError}");
             context.Stderr.WriteLine("Nothing was written.");
             return ExitCode.InternalError;
         }
@@ -351,7 +351,7 @@ internal static class ProjectExportCommand
     {
         if (count > 0)
         {
-            context.ConsoleStyle.Alarm(context.Stderr, "! plaintext secrets are going to stdout");
+            context.ConsoleStyle.Alarm(context.Stderr, "! plaintext secrets are going to stdout", Tone.Warn);
             context.Stderr.WriteLine(
                 $"  {setName} has {Count(count, "value")}, and they are about to leave the vault in the");
             context.Stderr.WriteLine("  clear. Whatever you pipe them into now owns a copy.");
@@ -398,7 +398,7 @@ internal static class ProjectExportCommand
         // No secret, no alarm. Shouting about an empty file is how a warning becomes furniture.
         if (count > 0)
         {
-            context.ConsoleStyle.Alarm(context.Stderr, "! plaintext secrets are about to be written to disk");
+            context.ConsoleStyle.Alarm(context.Stderr, "! plaintext secrets are about to be written to disk", Tone.Warn);
             context.Stderr.WriteLine(
                 $"  {targetPath} will hold {Count(count, "value")} from {setName} in the clear. Anything");
             context.Stderr.WriteLine(
@@ -418,7 +418,7 @@ internal static class ProjectExportCommand
             var answer = context.Prompt.ReadLine($"Write {Count(count, "value")} to '{targetPath}'? [y/N] ");
             if (answer is null || !answer.Trim().StartsWith('y') && !answer.Trim().StartsWith('Y'))
             {
-                context.Stderr.WriteLine("Cancelled.");
+                context.Refuse("Cancelled.");
                 return ExitCode.Refused;
             }
         }
@@ -432,7 +432,7 @@ internal static class ProjectExportCommand
 
         if (!DotEnvFile.TryWrite(targetPath, file.Utf8.Span, force, out var writeError))
         {
-            context.Stderr.WriteLine($"keypaste project export: could not write '{targetPath}': {writeError}");
+            context.Refuse($"keypaste project export: could not write '{targetPath}': {writeError}");
             return ExitCode.InternalError;
         }
 
@@ -467,7 +467,7 @@ internal static class ProjectExportCommand
 
     private static int Fail(CliContext context, string message)
     {
-        context.Stderr.WriteLine($"keypaste project export: {message}");
+        context.Refuse($"keypaste project export: {message}");
         return ExitCode.UsageError;
     }
 }

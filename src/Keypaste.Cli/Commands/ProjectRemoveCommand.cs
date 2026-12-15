@@ -23,7 +23,7 @@ internal static class ProjectRemoveCommand
     {
         if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
-            context.Stderr.WriteLine($"keypaste project rm: {stageError}");
+            context.Refuse($"keypaste project rm: {stageError}");
             return ExitCode.UsageError;
         }
 
@@ -34,7 +34,7 @@ internal static class ProjectRemoveCommand
 
         if (key is null)
         {
-            context.Stderr.WriteLine("keypaste project rm: expected KEY");
+            context.Refuse("keypaste project rm: expected KEY");
             return ExitCode.UsageError;
         }
         var assumeYes = line.GetValue(CliOptions.Yes);
@@ -44,19 +44,19 @@ internal static class ProjectRemoveCommand
         // have a confirmation answered by whatever the next line of stdin happens to be.
         if (!assumeYes && !context.Prompt.IsInteractive)
         {
-            context.Stderr.WriteLine("keypaste project rm: --yes is required when stdin is not a terminal");
+            context.Refuse("keypaste project rm: --yes is required when stdin is not a terminal");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste project rm: {locateError}");
+            context.Refuse($"keypaste project rm: {locateError}");
             return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
-            context.Stderr.WriteLine($"keypaste project rm: {projectError}");
+            context.Refuse($"keypaste project rm: {projectError}");
             return ExitCode.UsageError;
         }
 
@@ -73,7 +73,7 @@ internal static class ProjectRemoveCommand
         {
             if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
             {
-                context.Stderr.WriteLine($"keypaste project rm: {unverified}");
+                context.Refuse($"keypaste project rm: {unverified}");
                 return ExitCode.UsageError;
             }
 
@@ -90,7 +90,7 @@ internal static class ProjectRemoveCommand
                 var answer = context.Prompt.ReadLine($"Remove {key} from {check.Preview!.Item}? Its value stays in the item's history. [y/N] ");
                 if (!EditLines.Confirmed(answer))
                 {
-                    context.Stderr.WriteLine("Cancelled.");
+                    context.Refuse("Cancelled.");
                     return ExitCode.Refused;
                 }
             }

@@ -71,7 +71,7 @@ internal static class ImportCommand
 
         if (inPlace && into is not null)
         {
-            context.Stderr.WriteLine(line.GetValue(InPlace)
+            context.Refuse(line.GetValue(InPlace)
                 ? "keypaste import: --into copies into a vault, and --in-place keeps editing the file itself; choose one"
                 : $"keypaste import: --into needs a vault to copy into: pass --vault or set {VaultLocator.EnvironmentVariable}");
             return ExitCode.UsageError;
@@ -80,14 +80,14 @@ internal static class ImportCommand
         // A dry run's plan is a table for a person; --json reports what an import wrote.
         if (line.GetValue(CliOptions.Json) && line.GetValue(DryRun))
         {
-            context.Stderr.WriteLine("keypaste import: --json reports what an import wrote, and --dry-run writes nothing; choose one");
+            context.Refuse("keypaste import: --json reports what an import wrote, and --dry-run writes nothing; choose one");
             return ExitCode.UsageError;
         }
 
         var source = Path.GetFullPath(line.GetValue(_file)!);
         if (!File.Exists(source))
         {
-            context.Stderr.WriteLine($"keypaste import: no file at '{source}'");
+            context.Refuse($"keypaste import: no file at '{source}'");
             return ExitCode.NotFound;
         }
 
@@ -98,13 +98,13 @@ internal static class ImportCommand
                 return exported;
             }
 
-            context.Stderr.WriteLine($"keypaste import: {probeError}");
+            context.Refuse($"keypaste import: {probeError}");
             return ExitCode.InternalError;
         }
 
         if (line.GetValue(SkipExisting))
         {
-            context.Stderr.WriteLine("keypaste import: --skip-existing is for another password manager's export; a KeePass file's items are all copied");
+            context.Refuse("keypaste import: --skip-existing is for another password manager's export; a KeePass file's items are all copied");
             return ExitCode.UsageError;
         }
 
@@ -117,13 +117,13 @@ internal static class ImportCommand
         {
             if (!File.Exists(target))
             {
-                context.Stderr.WriteLine($"keypaste import: no vault at '{target}'");
+                context.Refuse($"keypaste import: no vault at '{target}'");
                 return ExitCode.NotFound;
             }
 
             if (PathIdentity.SameFile(source, target))
             {
-                context.Stderr.WriteLine("keypaste import: that is the vault you are importing into");
+                context.Refuse("keypaste import: that is the vault you are importing into");
                 return ExitCode.UsageError;
             }
         }
@@ -189,7 +189,7 @@ internal static class ImportCommand
 
         if (Report(plan, source.Check(vault, plan), context))
         {
-            context.Stderr.WriteLine("keypaste import: nothing was written");
+            context.Refuse("keypaste import: nothing was written");
             return ExitCode.UsageError;
         }
 
@@ -197,7 +197,7 @@ internal static class ImportCommand
         vault.Save();
 
         var style = context.ConsoleStyle;
-        var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+        var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         context.Stderr.WriteLine(
             $"  {done} {string.Join(Dot(context), Count(result.Entries, "item", "items"), Count(source.ProjectCount, "project", "projects"), $"copied into {EntryNameSanitizer.SanitizePath(plan.Into).Text}")}");
 
@@ -218,7 +218,7 @@ internal static class ImportCommand
         {
             (items, projects) = (opened.EntryCount, opened.ProjectCount);
             var style = context.ConsoleStyle;
-            var done = style.Paint(context.Stderr, Tone.Ok, style.Glyph(context.Stderr, Mark.Done));
+            var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
             context.Stderr.WriteLine(
                 $"  {done} {string.Join(Dot(context), Count(opened.EntryCount, "item", "items"), Count(opened.ProjectCount, "project", "projects"), "editing in place")}");
             return ExitCode.Success;
@@ -270,7 +270,7 @@ internal static class ImportCommand
         using var password = context.Prompt.ReadSecret($"Password for {probe.FileName}: ");
         if (password is null)
         {
-            context.Stderr.WriteLine($"keypaste import: no password given for {probe.FileName}");
+            context.Refuse($"keypaste import: no password given for {probe.FileName}");
             return ExitCode.AuthFailed;
         }
 
@@ -283,19 +283,19 @@ internal static class ImportCommand
         }
         catch (InvalidMasterPasswordException) when (opened is null)
         {
-            context.Stderr.WriteLine(keyfile is null
+            context.Refuse(keyfile is null
                 ? $"keypaste import: wrong password for {probe.FileName}"
                 : $"keypaste import: wrong password or key file for {probe.FileName}");
             return ExitCode.AuthFailed;
         }
         catch (UnreadableKeyfileException ex) when (opened is null)
         {
-            context.Stderr.WriteLine($"keypaste import: {ex.Message}");
+            context.Refuse($"keypaste import: {ex.Message}");
             return ExitCode.NotFound;
         }
         catch (VaultException ex) when (opened is null)
         {
-            context.Stderr.WriteLine($"keypaste import: {ex.Message}");
+            context.Refuse($"keypaste import: {ex.Message}");
             return ExitCode.InternalError;
         }
         finally

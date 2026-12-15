@@ -35,7 +35,7 @@ internal static class ShowCommand
     {
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste show: {locateError}");
+            context.Refuse($"keypaste show: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -47,7 +47,7 @@ internal static class ShowCommand
         {
             if (vault.Find(entryPath) is not { } entry)
             {
-                context.Stderr.WriteLine($"keypaste show: no item '{EditLines.Shown(entryPath)}'");
+                context.Refuse($"keypaste show: no item '{EditLines.Shown(entryPath)}'");
                 return ExitCode.NotFound;
             }
 

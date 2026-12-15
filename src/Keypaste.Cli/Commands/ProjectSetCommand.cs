@@ -43,13 +43,13 @@ internal static class ProjectSetCommand
     {
         if (!GenerateOption.TryRead(line, out var recipe, out var recipeError))
         {
-            context.Stderr.WriteLine($"keypaste project set: {recipeError}");
+            context.Refuse($"keypaste project set: {recipeError}");
             return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryStage(line, out var named, out var stageError))
         {
-            context.Stderr.WriteLine($"keypaste project set: {stageError}");
+            context.Refuse($"keypaste project set: {stageError}");
             return ExitCode.UsageError;
         }
 
@@ -60,7 +60,7 @@ internal static class ProjectSetCommand
 
         if (assignment is null)
         {
-            context.Stderr.WriteLine("keypaste project set: expected KEY[=value]");
+            context.Refuse("keypaste project set: expected KEY[=value]");
             return ExitCode.UsageError;
         }
 
@@ -71,26 +71,26 @@ internal static class ProjectSetCommand
 
         if (key.Length == 0)
         {
-            context.Stderr.WriteLine("keypaste project set: the variable name cannot be empty");
+            context.Refuse("keypaste project set: the variable name cannot be empty");
             return ExitCode.UsageError;
         }
 
         if (recipe is not null && inlineValue is not null)
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 "keypaste project set: give a value or --generate, not both");
             return ExitCode.UsageError;
         }
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste project set: {locateError}");
+            context.Refuse($"keypaste project set: {locateError}");
             return ExitCode.UsageError;
         }
 
         if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
         {
-            context.Stderr.WriteLine($"keypaste project set: {projectError}");
+            context.Refuse($"keypaste project set: {projectError}");
             return ExitCode.UsageError;
         }
 
@@ -100,13 +100,13 @@ internal static class ProjectSetCommand
         {
             if (!FieldTypes.TryParse(token, out var parsed))
             {
-                context.Stderr.WriteLine($"keypaste project set: '{EntryNameSanitizer.Sanitize(token).Text}' is not a type; use one of {string.Join(", ", FieldTypes.All.Where(each => EnvStore.IsSettableType(each.Type, out _)).Select(each => each.Token))}");
+                context.Refuse($"keypaste project set: '{EntryNameSanitizer.Sanitize(token).Text}' is not a type; use one of {string.Join(", ", FieldTypes.All.Where(each => EnvStore.IsSettableType(each.Type, out _)).Select(each => each.Token))}");
                 return ExitCode.UsageError;
             }
 
             if (!EnvStore.IsSettableType(parsed, out var unsettable))
             {
-                context.Stderr.WriteLine($"keypaste project set: {unsettable}");
+                context.Refuse($"keypaste project set: {unsettable}");
                 return ExitCode.UsageError;
             }
 
@@ -139,7 +139,7 @@ internal static class ProjectSetCommand
 
             if (secret is null)
             {
-                asked.Stderr.WriteLine("keypaste project set: no value given");
+                asked.Refuse($"keypaste project set: {SetCommand.NoValueGiven}");
                 return null;
             }
 
@@ -159,7 +159,7 @@ internal static class ProjectSetCommand
         {
             if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
             {
-                context.Stderr.WriteLine($"keypaste project set: {unverified}");
+                context.Refuse($"keypaste project set: {unverified}");
                 return ExitCode.UsageError;
             }
 

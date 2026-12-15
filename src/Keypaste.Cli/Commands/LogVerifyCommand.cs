@@ -43,7 +43,7 @@ internal static class LogVerifyCommand
         var expected = line.GetValue(_expect);
         if (expected is not null && !AuditChainVerifier.IsHash(expected))
         {
-            context.Stderr.WriteLine(
+            context.Refuse(
                 "keypaste log verify: --expect takes a hash from an earlier run - 64 lowercase hex characters");
 
             return ExitCode.UsageError;
@@ -66,7 +66,7 @@ internal static class LogVerifyCommand
 
         if (!VaultLocator.TryResolve(line, context.Environment, out var vaultPath, out var locateError))
         {
-            context.Stderr.WriteLine($"keypaste log verify: {locateError}");
+            context.Refuse($"keypaste log verify: {locateError}");
             return ExitCode.UsageError;
         }
 
@@ -139,7 +139,7 @@ internal static class LogVerifyCommand
     {
         if (report.Verdict == AuditChainVerdict.Unreadable)
         {
-            context.Stderr.WriteLine($"keypaste log verify: {path} could not be read: {report.Error}");
+            context.Refuse($"keypaste log verify: {path} could not be read: {report.Error}");
             return ExitCode.InternalError;
         }
 
@@ -239,7 +239,7 @@ internal static class LogVerifyCommand
 
     private static int NoLog(string path, CliContext context)
     {
-        context.Stderr.WriteLine($"keypaste log verify: there is no log at {path}");
+        context.Refuse($"keypaste log verify: there is no log at {path}");
         context.Stderr.WriteLine("keypaste log verify: nothing was checked, which is not the same as nothing being wrong");
         return ExitCode.NotFound;
     }

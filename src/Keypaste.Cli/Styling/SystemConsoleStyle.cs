@@ -75,18 +75,18 @@ internal sealed class SystemConsoleStyle : IConsoleStyle
     }
 
     /// <inheritdoc/>
-    public void Alarm(TextWriter writer, string text)
+    public void Alarm(TextWriter writer, string text, Tone tone = Tone.Danger)
     {
         ArgumentNullException.ThrowIfNull(writer);
 
         switch (ColouringOf(writer))
         {
             case Colouring.Escapes:
-                writer.WriteLine(Escape(Tone.Danger) + text + Reset);
+                writer.WriteLine(Escape(tone) + text + Reset);
                 break;
 
             case Colouring.ConsoleAttribute:
-                _terminal.WriteLine(writer, text, ConsoleColor.Red);
+                _terminal.WriteLine(writer, text, tone == Tone.Warn ? ConsoleColor.Yellow : ConsoleColor.Red);
                 break;
 
             default:
@@ -117,14 +117,18 @@ internal sealed class SystemConsoleStyle : IConsoleStyle
         : ReferenceEquals(writer, _stderr) ? _stderrColouring
         : Colouring.Plain;
 
+    /// <summary>The tone's escape: DESIGN's colour value in 24-bit, else its nearest of the 256 indexed colours.</summary>
     private string Escape(Tone tone)
     {
         var (red, green, blue, indexed) = tone switch
         {
-            Tone.Accent => (0xF2, 0xB5, 0x44, 214),
-            Tone.Ok => (0x72, 0xD6, 0x99, 78),
-            Tone.Danger => (0xF7, 0x85, 0x7D, 210),
-            _ => (0x8E, 0x90, 0x96, 246),
+            Tone.Accent => (0x8F, 0xB8, 0xFF, 111),
+            Tone.Success => (0x9F, 0xD8, 0xB0, 151),
+            Tone.Danger => (0xFF, 0x9B, 0x9B, 210),
+            Tone.Warn => (0xE8, 0xC3, 0x7A, 180),
+            Tone.Dim => (0x5D, 0x68, 0x78, 60),
+            Tone.Agent => (0xB4, 0xA6, 0xFF, 147),
+            _ => (0x8A, 0x96, 0xA8, 103),
         };
 
         return _truecolor

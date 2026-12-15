@@ -16,7 +16,7 @@ keypaste update
 | By apt | `sudo apt update && sudo apt install --only-upgrade keypaste` |
 | By dnf | `sudo dnf upgrade keypaste` |
 
-keypaste tells a package manager's copy by where that manager puts it and by keypaste's own record in that manager: Homebrew's receipt, Scoop's `install.json`, apt's `keypaste.list`, or rpm naming `keypaste` as the owner. A copy you unpacked into a similar folder is still called an archive. The line starting `›` says what to do next, or that this copy is up to date. On a Mac, when your account can't change the app where it's installed, it says that updating needs an administrator instead.
+keypaste tells a package manager's copy by where that manager puts it and by keypaste's own record in that manager: Homebrew's receipt, Scoop's `install.json`, apt's `keypaste.list`, or rpm naming `keypaste` as the owner. A copy you unpacked into a similar folder is still called an archive. The line starting `›` says what to do next, or that this copy is up to date, naming the command that updates it when a package manager installed it. On a Mac, when your account can't change the app where it's installed, it says that updating needs an administrator instead.
 
 `--json` prints one object: `installed` (null when keypaste can't read its own version), `latest` (null when dl.keypaste.com did not answer), `update_available`, `installed_by` (`app`, `disk_image`, `other_volume`, `archive`, `homebrew`, `scoop`, `apt`, `dnf` or `unknown`) and `update_command` (null unless a package manager installed this copy).
 

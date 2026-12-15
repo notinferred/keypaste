@@ -230,7 +230,7 @@ internal static class ProjectImportCommand
             context.Stderr.WriteLine($"  ({problems.Count - Shown} more not shown)");
         }
 
-        context.Stderr.WriteLine("Nothing was imported.");
+        context.Refuse("Nothing was imported.");
         return ExitCode.UsageError;
     }
 
@@ -298,7 +298,7 @@ internal static class ProjectImportCommand
                 $"Import {Count(plan.Created.Count + plan.Updated.Count, "variable")} into {where}? [y/N] ");
             if (!EditLines.Confirmed(answer))
             {
-                context.Stderr.WriteLine("Cancelled.");
+                context.Refuse("Cancelled.");
                 return ExitCode.Refused;
             }
         }
@@ -440,7 +440,7 @@ internal static class ProjectImportCommand
                 // removal failed, or because something took the original name while it was held.
                 // It is the user's plaintext either way, so it is named rather than dropped, and
                 // whatever is at the original path is left alone.
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste project import: imported, but '{sourcePath}' could not be removed.");
                 context.Stderr.WriteLine(
                     $"The file keypaste read is now at '{detail}'; delete it yourself when you are ready.");
@@ -450,14 +450,14 @@ internal static class ProjectImportCommand
             case SourceCleanup.Unreadable:
                 // The import is already committed, so this is a partial success, and the half that
                 // failed is the half that left plaintext on disk. A script should be able to see that.
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste project import: imported, but '{sourcePath}' could not be established as" +
                     $" unchanged ({detail}), so it was not deleted.");
                 context.Stderr.WriteLine("The file still contains the values.");
                 return ExitCode.InternalError;
 
             default:
-                context.Stderr.WriteLine(
+                context.Refuse(
                     $"keypaste project import: imported, but '{sourcePath}' changed while keypaste was asking,");
                 context.Stderr.WriteLine("so it was not deleted and what it holds now was not imported.");
                 context.Stderr.WriteLine("The file still contains the values.");
@@ -493,7 +493,7 @@ internal static class ProjectImportCommand
             return ExitCode.Success;
         }
 
-        context.Stderr.WriteLine(
+        context.Refuse(
             $"keypaste project import: imported, but '{sourcePath}' changed after keypaste read it, so what");
         context.Stderr.WriteLine("it holds now was not imported and it was not deleted.");
         context.Stderr.WriteLine("The file still contains the values.");

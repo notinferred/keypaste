@@ -31,7 +31,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
     {
         var data = new TheoryData<string, OwnerKind>();
 
-        foreach (var verb in new[] { "set", "set --username", "set --generate", "rm", "rm --field", "set --attach", "set --attach --name", "rm --attachment", "access", "env set", "env rm", "env pull", "env tag", "import" })
+        foreach (var verb in new[] { "set", "set --username", "set --generate", "rm", "rm --field", "set --attach", "set --attach --name", "rm --attachment", "unlock-methods", "env set", "env rm", "env pull", "env tag", "import" })
         {
             data.Add(verb, OwnerKind.DesktopApp);
         }
@@ -64,7 +64,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
         Assert.Contains(
             (holder, verb) switch
             {
-                (OwnerKind.DesktopApp, "access") => "Change its master password or key file there, in Settings › This vault › Vault access › Change…, or run `keypaste lock` and try again.",
+                (OwnerKind.DesktopApp, "unlock-methods") => "Change its master password or key file there, in Settings › This vault › Vault access › Change…, or run `keypaste lock` and try again.",
                 (OwnerKind.DesktopApp, "import") => "Import into it there, with File › Import…, or run `keypaste lock` and try again.",
                 (OwnerKind.DesktopApp, _) => "Make the change there, or run `keypaste lock` and try again.",
                 _ => "Run `keypaste lock` and try again.",
@@ -128,7 +128,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
             "set --attach --name" => ["set", "Work/github", "--attach", Attached(), "--name", "notes.txt", .. vault],
             "rm --attachment" => ["rm", "Work/github", "--attachment", "notes.txt", .. vault],
             "env tag" => ["project", "tag", "ci", "Work/github", "--yes", .. vault],
-            "access" => ["access", "--password", .. vault],
+            "unlock-methods" => ["unlock-methods", "--password", .. vault],
             "env set" => ["project", "set", "ci", "DEPLOY_KEY=held", .. vault],
             "env rm" => ["project", "rm", "ci", "DEPLOY_KEY", "--yes", .. vault],
             "env pull" => ["project", "import", "ci", DotEnv(), "--yes", "--keep", .. vault],

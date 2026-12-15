@@ -99,7 +99,7 @@ internal static class ProjectListCommand
 
             if (catalog.Find(project) is not { } listing)
             {
-                context.Stderr.WriteLine($"keypaste project show: no project '{project}'");
+                context.Refuse($"keypaste project show: no project '{project}'");
                 return ExitCode.NotFound;
             }
 
@@ -138,7 +138,7 @@ internal static class ProjectListCommand
 
         if (environments.Count == 0)
         {
-            context.Stderr.WriteLine($"keypaste project show: '{listing.Name}' has no '{stage}' stage");
+            context.Refuse($"keypaste project show: '{listing.Name}' has no '{stage}' stage");
             return ExitCode.NotFound;
         }
 
@@ -290,7 +290,7 @@ internal static class ProjectListCommand
 
     private static int Fail(CliContext context, string verb, string message)
     {
-        context.Stderr.WriteLine($"keypaste project {verb}: {message}");
+        context.Refuse($"keypaste project {verb}: {message}");
         return ExitCode.UsageError;
     }
 }

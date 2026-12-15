@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
@@ -295,6 +296,7 @@ public sealed class LogVerbTests : IDisposable
         Assert.Contains("THE CHAIN IS BROKEN", _cli.Out, StringComparison.Ordinal);
         Assert.Contains("its own bytes have changed", _cli.Out, StringComparison.Ordinal);
         Assert.Contains(_cli.ConsoleStyle.Alarms, a => a.Contains("tampered", StringComparison.Ordinal));
+        Assert.All(_cli.ConsoleStyle.AlarmTones, tone => Assert.Equal(Tone.Danger, tone));
     }
 
     [Fact]
