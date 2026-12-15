@@ -116,15 +116,13 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ScopedRuleRow">
-              <ctl:FieldRow Classes="wide">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+              <Grid Margin="14,0" MinHeight="40" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                   <TextBlock Classes="size-13" Text="{Binding Scope}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Scope}" Foreground="{DynamicResource KpTextPrimary}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Classes="size-13" Text="{Binding Words}" Foreground="{DynamicResource KpTextSecondary}" VerticalAlignment="Center" />
                   <Button Grid.Column="2" Name="RemoveScopedRule" Classes="sm ghost" Content="{x:Static res:Strings.Remove}"
                           AutomationProperties.Name="{Binding Scope, StringFormat='Remove the rule for {0}'}"
-                          Command="{Binding $parent[UserControl].((vm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" />
-                </Grid>
-              </ctl:FieldRow>
+                          Command="{Binding $parent[UserControl].((vm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

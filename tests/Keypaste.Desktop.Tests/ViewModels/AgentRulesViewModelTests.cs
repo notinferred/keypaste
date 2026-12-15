@@ -232,7 +232,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
 
         Assert.True(model.IsConfirming);
         var form = Assert.IsType<LooseningForm>(model.Form);
-        Assert.Equal("Allow Every agent to get secrets without asking?", form.Title);
+        Assert.Equal("Allow Every agent to get secrets without asking in project acme?", form.Title);
         Assert.Equal("Every agent will receive every secret value without asking (the value).", form.Statement);
         Assert.Contains(new LooseningFact("Project", "acme"), form.Facts);
         Assert.Null(Rules().RuleFor(new RuledType(FieldType.Secret), null, "acme"));
