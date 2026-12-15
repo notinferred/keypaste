@@ -109,7 +109,7 @@
       <!-- The accent as accent-text, which reads at 10:1 on the window and carries the window's colour as its text. -->
       <SolidColorBrush x:Key="KpAccent" Color="#8FB8FF" />
       <SolidColorBrush x:Key="KpOnAccent" Color="#03060C" />
-      <SolidColorBrush x:Key="KpAccentText" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpAccentText" Color="#A8C8FF" />
       <SolidColorBrush x:Key="KpAgent" Color="#D4CCFF" />
       <SolidColorBrush x:Key="KpDanger" Color="#FFC2C2" />
       <SolidColorBrush x:Key="KpSuccess" Color="#C4ECD0" />
@@ -121,8 +121,7 @@
       <SolidColorBrush x:Key="KpWarnLine" Color="#A6E8C37A" />
       <SolidColorBrush x:Key="KpCheckboxRing" Color="#73FFFFFF" />
       <SolidColorBrush x:Key="KpSwitchOff" Color="#66FFFFFF" />
-      <!-- Fills a step stronger, so a selected, hovered or boxed row stands apart without translucency. -->
-      <SolidColorBrush x:Key="KpSel" Color="#4D4B93FF" />
+      <!-- Grey fills a step stronger, so a hovered or boxed row stands apart; sel stays dark's, since a stronger blue reads as a filled accent button. -->
       <SolidColorBrush x:Key="KpFillControl" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="KpFillHover" Color="#14FFFFFF" />
       <SolidColorBrush x:Key="KpFillTable" Color="#0FFFFFFF" />
@@ -139,9 +138,9 @@
       <SolidColorBrush x:Key="KpBorderSearch" Color="#73FFFFFF" />
       <SolidColorBrush x:Key="KpBorderStrong" Color="#80FFFFFF" />
       <SolidColorBrush x:Key="KpBorderControl" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="KpOnMatch" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpOnMatch" Color="#A8C8FF" />
       <SolidColorBrush x:Key="KpInfo" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#B5D0FF" />
+      <SolidColorBrush x:Key="KpRevealDigit" Color="#A8C8FF" />
       <SolidColorBrush x:Key="KpRevealSymbol" Color="#F5DCA8" />
       <SolidColorBrush x:Key="KpAccentHover" Color="#A6C7FF" />
       <SolidColorBrush x:Key="KpAccentPress" Color="#7AA9F5" />
