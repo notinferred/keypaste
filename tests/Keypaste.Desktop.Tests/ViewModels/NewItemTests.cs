@@ -852,6 +852,123 @@ public sealed class NewItemTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The item's icon switches its kind: a login's filled username, typed password, website and own field stay where they were, the website listed
+    /// as kept from Login since a database's template leaves it out, and the item is saved as the new kind.
+    /// </summary>
+    [Fact]
+    public void Switching_kind_keeps_standard_fields_and_the_persons_own_and_saves_the_new_kind()
+    {
+        var form = NewItemForm.Open(_entries, "billing", ItemTemplate.Login);
+        form.Username = "app";
+        form.GeneratePassword = false;
+        Type(form.Password, "typed-pw-1");
+        form.Url = "https://billing.example.com";
+        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.CustomFields[^1].Name = "Region";
+        form.CustomFields[^1].Value = "eu-west-1";
+
+        Assert.True(form.SwitchTemplateCommand.CanExecute(ItemTemplate.Database));
+        Assert.False(form.SwitchTemplateCommand.CanExecute(ItemTemplate.Login));
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Database);
+
+        Assert.Equal(ItemTemplate.Database, form.Template);
+        Assert.Equal(("app", "https://billing.example.com"), (form.Username, form.Url));
+        Assert.True(form.ShowsUrl && form.ShowsHost && form.ShowsEngine && form.ShowsConnectionString);
+        Assert.False(form.ShowsOneTimeCode);
+        Assert.True(form.Password.HasValue && !form.Password.IsGenerated && !form.GeneratePassword);
+        Assert.Equal("Kept from Login: Website.", form.CarriedOver);
+        var region = Assert.Single(form.AddedCustomFields);
+        Assert.Equal(("Region", "eu-west-1", false), (region.Name, region.Value, region.IsCarried));
+        Assert.Contains(form.PresetCustomFields, field => field.Name == NewItemViewModel.PortField);
+        Assert.Contains(form.SwitchTemplates, option => option.Template == ItemTemplate.Database && option.Icon == "check");
+
+        form.CarryOverShown = CarryOverShown.Quietly;
+        Assert.False(form.HasCarriedOver);
+        form.CarryOverShown = CarryOverShown.Noted;
+
+        _entries.ConfirmAddCommand.Press();
+
+        var item = Reopened(new EntryName(string.Empty, "billing"));
+        Assert.Equal((ItemKind.Database, "app", "typed-pw-1", "https://billing.example.com"), (item.Entry.Kind, item.Entry.Username, item.Entry.Password, item.Entry.Url));
+        Assert.Equal("eu-west-1", item.Read("Region"));
+    }
+
+    /// <summary>
+    /// A template's filled field goes into the next kind's field of the same name, and any other becomes a custom field: a hidden one stays a
+    /// masked Secret, moved without ever reaching a plain input, so a switch never shows a secret.
+    /// </summary>
+    [Fact]
+    public async Task Switching_kind_carries_template_fields_typed_and_never_unmasks_a_secret()
+    {
+        const string options = "sslcert-secret-sentinel";
+        const string pasted = "postgres://app:conn-pw@db.example.com:6543/billing?" + options;
+        var form = NewItemForm.Open(_entries, "billing db", ItemTemplate.Database);
+        _clipboard.Plant(pasted);
+        await form.ConnectionString.Paste();
+        Assert.True(form.CustomFields.Single(field => field.Name == NewItemViewModel.OptionsField).TakesSecret);
+
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Server);
+
+        Assert.Equal(("db.example.com", "app"), (form.Host, form.Username));
+        Assert.True(form.Password.HasValue);
+        Assert.False(form.ShowsConnectionString);
+        Assert.Equal("6543", form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value);
+        var database = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.DatabaseField);
+        Assert.Equal(("billing", false, true), (database.Value, database.IsProtected, database.IsCarried));
+        var carriedOptions = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.OptionsField);
+        var connection = form.AddedCustomFields.Single(field => field.Name == NewItemViewModel.ConnectionStringField);
+        Assert.All([carriedOptions, connection], field =>
+        {
+            Assert.Equal(FieldType.Secret, field.Type);
+            Assert.True(field.TakesSecret && !field.TakesText);
+            Assert.Equal(string.Empty, field.Value);
+        });
+        Assert.Equal(pasted.Length, connection.Secret.MaskedLength);
+        Assert.DoesNotContain(form.CustomFields, field => field.Value.Contains("conn-pw", StringComparison.Ordinal) || field.Value.Contains(options, StringComparison.Ordinal));
+        Assert.StartsWith("Kept from Database: ", form.CarriedOver, StringComparison.Ordinal);
+
+        form.CarryOverShown = CarryOverShown.Marked;
+        Assert.True(connection.ShowsCarried);
+        Assert.DoesNotContain(form.AddedCustomFields, field => !field.IsCarried && field.ShowsCarried);
+        form.CarryOverShown = CarryOverShown.Noted;
+
+        _entries.ConfirmAddCommand.Press();
+
+        var item = Reopened(new EntryName(string.Empty, "billing db"));
+        Assert.Equal(ItemKind.Server, item.Entry.Kind);
+        Assert.Equal(pasted, item.Read(NewItemViewModel.ConnectionStringField));
+        Assert.Equal(options, item.Read(NewItemViewModel.OptionsField));
+        var kept = Assert.Single(_session.Unlocked!.Fields(new EntryName(string.Empty, "billing db"))!, field => field.Name == NewItemViewModel.OptionsField);
+        Assert.Equal((FieldType.Secret, true), (kept.Type, kept.IsProtected));
+        Assert.Equal("billing", item.Read(NewItemViewModel.DatabaseField));
+    }
+
+    /// <summary>A card's number, a hidden field, carried to a login stays masked; a generated password follows the next kind, which for a Wi-Fi network waits to be typed.</summary>
+    [Fact]
+    public void Switching_kind_keeps_a_card_number_masked_and_a_generated_password_follows_the_kind()
+    {
+        var form = NewItemForm.Open(_entries, "visa", ItemTemplate.Card);
+        form.CustomFields.Single(field => field.Name == KindFieldNames.Number).Fill("4111111111111111");
+        Assert.Contains(form.Tags, chip => chip.Tag == ItemKinds.CardTag);
+
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Login);
+
+        var number = form.AddedCustomFields.Single(field => field.Name == KindFieldNames.Number);
+        Assert.True(number.TakesSecret);
+        Assert.Equal(string.Empty, number.Value);
+        Assert.Equal(16, number.Secret.MaskedLength);
+        Assert.DoesNotContain(form.Tags, chip => chip.Tag == ItemKinds.CardTag);
+        Assert.True(form.Password.IsGenerated && form.GeneratePassword);
+
+        form.SwitchTemplateCommand.Execute(ItemTemplate.Wifi);
+
+        Assert.False(form.Password.HasValue);
+        Assert.False(form.GeneratePassword);
+        Assert.False(form.ShowsUsername);
+        Assert.Equal(16, form.AddedCustomFields.Single(field => field.Name == KindFieldNames.Number).Secret.MaskedLength);
+    }
+
     private Item Reopened(EntryName name)
     {
         using var vault = ClaimedVault.Open(_vaultPath, _master);
