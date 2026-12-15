@@ -72,6 +72,8 @@ case "$numeric" in
 esac
 
 msi_win="$(cygpath -w "$msi")"
+# WiX names its close action for the package's platform.
+case "$RID" in win-arm64) close_action=Wix4CloseApplications_A64 ;; *) close_action=Wix4CloseApplications_X64 ;; esac
 
 # One PowerShell process reads every property, so a missing one prints <absent> rather than failing.
 # Each PowerShell here is given no stdin and a time limit, and is PowerShell 7 where the runner has it: on windows-11-arm,
@@ -112,7 +114,7 @@ readings="$(timeout 300 "$shell" -NoProfile -NonInteractive -Command "
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveRegistrations'\" 1 | ForEach-Object { 'RegistrationsSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='RemoveFiles'\" 1 | ForEach-Object { 'RemoveFilesSequence=' + \$_ }
   Rows \"SELECT Target, Attributes, Timeout, \`Condition\` FROM Wix4CloseApplication\" 4 | ForEach-Object { 'CloseApplication=' + \$_ }
-  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='Wix4CloseApplications_X64'\" 1 | ForEach-Object { 'CloseSequence=' + \$_ }
+  Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='$close_action'\" 1 | ForEach-Object { 'CloseSequence=' + \$_ }
   Rows \"SELECT \`Sequence\` FROM InstallExecuteSequence WHERE Action='InstallValidate'\" 1 | ForEach-Object { 'InstallValidateSequence=' + \$_ }
   Rows \"SELECT \`Directory\`, \`Directory_Parent\`, \`DefaultDir\` FROM \`Directory\` WHERE \`Directory\`='KeypasteDataFolder'\" 3 | ForEach-Object { 'DataFolder=' + \$_ }
   Rows \"SELECT \`DirProperty\`, \`InstallMode\` FROM RemoveFile WHERE FileKey='RemoveKeypasteDataFolder'\" 2 | ForEach-Object { 'DataFolderRemoval=' + \$_ }
