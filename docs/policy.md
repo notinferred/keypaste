@@ -6,7 +6,7 @@ A terminal proves no person agreed, so a change from `keypaste agents` that woul
 
 ## Types
 
-A rule names a field type or every type, an agent or Every agent, and optionally this vault and a project; the most specific rule decides. Until you set one, each type follows its default:
+A rule names a field type or every type, an agent or Every agent, and optionally this vault and a project; the most specific rule decides. A rule for this vault or a project is set in the app, under Agents › Every agent › More specific rules; `keypaste agents set` sets one for an agent or Every agent across every vault and project. Until you set one, each type follows its default:
 
 | Type | Default | What a release gives |
 |---|---|---|
