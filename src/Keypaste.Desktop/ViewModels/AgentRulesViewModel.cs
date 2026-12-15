@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
 
@@ -15,6 +16,29 @@ internal sealed record CategoryChoice(RuledType Category, AccessRule Rule, strin
 /// <param name="Name">Its name as the row shows it.</param>
 /// <param name="Choices">Ask, Allow and Block.</param>
 internal sealed record CategoryRow(RuledType Category, string Name, IReadOnlyList<CategoryChoice> Choices);
+
+/// <summary>A rule narrower than Every agent's for a type, as More specific rules lists it, with what Remove takes away.</summary>
+/// <param name="Rule">The rule.</param>
+/// <param name="Scope">What it covers, in keypaste's words.</param>
+/// <param name="Words">Its answer.</param>
+internal sealed record ScopedRuleRow(TypeRule Rule, string Scope, string Words);
+
+/// <summary>One entry of a scope menu on More specific rules: a type, an agent, a vault or a project, or every one.</summary>
+/// <param name="Words">What the menu says.</param>
+/// <param name="Type">The type, for the type menu; null for every type.</param>
+/// <param name="Name">The agent's or project's name; null for every agent or every project.</param>
+/// <param name="ThisVault">Whether it holds for this vault alone, for the vault menu.</param>
+internal sealed record ScopeOption(string Words, RuledType? Type = null, string? Name = null, bool ThisVault = false)
+{
+    /// <inheritdoc/>
+    public override string ToString() => Words;
+}
+
+/// <summary>One of a new rule's three answers on More specific rules; the one chosen is raised.</summary>
+/// <param name="Rule">The answer.</param>
+/// <param name="Words">What the segment says.</param>
+/// <param name="IsChosen">Whether it is chosen.</param>
+internal sealed record NewRuleChoice(AccessRule Rule, string Words, bool IsChosen);
 
 /// <summary>One choice of how long a new Always allow lasts.</summary>
 /// <param name="Lasts">How long it lasts.</param>
@@ -57,6 +81,9 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         ChooseLastsCommand = new RelayCommand<LastsChoice>(choice => ChooseLasts(choice!), choice => choice is not null && !HasProblem);
         ConfirmGrantCommand = new RelayCommand(Confirm);
         CancelGrantCommand = new RelayCommand(Cancel);
+        ChooseNewRuleCommand = new RelayCommand<NewRuleChoice>(choice => NewRule = choice!.Rule, choice => choice is not null);
+        AddRuleCommand = new RelayCommand(AddRule, () => !HasProblem);
+        RemoveRuleCommand = new RelayCommand<ScopedRuleRow>(row => RemoveRule(row!), row => row is not null && !HasProblem);
 
         Read();
     }
@@ -92,7 +119,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             {
                 Ask(
                     nameof(ShowsLinkedHosts),
-                    new Confirmation(Strings.EveryAgentsSearchesWillShowHostsAndReferences, Strings.ShowHostsAndReferencesToAgents, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { ShowsLinkedHosts = true }, "Agents' searches show hosts and references."));
+                    new Confirmation(Strings.EveryAgentsSearchesWillShowHostsAndReferences, Strings.ShowHostsAndReferencesToAgents, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { ShowsLinkedHosts = true }, "Agents' searches show hosts and references.") { Title = "Show agents hosts and references?" });
                 return;
             }
 
@@ -116,7 +143,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             {
                 Ask(
                     nameof(RunsCommands),
-                    new Confirmation(AgentRules.RunConfirmation, Strings.LetAgentsRunCommands, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { EveryAgentRuns = true }, "Agents may ask to run commands. Each run is still asked."));
+                    new Confirmation(AgentRules.RunConfirmation, Strings.LetAgentsRunCommands, Strings.TurnTheSwitchOffHereToStopIt, rules => rules with { EveryAgentRuns = true }, "Agents may ask to run commands. Each run is still asked.") { Title = "Let agents ask to run commands?" });
                 return;
             }
 
@@ -157,6 +184,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
                 OnPropertyChanged(nameof(ConfirmText));
                 OnPropertyChanged(nameof(ConfirmAction));
                 OnPropertyChanged(nameof(ConfirmCaption));
+                OnPropertyChanged(nameof(Form));
             }
         }
     }
@@ -172,6 +200,88 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
     /// <summary>Where the person undoes it once confirmed.</summary>
     internal string ConfirmCaption => Confirming?.Caption ?? string.Empty;
+
+    /// <summary>The waiting change as DESIGN's Confirmation form draws it, or null.</summary>
+    internal LooseningForm? Form => Confirming is { } waiting
+        ? new LooseningForm(waiting.Title, waiting.Text, waiting.Facts, waiting.Action, waiting.Caption, ConfirmGrantCommand, CancelGrantCommand)
+        : null;
+
+    /// <summary>Every rule narrower than Every agent's for a type: one for an agent, this vault, a project or every type.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScopedRules))]
+    internal partial IReadOnlyList<ScopedRuleRow> ScopedRules { get; private set; } = [];
+
+    internal bool HasScopedRules => ScopedRules.Count > 0;
+
+    /// <summary>Every type, then each type a rule can name.</summary>
+    internal IReadOnlyList<ScopeOption> TypeOptions { get; } =
+        [new("Every type"), .. RuledType.All.Select(type => new ScopeOption(char.ToUpperInvariant(type.Shown[0]) + type.Shown[1..], Type: type))];
+
+    /// <summary>Every agent, then each agent this computer knows or a rule names.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<ScopeOption> AgentOptions { get; private set; } = [];
+
+    /// <summary>Every vault and this vault.</summary>
+    internal IReadOnlyList<ScopeOption> VaultOptions { get; } = [new("Every vault"), new("This vault", ThisVault: true)];
+
+    /// <summary>Every project, then each project the vault's items or a rule name.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<ScopeOption> ProjectOptions { get; private set; } = [];
+
+    /// <summary>The new rule's type.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeNow))]
+    internal partial ScopeOption? NewType { get; set; }
+
+    /// <summary>The new rule's agent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeNow))]
+    internal partial ScopeOption? NewAgent { get; set; }
+
+    /// <summary>The new rule's vault.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeNow))]
+    internal partial ScopeOption? NewVault { get; set; }
+
+    /// <summary>The new rule's project.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScopeNow))]
+    internal partial ScopeOption? NewProject { get; set; }
+
+    /// <summary>The new rule's answer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NewRuleChoices))]
+    internal partial AccessRule NewRule { get; set; } = AccessRule.Ask;
+
+    /// <summary>Ask, Allow and Block for the new rule, the chosen one raised.</summary>
+    internal IReadOnlyList<NewRuleChoice> NewRuleChoices =>
+    [
+        new(AccessRule.Ask, Strings.Ask, NewRule == AccessRule.Ask),
+        new(AccessRule.Allow, Strings.Allow, NewRule == AccessRule.Allow),
+        new(AccessRule.Block, Strings.Block, NewRule == AccessRule.Block),
+    ];
+
+    /// <summary>What decides the chosen scope now, in plain words, so the person sees what the new rule changes.</summary>
+    internal string ScopeNow
+    {
+        get
+        {
+            if (_held is not { } rules || NewType?.Type is not { } type)
+            {
+                return "A rule for every type never gives setup keys, private keys or passkeys; name one to loosen it.";
+            }
+
+            var decided = rules.ForTarget(type, NewAgent?.Name, NewProject?.Name is { } project ? [project] : []);
+            var by = decided.By is { } rule ? $"set for {EntryNameSanitizer.Sanitize(rule.Scope).Text}" : "the default";
+            return $"Now: {Spoken(decided.Rule)}, {by}. Gives {FieldTypes.Gives(decided.Release)}.";
+        }
+    }
+
+    internal IRelayCommand<NewRuleChoice> ChooseNewRuleCommand { get; }
+
+    internal IRelayCommand AddRuleCommand { get; }
+
+    internal IRelayCommand<ScopedRuleRow> RemoveRuleCommand { get; }
 
     internal IRelayCommand<CategoryChoice> ChooseCommand { get; }
 
@@ -195,6 +305,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             Ignored = string.Empty;
             Rows = [];
             LastsChoices = [];
+            ScopedRules = [];
             ChooseCommand.NotifyCanExecuteChanged();
             ChooseLastsCommand.NotifyCanExecuteChanged();
             return;
@@ -225,9 +336,127 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
             LastsChoices = lasts;
         }
 
+        ShowScoped(rules);
         ChooseCommand.NotifyCanExecuteChanged();
         ChooseLastsCommand.NotifyCanExecuteChanged();
+        AddRuleCommand.NotifyCanExecuteChanged();
+        RemoveRuleCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>Lists the rules narrower than the type table's and offers each agent and project a new one can name.</summary>
+    private void ShowScoped(AgentRules rules)
+    {
+        List<ScopedRuleRow> scoped =
+        [
+            .. rules.Rules
+                .Where(rule => rule.Type is null || rule.Agent is not null || rule.Project is not null || rule.ThisVault)
+                .OrderBy(rule => rule.Agent ?? string.Empty, StringComparer.Ordinal)
+                .ThenBy(rule => rule.Project ?? string.Empty, StringComparer.Ordinal)
+                .ThenBy(rule => rule.Specificity)
+                .Select(rule => new ScopedRuleRow(rule, Capitalized(EntryNameSanitizer.Sanitize(rule.Scope).Text), Spoken(rule.Rule))),
+        ];
+
+        if (!scoped.SequenceEqual(ScopedRules))
+        {
+            ScopedRules = scoped;
+        }
+
+        List<ScopeOption> agents =
+        [
+            new("Every agent"),
+            .. rules.Agents.Select(agent => agent.Name).Concat(rules.Rules.Select(rule => rule.Agent).OfType<string>())
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .Select(name => new ScopeOption(LooseningForm.AgentShown(name), Name: name)),
+        ];
+
+        List<ScopeOption> projects =
+        [
+            new("Every project"),
+            .. ProjectsInVault().Concat(rules.Rules.Select(rule => rule.Project).OfType<string>())
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .Select(name => new ScopeOption(EntryNameSanitizer.Sanitize(name).Text, Name: name)),
+        ];
+
+        // Kept when unchanged, so an open menu and its choice survive a refresh.
+        if (!agents.SequenceEqual(AgentOptions))
+        {
+            AgentOptions = agents;
+            NewAgent = agents.FirstOrDefault(option => option == NewAgent) ?? agents[0];
+        }
+
+        if (!projects.SequenceEqual(ProjectOptions))
+        {
+            ProjectOptions = projects;
+            NewProject = projects.FirstOrDefault(option => option == NewProject) ?? projects[0];
+        }
+
+        NewType ??= TypeOptions[0];
+        NewVault ??= VaultOptions[0];
+        OnPropertyChanged(nameof(ScopeNow));
+    }
+
+    /// <summary>The projects the open vault's items are tagged into.</summary>
+    private IEnumerable<string> ProjectsInVault()
+    {
+        using var read = _authority.Session.Read();
+        return read.Vault is { } vault ? vault.ReadTags().SelectMany(item => ProjectTag.ProjectsOf(item.Tags)) : [];
+    }
+
+    /// <summary>The rule the scope menus and the answer name now.</summary>
+    private TypeRule NewScope() => new(NewType?.Type, NewAgent?.Name, NewVault?.ThisVault ?? false, NewProject?.Name, NewRule);
+
+    /// <summary>Adds the rule the menus name, or replaces the one set for that scope; a rule that gives more is confirmed first.</summary>
+    private void AddRule()
+    {
+        var scope = NewScope();
+        var shown = Capitalized(EntryNameSanitizer.Sanitize(scope.Scope).Text);
+        Put(scope, NewRule, $"{shown}: {Spoken(NewRule)}.");
+    }
+
+    /// <summary>Removes a rule, so a broader rule or the default decides; a removal that gives more is confirmed first.</summary>
+    private void RemoveRule(ScopedRuleRow row) =>
+        Put(row.Rule, null, $"Removed the rule for {EntryNameSanitizer.Sanitize(row.Rule.Scope).Text}. A broader rule or the default decides now.");
+
+    /// <summary>Sets or removes one scope's rule, putting a change that gives more to the person first, naming what it allows.</summary>
+    private void Put(TypeRule scope, AccessRule? rule, string made)
+    {
+        if (_held?.AllowConfirmation(scope, rule) is { Length: > 0 } loosens)
+        {
+            Message = string.Empty;
+            Confirming = new Confirmation(
+                LooseningForm.StatementOf(scope, loosens),
+                rule switch
+                {
+                    AccessRule.Allow => "Allow without asking",
+                    AccessRule.Ask => "Ask each time",
+                    AccessRule.Block => Strings.Block,
+                    _ => "Remove rule",
+                },
+                Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere,
+                rules => rules.Setting(scope, rule, confirmed: string.Equals(rules.AllowConfirmation(scope, rule), loosens, StringComparison.Ordinal)),
+                made)
+            {
+                Title = LooseningForm.TitleOf(scope, rule),
+                Facts = LooseningForm.FactsOf(scope, rule),
+                Agent = scope.Agent,
+            };
+            return;
+        }
+
+        Confirming = null;
+        Change(rules => rules.Setting(scope, rule, confirmed: false), made, scope.Agent);
+    }
+
+    private static string Spoken(AccessRule rule) => rule switch
+    {
+        AccessRule.Allow => Strings.AllowWithoutAsking,
+        AccessRule.Block => Strings.Block,
+        _ => Strings.AskEveryTime,
+    };
+
+    private static string Capitalized(string shown) => shown.Length == 0 ? shown : char.ToUpperInvariant(shown[0]) + shown[1..];
 
     /// <summary>Sets how long each new Always allow lasts; answers already given keep the length they were given with.</summary>
     private void ChooseLasts(LastsChoice choice)
@@ -275,12 +504,16 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         {
             Message = string.Empty;
             Confirming = new Confirmation(
-                loosens,
+                LooseningForm.StatementOf(scope, loosens),
                 choice.Rule == AccessRule.Allow ? $"Allow {shown}" : $"Ask about {shown}",
                 Strings.EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere,
                 // Made only while it still allows what the person confirmed, since the rules may have changed meanwhile.
                 rules => rules.Setting(scope, choice.Rule, confirmed: string.Equals(rules.AllowConfirmation(scope, choice.Rule), loosens, StringComparison.Ordinal)),
-                choice.Rule == AccessRule.Allow ? $"Every agent gets {shown} without asking. Each release is recorded in the log." : $"You're asked before an agent gets {shown}.");
+                choice.Rule == AccessRule.Allow ? $"Every agent gets {shown} without asking. Each release is recorded in the log." : $"You're asked before an agent gets {shown}.")
+            {
+                Title = LooseningForm.TitleOf(scope, choice.Rule),
+                Facts = LooseningForm.FactsOf(scope, choice.Rule),
+            };
             return;
         }
 
@@ -335,12 +568,13 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         }
 
         Confirming = null;
-        Change(confirmation.Change, confirmation.Made);
+        Change(confirmation.Change, confirmation.Made, confirmation.Agent);
     }
 
-    private void Change(Func<AgentRules, AgentRules> change, string made)
+    /// <summary>Makes a change through the authority, recorded against the agent it is about, or Every agent.</summary>
+    private void Change(Func<AgentRules, AgentRules> change, string made, string? agent = null)
     {
-        var reply = _authority.ChangeRules(_everyAgent, change);
+        var reply = _authority.ChangeRules(agent ?? _everyAgent, change);
         Message = reply.Changed ? made : $"Not changed: {reply.Reason}";
         Read();
     }
@@ -355,5 +589,14 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     {
         /// <summary>The switch the person turned on, which stays drawn off while this waits; null for a category's Allow.</summary>
         public string? Switch { get; init; }
+
+        /// <summary>The action, asked, as the form's title.</summary>
+        public string Title { get; init; } = string.Empty;
+
+        /// <summary>What the rule covers; empty for a switch.</summary>
+        public IReadOnlyList<LooseningFact> Facts { get; init; } = [];
+
+        /// <summary>The agent the change is about, or null for Every agent.</summary>
+        public string? Agent { get; init; }
     }
 }
