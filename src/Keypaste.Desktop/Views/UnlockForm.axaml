@@ -278,6 +278,7 @@
                    Classes="fw-meter"
                    Classes.weak="{Binding NewIsWeak}"
                    Classes.good="{Binding NewIsGood}"
+                   Classes.unrated="{Binding NewStrength, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                    Value="{Binding NewStrengthShare}"
                    AutomationProperties.AccessibilityView="Raw" />
       <Grid ColumnDefinitions="Auto,*" Margin="0,6,0,0">

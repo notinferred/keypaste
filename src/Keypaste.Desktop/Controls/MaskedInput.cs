@@ -80,6 +80,9 @@ internal sealed class MaskedInput : TemplatedControl
 
     private RevealedValue? _revealed;
     private RevealButton? _eye;
+    private TextBlock? _dots;
+    private Control? _shown;
+    private Border? _caret;
     private IRevealSource? _sinkReveal;
 
 
@@ -201,7 +204,37 @@ internal sealed class MaskedInput : TemplatedControl
         base.OnApplyTemplate(e);
         _revealed = e.NameScope.Find<RevealedValue>("PART_Revealed");
         _eye = e.NameScope.Find<RevealButton>("PART_Eye");
+        _dots = e.NameScope.Find<TextBlock>("Dots");
+        _shown = e.NameScope.Find<Control>("PART_Shown");
+        _caret = e.NameScope.Find<Border>("PART_Caret");
         AimEye();
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var arranged = base.ArrangeOverride(finalSize);
+        PlaceCaret();
+        return arranged;
+    }
+
+    /// <summary>Puts the caret one pixel after what the field draws: its dots, the words its sink shows, or its start while empty.</summary>
+    /// <remarks>Moved by a transform rather than a margin, so placing it never asks for another layout pass.</remarks>
+    private void PlaceCaret()
+    {
+        if (_caret is null || _dots?.TextLayout is not { } layout)
+        {
+            return;
+        }
+
+        var line = layout.HitTestTextPosition(_dots.IsVisible ? Display.Length : 0).Translate(_dots.Bounds.Position);
+        var x = _shown is { IsVisible: true } shown ? shown.DesiredSize.Width : line.X;
+
+        if (_caret.Height != line.Height)
+        {
+            _caret.Height = line.Height;
+        }
+
+        _caret.RenderTransform = new Avalonia.Media.TranslateTransform(x + 1, line.Y);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

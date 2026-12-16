@@ -30,7 +30,10 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- A field in the editing look: no box, a hairline under it, edit-line while it has the keyboard. -->
+  <!--
+    A field in the editing look: no box, a hairline under it, edit-line in its place while it has the keyboard, danger-line when refused.
+    Each line is an inset BoxShadow over no border, since Avalonia draws no BoxShadow on a Border whose sides differ in thickness.
+  -->
   <Style Selector="TextBox.fw-field">
     <Setter Property="MinHeight" Value="{DynamicResource KpFormFieldHeight}" />
     <Setter Property="Padding" Value="0" />
@@ -39,9 +42,9 @@
                    TextBox.fw-field:pointerover /template/ Border#PART_BorderElement,
                    TextBox.fw-field:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
   <Style Selector="TextBox.fw-field:focus /template/ Border#PART_BorderElement">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
@@ -53,26 +56,21 @@
   </Style>
   <Style Selector="ctl|MaskedInput.fw-field /template/ Border#Frame">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
-  </Style>
-  <Style Selector="ctl|MaskedInput.fw-field /template/ Border#FocusRing">
-    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
   <Style Selector="ctl|MaskedInput.fw-field:focus /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <!-- A wrong password: danger-line under the field until the next keystroke, and one line under it says so. -->
   <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus /template/ Border#Frame">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <!-- A row that reads as a field: what is chosen, and its action at the end, over the same hairline. -->
   <Style Selector="Border.fw-row">
     <Setter Property="MinHeight" Value="{DynamicResource KpFormFieldHeight}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
 
   <!-- The boxed table a step lists in: the file chosen, the waiting requests, the ways to unlock. -->
@@ -148,6 +146,10 @@
     <Setter Property="Margin" Value="0,10,0,0" />
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <!-- Nothing typed has no strength, so the meter draws nothing rather than a second line under the field; it keeps its place so the form does not move. -->
+  <Style Selector="ProgressBar.fw-meter.unrated">
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <Style Selector="ProgressBar.fw-meter.weak">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

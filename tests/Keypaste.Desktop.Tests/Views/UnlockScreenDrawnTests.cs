@@ -430,15 +430,14 @@ public sealed class UnlockScreenDrawnTests
         var password = Named<MaskedInput>(window, "Password");
         Assert.True(password.IsFocused);
 
+        // Each line is an inset shadow over no border, since Avalonia draws no shadow on a Border whose sides differ in thickness.
         var frame = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Frame");
-        var ring = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "FocusRing");
-        Assert.False(ring.IsEffectivelyVisible);
-        Assert.Equal(new Thickness(0, 0, 0, 1), frame.BorderThickness);
+        Assert.Equal(default, frame.BorderThickness);
         Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpEditLine"), frame.BoxShadow);
 
         Named<Button>(window, "ChooseKeyfile").Focus();
         WindowInput.Drain();
-        Assert.Equal(0, frame.BoxShadow.Count);
+        Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpLineUnder"), frame.BoxShadow);
     });
 
     [Fact]
