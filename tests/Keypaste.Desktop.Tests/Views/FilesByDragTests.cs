@@ -63,6 +63,14 @@ public sealed class FilesByDragTests
         return (model, window, fixture, session);
     }
 
+    private static UnlockViewModel Creating((UnlockViewModel Model, Window Window, TempVault Vault, AppVaultSession Session) screen)
+    {
+        var creating = new UnlockViewModel(screen.Session, screen.Vault.Home, new FakeVaultFilePicker(), () => { });
+        creating.BeginCreate(Path.Combine(screen.Vault.Home, "new.kdbx"));
+        Assert.True(creating.IsCreating);
+        return creating;
+    }
+
     private static string AnotherVault(string directory, string name)
     {
         var path = Path.Combine(directory, name);
@@ -234,7 +242,7 @@ public sealed class FilesByDragTests
     });
 
     [Fact]
-    public Task A_handed_file_never_takes_the_place_of_a_typed_password_or_a_form() => HeadlessSession.On(async () =>
+    public Task A_handed_file_never_takes_the_place_of_a_typed_password() => HeadlessSession.On(() =>
     {
         var screen = Unlock();
         var other = AnotherVault(screen.Vault.Home, "other.kdbx");
@@ -246,17 +254,83 @@ public sealed class FilesByDragTests
         Assert.Equal(selected, screen.Model.SelectedPath);
         Assert.Equal(1, screen.Model.MaskedLength);
         Assert.Contains("left other.kdbx unopened while a password is typed here", screen.Model.Message, StringComparison.Ordinal);
+        Finish(screen);
+    });
 
-        screen.Model.ClearPassword();
-        var picker = new FakeVaultFilePicker { NewPath = Path.Combine(screen.Vault.Home, "new.kdbx") };
-        using var creating = new UnlockViewModel(screen.Session, screen.Vault.Home, picker, () => { });
-        await creating.StartCreateAsync();
+    [Fact]
+    public Task A_handed_vault_replaces_an_untouched_create_form_with_its_unlock_form() => HeadlessSession.On(() =>
+    {
+        var screen = Unlock();
+        var other = AnotherVault(screen.Vault.Home, "other.kdbx");
+        using var creating = Creating(screen);
+
+        creating.TakeHanded(other);
+
+        Assert.False(creating.IsCreating, "the create form stayed in front of the vault handed to the app");
+        Assert.True(creating.IsOpening);
+        Assert.Equal(other, creating.SelectedPath);
+        Assert.False(creating.AsksDiscardForHanded);
+        Finish(screen);
+    });
+
+    [Fact]
+    public Task A_handed_vault_over_a_typed_create_form_asks_once_and_Cancel_keeps_what_was_typed() => HeadlessSession.On(() =>
+    {
+        var screen = Unlock();
+        var other = AnotherVault(screen.Vault.Home, "other.kdbx");
+        using var creating = Creating(screen);
+        creating.TypeNew('n');
+        creating.TypeConfirm('n');
 
         creating.TakeHanded(other);
 
         Assert.True(creating.IsCreating);
-        Assert.Equal(selected, creating.SelectedPath);
-        Assert.Contains("this form is open", creating.Message, StringComparison.Ordinal);
+        Assert.Equal("Discard the vault you started and open other.kdbx?", creating.HandedDiscardAsk);
+        Assert.False(creating.CreatesOnReturn, "Return would create the vault while the line asks about discarding it");
+
+        creating.KeepCreatingCommand.Execute(null);
+
+        Assert.True(creating.IsCreating);
+        Assert.False(creating.AsksDiscardForHanded);
+        Assert.Equal(1, creating.NewMaskedLength);
+        Assert.Equal(1, creating.ConfirmMaskedLength);
+        Assert.NotEqual(other, creating.SelectedPath);
+        Finish(screen);
+    });
+
+    [Fact]
+    public Task Discard_zeroes_the_typed_passwords_and_opens_the_handed_vaults_unlock_form() => HeadlessSession.On(() =>
+    {
+        var screen = Unlock();
+        var other = AnotherVault(screen.Vault.Home, "other.kdbx");
+        using var creating = Creating(screen);
+        creating.TypeNew('n');
+        creating.TakeHanded(other);
+
+        creating.DiscardForHandedCommand.Execute(null);
+
+        Assert.False(creating.IsCreating);
+        Assert.False(creating.AsksDiscardForHanded);
+        Assert.Equal(0, creating.NewMaskedLength);
+        Assert.Equal(0, creating.ConfirmMaskedLength);
+        Assert.Equal(other, creating.SelectedPath);
+        Finish(screen);
+    });
+
+    [Fact]
+    public Task A_name_typed_on_the_create_form_counts_as_typed_and_a_handed_file_that_is_no_vault_leaves_the_form() => HeadlessSession.On(() =>
+    {
+        var screen = Unlock();
+        using var creating = Creating(screen);
+
+        creating.TakeHanded(FileIn(screen.Vault.Home, "notes.txt", "hello"));
+        Assert.True(creating.IsCreating, "a handed file that is no vault took the create form's place");
+        Assert.False(creating.AsksDiscardForHanded);
+        Assert.True(creating.IsError);
+
+        creating.NewVaultTitle = "Work";
+        creating.TakeHanded(AnotherVault(screen.Vault.Home, "other.kdbx"));
+        Assert.True(creating.AsksDiscardForHanded, "a typed name was dropped without asking");
         Finish(screen);
     });
 

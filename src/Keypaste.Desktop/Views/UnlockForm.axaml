@@ -296,13 +296,22 @@
                        AutomationProperties.Name="{x:Static res:Strings.TypeItAgain}" />
       <TextBlock Classes="fw-note size-12-5 form-message" Classes.error="{Binding IsError}" Margin="0,8,0,0" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
 
-      <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
+      <!-- A vault handed to the app while a name or password is typed here: one line asks before that is discarded, Cancel first. -->
+      <StackPanel Name="HandedDiscardAsk" Margin="0,8,0,0" IsVisible="{Binding AsksDiscardForHanded}">
+        <TextBlock Classes="fw-sub size-14" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" ctl:Announcer.Says="{Binding HandedDiscardAsk}" Text="{Binding HandedDiscardAsk}" />
+        <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
+          <Button Name="KeepCreating" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepCreatingCommand}" />
+          <Button Name="DiscardForHanded" Grid.Column="2" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding DiscardForHandedCommand}" />
+        </Grid>
+      </StackPanel>
+
+      <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !AsksDiscardForHanded}">
         <Button Name="CancelCreate" Content="{x:Static res:Strings.Back}" Command="{Binding BackFromCreateCommand}" IsVisible="{Binding OffersBackFromCreate}" />
         <Button Name="Create"
                 Grid.Column="2"
                 Classes="primary"
                 Classes.busy="{Binding Busy}"
-                IsDefault="{Binding IsCreating}"
+                IsDefault="{Binding CreatesOnReturn}"
                 Command="{Binding CreateCommand}"
                 AutomationProperties.Name="{x:Static res:Strings.CreateVault}">
           <StackPanel Orientation="Horizontal" Spacing="6">

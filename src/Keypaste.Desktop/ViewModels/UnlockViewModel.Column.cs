@@ -58,6 +58,8 @@ internal sealed partial class UnlockViewModel
     // Creating opened from a menu while the vault screen shows its found files shows the form, as choosing a vault does.
     partial void OnIsCreatingChanged(bool value)
     {
+        OnPropertyChanged(nameof(CreatesOnReturn));
+
         if (value && FirstRun is { ShowsOwnStep: true } first)
         {
             first.ShowForm();
@@ -84,6 +86,67 @@ internal sealed partial class UnlockViewModel
 
     /// <summary>Whether creating offers Back: anywhere but the vault screen that found no KeePass file, where the create form is all there is.</summary>
     internal bool OffersBackFromCreate => FirstRun is not { FoundFiles: false };
+
+    /// <summary>Where the create form opened, so a name or place changed since counts as typed.</summary>
+    private string? _createOpenedAt;
+
+    /// <summary>The vault handed over while the create form held something typed, opened on Discard.</summary>
+    private string? _handedOverCreate;
+
+    /// <summary>The one line asking to discard what the create form holds for a handed vault, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AsksDiscardForHanded), nameof(CreatesOnReturn))]
+    internal partial string? HandedDiscardAsk { get; private set; }
+
+    internal bool AsksDiscardForHanded => HandedDiscardAsk is not null;
+
+    /// <summary>Whether Return creates the vault: on the create form, unless it is asking about a handed vault.</summary>
+    internal bool CreatesOnReturn => IsCreating && !AsksDiscardForHanded;
+
+    private bool CreateFormTyped =>
+        _new.Length > 0 || _confirm.Length > 0 || !string.Equals(NewVaultPath, _createOpenedAt, PathIdentity.Comparison);
+
+    /// <summary>Leaves the create form for a handed vault: at once when nothing is typed there, otherwise once the person discards it.</summary>
+    /// <returns><see langword="true"/> when the form is gone and the vault can be offered.</returns>
+    private bool LeftCreateFor(string path, string name)
+    {
+        if (!KdbxHeader.IsVaultFile(path))
+        {
+            Fail($"keypaste can't open {name}: it isn't there, or it isn't a readable KeePass vault.");
+            return false;
+        }
+
+        if (CreateFormTyped)
+        {
+            _handedOverCreate = path;
+            HandedDiscardAsk = $"Discard the vault you started and open {name}?";
+            return false;
+        }
+
+        _ = CancelCreateAsync();
+        return true;
+    }
+
+    /// <summary>Discards the create form, zeroing both passwords, and offers the vault that was handed over it.</summary>
+    [RelayCommand]
+    private void DiscardForHanded()
+    {
+        if (_handedOverCreate is { } path)
+        {
+            _ = CancelCreateAsync();
+            TakeHanded(path);
+        }
+    }
+
+    /// <summary>Keeps the create form as it is, leaving the handed vault unopened.</summary>
+    [RelayCommand]
+    private void KeepCreating() => CloseHandedDiscardAsk();
+
+    private void CloseHandedDiscardAsk()
+    {
+        _handedOverCreate = null;
+        HandedDiscardAsk = null;
+    }
 
     /// <summary>The new vault's name, which names its file.</summary>
     internal string NewVaultTitle
