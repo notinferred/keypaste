@@ -788,7 +788,6 @@
             <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
           </Border>
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
             <StackPanel Grid.Column="1">
               <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
               <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
@@ -816,7 +815,6 @@
           </StackPanel>
           <TextBlock Name="FolderProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
             <StackPanel Grid.Column="1">
               <Button Name="CancelFolder" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
               <Button Name="ConfirmFolder" Classes.danger="{Binding IsDanger}" Classes.primary="{Binding AsksName}" IsDefault="{Binding AsksName}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
@@ -844,7 +842,6 @@
           <TextBlock Name="HandedLocation" Classes="mono muted size-12" TextWrapping="Wrap" Text="{Binding HandedLocation}" />
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.KeypasteWasAskedToOpenThisFileX50ed11}" />
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
             <StackPanel Grid.Column="1">
               <Button Name="KeepVault" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepVaultCommand}" />
               <Button Name="LockAndOpen" Content="{x:Static res:Strings.LockAndOpen}" Command="{Binding LockAndOpenCommand}" />

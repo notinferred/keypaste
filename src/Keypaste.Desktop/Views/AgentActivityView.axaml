@@ -551,7 +551,6 @@
                 </Border>
               </StackPanel>
               <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                <TextBlock Text="{x:Static res:Strings.EscCancels}" />
                 <StackPanel Grid.Column="1">
                   <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
                           Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
@@ -626,7 +625,6 @@
                 <Binding Path="!Connection.ConfirmsRemoval" FallbackValue="True" />
               </MultiBinding>
             </Grid.IsVisible>
-            <TextBlock Text="{x:Static res:Strings.EscCloses}" />
             <StackPanel Grid.Column="1">
               <Button Name="CloseSheet" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" />
             </StackPanel>

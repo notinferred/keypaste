@@ -266,17 +266,6 @@
                    ToolTip.Tip="{x:Static vm:SearchBarViewModel.Tooltip}"
                    AutomationProperties.Name="{Binding FieldName}" />
 
-          <!-- In the field's own column, at its end, so a narrow field gives it up before its buttons. -->
-          <TextBlock Name="EscHint"
-                     Grid.Column="2"
-                     HorizontalAlignment="Right"
-                     Margin="8,0"
-                     Classes="shortcut size-12"
-                     Foreground="{DynamicResource KpDim}"
-                     Text="{x:Static res:Strings.EscClears}"
-                     IsVisible="{Binding HasSearch}"
-                     VerticalAlignment="Center"
-                     IsHitTestVisible="False" />
 
           <Button Name="FilterButton"
                   Grid.Column="4"

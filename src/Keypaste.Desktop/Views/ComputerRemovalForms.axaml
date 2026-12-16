@@ -69,7 +69,6 @@
           <TextBlock Name="RemovalKept" ctl:MachineRuns.InText="True" Text="{Binding Kept}" TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpText2}" />
         </StackPanel>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
           <StackPanel Classes="buttons" Grid.Column="1">
             <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
             <Button Name="ConfirmRemoval" Classes="danger" Content="{x:Static res:Strings.RemoveAndQuit}" Command="{Binding RemoveCommand}" />

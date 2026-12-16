@@ -60,7 +60,6 @@
 
         <!-- Signed out, the footer sends the sign-in link, then sends it again. -->
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding NeedsAccount}">
-          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
           <StackPanel Grid.Column="1">
             <Button x:Name="CancelSignIn"
                     Content="{x:Static res:Strings.Cancel}"
@@ -96,7 +95,6 @@
         </Grid>
 
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsForm}">
-          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
           <StackPanel Grid.Column="1">
             <Button x:Name="CancelShare"
                     Content="{x:Static res:Strings.Cancel}"

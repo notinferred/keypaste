@@ -360,10 +360,6 @@ public static class Strings
     public static string Engine => Manager.GetString("Engine", CultureInfo.CurrentUICulture)!;
     public static string EnterFullScreen => Manager.GetString("EnterFullScreen", CultureInfo.CurrentUICulture)!;
     public static string EnterTheCurrentCodeOnTheSiteToFinish => Manager.GetString("EnterTheCurrentCodeOnTheSiteToFinish", CultureInfo.CurrentUICulture)!;
-    public static string EnterUnlocks => Manager.GetString("EnterUnlocks", CultureInfo.CurrentUICulture)!;
-    public static string EscCancels => Manager.GetString("EscCancels", CultureInfo.CurrentUICulture)!;
-    public static string EscClears => Manager.GetString("EscClears", CultureInfo.CurrentUICulture)!;
-    public static string EscCloses => Manager.GetString("EscCloses", CultureInfo.CurrentUICulture)!;
     public static string EveryAgent => Manager.GetString("EveryAgent", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentFollowsTheseRules => Manager.GetString("EveryAgentFollowsTheseRules", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentInASentence => Manager.GetString("EveryAgentInASentence", CultureInfo.CurrentUICulture)!;
@@ -748,7 +744,6 @@ public static class Strings
     public static string NewItem => Manager.GetString("NewItem", CultureInfo.CurrentUICulture)!;
     public static string NewItemByKind => Manager.GetString("NewItemByKind", CultureInfo.CurrentUICulture)!;
     public static string NewItemFromTemplateLabel => Manager.GetString("NewItemFromTemplateLabel", CultureInfo.CurrentUICulture)!;
-    public static string NewItemKeysHint => Manager.GetString("NewItemKeysHint", CultureInfo.CurrentUICulture)!;
     public static string NewItemLabel => Manager.GetString("NewItemLabel", CultureInfo.CurrentUICulture)!;
     public static string NewLabel => Manager.GetString("NewLabel", CultureInfo.CurrentUICulture)!;
     public static string NewMasterPassword => Manager.GetString("NewMasterPassword", CultureInfo.CurrentUICulture)!;
@@ -962,8 +957,6 @@ public static class Strings
     public static string RestoreValue => Manager.GetString("RestoreValue", CultureInfo.CurrentUICulture)!;
     public static string RestoreWindowSize => Manager.GetString("RestoreWindowSize", CultureInfo.CurrentUICulture)!;
     public static string RestoringKeepsThisVersionToo => Manager.GetString("RestoringKeepsThisVersionToo", CultureInfo.CurrentUICulture)!;
-    public static string ReturnUnlocks => Manager.GetString("ReturnUnlocks", CultureInfo.CurrentUICulture)!;
-    public static string ReturnUnlocksEscCloses => Manager.GetString("ReturnUnlocksEscCloses", CultureInfo.CurrentUICulture)!;
     public static string Reveal => Manager.GetString("Reveal", CultureInfo.CurrentUICulture)!;
     public static string Review => Manager.GetString("Review", CultureInfo.CurrentUICulture)!;
     public static string ReviewAgain => Manager.GetString("ReviewAgain", CultureInfo.CurrentUICulture)!;

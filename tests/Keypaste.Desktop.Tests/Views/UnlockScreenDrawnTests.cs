@@ -218,12 +218,12 @@ public sealed class UnlockScreenDrawnTests
         Assert.Equal(30, button.Height);
         Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible, "Unlock showed beside the Windows Hello that leads");
 
-        // Typed, the field masks one dot per character and says Return unlocks.
+        // Typed, the field masks one dot per character, and no line says what Return does.
         model.Type('a');
         model.Type('b');
         WindowInput.Drain();
         Assert.Equal(2, password.MaskedLength);
-        Assert.True(Named<TextBlock>(window, "ReturnHint").IsEffectivelyVisible);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text is "Return unlocks" or "Enter unlocks");
     });
 
     [Fact]

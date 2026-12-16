@@ -248,13 +248,13 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
-  <!-- The always-allow line: a quiet line, not a control. The footer and an expired card's line are quieter still. -->
+  <!-- The always-allow line and an expired card's line: quiet helper lines, not controls, muted so they read. -->
   <Style Selector="TextBlock.claim-always">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.claim-foot-line">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>

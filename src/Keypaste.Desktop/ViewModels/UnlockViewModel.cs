@@ -207,7 +207,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     private static readonly string[] _columnShows =
     [
-        nameof(ShowsUnlockButton), nameof(ShowsReturnHint), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
+        nameof(ShowsUnlockButton), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
         nameof(IsCreatingDetails), nameof(WantsKeyfile), nameof(AsksForKeyfile), nameof(WantsHardwareKey), nameof(ShowsFirstRunStep), nameof(SelectedFolder),
     ];
 

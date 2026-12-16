@@ -59,7 +59,7 @@
             <RadioButton Name="QuitWhenClosed" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.QuitWhenClosed}" />
           </StackPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.FirstCloseSettingsNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.FirstCloseSettingsNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Name="FirstCloseDone" Grid.Column="1" Classes="primary" Content="{x:Static res:Strings.Done}" />
           </Grid>
         </StackPanel>

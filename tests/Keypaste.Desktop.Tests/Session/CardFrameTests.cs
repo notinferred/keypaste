@@ -68,7 +68,7 @@ public sealed class CardFrameTests
 
         bool Marked(Window window) => window.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("agent-mark")).IsEffectivelyVisible;
         Assert.Equal((true, false, false), (Marked(secret), Marked(edit), Marked(frame)));
-        Assert.All(new Window[] { secret, edit, frame }, window => Assert.Equal(PromptViewModel.FooterText, Descendant<TextBlock>(window, "FooterText").Text));
+        Assert.All(new Window[] { secret, edit, frame }, window => Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "Esc denies"));
 
         secret.Close();
         edit.Close();

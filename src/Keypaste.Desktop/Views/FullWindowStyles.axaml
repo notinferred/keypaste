@@ -21,8 +21,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="0,18,0,0" />
   </Style>
+  <!-- A helper line, muted so it reads on the window at 4.5:1; dim is for disabled text. -->
   <Style Selector="TextBlock.fw-note">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.fw-error">
