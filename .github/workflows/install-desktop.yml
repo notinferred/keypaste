@@ -68,7 +68,7 @@ on:
         type: boolean
         default: true
       runner:
-        description: One runner, or all of them
+        description: One runner, all of them, or windows-and-linux
         required: false
         type: string
         default: all
@@ -115,7 +115,7 @@ jobs:
     if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') }}
     strategy:
       fail-fast: false
-      # Every runner, or the one a caller names.
+      # Every runner, the one a caller names, or windows-and-linux, which a tag-tier ci run names for the design captures.
       matrix:
         include: >-
           ${{ fromJSON(
@@ -124,6 +124,7 @@ jobs:
           || inputs.runner == 'ubuntu-24.04' && '[{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
           || inputs.runner == 'macos-15' && '[{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"}]'
           || inputs.runner == 'macos-15-intel' && '[{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"},{"os":"windows-11-arm","rid":"win-arm64","package":"msi","cli":"zip"}]'
+          || inputs.runner == 'windows-and-linux' && '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"}]'
           || '[{"os":"windows-2025","rid":"win-x64","package":"msi","cli":"zip"},{"os":"ubuntu-24.04","rid":"linux-x64","package":"AppImage","cli":"tar.gz"},{"os":"macos-15","rid":"osx-arm64","package":"dmg","cli":"tar.gz"},{"os":"macos-15-intel","rid":"osx-x64","package":"dmg","cli":"tar.gz"}]'
           ) }}
     runs-on: ${{ matrix.os }}
@@ -313,6 +314,42 @@ jobs:
             echo "The acts left no verdicts on $RID." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # The real app's main window, an agent's card and the lock screen, named as the design's shots they are compared with.
+      - name: Gather the screens the design comparison reads
+        if: always()
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -uo pipefail
+          mkdir -p design-captures
+          take() { # take <name> <png>...: the first of the screenshots that exists, as <name>.png
+            local name="$1" png
+            shift
+            for png in "$@"; do
+              if [ -s "$png" ]; then cp "$png" "design-captures/$name.png"; echo "- $name.png from $png"; return 0; fi
+            done
+            echo "- $name.png: none of $* was taken"
+          }
+          {
+            echo "### Design captures ($RID)"
+            take app-01-main acts/field.png
+            take app-08-approval acts/approve-prompt.png
+            take 111-lock acts/lock-refused.png install-desktop/first-window.png
+            case "$RID" in
+              win-*) take 501-windows-main acts/field.png; take 502-windows-card acts/approve-prompt.png ;;
+              linux-*) take 503-linux-main acts/field.png; take 504-linux-card acts/approve-prompt.png ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: design-captures-${{ matrix.rid }}
+          path: design-captures/
+          if-no-files-found: warn
+          retention-days: 30
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -335,7 +372,7 @@ jobs:
   linux-packages:
     name: install-desktop (deb and rpm)
     needs: inputs
-    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04') }}
+    if: ${{ !cancelled() && (needs.inputs.result == 'success' || needs.inputs.result == 'skipped') && (inputs.runner == 'all' || inputs.runner == 'ubuntu-24.04' || inputs.runner == 'windows-and-linux') }}
     runs-on: ubuntu-24.04
     # Unmeasured: above three image pulls, installs with their dependencies and removals, until green runs give a time.
     timeout-minutes: 20

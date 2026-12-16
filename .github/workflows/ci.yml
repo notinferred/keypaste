@@ -821,7 +821,8 @@ jobs:
       ci_run_id: ${{ github.run_id }}
       rehearsal: true
       dev: true
-      runner: ubuntu-24.04
+      # A tag-tier run adds Windows, so the design comparison gets the real app on both systems a runner can show.
+      runner: ${{ inputs.tag_tier && 'windows-and-linux' || 'ubuntu-24.04' }}
       advisory: ${{ needs.plan.outputs.install_acts_blocks != 'true' }}
     permissions:
       contents: read
