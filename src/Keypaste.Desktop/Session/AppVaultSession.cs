@@ -1053,6 +1053,22 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
+    internal bool KeepsQuickUnlock => CanResume(VaultPath);
+
+    /// <summary>Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock.</summary>
+    internal void StopQuickUnlock()
+    {
+        VaultIdentity? identity;
+
+        lock (_gate)
+        {
+            identity = _claim?.Vault;
+        }
+
+        ForgetQuickUnlock(identity);
+    }
+
     /// <summary>Drops the quick unlock copy of <paramref name="vault"/>, so only its full unlock opens it next.</summary>
     private void ForgetQuickUnlock(VaultIdentity? vault)
     {
