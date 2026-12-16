@@ -13,7 +13,7 @@
 # once, so the first run offers it from KeePassXC's recent databases.
 #
 # The acts, in order, and the acts each needs:
-#   first-run      KeePassXC's database offered by the welcome's Open a KeePass file with no terms asked, chosen
+#   first-run      KeePassXC's database offered by the vault screen with no terms asked, chosen
 #                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
 #                  reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
@@ -1097,8 +1097,7 @@ act_first_run() {
   if [ "$PLATFORM" = linux ]; then attempt accessibility enable_accessibility || return 1; fi
   attempt launch app_launch || return 1
   attempt window drive window 120 || return 1
-  # Nothing asks for the terms at launch: the welcome comes first, and its Open a KeePass file lists KeePassXC's databases.
-  attempt open-keepass drive invoke id:OpenKeePassFile || return 1
+  # Nothing asks for the terms at launch: the vault screen comes first and lists KeePassXC's databases.
   attempt keepassxc-list drive find id:KeePassXcList || return 1
   attempt choose drive click "id:KeePassXc:${VAULT_NAME%.kdbx}" || return 1
   # Choosing the database leaves the focus on its list, so the password field is clicked as a person does.
@@ -1107,8 +1106,6 @@ act_first_run() {
   # Timed inside the driver, from Return to the item list, since starting a driver can take longer than an unlock.
   attempt unlock drive key-wait Return "$ENTRY_FIELD" 120 || return 1
   fact unlock_ms "$(step_detail "$OUT" first-run unlock | sed -n 's/.* \([0-9][0-9]*\) ms after .*/\1/p')"
-  # On a Mac whose app offers the terminal link, first run asks about it once the vault is open; Continue leaves it off.
-  if drive wait id:TerminalContinue 5 > /dev/null 2>&1; then attempt terminal-step drive invoke id:TerminalContinue || return 1; fi
   attempt unlocked drive find id:LockButton || return 1
   fact chosen_vault "$(chosen_vault)"
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
