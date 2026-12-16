@@ -13,7 +13,6 @@
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
   <data name="AddAField" xml:space="preserve"><value>Add a field</value></data>
-  <data name="AddAYubiKey" xml:space="preserve"><value>Add a YubiKey</value></data>
   <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
   <data name="AddAttachment" xml:space="preserve"><value>Add attachment</value></data>
   <data name="AddStage" xml:space="preserve"><value>Add stage</value></data>
@@ -56,7 +55,6 @@
   <data name="CloseThisMessage" xml:space="preserve"><value>Close this message</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close window</value></data>
   <data name="ComesBackAtTheTopLevel" xml:space="preserve"><value>comes back at the top level</value></data>
-  <data name="ConfirmMasterPassword" xml:space="preserve"><value>Confirm master password</value></data>
   <data name="ConfirmNewMasterPassword" xml:space="preserve"><value>Confirm new master password</value></data>
   <data name="ConfirmRemovingThePairingValue" xml:space="preserve"><value>Confirm removing the pairing {0}</value></data>
   <data name="CopyIntoValue" xml:space="preserve"><value>Copy into {0}</value></data>
@@ -207,9 +205,7 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
   <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
-  <data name="TerminalCantFindKeypasteYet" xml:space="preserve"><value>Terminal can't find the keypaste command yet. Adding it to /usr/local/bin asks for an administrator's password.</value></data>
   <data name="OpenKeypaste" xml:space="preserve"><value>Open keypaste</value></data>
-  <data name="UseKeypasteInTerminal" xml:space="preserve"><value>Use keypaste in Terminal</value></data>
   <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
   <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
   <data name="LinksYouMadeFromAnItemsMenuXfaa446" xml:space="preserve"><value>Links you made from an item's ⋯ menu, end-to-end encrypted. The key lives in the link itself, so keypaste's servers never see it.</value></data>
@@ -254,7 +250,6 @@
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
   <data name="NewProject" xml:space="preserve"><value>New project</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
-  <data name="NewVault" xml:space="preserve"><value>New vault</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
@@ -278,7 +273,6 @@
   <data name="SearchFromAnyApp" xml:space="preserve"><value>Search from any app</value></data>
   <data name="SearchFromAnyAppHelp" xml:space="preserve"><value>These keys bring keypaste forward with its search ready, whatever app you're in; a copy from it hands you back to that app. With every vault locked they ask Touch ID or Windows Hello first where it can unlock one, or show the unlock screen, and with an agent's request waiting, its prompt.</value></data>
   <data name="OpenVault" xml:space="preserve"><value>Open vault…</value></data>
-  <data name="OptionalOneYouHaveOrANewX7bc1a7" xml:space="preserve"><value>Optional: one you have, or a new one keypaste makes where you choose. Losing it locks the vault.</value></data>
   <data name="PairInTheExtension" xml:space="preserve"><value>To pair a browser, choose Pair this browser… in keypaste's extension, then pair only if its code matches the one keypaste shows.</value></data>
   <data name="PairedBrowsers" xml:space="preserve"><value>Paired browsers</value></data>
   <data name="Password" xml:space="preserve"><value>Password</value></data>
@@ -373,11 +367,7 @@
   <data name="TermsOfUse" xml:space="preserve"><value>Terms of use</value></data>
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
   <data name="UseKeyFileLabel" xml:space="preserve"><value>Use key file…</value></data>
-  <data name="WelcomeToKeypaste" xml:space="preserve"><value>Welcome to keypaste</value></data>
-  <data name="YourPasswordsLiveInAVaultFile" xml:space="preserve"><value>Your passwords live in a KeePass vault file, stored wherever you choose.</value></data>
   <data name="YubiKeyLabel" xml:space="preserve"><value>YubiKey…</value></data>
-  <data name="WhatsAVault" xml:space="preserve"><value>What&apos;s a vault?</value></data>
-  <data name="AVaultIsAnEncryptedFile" xml:space="preserve"><value>A vault is an encrypted file on this computer that keeps your passwords and keys. Its master password is the one password that opens it.</value></data>
   <data name="CreateLabel" xml:space="preserve"><value>Create…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
   <data name="AgreeingTurnsCrashReportsOn" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and turns crash reports on.</value></data>
@@ -1223,15 +1213,14 @@
   <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
   <data name="RemoveTrustValue" xml:space="preserve"><value>Stop allowing sign-in from {0}</value></data>
   <data name="TakeTheTour" xml:space="preserve"><value>Take the tour</value></data>
-  <data name="SkipTour" xml:space="preserve"><value>Skip tour</value></data>
+  <data name="SkipTour" xml:space="preserve"><value>Skip</value></data>
   <data name="Next" xml:space="preserve"><value>Next</value></data>
-  <data name="Example" xml:space="preserve"><value>Example</value></data>
   <data name="TourItemTitle" xml:space="preserve"><value>An item keeps one login or key</value></data>
   <data name="TourItemText" xml:space="preserve"><value>Each item holds one login, API key, card or note. Agents can see its title and website, never a value you haven't allowed.</value></data>
   <data name="TourProjectTitle" xml:space="preserve"><value>A project gives your code its variables</value></data>
   <data name="TourProjectText" xml:space="preserve"><value>A project holds one codebase's variables, such as DATABASE_URL, for each stage: dev, staging and prod. Commands in your terminal get them from keypaste, and prod asks every time.</value></data>
-  <data name="TourAgentTitle" xml:space="preserve"><value>Your agent asks keypaste, not the chat</value></data>
-  <data name="TourAgentText" xml:space="preserve"><value>Connect an AI tool and its agent asks keypaste for a value instead of you pasting it into the chat. You answer each request in keypaste's prompt.</value></data>
+  <data name="TourAgentTitle" xml:space="preserve"><value>Agents ask first</value></data>
+  <data name="TourAgentText" xml:space="preserve"><value>When an agent such as Claude Code needs a secret, keypaste shows a card. Nothing is given until you answer.</value></data>
   <data name="TourAgentHint" xml:space="preserve"><value>Agents › Connect an AI tool… connects one when you are ready.</value></data>
   <data name="TourLockTitle" xml:space="preserve"><value>Lock when you step away</value></data>
   <data name="TourLockText" xml:space="preserve"><value>Lock locks every vault: nothing is read or given to an agent until you unlock. keypaste also locks on its own when idle.</value></data>
@@ -1420,4 +1409,40 @@
   <data name="Saving" xml:space="preserve"><value>Saving…</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved</value></data>
   <data name="ReadOnlyTheVaultFileCantBeWritten" xml:space="preserve"><value>Read-only: this vault's file can't be written.</value></data>
+  <data name="UseTouchId" xml:space="preserve"><value>Use Touch ID</value></data>
+  <data name="UseWindowsHello" xml:space="preserve"><value>Use Windows Hello</value></data>
+  <data name="InsteadOfTypingOnThisMac" xml:space="preserve"><value>Instead of typing, on this Mac</value></data>
+  <data name="InsteadOfTypingOnThisComputer" xml:space="preserve"><value>Instead of typing, on this computer</value></data>
+  <data name="AddThisLineToValue" xml:space="preserve"><value>Add it to {0} yourself. keypaste never edits that file.</value></data>
+  <data name="TerminalNowRunsKeypasteFromValue" xml:space="preserve"><value>A terminal now runs keypaste from {0}.</value></data>
+  <data name="NothingWasLinkedCopyTheLine" xml:space="preserve"><value>Nothing was linked. You can add the line below yourself.</value></data>
+  <data name="KeypasteCouldNotLinkCopyTheLine" xml:space="preserve"><value>keypaste couldn&apos;t link the command. You can add the line below yourself.</value></data>
+  <data name="OpenAKeePassFile" xml:space="preserve"><value>Open a KeePass file</value></data>
+  <data name="ReturnUnlocks" xml:space="preserve"><value>Return unlocks</value></data>
+  <data name="EnterUnlocks" xml:space="preserve"><value>Enter unlocks</value></data>
+  <data name="UnlockingAnswersNoneOfThese" xml:space="preserve"><value>Unlocking answers none of these.</value></data>
+  <data name="HardwareKey" xml:space="preserve"><value>Hardware key</value></data>
+  <data name="InsertYourKeyThenTouchIt" xml:space="preserve"><value>Insert your key, then touch it</value></data>
+  <data name="KeypasteKeepsYourFileAsKeePass" xml:space="preserve"><value>keypaste keeps your file as KeePass. KeePassXC still opens it.</value></data>
+  <data name="CreateAVaultTitle" xml:space="preserve"><value>Create a vault</value></data>
+  <data name="AKeePassFileOnThisComputer" xml:space="preserve"><value>A KeePass file on this computer. KeePassXC opens it too.</value></data>
+  <data name="SavedIn" xml:space="preserve"><value>Saved in</value></data>
+  <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can&apos;t recover this password</value></data>
+  <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="HowYouUnlock" xml:space="preserve"><value>How you unlock</value></data>
+  <data name="YourMasterPasswordAlwaysWorks" xml:space="preserve"><value>Your master password always works. Add a quicker way.</value></data>
+  <data name="WorksOnEveryComputer" xml:space="preserve"><value>Works on every computer</value></data>
+  <data name="AFileYouKeepApart" xml:space="preserve"><value>A file you keep apart, needed with the password</value></data>
+  <data name="AYubiKeyTouchedAtEachUnlock" xml:space="preserve"><value>A YubiKey, touched at each unlock</value></data>
+  <data name="OpenAnotherVault" xml:space="preserve"><value>Open another vault…</value></data>
+  <data name="ChooseAVaultToUnlock" xml:space="preserve"><value>Choose a vault to unlock from Open another vault below.</value></data>
+  <data name="LoginsAndApiKeysInAKeePassFileYouOwn" xml:space="preserve"><value>Logins and API keys in a KeePass file you own. Agents get them only when you say yes.</value></data>
+  <data name="GetStarted" xml:space="preserve"><value>Get started</value></data>
+  <data name="TermsApplyAgreeWhenAnOnlineServiceIsFirstUsed" xml:space="preserve"><value>keypaste&apos;s terms of use cover the app and its online services. You agree to them only when you first use an online service, such as a share link.</value></data>
+  <data name="ReadTheTermsOfUse" xml:space="preserve"><value>Read the terms of use</value></data>
+  <data name="UseKeypasteFromTheTerminal" xml:space="preserve"><value>Use keypaste from the terminal</value></data>
+  <data name="TerminalStepLine" xml:space="preserve"><value>Agents and scripts run the keypaste command. Off until you turn it on.</value></data>
+  <data name="LinksUsrLocalBinAsksAdministrator" xml:space="preserve"><value>Links /usr/local/bin/keypaste; macOS asks for an administrator&apos;s password</value></data>
+  <data name="NoAdministratorPassword" xml:space="preserve"><value>No administrator password? Add this line instead</value></data>
 </root>

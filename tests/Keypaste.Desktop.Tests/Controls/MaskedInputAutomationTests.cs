@@ -239,14 +239,14 @@ public sealed class MaskedInputAutomationTests
 
             var created = AutomationSurface.Of(screen.NewPassword).Select(entry => entry.Text).ToList();
             Assert.Contains(new string('•', Fixture.Length), created, StringComparer.Ordinal);
-            Assert.Contains("New master password", created, StringComparer.Ordinal);
+            Assert.Contains("Master password", created, StringComparer.Ordinal);
 
             screen.ConfirmPassword.Focus();
             screen.Window.KeyTextInput(Fixture);
 
             var confirmed = AutomationSurface.Of(screen.ConfirmPassword).Select(entry => entry.Text).ToList();
             Assert.Contains(new string('•', Fixture.Length), confirmed, StringComparer.Ordinal);
-            Assert.Contains("Confirm master password", confirmed, StringComparer.Ordinal);
+            Assert.Contains("Type it again", confirmed, StringComparer.Ordinal);
         });
 
     /// <summary>
@@ -304,9 +304,9 @@ public sealed class MaskedInputAutomationTests
 
     private static readonly string[] _unlockScreenLabels =
     [
-        "Recent vaults", "KeePassXC's databases", "Backups", "Unlock", "Master password", "New master password", "Confirm master password", "Check this backup", "Unlock with a key file too", "Unlock without a key file", "Unlock with a YubiKey too",
-        "Unlock without a YubiKey", "Key file", "No key file", "Add a YubiKey", "No YubiKey", "Add vault…", "Unlock with Windows Hello", "Unlock with Touch ID", "Unlock with your Mac password", "Create vault",
-        "Reveal Master password", "Reveal New master password", "Reveal Confirm master password",
+        "KeePassXC's databases", "Backups", "Unlock", "Master password", "Type it again", "Check this backup", "Unlock with a key file too", "Unlock without a key file", "Unlock with a YubiKey too",
+        "Unlock without a YubiKey", "Key file", "Hardware key", "Choose a key file", "No key file", "Unlock with Windows Hello", "Unlock with Touch ID", "Unlock with your Mac password", "Create vault", "Open",
+        "Open a KeePass file", "Use keypaste from the terminal", "Reveal Master password", "Reveal Type it again", "keypaste",
     ];
 
     /// <summary>The restore field takes a pasted master password as the unlock field does, and shows only its length.</summary>
@@ -369,7 +369,7 @@ public sealed class MaskedInputAutomationTests
 
     /// <summary>
     /// <c>AutomationProperties.Name="{Binding …}"</c> compiles, renders identically and publishes
-    /// whatever it is bound to. The only names on this screen are these button and list labels, each a literal
+    /// whatever it is bound to. The only names on this screen are these button and list labels and the wordmark's, each a literal
     /// in the view, so a screen reader does not announce a button by its content's type; a name
     /// that is not one of them, or any other attached metadata, fails here.
     /// </summary>
@@ -384,7 +384,7 @@ public sealed class MaskedInputAutomationTests
         {
             if (AutomationProperties.GetName(element) is { } name)
             {
-                Assert.True(element is Button or ListBox or ComboBox or MaskedInput, $"{element.GetType().Name} is named {name}");
+                Assert.True(element is Button or ListBox or ComboBox or MaskedInput or BrandWordmark, $"{element.GetType().Name} is named {name}");
                 Assert.Contains(name, _unlockScreenLabels);
             }
 

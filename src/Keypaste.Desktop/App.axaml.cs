@@ -87,7 +87,6 @@ internal sealed partial class App : Application, IDisposable
     private HandedLink? _heldLink;
     private int _unlockScreens;
     private string? _unlockForBrowser;
-    private bool _tourDue;
 
     // The log a request that waited for a locked vault and was refused is recorded in.
     private Core.Audit.AuditLog? _waitingLog;
@@ -224,7 +223,6 @@ internal sealed partial class App : Application, IDisposable
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
         _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
-        _vaults.OpenedFirstHere += (_, _) => Dispatcher.UIThread.Post(OfferTour);
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
@@ -1468,7 +1466,6 @@ internal sealed partial class App : Application, IDisposable
 
         var next = _openNext;
         _openNext = null;
-        _tourDue = false;
 
         CloseUnlockCard();
         _unlock?.Dispose();
@@ -1484,6 +1481,7 @@ internal sealed partial class App : Application, IDisposable
             ClientConnector.ForThisProcess)
         {
             ComputerRemoval = Removal,
+            TerminalStep = TerminalStepFor,
         };
 
         if (next is { } file)
@@ -1634,16 +1632,6 @@ internal sealed partial class App : Application, IDisposable
             _heldLink = null;
             _shell.TakeLink(held);
         }
-
-        // One thing at a time: while the tour is due, Terminal's offer waits for a later unlock.
-        if (_tourDue)
-        {
-            OfferTour();
-        }
-        else
-        {
-            OfferTerminalLink(_shell);
-        }
     }
 
     /// <summary>
@@ -1656,38 +1644,21 @@ internal sealed partial class App : Application, IDisposable
     internal static bool OffersTerminalLink(InstallRoute? route, CliLinkStatus? link) =>
         route is { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.MacBundle } && link is { NeedsLink: true };
 
-    /// <summary>Offers to make <c>keypaste</c> a command in Terminal at each unlock until the person answers it on this computer.</summary>
-    private void OfferTerminalLink(ShellViewModel shell)
+    /// <summary>First run's terminal step, where <see cref="OffersTerminalLink"/> says a Mac's installed app offers one; otherwise null, as for a Homebrew install.</summary>
+    private TerminalStepViewModel? TerminalStepFor()
     {
-        if (_preferences is not { Current.TerminalLinkAnswered: false } preferences
-            || !OffersTerminalLink(_updates?.Route, shell.CliLinkStatus))
+        if (CliLinkFor() is not { } link
+            || !OffersTerminalLink(_updates?.Route, link.Read())
+            || CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null) is not { } target)
         {
-            return;
+            return null;
         }
 
-        shell.OfferTerminalLink(preferences.KeepTerminalLinkAnswered);
-    }
-
-    /// <summary>
-    /// Shows the tour once on this computer, after a vault is first created or opened here, and never after an unlock of a
-    /// vault opened here before. A vault opened from the unlock screen offers it before its window is built, so it waits for it.
-    /// </summary>
-    private void OfferTour()
-    {
-        if (_preferences is not { Current.TourSeen: false } preferences)
-        {
-            return;
-        }
-
-        if (_shell is not { } shell)
-        {
-            _tourDue = true;
-            return;
-        }
-
-        // Seen once it shows, which waits for any dialog, sheet or agent's prompt already up.
-        _tourDue = false;
-        shell.ShowTour(preferences.KeepTourSeen);
+        return new TerminalStepViewModel(
+            link,
+            target.Program,
+            ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows()),
+            _window is { } window ? line => Clipboards(window).TrySetPlainAsync(line) : null);
     }
 
     /// <summary>

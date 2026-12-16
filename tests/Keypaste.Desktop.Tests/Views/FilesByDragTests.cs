@@ -103,9 +103,10 @@ public sealed class FilesByDragTests
         Assert.False(Cue(screen.Window).IsVisible);
         Assert.Equal(other, screen.Model.SelectedPath);
         Assert.Equal(0, screen.Model.MaskedLength);
-        // The dropped vault is listed and highlighted while chosen, so the sidebar shows where it is.
-        Assert.Same(screen.Model.SelectedRecent, screen.Window.GetVisualDescendants().OfType<ListBox>().Single(list => ReferenceEquals(list.ItemsSource, screen.Model.Recent)).SelectedItem);
+        // The column names the dropped vault, and the one it replaced stays in Open another vault….
+        Assert.Equal("other", screen.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "UnlockHeading").Text);
         Assert.Equal(other, screen.Model.SelectedRecent?.Path);
+        Assert.Contains(screen.Model.OtherVaults, vault => vault.Path == screen.Vault.Path_);
         Assert.False(screen.Session.IsUnlocked);
         Finish(screen);
     });

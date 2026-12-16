@@ -534,22 +534,6 @@
         </Grid>
       </Border>
 
-      <!-- On a Mac, while Terminal can't find the installed app's keypaste, at each unlock until answered: the link Settings makes. -->
-      <Border Name="TerminalLinkOffer" Classes="toast" IsVisible="{Binding OffersTerminalLink}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
-          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                     ctl:Announcer.Says="{x:Static res:Strings.TerminalCantFindKeypasteYet}"
-                     Text="{x:Static res:Strings.TerminalCantFindKeypasteYet}"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Center" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Name="UseKeypasteInTerminal" Classes="sm" Content="{x:Static res:Strings.UseKeypasteInTerminal}" Command="{Binding UseKeypasteInTerminalCommand}" />
-            <Button Classes="ghost sm" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissTerminalLinkCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-
       <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
       <ContentControl Name="ScreenNotices" Content="{Binding Content}">
         <ContentControl.DataTemplates>
@@ -723,10 +707,13 @@
       <views:ExportImportView DataContext="{Binding ExportImport}" />
     </Border>
 
-    <!-- The tour, modal over the whole window: after a vault is first created or opened on this computer, and from Help › Take the tour. Under the YubiKey's touch and every dialog after it, which a save or the person raises over it. -->
-    <Border Classes="backdrop" IsVisible="{Binding HasTour}">
-      <views:TourView DataContext="{Binding Tour}" />
-    </Border>
+    <!-- Help › Take the tour: first run's tour step, in the full-window column over the whole window. Under the YubiKey's touch and every dialog after it, which a save or the person raises over it. -->
+    <Panel Name="TourGround" Background="{DynamicResource KpWindow}" IsVisible="{Binding HasTour}">
+      <ctl:WindowBackdrop />
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <views:TourView DataContext="{Binding Tour}" Margin="24,32" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </ScrollViewer>
+    </Panel>
 
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}" Padding="24">

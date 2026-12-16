@@ -16,14 +16,14 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// What a screen reader finds on the welcome and the lock screen: KeePassXC's databases by
-/// name, no word about agents, the YubiKey beside the key file, and Windows Hello or Touch ID at the password's end where it can unlock.
+/// What a screen reader finds on first run and the lock screen: the welcome's two ways in and KeePassXC's databases by name, no
+/// agent named on the lock, the YubiKey beside the key file, and Windows Hello or Touch ID before the master password where it can unlock.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class LockScreenTreeTests
 {
     [Fact]
-    public Task The_welcome_lists_KeePassXCs_databases_and_names_no_agent() => HeadlessSession.On(() =>
+    public Task The_welcome_offers_its_two_ways_in_and_Open_a_KeePass_file_lists_KeePassXCs_databases_by_name() => HeadlessSession.On(async () =>
     {
         using var home = new TempHome();
         using var files = new TempHome();
@@ -41,10 +41,14 @@ public sealed class LockScreenTreeTests
         var window = Show(model);
 
         var names = Names(window);
-        Assert.Contains("work", names);
-        Assert.Contains("Create a vault…", names);
-        Assert.Contains("Open a vault…", names);
-        Assert.DoesNotContain(names, name => name.Contains("agent", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("Get started", names);
+        Assert.Contains("Open a KeePass file", names);
+        Assert.DoesNotContain("work", names);
+
+        await model.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null);
+        names = Names(window);
+        Assert.Contains("work.kdbx", names);
+        Assert.Contains("Choose another file…", names);
     });
 
     [Fact]
@@ -88,14 +92,14 @@ public sealed class LockScreenTreeTests
     });
 
     /// <summary>
-    /// A vault Windows Hello or Touch ID can open again offers it by its own name at the end of the master password's field,
-    /// or on a Mac with no fingerprint to read the Mac's password, and Unlock stays the one filled action.
+    /// A vault Windows Hello or Touch ID can open again offers it by its own name before the master password's field, or on a Mac with
+    /// no fingerprint to read the Mac's password; Return on the field unlocks, so no Unlock button stands beside it.
     /// </summary>
     [Theory]
     [InlineData("Windows Hello", false, "Unlock with Windows Hello")]
     [InlineData("Touch ID", false, "Unlock with Touch ID")]
     [InlineData("Touch ID", true, "Unlock with your Mac password")]
-    public Task A_vault_its_quick_unlock_can_resume_offers_it_in_the_password_field_with_Unlock_the_one_filled_action(string keys, bool asksPassword, string label) => HeadlessSession.On(() =>
+    public Task A_vault_its_quick_unlock_can_resume_offers_it_before_the_master_password(string keys, bool asksPassword, string label) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -116,14 +120,14 @@ public sealed class LockScreenTreeTests
         var names = Names(window);
         Assert.Contains(label, names);
         Assert.Contains("Master password", names);
-        Assert.Contains("Unlock", names);
+        Assert.True(names.IndexOf(label) < names.IndexOf("Master password"), "the quick unlock is not read before the master password");
+        Assert.DoesNotContain("Unlock", names);
         Assert.DoesNotContain("Use master password", names);
         Assert.DoesNotContain(names, name => name.Contains("agent", StringComparison.OrdinalIgnoreCase));
 
         var quick = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "QuickUnlock");
         Assert.Equal(label, AutomationProperties.GetName(quick));
-        var unlock = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Unlock");
-        AccentElements.AssertOne(window, unlock, $"the lock screen offering {keys}");
+        Assert.DoesNotContain("primary", quick.Classes);
     });
 
     private static Window Show(UnlockViewModel model)

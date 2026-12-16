@@ -49,12 +49,11 @@ public sealed class UnlockFocusTests
     });
 
     /// <summary>
-    /// A recent list must not take the first keystrokes. Binding its <c>SelectedItem</c> gives a
-    /// <c>ListBoxItem</c> focus after <c>Loaded</c> has run, which is why focus is posted rather
-    /// than set inline.
+    /// Nothing on the lock takes the first keystrokes from the password: not Open another vault in its foot, not the lock's tile, and not
+    /// the menu of other vaults, which is built only as it opens.
     /// </summary>
     [Fact]
-    public Task The_recent_list_does_not_steal_focus() => HeadlessSession.On(() =>
+    public Task Nothing_in_the_column_or_its_foot_takes_the_first_keystrokes() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -64,11 +63,10 @@ public sealed class UnlockFocusTests
 
         var window = Show(model);
 
-        // By name: the restore panel has a list of its own.
-        var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "RecentList");
-
-        Assert.False(list.IsFocused);
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenAnotherVault").IsFocused);
         Assert.True(Password(window).IsFocused);
+        window.KeyTextInput("a");
+        Assert.Equal(1, model.MaskedLength);
     });
 
     /// <summary>
@@ -76,7 +74,7 @@ public sealed class UnlockFocusTests
     /// disabled rather than by swallowing keystrokes.
     /// </summary>
     [Fact]
-    public Task With_no_vault_selected_the_welcome_shows_and_no_password_field_can_take_keys() => HeadlessSession.On(() =>
+    public Task With_no_vault_selected_first_run_welcomes_and_no_password_field_can_take_keys() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -86,6 +84,7 @@ public sealed class UnlockFocusTests
 
         Assert.False(model.HasSelection);
         Assert.True(model.ShowsWelcome);
+        Assert.Equal(FirstRunStep.Welcome, model.FirstRun?.Step);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<MaskedInput>(), field => field.IsEffectivelyVisible);
     });
 

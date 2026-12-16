@@ -1,0 +1,158 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Full-window flows, lock and first run (DESIGN, Lock screen and full-window flows): one centred 400 px column on the backdrop, no panes.
+    A step heads with its title and one line, its fields take the editing look (a hairline under each, edit-line while typing,
+    danger-line when refused), and its foot holds Back at the start and its one primary action at the end.
+  -->
+
+  <!-- Sizes come from the type classes beside these: a title is h1, a line under it size-14, a field's label label, a note size-12-5. -->
+  <Style Selector="TextBlock.fw-title">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.fw-sub">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.fw-label">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="0,18,0,0" />
+  </Style>
+  <Style Selector="TextBlock.fw-note">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.fw-error">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- A field in the editing look: no box, a hairline under it, edit-line while it has the keyboard. -->
+  <Style Selector="TextBox.fw-field">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFormFieldHeight}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TextBox.fw-field /template/ Border#PART_BorderElement,
+                   TextBox.fw-field:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.fw-field:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="TextBox.fw-field:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <!-- Room at the end for the eye, which sits inside the field's edge. -->
+  <Style Selector="ctl|MaskedInput.fw-field">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFormFieldHeight}" />
+    <Setter Property="Padding" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.fw-field /template/ Border#Frame">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.fw-field /template/ Border#FocusRing">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.fw-field:focus /template/ Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <!-- A wrong password: danger-line under the field until the next keystroke, and one line under it says so. -->
+  <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus /template/ Border#Frame">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <!-- A row that reads as a field: what is chosen, and its action at the end, over the same hairline. -->
+  <Style Selector="Border.fw-row">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFormFieldHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <!-- The boxed table a step lists in: the file chosen, the waiting requests, the ways to unlock. -->
+  <Style Selector="Border.fw-box">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+  </Style>
+  <Style Selector="Border.fw-box-row">
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="Border.fw-box-row.first">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ContentPresenter:nth-child(1) > Border.fw-box-row">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <!-- The lock's tile: the lock in a quiet square above the vault's name. -->
+  <Style Selector="Border.fw-tile">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A button across the column: Touch ID on the lock (30 px, fill-control), Unlock and the waiting screen's Unlock. -->
+  <Style Selector="Button.fw-wide">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.fw-touch /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.fw-touch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <!-- Disabled, a button has no fill, dim words and a 1 px line ring, and stays where it is (DESIGN, Button states). -->
+  <Style Selector="Button.primary:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+
+  <!-- The foot of a step: Back at the start, the one primary action at the end. -->
+  <Style Selector="Grid.fw-foot">
+    <Setter Property="Margin" Value="0,24,0,0" />
+  </Style>
+
+  <!-- The tour's page dots: the current one in the accent. -->
+  <Style Selector="Border.fw-dot">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{DynamicResource KpBorderStrong}" />
+  </Style>
+  <Style Selector="Border.fw-dot.current">
+    <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+  </Style>
+
+  <!-- The strength meter under a new master password: 2 px, its share in the strength's colour. -->
+  <Style Selector="ProgressBar.fw-meter">
+    <Setter Property="MinHeight" Value="2" />
+    <Setter Property="Height" Value="2" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="1" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="ProgressBar.fw-meter.weak">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="ProgressBar.fw-meter.good">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+</Styles>

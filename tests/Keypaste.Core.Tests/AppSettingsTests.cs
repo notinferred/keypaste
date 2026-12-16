@@ -388,48 +388,27 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(AppSettings.Load(SettingsFile).InstallUpdatesAutomatically);
     }
 
-    /// <summary>The tour is unseen until a 1 says so, kept beside what its section holds, and written only once seen.</summary>
+    /// <summary>
+    /// The sections earlier desktop builds wrote for the tour shown on its own and for the Terminal offer, both gone with first run,
+    /// are read as nothing this build knows and left in the file as written, as any section another build wrote is.
+    /// </summary>
     [Fact]
-    public void The_tour_is_unseen_until_a_1_says_it_was_shown_and_is_written_only_once_seen()
+    public void A_tour_or_terminal_section_an_earlier_build_wrote_is_left_as_it_was_written()
     {
-        Assert.False(AppSettings.Load(SettingsFile).TourSeen);
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[tour]]\nseen = 1\n\n[[terminal]]\nlink_answered = 1\n");
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Equal(1200, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
+        Assert.Single(text.Split('\n'), line => line == "[[tour]]");
+        Assert.Single(text.Split('\n'), line => line == "[[terminal]]");
+        Assert.Contains("seen = 1", text, StringComparison.Ordinal);
+        Assert.Contains("link_answered = 1", text, StringComparison.Ordinal);
+
+        File.Delete(SettingsFile);
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[tour]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-
-        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[tour]]\nseen = 1\nnote = \"kept\"\n");
-        Assert.True(AppSettings.Load(SettingsFile).TourSeen);
-
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
-        var text = File.ReadAllText(SettingsFile);
-        Assert.True(AppSettings.Load(SettingsFile).TourSeen, text);
-        Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
-        Assert.Single(text.Split('\n'), line => line == "[[tour]]");
-
-        File.Delete(SettingsFile);
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { TourSeen = true }));
-        Assert.True(AppSettings.Load(SettingsFile).TourSeen, File.ReadAllText(SettingsFile));
-    }
-
-    /// <summary>The Terminal offer is unanswered until a 1 says so, kept beside what its section holds, and written only once answered.</summary>
-    [Fact]
-    public void Terminals_offer_is_unanswered_until_a_1_says_so_and_is_written_only_once_answered()
-    {
-        Assert.False(AppSettings.Load(SettingsFile).TerminalLinkAnswered);
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
         Assert.DoesNotContain("[[terminal]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-
-        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[terminal]]\nlink_answered = 1\nnote = \"kept\"\n");
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered);
-
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 1200 }));
-        var text = File.ReadAllText(SettingsFile);
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered, text);
-        Assert.Contains("note = \"kept\"", text, StringComparison.Ordinal);
-        Assert.Single(text.Split('\n'), line => line == "[[terminal]]");
-
-        File.Delete(SettingsFile);
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { TerminalLinkAnswered = true }));
-        Assert.True(AppSettings.Load(SettingsFile).TerminalLinkAnswered, File.ReadAllText(SettingsFile));
     }
 
     /// <summary>The search shortcut is kept as the app writes it, in a section of its own; with nothing chosen the file has no section, and the app's default holds.</summary>

@@ -13,12 +13,12 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
 
-/// <summary>The one unlock form, as the whole-window lock and a vault locked in the sidebar both draw it.</summary>
+/// <summary>The one unlock form, in the full-window column, as the lock screen and a vault locked in the shell both draw it.</summary>
 [Trait("Level", "UI")]
 public sealed class UnlockFormTests
 {
     [Fact]
-    public Task The_password_field_keeps_a_fields_height_with_the_keyboard_in_it_and_Unlock_under_it_is_as_tall() => HeadlessSession.On(() =>
+    public Task The_password_field_keeps_a_form_fields_height_with_the_keyboard_in_it_and_Unlock_under_it_is_as_tall() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -29,18 +29,18 @@ public sealed class UnlockFormTests
         var password = Named<MaskedInput>(window, "Password");
         var unlock = Named<Button>(window, "Unlock");
         Assert.True(password.IsFocused);
-        Assert.Equal(32, password.Bounds.Height);
-        Assert.Equal(32, unlock.Bounds.Height);
+        Assert.Equal(34, password.Bounds.Height);
+        Assert.Equal(34, unlock.Bounds.Height);
         Assert.True(unlock.TranslatePoint(default, window)!.Value.Y > password.TranslatePoint(default, window)!.Value.Y);
 
         Named<Button>(window, "ChooseKeyfile").Focus();
         WindowInput.Drain();
         Assert.False(password.IsFocused);
-        Assert.Equal(32, password.Bounds.Height);
+        Assert.Equal(34, password.Bounds.Height);
     });
 
     [Fact]
-    public Task The_vault_is_named_as_a_screens_heading_over_a_288_wide_field_with_a_message_slot_kept_before_Unlock() => HeadlessSession.On(() =>
+    public Task The_vault_is_named_as_a_screens_heading_over_a_400_wide_field_with_a_message_slot_kept_before_Unlock() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -51,13 +51,14 @@ public sealed class UnlockFormTests
         var heading = Named<TextBlock>(window, "UnlockHeading");
         Assert.Equal(20, heading.FontSize);
         Assert.Equal(FontWeight.SemiBold, heading.FontWeight);
+        Assert.Equal(1, Avalonia.Automation.AutomationProperties.GetHeadingLevel(heading));
 
         var password = Named<MaskedInput>(window, "Password");
         var unlock = Named<Button>(window, "Unlock");
-        Assert.Equal(288, password.Bounds.Width);
-        Assert.Equal(288, unlock.Bounds.Width);
-        Assert.Equal(38, Top(unlock, window) - Bottom(password, window));
-        Assert.Equal(24, Top(Named<TextBlock>(window, "PasswordLabel"), window) - Bottom(Named<TextBlock>(window, "UnlockFile"), window));
+        Assert.Equal(400, password.Bounds.Width);
+        Assert.Equal(400, unlock.Bounds.Width);
+        Assert.Equal(40, Top(unlock, window) - Bottom(password, window));
+        Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 
     private static double Top(Visual control, Window window) => control.TranslatePoint(default, window)!.Value.Y;

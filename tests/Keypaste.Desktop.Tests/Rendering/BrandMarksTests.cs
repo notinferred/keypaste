@@ -14,8 +14,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// The icon alone on the welcome screen, drawn in the palette's ink with its blue dot at the end; the unlocked app and the
-/// lock screen show no mark.
+/// The wordmark alone on first run's welcome, drawn in the palette's ink with its blue dot at the end, as 101 draws it; the unlocked
+/// app and the lock screen show no mark.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class BrandMarksTests
@@ -42,7 +42,7 @@ public sealed class BrandMarksTests
 
     [Theory]
     [MemberData(nameof(Palettes))]
-    public Task The_welcome_shows_the_icon(string palette) => HeadlessSession.On(() =>
+    public Task The_welcome_shows_the_wordmark(string palette) => HeadlessSession.On(() =>
     {
         PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         using var fixture = new TempVault();
@@ -52,9 +52,10 @@ public sealed class BrandMarksTests
         window.Show();
 
         Assert.True(model.ShowsWelcome);
-        var icon = Assert.Single(Visible<BrandMark>(window));
-        Assert.Empty(Visible<BrandWordmark>(window));
-        AssertDrawn(window, icon);
+        Assert.NotNull(model.FirstRun);
+        var wordmark = Assert.Single(Visible<BrandWordmark>(window));
+        Assert.Empty(Visible<BrandMark>(window));
+        AssertDrawn(window, wordmark);
         window.Close();
         PlatformTheme.Set(PlatformThemeVariant.Dark);
     });

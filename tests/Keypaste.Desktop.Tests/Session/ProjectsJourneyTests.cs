@@ -77,8 +77,6 @@ public sealed class ProjectsJourneyTests
                 var preferences = new DesktopPreferences(fixture.Home);
                 preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
 
-                // A person who has seen the tour, whose dialog would cover the Projects this journey drives.
-                preferences.KeepTourSeen();
                 using var app = new App
                 {
                     KeyDerivation = CheapKeyDerivation.Policy,
