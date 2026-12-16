@@ -176,9 +176,11 @@ internal sealed partial class KeePassInterop : IDisposable
         PwDatabase database = new();
         try
         {
-            // PwDatabase.Open's load, over bytes read here as every vault read is, since KeePassLib's own read refuses a save's rename still holding the name.
+            // PwDatabase.Open's load, the key first as it builds it, over bytes read here as every vault read is, since KeePassLib's own read
+            // refuses a save's rename still holding the vault's name.
+            var composite = key();
             bytes ??= VaultFiles.ReadAllBytes(path);
-            database.New(file, key());
+            database.New(file, composite);
             new KdbxFile(database).Load(new MemoryStream(bytes, writable: false), KeePass::KeePassLib.Serialization.KdbxFormat.Default, null);
             database.Modified = false;
         }
