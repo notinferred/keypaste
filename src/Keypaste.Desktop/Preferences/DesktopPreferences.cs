@@ -92,8 +92,6 @@ internal sealed class DesktopPreferences
             TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
             Window = Current.Window,
             KindsUsed = Current.KindsUsed,
-            TourSeen = Current.TourSeen,
-            TerminalLinkAnswered = Current.TerminalLinkAnswered,
             UpdateFound = Current.UpdateFound,
             UpdateInstalled = Current.UpdateInstalled,
         };
@@ -119,24 +117,6 @@ internal sealed class DesktopPreferences
     /// <param name="vault">The vault's full path.</param>
     /// <param name="kind">The kind, as the app names it.</param>
     internal void KeepKindUsed(string vault, string kind) => Record(settings => settings.WithKindUsed(vault, kind));
-
-    /// <summary>Keeps that the tour has shown on its own on this computer, so only Help › Take the tour shows it again.</summary>
-    internal void KeepTourSeen()
-    {
-        if (!Current.TourSeen)
-        {
-            Record(settings => settings with { TourSeen = true });
-        }
-    }
-
-    /// <summary>Keeps that the person answered the offer to make <c>keypaste</c> a command in Terminal on this computer, so it never shows again.</summary>
-    internal void KeepTerminalLinkAnswered()
-    {
-        if (!Current.TerminalLinkAnswered)
-        {
-            Record(settings => settings with { TerminalLinkAnswered = true });
-        }
-    }
 
     /// <summary>Keeps the release a check found and when this computer first found it, and the version an update installed; the updater's own records.</summary>
     /// <param name="found">The release found, or null once none is offered.</param>

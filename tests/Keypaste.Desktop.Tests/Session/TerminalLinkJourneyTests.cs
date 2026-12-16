@@ -2,11 +2,10 @@ using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
-using Keypaste.Core.Home;
+using Avalonia.VisualTree;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
@@ -21,8 +20,9 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// Each start keeps the terminal's link and Open at login current once, before the app runs, a start the running app takes
 /// included, though a request's start only once it holds the claim; Settings links it from the button the install exercise presses,
-/// and a Mac's installed app offers it until answered.
+/// and a Mac's installed app offers it once, as first run's terminal step, off until the person turns it on.
 /// </summary>
+[Collection(nameof(ProcessHomeAccount))]
 [Trait("Level", "UI")]
 public sealed class TerminalLinkJourneyTests
 {
@@ -110,16 +110,16 @@ public sealed class TerminalLinkJourneyTests
     }
 
     [Fact]
-    public Task A_Macs_installed_app_offers_Terminal_the_link_until_answered_and_its_button_is_Settings_link() =>
+    public Task First_run_on_a_Macs_installed_app_shows_the_terminal_switch_off_after_the_vault_opens_and_no_strip_after_an_unlock() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
             using var home = new TempHome();
             var link = FakeCliLink.At(CliLinkState.Absent);
+            FirstRunTourTests.NoVaultOpenedHere();
 
-            // Its own app.toml, which no test running beside it rewrites, from a person who has seen the tour.
+            // Its own app.toml, which no test running beside it rewrites.
             var preferences = new DesktopPreferences(home.Path);
-            preferences.KeepTourSeen();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
@@ -140,32 +140,40 @@ public sealed class TerminalLinkJourneyTests
             var root = main.FindControl<ContentControl>("Root")!;
 
             var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);
+            var first = Assert.IsType<FirstRunViewModel>(unlock.FirstRun);
             Assert.True(unlock.Offer(fixture.Path_, null));
+            Assert.Equal(FirstRunStep.Form, first.Step);
             WindowInput.Drain();
             WindowInput.Click(main, Named<MaskedInput>(main, "Password"));
             WindowInput.Type(main, TempVault.Password);
             Key(main, PhysicalKey.Enter, RawInputModifiers.None);
-            await Until(() => root.Content is ShellView);
-            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
 
-            Assert.True(shell.OffersTerminalLink, $"the offer did not show for a Mac's installed app Terminal can't find; tour seen: {preferences.Current.TourSeen}");
+            // Right after the vault is opened, before the window shows it: the one switch, off, which has linked nothing.
+            await Until(() => first.IsTerminal, () => $"step: {first.Step}");
+            Assert.IsType<UnlockView>(root.Content);
+            var step = Assert.IsType<TerminalStepViewModel>(first.Terminal);
+            Assert.False(step.IsOn, "the terminal switch was on before the person turned it on");
             WindowInput.Drain();
-            Assert.True(Named<Border>(main, "TerminalLinkOffer").IsVisible);
-            Assert.False(AppSettings.Load(KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "the offer was kept as answered before the person answered it");
+            var toggle = Named<ToggleSwitch>(main, "LinkCommand");
+            Assert.True(toggle.IsEffectivelyVisible);
+            Assert.False(toggle.IsChecked);
             Assert.Equal(0, link.Links);
 
-            Press(main, Named<Button>(main, "UseKeypasteInTerminal"));
-            await Until(() => link.Links == 1, () => $"links: {link.Links}");
-            Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(home.Path)).TerminalLinkAnswered, "app.toml does not keep the answer");
+            // Turned on, it links as Settings › General's link does.
+            Press(main, toggle);
+            await Until(() => link.Links == 1 && !step.IsLinking, () => $"links: {link.Links}");
+            Assert.True(step.IsOn);
 
-            Assert.IsType<SettingsViewModel>(shell.Content);
-            Assert.False(shell.OffersTerminalLink, "the offer stayed after its button was pressed");
-            await Until(
-                () => Named<TextBlock>(main, "CliLinkLine").Text?.StartsWith("A terminal runs this app's keypaste", StringComparison.Ordinal) == true,
-                () => Named<TextBlock>(main, "CliLinkLine").Text ?? string.Empty);
+            Press(main, Named<Button>(main, "TerminalContinue"));
+            await Until(() => root.Content is ShellView);
+            WindowInput.Drain();
+            Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name == "TerminalLinkOffer");
 
+            // A later lock and unlock is not first run: no terminal step, and no strip about the terminal.
             Chord(main, PhysicalKey.L);
             await Until(() => root.Content is UnlockView);
+            var again = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);
+            Assert.Null(again.FirstRun);
             main.Close();
         });
 
@@ -192,8 +200,6 @@ public sealed class TerminalLinkJourneyTests
             using var fixture = new TempVault();
             var link = FakeCliLink.At(CliLinkState.Absent);
 
-            // A person who has seen the tour, whose dialog would keep the menus from reaching Settings.
-            new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)).KeepTourSeen();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);

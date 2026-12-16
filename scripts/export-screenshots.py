@@ -54,7 +54,7 @@ PROMO_FRAMES = {
 # Each Help page's image: its name, its frame under the palette's folder, and the box kept, or "prompt" for a prompt
 # window cut from its black margin. Dialogs come from the 200% frames, so they stay sharp on a high-density screen.
 HELP_IMAGES = {
-    "first-screen": ("zoom-200/{palette}/00a-first-run-welcome", (340, 250, 1100, 720)),
+    "first-screen": ("zoom-200/{palette}/101-welcome", (340, 250, 1100, 720)),
     "unlock-touch-id": ("zoom-200/{palette}/00g-first-run-windows-hello", (560, 280, 1350, 760)),
     "connect-ai-tool": ("{palette}/24-agents-connect", (0, 32, 960, 440)),
     "agent-request": ("zoom-200/{palette}/91-approval", "prompt"),

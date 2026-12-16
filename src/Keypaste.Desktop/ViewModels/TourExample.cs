@@ -17,10 +17,11 @@ public static class TourExample
     public const string DatabaseUrl = "DATABASE_URL";
     public const string StripeKey = "STRIPE_KEY";
     public const string Mask = "••••••••";
-    public const string Request = "claude-code wants to use STRIPE_KEY";
-    public const string Where = "example-app · staging";
+    public const string Request = "Claude Code wants a secret";
+    public const string Where = "from .env · for you, in example-app";
     public const string Deny = "Deny";
     public const string AllowOnce = "Allow once";
+    public const string EscDenies = "Esc denies";
     public const string Vault = "example";
     public const string VaultFile = "example.kdbx";
 }

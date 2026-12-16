@@ -182,17 +182,17 @@ public sealed class TourViewTests
     public Task A_screen_reader_hears_each_cards_step_and_title_and_nothing_of_its_picture() => HeadlessSession.On(() =>
     {
         using var shell = Touring("keypaste-tour-heard-");
-        var dialog = shell.Named<Border>("TourDialog");
+        var dialog = shell.Named<StackPanel>("TourDialog");
 
         Assert.Equal($"1 of 4, {Strings.TourItemTitle}", AutomationProperties.GetName(dialog));
         Press(shell, PhysicalKey.Enter);
-        Assert.Equal($"2 of 4, {Strings.TourProjectTitle}", AutomationProperties.GetName(dialog));
+        Assert.Equal($"2 of 4, {Strings.TourAgentTitle}", AutomationProperties.GetName(dialog));
 
         var drawn = shell.Named<Border>("TourPicture").GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
         Assert.NotEmpty(drawn);
         Assert.All(drawn, control => Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(control)));
         Assert.DoesNotContain(drawn, control => control.Focusable);
-        Assert.True(shell.Named<Border>("TourExample").IsEffectivelyVisible, "the picture is not marked as an example");
+        Assert.Contains(drawn, control => control is Border border && border.Classes.Contains("claim"));
     });
 
     [Theory]
@@ -208,7 +208,7 @@ public sealed class TourViewTests
         for (var card = 0; card < TourViewModel.Cards.Count; card++)
         {
             shell.Frame();
-            var dialog = shell.Named<Border>("TourDialog");
+            var dialog = shell.Named<StackPanel>("TourDialog");
             var drawn = new Rect(dialog.Bounds.Size).TransformToAABB(dialog.TransformToVisual(shell.Window)!.Value);
 
             Assert.True(

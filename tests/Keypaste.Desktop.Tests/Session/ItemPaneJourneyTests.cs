@@ -10,13 +10,11 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -58,8 +56,6 @@ public sealed class ItemPaneJourneyTests
 
             var launcher = new RecordingLauncher();
 
-            // A person who has seen the tour, whose dialog would cover the list this journey picks from.
-            new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)).KeepTourSeen();
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Pickers = _ => new FakeVaultFilePicker(), WebLaunchers = _ => launcher, KeePassXcConfigs = () => [] };

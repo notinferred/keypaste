@@ -337,6 +337,14 @@ internal sealed class Driver(string home)
             unlock.TypeConfirm(c);
         }
 
+        // Continue, as the form's first step does, on to how the vault unlocks, where Create vault is.
+        unlock.ChooseMethodsCommand.Execute(null);
+
+        if (!unlock.IsChoosingMethods)
+        {
+            return Refused(unlock.Message);
+        }
+
         if (!unlock.CreateCommand.CanExecute(null))
         {
             return Refused("the Create button is disabled");

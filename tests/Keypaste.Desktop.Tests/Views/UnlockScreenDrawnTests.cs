@@ -23,15 +23,48 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// How the unlock screen draws: each vault's tile in its hue with no accent per row, the form's one filled Unlock in its shape
-/// whether or not it can be pressed, a wrong password's shake, the browser's request as a small card, the welcome's headline
-/// and list, and the screen cross-fading out as the window takes its place.
+/// How the lock screen draws as DESIGN's full-window flow: one 400 px column on the backdrop with no panes, the lock's tile, the vault's
+/// name and Locked; Touch ID or Windows Hello before the masked password; Unlock in the design's disabled look until something is typed;
+/// a wrong password's danger-line, shake and one line; Unlock first while requests wait; the other vaults in Open another vault…;
+/// and the screen cross-fading out as the window takes its place.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class UnlockScreenDrawnTests
 {
     [Fact]
-    public Task Each_vault_row_draws_its_tile_in_its_hue_and_a_muted_lock_never_the_accent() => HeadlessSession.On(() =>
+    public Task Open_another_vault_lists_the_other_vaults_this_computer_opened_then_a_file_and_a_new_vault() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var other = Path.Combine(fixture.Home, "other.kdbx");
+        File.Copy(fixture.Path_, other);
+        Core.Recent.RecentVaults.Save(
+            KeypasteHome.RecentPath(fixture.Home),
+            [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start), new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1))]);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+
+        var open = Named<Button>(window, "OpenAnotherVault");
+        Assert.True(open.IsEffectivelyVisible);
+        var menu = (MenuFlyout)open.Flyout!;
+        menu.ShowAt(open);
+        WindowInput.Drain();
+
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["other", "Open a vault…", "Create a vault…"], items.Select(item => item.Header as string));
+        Assert.Same(model.BrowseCommand, items[1].Command);
+        Assert.Same(model.StartCreateCommand, items[2].Command);
+
+        items[0].Command!.Execute(null);
+        menu.Hide();
+        WindowInput.Drain();
+        Assert.Equal(other, model.SelectedPath);
+        Assert.Equal("other", Named<TextBlock>(window, "UnlockHeading").Text);
+        Assert.Equal(fixture.Path_, Assert.Single(model.OtherVaults).Path);
+    });
+
+    [Fact]
+    public Task The_lock_is_one_400_wide_column_on_the_backdrop_heading_with_the_lock_the_vaults_name_and_Locked() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -39,35 +72,20 @@ public sealed class UnlockScreenDrawnTests
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
 
-        var list = Named<ListBox>(window, "RecentList");
-        var tile = list.GetVisualDescendants().OfType<Monogram>().Single();
-        Assert.Equal(model.Recent[0].Hue, tile.Id);
-        Assert.Equal(ItemMark.Vault, tile.Mark);
+        Assert.Null(((UnlockView)window.FindControl<ContentControl>("Root")!.Content!).Background);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<ListBox>(), list => list.IsEffectivelyVisible);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Monogram>(), tile => tile.IsEffectivelyVisible);
+        Assert.Equal(400, Named<UnlockForm>(window, "Form").Bounds.Width);
 
-        var lockIcon = list.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "lock");
-        Assert.Equal(ColorOf("KpMuted"), ((ISolidColorBrush)lockIcon.Foreground!).Color);
+        var tile = Named<Border>(window, "LockTile");
+        Assert.Contains(tile.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "lock");
+        Assert.Equal(Path.GetFileNameWithoutExtension(fixture.Path_), Named<TextBlock>(window, "UnlockHeading").Text);
+        Assert.Equal("Locked", Named<TextBlock>(window, "UnlockFile").Text);
+        Assert.True(Named<Button>(window, "OpenAnotherVault").IsEffectivelyVisible);
     });
 
     [Fact]
-    public Task The_form_heads_with_the_chosen_vaults_tile_in_its_hue_its_title_and_where_its_file_is() => HeadlessSession.On(() =>
-    {
-        using var fixture = new TempVault();
-        fixture.RememberSelf();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
-        var window = Show(model);
-
-        var tile = Named<Monogram>(window, "VaultTile");
-        Assert.Equal(model.SelectedHue, tile.Id);
-        Assert.Equal(64, tile.Bounds.Height);
-        Assert.Equal(model.Recent[0].Hue, model.SelectedHue);
-
-        var place = Named<TextBlock>(window, "UnlockFile");
-        Assert.Equal($"{Path.GetFileName(fixture.Path_)} · {Path.GetFileName(Path.GetDirectoryName(fixture.Path_))}", place.Text);
-    });
-
-    [Fact]
-    public Task Unlock_is_the_forms_one_filled_button_as_tall_as_the_field_and_keeps_its_fill_and_corners_while_it_waits_for_a_password() => HeadlessSession.On(() =>
+    public Task Unlock_waits_for_a_password_with_no_fill_dim_words_and_a_line_ring_then_is_the_one_filled_button() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -77,18 +95,20 @@ public sealed class UnlockScreenDrawnTests
         var unlock = Named<Button>(window, "Unlock");
         var face = unlock.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
 
+        // DESIGN's disabled button: it stays in place with no fill, dim words and a 1 px line ring, rather than a faded accent.
         Assert.False(unlock.IsEffectivelyEnabled);
-        Assert.Equal(Named<MaskedInput>(window, "Password").Bounds.Height, unlock.Bounds.Height);
-        Assert.Equal(ColorOf("AccentButtonBackground"), ((ISolidColorBrush)face.Background!).Color);
-        Assert.Equal(ColorOf("AccentButtonForeground"), ((ISolidColorBrush)face.Foreground!).Color);
-        var waiting = face.CornerRadius;
+        Assert.True(unlock.IsEffectivelyVisible);
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)face.Background!).Color);
+        Assert.Equal(ColorOf("KpDim"), ((ISolidColorBrush)face.Foreground!).Color);
+        Assert.Equal(new Thickness(1), face.BorderThickness);
+        var bounds = unlock.Bounds;
 
         model.Type('x');
         WindowInput.Drain();
         Assert.True(unlock.IsEffectivelyEnabled);
-        Assert.Equal(waiting, face.CornerRadius);
-        Assert.Equal(1, unlock.Opacity);
-        AccentElements.AssertOne(window, unlock, "the unlock form");
+        Assert.Equal(bounds, unlock.Bounds);
+        Assert.Equal(ColorOf("AccentButtonBackground"), ((ISolidColorBrush)face.Background!).Color);
+        AccentElements.AssertOne(window, unlock, "the lock screen");
     });
 
     [Fact]
@@ -164,7 +184,7 @@ public sealed class UnlockScreenDrawnTests
     });
 
     [Fact]
-    public Task Windows_Hello_sits_at_the_end_of_the_password_field_it_stands_in_for() => HeadlessSession.On(async () =>
+    public Task Windows_Hello_comes_first_across_the_column_and_the_masked_password_under_it() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -189,15 +209,25 @@ public sealed class UnlockScreenDrawnTests
         Assert.True(password.IsEffectivelyVisible);
         Assert.True(quick.IsEffectivelyVisible);
         Assert.Equal("Unlock with Windows Hello", AutomationProperties.GetName(quick));
+        Assert.Contains(quick.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Use Windows Hello");
 
         var field = new Rect(password.TranslatePoint(default, window)!.Value, password.Bounds.Size);
         var button = new Rect(quick.TranslatePoint(default, window)!.Value, quick.Bounds.Size);
-        Assert.True(field.Contains(button), "the quick unlock is not inside the password field");
-        Assert.True(button.Right > field.Right - 12, "the quick unlock is not at the field's end");
+        Assert.True(button.Bottom <= field.Top, "Windows Hello is not above the password");
+        Assert.Equal(field.Width, button.Width);
+        Assert.Equal(30, button.Height);
+        Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible, "Unlock showed beside the Windows Hello that leads");
+
+        // Typed, the field masks one dot per character and says Return unlocks.
+        model.Type('a');
+        model.Type('b');
+        WindowInput.Drain();
+        Assert.Equal(2, password.MaskedLength);
+        Assert.True(Named<TextBlock>(window, "ReturnHint").IsEffectivelyVisible);
     });
 
     [Fact]
-    public Task Waiting_to_unlock_lists_each_request_above_the_form_and_an_asleep_field_takes_nothing_until_Unlock_is_pressed_T7() => HeadlessSession.On(() =>
+    public Task With_requests_waiting_Unlock_comes_first_then_what_waits_and_the_field_wakes_only_on_its_press_T7() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -217,14 +247,16 @@ public sealed class UnlockScreenDrawnTests
         model.Sleep();
         WindowInput.Drain();
 
-        var list = Named<Border>(window, "WaitingList");
+        var list = Named<StackPanel>(window, "WaitingList");
         var password = Named<MaskedInput>(window, "Password");
         var wake = Named<Button>(window, "Wake");
         Assert.True(list.IsEffectivelyVisible);
-        Assert.True(list.TranslatePoint(default, window)!.Value.Y < password.TranslatePoint(default, window)!.Value.Y, "the list is not above the form");
+        Assert.True(wake.IsEffectivelyVisible);
+        Assert.True(wake.TranslatePoint(default, window)!.Value.Y < list.TranslatePoint(default, window)!.Value.Y, "Unlock does not come before what waits");
+        Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Unlocking answers none of these.");
         var row = Assert.Single(model.Waiting);
         Assert.Equal(("claude-code", "a value", "0:42"), (row.Requester, row.Asked, row.TimeLeft));
-        Assert.False(password.IsEffectivelyEnabled, "an asleep field can be typed in");
+        Assert.False(password.IsEffectivelyVisible, "an asleep field shows before Unlock is pressed");
         Assert.False(password.IsFocused, "an asleep field holds the keyboard");
         Assert.False(model.AsksQuickUnlockAtOnce);
         Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible);
@@ -234,6 +266,7 @@ public sealed class UnlockScreenDrawnTests
 
         Assert.Equal(1, woken);
         Assert.False(model.IsAsleep);
+        Assert.True(password.IsEffectivelyVisible);
         Assert.True(password.IsEffectivelyEnabled);
         Assert.False(wake.IsEffectivelyVisible);
     });
@@ -254,7 +287,7 @@ public sealed class UnlockScreenDrawnTests
     });
 
     [Fact]
-    public Task The_welcome_has_a_headline_and_lists_KeePassXCs_databases_as_rows_with_a_tile_and_a_chevron() => HeadlessSession.On(() =>
+    public Task The_welcome_shows_the_wordmark_one_line_and_two_ways_in_and_Open_a_KeePass_file_lists_KeePassXCs_databases() => HeadlessSession.On(async () =>
     {
         using var home = new TempHome();
         using var files = new TempHome();
@@ -270,15 +303,27 @@ public sealed class UnlockScreenDrawnTests
         using var model = new UnlockViewModel(session, home.Path, new FakeVaultFilePicker(), () => { }, keePassXcConfigs: () => [ini]);
         var window = Show(model);
 
-        var headline = Named<TextBlock>(window, "WelcomeHeadline");
-        Assert.Equal("Welcome to keypaste", headline.Text);
-        Assert.Equal(1, AutomationProperties.GetHeadingLevel(headline));
+        Assert.Single(window.GetVisualDescendants().OfType<BrandWordmark>(), mark => mark.IsEffectivelyVisible);
+        Assert.Equal("Logins and API keys in a KeePass file you own. Agents get them only when you say yes.", Named<TextBlock>(window, "WelcomeLine").Text);
+        Assert.Contains("primary", Named<Button>(window, "GetStarted").Classes);
+        AccentElements.AssertOne(window, Named<Button>(window, "GetStarted"), "the welcome");
+        Assert.False(Named<StackPanel>(window, "LockFoot").IsEffectivelyVisible, "the lock's foot showed on the welcome");
 
+        await model.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null);
+        WindowInput.Drain();
         var list = Named<ListBox>(window, "KeePassXcList");
         var row = list.GetVisualDescendants().OfType<ListBoxItem>().Single();
-        Assert.Equal(model.KeePassXc[0].Hue, row.GetVisualDescendants().OfType<Monogram>().Single().Id);
         Assert.Contains(row.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "chevron-right");
         Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == model.KeePassXc[0].Place);
+
+        WindowInput.Tap(window, row);
+        Assert.Equal(vault, model.SelectedPath);
+        Assert.Equal(FirstRunStep.Form, model.FirstRun.Step);
+        WindowInput.Drain();
+        Assert.Equal("Open a KeePass file", Named<TextBlock>(window, "OpenHeading").Text);
+        Assert.True(Named<Button>(window, "Open").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "BackFromOpen").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible);
     });
 
     [Fact]
@@ -319,49 +364,63 @@ public sealed class UnlockScreenDrawnTests
     });
 
     [Fact]
-    public Task The_chosen_vault_row_stays_highlighted_after_a_click_and_an_arrow_press() => HeadlessSession.On(() =>
+    public Task A_missing_vault_chosen_in_Open_another_vault_says_so_and_offers_Locate_and_Remove_in_the_column() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
-        var other = Path.Combine(fixture.Home, "other.kdbx");
-        File.Copy(fixture.Path_, other);
+        var gone = Path.Combine(fixture.Home, "gone.kdbx");
         Core.Recent.RecentVaults.Save(
             KeypasteHome.RecentPath(fixture.Home),
-            [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start), new Core.Recent.RecentVault(other, AppClock.Start.AddDays(-1))]);
+            [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start), new Core.Recent.RecentVault(gone, AppClock.Start.AddDays(-1))]);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
-        var list = Named<ListBox>(window, "RecentList");
-        var rows = model.Recent.ToList();
 
-        WindowInput.Tap(window, Row(list, 1));
-        Assert.Equal(other, model.SelectedPath);
-        Assert.Same(rows[1], list.SelectedItem);
-        Assert.True(Row(list, 1).IsSelected, "the clicked row lost its highlight");
-
-        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.ArrowUp, RawInputModifiers.None);
+        var open = Named<Button>(window, "OpenAnotherVault");
+        var menu = (MenuFlyout)open.Flyout!;
+        menu.ShowAt(open);
         WindowInput.Drain();
-        Assert.Equal(fixture.Path_, model.SelectedPath);
-        Assert.Same(rows[0], list.SelectedItem);
-        Assert.True(Row(list, 0).IsSelected, "the row the arrow moved to is not highlighted");
-        Assert.Equal(rows, model.Recent);
+        var missing = menu.Items.OfType<MenuItem>().First();
+        Assert.Equal("gone (missing)", missing.Header);
+        missing.Command!.Execute(null);
+        menu.Hide();
+        WindowInput.Drain();
+
+        Assert.Null(model.SelectedPath);
+        Assert.True(Named<StackPanel>(window, "NoVault").IsEffectivelyVisible);
+        Assert.False(Named<UnlockForm>(window, "Form").IsVisible);
+        Assert.True(Named<Button>(window, "LocateMissing").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "ForgetMissing").IsEffectivelyVisible);
     });
 
     [Fact]
-    public Task Each_vault_row_draws_the_vault_mark_as_the_form_and_the_welcome_do() => HeadlessSession.On(() =>
+    public Task A_wrong_password_draws_danger_line_under_the_field_and_one_line_naming_the_vault() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
+        var password = Named<MaskedInput>(window, "Password");
+        Named<UnlockForm>(window, "Form").ReducesMotion = true;
 
-        Assert.Equal(ItemMark.Vault, Named<ListBox>(window, "RecentList").GetVisualDescendants().OfType<Monogram>().Single().Mark);
-        Assert.Equal(ItemMark.Vault, Named<Monogram>(window, "VaultTile").Mark);
+        model.Type('x');
+        await model.UnlockAsync();
+        WindowInput.Drain();
+
+        var frame = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Frame");
+        Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpDangerLine"), frame.BoxShadow);
+        var message = Named<TextBlock>(window, "PasswordMessage");
+        Assert.Contains("error", message.Classes);
+        Assert.Equal(ColorOf("KpDanger"), ((ISolidColorBrush)message.Foreground!).Color);
+        Assert.Equal(0, password.MaskedLength);
+
+        model.Type('y');
+        WindowInput.Drain();
+        Assert.DoesNotContain("refused", password.Classes);
     });
 
     [Fact]
-    public Task The_password_fields_focus_ring_follows_its_corners_and_is_its_one_ring() => HeadlessSession.On(() =>
+    public Task The_password_field_has_a_hairline_under_it_and_takes_the_edit_line_while_it_has_the_keyboard() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -373,14 +432,13 @@ public sealed class UnlockScreenDrawnTests
 
         var frame = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Frame");
         var ring = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "FocusRing");
-        Assert.True(ring.IsEffectivelyVisible);
-        Assert.Equal(new CornerRadius(frame.CornerRadius.TopLeft + 2), ring.CornerRadius);
-        Assert.Equal(new Thickness(-2), ring.Margin);
-        Assert.Equal(0, frame.BoxShadow.Count);
+        Assert.False(ring.IsEffectivelyVisible);
+        Assert.Equal(new Thickness(0, 0, 0, 1), frame.BorderThickness);
+        Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpEditLine"), frame.BoxShadow);
 
         Named<Button>(window, "ChooseKeyfile").Focus();
         WindowInput.Drain();
-        Assert.False(ring.IsEffectivelyVisible);
+        Assert.Equal(0, frame.BoxShadow.Count);
     });
 
     [Fact]
@@ -432,8 +490,6 @@ public sealed class UnlockScreenDrawnTests
         Eventually.Holds(() => { WindowInput.Drain(); return model.HasMessage; }, TimeSpan.FromSeconds(10), "Return with a key file did not try it");
         Assert.Equal(asked, keys.Asked);
     });
-
-    private static ListBoxItem Row(ListBox list, int index) => (ListBoxItem)list.ContainerFromIndex(index)!;
 
     private static Color ColorOf(string key)
     {

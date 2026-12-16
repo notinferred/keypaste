@@ -533,6 +533,12 @@ internal static class UseText
     /// <summary>Where the shell hook's line goes, and what it does.</summary>
     internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
+    /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
+    internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
+
+    /// <summary>What first run's terminal switch linked: "A terminal now runs keypaste from /usr/local/bin/keypaste."</summary>
+    internal static string TerminalNowRunsKeypasteFrom(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TerminalNowRunsKeypasteFromValue, path);
+
     /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
     internal static string InDays(int days) => days switch
     {

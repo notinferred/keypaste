@@ -8,7 +8,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
@@ -53,8 +52,6 @@ public sealed class OneHomeJourneyTests
             var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
             Record(vault);
 
-            // A person who has seen the tour, whose dialog would cover the places this journey goes to.
-            new DesktopPreferences(home).KeepTourSeen();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);

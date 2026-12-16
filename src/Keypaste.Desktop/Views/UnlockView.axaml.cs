@@ -18,6 +18,9 @@ internal sealed partial class UnlockView : UserControl
         Cue = this.FindControl<DropCue>(nameof(Cue))!;
         _form = this.FindControl<UnlockForm>("Form")!;
 
+        var another = this.FindControl<Button>("OpenAnotherVault")!;
+        ((MenuFlyout)another.Flyout!).Opening += (menu, _) => ListOtherVaults((MenuFlyout)menu!);
+
         AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -37,6 +40,39 @@ internal sealed partial class UnlockView : UserControl
                 _watched.FileChosen += OnFileChosen;
             }
         };
+    }
+
+    // The vaults this computer opened, but the one on screen, each choosing it; then a file, and a new vault. Built as the menu opens, so it lists them as they are.
+    private void ListOtherVaults(MenuFlyout menu)
+    {
+        menu.Items.Clear();
+
+        if (Model is not { } model)
+        {
+            return;
+        }
+
+        foreach (var vault in model.OtherVaults)
+        {
+            menu.Items.Add(new MenuItem
+            {
+                Header = vault.Exists ? vault.Title : $"{vault.Title} ({Keypaste.Desktop.Resources.Strings.Missing})",
+                Command = new RelayCommand(() =>
+                {
+                    model.SelectedRecent = vault;
+                    _form.FocusForm();
+                }),
+                [ToolTip.TipProperty] = vault.Location,
+            });
+        }
+
+        if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+        }
+
+        menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Keypaste.Desktop.Resources.Strings.OpenAVault, Command = model.BrowseCommand });
+        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Keypaste.Desktop.Resources.Strings.CreateAVault, Command = model.StartCreateCommand });
     }
 
     // A vault picked in the open panel or dropped here is opened by typing its password, so that is where focus goes.

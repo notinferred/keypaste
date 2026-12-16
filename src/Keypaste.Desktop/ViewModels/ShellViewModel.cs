@@ -80,7 +80,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly Dictionary<AppVaultSession, DateTimeOffset> _updatedAt = [];
     private readonly AppUpdates? _updates;
     private bool _noticeStays;
-    private Action? _terminalLinkAnswered;
     private readonly Action<string, string?, int?>? _openInPlace;
     private Action? _discard;
     private Action? _keep;
@@ -606,39 +605,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         Toasts.Show(Resources.Strings.RunCommandCopiedButATerminalCantFindKeypaste, ToastTone.Information, new ToastAction(Resources.Strings.LinkTheKeypasteCommandEllipsis, LinkCli));
-    }
-
-    /// <summary>Whether the one offer to make <c>keypaste</c> a command in Terminal is showing, until it is answered or the vault locks.</summary>
-    [ObservableProperty]
-    internal partial bool OffersTerminalLink { get; private set; }
-
-    /// <summary>Shows the offer a Mac's installed app makes while Terminal can't find its keypaste, until the person answers it.</summary>
-    /// <param name="answered">Keeps the answer, so the offer never returns.</param>
-    internal void OfferTerminalLink(Action answered)
-    {
-        if (!_disposed)
-        {
-            _terminalLinkAnswered = answered;
-            OffersTerminalLink = true;
-        }
-    }
-
-    /// <summary>The offer's Use keypaste in Terminal: Settings' Link the keypaste command, so its outcome, and a replacement's confirmation, show there.</summary>
-    [RelayCommand]
-    private void UseKeypasteInTerminal()
-    {
-        AnswerTerminalLink();
-        LinkCli();
-    }
-
-    [RelayCommand]
-    private void DismissTerminalLink() => AnswerTerminalLink();
-
-    private void AnswerTerminalLink()
-    {
-        OffersTerminalLink = false;
-        _terminalLinkAnswered?.Invoke();
-        _terminalLinkAnswered = null;
     }
 
     /// <summary>Whether a terminal runs this app's keypaste: its link is in a folder on PATH, or, without a link, on Windows, whose installer puts it on PATH.</summary>
@@ -1260,9 +1226,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The <c>keypaste</c> a terminal runs, which Settings links to this app's own; none where the platform needs no link.</summary>
     internal ICliLink? CliLink { private get; init; }
-
-    /// <summary>Where the terminal's <c>keypaste</c> stands now, or null where the platform needs no link.</summary>
-    internal CliLinkStatus? CliLinkStatus => CliLink?.Read();
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }

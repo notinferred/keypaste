@@ -546,7 +546,7 @@ internal static class ScreenDrawing
         window.Show();
         shell.Current = Destinations.Of(DestinationKind.Entries);
 
-        string[] cards = ["62-tour-1-item", "62-tour-2-project", "62-tour-3-agent", "62-tour-4-lock"];
+        string[] cards = ["62-tour-1-item", "62-tour-2-agent", "62-tour-3-project", "62-tour-4-lock"];
 
         foreach (var (width, height, suffix) in new[] { (_width, _height, string.Empty), (720, 520, "-720") })
         {
@@ -2524,7 +2524,7 @@ internal static class ScreenDrawing
 
         Wait(unlock.UnlockAsync());
         Assert.True(unlock.IsPasswordRefused);
-        Save(window, output, "00-unlock-wrong-password");
+        Save(window, output, "115-lock-wrong");
 
         SetDrawnState(unlock, nameof(unlock.UpgradeAsk), Core.Upgrades.UpgradeNotice.Ask(Path.Combine(Path.GetPathRoot(Path.GetTempPath())!, "Users", "maya", "vaults", "acme.kdbx")));
         Save(window, output, "00-unlock-upgrade-ask");
@@ -2539,7 +2539,13 @@ internal static class ScreenDrawing
         var keyfile = Path.Combine(demo.Home, "acme.keyx");
         File.WriteAllText(keyfile, "demo");
         Assert.True(unlock.Offer(demo.Path, keyfile));
-        Save(window, output, "00-unlock-key-file");
+        foreach (var c in "hunter2hunter")
+        {
+            unlock.Type(c);
+        }
+
+        Save(window, output, "112-lock-keys");
+        unlock.ClearPassword();
         unlock.ClearKeyfileCommand.Press();
 
         var clock = new ManualClock(AppClock.Start);
@@ -2549,8 +2555,10 @@ internal static class ScreenDrawing
         clock.Advance(TimeSpan.FromSeconds(12));
         waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", vault, "run npm test", out _);
         unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
+        waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", vault, "fill github.com", out _);
+        unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
         unlock.Sleep();
-        Save(window, output, "00-unlock-waiting");
+        Save(window, output, "113-lock-waiting");
         unlock.Wake();
         unlock.ShowWaiting([], clock.GetUtcNow());
     }
@@ -2571,7 +2579,68 @@ internal static class ScreenDrawing
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = unlock };
         window.Show();
-        Save(window, output, "00-unlock-touch-id");
+        Save(window, output, "111-lock--at-rest");
+
+        foreach (var c in "hunter2hun")
+        {
+            unlock.Type(c);
+        }
+
+        Save(window, output, "111-lock");
+        window.Close();
+    }
+
+    /// <summary>First run's steps after the welcome: the tour, the terms, creating a vault and how it unlocks, the terminal step, and opening KeePassXC's database.</summary>
+    private static void DrawFirstRunSteps(UnlockViewModel creating, UnlockViewModel opening, string home, string output)
+    {
+        var window = new MainWindow { Width = _width, Height = _height };
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = creating };
+        window.Show();
+
+        var first = creating.FirstRun!;
+        first.GetStartedCommand.Execute(null);
+        Save(window, output, "102-tour--1");
+        first.Tour!.NextCommand.Execute(null);
+        Save(window, output, "102-tour");
+        first.Tour.NextCommand.Execute(null);
+        Save(window, output, "102-tour--3");
+        first.Tour.NextCommand.Execute(null);
+        Save(window, output, "102-tour--4");
+        first.Tour.NextCommand.Execute(null);
+        Save(window, output, "103-terms");
+
+        first.ContinueCommand.Execute(null);
+        creating.BeginCreate(Path.Combine(home, "Personal.kdbx"));
+        foreach (var c in "correct-horse-bat!")
+        {
+            creating.TypeNew(c);
+        }
+
+        Save(window, output, "104-create-vault");
+        foreach (var c in "correct-horse-bat!")
+        {
+            creating.TypeConfirm(c);
+        }
+
+        creating.ChooseMethodsCommand.Execute(null);
+        Save(window, output, "106-unlock-method");
+
+        first.Opened(new TerminalStepViewModel(FakeCliLink.At(CliLinkState.Absent, location: "/usr/local/bin/keypaste"), "/Applications/keypaste.app/Contents/MacOS/keypaste", Core.Ipc.ShellKind.Zsh, null), () => { });
+        Save(window, output, "106-unlock-method--terminal-step");
+        window.Close();
+
+        window = new MainWindow { Width = _width, Height = _height };
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = opening };
+        window.Show();
+        Wait(opening.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null));
+        Save(window, output, "105-open-keepass--keepassxc");
+        opening.FirstRun.SelectedKeePassXc = opening.KeePassXc[0];
+        foreach (var c in "first-run-de")
+        {
+            opening.Type(c);
+        }
+
+        Save(window, output, "105-open-keepass");
         window.Close();
     }
 
@@ -2613,8 +2682,7 @@ internal static class ScreenDrawing
 
         foreach (var (name, model) in new[]
         {
-            ("00a-first-run-welcome", nothing),
-            ("00b-first-run-keepassxc", fromKeePassXc),
+            ("101-welcome", nothing),
             ("00c-first-run-locked", locked),
             ("00f-first-run-recents", recents),
             ("00g-first-run-windows-hello", hello),
@@ -2631,6 +2699,8 @@ internal static class ScreenDrawing
             Save(window, output, name + "-720-whole");
             window.Close();
         }
+
+        DrawFirstRunSteps(nothing, fromKeePassXc, empty.Path, output);
 
         DrawTerms(output);
 

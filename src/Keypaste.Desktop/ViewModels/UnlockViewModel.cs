@@ -142,6 +142,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _session.WaitingForTouch += OnWaitingForTouch;
         _session.HolderLeft += OnHolderLeft;
         Reload();
+        StartFirstRun();
         LockNote = lockedBy is { } reason ? DescribeLock(reason, session.Clock.GetLocalNow(), session.IdleTimeout) : string.Empty;
 
         if (message is not null)
@@ -197,6 +198,19 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Whether Return presses Unlock: the form is open and Return does not ask the quick unlock.</summary>
     internal bool UnlocksOnReturn => IsOpening && !ReturnAsksQuickUnlock;
 
+    // What decides what the column shows, and what it shows, so each is raised whenever one of these changes.
+    private static readonly HashSet<string> _columnInputs =
+    [
+        nameof(MaskedLength), nameof(KeyfilePath), nameof(HardwareKeySlot), nameof(OffersQuickUnlock), nameof(IsOpening), nameof(IsCreating),
+        nameof(IsAsleep), nameof(Busy), nameof(Restore), nameof(UpgradeAsk), nameof(SelectedPath), nameof(IsChoosingMethods),
+    ];
+
+    private static readonly string[] _columnShows =
+    [
+        nameof(ShowsUnlockButton), nameof(ShowsReturnHint), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
+        nameof(IsCreatingDetails), nameof(WantsKeyfile), nameof(AsksForKeyfile), nameof(WantsHardwareKey), nameof(ShowsFirstRunStep), nameof(SelectedFolder),
+    ];
+
     // What decides where Return goes, so both answers are raised whenever one of these changes.
     private static readonly HashSet<string> _returnInputs =
         [nameof(MaskedLength), nameof(KeyfilePath), nameof(HardwareKeySlot), nameof(OffersQuickUnlock), nameof(IsOpening)];
@@ -210,6 +224,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ReturnAsksQuickUnlock)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(UnlocksOnReturn)));
+        }
+
+        if (e.PropertyName is { } input && _columnInputs.Contains(input))
+        {
+            foreach (var shown in _columnShows)
+            {
+                base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(shown));
+            }
         }
     }
 
@@ -239,11 +261,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             }
         }
     }
-
-    /// <summary>What heads the vaults this computer opened, as the shell heads its local account.</summary>
-#pragma warning disable CA1822
-    internal string RecentHeading => AccountSection.LocalTitle;
-#pragma warning restore CA1822
 
     /// <summary>The vaults this machine has opened, most recent first.</summary>
     internal IReadOnlyList<RecentVaultItem> Recent => _recent;
@@ -531,8 +548,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 OnPropertyChanged(nameof(LeadsWithQuickUnlock));
                 OnPropertyChanged(nameof(HasLooseError));
                 OnPropertyChanged(nameof(SelectedHue));
-                OnPropertyChanged(nameof(SelectedPlace));
                 ListWaiting();
+                FollowSelection();
                 ResumeCommand.NotifyCanExecuteChanged();
                 UnlockCommand.NotifyCanExecuteChanged();
                 Message = string.Empty;
@@ -549,9 +566,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>The selected vault's file name, under the heading.</summary>
     internal string SelectedName =>
         _selectedPath is null ? string.Empty : Shown(System.IO.Path.GetFileName(_selectedPath));
-
-    /// <summary>The selected vault's file and the folder it is in, under the heading.</summary>
-    internal string SelectedPlace => _selectedPath is null ? string.Empty : VaultPlace.Of(_selectedPath);
 
     /// <summary>What picks the selected vault's tile's hue, as its sidebar row's.</summary>
     internal Guid SelectedHue => _selectedPath is null ? Guid.Empty : VaultHue.Of(System.IO.Path.GetFileNameWithoutExtension(_selectedPath));
@@ -925,6 +939,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         edit();
+        RateNew();
         OnPropertyChanged(nameof(NewMaskedLength));
         OnPropertyChanged(nameof(ConfirmMaskedLength));
         CreateCommand.NotifyCanExecuteChanged();
@@ -1209,9 +1224,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             }
         }
 
-        if (!_disposed || _session.SessionId == unlock)
+        if (_disposed && _session.SessionId == unlock)
         {
             _unlocked();
+        }
+        else if (!_disposed)
+        {
+            Land();
         }
     }
 
@@ -1574,9 +1593,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         NewVaultPath = full;
         Message = string.Empty;
         _createdKeyfile = null;
+        _wantsKeyfile = false;
         KeyfilePath = null;
         HardwareKeySlot = null;
+        IsChoosingMethods = false;
+        KeepsQuickUnlock = true;
         IsCreating = true;
+        OnPropertyChanged(nameof(NewVaultTitle));
+        OnPropertyChanged(nameof(SavedIn));
     }
 
     /// <summary>
@@ -1610,8 +1634,19 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             {
                 Remember(path, keyfile, slot);
                 ResetCreation();
+                IsChoosingMethods = false;
                 IsCreating = false;
-                _unlocked();
+
+                // Kept for Touch ID or Windows Hello as a password unlock is, unless the person turned it off for this vault.
+                if (KeepsQuickUnlock)
+                {
+                    await LandAsync().ConfigureAwait(true);
+                }
+                else
+                {
+                    Land();
+                }
+
                 return;
             }
 
@@ -1642,6 +1677,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             _createdKeyfile = null;
             KeyfilePath = RememberedKeyfile(_selectedPath);
             HardwareKeySlot = OffersHardwareKey ? Remembered(_selectedPath)?.HardwareKeySlot : null;
+            IsChoosingMethods = false;
             IsCreating = false;
         }
 
@@ -2042,6 +2078,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _confirm.Dispose();
         _new = new SecretBuffer();
         _confirm = new SecretBuffer();
+        RateNew();
         OnPropertyChanged(nameof(NewMaskedLength));
         OnPropertyChanged(nameof(ConfirmMaskedLength));
         CreateCommand.NotifyCanExecuteChanged();
