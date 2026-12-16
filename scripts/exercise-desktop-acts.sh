@@ -1157,6 +1157,8 @@ act_project_run() {
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
   attempt lock drive invoke id:LockButton || return 1
+  # The terminal refuses while the app still holds the vault, so the seal waits for the unlock screen.
+  attempt locked drive find id:Unlock || return 1
   attempt seal seal_run_folder || return 1
   fact sealed_header "$(head -n 1 "$RUN_DIR/.env.keypaste" | tr -d "$CR")"
   fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
