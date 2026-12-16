@@ -134,7 +134,7 @@ public sealed class OneHomeJourneyTests
         WindowInput.Drain();
     }
 
-    /// <summary>Fails when the automation tree names a control or fact that has moved to Settings › Advanced.</summary>
+    /// <summary>Fails when the automation tree names a control or fact that has moved to Diagnostics or Activity.</summary>
     private static void AssertNamesNone(Window window, string where)
     {
         var names = AutomationNames(window);

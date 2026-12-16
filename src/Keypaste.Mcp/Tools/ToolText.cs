@@ -292,7 +292,7 @@ internal static class ToolText
     /// <summary>The line naming one released field of a set, as the agent asked for it; its value follows on the next line.</summary>
     internal static string SetFieldShown(string entry, string field, int codeSeconds) =>
         codeSeconds > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"The \"{field}\" of {entry}, a TOTP code current for {codeSeconds} more seconds:\n")
+            ? string.Create(CultureInfo.InvariantCulture, $"The \"{field}\" of {entry}, a one-time code current for {codeSeconds} more seconds:\n")
             : $"The \"{field}\" of {entry}:\n";
 
     /// <summary>The description a client shows for <c>request_save</c>.</summary>
@@ -701,7 +701,7 @@ internal static class ToolText
 
     /// <summary>How long a released TOTP code stays current, said after the rest.</summary>
     internal static string CodeLasts(int seconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"This TOTP code stays current for {seconds} more seconds.\n\n");
+        string.Create(CultureInfo.InvariantCulture, $"This one-time code stays current for {seconds} more seconds.\n\n");
 
     /// <summary>The refusal an agent reads for each way of saying no.</summary>
     /// <remarks>

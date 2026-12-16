@@ -152,7 +152,7 @@ public sealed class AlwaysPromptWindowTests
             Assert.False(plain.FindControl<Button>("AlwaysAllow")!.IsEffectivelyVisible);
             Assert.False(Descendant<TextBlock>(plain, "AlwaysLine").IsEffectivelyVisible, "the always-allow line showed where Always allow is not offered");
             Assert.Equal(
-                "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't remember an answer for it.",
+                "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't keep an Always allow for it.",
                 Text(plain, "NoAlwaysText"));
             plain.Close();
         });

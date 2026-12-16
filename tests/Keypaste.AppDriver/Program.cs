@@ -102,8 +102,8 @@ internal static class Program
         "             tools, connect <tool>, connect-remove <tool>, confirm; settings <label>,\n" +
         "             setting <label> mode|values|run <word>, setting <label> see <selector,...>,\n" +
         "             setting <label> row <scope>, setting <label> row-mode <scope> <word>, setting <label> use-vault;\n" +
-        "             pairings, unpair <name>, which list Settings › Browser fill's pairings and press Remove;\n" +
-        "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser fill's browsers\n" +
+        "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
+        "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
         "       launch [--background | --updates]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
@@ -803,7 +803,7 @@ internal sealed class Driver(string home)
             : Refused(settings.Message);
     }
 
-    /// <summary>Lists the project tags Settings › Recommendations found dropped, and how many need review: entry, tag and state, never a value.</summary>
+    /// <summary>Lists the project tags Security › Findings found dropped, and how many need review: entry, tag and state, never a value.</summary>
     internal Task<int> ReviewLostTagsAsync(string vault) =>
         WithRecommendationsAsync(vault, list =>
         {
@@ -1161,7 +1161,7 @@ internal sealed class Driver(string home)
         return 0;
     }
 
-    /// <summary>Prints the pairings Settings › Browser fill lists, by name and build, or <c>pairings none</c>.</summary>
+    /// <summary>Prints the pairings Settings › Browser lists, by name and build, or <c>pairings none</c>.</summary>
     private static void Pairings(AppAuthority authority)
     {
         using var browserFill = new BrowserFillViewModel(authority);
@@ -1177,7 +1177,7 @@ internal sealed class Driver(string home)
         }
     }
 
-    /// <summary>Prints the sign-in frames Settings › Browser fill lists as trusted, or <c>frames none</c>.</summary>
+    /// <summary>Prints the sign-in frames Settings › Browser lists as trusted, or <c>frames none</c>.</summary>
     private static void Frames(AppAuthority authority)
     {
         using var browserFill = new BrowserFillViewModel(authority);
@@ -1193,7 +1193,7 @@ internal sealed class Driver(string home)
         }
     }
 
-    /// <summary>Presses Remove on the trusted frame of that page and frame in Settings › Browser fill.</summary>
+    /// <summary>Presses Remove on the trusted frame of that page and frame in Settings › Browser.</summary>
     private static void Distrust(AppAuthority authority, string top, string frame)
     {
         using var browserFill = new BrowserFillViewModel(authority);
@@ -1207,7 +1207,7 @@ internal sealed class Driver(string home)
             : $"distrusted {top} {frame}");
     }
 
-    /// <summary>Presses Remove on the pairing of that name in Settings › Browser fill.</summary>
+    /// <summary>Presses Remove on the pairing of that name in Settings › Browser.</summary>
     private static void Unpair(AppAuthority authority, string name)
     {
         using var browserFill = new BrowserFillViewModel(authority);
@@ -1221,7 +1221,7 @@ internal sealed class Driver(string home)
     }
 
     /// <summary>
-    /// Prints <c>browser-shared &lt;sentence&gt;</c> where browsers read one setting, then each browser Settings › Browser fill
+    /// Prints <c>browser-shared &lt;sentence&gt;</c> where browsers read one setting, then each browser Settings › Browser
     /// lists, as <c>browser &lt;browser&gt; on=&lt;bool&gt; other=&lt;bool&gt; answer=&lt;sentence&gt; extension=&lt;sentence&gt;</c>.
     /// </summary>
     private static void BrowserStatus()

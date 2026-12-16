@@ -5,7 +5,7 @@ namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// The CLI's help, and what <c>keypaste</c> alone prints on a terminal, say item, environment,
-/// allowance, what an agent can see, KeePass database and AI tool, never the words those replaced.
+/// allowance, what an agent can see, KeePass database, AI tool, one-time code and Always allow, never the words those replaced.
 /// </summary>
 /// <remarks>
 /// Command and subcommand names, flags, file names, environment variables, <c>kp://</c> references
@@ -23,7 +23,7 @@ public sealed partial class PlainWordsTests
         ["browser", "on"], ["browser", "off"],
     ];
 
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:T?OTP\b)|2fa\b|kept answers?)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\bclients(?= {2,})|(?<=share ls, )clients(?=, browser\r?\n)|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|kp://\S*")]

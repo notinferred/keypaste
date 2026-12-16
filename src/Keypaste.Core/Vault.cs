@@ -1788,7 +1788,7 @@ public sealed class Vault : IDisposable
                 && (TotpSpec.IsSourceField(old) || TotpSpec.IsSourceField(renamed)))
             {
                 var shown = EntryNameSanitizer.Sanitize(TotpSpec.IsSourceField(old) ? old : renamed).Text;
-                throw new VaultException($"{shown} is a field an item's TOTP is read from, and keypaste does not rename one.");
+                throw new VaultException($"{shown} is a field an item's one-time code is read from, and keypaste does not rename one.");
             }
 
             if ((field.From is not null && !from.Add(field.From)) || (field.To is not null && !to.Add(field.To)))

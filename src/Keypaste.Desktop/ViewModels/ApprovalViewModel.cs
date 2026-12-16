@@ -90,7 +90,7 @@ internal sealed class ApprovalViewModel : PromptViewModel
     internal static string NoAlwaysText(bool offersAlways, string? label) => (offersAlways, label) switch
     {
         (true, _) => string.Empty,
-        (false, null) => "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't remember an answer for it.",
+        (false, null) => "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't keep an Always allow for it.",
         _ => $"Always allow: not offered, because keypaste keeps at most {Keypaste.Core.Agents.AgentRules.MaximumRemembered} always allows, always blocks and picks. Remove some on an agent's page to add another.",
     };
 

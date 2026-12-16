@@ -80,7 +80,7 @@ If keypaste isn't running, the request opens it first:
 
 ### Use keypaste in a terminal
 
-A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. A Mac's app installed from the disk image also offers it once, as [first run](#first-start)'s last step. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
+A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › General › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. A Mac's app installed from the disk image also offers it once, as [first run](#first-start)'s last step. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
 
 On a Mac, move keypaste.app to Applications and open it from there before you link the command or turn on Open at login. A copy run from the mounted disk image, or from the temporary copy macOS makes of a downloaded app, can't be linked or opened at login, because it is gone once you eject or quit it. On a Mac, Open at login is keypaste's own entry in System Settings › General › Login Items, which follows keypaste.app when you move it. If macOS asks for your yes there, Settings says so and the switch stays on until you allow keypaste. Open at login that an earlier keypaste turned on moves there the next time you open keypaste; one you turned off in System Settings stays off, and one for another copy of keypaste that is still on this Mac is left to that copy.
 
@@ -313,7 +313,7 @@ Each finding offers its fix on its row while the pointer or the keyboard is on t
 
 The app and the CLI write through the same core, so a fresh `keypaste` command reads the app's saved change. A form open in the app saves only the fields you changed, so the last save of a field wins and the other stays in history.
 
-While the app has the vault open, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste access`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
+While the app has the vault open, CLI commands that edit it send their change to the app, which saves it once you allow it. `keypaste unlock-methods`, `import` and `share` are refused instead: make the change in the app, or run `keypaste lock` first.
 
 When another program such as KeePassXC or a sync tool saves the vault, the app merges that save within a minute. Where both changed the same field, the newer version wins and the other goes to history. If the other program changed the password or key file, the app locks and you unlock with the new ones.
 

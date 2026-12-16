@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Mcp.Tests;
 
 /// <summary>
-/// What an agent is told says item, what it can see, environment and allowance, never the words
+/// What an agent is told says item, what it can see, environment, allowance and one-time code, never the words
 /// those replaced.
 /// </summary>
 /// <remarks>
@@ -21,7 +21,7 @@ public sealed partial class PlainWordsTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|sessions?|kdbx|stdio|profiles?|clients?|(?-i:T?OTP\b)|2fa\b|kept answers?)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|kp://\S*")]

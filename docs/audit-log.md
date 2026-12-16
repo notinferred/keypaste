@@ -80,7 +80,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `pressed` | A run started with the app's own Run or Open terminal, read in logs written while the app had them; the app no longer writes it |
 | `shell-grant` | A stage loaded again into a terminal you allowed, unasked ([shell loads](approvals.md#shell-loads)) |
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
-| `allowed` / `blocked` | Released or refused without asking by a setting or kept answer |
+| `allowed` / `blocked` | Released or refused without asking by a setting, an Always allow or an Always block |
 | `until-locked` | Released without asking under an Always allow you gave in this unlock, which lasts until the vault locks |
 | `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a rule for that agent changed, or you removed it |
 | `name-denied` | A request for a value refused without asking, because you denied that name for that requester earlier in this unlock; Activity shows it as Refused unasked |

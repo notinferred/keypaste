@@ -342,8 +342,8 @@ public sealed class AutoTypeSequenceTests
         using var missing = Plan("{USERNAME}{TOTP}", _entry, none);
         using var refused = Plan("{USERNAME}{TOTP}", _entry, broken);
 
-        Assert.Equal(_sequenceHolds + "{TOTP}, and the item has no TOTP.", missing.Refusal);
-        Assert.StartsWith(_sequenceHolds + "{TOTP}, and keypaste can't compute the item's TOTP code. ", refused.Refusal, StringComparison.Ordinal);
+        Assert.Equal(_sequenceHolds + "{TOTP}, and the item has no one-time code.", missing.Refusal);
+        Assert.StartsWith(_sequenceHolds + "{TOTP}, and keypaste can't compute the item's one-time code. ", refused.Refusal, StringComparison.Ordinal);
         Assert.Empty(missing.Steps);
         Assert.Empty(refused.Steps);
     }

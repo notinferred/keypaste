@@ -25,7 +25,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// What the app shows and a screen reader says holds item, stage, project, allowance, what an agent
-/// can see, KeePass database, AI tool, always allow, rule and category, never the words those replaced.
+/// can see, KeePass database, AI tool, always allow, rule, category and one-time code, never the words those replaced.
 /// A program's own environment, the variables it runs with, keeps that word.
 /// </summary>
 /// <remarks>
@@ -37,11 +37,11 @@ namespace Keypaste.Desktop.Tests.Session;
 public sealed partial class PlainWordsTests
 {
     // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?)|(?-i:T?OTP\b)|2fa\b|kept answers?)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.
-    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
+    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|(?:\b[\w-]+)?\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
     private static partial Regex Interface();
 
     [Fact]

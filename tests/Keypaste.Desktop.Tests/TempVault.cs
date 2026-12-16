@@ -15,7 +15,7 @@ internal sealed class TempVault : IDisposable
 {
     internal const string Password = "correct-horse-battery-staple";
 
-    /// <summary>The password of the vault's one item, strong and used once, so Settings › Recommendations has nothing to say about it.</summary>
+    /// <summary>The password of the vault's one item, strong and used once, so Security › Findings has nothing to say about it.</summary>
     internal const string ExamplePassword = "entry-secret-7Kq2Vx9mZ4";
 
     private readonly string _directory;

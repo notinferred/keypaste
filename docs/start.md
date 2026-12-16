@@ -4,7 +4,7 @@ You'll have an AI tool connected to a vault, and one request for a value answere
 
 ## Prerequisites
 
-- The keypaste app, which answers agents, and the `keypaste` command, which the app puts on your `PATH` from Settings › keypaste in a terminal. The [CLI alone](install.md) does everything here but answer the agent.
+- The keypaste app, which answers agents, and the `keypaste` command, which the app puts on your `PATH` from Settings › General › keypaste in a terminal. The [CLI alone](install.md) does everything here but answer the agent.
 - An AI tool such as Claude Code, Codex or Cursor.
 
 ## 1. Make a vault

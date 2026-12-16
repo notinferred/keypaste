@@ -275,7 +275,7 @@ internal static class ShowCommand
 
         if (fields.Any(field => field.Custom is null && field.Name == CredentialFields.Totp))
         {
-            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current TOTP code"));
+            context.Stderr.WriteLine(style.Paint(context.Stderr, Tone.Muted, $"keypaste get {shownPath} totp gives the current one-time code"));
         }
     }
 }

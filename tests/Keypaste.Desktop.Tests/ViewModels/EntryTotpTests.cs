@@ -152,7 +152,7 @@ public sealed class EntryTotpTests : IDisposable
         Assert.False(detail.ShowsTotp);
         Assert.True(detail.ShowsTotpProblem);
         Assert.Equal(
-            "keypaste can't show this item's TOTP code. The otp field holds a counter-based HOTP, which keypaste does not compute. Correct that field to see the code here.",
+            "keypaste can't show this item's one-time code. The otp field holds a counter-based HOTP, which keypaste does not compute. Correct that field to see the code here.",
             detail.TotpProblem);
     }
 
