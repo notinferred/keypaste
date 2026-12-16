@@ -23,7 +23,7 @@
 #                  and the child it starts receives the field
 #   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
-#   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
+#   approve-deny   Allow off the card's front releasing nothing, its request allowed once in front, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
 #   lock-refused   Lock, and a request after it waits on the unlock screen and is refused             connect
@@ -233,12 +233,10 @@ evidence_approve_deny() {
   local d="$1" expected allowed
   expected="$(fact_of "$d" approve-deny expected_sha256)"
   allowed="$(fact_of "$d" approve-deny allow_sha256)"
-  if [ "$(fact_of "$d" approve-deny allow_unfocused)" != 'not enabled' ]; then
-    contradict "with focus on another window, however long it waited, Allow once read '$(fact_of "$d" approve-deny allow_unfocused)', not 'not enabled'"
-  elif [ "$(fact_of "$d" approve-deny front_prompt)" != open ] || [ "$(fact_of "$d" approve-deny front_answer)" != none ]; then
-    contradict "the click on Allow once that was to bring the prompt forward answered it: the prompt was $(fact_of "$d" approve-deny front_prompt) after it, and the audit log recorded $(fact_of "$d" approve-deny front_answer)"
-  elif [ "$(fact_of "$d" approve-deny allow_activated)" != enabled ]; then
-    contradict "after a click brought the prompt forward, Allow once read '$(fact_of "$d" approve-deny allow_activated)', not 'enabled'"
+  if [ "$(fact_of "$d" approve-deny unfocused_invoke)" != 'open none' ]; then
+    contradict "an invoke on Allow once while the card was not in front answered it: the card and the audit log read '$(fact_of "$d" approve-deny unfocused_invoke)', not 'open none'"
+  elif [ "$(fact_of "$d" approve-deny front_click)" != 'open none' ]; then
+    contradict "the click on Allow once that was to bring the card forward answered it: the card and the audit log read '$(fact_of "$d" approve-deny front_click)', not 'open none'"
   elif [ "$(fact_of "$d" approve-deny allow_error)" != false ]; then contradict 'the request allowed once came back as an error'
   elif [ "$allowed" != "$expected" ]; then contradict "the client received a value whose SHA-256 is ${allowed:-none}, not the field's $expected"
   elif [ "$(fact_of "$d" approve-deny allow_audit)" != granted/prompt ]; then
@@ -247,7 +245,7 @@ evidence_approve_deny() {
   elif [ "$(fact_of "$d" approve-deny deny_value)" != none ]; then contradict 'the denied request carried a value'
   elif [ "$(fact_of "$d" approve-deny deny_audit)" != denied/prompt ]; then
     contradict "the audit log records the denied request as $(fact_of "$d" approve-deny deny_audit), not denied/prompt"
-  else pass "Allow once read not enabled without focus and enabled once a click brought the prompt forward, then released the field's value to the client, and Deny released nothing, each read back from the client's reply and the audit log"
+  else pass "an invoke and a click on Allow once while the card was not in front each only brought it forward and released nothing, then Allow once in front released the field's value to the client, and Deny released nothing, each read back from the client's reply and the audit log"
   fi
 }
 
@@ -1217,42 +1215,39 @@ act_connect() {
   mcp_finish
 }
 
-# allow_reading <wanted> <seconds>: prints what Allow once reads, once it reads as wanted or the time is up.
-allow_reading() {
-  local reading end=$((SECONDS + $2))
-  while :; do
-    reading="$(drive --window "$PROMPT" enabled id:AllowOnce 2>&1 | tail -n 1 | tr -d "$CR")"
-    if [ "$reading" = "$1" ] || [ "$SECONDS" -ge "$end" ]; then break; fi
-    sleep 0.2
-  done
-  printf '%s\n' "$reading"
+# prompt_answer <mark>: whether the prompt is still up and what, if anything, answered it since audit line <mark>.
+prompt_answer() {
+  local up=open
+  drive --window "$PROMPT" window 0 > /dev/null 2>&1 || up=closed
+  printf '%s %s\n' "$up" "$(audit_answer "$1" | sed 's/^$/none/')"
 }
 
 act_approve_deny() {
-  local mark front_click front_prompt=open front_answer
+  local mark front_click
   fact expected_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt client mcp_start approve || return 1
   mark="$(lines_in "$AUDIT")"
   mcp_request 3 'R.1a: a request a person allows once'
   attempt prompt drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   screenshot approve-prompt "$PROMPT"
-  # A real click on the app's main window takes focus with no second app; however long the prompt waits without focus, no allow can be pressed.
+  # For 2 s after a card shows, keypaste's own window taking the focus is read as the system handing it back, and the card takes it again.
+  sleep 3
+  # A real click on the app's main window takes focus with no second app, so the card is not in front.
   attempt main-front click_main || { mcp_finish; return 1; }
-  allow_reading 'not enabled' 15 > /dev/null
+  # A screen reader's invoke on a card not in front only brings it forward: nothing is released and the request still waits.
+  drive --window "$PROMPT" invoke id:AllowOnce > /dev/null 2>&1 || true
   sleep 2
-  fact allow_unfocused "$(allow_reading 'not enabled' 0)"
-  # A person's click on the allow of a prompt not in front only brings it forward; macOS's accessibility focus moves no key window between one app's windows.
+  fact unfocused_invoke "$(prompt_answer "$mark")"
+  attempt main-again click_main || { mcp_finish; return 1; }
+  # A person's click on the allow of a card not in front only brings it forward; macOS's accessibility focus moves no key window between one app's windows.
   # Linux's and Windows' click bring the window forward before clicking, which a person's click never does.
   front_click=click
   case "$PLATFORM" in linux|windows) front_click=raw-click ;; esac
   attempt prompt-front drive --window "$PROMPT" "$front_click" id:AllowOnce || { mcp_finish; return 1; }
-  fact allow_activated "$(allow_reading enabled 15)"
-  drive --window "$PROMPT" window 0 > /dev/null 2>&1 || front_prompt=closed
-  fact front_prompt "$front_prompt"
-  front_answer="$(audit_answer "$mark")"
-  fact front_answer "${front_answer:-none}"
-  # A click that answered the prompt is the evidence's contradiction, not a step that could not be done.
-  if [ "$front_prompt" != open ] || [ -n "$front_answer" ]; then mcp_finish; return 0; fi
+  sleep 2
+  fact front_click "$(prompt_answer "$mark")"
+  # A click or an invoke on a card that has been in front 300 ms counts.
+  if [ "$(fact_of "$OUT" approve-deny unfocused_invoke)" != 'open none' ] || [ "$(fact_of "$OUT" approve-deny front_click)" != 'open none' ]; then mcp_finish; return 0; fi
   attempt allow drive --window "$PROMPT" invoke id:AllowOnce || { mcp_finish; return 1; }
   attempt allowed replied 60 3 || { mcp_finish; return 1; }
   fact allow_error "$(reply_of 3 '.result.isError // false')"
@@ -1478,10 +1473,8 @@ selftest() {
         '{"act":"connect","fact":"server","value":"{\"name\":\"keypaste\"}"}' \
         '{"act":"connect","fact":"tools","value":"list_entries request_credential"}' \
         '{"act":"approve-deny","fact":"expected_sha256","value":"b2"}' \
-        '{"act":"approve-deny","fact":"allow_unfocused","value":"not enabled"}' \
-        '{"act":"approve-deny","fact":"front_prompt","value":"open"}' \
-        '{"act":"approve-deny","fact":"front_answer","value":"none"}' \
-        '{"act":"approve-deny","fact":"allow_activated","value":"enabled"}' \
+        '{"act":"approve-deny","fact":"unfocused_invoke","value":"open none"}' \
+        '{"act":"approve-deny","fact":"front_click","value":"open none"}' \
         '{"act":"approve-deny","fact":"allow_error","value":"false"}' \
         '{"act":"approve-deny","fact":"allow_sha256","value":"b2"}' \
         '{"act":"approve-deny","fact":"allow_audit","value":"granted/prompt"}' \
@@ -1578,14 +1571,12 @@ selftest() {
   set_fact no-tool connect tools 'list_entries'
   passing automatic
   set_fact automatic approve-deny allow_audit granted/automatic
-  passing no-arming
-  set_fact no-arming approve-deny allow_unfocused enabled
+  passing unfocused-invoke-granted
+  set_fact unfocused-invoke-granted approve-deny unfocused_invoke 'closed granted/prompt'
   passing front-closed
-  set_fact front-closed approve-deny front_prompt closed
+  set_fact front-closed approve-deny front_click 'closed none'
   passing front-granted
-  set_fact front-granted approve-deny front_answer granted/prompt
-  passing never-armed
-  set_fact never-armed approve-deny allow_activated 'not enabled'
+  set_fact front-granted approve-deny front_click 'open granted/prompt'
   passing deny-leaks
   set_fact deny-leaks approve-deny deny_value ab
   passing allow-other
@@ -1652,10 +1643,9 @@ selftest() {
   expect vault-path lock-refused unreached 'connect did not pass'
   expect no-tool connect contradiction 'request_credential'
   expect automatic approve-deny contradiction 'granted/automatic'
-  expect no-arming approve-deny contradiction "Allow once read 'enabled'"
-  expect front-closed approve-deny contradiction 'the prompt was closed after it'
-  expect front-granted approve-deny contradiction 'the audit log recorded granted/prompt'
-  expect never-armed approve-deny contradiction "Allow once read 'not enabled'"
+  expect unfocused-invoke-granted approve-deny contradiction "read 'closed granted/prompt'"
+  expect front-closed approve-deny contradiction "read 'closed none'"
+  expect front-granted approve-deny contradiction "read 'open granted/prompt'"
   expect deny-leaks approve-deny contradiction 'carried a value'
   expect allow-other approve-deny contradiction 'not the field'
   expect backup-unchanged restore contradiction 'as it was'
