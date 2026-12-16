@@ -710,7 +710,6 @@
   <data name="ValueDays" xml:space="preserve"><value>{0} days</value></data>
   <data name="TheSignInLinkExpiredSendAnother" xml:space="preserve"><value>The link expired before it was confirmed. Send another.</value></data>
   <data name="SignedInAsValue" xml:space="preserve"><value>Signed in as {0}.</value></data>
-  <data name="SignedInAsValueSinceValue" xml:space="preserve"><value>Signed in as {0} · since {1}</value></data>
   <data name="YourAccountMakesShareLinks" xml:space="preserve"><value>Your account makes share links. Your vaults stay on this computer.</value></data>
   <data name="SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="SignOutOfEveryComputerEllipsis" xml:space="preserve"><value>Sign out of every computer…</value></data>
@@ -1462,4 +1461,7 @@
   <data name="MoveToEllipsis" xml:space="preserve"><value>Move to…</value></data>
   <data name="BackToFields" xml:space="preserve"><value>Back to fields</value></data>
   <data name="RestoringKeepsThisVersionToo" xml:space="preserve"><value>Restoring keeps this version too</value></data>
+  <data name="SignInToKeypaste" xml:space="preserve"><value>Sign in to keypaste</value></data>
+  <data name="SignOutOfThisComputer" xml:space="preserve"><value>Sign out of this computer</value></data>
+  <data name="SignedIn" xml:space="preserve"><value>Signed in</value></data>
 </root>

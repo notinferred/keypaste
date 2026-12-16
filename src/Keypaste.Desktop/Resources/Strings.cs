@@ -1093,12 +1093,14 @@ public static class Strings
     public static string SignInCode => Manager.GetString("SignInCode", CultureInfo.CurrentUICulture)!;
     public static string SignInLinkExpired => Manager.GetString("SignInLinkExpired", CultureInfo.CurrentUICulture)!;
     public static string SignInStartedElsewhere => Manager.GetString("SignInStartedElsewhere", CultureInfo.CurrentUICulture)!;
+    public static string SignInToKeypaste => Manager.GetString("SignInToKeypaste", CultureInfo.CurrentUICulture)!;
     public static string SignOut => Manager.GetString("SignOut", CultureInfo.CurrentUICulture)!;
     public static string SignOutEveryComputerSignedInAsValue => Manager.GetString("SignOutEveryComputerSignedInAsValue", CultureInfo.CurrentUICulture)!;
     public static string SignOutOfEveryComputer => Manager.GetString("SignOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
     public static string SignOutOfEveryComputerEllipsis => Manager.GetString("SignOutOfEveryComputerEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string SignOutOfThisComputer => Manager.GetString("SignOutOfThisComputer", CultureInfo.CurrentUICulture)!;
+    public static string SignedIn => Manager.GetString("SignedIn", CultureInfo.CurrentUICulture)!;
     public static string SignedInAsValue => Manager.GetString("SignedInAsValue", CultureInfo.CurrentUICulture)!;
-    public static string SignedInAsValueSinceValue => Manager.GetString("SignedInAsValueSinceValue", CultureInfo.CurrentUICulture)!;
     public static string SignedOut => Manager.GetString("SignedOut", CultureInfo.CurrentUICulture)!;
     public static string SignedOutOfEveryComputer => Manager.GetString("SignedOutOfEveryComputer", CultureInfo.CurrentUICulture)!;
     public static string SiteAccounts => Manager.GetString("SiteAccounts", CultureInfo.CurrentUICulture)!;

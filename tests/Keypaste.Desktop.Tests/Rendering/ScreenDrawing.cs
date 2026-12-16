@@ -1278,6 +1278,17 @@ internal static class ScreenDrawing
         Save(window, output, "04-settings-account-delete");
         settingsScreen.Account.CancelCommand.Execute(null);
 
+        // Signed out, the link sent: the sign-in sheet over Settings (121).
+        var account = settingsScreen.Account;
+        SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), false);
+        SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.WaitingText), "We sent a link to sam@acme.dev. Open it on this computer, or type the code its page shows.");
+        SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), true);
+        WindowInput.Drain();
+        Save(window, output, "04-settings-account-signing-in");
+        SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), false);
+        SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), true);
+        WindowInput.Drain();
+
         // Agents: the Connect sheet, then an agent's rules with Per type… open.
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         WindowInput.Drain();

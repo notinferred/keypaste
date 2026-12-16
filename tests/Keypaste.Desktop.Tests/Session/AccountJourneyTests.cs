@@ -120,7 +120,7 @@ public sealed class AccountJourneyTests : IDisposable
         using var _ = shell;
         OpenAccountSettings(shell);
 
-        Assert.StartsWith("Signed in as sam@acme.dev · since ", Text(window, "AccountSignedIn"), StringComparison.Ordinal);
+        Assert.Equal("sam@acme.dev", Text(window, "AccountEmail"));
         Press(window, Named<Button>(window, "AccountSignOut"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
@@ -138,7 +138,7 @@ public sealed class AccountJourneyTests : IDisposable
         OpenAccountSettings(shell);
         TypeInto(window, "SignInEmail", "sam@acme.dev");
         Press(window, Named<Button>(window, "AccountSendSignInLink"));
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
 
         shell.ShareCommand.Press(_example);
         WindowInput.Drain();
@@ -225,7 +225,7 @@ public sealed class AccountJourneyTests : IDisposable
         _server.Now = _clock.GetUtcNow();
         _server.ConfirmAtOnce = true;
         Press(window, Named<Button>(window, "AccountSendSignInLink"));
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
 
         Assert.Equal(2, _server.Mailed.Count);
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
@@ -258,7 +258,7 @@ public sealed class AccountJourneyTests : IDisposable
         await Until(() => Shows(window, "SignInWaiting"));
         _server.Confirm(_server.Logins.Keys.Last());
         Poll();
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
         window.Close();
     });
@@ -288,7 +288,7 @@ public sealed class AccountJourneyTests : IDisposable
         _server.Answer = null;
         _server.Confirm(first);
         Poll();
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
         window.Close();
     });
@@ -314,7 +314,7 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "AccountSendSignInAgain"));
         _server.Confirm(first);
         Poll();
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
 
         Press(window, Named<Button>(window, "AccountSignOut"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
@@ -415,7 +415,7 @@ public sealed class AccountJourneyTests : IDisposable
         TypeInto(window, "SignInCode", login.Value.Code);
         Press(window, Named<Button>(window, "ConfirmSignInCode"));
         await Until(() => Store.Read() is not null);
-        await Until(() => Shows(window, "AccountSignedIn"));
+        await Until(() => Shows(window, "AccountEmail"));
 
         Assert.Equal("new@acme.dev", Store.Read()!.Email);
         window.Close();

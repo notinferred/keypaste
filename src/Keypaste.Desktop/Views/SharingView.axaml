@@ -18,11 +18,11 @@
     <Style Selector="TextBlock.status.info">
       <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
     </Style>
-    <!-- A row's Revoke… or Remove shows only while the row is pointed at or holds the keyboard; its menu offers it too. -->
-    <Style Selector="Border.share-row Button.row-action">
+    <!-- A link that still opens shows its Revoke… on its row (DESIGN 202); a spent one's Remove shows only while the row is pointed at or holds the keyboard. -->
+    <Style Selector="Border.share-row Button.row-action.ghost">
       <Setter Property="Opacity" Value="0" />
     </Style>
-    <Style Selector="Border.share-row:pointerover Button.row-action, Border.share-row:focus-within Button.row-action">
+    <Style Selector="Border.share-row:pointerover Button.row-action.ghost, Border.share-row:focus-within Button.row-action.ghost">
       <Setter Property="Opacity" Value="1" />
     </Style>
   </UserControl.Styles>
@@ -80,7 +80,10 @@
                           <TextBlock Classes="status size-12" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
                         </StackPanel>
                         <Button Grid.Column="2"
-                                Classes="ghost sm row-action"
+                                Name="RevokeRow"
+                                Classes="sm row-action"
+                                Classes.ghost="{Binding !Opens}"
+                                Classes.danger="{Binding Opens}"
                                 VerticalAlignment="Center"
                                 Content="{Binding RevokeLabel}"
                                 Command="{Binding $parent[ItemsControl].((vm:SharingViewModel)DataContext).RevokeRowCommand}"
