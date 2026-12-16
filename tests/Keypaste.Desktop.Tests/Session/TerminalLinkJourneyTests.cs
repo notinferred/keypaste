@@ -113,6 +113,8 @@ public sealed class TerminalLinkJourneyTests
     public Task First_run_on_a_Macs_installed_app_shows_the_terminal_switch_off_after_the_vault_opens_and_no_strip_after_an_unlock() =>
         HeadlessSession.On(async () =>
         {
+            // The step needs the CLI's link target beside the app, which a Windows install never has: its MSI puts keypaste on PATH.
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no terminal link to offer.");
             using var fixture = new TempVault();
             using var home = new TempHome();
             var link = FakeCliLink.At(CliLinkState.Absent);
