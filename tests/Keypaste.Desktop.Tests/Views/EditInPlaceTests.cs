@@ -51,6 +51,29 @@ public sealed class EditInPlaceTests
         Assert.Equal(revisions + 1, file.ReadHistory(_github)!.Count);
     });
 
+    /// <summary>An item with no tags still shows its Tags row, saying it takes one, and a click there starts the first tag.</summary>
+    [Fact]
+    public Task An_item_with_no_tags_offers_its_Tags_row_and_a_click_adds_the_first() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-first-tag-");
+        var entries = OpenGithub(shell);
+
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "an item with no tags showed no Tags row");
+        shell.Tap(shell.Named<TextBlock>("NoTags"));
+        Assert.True(entries.Detail!.IsEditingTags, "a click on the empty Tags row did not edit the tags");
+
+        shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "work");
+        WindowInput.Enter(shell.Window);
+        shell.Tap(shell.Named<TextBlock>("EditHint"));
+        shell.Settle();
+
+        Assert.False(entries.Detail!.IsEditingPart, $"clicking away did not keep the tags: {entries.Error}");
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Contains("work", file.Tags(_github)!);
+    });
+
     [Fact]
     public Task Esc_restores_what_the_item_holds_and_writes_nothing() => HeadlessSession.On(() =>
     {
