@@ -720,6 +720,15 @@ internal static class ScreenDrawing
         SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx. Agents are refused until you reload it.");
         Save(window, output, "61-title-changed-on-disk");
 
+        // A field's save refused while it was edited: the danger line under the field and its one line (213).
+        Wait(entries.Detail!.EditPartCommand.ExecuteAsync("username"));
+        WindowInput.Drain();
+        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), "Something else changed this vault since you opened it. Reload to see it, then save this again.");
+        Save(window, output, "61-save-failed-conflict");
+        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), null);
+        entries.Detail.RestoreCommand.Execute(null);
+        WindowInput.Drain();
+
         var width = window.Width;
         window.Width = 720;
         Save(window, output, "61-title-changed-on-disk-720");
@@ -1568,6 +1577,8 @@ internal static class ScreenDrawing
         WindowInput.Drain();
         entries.Detail!.History.ToggleCommand.Press();
         WindowInput.Drain();
+        // The history in place of the fields, nothing chosen (208).
+        Save(window, output, "14a-secrets-history-list");
         entries.Detail.History.Selected = entries.Detail.History.Rows[0];
         WindowInput.Drain();
         window.GetVisualDescendants().OfType<Border>().Single(card => card.Name == "RevisionCard").BringIntoView();
@@ -1667,6 +1678,8 @@ internal static class ScreenDrawing
         entries.Detail.CancelRotateCommand.Press();
 
         entries.DeleteCommand.Press();
+        WindowInput.Drain();
+        Assert.True(entries.OffersRestore, "the delete's notice offers no Restore");
         Save(window, output, "18-secrets-delete");
         entries.UndoCommand.Press();
 
@@ -1718,6 +1731,7 @@ internal static class ScreenDrawing
         Save(window, output, "23a-secrets-delete-field-asks");
         entries.Detail.ConfirmRemoveFieldCommand.Press();
         WindowInput.Drain();
+        Assert.True(entries.OffersUndoLink, "the field's deletion offers no Undo");
         Save(window, output, "23-secrets-field-deleted-undo");
         entries.UndoCommand.Press();
         WindowInput.Drain();

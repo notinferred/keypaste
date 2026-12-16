@@ -17,6 +17,9 @@ internal static class ShortcutText
     /// <summary>The notice's Undo, with its key.</summary>
     public static string UndoHint => $"{Strings.Undo}, {Chord("Z")}";
 
+    /// <summary>Undo's key alone, as a toast's key hint shows it.</summary>
+    public static string UndoKey => Chord("Z");
+
     public static string CopyUsername => $"{Strings.CopyUsername}, {ShiftChord("C")}";
 
     public static string CopyPassword => $"{Strings.CopyThePassword}, {Chord("C")}";
