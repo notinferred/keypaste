@@ -1420,6 +1420,10 @@
                             </ctl:FieldCell.Actions>
                           </ctl:FieldCell>
                         </StackPanel>
+                        <!-- An item with no tags says the row takes one, and a click starts the first. -->
+                        <ctl:FieldCell IsVisible="{Binding ShowsAddTag}">
+                          <TextBlock x:Name="NoTags" Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.AddTag}" />
+                        </ctl:FieldCell>
                         <ItemsControl ItemsSource="{Binding ChipTags}" HorizontalAlignment="Left" Margin="8,0,0,0" IsVisible="{Binding !IsEditingTags}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
