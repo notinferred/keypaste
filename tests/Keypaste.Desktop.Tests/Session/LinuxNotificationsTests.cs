@@ -114,55 +114,13 @@ public sealed class LinuxNotificationsTests
     }
 
     [Theory]
-    [InlineData(1u, true)]
-    [InlineData(0u, false)]
-    [InlineData(7u, false)]
-    public async Task A_desktop_asks_for_more_contrast_only_by_its_portal_saying_higher(uint contrast, bool higher)
-    {
-        using var bus = PrivateBus.Start();
-        using var portal = await FakePortal.StartAsync(bus.Address, contrast);
-        var told = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        using var following = await SystemAppearance.FollowContrastAsync(bus.Address, value => told.TrySetResult(value)).WaitAsync(_wait, Token);
-
-        Assert.NotNull(following);
-        Assert.Equal(higher, await told.Task.WaitAsync(_wait, Token));
-    }
-
-    [Fact]
-    public async Task A_change_of_contrast_on_the_desktop_reaches_keypaste_as_it_happens()
-    {
-        using var bus = PrivateBus.Start();
-        using var portal = await FakePortal.StartAsync(bus.Address, 0);
-        var told = System.Threading.Channels.Channel.CreateUnbounded<bool>();
-
-        using var following = await SystemAppearance.FollowContrastAsync(bus.Address, value => told.Writer.TryWrite(value)).WaitAsync(_wait, Token);
-        Assert.False(await told.Reader.ReadAsync(Token).AsTask().WaitAsync(_wait, Token));
-
-        portal.ChangeContrast(1);
-        Assert.True(await told.Reader.ReadAsync(Token).AsTask().WaitAsync(_wait, Token));
-    }
-
-    [Fact]
-    public async Task A_desktop_with_no_portal_or_no_bus_is_not_followed()
-    {
-        using var bus = PrivateBus.Start();
-        var told = false;
-
-        Assert.Null(await SystemAppearance.FollowContrastAsync(bus.Address, _ => told = true).WaitAsync(_wait, Token));
-        Assert.Null(await SystemAppearance.FollowContrastAsync(null, _ => told = true).WaitAsync(_wait, Token));
-        Assert.Null(await SystemAppearance.FollowContrastAsync("unix:path=/nonexistent/keypaste-q17-bus", _ => told = true).WaitAsync(_wait, Token));
-        Assert.False(told);
-    }
-
-    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task GNOMEs_overlay_setting_says_whether_scroll_bars_hide(bool overlay)
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux reads the portal for this.");
         using var bus = PrivateBus.Start();
-        using var portal = await FakePortal.StartAsync(bus.Address, 0, overlay);
+        using var portal = await FakePortal.StartAsync(bus.Address, overlay);
 
         Assert.Equal(overlay, await SystemScrollBars.AutoHideAsync(bus.Address).WaitAsync(_wait, Token));
     }
@@ -210,13 +168,11 @@ public sealed class LinuxNotificationsTests
     private sealed class FakePortal : IDisposable, IPathMethodHandler
     {
         private readonly DBusConnection _connection;
-        private readonly uint _contrast;
         private readonly bool _overlay;
 
-        private FakePortal(DBusConnection connection, uint contrast, bool overlay)
+        private FakePortal(DBusConnection connection, bool overlay)
         {
             _connection = connection;
-            _contrast = contrast;
             _overlay = overlay;
         }
 
@@ -224,11 +180,11 @@ public sealed class LinuxNotificationsTests
 
         public bool HandlesChildPaths => false;
 
-        internal static async Task<FakePortal> StartAsync(string address, uint contrast, bool overlay = true)
+        internal static async Task<FakePortal> StartAsync(string address, bool overlay)
         {
             var connection = new DBusConnection(address);
             await connection.ConnectAsync();
-            var portal = new FakePortal(connection, contrast, overlay);
+            var portal = new FakePortal(connection, overlay);
             connection.AddMethodHandler(portal);
             await RequestNameAsync(connection);
             return portal;
@@ -249,13 +205,7 @@ public sealed class LinuxNotificationsTests
             var space = reader.ReadString();
             var key = reader.ReadString();
 
-            if (space == "org.freedesktop.appearance" && key == "contrast")
-            {
-                using var reply = context.CreateReplyWriter("v");
-                reply.WriteVariant(VariantValue.Variant(VariantValue.UInt32(_contrast)));
-                context.Reply(reply.CreateMessage());
-            }
-            else if (space == "org.gnome.desktop.interface" && key == "overlay-scrolling")
+            if (space == "org.gnome.desktop.interface" && key == "overlay-scrolling")
             {
                 using var reply = context.CreateReplyWriter("v");
                 reply.WriteVariant(VariantValue.Variant(VariantValue.Bool(_overlay)));
@@ -267,17 +217,6 @@ public sealed class LinuxNotificationsTests
             }
 
             return ValueTask.CompletedTask;
-        }
-
-        /// <summary>Says the desktop's contrast changed, as the portal's SettingChanged signal does.</summary>
-        internal void ChangeContrast(uint contrast)
-        {
-            using var writer = _connection.GetMessageWriter();
-            writer.WriteSignalHeader(null, Path, "org.freedesktop.portal.Settings", "SettingChanged", "ssv");
-            writer.WriteString("org.freedesktop.appearance");
-            writer.WriteString("contrast");
-            writer.WriteVariant(VariantValue.UInt32(contrast));
-            Assert.True(_connection.TrySendMessage(writer.CreateMessage()), "the portal's signal was not sent");
         }
 
         public void Dispose() => _connection.Dispose();

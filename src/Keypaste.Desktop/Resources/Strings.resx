@@ -1402,10 +1402,9 @@
   <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>
   <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
   <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>
-  <data name="IncreaseContrast" xml:space="preserve"><value>Increase contrast</value></data>
   <data name="ReduceMotion" xml:space="preserve"><value>Reduce motion</value></data>
   <data name="FollowsYourSystem" xml:space="preserve"><value>Follows your system</value></data>
-  <data name="AccessibilityFollowsSystem" xml:space="preserve"><value>Contrast and motion follow your computer's accessibility settings.</value></data>
+  <data name="AccessibilityFollowsSystem" xml:space="preserve"><value>Motion follows your computer's accessibility settings.</value></data>
   <data name="MoveToEllipsis" xml:space="preserve"><value>Move to…</value></data>
   <data name="BackToFields" xml:space="preserve"><value>Back to fields</value></data>
   <data name="RestoringKeepsThisVersionToo" xml:space="preserve"><value>Restoring keeps this version too</value></data>

@@ -8,7 +8,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.ViewModels;
 
 namespace Keypaste.Desktop.Views;
@@ -135,17 +134,13 @@ internal sealed partial class MainWindow : Window
             _unlockFade + TimeSpan.FromMilliseconds(30));
     }
 
-    /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency or high contrast is on; elsewhere the window stays solid.</summary>
+    /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency; elsewhere the window stays solid.</summary>
     internal void AskForVibrancy(bool reduceTransparency)
     {
-        _reduceTransparency = reduceTransparency;
-        var highContrast = ActualThemeVariant == HighContrast.Dark;
-        var wanted = OperatingSystem.IsMacOS() && !reduceTransparency && !highContrast;
+        var wanted = OperatingSystem.IsMacOS() && !reduceTransparency;
         TransparencyLevelHint = wanted ? [WindowTransparencyLevel.AcrylicBlur] : [WindowTransparencyLevel.None];
         ShowVibrancy();
     }
-
-    private bool _reduceTransparency;
 
     private static readonly TimeSpan _unlockFade = TimeSpan.FromMilliseconds(220);
 
@@ -258,11 +253,6 @@ internal sealed partial class MainWindow : Window
         if (change.Property == ActualTransparencyLevelProperty)
         {
             ShowVibrancy();
-        }
-
-        if (change.Property == ActualThemeVariantProperty && _root is not null)
-        {
-            AskForVibrancy(_reduceTransparency);
         }
 
         // A minimized window is still one that fills its screen, or not, when it comes back.

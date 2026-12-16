@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -101,10 +100,6 @@ internal sealed partial class App : Application, IDisposable
     private Core.Settings.WindowLayout? _untouchedLayout;
     private const string _scrollBarsAutoHide = "KpScrollBarsAutoHide";
 
-    private bool _platformAsksForContrast;
-    private bool _desktopAsksForContrast;
-    private IDisposable? _desktopContrast;
-
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -135,8 +130,6 @@ internal sealed partial class App : Application, IDisposable
 
     public override void OnFrameworkInitializationCompleted()
     {
-        FollowPlatformTheme();
-
         // Only the app's start composes crash reports, and before anything can throw on the UI thread its exception is
         // made to lock, clear and quit; a test that launches the app in the shared test process sets no hook.
         if (Crashes is not null)
@@ -175,7 +168,6 @@ internal sealed partial class App : Application, IDisposable
 
         if (OperatingSystem.IsLinux())
         {
-            _ = FollowTheDesktopsContrastAsync();
             _ = AskWhetherTrayHostsIconsAsync();
         }
 
@@ -1906,32 +1898,6 @@ internal sealed partial class App : Application, IDisposable
         return list;
     }
 
-    /// <summary>Whether the platform, as Avalonia reports it, asks for more contrast.</summary>
-    internal bool PlatformAsksForContrast
-    {
-        get => _platformAsksForContrast;
-        set
-        {
-            _platformAsksForContrast = value;
-            ApplyContrast();
-        }
-    }
-
-    /// <summary>Whether a Linux desktop's settings portal asks for more contrast, which Avalonia does not report.</summary>
-    internal bool DesktopAsksForContrast
-    {
-        get => _desktopAsksForContrast;
-        set
-        {
-            _desktopAsksForContrast = value;
-            ApplyContrast();
-        }
-    }
-
-    /// <summary>The app is dark, in its high-contrast variant while the system asks for more contrast, whatever its light or dark setting.</summary>
-    private void ApplyContrast() =>
-        RequestedThemeVariant = _platformAsksForContrast || _desktopAsksForContrast ? HighContrast.Dark : ThemeVariant.Dark;
-
     /// <summary>Whether scroll bars hide until scrolled. The person may have changed the system's setting while away, so a window coming forward reads it again.</summary>
     internal bool ScrollBarsAutoHide
     {
@@ -1944,25 +1910,6 @@ internal sealed partial class App : Application, IDisposable
         UiThread.Post(() => ScrollBarsAutoHide = autoHide);
     }
 
-    // Avalonia reads no contrast setting from a Linux desktop, so the settings portal is asked and followed for the app's life.
-    private async Task FollowTheDesktopsContrastAsync()
-    {
-        _desktopContrast = await SystemAppearance.FollowContrastAsync(
-            Tmds.DBus.Protocol.DBusAddress.Session,
-            higher => UiThread.Post(() => DesktopAsksForContrast = higher)).ConfigureAwait(false);
-    }
-
-    /// <summary>Follows the platform's contrast preference as it changes.</summary>
-    private void FollowPlatformTheme()
-    {
-        PlatformAsksForContrast = PlatformSettings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
-
-        if (PlatformSettings is { } settings)
-        {
-            settings.ColorValuesChanged += (_, values) => PlatformAsksForContrast = values.ContrastPreference == ColorContrastPreference.High;
-        }
-    }
-
     /// <summary>Drops the vault and the unlock screen's password buffer.</summary>
     /// <remarks>
     /// <see cref="Application"/> is not disposable, so this is called from the desktop lifetime's
@@ -1973,7 +1920,6 @@ internal sealed partial class App : Application, IDisposable
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
         _minimize?.Dispose();
-        _desktopContrast?.Dispose();
         _minimize = null;
         _minimizeToTray?.Dispose();
         _minimizeToTray = null;

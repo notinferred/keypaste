@@ -394,7 +394,7 @@ internal static class ScreenDrawing
     /// <summary>
     /// The title bar's search in each of its states: at rest, pointed at, focused by a click with recent searches and top items, focused by
     /// keyboard with its ring, typing with mixed suggestions, a search's results, one with terms, none found, the scope pill's menu, the filter form in the
-    /// dropdown's place filled from the bar and with more options, and focused and typing in a 720-wide window; the palettes and the zoom draw each again.
+    /// dropdown's place filled from the bar and with more options, and focused and typing in a 720-wide window; the zoom draws each again.
     /// </summary>
     private static void DrawSearchBar(Window window, ShellViewModel shell, string output)
     {

@@ -18,23 +18,20 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// Where typing goes, as drawn: each field style shows an accent caret and edit-line while it has the keyboard, in dark and dark high contrast;
+/// Where typing goes, as drawn: each field style shows an accent caret and edit-line while it has the keyboard;
 /// a plain field places its caret where it is clicked and selects as text fields do; and keyboard focus is DESIGN's focus ring on a button or
 /// checkbox, whole and rounded, and on nothing else, which shows its own focus.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class TypingLookTests
 {
-    public static TheoryData<string, string> FieldsInEachPalette() =>
-        [.. from palette in new[] { "dark", "high-contrast-dark" }
-            from field in new[] { "TextBox", "TextBox.fw-field", "MaskedInput", "MaskedInput.fw-field" }
-            select (palette, field)];
-
     [Theory]
-    [MemberData(nameof(FieldsInEachPalette))]
-    public Task A_focused_field_draws_an_accent_caret_and_the_edit_line_under_it(string palette, string field) => HeadlessSession.On(() =>
+    [InlineData("TextBox")]
+    [InlineData("TextBox.fw-field")]
+    [InlineData("MaskedInput")]
+    [InlineData("MaskedInput.fw-field")]
+    public Task A_focused_field_draws_an_accent_caret_and_the_edit_line_under_it(string field) => HeadlessSession.On(() =>
     {
-        PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         var accent = Token("KpAccent");
         using var typed = new Core.SecretBuffer();
         var input = Field(field);

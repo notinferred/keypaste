@@ -459,7 +459,7 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task The_card_draws_on_the_surface_token_in_dark_and_in_high_contrast() =>
+    public Task The_card_draws_on_the_surface_token() =>
         WithList(async (_, _, screen, home, vault, clock, _, _) =>
         {
             await AskAsync(home, vault, "claude-code", "a value");
@@ -468,10 +468,6 @@ public sealed class WaitingListTests
             card.Show();
             var ground = card.FindControl<Border>("Card")!;
             await Until(() => ground.Background is Avalonia.Media.ISolidColorBrush { Color: var dark } && dark == Avalonia.Media.Color.Parse("#0b111c"));
-
-            card.RequestedThemeVariant = Keypaste.Desktop.Platform.HighContrast.Dark;
-
-            await Until(() => ground.Background is Avalonia.Media.ISolidColorBrush { Color: var high } && high == Avalonia.Media.Color.Parse("#0b111c"));
             card.Close();
         });
 
