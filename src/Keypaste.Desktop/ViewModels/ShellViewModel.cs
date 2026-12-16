@@ -157,7 +157,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         PropertyChanged += ShowWaitingTour;
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
-        ImportCommand = new AsyncRelayCommand(PickImportAsync, () => _picker is not null && !HasImport);
+        ImportCommand = new AsyncRelayCommand(OpenImportSheetAsync, () => _picker is not null && !HasImport);
+        ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && _session.IsUnlocked && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
         FootPlaces = [.. _footOrder.Select(kind => new NavItem(Destinations.Of(kind)) { HasDot = kind == DestinationKind.AgentActivity })];
@@ -333,27 +334,46 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasShare => Share is not null;
 
-    /// <summary>Asks which file to import, a KeePass database or another app's export, then shows its dialog over the shell.</summary>
+    /// <summary>Opens the import sheet, which asks what kind of file and which, then shows its dialog over the shell.</summary>
     internal AsyncRelayCommand ImportCommand { get; }
+
+    /// <summary>Opens the export sheet, which leads into the save dialog for an encrypted copy.</summary>
+    internal RelayCommand ExportCommand { get; }
+
+    /// <summary>The import sheet while it is open, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImportSheet), nameof(HasImport))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand), nameof(ExportCommand))]
+    internal partial ImportSheetViewModel? ImportSheet { get; private set; }
+
+    /// <summary>The export sheet while it is open, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExportSheet), nameof(HasImport))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand), nameof(ExportCommand))]
+    internal partial ExportSheetViewModel? ExportSheet { get; private set; }
+
+    internal bool HasImportSheet => ImportSheet is not null;
+
+    internal bool HasExportSheet => ExportSheet is not null;
 
     /// <summary>The KeePass database import dialog while it is open, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasKdbxImport), nameof(HasImport))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand), nameof(ExportCommand))]
     internal partial KdbxImportViewModel? Import { get; private set; }
 
     /// <summary>The export import dialog while it is open, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasExportImport), nameof(HasImport))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand), nameof(ExportCommand))]
     internal partial ExportImportViewModel? ExportImport { get; private set; }
 
     internal bool HasKdbxImport => Import is not null;
 
     internal bool HasExportImport => ExportImport is not null;
 
-    /// <summary>Whether either import dialog is open.</summary>
-    internal bool HasImport => Import is not null || ExportImport is not null;
+    /// <summary>Whether an import or export sheet or either import dialog is open, which holds the menus, toasts and dropped files back.</summary>
+    internal bool HasImport => Import is not null || ExportImport is not null || ImportSheet is not null || ExportSheet is not null;
 
     /// <summary>
     /// Shows the import dialog for <paramref name="path"/>, replacing one already open: the KeePass database dialog for a file
@@ -427,6 +447,34 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Show(_current);
         }
+    }
+
+    private Task OpenImportSheetAsync()
+    {
+        if (_picker is { } picker && !_disposed)
+        {
+            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void OpenExportSheet()
+    {
+        if (_disposed || _session.Unlocked is not { } vault)
+        {
+            return;
+        }
+
+        ExportSheet = new ExportSheetViewModel(
+            Path.GetFileNameWithoutExtension(VaultName),
+            vault.ReadEntries().Count,
+            () =>
+            {
+                Current = Destinations.Of(DestinationKind.Settings);
+                (Content as SettingsViewModel)?.ExportCommand.Execute(null);
+            },
+            () => ExportSheet = null);
     }
 
     private async Task PickImportAsync()
@@ -2495,6 +2543,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Import = null;
         ExportImport?.Dispose();
         ExportImport = null;
+        ImportSheet = null;
+        ExportSheet = null;
         Notice = null;
         Projects = [];
         (Content as IDisposable)?.Dispose();

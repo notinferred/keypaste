@@ -219,7 +219,7 @@ An item's username, website, when it was modified and expires, and every value s
 
 ### Import from another app
 
-File › Import… takes another KeePass file or another password manager's export and previews where each item will land ([Import](import.md)).
+File › Import… opens a sheet that asks what you are importing, a KeePass file or another app's export from 1Password, Bitwarden, LastPass or KeePassXC, and which file; for an export it warns that the file holds every secret in plain text. Continue opens the KeePass file's dialog or previews where each item will land ([Import](import.md)).
 
 <a id="projects"></a>
 <a id="environments"></a>
@@ -325,7 +325,7 @@ The first time keypaste 1.1.0 or later unlocks a vault keypaste 1.0.2 or earlier
 
 The first save after each unlock copies the vault into `<vault>.backups` beside it, keeping recent, daily and weekly copies. A save that upgrades a vault an earlier keypaste used, leaves out another program's data, or replaces a KDBX 3 file with KDBX 4, keeps the file it replaced apart from those, named with `.kept`, until the first save after four weeks, and says where. Every save checks what it wrote before replacing the vault.
 
-Copies beside the vault do not survive losing the disk. Settings › This vault › Export an encrypted copy writes the vault to a new file; keep one on another disk.
+Copies beside the vault do not survive losing the disk. Settings › This vault › Export an encrypted copy writes the vault to a new file; keep one on another disk. File › Export… opens a sheet naming the vault and its count, and its Export… leads into the same save dialog.
 
 ### Restore a backup
 

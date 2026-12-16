@@ -732,6 +732,14 @@
       <views:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
     </Border>
 
+    <!-- The import and export sheets, which come before the import dialogs and the save dialog. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasImportSheet}" Padding="24">
+      <views:ImportSheetView DataContext="{Binding ImportSheet}" />
+    </Border>
+    <Border Classes="backdrop" IsVisible="{Binding HasExportSheet}" Padding="24">
+      <views:ExportSheetView DataContext="{Binding ExportSheet}" />
+    </Border>
+
     <!-- The import dialogs, modal over the whole window: a KeePass database's, or another app's export's. -->
     <Border Classes="backdrop" IsVisible="{Binding HasKdbxImport}" Padding="24">
       <views:KdbxImportView DataContext="{Binding Import}" />

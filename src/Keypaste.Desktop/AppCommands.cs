@@ -190,7 +190,7 @@ internal sealed class AppCommands : IShellMenus
             importFromAnotherApp,
             importEnv,
             Routed(Strings.OpenShareLink, Unmodal, shell => shell.OpenShareLinkCommand),
-            new AppCommand(Strings.ExportLabel, [], () => Unmodal() is not null, Export),
+            new AppCommand(Strings.ExportLabel, [], () => Unmodal() is { } shell && shell.ExportCommand.CanExecute(null), () => Unmodal()?.ExportCommand.Execute(null)),
             exportReferences,
             _line,
             Folder(
@@ -583,12 +583,6 @@ internal sealed class AppCommands : IShellMenus
         {
             Unmodal()?.AskRemoval();
         }
-    }
-
-    private void Export()
-    {
-        Go(DestinationKind.Settings);
-        (Unmodal()?.Content as SettingsViewModel)?.ExportCommand.Press();
     }
 
     private bool CanImport() => Unmodal() is { } shell && shell.ImportCommand.CanExecute(null);

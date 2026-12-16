@@ -49,7 +49,8 @@ public sealed class ImportScreensExport
         }
 
         var clipboard = new FakeClipboard();
-        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: clipboard, clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
+        var picker = new FakeVaultFilePicker();
+        using var shell = new ShellViewModel(session, demo.Home, null, clipboard: clipboard, clock: new ManualClock(AppClock.Start), picker: picker);
         var window = new MainWindow { Width = 1280, Height = 900 };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -57,6 +58,7 @@ public sealed class ImportScreensExport
 
         DrawImport(window, shell, clipboard, output);
         DrawNewItem(window, shell, clipboard, output);
+        DrawSheets(window, shell, picker, output);
         window.Close();
     }
 
@@ -125,6 +127,30 @@ public sealed class ImportScreensExport
         ScreenDrawing.Save(window, output, "newitem-kind-noted");
 
         entries.CancelAddCommand.Press();
+        WindowInput.Drain();
+    }
+
+    /// <summary>DESIGN 204 and 206: the import sheet with another app's export chosen and its warning, and the export sheet, over Items.</summary>
+    private static void DrawSheets(Window window, ShellViewModel shell, FakeVaultFilePicker picker, string output)
+    {
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows[0];
+
+        shell.ImportCommand.Execute(null);
+        var import = shell.ImportSheet!;
+        import.IsExport = true;
+        picker.ExistingPath = Path.Combine(Path.GetTempPath(), "bitwarden_export_20261213.json");
+        var choosing = import.ChooseCommand.ExecuteAsync(null);
+        Eventually.Holds(() => { WindowInput.Drain(); return choosing.IsCompleted; }, TimeSpan.FromSeconds(10), "Choose never finished");
+        WindowInput.Drain();
+        ScreenDrawing.Save(window, output, "import-sheet");
+        import.CancelCommand.Execute(null);
+
+        shell.ExportCommand.Execute(null);
+        WindowInput.Drain();
+        ScreenDrawing.Save(window, output, "export-sheet");
+        shell.ExportSheet!.CancelCommand.Execute(null);
         WindowInput.Drain();
     }
 
