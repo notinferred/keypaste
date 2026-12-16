@@ -335,6 +335,8 @@ public sealed class UnlockScreenDrawnTests
         var window = Show(model);
         var root = window.FindControl<ContentControl>("Root")!;
         var screen = (UnlockView)root.Content!;
+        var clock = new ManualClock(AppClock.Start);
+        window.Clock = clock;
         MainWindow.CrossFadesUnlock = true;
 
         try
@@ -355,6 +357,30 @@ public sealed class UnlockScreenDrawnTests
         var fade = Assert.Single(leaving.Transitions!.OfType<DoubleTransition>());
         Assert.Equal(Visual.OpacityProperty, fade.Property);
         Assert.Equal(TimeSpan.FromMilliseconds(220), fade.Duration);
+
+        // Held however long the runner takes until the fade's time has passed on the window's clock, then let go.
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        WindowInput.Drain();
+        Assert.Same(screen, leaving.Content);
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        WindowInput.Drain();
+        Assert.Null(leaving.Content);
+
+        root.Content = new UnlockView { DataContext = model };
+        WindowInput.Drain();
+        MainWindow.CrossFadesUnlock = true;
+
+        try
+        {
+            root.Content = new Border();
+        }
+        finally
+        {
+            MainWindow.CrossFadesUnlock = false;
+        }
+
+        WindowInput.Drain();
+        Assert.NotNull(leaving.Content);
 
         // The next screen change, such as a lock right after the unlock, lets go of the screen still fading.
         root.Content = new Border();

@@ -114,7 +114,7 @@ internal sealed partial class MainWindow : Window
     /// Cross-fades the unlock screen into what replaced it in 220 ms: the screen is drawn over it once more and fades out. Only opacity changes,
     /// which Reduce motion keeps, so the fade runs there too.
     /// </summary>
-    private static void FadeOut(ContentControl leaving, UnlockView screen)
+    private void FadeOut(ContentControl leaving, UnlockView screen)
     {
         leaving.Transitions = null;
         leaving.Opacity = 1;
@@ -123,16 +123,25 @@ internal sealed partial class MainWindow : Window
         leaving.Opacity = 0;
 
         // Let go of the screen once the fade has run, unless another has taken its place meanwhile.
-        DispatcherTimer.RunOnce(
-            () =>
+        _fadeRelease?.Dispose();
+        _fadeRelease = Clock.CreateTimer(
+            _ => Dispatcher.UIThread.Post(() =>
             {
                 if (ReferenceEquals(leaving.Content, screen))
                 {
                     leaving.Content = null;
                 }
-            },
-            _unlockFade + TimeSpan.FromMilliseconds(30));
+            }),
+            null,
+            _unlockFade + TimeSpan.FromMilliseconds(30),
+            Timeout.InfiniteTimeSpan);
     }
+
+    // Held so the timer lives until it fires.
+    private ITimer? _fadeRelease;
+
+    /// <summary>The clock the unlock screen's fade is let go by; a test gives one it moves itself.</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
     /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency; elsewhere the window stays solid.</summary>
     internal void AskForVibrancy(bool reduceTransparency)

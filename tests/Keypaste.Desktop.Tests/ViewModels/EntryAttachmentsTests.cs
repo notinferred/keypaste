@@ -268,7 +268,7 @@ public sealed class EntryAttachmentsTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, picker: _picker);
         var attachments = context.Open(_checking).Attachments;
-        var before = File.ReadAllBytes(_vaultPath);
+        var before = context.Vault.Attachments(_checking)!.ToList();
         _picker.AttachmentPath = Chosen("deploy-key.pem", [1, 2, 3]);
         _picker.WhileAttachmentPickerOpen = () =>
         {
@@ -278,8 +278,14 @@ public sealed class EntryAttachmentsTests : IDisposable
 
         await attachments.AddCommand.PressAsync();
 
+        // The lock still saves what it holds, such as uses, on a thread of its own, so the test waits for it and reads the item, not the file's bytes.
+        await context.Session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(1, _picker.AttachmentCalls);
-        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.Equal(before, vault.Attachments(_checking));
+        }
+
         Assert.Empty(attachments.Rows);
     }
 
