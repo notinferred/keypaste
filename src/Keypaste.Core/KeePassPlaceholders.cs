@@ -37,6 +37,7 @@ public static class KeePassPlaceholders
 
     private const string _named = "S:";
     private const string _namedShown = "{S:…}";
+    private const string _referenceShown = "{REF:…}";
     private const string _dateTime = "DT_";
     private const string _dateTimeShown = "{DT_…}";
     private const string _escapeOpen = @"\{";
@@ -342,6 +343,16 @@ public static class KeePassPlaceholders
             : null;
 
     /// <summary>Why a field a placeholder names cannot be read.</summary>
+    /// <summary>Whether a placeholder is refused because it reaches past its own item: a <c>{S:…}</c> naming a field the item lacks, or a <c>{REF:…}</c> among other text.</summary>
+    /// <param name="refusal">The refusal <see cref="Planted"/> found.</param>
+    /// <returns><see langword="true"/> for a value built from another item's field.</returns>
+    internal static bool ReachesAnotherItem(PlaceholderRefusal refusal)
+    {
+        ArgumentNullException.ThrowIfNull(refusal);
+
+        return refusal.Ending == _noField || refusal.Placeholder == _referenceShown;
+    }
+
     private static string Unreadable(string field, PlaceholderFields fields) => fields.Has(field) ? _neverReleased : _noField;
 
     /// <summary>

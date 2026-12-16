@@ -85,6 +85,48 @@ public sealed class ProjectVerbTests
     }
 
     /// <summary>A connection string is mostly equals signs; only the first one separates.</summary>
+    /// <summary>A value mixing text with another item's field would be refused wherever it leaves, so set refuses it at once, saying what to do instead.</summary>
+    [Theory]
+    [InlineData("postgres://u:{S:API_KEY}@db", "{S:…}")]
+    [InlineData("postgres://u:{REF:P@I:0123456789ABCDEF0123456789ABCDEF}@db", "{REF:…}")]
+    public void Set_RefusesAValueBuiltFromAnotherItemsField_InOneLine_AndWritesNothing(string value, string shown)
+    {
+        using var harness = new CliHarness();
+        SeedVault(harness);
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(ExitCode.Success, harness.Run("project", "set", "billing", "API_KEY=sk_live_secret", "--vault", harness.VaultPath));
+
+        harness.Prompt.Enqueue(Master);
+        var exit = harness.Run("project", "set", "billing", $"DATABASE_URL={value}", "--vault", harness.VaultPath);
+
+        Assert.Equal(ExitCode.UsageError, exit);
+        var refusal = Assert.Single(Lines(harness.Err), line => line.StartsWith("keypaste project set:", StringComparison.Ordinal));
+        Assert.Equal(
+            $"keypaste project set: DATABASE_URL holds the KeePass placeholder {shown}, which {(shown == "{S:…}" ? "names no field of its item" : "keypaste does not fill in")}, and a value can't yet be built from another item's field; set DATABASE_URL to the whole value, or to a whole reference to that field with --type reference",
+            refusal);
+        using var vault = ClaimedVault.Open(harness.VaultPath, Master);
+        Assert.Null(vault.ReadField(Own("DATABASE_URL"), "DATABASE_URL"));
+    }
+
+    /// <summary>A prompted value is judged as an inline one is, and a placeholder naming a field of the variable's own item is still set.</summary>
+    [Fact]
+    public void Set_RefusesAPromptedComposedValue_ButKeepsAPlaceholderOnItsOwnItem()
+    {
+        using var harness = new CliHarness();
+        SeedVault(harness);
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(ExitCode.Success, harness.Run("project", "set", "billing", "API_KEY=sk_live_secret", "--vault", harness.VaultPath));
+
+        harness.Prompt.Enqueue(Master, "postgres://u:{S:API_KEY}@db");
+        Assert.Equal(ExitCode.UsageError, harness.Run("project", "set", "billing", "DATABASE_URL", "--vault", harness.VaultPath));
+        Assert.Contains("a value can't yet be built from another item's field", harness.Err, StringComparison.Ordinal);
+
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(
+            ExitCode.Success,
+            harness.Run("project", "set", "billing", "DATABASE_URL=postgres://u:{S:API_KEY}@db", "--entry", EntryName.Shown(Own("API_KEY")), "--vault", harness.VaultPath));
+    }
+
     [Fact]
     public void Set_WithAnInlineValue_SplitsOnTheFirstEqualsOnly()
     {

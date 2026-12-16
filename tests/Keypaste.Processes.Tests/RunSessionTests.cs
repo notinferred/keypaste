@@ -86,7 +86,9 @@ public sealed class RunSessionTests
         Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project"));
         EnvSet(workspace, "ci", "DEPLOY_KEY", _deploy);
         EnvSet(workspace, "ci", "DB_URL", _database);
-        EnvSet(workspace, "broken", "DB_URL", "postgres://ci:{REF:P@I:0}@db");
+        // project set refuses a value mixing text with a reference, so the one another app could write is planted on the variable's item.
+        EnvSet(workspace, "broken", "DB_URL", "postgres://ci@db");
+        workspace.Keypaste("set", Workspace.Master, "postgres://ci:{REF:P@I:0}@db", "env/broken/DB_URL", "--field", "DB_URL", "--vault", workspace.Vault);
         EnvSet(workspace, "tagged", "DB_URL", _database);
 
         var environment = workspace.Environment;
