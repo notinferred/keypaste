@@ -29,11 +29,13 @@ public sealed class FieldVerbTests : IDisposable
 
     private int Run(params string[] args) => _harness.Run([.. args, "--vault", _harness.VaultPath]);
 
+    /// <summary>Writes untyped fields, then types them as keypaste's next open would, so a command's own writes are all that change the file.</summary>
     private void Seed(params FieldWrite[] writes)
     {
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         vault.SetFields(_stripe, writes);
         vault.Save();
+        Core.Upgrades.VaultUpgrade.Run(vault);
     }
 
     private IReadOnlyList<EntryField> Fields()
@@ -335,7 +337,7 @@ public sealed class FieldVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master);
         _harness.AssertExit(ExitCode.Success, Run("rm", "api/Stripe", "--field", "KEY"));
 
-        Assert.Equal([new EntryField("OTHER", true, false)], Fields());
+        Assert.Equal([new EntryField("OTHER", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], Fields());
         Assert.Equal(revisions + 1, Revisions());
         Assert.StartsWith("  ✓ removed KEY from api/Stripe · its value stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
     }

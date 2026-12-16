@@ -272,6 +272,7 @@ public sealed class ApproverFrameBytesTests
             })),
 
         new("WithdrawFrame", typeof(WithdrawFrame), ApproverProtocol.EncodeWithdrawal),
+        new("WaitingFrame", typeof(WaitingFrame), () => ApproverProtocol.EncodeWaiting(2)),
 
         new("EditRequestFrame.add", typeof(EditRequestFrame), () => Edit(new AddItem(
             _github,

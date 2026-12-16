@@ -52,12 +52,12 @@ kp_run() { printf '%s\n' "$pw" | "$kp"  "$@" | tr -d '\r'; }
 
 project=compat-app
 key=DEMO_KEY
-home="env/${project}/.env"
+item="env/${project}/${key}"
 
 mkdir -p "$(dirname "$db")"
 rm -f "$db"          # re-runnable locally, not only on a fresh CI checkout
 
-step "seed: keypaste creates the vault and one variable on the project's home entry"
+step "seed: keypaste creates the vault and one variable, on an item of its own"
 printf '%s\n%s\n' "$pw" "$pw" | "$kp" init "$db"
 project_var "$kp" "$db" "$pw" "$project" "$key" v1-initial
 
@@ -82,7 +82,7 @@ info=$(kpxc db-info "$db") || die "KeePassXC cannot open the file keypaste wrote
 grep -Eqi '^[[:space:]]*KDF:[[:space:]]*Argon2' <<<"$info" \
   || die "KDF is no longer Argon2 after a keypaste update. Got: $(grep -i '^[[:space:]]*KDF:' <<<"$info" || echo '<no KDF line>')"
 
-after_update=$(kpxc show -a "$key" "$db" "$home") \
+after_update=$(kpxc show -a "$key" "$db" "$item") \
   || die "keepassxc-cli show failed after a keypaste update"
 diff -u <(printf '%s\n' 'v2-rewritten-by-keypaste') <(printf '%s\n' "$after_update") \
   || die "KeePassXC does not see the value keypaste wrote"
@@ -101,10 +101,10 @@ echo "KeePassXC reads the updated entry, history and all."
 # `edit` requires at least one field option, which -g satisfies.
 # ---------------------------------------------------------------------------------------
 step "B: KeePassXC generates a new value; keypaste must read it"
-printf '%s\n' "$pw" | "$cli" edit -g -L 32 -l -U -n "$db" "$home" >/dev/null \
+printf '%s\n' "$pw" | "$cli" edit -g -L 32 -l -U -n "$db" "$item" >/dev/null \
   || die "keepassxc-cli edit -g failed on an entry keypaste wrote"
 
-expected=$(kpxc show -a Password "$db" "$home") || die "keepassxc-cli show failed"
+expected=$(kpxc show -a Password "$db" "$item") || die "keepassxc-cli show failed"
 
 # Without these three checks, a `show` that returned an empty line and a `get` that returned
 # an empty line would diff clean and this gate would pass forever having compared nothing.
@@ -112,10 +112,10 @@ expected=$(kpxc show -a Password "$db" "$home") || die "keepassxc-cli show faile
 [ "${#expected}" -ge 16 ] || die "generated password is ${#expected} chars — -g/-L was not honoured"
 [ "$expected" != 'v2-rewritten-by-keypaste' ] || die "edit -g did not actually change the value"
 
-actual=$(kp_run get "$home" --reveal --vault "$db") || die "keypaste get failed"
+actual=$(kp_run get "$item" --reveal --vault "$db") || die "keypaste get failed"
 diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") \
   || die "keypaste does not read the value KeePassXC wrote (left = KeePassXC, right = keypaste)"
-kept=$(kp_run get "$home" --field "$key" --reveal --vault "$db") || die "keypaste get --field failed"
+kept=$(kp_run get "$item" --field "$key" --reveal --vault "$db") || die "keypaste get --field failed"
 [ "$kept" = 'v2-rewritten-by-keypaste' ] || die "KeePassXC's save did not keep the variable keypaste wrote: '${kept}'"
 echo "keypaste reads the value KeePassXC generated, and its own variable beside it."
 
@@ -137,11 +137,11 @@ added=$(kpxc show -a Password "$db" "env/${project}/ADDED_BY_KPXC") || die "keep
 
 keys=$(kp_run project show "$project" --vault "$db") || die "keypaste project show failed"
 printf '%s\n' "$keys"
-diff -u <(printf '%s\n' '  dev' "    ${home}" "      ${key}") <(printf '%s\n' "$keys") \
+diff -u <(printf '%s\n' '  dev' "    ${item}" "      ${key}") <(printf '%s\n' "$keys") \
   || die "keypaste project show lists something other than the project's one variable"
 
 projects=$(kp_run project ls --vault "$db") || die "keypaste project ls failed"
-diff -u <(printf '%s\n' "$project" '  dev' "    ${home}") <(printf '%s\n' "$projects") \
+diff -u <(printf '%s\n' "$project" '  dev' "    ${item}") <(printf '%s\n' "$projects") \
   || die "keypaste project ls does not report the project as its tag makes it"
 
 # ---------------------------------------------------------------------------------------
@@ -275,7 +275,7 @@ grep -Eq '^# keypaste-seal: 1 [a-z0-9]+ ' <<<"$first" || die "keypaste project e
   || die "KeePassXC does not see the project ID keypaste wrote in its record"
 id=$(variable_id)
 [ -n "$id" ] || die "the project record keypaste wrote holds no variable ID for ${key}"
-printf '%s\n' "$pw" | "$cli" edit -g -L 20 -l -U -n "$db" "$home" >/dev/null \
+printf '%s\n' "$pw" | "$cli" edit -g -L 20 -l -U -n "$db" "$item" >/dev/null \
   || die "keepassxc-cli edit failed after keypaste wrote the project record"
 again=$(kp_run project export "$project" --vault "$db") || die "keypaste project export failed after KeePassXC's save"
 [ "$again" = "$first" ] \

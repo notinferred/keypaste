@@ -229,6 +229,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
 internal sealed class FakeChannel : IApprovalChannel
 {
     private readonly TaskCompletionSource _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal ApprovalAnswer Answer { get; set; } = ApprovalAnswer.Denied;
 
@@ -273,6 +274,13 @@ internal sealed class FakeChannel : IApprovalChannel
 
     /// <summary>Runs while a terminal's edit is on screen, before it is answered.</summary>
     internal Action? WhileEditing { get; set; }
+
+    /// <summary>Ends the hold: a held prompt, and every one after it, is answered with <see cref="Answer"/>.</summary>
+    internal void Release()
+    {
+        Hold = false;
+        _released.TrySetResult();
+    }
 
     /// <summary>Completes once a held prompt is up.</summary>
     internal Task Waiting => _waiting.Task;
@@ -474,13 +482,14 @@ internal sealed class FakeChannel : IApprovalChannel
 
         try
         {
-            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            await _released.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             Withdrawn = true;
+            return ApprovalAnswer.Denied;
         }
 
-        return ApprovalAnswer.Denied;
+        return Answer;
     }
 }

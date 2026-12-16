@@ -166,18 +166,16 @@ public sealed class FindAccessToolTests
         Assert.Equal("billing", Assert.Single(harness.Approver.SearchesReceived).Project);
     }
 
-    /// <summary>A project's items are of kind <c>project</c>, and an agent asking by 1.0.0's <c>environment</c> still gets them.</summary>
-    [Theory]
-    [InlineData("project")]
-    [InlineData("environment")]
-    public async Task AProjectsItems_AreOfKindProject_AskedByEitherName(string asked)
+    /// <summary>A project's items are of kind <c>project</c>, and the search asks the owner for that kind.</summary>
+    [Fact]
+    public async Task AProjectsItems_AreOfKindProject()
     {
         await using var harness = new McpHarness();
         harness.Approver.Found = Unlocked(Item(_stripe, ["env:billing"]));
         harness.Approver.Start();
         var client = await harness.StartAsync();
 
-        await FindAsync(client, new() { ["kind"] = asked });
+        await FindAsync(client, new() { ["kind"] = "project" });
 
         Assert.Equal(ItemKind.Project, Assert.Single(harness.Approver.SearchesReceived).Kind);
         Assert.Equal("project", ItemKinds.Name(ItemKind.Project));
@@ -260,6 +258,7 @@ public sealed class FindAccessToolTests
                 { "host", tooLong, ToolText.Invalid("host", longer) },
                 { "related_to", "k1_" + tooLong, ToolText.Invalid("related_to", longer) },
                 { "kind", "wallet", ToolText.Invalid("kind", "is not a kind keypaste knows") },
+                { "kind", "environment", ToolText.Invalid("kind", "is not a kind keypaste knows") },
                 { "related_to", "work/github", ToolText.Invalid("related_to", "is not a handle from list_entry_names or find_access") },
                 { "text", 7, ToolText.Invalid("text", "must be a string") },
             };

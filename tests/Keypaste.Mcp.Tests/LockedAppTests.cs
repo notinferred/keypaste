@@ -124,7 +124,7 @@ public sealed class LockedAppTests
         Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLockedForListing], results.Select(TextOf));
         Assert.Contains("ask again", ToolText.AppLocked, StringComparison.Ordinal);
         // What a row says is capped as a title is, so a long program path is cut short.
-        Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeProse("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
+        Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
         Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
 
         // The app's line for each wait is the call's one record; the bridge adds none (law 3).

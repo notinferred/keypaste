@@ -26,6 +26,9 @@ public sealed class ProjectTagVerbTests : IDisposable
         vault.AddTag(new EntryName("services", "Database"), "env:billing:prod");
         vault.AddTag(new EntryName("services", "Odd"), "env:billing:Prod");
         vault.Save();
+
+        // Types the untyped fields as keypaste's next open would, so a command's own writes are all that change the file.
+        Core.Upgrades.VaultUpgrade.Run(vault);
     }
 
     public void Dispose() => _harness.Dispose();

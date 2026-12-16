@@ -194,7 +194,7 @@ public sealed class RunToolTests : IDisposable
 
         var root = Assert.Single(owner.Log.Lines());
         Assert.Equal("granted", root.GetProperty("decision").GetString());
-        Assert.Equal(["env/acme-api/.env", "env/acme-api/TOKEN"], root.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal(["env/acme-api/variables", "env/acme-api/TOKEN"], root.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.StartsWith(Reporter.Path, root.GetProperty("command").GetString(), StringComparison.Ordinal);
         Assert.Equal(64, root.GetProperty("command_sha256").GetString()!.Length);
         Assert.Equal(VaultIdentity.Of(KeypasteHome.Resolve(null), VaultPath).Key, root.GetProperty("vault").GetString());
