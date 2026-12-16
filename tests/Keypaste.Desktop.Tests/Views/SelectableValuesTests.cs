@@ -14,7 +14,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// An item's plain values are text a person selects as in any text view: a click places the insertion point and copies
+/// An item's plain values are text a person selects as in any text view: a click edits the value in place and copies
 /// nothing, a double-click takes a word, a triple-click a line, a drag what it passes and Shift with an arrow extends from
 /// the keyboard; Copy on a selection goes through the clipboard that clears itself. A masked value is never selectable text.
 /// </summary>
@@ -46,7 +46,7 @@ public sealed class SelectableValuesTests
     }
 
     [Fact]
-    public Task A_click_on_a_values_text_places_the_caret_and_copies_nothing() => HeadlessSession.On(() =>
+    public Task A_click_on_a_values_text_edits_it_in_place_and_copies_nothing() => HeadlessSession.On(() =>
     {
         using var shell = OnGithub();
         var url = shell.Named<SelectableTextBlock>("UrlText");
@@ -57,8 +57,7 @@ public sealed class SelectableValuesTests
         RenderedShell.Drain();
 
         Assert.Null(shell.Clipboard.Content);
-        Assert.True(url.IsFocused, "a click on the website did not give it the keyboard");
-        Assert.Equal(url.SelectionStart, url.SelectionEnd);
+        Assert.True(shell.Named<Control>("UrlEditor").IsKeyboardFocusWithin, "a click on the website did not edit it with the keyboard in its box");
     });
 
     [Fact]

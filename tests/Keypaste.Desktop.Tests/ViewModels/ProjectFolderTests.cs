@@ -107,7 +107,7 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.BeginMoveCommand.Execute(null);
 
         Assert.True(project.Folder.IsReviewingMove);
-        Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev", TypeText = "secret, guessed" }], project.Folder.MoveRows);
+        Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
         Assert.Contains(Resources.Strings.MoveIgnoresDotEnv, project.Folder.MoveNotes);
         Assert.Contains("git history", project.Folder.DeleteWarning, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
@@ -342,7 +342,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(project.Folder.IsNamingStage);
         project.Folder.NewReviewStage = "Live EU";
         Assert.Equal("live-eu", project.Folder.NewReviewStage);
-        Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu", TypeText = "secret, guessed" }], project.Folder.MoveRows);
+        Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
 
         project.Folder.ConfirmMoveCommand.Press();
 

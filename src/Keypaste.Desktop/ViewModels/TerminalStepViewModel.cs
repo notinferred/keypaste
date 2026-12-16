@@ -25,7 +25,9 @@ internal sealed partial class TerminalStepViewModel : ObservableObject
 
         _link = link;
         _copy = copy;
-        Line = PathLine(Path.GetDirectoryName(program) ?? program, shell);
+        // The program's own folder, its separators kept: Path.GetDirectoryName would rewrite a Mac path's slashes on another system.
+        var end = program.LastIndexOfAny(['/', Path.DirectorySeparatorChar]);
+        Line = PathLine(end > 0 ? program[..end] : program, shell);
         ProfileFile = ShellHookLine.File(shell);
     }
 

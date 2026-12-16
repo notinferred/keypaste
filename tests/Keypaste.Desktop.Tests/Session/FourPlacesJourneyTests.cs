@@ -137,7 +137,12 @@ public sealed class FourPlacesJourneyTests
             // A KDBX import, from the File menu's Import.
             app.Menus!.All.Single(command => command.Header == AppCommands.ImportHeader).Run();
             WindowInput.Drain();
-            await Until(() => shell.HasImport);
+            // DESIGN 204's sheet comes first: a KeePass file, chosen, then Continue.
+            await Until(() => shell.HasImportSheet);
+            Press(main, Named<Button>(main, "ChooseImportFile"));
+            await Until(() => shell.ImportSheet is { } sheet && sheet.ContinueCommand.CanExecute(null));
+            Press(main, Named<Button>(main, "ContinueImport"));
+            await Until(() => shell.Import is not null);
             Press(main, Named<Button>(main, "ChooseCopy"));
             WindowInput.Click(main, Named<MaskedInput>(main, "ImportPassword"));
             WindowInput.Type(main, _sourcePassword);

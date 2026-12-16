@@ -37,6 +37,7 @@ public sealed class WindowsCaptionButtonsTests
     public Task Each_button_fills_the_title_bar_and_the_corner_pixel_is_close(double zoom, WindowState state) => HeadlessSession.On(() =>
     {
         var style = WindowsCaptionButtons.FullHeight();
+        var hostStyles = HostCaptionStyles();
         Application.Current!.Styles.Add(style);
 
         try
@@ -62,6 +63,7 @@ public sealed class WindowsCaptionButtonsTests
         finally
         {
             Application.Current!.Styles.Remove(style);
+            Application.Current.Styles.AddRange(hostStyles);
         }
     });
 
@@ -70,6 +72,7 @@ public sealed class WindowsCaptionButtonsTests
     public Task On_Linux_the_buttons_are_22_px_circles_8_apart_centred_in_the_bar() => HeadlessSession.On(() =>
     {
         var style = LinuxCaptionButtons.Circles();
+        var hostStyles = HostCaptionStyles();
         Application.Current!.Styles.Add(style);
 
         try
@@ -93,8 +96,26 @@ public sealed class WindowsCaptionButtonsTests
         finally
         {
             Application.Current!.Styles.Remove(style);
+            Application.Current.Styles.AddRange(hostStyles);
         }
     });
+
+    /// <summary>
+    /// Takes out the caption style the app added for the system the tests run on, to be put back after, so each test sees only the style it
+    /// names: Linux's circles are centred, and left under Windows' full-height style they shift its buttons down.
+    /// </summary>
+    private static List<Avalonia.Styling.IStyle> HostCaptionStyles()
+    {
+        var styles = Application.Current!.Styles;
+        var host = styles.OfType<Avalonia.Styling.Style>().Where(style => style.Selector?.ToString().Contains("PART_OverlayPanel", StringComparison.Ordinal) == true).Cast<Avalonia.Styling.IStyle>().ToList();
+
+        foreach (var style in host)
+        {
+            styles.Remove(style);
+        }
+
+        return host;
+    }
 
     private static (Window Window, Visual Host) Decorated(double zoom, WindowState state)
     {

@@ -831,12 +831,30 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>Whether the desktop shows keypaste's icon in a menu bar or tray; on Linux only once a StatusNotifierWatcher answered, asked at launch.</summary>
-    internal bool TrayHostsIcons { get; set; } = !OperatingSystem.IsLinux();
+    /// <remarks>A value set here stands: the launch's probe answers only where none was given.</remarks>
+    internal bool TrayHostsIcons
+    {
+        get => _trayHostsIcons;
+        set
+        {
+            _trayHostsIcons = value;
+            _trayHostsIconsGiven = true;
+        }
+    }
+
+    private bool _trayHostsIcons = !OperatingSystem.IsLinux();
+    private bool _trayHostsIconsGiven;
 
     private async Task AskWhetherTrayHostsIconsAsync()
     {
         var hosts = await SystemTray.HostsIconsAsync(Tmds.DBus.Protocol.DBusAddress.Session).ConfigureAwait(false);
-        UiThread.Post(() => TrayHostsIcons = hosts);
+        UiThread.Post(() =>
+        {
+            if (!_trayHostsIconsGiven)
+            {
+                _trayHostsIcons = hosts;
+            }
+        });
     }
 
     /// <summary>The first-close sheet's Done: the choice kept, the icon shown or hidden for it, and the window closed as chosen.</summary>

@@ -184,6 +184,8 @@ public sealed class MinimizeLockTests
         using var app = new Armed(fixture, new ManualClock(AppClock.Start));
         var screen = Screen(app, fixture);
 
+        // The switch lives in Settings › Locking and privacy.
+        screen.Section = SettingsSectionChoice.LockingAndPrivacy;
         var window = new Window { Content = new SettingsView { DataContext = screen } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
