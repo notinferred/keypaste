@@ -380,6 +380,8 @@ public sealed class AppCommandsTests : IDisposable
     [Fact]
     public async Task Create_a_vault_is_off_once_a_form_is_open()
     {
+        // A computer that has opened a vault, whose screen is the lock rather than the vault screen's create form.
+        _vault.RememberSelf();
         using var locked = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         var picker = new FakeVaultFilePicker { NewPath = Path.Combine(_vault.Home, "new.kdbx") };
         using var unlock = new UnlockViewModel(locked, _vault.Home, picker, () => { });

@@ -201,6 +201,21 @@ public sealed class AgentRulesViewModelTests : IDisposable
     }
 
     [Fact]
+    public void A_new_rule_says_its_one_agent_or_project_and_offers_a_choice_only_once_there_are_more()
+    {
+        using var model = new AgentRulesViewModel(_authority);
+
+        Assert.Equal(["Every project"], model.ProjectOptions.Select(option => option.Words));
+        Assert.False(model.ChoosesProject, "Every project alone was offered as a choice");
+        Assert.Equal(model.AgentOptions.Count > 1, model.ChoosesAgent);
+
+        Scope(model, FieldType.Secret, agent: null, project: "acme", AccessRule.Block);
+        model.AddRuleCommand.Press();
+
+        Assert.True(model.ChoosesProject, "a project a rule names was not offered beside Every project");
+    }
+
+    [Fact]
     public void A_narrowing_rule_for_a_project_is_set_listed_and_removed_at_once()
     {
         using var model = new AgentRulesViewModel(_authority);

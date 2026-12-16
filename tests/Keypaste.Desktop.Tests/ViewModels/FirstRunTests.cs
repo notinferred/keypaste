@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels;
 
 /// <summary>
-/// The first run offers the databases KeePassXC last opened, and the lock screen offers the YubiKey
+/// The vault screen offers the databases KeePassXC last opened, and the lock screen offers the YubiKey
 /// beside the key file, chosen already where the vault's recent entry records a slot.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -32,7 +32,7 @@ public sealed class FirstRunTests : IDisposable
     }
 
     [Fact]
-    public async Task With_no_recent_vault_the_welcome_offers_KeePassXCs_databases_and_choosing_one_unlocks_it()
+    public async Task With_no_recent_vault_the_screen_offers_KeePassXCs_databases_and_choosing_one_unlocks_it()
     {
         var work = MakeVault("work.kdbx");
         var home = MakeVault("home.kdbx");
@@ -61,14 +61,16 @@ public sealed class FirstRunTests : IDisposable
     }
 
     [Fact]
-    public void Without_KeePassXCs_settings_the_welcome_lists_nothing_and_names_no_vault()
+    public void Without_KeePassXCs_settings_the_screen_lists_nothing_names_no_vault_and_is_the_create_form()
     {
         using var model = NewModel(Ini);
 
         Assert.False(model.OffersKeePassXc);
-        Assert.True(model.ShowsWelcome);
         Assert.Empty(model.KeePassXc);
         Assert.Empty(model.Heading);
+        Assert.Equal(FirstRunStep.Form, model.FirstRun!.Step);
+        Assert.True(model.IsCreating);
+        Assert.False(model.OffersBackFromCreate);
     }
 
     [Fact]

@@ -20,7 +20,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// Each start keeps the terminal's link and Open at login current once, before the app runs, a start the running app takes
 /// included, though a request's start only once it holds the claim; Settings links it from the button the install exercise presses,
-/// and a Mac's installed app offers it once, as first run's terminal step, off until the person turns it on.
+/// and nothing offers it before then: a first vault opens with no terminal step.
 /// </summary>
 [Collection(nameof(ProcessHomeAccount))]
 [Trait("Level", "UI")]
@@ -92,33 +92,16 @@ public sealed class TerminalLinkJourneyTests
         Assert.False(UninstalledMark.IsLeft(home.Path), "the person's start left the mark");
     }
 
-    [Theory]
-    [InlineData(InstalledBy.App, UpdateKind.MacBundle, CliLinkState.Absent, null, false, true)]
-    [InlineData(InstalledBy.App, UpdateKind.MacBundle, CliLinkState.Absent, "/opt/homebrew/bin/keypaste", false, false)]
-    [InlineData(InstalledBy.App, UpdateKind.MacBundle, CliLinkState.ThisCopy, null, false, false)]
-    [InlineData(InstalledBy.App, UpdateKind.MacBundle, CliLinkState.Absent, null, true, false)]
-    [InlineData(InstalledBy.App, UpdateKind.LinuxAppImage, CliLinkState.Absent, null, false, false)]
-    [InlineData(InstalledBy.DiskImage, null, CliLinkState.Absent, null, false, false)]
-    [InlineData(InstalledBy.Homebrew, null, CliLinkState.Absent, null, false, false)]
-    public void Only_a_Macs_installed_app_that_Terminal_cant_find_offers_the_link(InstalledBy by, UpdateKind? kind, CliLinkState state, string? thisCopyAt, bool translocated, bool offered)
-    {
-        var route = new InstallRoute(by, kind is { } updates ? new UpdateTarget(updates, Architecture.X64, "/Applications/keypaste.app") : null, null);
-        var link = FakeCliLink.At(state, translocated: translocated, thisCopyAt: thisCopyAt).Read();
-
-        Assert.Equal(offered, App.OffersTerminalLink(route, link));
-        Assert.False(App.OffersTerminalLink(route, null));
-    }
-
     [Fact]
-    public Task First_run_on_a_Macs_installed_app_shows_the_terminal_switch_off_after_the_vault_opens_and_no_strip_after_an_unlock() =>
+    public Task A_first_vault_on_a_Macs_installed_app_opens_with_no_terminal_step_and_Settings_holds_the_link_and_the_line() =>
         HeadlessSession.On(async () =>
         {
-            // The step needs the CLI's link target beside the app, which a Windows install never has: its MSI puts keypaste on PATH.
+            // Settings' line needs the CLI's link target beside the app, which a Windows install never has: its MSI puts keypaste on PATH.
             Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no terminal link to offer.");
             using var fixture = new TempVault();
             using var home = new TempHome();
             var link = FakeCliLink.At(CliLinkState.Absent);
-            FirstRunTourTests.NoVaultOpenedHere();
+            VaultScreenJourneyTests.NoVaultOpenedHere();
 
             // Its own app.toml, which no test running beside it rewrites.
             var preferences = new DesktopPreferences(home.Path);
@@ -142,36 +125,30 @@ public sealed class TerminalLinkJourneyTests
             var root = main.FindControl<ContentControl>("Root")!;
 
             var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);
-            var first = Assert.IsType<FirstRunViewModel>(unlock.FirstRun);
+            Assert.NotNull(unlock.FirstRun);
             Assert.True(unlock.Offer(fixture.Path_, null));
-            Assert.Equal(FirstRunStep.Form, first.Step);
             WindowInput.Drain();
             WindowInput.Click(main, Named<MaskedInput>(main, "Password"));
             WindowInput.Type(main, TempVault.Password);
             Key(main, PhysicalKey.Enter, RawInputModifiers.None);
 
-            // Right after the vault is opened, before the window shows it: the one switch, off, which has linked nothing.
-            await Until(() => first.IsTerminal, () => $"step: {first.Step}");
-            Assert.IsType<UnlockView>(root.Content);
-            var step = Assert.IsType<TerminalStepViewModel>(first.Terminal);
-            Assert.False(step.IsOn, "the terminal switch was on before the person turned it on");
-            WindowInput.Drain();
-            var toggle = Named<ToggleSwitch>(main, "LinkCommand");
-            Assert.True(toggle.IsEffectivelyVisible);
-            Assert.False(toggle.IsChecked);
-            Assert.Equal(0, link.Links);
-
-            // Turned on, it links as Settings › General's link does.
-            Press(main, toggle);
-            await Until(() => link.Links == 1 && !step.IsLinking, () => $"links: {link.Links}");
-            Assert.True(step.IsOn);
-
-            Press(main, Named<Button>(main, "TerminalContinue"));
+            // The vault opens at once: no terminal step, no strip, and nothing linked until the person asks in Settings.
             await Until(() => root.Content is ShellView);
             WindowInput.Drain();
-            Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name == "TerminalLinkOffer");
+            Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "TerminalLinkOffer" or "LinkCommand");
+            Assert.Equal(0, link.Links);
 
-            // A later lock and unlock is not first run: no terminal step, and no strip about the terminal.
+            // Settings › General holds the link, and on a Mac, where Link asks for an administrator's password, the line for the person's own shell file.
+            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
+            Chord(main, PhysicalKey.Digit4);
+            var settings = Assert.IsType<SettingsViewModel>(shell.Content);
+            WindowInput.Drain();
+            Assert.True(Named<Button>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no Link");
+            Assert.Equal(OperatingSystem.IsMacOS(), Named<TextBlock>(main, "CliPathLine").IsEffectivelyVisible);
+            Assert.StartsWith("export PATH=\"$PATH\":", settings.CliPathLine, StringComparison.Ordinal);
+            Assert.Equal(0, link.Links);
+
+            // A later lock and unlock is no vault screen.
             Chord(main, PhysicalKey.L);
             await Until(() => root.Content is UnlockView);
             var again = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);

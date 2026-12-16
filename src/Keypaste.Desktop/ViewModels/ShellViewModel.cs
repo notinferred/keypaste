@@ -139,9 +139,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory) or nameof(HasTour))
+            if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
             {
-                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasTour;
+                Toasts.IsHeld = HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory;
             }
 
             if (e.PropertyName is nameof(SearchPlaceholder) or nameof(SelectedSidebarRow))
@@ -154,7 +154,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(SelectedRailRow));
             }
         };
-        PropertyChanged += ShowWaitingTour;
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
         ImportCommand = new AsyncRelayCommand(OpenImportSheetAsync, () => _picker is not null && !HasImport);
@@ -1061,6 +1060,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OpenDiagnostics = () => Current = Destinations.Of(DestinationKind.Diagnostics),
             Login = LoginItem,
             CliLink = CliLink,
+            CliProgram = CliProgram,
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post),
@@ -1281,6 +1281,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The <c>keypaste</c> a terminal runs, which Settings links to this app's own; none where the platform needs no link.</summary>
     internal ICliLink? CliLink { private get; init; }
+
+    /// <summary>This app's <c>keypaste</c>, which Settings' line for a person without an administrator's password puts on <c>PATH</c>.</summary>
+    internal string? CliProgram { private get; init; }
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }
@@ -2527,7 +2530,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CloseReceived();
         CloseGenerator();
         CloseGeneratorHistory();
-        StopWaitingForTour();
 
         _statusTimer?.Dispose();
 

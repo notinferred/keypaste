@@ -3,13 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
-             xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.FirstRunView"
              x:DataType="vm:FirstRunViewModel">
 
   <UserControl.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/FullWindowStyles.axaml" />
-    <!-- A KeePassXC database's row is found by its id, as a click on it lands on the row. -->
+    <!-- A found file's row is found by its id, as a click on it lands on the row. -->
     <Style Selector="ListBox#KeePassXcList > ListBoxItem">
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
       <Setter Property="MinHeight" Value="48" />
@@ -20,101 +19,30 @@
     </Style>
   </UserControl.Styles>
 
-  <!-- First run's own steps, each in the full-window column: welcome (101), the tour (102), the terms (103), KeePassXC's databases,
-       and on a Mac the terminal step once the vault is open. Creating and opening are the unlock form's (104 to 106). -->
-  <Panel Width="{DynamicResource KpColumnWidth}">
-
-    <!-- 101: the wordmark, what keypaste keeps, Get started or Open a KeePass file. -->
-    <StackPanel Name="Welcome" IsVisible="{Binding IsWelcome}">
-      <ctl:BrandWordmark Height="30" HorizontalAlignment="Left" />
-      <TextBlock Name="WelcomeLine" Classes="fw-sub size-14" Margin="0,20,0,0" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.LoginsAndApiKeysInAKeePassFileYouOwn}" />
-      <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,30,0,0">
-        <Button Name="GetStarted" Classes="primary lg" IsDefault="{Binding IsWelcome}" Content="{x:Static res:Strings.GetStarted}" Command="{Binding GetStartedCommand}" />
-        <Button Name="OpenKeePassFile" Classes="lg" Command="{Binding OpenKeePassFileCommand}" AutomationProperties.Name="{x:Static res:Strings.OpenAKeePassFile}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <ctl:KpIcon Icon="folder" Size="16" />
-            <TextBlock Text="{x:Static res:Strings.OpenAKeePassFile}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
-    </StackPanel>
-
-    <!-- 102: the tour, with Back on its first card returning here. -->
-    <views:TourView Name="Tour" DataContext="{Binding Tour}" IsVisible="{Binding $parent[views:FirstRunView].((vm:FirstRunViewModel)DataContext).IsTour, FallbackValue=False}" />
-
-    <!-- 103, as a short step: one line linking the terms of use; nothing is agreed here, since agreeing waits for an online service's first use. -->
-    <StackPanel Name="Terms" IsVisible="{Binding IsTerms}">
-      <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.TermsOfUse}" />
-      <TextBlock Name="TermsLine" Classes="fw-sub size-14" Margin="0,8,0,0" Text="{x:Static res:Strings.TermsApplyAgreeWhenAnOnlineServiceIsFirstUsed}" />
-      <Button Name="ReadTerms" Classes="link accent" Margin="0,14,0,0" HorizontalAlignment="Left" Content="{x:Static res:Strings.ReadTheTermsOfUse}" />
-      <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-        <Button Name="TermsBack" Content="{x:Static res:Strings.Back}" Command="{Binding BackCommand}" />
-        <Button Name="TermsContinue" Grid.Column="2" Classes="primary" IsDefault="{Binding IsTerms}" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" />
-      </Grid>
-    </StackPanel>
-
-    <!-- Open a KeePass file where KeePassXC has opened some: its databases first, or another file. -->
-    <StackPanel Name="Choose" IsVisible="{Binding IsChoosing}">
-      <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
-      <TextBlock Classes="fw-label label" Margin="0,22,0,8" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
-      <Border Classes="fw-box">
-        <ListBox Name="KeePassXcList"
-                 AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
-                 ItemsSource="{Binding KeePassXc}"
-                 SelectedItem="{Binding SelectedKeePassXc}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" ToolTip.Tip="{Binding Location}">
-                <ctl:KpIcon Icon="file" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="fw-note size-12-5" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-      </Border>
-      <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-        <Button Name="ChooseBack" Content="{x:Static res:Strings.Back}" Command="{Binding BackCommand}" />
-        <Button Name="ChooseFile" Grid.Column="2" Content="{x:Static res:Strings.ChooseAnotherFile}" Command="{Binding ChooseFileCommand}" />
-      </Grid>
-    </StackPanel>
-
-    <!-- On a Mac, once the vault is open: one switch, off until the person turns it on, and the line to add themselves. -->
-    <StackPanel Name="TerminalStep" IsVisible="{Binding IsTerminal}">
-      <StackPanel DataContext="{Binding Terminal}" x:DataType="vm:TerminalStepViewModel">
-        <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.UseKeypasteFromTheTerminal}" />
-        <TextBlock Classes="fw-sub size-14" Margin="0,8,0,0" Text="{x:Static res:Strings.TerminalStepLine}" />
-        <Border Classes="fw-box" Margin="0,24,0,0">
-          <Border Classes="fw-box-row first">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-              <ctl:KpIcon Icon="terminal" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.UseKeypasteFromTheTerminal}" />
-                <TextBlock Classes="fw-note size-12-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.LinksUsrLocalBinAsksAdministrator}" />
+  <!-- The vault screen with KeePass files found on this computer: they come first, then Create a vault. With none found the screen is
+       the unlock form's create form, and Open a file… and the terms of use are links at the window's foot either way. -->
+  <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
+    <ctl:BrandWordmark Height="26" HorizontalAlignment="Left" />
+    <TextBlock Classes="fw-label label" Margin="0,24,0,8" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+    <Border Classes="fw-box">
+      <ListBox Name="KeePassXcList"
+               AutomationProperties.Name="{x:Static res:Strings.KeePassXCsDatabases}"
+               ItemsSource="{Binding KeePassXc}"
+               SelectedItem="{Binding SelectedKeePassXc}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:KeePassXcDatabaseItem">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" ToolTip.Tip="{Binding Location}">
+              <ctl:KpIcon Icon="file" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="fw-note size-12-5" Text="{Binding Place}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <ToggleSwitch Name="LinkCommand" Grid.Column="2" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" OnContent="{x:Null}" OffContent="{x:Null}" VerticalAlignment="Center"
-                            AutomationProperties.Name="{x:Static res:Strings.UseKeypasteFromTheTerminal}" />
+              <ctl:KpIcon Grid.Column="2" Icon="chevron-right" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
             </Grid>
-          </Border>
-        </Border>
-        <TextBlock Name="TerminalMessage" Classes="fw-note size-12-5" Margin="0,10,0,0" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
-
-        <!-- For a person without an administrator's password: the line for their own shell file, copied, never written by keypaste. -->
-        <TextBlock Classes="fw-label label" Margin="0,22,0,6" Text="{x:Static res:Strings.NoAdministratorPassword}" />
-        <Border Classes="fw-box" Padding="12,8">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Name="CopyLine" Classes="mono size-12" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding Line}" ctl:MachineRuns.InText="True" VerticalAlignment="Center" />
-            <Button Name="CopyTheLine" Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyLineCommand}" VerticalAlignment="Center" />
-          </Grid>
-        </Border>
-        <TextBlock Classes="fw-note size-12-5" Margin="0,8,0,0" ctl:MachineRuns.InText="True" Text="{Binding LineNote}" />
-      </StackPanel>
-      <Grid Classes="fw-foot" ColumnDefinitions="*,Auto">
-        <Button Name="TerminalContinue" Grid.Column="1" Classes="primary" IsDefault="{Binding IsTerminal}" Content="{x:Static res:Strings.Continue}" Command="{Binding FinishCommand}" />
-      </Grid>
-    </StackPanel>
-  </Panel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+    <Button Name="CreateVault" Classes="fw-wide lg" Margin="0,24,0,0" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
+  </StackPanel>
 </UserControl>

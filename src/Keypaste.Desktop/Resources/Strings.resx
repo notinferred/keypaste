@@ -279,7 +279,6 @@
   <data name="Paste" xml:space="preserve"><value>Paste</value></data>
   <data name="Places" xml:space="preserve"><value>Places</value></data>
   <data name="PlugInAYubiKeyWhoseSlotIsX754e43" xml:space="preserve"><value>Plug in a YubiKey whose slot is programmed for HMAC-SHA1 challenge-response, as KeePassXC uses it. It is asked once, when the change is saved.</value></data>
-  <data name="PlugInAYubiKeyWhoseSlotIsX7a5557" xml:space="preserve"><value>Plug in a YubiKey whose slot is programmed for HMAC-SHA1 challenge-response; Create vault asks it once. If it is lost or broken the vault can't be opened, unless a second YubiKey holds the same secret in the same slot.</value></data>
   <data name="Project" xml:space="preserve"><value>Project</value></data>
   <data name="ProjectName" xml:space="preserve"><value>Project name</value></data>
   <data name="ProjectTagsDropped" xml:space="preserve"><value>Project tags another app dropped</value></data>
@@ -366,7 +365,6 @@
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
   <data name="UseKeyFileLabel" xml:space="preserve"><value>Use key file…</value></data>
   <data name="YubiKeyLabel" xml:space="preserve"><value>YubiKey…</value></data>
-  <data name="CreateLabel" xml:space="preserve"><value>Create…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
   <data name="AgreeingTurnsCrashReportsOn" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and turns crash reports on.</value></data>
   <data name="AgreeingSendsYourSignInLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and sends your sign-in link.</value></data>
@@ -1201,20 +1199,6 @@
   <data name="ConfirmStopTrustingValue" xml:space="preserve"><value>Confirm no longer allowing sign-in from {0}</value></data>
   <data name="RemoveEllipsis" xml:space="preserve"><value>Remove…</value></data>
   <data name="RemoveTrustValue" xml:space="preserve"><value>Stop allowing sign-in from {0}</value></data>
-  <data name="TakeTheTour" xml:space="preserve"><value>Take the tour</value></data>
-  <data name="SkipTour" xml:space="preserve"><value>Skip</value></data>
-  <data name="Next" xml:space="preserve"><value>Next</value></data>
-  <data name="TourItemTitle" xml:space="preserve"><value>An item keeps one login or key</value></data>
-  <data name="TourItemText" xml:space="preserve"><value>Each item holds one login, API key, card or note. Agents can see its title and website, never a value you haven't allowed.</value></data>
-  <data name="TourProjectTitle" xml:space="preserve"><value>A project gives your code its variables</value></data>
-  <data name="TourProjectText" xml:space="preserve"><value>A project holds one codebase's variables, such as DATABASE_URL, for each stage: dev, staging and prod. Commands in your terminal get them from keypaste, and prod asks every time.</value></data>
-  <data name="TourAgentTitle" xml:space="preserve"><value>Agents ask first</value></data>
-  <data name="TourAgentText" xml:space="preserve"><value>When an agent such as Claude Code needs a secret, keypaste shows a card. Nothing is given until you answer.</value></data>
-  <data name="TourAgentHint" xml:space="preserve"><value>Agents › Connect an AI tool… connects one when you are ready.</value></data>
-  <data name="TourLockTitle" xml:space="preserve"><value>Lock when you step away</value></data>
-  <data name="TourLockText" xml:space="preserve"><value>Lock locks every vault: nothing is read or given to an agent until you unlock. keypaste also locks on its own when idle.</value></data>
-  <data name="TourSkipped" xml:space="preserve"><value>Tour skipped. Help › Take the tour shows it again.</value></data>
-  <data name="TourDone" xml:space="preserve"><value>You've seen the four ideas. Help › Take the tour shows them again.</value></data>
   <data name="RemoveKeypasteFromThisComputerHelp" xml:space="preserve"><value>Removes keypaste from your AI tools and removes browser fill, the keypaste command's link and Open at login, then quits. Installing keypaste later sets browser fill up again.</value></data>
   <data name="LookingForWhatKeypasteAddedToThisComputer" xml:space="preserve"><value>Looking for what keypaste added to this computer…</value></data>
   <data name="RemovingKeypasteFromThisComputer" xml:space="preserve"><value>Removing keypaste from this computer…</value></data>
@@ -1398,13 +1382,10 @@
   <data name="ReadOnlyTheVaultFileCantBeWritten" xml:space="preserve"><value>Read-only: this vault's file can't be written.</value></data>
   <data name="UseTouchId" xml:space="preserve"><value>Use Touch ID</value></data>
   <data name="UseWindowsHello" xml:space="preserve"><value>Use Windows Hello</value></data>
-  <data name="InsteadOfTypingOnThisMac" xml:space="preserve"><value>Instead of typing, on this Mac</value></data>
-  <data name="InsteadOfTypingOnThisComputer" xml:space="preserve"><value>Instead of typing, on this computer</value></data>
   <data name="AddThisLineToValue" xml:space="preserve"><value>Add it to {0} yourself. keypaste never edits that file.</value></data>
   <data name="TerminalNowRunsKeypasteFromValue" xml:space="preserve"><value>A terminal now runs keypaste from {0}.</value></data>
-  <data name="NothingWasLinkedCopyTheLine" xml:space="preserve"><value>Nothing was linked. You can add the line below yourself.</value></data>
-  <data name="KeypasteCouldNotLinkCopyTheLine" xml:space="preserve"><value>keypaste couldn&apos;t link the command. You can add the line below yourself.</value></data>
   <data name="OpenAKeePassFile" xml:space="preserve"><value>Open a KeePass file</value></data>
+  <data name="OpenAFileEllipsis" xml:space="preserve"><value>Open a file…</value></data>
   <data name="UnlockingAnswersNoneOfThese" xml:space="preserve"><value>Unlocking answers none of these.</value></data>
   <data name="HardwareKey" xml:space="preserve"><value>Hardware key</value></data>
   <data name="InsertYourKeyThenTouchIt" xml:space="preserve"><value>Insert your key, then touch it</value></data>
@@ -1415,20 +1396,8 @@
   <data name="KeypasteCantRecoverThisPassword" xml:space="preserve"><value>keypaste can&apos;t recover this password</value></data>
   <data name="TypeItAgain" xml:space="preserve"><value>Type it again</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
-  <data name="HowYouUnlock" xml:space="preserve"><value>How you unlock</value></data>
-  <data name="YourMasterPasswordAlwaysWorks" xml:space="preserve"><value>Your master password always works. Add a quicker way.</value></data>
-  <data name="WorksOnEveryComputer" xml:space="preserve"><value>Works on every computer</value></data>
-  <data name="AFileYouKeepApart" xml:space="preserve"><value>A file you keep apart, needed with the password</value></data>
-  <data name="AYubiKeyTouchedAtEachUnlock" xml:space="preserve"><value>A YubiKey, touched at each unlock</value></data>
   <data name="OpenAnotherVault" xml:space="preserve"><value>Open another vault…</value></data>
   <data name="ChooseAVaultToUnlock" xml:space="preserve"><value>Choose a vault to unlock from Open another vault below.</value></data>
-  <data name="LoginsAndApiKeysInAKeePassFileYouOwn" xml:space="preserve"><value>Logins and API keys in a KeePass file you own. Agents get them only when you say yes.</value></data>
-  <data name="GetStarted" xml:space="preserve"><value>Get started</value></data>
-  <data name="TermsApplyAgreeWhenAnOnlineServiceIsFirstUsed" xml:space="preserve"><value>keypaste&apos;s terms of use cover the app and its online services. You agree to them only when you first use an online service, such as a share link.</value></data>
-  <data name="ReadTheTermsOfUse" xml:space="preserve"><value>Read the terms of use</value></data>
-  <data name="UseKeypasteFromTheTerminal" xml:space="preserve"><value>Use keypaste from the terminal</value></data>
-  <data name="TerminalStepLine" xml:space="preserve"><value>Agents and scripts run the keypaste command. Off until you turn it on.</value></data>
-  <data name="LinksUsrLocalBinAsksAdministrator" xml:space="preserve"><value>Links /usr/local/bin/keypaste; macOS asks for an administrator&apos;s password</value></data>
   <data name="NoAdministratorPassword" xml:space="preserve"><value>No administrator password? Add this line instead</value></data>
   <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
   <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>

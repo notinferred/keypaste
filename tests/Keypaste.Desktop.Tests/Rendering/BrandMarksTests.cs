@@ -42,7 +42,7 @@ public sealed class BrandMarksTests
 
     [Theory]
     [MemberData(nameof(Palettes))]
-    public Task The_welcome_shows_the_wordmark(string palette) => HeadlessSession.On(() =>
+    public Task The_vault_screen_shows_the_wordmark(string palette) => HeadlessSession.On(() =>
     {
         PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         using var fixture = new TempVault();
@@ -51,7 +51,7 @@ public sealed class BrandMarksTests
         var window = new Window { Width = 960, Height = 720, Content = new UnlockView { DataContext = model } };
         window.Show();
 
-        Assert.True(model.ShowsWelcome);
+        Assert.True(model.IsCreating);
         Assert.NotNull(model.FirstRun);
         var wordmark = Assert.Single(Visible<BrandWordmark>(window));
         Assert.Empty(Visible<BrandMark>(window));

@@ -25,21 +25,15 @@ keypaste checks dl.keypaste.com when it opens and once a day while Check for upd
 
 ### First start
 
-On a computer that has opened no vault, keypaste starts with first run, one step at a time in a column over the window's backdrop: a welcome with Get started and Open a KeePass file, then [the tour](#the-tour), then one line linking keypaste's terms of use, then [creating a vault](#creating-a-vault). Open a KeePass file lists the databases KeePassXC last opened first, each with the folder its file is in, with Choose another file…; where KeePassXC has none it opens the file panel at once. Back returns a step. Nothing asks you to agree to the terms until you first use one of its [online services](#terms-of-use).
+On a computer that has opened no vault, keypaste shows only what it can't work without, in a column over the window's backdrop. Where it finds KeePass files, the databases KeePassXC last opened, it lists them first, each with the folder its file is in, then Create a vault; choosing one opens it on its password, and Back returns to the list. Where it finds none, it opens on [Create a vault](#creating-a-vault) at once. Open a file… at the window's foot opens the file panel, and Terms of use beside it shows keypaste's terms; nothing asks you to agree to them until you first use one of its [online services](#terms-of-use).
 
-On a Mac's app installed from the disk image, while a terminal finds no `keypaste`, the step after the vault is made or opened is Use keypaste from the terminal: one switch, off until you turn it on, which links the command as [Settings does](#use-keypaste-in-a-terminal), and the line to add to your own shell's file, with Copy, for an account without an administrator password. keypaste never edits that file. Where Homebrew links the app's own `keypaste`, the step doesn't show.
+There is no tour and no setup sequence. Touch ID or Windows Hello, a key file and a YubiKey are added in [Settings › This vault › Unlock methods](#change-the-master-password-key-file-or-yubikey), and the terminal's `keypaste` is linked in [Settings › General](#use-keypaste-in-a-terminal).
 
 <a id="creating-a-vault"></a>
 
 ### Create a vault
 
-First run's Get started, or Create a vault… in Open another vault… on the lock, opens Create a vault: its name, which names its file, where it is saved, `Personal.kdbx` in your documents on first run, with Change…, and a master password typed twice, masked one dot per character, with its strength under it. Nothing can recover that password. Continue then asks How you unlock: the master password always works, and switches add the rest.
-
-- **Touch ID or Windows Hello.** On by default where the computer offers it; it asks you to confirm once the vault is made. A later unlock with the password keeps it again.
-- **Key file.** Choose… attaches one you have and Create… makes a new one. The vault then needs both the password and the key file. Keep a copy of the key file away from the vault.
-- **Hardware key.** Makes the vault also need a programmed YubiKey slot, 2 unless you choose 1.
-
-Create vault writes the file; nothing is written until every check passes.
+Create a vault, the first screen of a computer that has opened no vault and found no KeePass file, or Create a vault… in Open another vault… on the lock, asks the vault's name, which names its file, where it is saved, `Personal.kdbx` in your documents at first, with Change…, and a master password typed twice, masked one dot per character, with its strength under it. Nothing can recover that password. Create vault writes the file once both passwords match, and the vault opens. It starts with the master password alone: Touch ID or Windows Hello keeps it at its first unlock with the password, as for any vault, and a key file or a YubiKey is added in [Unlock methods](#change-the-master-password-key-file-or-yubikey).
 
 ### Open and unlock a vault
 
@@ -52,10 +46,6 @@ The lock is one column over the window's backdrop: the lock, the vault's name an
 - **From your browser.** When every vault is locked, a request from your paired browser, such as filling a login, brings keypaste forward on that vault's unlock, drawn as a small card that says which browser asks to do what on which site, such as Chrome asks keypaste to fill your login on github.com, with Not now beside Unlock to refuse it, and asks Windows Hello or Touch ID at once. Once you unlock, keypaste finishes that request and hides again; the request waits two minutes, and one is held at a time. Unlock… in keypaste's list on a page brings keypaste forward on that vault's unlock. Once that vault opens, keypaste hides again so the browser is in front, and the key icon lists its logins: on a Mac as Hide keypaste does, and on Windows and Linux into the tray, as closing the window does. With Keep in tray off on Windows or Linux, or an agent's request waiting, the window stays in front. A vault you unlock after bringing keypaste forward yourself keeps it in front.
 
 One vault is open in one app at a time, and only the app answers agents: `keypaste approve`, which answered them in a terminal, was removed in 1.0.1.
-
-### The tour
-
-The tour is first run's second step: four ideas, an item, agents asking first, a project and locking, each over a drawing of the part it is about, the agents' step over a card as one opens. Next and Back page through it, Return goes on, and Skip or Escape ends it on any step. Help › Take the tour shows it again over the window, where Done on the last step ends it; it never shows on its own.
 
 ### Use several vaults
 
@@ -80,7 +70,7 @@ If keypaste isn't running, the request opens it first:
 
 ### Use keypaste in a terminal
 
-A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › General › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. A Mac's app installed from the disk image also offers it once, as [first run](#first-start)'s last step. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
+A project's copied run command and the other `keypaste` commands in this guide need `keypaste` on the terminal's `PATH`. The MSI puts it there on Windows. On macOS and Linux, Settings › General › keypaste in a terminal links it: on macOS as `/usr/local/bin/keypaste`, after an administrator password, and on Linux as `~/.local/bin/keypaste`. Until it is linked, copying a run command offers Link the keypaste command… there. On a Mac, for an account without an administrator password, the row under it, No administrator password?, shows the line to add to your own shell's file, with Copy; keypaste never edits that file. Where Homebrew's cask linked the app's own `keypaste`, Settings says so and offers no link.
 
 On a Mac, move keypaste.app to Applications and open it from there before you link the command or turn on Open at login. A copy run from the mounted disk image, or from the temporary copy macOS makes of a downloaded app, can't be linked or opened at login, because it is gone once you eject or quit it. On a Mac, Open at login is keypaste's own entry in System Settings › General › Login Items, which follows keypaste.app when you move it. If macOS asks for your yes there, Settings says so and the switch stays on until you allow keypaste. Open at login that an earlier keypaste turned on moves there the next time you open keypaste; one you turned off in System Settings stays off, and one for another copy of keypaste that is still on this Mac is left to that copy.
 

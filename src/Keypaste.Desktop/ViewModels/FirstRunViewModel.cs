@@ -1,72 +1,56 @@
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>Where first run is.</summary>
+/// <summary>Where the vault screen is.</summary>
 internal enum FirstRunStep
 {
-    /// <summary>The wordmark, one line, Get started and Open a KeePass file.</summary>
-    Welcome,
-
-    /// <summary>The four ideas, one at a time.</summary>
-    Tour,
-
-    /// <summary>One line linking the terms of use; nothing is agreed here.</summary>
-    Terms,
-
-    /// <summary>The databases KeePassXC last opened, to open one of them or choose another file.</summary>
+    /// <summary>The KeePass files found on this computer, to open one of them, then Create a vault.</summary>
     Choose,
 
-    /// <summary>The unlock screen's own form: creating a vault and how it unlocks, or opening a KeePass file.</summary>
+    /// <summary>The unlock screen's own form: creating a vault, or opening a KeePass file.</summary>
     Form,
-
-    /// <summary>On a Mac, after the vault is made or opened: the switch that lets a terminal run keypaste.</summary>
-    Terminal,
 }
 
 /// <summary>
-/// First run, on the unlock screen of a computer that has opened no vault: welcome, the tour, the terms, then creating a vault or
-/// opening a KeePass file in the screen's own form, and on a Mac the terminal step once the vault is open.
+/// The vault screen of a computer that has opened no vault, offering only what keypaste can't work without. Where KeePass files are
+/// found, such as the databases KeePassXC last opened, they come first, then Create a vault; with none, the create form at once.
+/// Open a file… and the terms of use are links at the screen's foot.
 /// </summary>
 internal sealed partial class FirstRunViewModel : ObservableObject
 {
     private readonly UnlockViewModel _unlock;
-    private Action? _done;
 
     /// <param name="unlock">The unlock screen whose form creates or opens the vault.</param>
     internal FirstRunViewModel(UnlockViewModel unlock)
     {
         ArgumentNullException.ThrowIfNull(unlock);
         _unlock = unlock;
+
+        if (FoundFiles)
+        {
+            Step = FirstRunStep.Choose;
+        }
+        else
+        {
+            CreateVault();
+        }
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWelcome), nameof(IsTour), nameof(IsTerms), nameof(IsChoosing), nameof(IsTerminal), nameof(ShowsOwnStep))]
+    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(ShowsOwnStep))]
     internal partial FirstRunStep Step { get; private set; }
-
-    internal bool IsWelcome => Step == FirstRunStep.Welcome;
-
-    internal bool IsTour => Step == FirstRunStep.Tour;
-
-    internal bool IsTerms => Step == FirstRunStep.Terms;
 
     internal bool IsChoosing => Step == FirstRunStep.Choose;
 
-    internal bool IsTerminal => Step == FirstRunStep.Terminal;
-
-    /// <summary>Whether first run draws the step itself, rather than the unlock screen's form.</summary>
+    /// <summary>Whether the screen draws the found files itself, rather than the unlock screen's form.</summary>
     internal bool ShowsOwnStep => Step != FirstRunStep.Form;
 
-    /// <summary>The tour while it shows, from its first card each time it is entered.</summary>
-    [ObservableProperty]
-    internal partial TourViewModel? Tour { get; private set; }
-
-    /// <summary>The terminal step, once the vault is open on a Mac that offers it.</summary>
-    [ObservableProperty]
-    internal partial TerminalStepViewModel? Terminal { get; private set; }
-
-    /// <summary>The databases KeePassXC last opened, which Open a KeePass file lists first.</summary>
+    /// <summary>The KeePass files found on this computer: the databases KeePassXC last opened.</summary>
     internal IReadOnlyList<KeePassXcDatabaseItem> KeePassXc => _unlock.KeePassXc;
 
-    /// <summary>Opens the vault KeePassXC last opened that the person picked.</summary>
+    /// <summary>Whether any KeePass file was found, so the form has the list to go back to.</summary>
+    internal bool FoundFiles => KeePassXc.Count > 0;
+
+    /// <summary>Opens the found file the person picked.</summary>
     internal KeePassXcDatabaseItem? SelectedKeePassXc
     {
         get => null;
@@ -81,96 +65,39 @@ internal sealed partial class FirstRunViewModel : ObservableObject
         }
     }
 
+    /// <summary>The create form, at a new file in the person's documents.</summary>
     [RelayCommand]
-    private void GetStarted() => ShowTour();
-
-    /// <summary>Open a KeePass file: KeePassXC's own databases where it has any, otherwise the system's open panel at once.</summary>
-    [RelayCommand]
-    private async Task OpenKeePassFileAsync()
-    {
-        if (KeePassXc.Count > 0)
-        {
-            Step = FirstRunStep.Choose;
-            return;
-        }
-
-        await ChooseFileAsync().ConfigureAwait(true);
-    }
-
-    /// <summary>Asks for a file in the system's open panel and opens the form on it.</summary>
-    [RelayCommand]
-    private async Task ChooseFileAsync()
-    {
-        await _unlock.BrowseAsync().ConfigureAwait(true);
-
-        if (_unlock.HasSelection)
-        {
-            Step = FirstRunStep.Form;
-        }
-    }
-
-    /// <summary>The terms step's Continue: the create form, at a new file in the person's documents.</summary>
-    [RelayCommand]
-    private void Continue()
+    private void CreateVault()
     {
         _unlock.BeginCreateHere();
         Step = FirstRunStep.Form;
     }
 
-    /// <summary>Back, from the step after the welcome.</summary>
+    /// <summary>Open a file…: the system's open panel, and the form on the file chosen, leaving the create form; choosing none leaves the screen as it was.</summary>
     [RelayCommand]
-    private void Back()
+    private async Task ChooseFileAsync() => await _unlock.BrowseAsync().ConfigureAwait(true);
+
+    /// <summary>Back from the form, to the found files, or with none found from opening a file to the create form.</summary>
+    [RelayCommand]
+    private async Task BackAsync()
     {
-        switch (Step)
+        if (_unlock.IsCreating)
         {
-            case FirstRunStep.Terms:
-                ShowTour();
-                Tour!.ToLast();
-                break;
-            case FirstRunStep.Form when _unlock.IsCreating:
-                _unlock.CancelCreateAsync();
-                Step = FirstRunStep.Terms;
-                break;
-            default:
-                _unlock.SelectedPath = null;
-                Step = FirstRunStep.Welcome;
-                break;
+            await _unlock.CancelCreateAsync().ConfigureAwait(true);
+        }
+
+        _unlock.SelectedPath = null;
+
+        if (FoundFiles)
+        {
+            Step = FirstRunStep.Choose;
+        }
+        else
+        {
+            CreateVault();
         }
     }
 
     /// <summary>Shows the form, as a vault chosen or handed to the screen does whatever step was showing.</summary>
     internal void ShowForm() => Step = FirstRunStep.Form;
-
-    /// <summary>Called by the unlock screen once the vault is open: the terminal step where one is offered, otherwise the vault at once.</summary>
-    /// <param name="terminal">The terminal step, or null where none is offered.</param>
-    /// <param name="done">Shows the vault.</param>
-    internal void Opened(TerminalStepViewModel? terminal, Action done)
-    {
-        ArgumentNullException.ThrowIfNull(done);
-
-        if (terminal is null)
-        {
-            done();
-            return;
-        }
-
-        _done = done;
-        Terminal = terminal;
-        Step = FirstRunStep.Terminal;
-    }
-
-    /// <summary>The terminal step's Continue: the vault.</summary>
-    [RelayCommand]
-    private void Finish()
-    {
-        var done = _done;
-        _done = null;
-        done?.Invoke();
-    }
-
-    private void ShowTour()
-    {
-        Tour = new TourViewModel(_ => Step = FirstRunStep.Terms, () => Step = FirstRunStep.Welcome);
-        Step = FirstRunStep.Tour;
-    }
 }

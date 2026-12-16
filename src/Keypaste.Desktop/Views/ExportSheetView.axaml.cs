@@ -9,14 +9,14 @@ internal sealed partial class ExportSheetView : UserControl
 {
     public ExportSheetView() => AvaloniaXamlLoader.Load(this);
 
-    /// <summary>DESIGN's sheet opens with its first choice focused, so the keyboard is in the sheet, not under it.</summary>
+    /// <summary>The sheet opens with Export… focused, its one format having no choice to focus, so the keyboard is in the sheet, not under it.</summary>
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
 
         if (DataContext is not null)
         {
-            Dispatcher.UIThread.Post(() => this.FindControl<RadioButton>("ExportKeePass")?.Focus(), DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => this.FindControl<Button>("ExportVault")?.Focus(), DispatcherPriority.Background);
         }
     }
 }

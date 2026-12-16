@@ -550,6 +550,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The vaults General's pop-up offers agents and the CLI: this computer's recent and open vaults, and None while none is chosen.</summary>
     internal IReadOnlyList<AgentVaultChoice> AgentVaultChoices => _agentVaultChoices ??= ReadAgentVaultChoices();
 
+    /// <summary>Whether the default vault is a choice: with one answer it is said, not offered.</summary>
+    internal bool OffersAgentVaultChoice => AgentVaultChoices.Count > 1;
+
     /// <summary>The vault agents and the CLI use without <c>--vault</c>; choosing one writes it at once.</summary>
     internal AgentVaultChoice? AgentVault
     {
@@ -629,6 +632,54 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     }
 
     private bool CanCopyShellHook() => !ShellHookNeedsLink;
+
+    /// <summary>This app's <c>keypaste</c>, whose folder the line for a person without an administrator's password puts on <c>PATH</c>; null where none is known.</summary>
+    internal string? CliProgram { get; init; }
+
+    /// <summary>Whether Link is offered where it asks for an administrator's password, as macOS does, so the line for the person's own shell file is offered beside it.</summary>
+    internal bool OffersCliPathLine => OperatingSystem.IsMacOS() && OffersCliLink && CliProgram is not null;
+
+    /// <summary>The line that puts this app's <c>keypaste</c> on <c>PATH</c>, for the person to add to their own shell's file.</summary>
+    internal string CliPathLine
+    {
+        get
+        {
+            if (CliProgram is not { } program)
+            {
+                return string.Empty;
+            }
+
+            // The program's own folder, its separators kept: Path.GetDirectoryName would rewrite a Mac path's slashes on another system.
+            var end = program.LastIndexOfAny(['/', Path.DirectorySeparatorChar]);
+            return PathLine(end > 0 ? program[..end] : program, HookShell);
+        }
+    }
+
+    /// <summary>Where <see cref="CliPathLine"/> goes; keypaste never edits that file.</summary>
+    internal string CliPathLineNote => UseText.AddThisLineTo(ShellHookLine.File(HookShell));
+
+    /// <summary>Copies <see cref="CliPathLine"/>, plainly: it holds no value.</summary>
+    [RelayCommand]
+    private async Task CopyCliPathLineAsync()
+    {
+        if (Clipboard is { } clipboard && CliPathLine.Length > 0)
+        {
+            await clipboard.CopyPlainAsync(CliPathLine, Strings.NoAdministratorPassword).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>The line that puts <paramref name="folder"/> at the end of <c>PATH</c>, in <paramref name="shell"/>'s syntax, the folder single-quoted so nothing in it is read as shell.</summary>
+    internal static string PathLine(string folder, ShellKind shell)
+    {
+        var quoted = "'" + folder.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+
+        return shell switch
+        {
+            ShellKind.Fish => $"fish_add_path --append {quoted}",
+            ShellKind.PowerShell => $"$env:PATH += ':' + '{folder.Replace("'", "''", StringComparison.Ordinal)}'",
+            _ => $"export PATH=\"$PATH\":{quoted}",
+        };
+    }
 
     /// <summary>Links the <c>keypaste</c> a terminal runs to this app's own, or null where Settings offers no link (Windows, and an app with no <c>keypaste</c> beside it).</summary>
     internal ICliLink? CliLink { get; init; }
@@ -858,6 +909,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
         _agentVaultChoices = null;
         OnPropertyChanged(nameof(AgentVaultChoices));
+        OnPropertyChanged(nameof(OffersAgentVaultChoice));
         OnPropertyChanged(nameof(AgentVault));
         OnPropertyChanged(nameof(IsThisVaultChosen));
         UseThisVaultCommand.NotifyCanExecuteChanged();
@@ -904,6 +956,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             OnPropertyChanged(nameof(CliLinkNote));
             OnPropertyChanged(nameof(CliReplacePrompt));
             OnPropertyChanged(nameof(OffersCliLink));
+            OnPropertyChanged(nameof(OffersCliPathLine));
             OnPropertyChanged(nameof(OffersCliReplace));
             OnPropertyChanged(nameof(HasCliLinkNote));
             OnPropertyChanged(nameof(ShellHookNeedsLink));

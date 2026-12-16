@@ -204,7 +204,7 @@ public sealed partial class PlainWordsTests
 
     /// <summary>
     /// The screens a person meets before the shell: the terms of use as the first online service asks for them
-    /// and the terms they link, the welcome with and without KeePassXC's databases, the lock screen with a YubiKey chosen, with
+    /// and the terms they link, the vault screen with and without KeePassXC's databases, the lock screen with a YubiKey chosen, with
     /// Windows Hello and Touch ID offered, and after an access change, the create form, each step of the KeePass database import dialog,
     /// and each of the export import dialog's.
     /// </summary>

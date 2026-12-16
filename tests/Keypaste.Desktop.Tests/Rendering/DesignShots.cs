@@ -25,11 +25,8 @@ internal static class DesignShots
         ["app-09-agents"] = "21-agents-full",
 
         ["101-welcome"] = "101-welcome",
-        ["102-tour"] = "102-tour",
-        ["103-terms"] = "103-terms",
         ["104-create-vault"] = "104-create-vault",
         ["105-open-keepass"] = "105-open-keepass",
-        ["106-unlock-method"] = "106-unlock-method",
         ["111-lock"] = "111-lock",
         ["112-lock-keys"] = "112-lock-keys",
         ["113-lock-waiting"] = "113-lock-waiting",

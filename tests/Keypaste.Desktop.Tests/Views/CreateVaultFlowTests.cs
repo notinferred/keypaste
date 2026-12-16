@@ -11,14 +11,14 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// First run's Create a vault (104 to 106) driven as a person does, by clicks and keystrokes on the drawn window: the master password typed
-/// twice, Continue, then Create vault, ending with the vault's file written; and the strength meter drawing nothing until there is a strength.
+/// Create a vault (104) driven as a person does, by clicks and keystrokes on the drawn window: the master password typed twice, then
+/// Create vault, ending with the vault's file written and opened; and the strength meter drawing nothing until there is a strength.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class CreateVaultFlowTests
 {
     [Fact]
-    public Task Typing_the_password_twice_then_Continue_and_Create_vault_writes_the_vault() => HeadlessSession.On(() =>
+    public Task Typing_the_password_twice_then_Create_vault_writes_the_vault() => HeadlessSession.On(() =>
     {
         using var home = new TempHome();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -33,9 +33,6 @@ public sealed class CreateVaultFlowTests
         WindowInput.Click(window, Named<MaskedInput>(window, "ConfirmPassword"));
         WindowInput.Type(window, "correct-horse-battery");
         Assert.Equal(string.Empty, model.Message);
-
-        WindowInput.Tap(window, Named<Button>(window, "ChooseMethods"));
-        Assert.True(model.IsChoosingMethods, model.Message);
 
         var create = Named<Button>(window, "Create");
         Assert.True(create.IsEffectivelyEnabled);

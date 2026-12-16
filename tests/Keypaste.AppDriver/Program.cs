@@ -144,7 +144,7 @@ internal static class Program
                 ["welcome"] => driver.Welcome(KeePassXcDatabases.LocalConfigPaths),
                 ["welcome", "--keepassxc-config", var ini] => driver.Welcome(() => [ini]),
                 ["create", var vault] => await driver.CreateAsync(vault).ConfigureAwait(true),
-                ["create", var vault, "--new-keyfile", var keyfile] => await driver.CreateAsync(vault, keyfile).ConfigureAwait(true),
+                ["create", var vault, "--new-keyfile", var keyfile] => await driver.CreateWithNewKeyfileAsync(vault, keyfile).ConfigureAwait(true),
                 ["edit", var vault, var entry, var notes, var url] => await driver.EditAsync(vault, entry, notes, url).ConfigureAwait(true),
                 ["edit", var vault, var entry, var notes, var url, "--username", var username] => await driver.EditAsync(vault, entry, notes, url, username).ConfigureAwait(true),
                 ["item-new", var vault, var template, var title, .. var options] => await driver.NewItemAsync(vault, template, title, options).ConfigureAwait(true),
@@ -302,8 +302,8 @@ internal sealed class Driver(string home)
         return 0;
     }
 
-    /// <summary>Creates a vault through the unlock screen's create form, with a keyfile the form makes at <paramref name="newKeyfile"/> when one is named.</summary>
-    internal async Task<int> CreateAsync(string vault, string? newKeyfile = null)
+    /// <summary>Creates a vault through the unlock screen's create form, which makes it with its password alone; a keyfile is added after, in Settings.</summary>
+    internal async Task<int> CreateAsync(string vault)
     {
         using var session = new AppVaultSession(KeyDerivationPolicy.Production, TimeProvider.System, home: home);
         using var unlock = Screen(session);
@@ -316,33 +316,10 @@ internal sealed class Driver(string home)
             return Refused(unlock.Message);
         }
 
-        if (newKeyfile is not null)
-        {
-            _picker.NewKeyfilePath = newKeyfile;
-            await PressAsync(unlock.CreateKeyfileCommand, "Create a key file").ConfigureAwait(true);
-
-            if (!unlock.HasKeyfile)
-            {
-                return Refused(unlock.Message);
-            }
-        }
-        else if (await ChooseKeyfileAsync(unlock).ConfigureAwait(true) is { } refused)
-        {
-            return refused;
-        }
-
         foreach (var c in _newPassword)
         {
             unlock.TypeNew(c);
             unlock.TypeConfirm(c);
-        }
-
-        // Continue, as the form's first step does, on to how the vault unlocks, where Create vault is.
-        unlock.ChooseMethodsCommand.Execute(null);
-
-        if (!unlock.IsChoosingMethods)
-        {
-            return Refused(unlock.Message);
         }
 
         if (!unlock.CreateCommand.CanExecute(null))
@@ -352,6 +329,21 @@ internal sealed class Driver(string home)
 
         await unlock.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
         return session.IsUnlocked ? Did("created") : Refused(unlock.Message);
+    }
+
+    /// <summary>
+    /// Creates a vault, then has Settings make a keyfile for it, as a person now does; a keyfile path already taken is refused before
+    /// either, so a refusal leaves no vault behind.
+    /// </summary>
+    internal async Task<int> CreateWithNewKeyfileAsync(string vault, string keyfile)
+    {
+        if (File.Exists(keyfile))
+        {
+            return Refused($"There's already a file at {keyfile}, and keypaste won't replace it.");
+        }
+
+        var created = await CreateAsync(vault).ConfigureAwait(true);
+        return created != 0 ? created : await ChangeAccessAsync(vault, ["--new-keyfile", keyfile]).ConfigureAwait(true);
     }
 
     internal Task<int> EditAsync(string vault, string entry, string notes, string url, string? username = null) =>

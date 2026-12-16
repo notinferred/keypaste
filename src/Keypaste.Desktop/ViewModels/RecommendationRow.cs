@@ -79,8 +79,11 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
 
     /// <summary>The project stages the keys can move into while that choice is open, or empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosingStage))]
+    [NotifyPropertyChangedFor(nameof(IsChoosingStage), nameof(ChoosesStage))]
     internal partial IReadOnlyList<ProjectMembership> Stages { get; set; } = [];
+
+    /// <summary>Whether the stage is a choice: with one stage the preview names it, and nothing is offered.</summary>
+    internal bool ChoosesStage => Stages.Count > 1;
 
     internal bool IsChoosingStage => Stages.Count > 0;
 

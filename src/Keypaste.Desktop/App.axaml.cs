@@ -1499,7 +1499,6 @@ internal sealed partial class App : Application, IDisposable
             ClientConnector.ForThisProcess)
         {
             ComputerRemoval = Removal,
-            TerminalStep = TerminalStepFor,
         };
 
         if (next is { } file)
@@ -1629,6 +1628,7 @@ internal sealed partial class App : Application, IDisposable
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
+            CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
             GlobalSearch = _searchShortcut,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
@@ -1650,33 +1650,6 @@ internal sealed partial class App : Application, IDisposable
             _heldLink = null;
             _shell.TakeLink(held);
         }
-    }
-
-    /// <summary>
-    /// Whether a start offers to make <c>keypaste</c> a command in Terminal: the app a Mac installed from the disk image, which
-    /// updates itself and no package manager linked, while Terminal finds no keypaste and this copy can be linked.
-    /// </summary>
-    /// <param name="route">How the running copy was installed.</param>
-    /// <param name="link">What is at the terminal's link now.</param>
-    /// <returns>True when the offer is due.</returns>
-    internal static bool OffersTerminalLink(InstallRoute? route, CliLinkStatus? link) =>
-        route is { By: InstalledBy.App, SelfUpdate.Kind: UpdateKind.MacBundle } && link is { NeedsLink: true };
-
-    /// <summary>First run's terminal step, where <see cref="OffersTerminalLink"/> says a Mac's installed app offers one; otherwise null, as for a Homebrew install.</summary>
-    private TerminalStepViewModel? TerminalStepFor()
-    {
-        if (CliLinkFor() is not { } link
-            || !OffersTerminalLink(_updates?.Route, link.Read())
-            || CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null) is not { } target)
-        {
-            return null;
-        }
-
-        return new TerminalStepViewModel(
-            link,
-            target.Program,
-            ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows()),
-            _window is { } window ? line => Clipboards(window).TrySetPlainAsync(line) : null);
     }
 
     /// <summary>
