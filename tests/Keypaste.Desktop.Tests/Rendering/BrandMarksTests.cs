@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -20,13 +19,9 @@ namespace Keypaste.Desktop.Tests.Rendering;
 [Trait("Level", "UI")]
 public sealed class BrandMarksTests
 {
-    public static TheoryData<string> Palettes => ["dark", "high-contrast-dark"];
-
-    [Theory]
-    [MemberData(nameof(Palettes))]
-    public Task The_unlocked_app_and_the_lock_screen_show_no_mark(string palette) => HeadlessSession.On(() =>
+    [Fact]
+    public Task The_unlocked_app_and_the_lock_screen_show_no_mark() => HeadlessSession.On(() =>
     {
-        PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         using var shell = new RenderedShell("keypaste-marks-");
 
         Assert.Empty(Visible<BrandWordmark>(shell.Window));
@@ -37,14 +32,11 @@ public sealed class BrandMarksTests
 
         Assert.Empty(Visible<BrandWordmark>(shell.Window));
         Assert.Empty(Visible<BrandMark>(shell.Window));
-        PlatformTheme.Set(PlatformThemeVariant.Dark);
     });
 
-    [Theory]
-    [MemberData(nameof(Palettes))]
-    public Task The_vault_screen_shows_the_wordmark(string palette) => HeadlessSession.On(() =>
+    [Fact]
+    public Task The_vault_screen_shows_the_wordmark() => HeadlessSession.On(() =>
     {
-        PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
@@ -57,7 +49,6 @@ public sealed class BrandMarksTests
         Assert.Empty(Visible<BrandMark>(window));
         AssertDrawn(window, wordmark);
         window.Close();
-        PlatformTheme.Set(PlatformThemeVariant.Dark);
     });
 
     private static IEnumerable<T> Visible<T>(TopLevel window)

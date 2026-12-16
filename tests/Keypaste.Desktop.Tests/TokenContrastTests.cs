@@ -3,31 +3,26 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Keypaste.Desktop.Platform;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
 
 /// <summary>
-/// The design's colours read on the grounds they sit on: text at 4.5:1 in dark and 7:1 in dark high contrast, and in high contrast
-/// every hairline, ring and control edge at 3:1. High contrast lowers no pair. A translucent ground is measured over the window.
+/// The design's colours read on the grounds they sit on: text at 4.5:1, and the accent and the focus ring at 3:1. A translucent ground
+/// is measured over the window.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class TokenContrastTests
 {
     private const double _text = 4.5;
-    private const double _highText = 7;
     private const double _edge = 3;
     private const double _visibleChange = 1.3;
 
-    // White on the accent is the design's primary button, at 3:1 in dark; high contrast puts the window's colour on a lighter accent.
+    // White on the accent is the design's primary button, at 3:1.
     private const double _onAccent = 3;
 
     private static readonly string[] _grounds =
         ["KpWindow", "KpPage", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
-
-    // The grounds a variant does not tint: high contrast makes its fills stronger on purpose, so a selected or hovered row stands out.
-    private static readonly string[] _untinted = ["KpWindow", "KpPage", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem"];
 
     private static readonly string[] _accentFills = ["KpAccent", "KpAccentHover", "KpAccentPress"];
 
@@ -49,17 +44,17 @@ public sealed class TokenContrastTests
         "KpInfo", "KpOnMatch", "KpRevealDigit", "KpRevealSymbol", "TextControlPlaceholderForeground",
     ];
 
-    /// <summary>Hairlines, rings and edges: quiet in dark, where WCAG 1.4.11 exempts the decorative ones, and at 3:1 in high contrast.</summary>
+    /// <summary>Hairlines, rings and edges: quiet, where WCAG 1.4.11 exempts the decorative ones.</summary>
     private static readonly string[] _edgeTokens =
     [
         "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong", "KpBorderSearch",
         .. _controlEdges.Select(edge => edge.AtRest),
     ];
 
-    /// <summary>The accent as a ring or a mark, which reads at 3:1 in both.</summary>
+    /// <summary>The accent as a ring or a mark, which reads at 3:1.</summary>
     private static readonly string[] _focusTokens = ["KpAccent", "TextControlBorderBrushFocused", "SystemControlFocusVisualPrimaryBrush"];
 
-    /// <summary>Disabled text, which WCAG 1.4.3 exempts; high contrast still raises it.</summary>
+    /// <summary>Disabled text, which WCAG 1.4.3 exempts.</summary>
     private static readonly string[] _disabledTokens = ["KpDim", "TextControlForegroundDisabled", "ButtonForegroundDisabled"];
 
     /// <summary>Grounds, tints and marks, which nothing is measured against this table for: a ground is measured from the other side.</summary>
@@ -72,24 +67,15 @@ public sealed class TokenContrastTests
         "KpMonogram1", "KpMonogram2", "KpMonogram3", "KpMonogram4", "KpMonogram5", "KpMonogram6", "KpMonogram7", "KpOnMonogram",
     ];
 
-    private static Dictionary<string, ThemeVariant> Palettes => new()
+    public static TheoryData<string, string> TextPairs()
     {
-        ["Dark"] = ThemeVariant.Dark,
-        ["HighContrastDark"] = HighContrast.Dark,
-    };
+        var data = new TheoryData<string, string>();
 
-    public static TheoryData<string, string, string> TextPairs()
-    {
-        var data = new TheoryData<string, string, string>();
-
-        foreach (var palette in Palettes.Keys)
+        foreach (var token in _textTokens)
         {
-            foreach (var token in _textTokens)
+            foreach (var ground in _grounds)
             {
-                foreach (var ground in _grounds)
-                {
-                    data.Add(palette, token, ground);
-                }
+                data.Add(token, ground);
             }
         }
 
@@ -98,61 +84,26 @@ public sealed class TokenContrastTests
 
     [Theory]
     [MemberData(nameof(TextPairs))]
-    public Task Text_reads_on_every_ground(string palette, string token, string ground) => HeadlessSession.On(() =>
-    {
-        var variant = Palettes[palette];
-        var minimum = variant == HighContrast.Dark ? _highText : _text;
-        AssertReads(Colour(token, variant), Colour(ground, variant), minimum, $"{token} on {ground} in {palette}");
-    });
+    public Task Text_reads_on_every_ground(string token, string ground) => HeadlessSession.On(() =>
+        AssertReads(Colour(token), Colour(ground), _text, $"{token} on {ground}"));
 
     [Fact]
     public Task Text_on_the_accent_reads() => HeadlessSession.On(() =>
     {
         foreach (var fill in _accentFills)
         {
-            AssertReads(Colour("KpOnAccent", ThemeVariant.Dark), Colour(fill, ThemeVariant.Dark), _onAccent, $"KpOnAccent on {fill} in Dark");
-            AssertReads(Colour("KpOnAccent", HighContrast.Dark), Colour(fill, HighContrast.Dark), _highText, $"KpOnAccent on {fill} in HighContrastDark");
+            AssertReads(Colour("KpOnAccent"), Colour(fill), _onAccent, $"KpOnAccent on {fill}");
         }
     });
 
     [Fact]
     public Task The_focus_ring_and_the_accent_read_on_every_ground() => HeadlessSession.On(() =>
     {
-        foreach (var (palette, variant) in Palettes)
+        foreach (var token in _focusTokens)
         {
-            foreach (var token in _focusTokens)
+            foreach (var ground in _grounds)
             {
-                foreach (var ground in _grounds)
-                {
-                    AssertReads(Colour(token, variant), Colour(ground, variant), _edge, $"{token} on {ground} in {palette}");
-                }
-            }
-        }
-    });
-
-    [Fact]
-    public Task In_high_contrast_every_edge_reads_on_every_ground() => HeadlessSession.On(() =>
-    {
-        foreach (var token in _edgeTokens)
-        {
-            foreach (var ground in _untinted)
-            {
-                AssertReads(Colour(token, HighContrast.Dark), Colour(ground, HighContrast.Dark), _edge, $"{token} on {ground} in HighContrastDark");
-            }
-        }
-    });
-
-    [Fact]
-    public Task High_contrast_lowers_no_pair() => HeadlessSession.On(() =>
-    {
-        foreach (var token in _textTokens.Concat(_edgeTokens).Concat(_focusTokens).Concat(_disabledTokens))
-        {
-            foreach (var ground in _untinted)
-            {
-                var raised = Contrast(Colour(token, HighContrast.Dark), Colour(ground, HighContrast.Dark));
-                var plain = Contrast(Colour(token, ThemeVariant.Dark), Colour(ground, ThemeVariant.Dark));
-
-                Assert.True(raised >= plain, $"{token} on {ground} is {raised:F2}:1 in high contrast and {plain:F2}:1 in dark");
+                AssertReads(Colour(token), Colour(ground), _edge, $"{token} on {ground}");
             }
         }
     });
@@ -160,15 +111,12 @@ public sealed class TokenContrastTests
     [Fact]
     public Task A_control_edge_is_the_control_token_and_changes_under_the_pointer() => HeadlessSession.On(() =>
     {
-        foreach (var (palette, variant) in Palettes)
+        foreach (var (rest, pointerOver) in _controlEdges)
         {
-            foreach (var (rest, pointerOver) in _controlEdges)
-            {
-                Assert.Equal(Colour("KpBorderControl", variant), Colour(rest, variant));
+            Assert.Equal(Colour("KpBorderControl"), Colour(rest));
 
-                var change = Contrast(Colour(rest, variant), Colour(pointerOver, variant));
-                Assert.True(change >= _visibleChange, $"{pointerOver} in {palette} is only {change:F2}:1 from {rest}");
-            }
+            var change = Contrast(Colour(rest), Colour(pointerOver));
+            Assert.True(change >= _visibleChange, $"{pointerOver} is only {change:F2}:1 from {rest}");
         }
     });
 
@@ -189,11 +137,11 @@ public sealed class TokenContrastTests
     });
 
     [Fact]
-    public Task The_tokens_hold_dark_and_its_high_contrast_variant_and_no_light_palette() => HeadlessSession.On(() =>
+    public Task The_tokens_hold_dark_alone() => HeadlessSession.On(() =>
     {
         var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens.axaml")));
 
-        Assert.Equal(new[] { ThemeVariant.Dark, HighContrast.Dark }.Select(variant => variant.Key), tokens.ThemeDictionaries.Keys.Select(variant => variant.Key));
+        Assert.Equal([ThemeVariant.Dark.Key], tokens.ThemeDictionaries.Keys.Select(variant => variant.Key));
     });
 
     private static void AssertReads(Color token, Color ground, double minimum, string what)
@@ -203,10 +151,10 @@ public sealed class TokenContrastTests
     }
 
     /// <summary>A resource's colour as it draws over the window, so a translucent one is measured as it shows.</summary>
-    private static Color Colour(string key, ThemeVariant variant)
+    private static Color Colour(string key)
     {
-        Assert.True(Application.Current!.TryGetResource(key, variant, out var value), $"{key} is not a {variant} resource");
-        Assert.True(Application.Current!.TryGetResource("KpWindow", variant, out var window), $"KpWindow is not a {variant} resource");
+        Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value), $"{key} is not a Dark resource");
+        Assert.True(Application.Current!.TryGetResource("KpWindow", ThemeVariant.Dark, out var window), $"KpWindow is not a Dark resource");
         return Over(Assert.IsType<SolidColorBrush>(value).Color, Assert.IsType<SolidColorBrush>(window).Color);
     }
 

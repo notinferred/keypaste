@@ -1,6 +1,5 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:platform="using:Keypaste.Desktop.Platform">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!--
     Fluent's own resource keys, re-pointed at the tokens so every stock control is on-brand before
@@ -203,114 +202,6 @@
       <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#4B93FF" />
       <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#4488F0" />
       <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#3D7AD9" />
-    </ResourceDictionary>
-
-    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Dark}">
-      <SolidColorBrush x:Key="ButtonBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="SliderTrackFill" Color="#40FFFFFF" />
-      <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#40FFFFFF" />
-      <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#66FFFFFF" />
-      <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="TextControlButtonForeground" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxForegroundUncheckedDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="CheckBoxForegroundCheckedDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="RadioButtonForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#66FFFFFF" />
-      <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPressed" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushDisabled" Color="#66FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#FFFFFF" />
-      <Color x:Key="ScrollBarThumbBackgroundColor">#73FFFFFF</Color>
-      <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#A3ADBC" />
-      <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#73FFFFFF" />
-
-      <!-- The accent: the design's, never the system's. -->
-      <Color x:Key="SystemAccentColor">#8FB8FF</Color>
-      <Color x:Key="SystemAccentColorDark1">#7AA9F5</Color>
-      <Color x:Key="SystemAccentColorDark2">#6592DB</Color>
-      <Color x:Key="SystemAccentColorDark3">#507BBF</Color>
-      <Color x:Key="SystemAccentColorLight1">#A6C7FF</Color>
-      <Color x:Key="SystemAccentColorLight2">#BDD6FF</Color>
-      <Color x:Key="SystemAccentColorLight3">#D4E4FF</Color>
-      <SolidColorBrush x:Key="AccentButtonBackground" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="AccentButtonForeground" Color="#03060C" />
-      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#03060C" />
-      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#03060C" />
-      <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#03060C" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#03060C" />
-      <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#03060C" />
-      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#808FB8FF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#03060C" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#03060C" />
-      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#03060C" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#7AA9F5" />
-      <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#03060C" />
-      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#03060C" />
-      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#03060C" />
-      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#7AA9F5" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>

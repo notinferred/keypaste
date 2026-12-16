@@ -524,7 +524,6 @@ public static class Strings
     public static string InTheNotesOfValue => Manager.GetString("InTheNotesOfValue", CultureInfo.CurrentUICulture)!;
     public static string IncludeInSecurityChecks => Manager.GetString("IncludeInSecurityChecks", CultureInfo.CurrentUICulture)!;
     public static string IncludingVaultsYouAddLater => Manager.GetString("IncludingVaultsYouAddLater", CultureInfo.CurrentUICulture)!;
-    public static string IncreaseContrast => Manager.GetString("IncreaseContrast", CultureInfo.CurrentUICulture)!;
     public static string InsertYourKeyThenTouchIt => Manager.GetString("InsertYourKeyThenTouchIt", CultureInfo.CurrentUICulture)!;
     public static string InstallUpdatesAutomatically => Manager.GetString("InstallUpdatesAutomatically", CultureInfo.CurrentUICulture)!;
     public static string InstallUpdatesHelp => Manager.GetString("InstallUpdatesHelp", CultureInfo.CurrentUICulture)!;

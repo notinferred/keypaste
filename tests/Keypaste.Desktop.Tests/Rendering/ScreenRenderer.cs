@@ -24,10 +24,7 @@ public sealed class ScreenRenderer
             from screen in ScreenDrawing.ScreenNames
             select (locale.Item1, locale.Item2, screen)];
 
-    public static TheoryData<string, string> PromptsInEachPalette() =>
-        [.. from palette in new[] { "dark", "high-contrast-dark" }
-            from prompt in ScreenDrawing.Prompts.Keys
-            select (palette, prompt)];
+    public static TheoryData<string> Prompts() => [.. ScreenDrawing.Prompts.Keys];
 
     [Theory]
     [MemberData(nameof(ScreensAtEachZoom))]
@@ -48,8 +45,8 @@ public sealed class ScreenRenderer
     });
 
     [Theory]
-    [MemberData(nameof(PromptsInEachPalette))]
-    public Task Every_security_prompt_draws_the_same_under_right_to_left(string palette, string prompt) => HeadlessSession.On(() =>
+    [MemberData(nameof(Prompts))]
+    public Task Every_security_prompt_draws_the_same_under_right_to_left(string prompt) => HeadlessSession.On(() =>
     {
         var draw = ScreenDrawing.Prompts[prompt];
         var english = Directory.CreateTempSubdirectory("keypaste-prompts-").FullName;
@@ -57,9 +54,6 @@ public sealed class ScreenRenderer
 
         try
         {
-            PlatformTheme.Set(
-                Avalonia.Platform.PlatformThemeVariant.Dark,
-                palette == "high-contrast-dark" ? Avalonia.Platform.ColorContrastPreference.High : Avalonia.Platform.ColorContrastPreference.NoPreference);
             draw(english);
 
             using (PseudoLocale.RightToLeft())

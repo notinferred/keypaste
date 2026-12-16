@@ -18,8 +18,6 @@
                     Topmost="True"
                     WindowStartupLocation="Manual">
 
-  <!-- The unlock card draws with the app's theme tokens, so it follows light and high contrast; in Dark it holds its own darker card values over them (UnlockCardWindow.FollowTheme). -->
-
   <Window.Styles>
     <StyleInclude Source="avares://keypaste-app/Views/PromptStyles.axaml" />
     <Style Selector="Border.unlock-card">

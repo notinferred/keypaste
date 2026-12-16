@@ -3,13 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
-using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// The window's backdrop under the panes: the owner's banner at <c>KpBackdropWidth</c>, placed at <c>KpBackdropAlignX</c> and
-/// <c>KpBackdropAlignY</c> of the room by which it overhangs the window, as CSS's background-position places it. High contrast draws none.
+/// <c>KpBackdropAlignY</c> of the room by which it overhangs the window, as CSS's background-position places it.
 /// </summary>
 internal sealed class WindowBackdrop : Control
 {
@@ -19,7 +18,6 @@ internal sealed class WindowBackdrop : Control
     {
         IsHitTestVisible = false;
         Focusable = false;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
     /// <summary>Where the banner is drawn in a room of <paramref name="room"/>, for an image of <paramref name="image"/> pixels.</summary>
@@ -31,8 +29,7 @@ internal sealed class WindowBackdrop : Control
 
     public override void Render(DrawingContext context)
     {
-        if (ActualThemeVariant == HighContrast.Dark
-            || this.FindResource("KpBackdropWidth") is not double width
+        if (this.FindResource("KpBackdropWidth") is not double width
             || this.FindResource("KpBackdropAlignX") is not double alignX
             || this.FindResource("KpBackdropAlignY") is not double alignY)
         {

@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -240,12 +239,10 @@ public sealed class IconRailTests
     });
 
     [Theory]
-    [InlineData(820, ColorContrastPreference.NoPreference)]
-    [InlineData(820, ColorContrastPreference.High)]
-    [InlineData(1280, ColorContrastPreference.NoPreference)]
-    public Task Agents_draws_a_different_shape_for_each_state_so_it_reads_without_colour(int width, ColorContrastPreference contrast) => HeadlessSession.On(() =>
+    [InlineData(820)]
+    [InlineData(1280)]
+    public Task Agents_draws_a_different_shape_for_each_state_so_it_reads_without_colour(int width) => HeadlessSession.On(() =>
     {
-        PlatformTheme.Set(PlatformThemeVariant.Dark, contrast);
         using var shell = new RenderedShell("keypaste-agents-marks-");
         shell.Window.Width = width;
         shell.Frame();

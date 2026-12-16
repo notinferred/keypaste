@@ -4,8 +4,7 @@
              Name="keypaste"
              RequestedThemeVariant="Dark">
 
-  <!-- Dark only; App switches to dark high contrast while the system asks for more contrast. Resources come before
-       styles because the styles read tokens as static resources. -->
+  <!-- Dark only. Resources come before styles because the styles read tokens as static resources. -->
 
   <Application.Resources>
     <ResourceDictionary>

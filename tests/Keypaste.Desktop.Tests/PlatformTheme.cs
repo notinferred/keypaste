@@ -6,18 +6,16 @@ using Xunit;
 namespace Keypaste.Desktop.Tests;
 
 /// <summary>
-/// The operating system's light or dark setting and contrast preference as the headless platform reports them; the app stays
-/// dark under either setting and follows the contrast preference.
+/// The operating system's light or dark setting as the headless platform reports it; the app stays dark under either.
 /// </summary>
 /// <remarks>
 /// Raised the way a platform raises it, through the settings' own change notification, so the
-/// application takes it up by the path a real desktop's setting takes. The session starts dark with no contrast preference.
+/// application takes it up by the path a real desktop's setting takes. The session starts dark.
 /// </remarks>
 internal static class PlatformTheme
 {
     /// <param name="variant">Light or dark.</param>
-    /// <param name="contrast">The contrast preference.</param>
-    internal static void Set(PlatformThemeVariant variant, ColorContrastPreference contrast = ColorContrastPreference.NoPreference)
+    internal static void Set(PlatformThemeVariant variant)
     {
         var settings = Application.Current?.PlatformSettings;
         Assert.True(settings is not null, "the application has no platform settings yet");
@@ -28,7 +26,7 @@ internal static class PlatformTheme
             [typeof(PlatformColorValues)]);
 
         Assert.True(raise is not null, "Avalonia's platform settings no longer raise OnColorValuesChanged; raise the change another way");
-        var values = new PlatformColorValues { ThemeVariant = variant, ContrastPreference = contrast };
+        var values = new PlatformColorValues { ThemeVariant = variant };
         raise.Invoke(settings, [values]);
     }
 }

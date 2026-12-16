@@ -366,7 +366,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Whether macOS draws the rail and the sidebar over its vibrancy; only macOS has it to reduce.</summary>
     public static bool OffersReduceTransparency => OperatingSystem.IsMacOS();
 
-    /// <summary>Settings › General's Reduce transparency: the rail and the sidebar drawn solid, as they always are on Windows, Linux and under high contrast.</summary>
+    /// <summary>Settings › General's Reduce transparency: the rail and the sidebar drawn solid, as they always are on Windows and Linux.</summary>
     internal bool ReduceTransparency
     {
         get => _settings.ReduceTransparency;

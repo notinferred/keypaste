@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// A helper line that says something worth knowing, such as "keypaste can't recover this password", reads on the ground it is
-/// drawn on: 4.5:1 in dark and 7:1 in high contrast, measured from the colours the drawn screen resolves, not from the tokens.
+/// drawn on: 4.5:1, measured from the colours the drawn screen resolves, not from the tokens.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class HelperLineContrastTests
@@ -24,29 +24,26 @@ public sealed class HelperLineContrastTests
     // The classes a helper line wears; a sheet's footer line is found by where it sits.
     private static readonly string[] _helperClasses = ["fw-note", "hint", "claim-always", "claim-foot-line"];
 
-    public static TheoryData<string> Variants() => ["Dark", "HighContrastDark"];
+    private const double _minimum = 4.5;
 
-    [Theory]
-    [MemberData(nameof(Variants))]
-    public Task Every_helper_line_reads_on_its_ground(string palette) => HeadlessSession.On(async () =>
+    [Fact]
+    public Task Every_helper_line_reads_on_its_ground() => HeadlessSession.On(async () =>
     {
-        var variant = palette == "Dark" ? ThemeVariant.Dark : Keypaste.Desktop.Platform.HighContrast.Dark;
-        var minimum = palette == "Dark" ? 4.5 : 7;
         var measured = new List<string>();
         var failures = new List<string>();
 
         void Measure(Window window, string where)
         {
-            window.RequestedThemeVariant = variant;
+            window.RequestedThemeVariant = ThemeVariant.Dark;
             window.Show();
             WindowInput.Drain();
 
             foreach (var line in window.GetVisualDescendants().OfType<TextBlock>().Where(IsHelperLine).Where(line => line.IsEffectivelyVisible && !string.IsNullOrEmpty(line.Text)))
             {
-                var ratio = Contrast(Assert.IsAssignableFrom<ISolidColorBrush>(line.Foreground).Color, Ground(line, variant));
+                var ratio = Contrast(Assert.IsAssignableFrom<ISolidColorBrush>(line.Foreground).Color, Ground(line, ThemeVariant.Dark));
                 measured.Add(line.Text!);
 
-                if (ratio < minimum)
+                if (ratio < _minimum)
                 {
                     failures.Add($"{where}: '{line.Text}' is {ratio:F2}:1");
                 }
@@ -85,7 +82,7 @@ public sealed class HelperLineContrastTests
         Assert.Contains("Send the two separately.", measured);
         Assert.Contains("Click a name or value to edit it", measured);
         Assert.True(measured.Count >= 4, $"only {measured.Count} helper lines were found: {string.Join(" | ", measured)}");
-        Assert.True(failures.Count == 0, $"under {minimum}:1 in {palette}: {string.Join("; ", failures)}");
+        Assert.True(failures.Count == 0, $"under {_minimum}:1: {string.Join("; ", failures)}");
     });
 
     private static bool IsHelperLine(TextBlock line) =>

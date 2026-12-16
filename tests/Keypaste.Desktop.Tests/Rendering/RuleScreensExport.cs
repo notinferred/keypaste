@@ -35,7 +35,7 @@ public sealed class RuleScreensExport
         var root = Environment.GetEnvironmentVariable(_variable);
         Assert.SkipWhen(string.IsNullOrEmpty(root), $"{_variable} is not set");
         Directory.CreateDirectory(root!);
-        PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark, Avalonia.Platform.ColorContrastPreference.NoPreference);
+        PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
         await Draw(root!);
     });
 

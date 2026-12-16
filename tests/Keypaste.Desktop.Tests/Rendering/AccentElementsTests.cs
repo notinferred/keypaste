@@ -21,10 +21,8 @@ public sealed class AccentElementsTests
         Assert.Equal(2, Count(Row(Primary("Save"), Primary("Send"))).Count);
     });
 
-    [Theory]
-    [InlineData("Dark")]
-    [InlineData("HighContrastDark")]
-    public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none_in_either_variant(string theme) => HeadlessSession.On(() =>
+    [Fact]
+    public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none() => HeadlessSession.On(() =>
     {
         var text = new TextBlock { Text = "42m left", FontSize = 11 };
         text.Classes.Add("mono");
@@ -32,7 +30,7 @@ public sealed class AccentElementsTests
         var badge = new Border { Child = new TextBlock { Text = "3" } };
         badge.Classes.Add("badge");
 
-        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge), theme == "Dark" ? ThemeVariant.Dark : Keypaste.Desktop.Platform.HighContrast.Dark));
+        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge)));
     });
 
     [Fact]
@@ -58,10 +56,8 @@ public sealed class AccentElementsTests
     });
 
     [Fact]
-    public Task The_detector_follows_the_variants_accent_and_leaves_status_colours_out() => HeadlessSession.On(() =>
+    public Task The_detector_leaves_status_colours_out() => HeadlessSession.On(() =>
     {
-        Assert.Single(Count(Row(Primary("Save"))));
-        Assert.Single(Count(Row(Primary("Save")), Keypaste.Desktop.Platform.HighContrast.Dark));
 
         foreach (var status in new[] { "info", "ok", "danger" })
         {
@@ -145,9 +141,9 @@ public sealed class AccentElementsTests
         return row;
     }
 
-    private static IReadOnlyList<PixelRect> Count(Control content, ThemeVariant? theme = null, Control? focus = null)
+    private static IReadOnlyList<PixelRect> Count(Control content, Control? focus = null)
     {
-        var window = new Window { Width = 480, Height = 240, Content = content, RequestedThemeVariant = theme ?? ThemeVariant.Dark };
+        var window = new Window { Width = 480, Height = 240, Content = content, RequestedThemeVariant = ThemeVariant.Dark };
         window.Bind(Window.BackgroundProperty, window.GetResourceObservable("KpWindow"));
         window.Show();
 

@@ -1,16 +1,12 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-                    xmlns:platform="using:Keypaste.Desktop.Platform">
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
   <!--
     Every value of keypaste's design system, each once, by its design name: colours, type, sizes, spacing, radii and
     effects, and the values of the parts built from them. Views read these keys and hold no literal of their own.
 
-    The app is dark only. Its one variant is dark high contrast, which App picks when the system asks for more contrast
-    (macOS's Increase contrast, Windows' contrast themes, the desktop portal's contrast on Linux) and follows as it changes.
-    The high-contrast dictionary holds only what it changes; every other value is dark's. A colour in it is dark's raised
-    until text reads at 7:1 on the window and hairlines, rings and the focus ring at 3:1, and translucent panes made solid.
+    The app is dark only.
 
     Keys under "Today's parts" belong to screens drawn before this design; each is set to a design value, and the part that
     rebuilds its screen removes its key.
@@ -102,56 +98,9 @@
       <SolidColorBrush x:Key="KpDangerTintPressed" Color="#3DFF7878" />
     </ResourceDictionary>
 
-    <ResourceDictionary x:Key="{x:Static platform:HighContrast.Dark}">
-      <!-- Text at 7:1 or more on the window and on surfaces: each step of the text ramp moves up one. -->
-      <SolidColorBrush x:Key="KpInk" Color="#FFFFFF" />
-      <SolidColorBrush x:Key="KpText2" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="KpMuted" Color="#C3CBD7" />
-      <SolidColorBrush x:Key="KpDim" Color="#A3ADBC" />
-      <!-- The accent as accent-text, which reads at 10:1 on the window and carries the window's colour as its text. -->
-      <SolidColorBrush x:Key="KpAccent" Color="#8FB8FF" />
-      <SolidColorBrush x:Key="KpOnAccent" Color="#03060C" />
-      <SolidColorBrush x:Key="KpAccentText" Color="#A8C8FF" />
-      <SolidColorBrush x:Key="KpAgent" Color="#D4CCFF" />
-      <SolidColorBrush x:Key="KpDanger" Color="#FFC2C2" />
-      <SolidColorBrush x:Key="KpSuccess" Color="#C4ECD0" />
-      <SolidColorBrush x:Key="KpWarn" Color="#F5DCA8" />
-      <!-- Hairlines and rings at 3:1 or more on the window and on surfaces. -->
-      <SolidColorBrush x:Key="KpLine" Color="#66FFFFFF" />
-      <SolidColorBrush x:Key="KpRingSurface" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="KpAgentLine" Color="#99B4A6FF" />
-      <SolidColorBrush x:Key="KpWarnLine" Color="#A6E8C37A" />
-      <SolidColorBrush x:Key="KpCheckboxRing" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="KpSwitchOff" Color="#66FFFFFF" />
-      <!-- Grey fills a step stronger, so a hovered or boxed row stands apart; sel stays dark's, since a stronger blue reads as a filled accent button. -->
-      <SolidColorBrush x:Key="KpFillControl" Color="#1AFFFFFF" />
-      <SolidColorBrush x:Key="KpFillHover" Color="#14FFFFFF" />
-      <SolidColorBrush x:Key="KpFillTable" Color="#0FFFFFFF" />
-      <SolidColorBrush x:Key="KpScrim" Color="#CC020408" />
-      <!-- Panes solid: high contrast draws nothing through them. -->
-      <SolidColorBrush x:Key="KpPaneSide" Color="#04070D" />
-      <SolidColorBrush x:Key="KpPaneList" Color="#060A12" />
-      <SolidColorBrush x:Key="KpPaneItem" Color="#050911" />
-      <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #66FFFFFF</BoxShadows>
-      <BoxShadows x:Key="KpEditLine">inset 0 -2 0 0 #8FB8FF</BoxShadows>
-      <BoxShadows x:Key="KpDangerLine">inset 0 -2 0 0 #FFC2C2</BoxShadows>
-      <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #8FB8FF</BoxShadows>
-
-      <SolidColorBrush x:Key="KpBgSearch" Color="#1FFFFFFF" />
-      <SolidColorBrush x:Key="KpBorderSearch" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="KpBorderStrong" Color="#80FFFFFF" />
-      <SolidColorBrush x:Key="KpBorderControl" Color="#73FFFFFF" />
-      <SolidColorBrush x:Key="KpOnMatch" Color="#A8C8FF" />
-      <SolidColorBrush x:Key="KpInfo" Color="#E6EBF3" />
-      <SolidColorBrush x:Key="KpRevealDigit" Color="#A8C8FF" />
-      <SolidColorBrush x:Key="KpRevealSymbol" Color="#F5DCA8" />
-      <SolidColorBrush x:Key="KpAccentHover" Color="#A6C7FF" />
-      <SolidColorBrush x:Key="KpAccentPress" Color="#7AA9F5" />
-    </ResourceDictionary>
-
   </ResourceDictionary.ThemeDictionaries>
 
-  <!-- Effect: the shadow of cards and windows above others, the same in both variants. -->
+  <!-- Effect: the shadow of cards and windows above others. -->
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
   <!-- Type. Inter and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own. -->
