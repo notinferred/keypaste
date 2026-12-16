@@ -2,6 +2,7 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Online;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
@@ -18,7 +19,7 @@ internal enum LogTone
 }
 
 /// <summary>
-/// One audit record as the Activity table shows it: when, who, what they did, which secrets, where, and what came of it.
+/// One audit record as the activity log shows it: when, who, and one sentence of what they did, to which values, where, and what came of it.
 /// </summary>
 /// <remarks>
 /// Every string is built from an <see cref="AuditEntry"/>, which the core's reader has already sanitized, so nothing an
@@ -26,7 +27,7 @@ internal enum LogTone
 /// </remarks>
 internal sealed record LogRow
 {
-    internal const string You = "you";
+    internal const string You = "You";
 
     /// <summary>What a row the hash chain does not vouch for is told, on its tooltip and in the detail.</summary>
     internal static string UnverifiedWords => Strings.KeypasteCantVouchForThisRecord;
@@ -61,19 +62,50 @@ internal sealed record LogRow
     /// <summary>Whether this is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
     internal bool IsRefusedName => Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
 
-    /// <summary>Local time of day, to the second; the day is <see cref="Day"/>'s divider.</summary>
+    /// <summary>The day and the local time to the minute, <c>Today 09:38</c> or <c>10 Dec 18:30</c>; the second is in <see cref="When"/>.</summary>
     internal string Time { get; private init; } = string.Empty;
 
     /// <summary>The local date the record was written on, or null when it has no timestamp.</summary>
     internal DateTime? Date { get; private init; }
 
-    /// <summary>The divider drawn above this row when it starts a day, or null; the screen sets it per filter.</summary>
-    internal string? Day { get; init; }
+    /// <summary>The items the record names, by name, for All items' menu.</summary>
+    internal IReadOnlyList<string> Items { get; private init; } = [];
+
+    /// <summary>Whether an agent acted, which the actor's agent mark says; never the person, their browser, keypaste's own programs or a token.</summary>
+    internal bool ByAgent { get; private init; }
+
+    /// <summary>The sentence's verb, as the record's action says it.</summary>
+    internal string Verb => Action == _none ? string.Empty : Action;
+
+    /// <summary>The values the sentence names, after its verb, or empty.</summary>
+    internal string SubjectWords => UnlessNone(Secrets) is { } secrets && !NamesOnly ? " " + secrets : string.Empty;
+
+    /// <summary>The note in place of value names, such as names only, after its verb in the interface face, or empty.</summary>
+    internal string NoteWords => NamesOnly ? " " + Secrets : string.Empty;
+
+    /// <summary>The word before the place, in the interface face: <c> in </c>, <c> to </c> for whom a share went to, or empty with no place.</summary>
+    internal string PlaceJoin => UnlessNone(WhereInFull) is null ? string.Empty : Is(Source.Method, "share-created") ? " to " : " in ";
+
+    /// <summary>Where the sentence says the values live, or whom a share went to, in mono: <c>env/prod</c>, <c>maya@acme.dev</c>, or empty.</summary>
+    internal string PlaceWords => UnlessNone(WhereInFull) ?? string.Empty;
+
+    /// <summary>What came of it, after the sentence, in its tone: one is set, the others empty.</summary>
+    internal string OkWords => Tone == LogTone.Ok ? " · " + Result : string.Empty;
+
+    /// <inheritdoc cref="OkWords"/>
+    internal string DangerWords => Tone == LogTone.Danger ? " · " + Result : string.Empty;
+
+    /// <inheritdoc cref="OkWords"/>
+    internal string InfoWords => Tone == LogTone.Info ? " · " + Result : string.Empty;
+
+    /// <inheritdoc cref="OkWords"/>
+    internal string MutedWords => Tone == LogTone.Muted ? " · " + Result : string.Empty;
+
+    /// <summary>The row's sentence in one string, for its tooltip and for a test to read.</summary>
+    internal string Sentence => Verb + NoteWords + SubjectWords + PlaceJoin + PlaceWords + " · " + Result;
 
     /// <summary>What a screen reader says for the row: its columns, none of which holds a value.</summary>
-    internal string RowName => $"{When}, {Actor}, {Action}, {Secrets}, {WhereInFull}, {Result}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : Unsigned ? $", {(AfterUncleanStop ? UncleanStopWords : UnsignedWords)}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
-
-    internal bool StartsDay => Day is not null;
+    internal string RowName => $"{When}, {Actor}{(ByAgent ? ", an agent" : string.Empty)}, {Sentence}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : Unsigned ? $", {(AfterUncleanStop ? UncleanStopWords : UnsignedWords)}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
 
     /// <summary>The full local timestamp, for the tooltip.</summary>
     internal string When { get; private init; } = string.Empty;
@@ -84,25 +116,16 @@ internal sealed record LogRow
 
     internal string Secrets { get; private init; } = string.Empty;
 
-    /// <summary>Where the values live as the cell shows it: a group's last part, a set, a recipient.</summary>
-    internal string Where { get; private init; } = string.Empty;
-
-    /// <summary>Where the values live in full, the cell's tooltip.</summary>
+    /// <summary>Where the values live: a group, a set, a recipient.</summary>
     internal string WhereInFull { get; private init; } = string.Empty;
 
-    /// <summary>Whether the Values cell holds a note about the values, drawn in the interface face, rather than their names.</summary>
+    /// <summary>Whether the record names a note about the values, drawn in the interface face, rather than their names.</summary>
     internal bool NamesOnly => Secrets == _namesOnly;
-
-    /// <summary>The Values cell's tooltip where the table has no Where column.</summary>
-    internal string SecretsAndWhere => string.Join(" · ", new[] { Secrets, WhereInFull }.Where(part => part.Length > 0));
 
     /// <summary>What the line was about: the values and where they live, or empty when it names neither.</summary>
     internal string Subject => string.Join(" · ", new[] { UnlessNone(Secrets), UnlessNone(WhereInFull) }.OfType<string>());
 
     internal bool HasSubject => Subject.Length > 0;
-
-    /// <summary>The action as the rest of the sentence after its actor, or empty when the record names none.</summary>
-    internal string ActionWords => Action == _none ? string.Empty : char.ToLowerInvariant(Action[0]) + Action[1..];
 
     internal string Result { get; private init; } = string.Empty;
 
@@ -166,6 +189,8 @@ internal sealed record LogRow
         var (secrets, where) = Place(entry);
         var (result, tone) = Outcome(entry);
         var local = entry.At is { } at ? TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone) : (DateTimeOffset?)null;
+        var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).Date;
+        var token = Is(entry.Method, "token");
 
         if (Is(entry.Method, "share-created") && ShareAuditReason.TryRead(entry.Reason, out var recipient, out var expires))
         {
@@ -175,13 +200,14 @@ internal sealed record LogRow
 
         return new LogRow(entry)
         {
-            Time = local is { } shown ? PersonTime.ClockWithSeconds(shown) : _none,
+            Time = local is { } shown ? $"{DayWords(shown.Date, today)} {PersonTime.Clock(shown)}" : Strings.LogDayUndated,
             Date = local?.Date,
+            Items = ItemsOf(entry),
+            ByAgent = !byYou && !token && !Is(entry.Tool, AuditTools.Removed) && entry.Client.Length > 0 && !entry.Client.StartsWith("keypaste", StringComparison.Ordinal),
             When = local?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? entry.Timestamp,
             Actor = entry.ByBrowser ? InBrowser(entry) : byYou ? You : ActorOf(entry),
             Action = ActionOf(entry),
             Secrets = secrets,
-            Where = Last(where),
             WhereInFull = where,
             Result = result,
             Tone = tone,
@@ -194,8 +220,17 @@ internal sealed record LogRow
         };
     }
 
-    /// <summary>The person in their browser, named by the pairing a browser's line carries as its label: <c>you, in Chrome on studio</c>.</summary>
-    private static string InBrowser(AuditEntry entry) => entry.Label.Length > 0 ? $"{You}, in {entry.Label}" : $"{You}, in your browser";
+    /// <summary>The person's browser, named by the pairing a browser's line carries as its label: <c>Chrome on studio</c>.</summary>
+    private static string InBrowser(AuditEntry entry) => entry.Label.Length > 0 ? entry.Label : Strings.YourBrowser;
+
+    private static string DayWords(DateTime day, DateTime today) =>
+        day == today ? Strings.LogDayToday : day == today.AddDays(-1) ? Strings.LogDayYesterday : PersonTime.Day(day, today);
+
+    /// <summary>The items a record names, by name: each of a set's, or its one.</summary>
+    private static IReadOnlyList<string> ItemsOf(AuditEntry entry) =>
+        entry.Entries.Count > 0 ? [.. entry.Entries.Select(Title).Distinct(StringComparer.Ordinal)]
+        : entry.Entry.Length > 0 && !Is(entry.Tool, AuditTools.Run) && !Is(entry.Tool, AuditTools.TokenBundle) ? [Title(entry.Entry)]
+        : [];
 
     private static string ActorOf(AuditEntry entry)
     {
@@ -209,7 +244,9 @@ internal sealed record LogRow
             return "keypaste";
         }
 
-        return entry.Client.Length > 0 ? entry.Client : "unknown agent";
+        return entry.Client.Length > 0
+            ? McpClientCatalog.Find(entry.Label)?.DisplayName ?? McpClientCatalog.Find(entry.Client)?.DisplayName ?? entry.Client
+            : "unknown agent";
     }
 
     private static string ActionOf(AuditEntry entry)
@@ -442,9 +479,6 @@ internal sealed record LogRow
 
     /// <summary>A group as a place: itself, or a dash at the root.</summary>
     private static string Readable(string group) => group.Length == 0 ? _none : group;
-
-    /// <summary>A group path's last part, as the cell shows it; anything else as it is.</summary>
-    private static string Last(string where) => where.Contains('/', StringComparison.Ordinal) ? Title(where) : where;
 
     private static bool Is(string text, string wanted) => string.Equals(text, wanted, StringComparison.Ordinal);
 }

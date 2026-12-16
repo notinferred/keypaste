@@ -331,7 +331,7 @@ public sealed class IconRailTests
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task The_activitys_Result_reads_whole_beside_the_rail(int percent) => HeadlessSession.On(() =>
+    public Task The_activity_logs_sentence_reads_whole_beside_the_rail(int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var shell = new RenderedShell("keypaste-rail-log-");
@@ -344,16 +344,11 @@ public sealed class IconRailTests
         log.RefreshCommand.Press();
         shell.Frame();
 
-        var scroll = shell.Named<ScrollViewer>("TableScroll");
-        Assert.True(scroll.Extent.Width <= scroll.Viewport.Width, "the table scrolls sideways to its Result");
-        var row = Assert.Single(shell.Window.GetVisualDescendants().OfType<LogColumns>(), columns => columns.Parent is Border { Classes: var classes } && classes.Contains("table-row"));
-        var result = row.GetVisualDescendants().OfType<TextBlock>().Last(block => block.IsEffectivelyVisible);
-        Assert.All(result.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{result.Text} is cut"));
-        Assert.Equal(log.Rows.First(entry => entry.Where.Length > 0).SecretsAndWhere, ToolTip.GetTip(row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("secrets"))));
-
-        shell.Window.Width = 1280 * percent / 100d;
-        shell.Frame();
-        Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("where") && block.IsEffectivelyVisible);
+        var page = shell.Named<Grid>("LogPage").FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(page.Extent.Width <= page.Viewport.Width, "the log scrolls sideways");
+        var sentence = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.IsEffectivelyVisible && block.Name == "RowSentence");
+        Assert.All(sentence.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{log.Rows[0].Sentence} is cut"));
+        Assert.Equal(log.Rows[0].Sentence, ToolTip.GetTip(sentence));
     });
 
     [Theory]

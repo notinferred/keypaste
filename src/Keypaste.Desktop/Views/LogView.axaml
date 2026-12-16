@@ -6,37 +6,30 @@
              xmlns:views="using:Keypaste.Desktop.Views"
              x:Class="Keypaste.Desktop.Views.LogView"
              x:DataType="vm:LogViewModel"
-             views:TableColumns.Table="{Binding Table}"
              Background="{DynamicResource KpWindow}">
 
-  <!-- With the content tight the table has no room to scroll to its Result, so Where gives way to it and moves to the Values cell's tooltip. -->
+  <UserControl.Resources>
+    <!-- Each menu's choices, the one in force checked. -->
+    <ControlTheme x:Key="LogChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:LogChoice">
+      <Setter Property="Header" Value="{Binding Label}" />
+      <Setter Property="Command" Value="{Binding ChooseCommand}" />
+      <Setter Property="ToggleType" Value="Radio" />
+      <Setter Property="IsChecked" Value="{Binding IsChosen, Mode=OneWay}" />
+    </ControlTheme>
+  </UserControl.Resources>
+
   <UserControl.Styles>
-    <!-- DESIGN 211: the rows sit on the pane under hairlines, with no box round them; the heads are quiet labels over their columns. -->
-    <Style Selector="Border.log-table">
-      <Setter Property="ClipToBounds" Value="True" />
-    </Style>
-    <Style Selector="Border.log-table Border.table-head">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
+    <!-- DESIGN 211: one sentence a row on the pane under hairlines, with no box round them and no column heads. -->
     <Style Selector="ListBox#Rows > ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="StackPanel#LogTable">
-      <Setter Property="MinWidth" Value="680" />
-    </Style>
-    <Style Selector="Grid.tight-content StackPanel#LogTable">
-      <Setter Property="MinWidth" Value="0" />
-    </Style>
-    <Style Selector="Grid.tight-content views|LogColumns">
-      <Setter Property="ShowsWhere" Value="False" />
-    </Style>
-    <Style Selector="Grid.tight-content TextBlock.where, Grid.tight-content views|ColumnGrip.where">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="Grid.tight-content TextBlock.secrets">
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding SecretsAndWhere}" />
+    <Style Selector="Border.log-row">
+      <Setter Property="Padding" Value="0,12" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+      <Setter Property="Background" Value="Transparent" />
     </Style>
   </UserControl.Styles>
 
@@ -45,16 +38,15 @@
       <StackPanel Spacing="16">
 
         <!-- Whether the log holds and how many records show, the file's path on its tooltip; the log is plaintext machine state, hash-chained, not stored inside the vault or signed. -->
-        <ctl:HeaderRow Spacing="16">
 
           <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
             <StackPanel Name="LogStatus" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Background="Transparent"
                         IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                         ToolTip.Tip="{Binding LogPath}" AutomationProperties.Name="{Binding Status}">
-              <ctl:KpIcon Icon="check" Size="14" IsVisible="{Binding !StatusIsEdited}" Foreground="{DynamicResource KpSuccess}" />
+              <ctl:KpIcon Icon="shield-check" Size="14" IsVisible="{Binding !StatusIsEdited}" Foreground="{DynamicResource KpSuccess}" />
               <ctl:KpIcon Icon="alert-triangle" Size="14" IsVisible="{Binding StatusIsEdited}" Foreground="{DynamicResource KpDanger}" />
               <TextBlock Name="StatusText" Classes="size-13" Text="{Binding Status}" VerticalAlignment="Center"
-                         Classes.danger="{Binding StatusIsEdited}" Classes.secondary="{Binding !StatusIsEdited}" />
+                         Classes.danger="{Binding StatusIsEdited}" Classes.ok="{Binding !StatusIsEdited}" />
             </StackPanel>
             <Button Classes="icon ghost sm"
                     Name="RefreshLog"
@@ -64,19 +56,37 @@
               <ctl:KpIcon Icon="refresh-cw" Size="14" />
             </Button>
           </StackPanel>
-        </ctl:HeaderRow>
 
-        <!-- Who acted; Your browser alone lists the browser's lookups. -->
-        <Border Classes="segmented" Name="Filter" HorizontalAlignment="Left" IsVisible="{Binding HasTable}">
-          <StackPanel Orientation="Horizontal">
-            <RadioButton Classes="segment" GroupName="LogFilter" Content="{x:Static res:Strings.All}" IsChecked="{Binding ShowAll}" />
-            <RadioButton Classes="segment" GroupName="LogFilter" Content="{x:Static res:Strings.Agents}" IsChecked="{Binding ShowAgents}" />
-            <RadioButton Classes="segment" GroupName="LogFilter" Content="{x:Static res:Strings.YourBrowser}" IsChecked="{Binding ShowBrowser}" />
-            <RadioButton Classes="segment" GroupName="LogFilter" Content="{x:Static res:Strings.You}" IsChecked="{Binding ShowYou}" />
-            <RadioButton Classes="segment" GroupName="LogFilter" Content="{x:Static res:Strings.Denied}" IsChecked="{Binding ShowDenied}" />
-          </StackPanel>
-        </Border>
-
+        <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
+        <WrapPanel Name="Filter" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasTable}">
+          <Button Name="LogWho" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.Everyone}" AutomationProperties.HelpText="{Binding Who.Label}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding Who.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+          <Button Name="LogItem" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllItems}" AutomationProperties.HelpText="{Binding Item.Label}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding Item.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+          <Button Name="LogEvents" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllEvents}" AutomationProperties.HelpText="{Binding Event.Label}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Text="{Binding Event.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
+            </Button.Flyout>
+          </Button>
+        </WrapPanel>
 
         <!-- Check log integrity's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->
         <!-- DESIGN 211 draws the verdict as one line under the header; its explanation opens under it. -->
@@ -149,28 +159,7 @@
         </ctl:EmptyState>
 
         <StackPanel Spacing="12">
-        <!-- The heads are labels; the edges between them size the columns. Nothing here sorts. -->
-        <Border Classes="log-table" IsVisible="{Binding HasTable}">
-          <ScrollViewer Name="TableScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <!-- As wide as the table when it fits, so its star columns trim; at most 680 narrower, where it scrolls. -->
-            <StackPanel Name="LogTable" Width="{Binding #TableScroll.Viewport.Width}">
-
-              <Border Classes="table-head top" Padding="16,6">
-                <views:LogColumns>
-                  <views:ColumnHead Grid.Column="0" Column="time" />
-                  <views:ColumnGrip Grid.Column="0" Column="time" />
-                  <views:ColumnHead Grid.Column="1" Column="actor" />
-                  <views:ColumnGrip Grid.Column="1" Column="actor" />
-                  <views:ColumnHead Grid.Column="2" Column="action" />
-                  <views:ColumnGrip Grid.Column="2" Column="action" />
-                  <views:ColumnHead Grid.Column="3" Column="secrets" />
-                  <views:ColumnGrip Grid.Column="3" Column="secrets" />
-                  <views:ColumnHead Grid.Column="4" Classes="where" Column="where" />
-                  <views:ColumnGrip Grid.Column="4" Classes="where" Column="where" />
-                  <views:ColumnHead Grid.Column="5" Column="result" />
-                </views:LogColumns>
-              </Border>
-
+        <StackPanel Name="LogTable" IsVisible="{Binding HasTable}">
               <ListBox Name="Rows"
                        AutomationProperties.Name="{x:Static res:Strings.Activity}"
                        Background="Transparent"
@@ -181,121 +170,51 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:LogRow">
                     <StackPanel>
+                      <!-- When, who, and one sentence: what they did, to which values, where, and what came of it in its tone. -->
+                      <Border Classes="log-row" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding RowName}">
+                        <Grid ColumnDefinitions="136,164,*,Auto">
+                          <TextBlock Grid.Column="0" Name="RowTime" Text="{Binding Time}" ToolTip.Tip="{Binding When}" Classes="size-13"
+                                     VerticalAlignment="Center" Foreground="{DynamicResource KpDim}" />
 
-                      <!-- The first row of a day carries the day, so the TIME column can stay a clock. -->
-                      <Border IsVisible="{Binding StartsDay}"
-                              Padding="16,6"
-                              BorderThickness="0,1,0,0"
-                              BorderBrush="{DynamicResource KpLine}"
-                              Background="Transparent">
-                        <TextBlock Text="{Binding Day}"
-                                   Classes="label"
-                                   Foreground="{DynamicResource KpDim}" />
+                          <!-- An agent's name carries the agent mark; the person, their browser and keypaste never do. -->
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Classes="agent-mark" IsVisible="{Binding ByAgent}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Actor}" ToolTip.Tip="{Binding Actor}" Classes="size-13" MaxWidth="140"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" />
+                          </StackPanel>
+
+                          <!-- Value names and places are machine words, in mono; the rest reads in the interface face. It wraps rather than cuts, so what came of it always reads. -->
+                          <TextBlock Grid.Column="2" Name="RowSentence" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                     Foreground="{DynamicResource KpInk}" ToolTip.Tip="{Binding Sentence}">
+                            <Run Text="{Binding Verb}" /><Run Text="{Binding NoteWords}" Foreground="{DynamicResource KpMuted}" /><Run Text="{Binding SubjectWords}" FontFamily="{DynamicResource KpMono}" /><Run Text="{Binding PlaceJoin}" /><Run Text="{Binding PlaceWords}" FontFamily="{DynamicResource KpMono}" /><Run Text="{Binding OkWords}" Foreground="{DynamicResource KpSuccess}" /><Run Text="{Binding DangerWords}" Foreground="{DynamicResource KpDanger}" /><Run Text="{Binding InfoWords}" Foreground="{DynamicResource KpInfo}" /><Run Text="{Binding MutedWords}" Foreground="{DynamicResource KpMuted}" />
+                          </TextBlock>
+
+                          <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
+                              <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" />
+                              <TextBlock Text="{x:Static res:Strings.Edited}" Classes="size-13 danger" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Border Name="UnreadReason"
+                                    Background="Transparent"
+                                    IsVisible="{Binding ReasonUnread}"
+                                    ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
+                                    AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
+                              <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" />
+                            </Border>
+                            <Border Name="UncheckedRecord"
+                                    Background="Transparent"
+                                    IsVisible="{Binding Unchecked}"
+                                    ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
+                                    AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
+                              <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" />
+                            </Border>
+                          </StackPanel>
+                        </Grid>
                       </Border>
 
-                      <Panel>
-                        <Border Classes="table-row" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding RowName}">
-                          <views:LogColumns>
-
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding Time}"
-                                       ToolTip.Tip="{Binding When}"
-                                       Classes="size-12-5"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpDim}" />
-
-                            <!-- A browser's actor carries its pairing's name, longer than the column; the tooltip holds it whole. -->
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding Actor}"
-                                       ToolTip.Tip="{Binding Actor}"
-                                       Classes="size-13"
-                                       FontWeight="Medium"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpInk}" />
-
-                            <TextBlock Grid.Column="2"
-                                       Text="{Binding Action}"
-                                       Classes="size-13"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpText2}" />
-
-                            <!-- Value names are machine words; "names only" is a note about them, in the interface face. -->
-                            <TextBlock Grid.Column="3"
-                                       Text="{Binding Secrets}"
-                                       IsVisible="{Binding !NamesOnly}"
-                                       FontFamily="{DynamicResource KpMono}"
-                                       Classes="size-12 secrets"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpInk}" />
-                            <TextBlock Grid.Column="3"
-                                       Text="{Binding Secrets}"
-                                       IsVisible="{Binding NamesOnly}"
-                                       Classes="size-13 muted"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
-
-                            <TextBlock Grid.Column="4"
-                                       Text="{Binding Where}"
-                                       ToolTip.Tip="{Binding WhereInFull}"
-                                       Classes="size-13 where"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpText2}" />
-
-                            <!-- What came of it, its marks beside it: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
-                            <Grid Grid.Column="5" ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
-                              <Border Grid.Column="0"
-                                      Classes="dot"
-                                      Margin="0,0,6,0"
-                                      IsVisible="{Binding !Edited}"
-                                      Classes.ok="{Binding IsOk}"
-                                      Classes.danger="{Binding IsDanger}"
-                                      Classes.info="{Binding IsInfo}" />
-                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="0,0,6,0" Background="Transparent"
-                                          IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                                <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" />
-                                <TextBlock Text="{x:Static res:Strings.Edited}" Classes="size-13 danger" FontWeight="Medium" VerticalAlignment="Center" />
-                              </StackPanel>
-                              <!-- It may run into the row's end padding before it trims. -->
-                              <TextBlock Grid.Column="2"
-                                         Text="{Binding Result}"
-                                         Margin="0,0,-12,0"
-                                         Classes="size-13"
-                                         FontWeight="Medium"
-                                         TextTrimming="CharacterEllipsis"
-                                         VerticalAlignment="Center"
-                                         Classes.ok="{Binding IsOk}"
-                                         Classes.danger="{Binding IsDanger}"
-                                         Classes.info="{Binding IsInfo}"
-                                         Classes.muted="{Binding IsMuted}" />
-                              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="16,0,0,0">
-                                <Border Name="UnreadReason"
-                                        Background="Transparent"
-                                        IsVisible="{Binding ReasonUnread}"
-                                        ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
-                                        AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
-                                  <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" />
-                                </Border>
-                                <Border Name="UncheckedRecord"
-                                        Background="Transparent"
-                                        IsVisible="{Binding Unchecked}"
-                                        ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
-                                        AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
-                                  <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" />
-                                </Border>
-                              </StackPanel>
-                            </Grid>
-
-                          </views:LogColumns>
-                        </Border>
-
-                      </Panel>
-
                       <!-- A chosen line opens to keypaste's account of it and the full time. -->
-                      <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}" Padding="16,0,16,12">
+                      <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}" Padding="0,8,0,12">
                         <StackPanel Spacing="4">
                           <TextBlock ctl:MachineRuns.InText="True" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                      Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" />
@@ -317,7 +236,7 @@
                 </ListBox.ItemTemplate>
               </ListBox>
 
-              <Border Classes="table-row" IsVisible="{Binding FilterEmpty}">
+              <Border Classes="log-row" IsVisible="{Binding FilterEmpty}">
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <TextBlock Text="{x:Static res:Strings.NothingInThisLogMatchesThisFilter}"
                              Classes="size-13"
@@ -331,10 +250,7 @@
                           AutomationProperties.Name="{Binding ShowWholeLogLabel}" />
                 </StackPanel>
               </Border>
-
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
+        </StackPanel>
 
         <!-- Lines of the file that are not records, said once under the table. -->
         <Grid Name="Notes" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasUnreadableNote}">

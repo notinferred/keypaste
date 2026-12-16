@@ -21,7 +21,6 @@
   <data name="AddTag" xml:space="preserve"><value>Add tag</value></data>
   <data name="AgentAccess" xml:space="preserve"><value>Agents</value></data>
   <data name="Agents" xml:space="preserve"><value>Agents</value></data>
-  <data name="All" xml:space="preserve"><value>All</value></data>
   <data name="AllItems" xml:space="preserve"><value>All items</value></data>
   <data name="AnsweringAgents" xml:space="preserve"><value>Answering agents</value></data>
   <data name="AskTheShareServerHowManyViewsXbaa6a2" xml:space="preserve"><value>Ask keypaste's share service how many views each link has left</value></data>
@@ -533,11 +532,6 @@
   <data name="Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
   <data name="LearnMoreAboutRecommendations" xml:space="preserve"><value>Learn more about recommendations</value></data>
-  <data name="Time" xml:space="preserve"><value>Time</value></data>
-  <data name="Actor" xml:space="preserve"><value>Actor</value></data>
-  <data name="Action" xml:space="preserve"><value>Action</value></data>
-  <data name="Where" xml:space="preserve"><value>Where</value></data>
-  <data name="Result" xml:space="preserve"><value>Result</value></data>
   <data name="Browsers" xml:space="preserve"><value>Browsers</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
@@ -683,7 +677,6 @@
   <data name="ARecordDoesntMatch" xml:space="preserve"><value>A record doesn't match what keypaste wrote. The records before it are intact.</value></data>
   <data name="NothingHasAskedKeypasteForAValueYet" xml:space="preserve"><value>Nothing has asked keypaste for a value on this computer yet.</value></data>
   <data name="OneLineOfThisLogCouldNotBeRead" xml:space="preserve"><value>1 line of this log could not be read as a record. Check log integrity says why.</value></data>
-  <data name="Values" xml:space="preserve"><value>Values</value></data>
   <data name="CheckLogIntegrity" xml:space="preserve"><value>Check log integrity</value></data>
   <data name="ConnectAnAIToolEllipsis" xml:space="preserve"><value>Connect an AI tool…</value></data>
   <data name="Running" xml:space="preserve"><value>Running…</value></data>
@@ -1471,4 +1464,7 @@
   <data name="Review" xml:space="preserve"><value>Review</value></data>
   <data name="End" xml:space="preserve"><value>End</value></data>
   <data name="AgentAccessStrip" xml:space="preserve"><value>Agent access</value></data>
+  <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
+  <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
+  <data name="CheckHistory" xml:space="preserve"><value>Check history</value></data>
 </root>

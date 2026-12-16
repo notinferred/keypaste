@@ -39,6 +39,15 @@
                         Screen="Log"
                         Subheading="{x:Static vm:LogViewModel.Subtitle}"
                         PageScrolls="False">
+        <!-- DESIGN 211's Check history: the chain's verdict, under the status line. -->
+        <views:PlaceFrame.HeaderActions>
+          <Button Name="CheckHistory" Command="{Binding VerifyCommand}" AutomationProperties.Name="{x:Static res:Strings.CheckHistory}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctl:KpIcon Icon="hash" Size="14" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static res:Strings.CheckHistory}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </views:PlaceFrame.HeaderActions>
         <views:PlaceFrame.Page>
           <views:LogView />
         </views:PlaceFrame.Page>

@@ -258,7 +258,7 @@ public sealed class FinishThePolishTests
     [InlineData(999, 100, false)]
     [InlineData(1000, 100, false)]
     [InlineData(840, 200, false)]
-    public Task The_activitys_Result_reads_whole_between_840_and_1000(int width, int percent, bool barsHide) => HeadlessSession.On(() =>
+    public Task The_activity_logs_sentence_reads_whole_between_840_and_1000(int width, int percent, bool barsHide) => HeadlessSession.On(() =>
     {
         using var bars = new ScrollBarsSetting(barsHide);
         InterfaceZoom.Set(percent);
@@ -274,8 +274,8 @@ public sealed class FinishThePolishTests
 
         var scroll = shell.Named<Grid>("LogPage").FindAncestorOfType<ScrollViewer>()!;
         Assert.True(scroll.Extent.Width <= scroll.Viewport.Width, $"the log scrolls sideways at {width}");
-        var result = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == log.Rows[0].Result);
-        Assert.All(result.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{result.Text} is cut at {width}"));
+        var sentence = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Name == "RowSentence");
+        Assert.All(sentence.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{log.Rows[0].Sentence} is cut at {width}"));
     });
 
     [Theory]
@@ -322,7 +322,7 @@ public sealed class FinishThePolishTests
     });
 
     [Fact]
-    public Task The_logs_Where_stays_beside_the_sidebar_at_every_width_and_beside_the_rail_down_to_824() => HeadlessSession.On(() =>
+    public Task The_content_is_tight_only_beside_the_rail_below_824() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-tight-wide-");
         shell.Window.Width = WindowChrome.RailBelow;

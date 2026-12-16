@@ -2852,7 +2852,6 @@ internal static class ScreenDrawing
             if (shell.Content is not SharingViewModel)
             {
                 Save(window, output, $"{ScreenName(destination)}-rail");
-                SaveSorted(window, shell, ScreenName(destination), output);
             }
         }
 
@@ -2879,24 +2878,22 @@ internal static class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Log);
         var log = (LogViewModel)shell.Content!;
 
-        log.Filter = log.Filters.Single(option => option.Filter == LogFilter.Denied);
+        log.Show(LogFilter.Denied);
         Save(window, output, "03-security-activity-log-denied");
 
-        log.Filter = log.Filters.Single(option => option.Filter == LogFilter.You);
+        log.Show(LogFilter.You);
         Save(window, output, "03-security-activity-log-you");
 
-        log.Filter = log.Filters.Single(option => option.Filter == LogFilter.Browser);
+        log.Show(LogFilter.Browser);
         Save(window, output, "03-security-activity-log-browser");
 
-        log.Filter = log.Filters[0];
+        log.Show(LogFilter.All);
         log.VerifyCommand.Press();
         Save(window, output, "03-security-activity-log-verify");
         log.VerifyCommand.Press();
 
         window.Width = 960;
         Save(window, output, "03-security-activity-log-narrow");
-        window.Width = 720;
-        SaveSorted(window, shell, "03-security-activity-log", output);
         window.Width = _width;
 
         var path = KeypasteHome.AuditPath(home);
@@ -2932,7 +2929,7 @@ internal static class ScreenDrawing
             }
 
             var agents = new LogViewModel(fresh, new ManualClock(AppClock.Start));
-            agents.Filter = agents.Filters.Single(option => option.Filter == LogFilter.You);
+            agents.Show(LogFilter.You);
             DrawLogAlone(agents, output, "03-security-activity-log-you-empty");
 
             // 8A: a request for a value whose name the person denied, refused unasked, with Let it ask again open under it.
@@ -3517,59 +3514,6 @@ internal static class ScreenDrawing
 
         Save(window, output, "92b-component-states", sheet: true);
         window.Close();
-    }
-
-    /// <summary>A table sorted by its second head with its first edge moved, narrow and then wide, then with the head and the edge in focus, then by its last head, then with every edge at its least.</summary>
-    private static void SaveSorted(Window window, ShellViewModel shell, string screen, string output)
-    {
-        if (shell.TableInView is not { } table)
-        {
-            return;
-        }
-
-        var heads = window.GetVisualDescendants().OfType<ColumnHead>().Where(head => head.IsEffectivelyVisible).ToList();
-
-        if (heads.Count == 0)
-        {
-            return;
-        }
-
-        var grip = window.GetVisualDescendants().OfType<ColumnGrip>().First(candidate => candidate.IsEffectivelyVisible);
-        var widths = grip.FindAncestorOfType<TableColumns>()!.DrawnWidths;
-
-        table.Press(heads[1].Column);
-        table.Resize(grip.Column, 24, widths);
-        Save(window, output, $"{screen}-sorted-rail");
-
-        var width = window.Width;
-        window.Width = _width;
-        Save(window, output, $"{screen}-sorted");
-        heads[1].Focus(NavigationMethod.Tab);
-        Save(window, output, $"{screen}-sorted-head-focused");
-        grip.Focus(NavigationMethod.Tab);
-        Save(window, output, $"{screen}-sorted-grip-focused");
-
-        table.Reset();
-        heads[0].Focus(NavigationMethod.Pointer);
-        WindowInput.Drain();
-
-        var showing = window.GetVisualDescendants().OfType<ColumnHead>().Where(head => head.IsEffectivelyVisible).ToList();
-        table.Press(showing[^1].Column);
-        Save(window, output, $"{screen}-sorted-by-last");
-        table.Reset();
-
-        // Each edge in turn, so the columns right of it have room left to give.
-        table.Press(showing[1].Column);
-        foreach (var edge in window.GetVisualDescendants().OfType<ColumnGrip>().Where(candidate => candidate.IsEffectivelyVisible).ToList())
-        {
-            table.Resize(edge.Column, -_width, edge.FindAncestorOfType<TableColumns>()!.DrawnWidths);
-            WindowInput.Drain();
-        }
-
-        Save(window, output, $"{screen}-least");
-
-        window.Width = width;
-        table.Reset();
     }
 
     /// <summary>A button's menu open, as the window draws it and as the menu's own window does.</summary>
