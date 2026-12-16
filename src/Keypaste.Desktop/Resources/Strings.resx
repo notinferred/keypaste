@@ -747,7 +747,7 @@
     <value>That item is not in this vault any more. Choose another.</value>
   </data>
   <data name="ShareFromHostValue" xml:space="preserve">
-    <value>This link was made on {0}, not keypaste.com. Open it only if you trust {0}: keypaste fetches it from there.</value>
+    <value>This link was made on {0}, not keypaste.com, and keypaste fetches it from there. Open it only if you know {0}.</value>
   </data>
   <data name="ShareReplacesValue" xml:space="preserve">
     <value>Replaces its {0}. The old value stays in the item's history.</value>
