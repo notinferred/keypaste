@@ -46,8 +46,8 @@ namespace Keypaste.AppDriver;
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
-/// a headless display: <c>prompt</c> prints what the window shows and <c>prompt withdrawn</c> when it
-/// comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// a headless display: <c>prompt</c> prints what the window shows, <c>prompt expired</c> when its asker gives up or its time
+/// runs out and it stays up saying so, and <c>prompt withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
 /// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a value prompt and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.

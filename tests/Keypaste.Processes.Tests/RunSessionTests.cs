@@ -34,7 +34,7 @@ public sealed class RunSessionTests
             Assert.StartsWith("env-prompt project=ci command=", prompt, StringComparison.Ordinal);
             Assert.Contains("case-approve", prompt, StringComparison.Ordinal);
             Assert.Contains(" directory=", prompt, StringComparison.Ordinal);
-            Assert.EndsWith("project keys=DB_URL,DEPLOY_KEY entries=env/ci/.env,env/ci/.env", prompt, StringComparison.Ordinal);
+            Assert.EndsWith("project keys=DB_URL,DEPLOY_KEY entries=env/ci/DB_URL,env/ci/DEPLOY_KEY", prompt, StringComparison.Ordinal);
             app.Send("once");
             AssertReleased(run);
         }
@@ -42,7 +42,7 @@ public sealed class RunSessionTests
         // An entry tagged into prod as well offers Allow once alone, and each source entry is named once.
         using (var run = Run(workspace, "tagged", "case-tagged"))
         {
-            Assert.EndsWith("keys=DB_URL,DEPLOY_KEY entries=env/tagged/.env,services/Deploy", app.WaitFor("^env-prompt project=", 2), StringComparison.Ordinal);
+            Assert.EndsWith("keys=DB_URL,DEPLOY_KEY entries=env/tagged/DB_URL,services/Deploy", app.WaitFor("^env-prompt project=", 2), StringComparison.Ordinal);
             app.Send("once");
             AssertReleased(run);
         }
