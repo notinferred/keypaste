@@ -681,15 +681,24 @@
             <!-- The keypaste account share links on keypaste.com need: this computer's sign-in, never a vault. -->
             <StackPanel Name="AccountSection" Classes="sections" IsVisible="{Binding ShowsAccount}">
               <StackPanel Classes="section" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" DataContext="{Binding Account}" x:DataType="vm:AccountViewModel">
+                <!-- DESIGN 122: the account as a boxed table, then what it is used for, then its actions. -->
                 <StackPanel Spacing="12" IsVisible="{Binding IsSignedIn}">
-                  <Border Classes="group boxed padded">
-                    <StackPanel Spacing="4">
-                      <TextBlock Name="AccountSignedIn" Classes="size-13" TextWrapping="Wrap" Text="{Binding SignedInText}" />
-                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.YourAccountMakesShareLinks}" />
-                    </StackPanel>
-                  </Border>
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="section-heading" Text="{x:Static res:Strings.KeypasteAccount}" />
+                    <Border Classes="group boxed">
+                      <ctl:GroupedRows>
+                        <ctl:FieldRow Label="{x:Static res:Strings.Email}">
+                          <SelectableTextBlock Name="AccountEmail" Classes="size-13" Text="{Binding Email}" />
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Label="{x:Static res:Strings.SignedIn}">
+                          <TextBlock Name="AccountSignedInOn" Classes="size-13" Text="{Binding SignedInOn}" />
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </Border>
+                    <TextBlock Classes="caption" Margin="14,0" TextWrapping="Wrap" Text="{x:Static res:Strings.YourAccountMakesShareLinks}" />
+                  </StackPanel>
                   <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !IsBusy}">
-                    <Button Name="AccountSignOut" Classes="sm" Content="{x:Static res:Strings.SignOut}" Command="{Binding SignOutCommand}" />
+                    <Button Name="AccountSignOut" Classes="sm" Content="{x:Static res:Strings.SignOutOfThisComputer}" Command="{Binding SignOutCommand}" />
                     <Button Name="AccountSignOutEverywhere" Classes="sm" Content="{x:Static res:Strings.SignOutOfEveryComputerEllipsis}" Command="{Binding AskSignOutEverywhereCommand}" />
                     <Button Name="AccountDelete" Classes="sm" Content="{x:Static res:Strings.DeleteAccountEllipsis}" Command="{Binding AskDeleteCommand}" />
                   </WrapPanel>
@@ -718,14 +727,11 @@
                   <StackPanel Spacing="12">
                     <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
                     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
-                    <views:AccountSignInView DataContext="{Binding SignIn}" />
+                    <!-- The address here; the code, once the link is sent, in the sign-in sheet over the screen (DESIGN 121). -->
+                    <views:AccountSignInView DataContext="{Binding SignIn}" IsVisible="{Binding IsAsking}" />
                     <Button Name="AccountSendSignInLink" Classes="primary sm" HorizontalAlignment="Left"
                             IsVisible="{Binding SignIn.IsAsking}"
                             Content="{x:Static res:Strings.SendSignInLink}" Command="{Binding SignIn.SendCommand}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding SignIn.IsWaiting}">
-                      <Button Name="AccountCancelSignIn" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding SignIn.StopCommand}" />
-                      <Button Name="AccountSendSignInAgain" Classes="sm" Content="{x:Static res:Strings.SendAgain}" Command="{Binding SignIn.SendAgainCommand}" />
-                    </StackPanel>
                   </StackPanel>
                 </Border>
 
@@ -814,6 +820,24 @@
         </views:PlaceFrame.Page>
       </views:PlaceFrame>
     </DockPanel>
+
+    <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->
+    <Border Name="SignInSheet" Classes="backdrop" Padding="24" DataContext="{Binding Account}" x:DataType="vm:AccountViewModel"
+            IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}">
+      <Border Classes="dialog sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}" KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
+          <views:AccountSignInView DataContext="{Binding SignIn}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+            <StackPanel Grid.Column="1">
+              <Button Name="AccountSendSignInAgain" Content="{x:Static res:Strings.SendAgain}" Command="{Binding SignIn.SendAgainCommand}" />
+              <Button Name="AccountCancelSignIn" Content="{x:Static res:Strings.Cancel}" Command="{Binding SignIn.StopCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
   </Panel>
 
 </UserControl>

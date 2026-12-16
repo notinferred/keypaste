@@ -234,10 +234,6 @@ internal static class UseText
 
     internal static string SignedInAs(string email) => string.Format(CultureInfo.CurrentCulture, Strings.SignedInAsValue, email);
 
-    /// <summary>The keypaste account, and the day this computer signed in to it, as Settings › Account says it.</summary>
-    internal static string SignedInSince(string email, DateTimeOffset at) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.SignedInAsValueSinceValue, email, PersonTime.Date(at));
-
     internal static string SignOutEveryComputer(string email) => string.Format(CultureInfo.CurrentCulture, Strings.SignOutEveryComputerSignedInAsValue, email);
 
     internal static string InNotesOf(string item) => string.Format(CultureInfo.CurrentCulture, Strings.InTheNotesOfValue, item);

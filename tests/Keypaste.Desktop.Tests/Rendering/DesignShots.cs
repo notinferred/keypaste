@@ -34,7 +34,7 @@ internal static class DesignShots
         ["112-lock-keys"] = "112-lock-keys",
         ["113-lock-waiting"] = "113-lock-waiting",
         ["115-lock-wrong"] = "115-lock-wrong",
-        ["121-sign-in"] = "12-items-share-signing-in",
+        ["121-sign-in"] = "04-settings-account-signing-in",
         ["122-account"] = "04-settings-account",
         ["131-settings-general"] = "04-settings-general",
         ["132-settings-vault"] = "04-settings-this-vault",

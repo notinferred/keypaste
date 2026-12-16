@@ -11,6 +11,13 @@
 
   <!-- With the content tight the table has no room to scroll to its Result, so Where gives way to it and moves to the Values cell's tooltip. -->
   <UserControl.Styles>
+    <!-- DESIGN 211: the rows sit on the pane under hairlines, with no box round them; the heads are quiet labels over their columns. -->
+    <Style Selector="Border.log-table">
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.log-table Border.table-head">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="ListBox#Rows > ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinHeight" Value="0" />
@@ -72,9 +79,9 @@
 
 
         <!-- Check log integrity's verdict: a line, at most one sentence, and behind Learn more the breaks and what the check can't prove. -->
-        <Border Classes="card"
-                Name="Verdict"
-                Padding="14,12"
+        <!-- DESIGN 211 draws the verdict as one line under the header; its explanation opens under it. -->
+        <Border Name="Verdict"
+                Padding="0,2"
                 IsVisible="{Binding VerdictShown}"
                 ToolTip.Tip="{Binding Verdict.Path}">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
@@ -83,8 +90,8 @@
               <ctl:KpIcon Icon="alert-triangle" Size="14" IsVisible="{Binding Verdict.IsDanger}" Foreground="{DynamicResource KpDanger}" />
             </Panel>
             <StackPanel Grid.Column="1" Spacing="6">
-              <TextBlock Name="VerdictHeadline" Text="{Binding Verdict.Headline}" Classes="size-13" FontWeight="SemiBold" TextWrapping="Wrap"
-                         Foreground="{DynamicResource KpInk}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
+              <TextBlock Name="VerdictHeadline" Text="{Binding Verdict.Headline}" Classes="size-12-5" TextWrapping="Wrap"
+                         Foreground="{DynamicResource KpText2}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
               <TextBlock Text="{Binding Verdict.Sentence}" IsVisible="{Binding Verdict.HasSentence}" Classes="size-13" TextWrapping="Wrap"
                          Foreground="{DynamicResource KpText2}" />
               <StackPanel Orientation="Horizontal" Spacing="12">
@@ -120,7 +127,7 @@
                 </ItemsControl>
               </StackPanel>
             </StackPanel>
-            <Button Grid.Column="2" Name="HideVerdict" Classes="ghost sm" VerticalAlignment="Top" Content="{x:Static res:Strings.Hide}" Command="{Binding HideVerdictCommand}" />
+            <Button Grid.Column="2" Name="HideVerdict" Classes="link" VerticalAlignment="Top" Content="{x:Static res:Strings.Hide}" Command="{Binding HideVerdictCommand}" />
           </Grid>
         </Border>
 
@@ -143,7 +150,7 @@
 
         <StackPanel Spacing="12">
         <!-- The heads are labels; the edges between them size the columns. Nothing here sorts. -->
-        <Border Classes="table" IsVisible="{Binding HasTable}">
+        <Border Classes="log-table" IsVisible="{Binding HasTable}">
           <ScrollViewer Name="TableScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <!-- As wide as the table when it fits, so its star columns trim; at most 680 narrower, where it scrolls. -->
             <StackPanel Name="LogTable" Width="{Binding #TableScroll.Viewport.Width}">
@@ -180,11 +187,10 @@
                               Padding="16,6"
                               BorderThickness="0,1,0,0"
                               BorderBrush="{DynamicResource KpLine}"
-                              Background="{DynamicResource KpBgPanel}">
+                              Background="Transparent">
                         <TextBlock Text="{Binding Day}"
-                                   Classes="size-13"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource KpMuted}" />
+                                   Classes="label"
+                                   Foreground="{DynamicResource KpDim}" />
                       </Border>
 
                       <Panel>
@@ -194,10 +200,9 @@
                             <TextBlock Grid.Column="0"
                                        Text="{Binding Time}"
                                        ToolTip.Tip="{Binding When}"
-                                       FontFamily="{DynamicResource KpMono}"
-                                       Classes="size-12"
+                                       Classes="size-12-5"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource KpMuted}" />
+                                       Foreground="{DynamicResource KpDim}" />
 
                             <!-- A browser's actor carries its pairing's name, longer than the column; the tooltip holds it whole. -->
                             <TextBlock Grid.Column="1"

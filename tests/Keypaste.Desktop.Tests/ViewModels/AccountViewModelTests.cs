@@ -32,7 +32,8 @@ public sealed class AccountViewModelTests : IDisposable
         using var screen = Screen();
 
         Assert.True(screen.IsSignedIn);
-        Assert.StartsWith("Signed in as sam@acme.dev · since ", screen.SignedInText, StringComparison.Ordinal);
+        Assert.Equal("sam@acme.dev", screen.Email);
+        Assert.NotEmpty(screen.SignedInOn);
         Assert.True(screen.SignOutCommand.CanExecute(null));
         Assert.False(screen.SignOutEverywhereCommand.CanExecute(null));
         Assert.False(screen.DeleteCommand.CanExecute(null));
@@ -123,7 +124,8 @@ public sealed class AccountViewModelTests : IDisposable
         await screen.SignIn.Waiting;
 
         Assert.True(screen.IsSignedIn);
-        Assert.StartsWith("Signed in as new@acme.dev · since ", screen.SignedInText, StringComparison.Ordinal);
+        Assert.Equal("new@acme.dev", screen.Email);
+        Assert.NotEmpty(screen.SignedInOn);
         Assert.Equal("Signed in as new@acme.dev.", screen.Message);
     }
 

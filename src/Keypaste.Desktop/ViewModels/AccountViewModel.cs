@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Online;
+using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Terms;
 
@@ -53,9 +54,13 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
 
     internal bool IsSignedOut => !IsSignedIn;
 
-    /// <summary>Signed in as the address, since the day this computer signed in.</summary>
+    /// <summary>The account's address, as Settings › Account's table shows it.</summary>
     [ObservableProperty]
-    internal partial string SignedInText { get; private set; } = string.Empty;
+    internal partial string Email { get; private set; } = string.Empty;
+
+    /// <summary>The day this computer signed in, as Settings › Account's table shows it.</summary>
+    [ObservableProperty]
+    internal partial string SignedInOn { get; private set; } = string.Empty;
 
     /// <summary>Whether Sign out of every computer… asks to confirm.</summary>
     [ObservableProperty]
@@ -110,9 +115,8 @@ internal sealed partial class AccountViewModel : ObservableObject, IDisposable
     private void Show(SignedInAccount? account)
     {
         IsSignedIn = account is not null;
-        SignedInText = account is null
-            ? string.Empty
-            : UseText.SignedInSince(Shown(account.Email), TimeZoneInfo.ConvertTime(account.IssuedAt, _clock.LocalTimeZone));
+        Email = account is null ? string.Empty : Shown(account.Email);
+        SignedInOn = account is null ? string.Empty : PersonTime.Date(TimeZoneInfo.ConvertTime(account.IssuedAt, _clock.LocalTimeZone));
         SignOutEverywhereQuestion = account is null
             ? string.Empty
             : UseText.SignOutEveryComputer(Shown(account.Email));
