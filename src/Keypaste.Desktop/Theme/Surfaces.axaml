@@ -98,6 +98,43 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
   </Style>
 
+  <!-- DESIGN's menu-box for a popover drawn by keypaste, such as Move: surface, radius 12, padding 6, ring-surface and shadow. -->
+  <Style Selector="Border.menu-box">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpMenuBoxMinWidth}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+  </Style>
+  <!-- A popover's group label, as a menu's. -->
+  <Style Selector="TextBlock.menu-group">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="8,6,8,2" />
+  </Style>
+  <!-- A popover's row, as a menu row: 28 px, radius 6, text2, the accent's tint pointed at or holding the keyboard. -->
+  <Style Selector="Button.menu-row">
+    <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.menu-row /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.menu-row:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.menu-row:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="Button.menu-row ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />

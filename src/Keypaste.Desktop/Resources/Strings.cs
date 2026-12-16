@@ -711,6 +711,7 @@ public static class Strings
     public static string MoveTheKeysOfValueToAStage => Manager.GetString("MoveTheKeysOfValueToAStage", CultureInfo.CurrentUICulture)!;
     public static string MoveTheKeysOfValueToFields => Manager.GetString("MoveTheKeysOfValueToFields", CultureInfo.CurrentUICulture)!;
     public static string MoveToApplications => Manager.GetString("MoveToApplications", CultureInfo.CurrentUICulture)!;
+    public static string MoveToEllipsis => Manager.GetString("MoveToEllipsis", CultureInfo.CurrentUICulture)!;
     public static string MoveToFields => Manager.GetString("MoveToFields", CultureInfo.CurrentUICulture)!;
     public static string MoveToFolder => Manager.GetString("MoveToFolder", CultureInfo.CurrentUICulture)!;
     public static string MoveToStage => Manager.GetString("MoveToStage", CultureInfo.CurrentUICulture)!;

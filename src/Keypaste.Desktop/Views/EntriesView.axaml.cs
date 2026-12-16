@@ -465,6 +465,15 @@ internal sealed partial class EntriesView : UserControl
     }
 
     /// <summary>A Note opened to read shows its lines at once, as Open asked; every way a revealed value hides still hides them.</summary>
+    // The Move popover opens with its query holding the keyboard.
+    private void OnMovePopoverOpened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: Control drawn })
+        {
+            Dispatcher.UIThread.Post(() => drawn.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "MoveQuery")?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+        }
+    }
+
     private void OnOpenedNoteShown(object? sender, EventArgs e)
     {
         if (sender is Popup { Child: { } child })
