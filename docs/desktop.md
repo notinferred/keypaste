@@ -33,7 +33,7 @@ There is no tour and no setup sequence. Touch ID or Windows Hello, a key file an
 
 ### Create a vault
 
-Create a vault, the first screen of a computer that has opened no vault and found no KeePass file, or Create a vault… in Open another vault… on the lock, asks the vault's name, which names its file, where it is saved, `Personal.kdbx` in your documents at first, with Change…, and a master password typed twice, masked one dot per character, with its strength under it. Nothing can recover that password. Create vault writes the file once both passwords match, and the vault opens. It starts with the master password alone: Touch ID or Windows Hello keeps it at its first unlock with the password, as for any vault, and a key file or a YubiKey is added in [Unlock methods](#change-the-master-password-key-file-or-yubikey).
+Create a vault, the first screen of a computer that has opened no vault and found no KeePass file, or Create a vault… in Open another vault… on the lock, asks the vault's name, which names its file, where it is saved, `Personal.kdbx` in your documents at first, with Change…, and a master password typed twice, masked one dot per character, with its strength under it. Nothing can recover that password. Create vault writes the file once both passwords match, and the vault opens. It starts with the master password alone: Touch ID or Windows Hello keeps it at its first unlock with the password, as for any vault where you haven't turned it off, and a key file or a YubiKey is added in [Unlock methods](#change-the-master-password-key-file-or-yubikey).
 
 ### Open and unlock a vault
 
@@ -329,6 +329,8 @@ Close KeePassXC first: it does not notice a restore. A backup cannot recover a f
 ### Change the master password, key file or YubiKey
 
 Settings › This vault › Unlock methods lists each way the vault unlocks, the master password, a key file and a YubiKey, with what it is now and its own Change…, which opens that method's form in place under the list. It asks the current master password first.
+
+Where the computer offers Touch ID or Windows Hello, its row says whether it reopens this vault after a lock. Change… turns it off at once, or on once you confirm with it. Off stays off for that vault: a later unlock with the password doesn't offer to keep it, until you turn it on here again.
 
 - Earlier copies in `<vault>.backups` still open with the old password and key file. Delete them if those were exposed.
 - A lost or broken YubiKey locks the vault, unless a second key holds the same secret in the same slot, which YubiKey Manager makes and keypaste cannot.

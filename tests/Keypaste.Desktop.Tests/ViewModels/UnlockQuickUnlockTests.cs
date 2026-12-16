@@ -58,6 +58,91 @@ public sealed class UnlockQuickUnlockTests : IDisposable
     }
 
     [Fact]
+    public async Task Turned_off_in_Settings_a_later_password_unlock_asks_nothing_and_resumes_nothing()
+    {
+        await UnlockWithPasswordAsync();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, picker: null))
+        {
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+            Assert.Equal("Off", access.QuickUnlockState);
+        }
+
+        _session.Lock(VaultLockReason.Manual);
+        await UnlockWithPasswordAsync();
+
+        Assert.Equal(1, _hello.Asked);
+        Assert.False(_session.CanResume(_fixture.Path_));
+    }
+
+    [Fact]
+    public async Task Off_is_remembered_for_that_vault_by_a_session_started_later()
+    {
+        await UnlockWithPasswordAsync();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, picker: null))
+        {
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+        }
+
+        _session.Lock(VaultLockReason.Manual);
+        var hello = new FakeQuickUnlockKeys();
+        using var later = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: hello);
+        using (var model = new UnlockViewModel(later, _fixture.Home, _picker, () => _landed++))
+        {
+            Type(model, TempVault.Password);
+            await model.UnlockAsync();
+        }
+
+        Assert.Equal(0, hello.Asked);
+        Assert.True(later.IsUnlocked);
+    }
+
+    [Fact]
+    public async Task Only_turning_it_on_in_Settings_brings_back_the_offer_after_a_password_unlock()
+    {
+        await UnlockWithPasswordAsync();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, picker: null))
+        {
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+            Assert.Equal("On", access.QuickUnlockState);
+        }
+
+        _session.Lock(VaultLockReason.Manual);
+        await UnlockWithPasswordAsync();
+
+        Assert.Equal(3, _hello.Asked);
+        Assert.True(_session.CanResume(_fixture.Path_));
+    }
+
+    [Fact]
+    public async Task Turned_on_again_but_cancelled_it_stays_off_for_the_next_password_unlock()
+    {
+        await UnlockWithPasswordAsync();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, picker: null))
+        {
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+            _hello.Response = KeyOutcome.Cancelled;
+            await access.ChangeQuickUnlockCommand.ExecuteAsync(null);
+            Assert.Equal("Off", access.QuickUnlockState);
+        }
+
+        _hello.Response = KeyOutcome.Released;
+        _session.Lock(VaultLockReason.Manual);
+        await UnlockWithPasswordAsync();
+
+        Assert.Equal(2, _hello.Asked);
+        Assert.False(_session.CanResume(_fixture.Path_));
+    }
+
+    private async Task UnlockWithPasswordAsync()
+    {
+        using var model = new UnlockViewModel(_session, _fixture.Home, _picker, () => _landed++);
+        Type(model, TempVault.Password);
+        await model.UnlockAsync();
+        Assert.True(_session.IsUnlocked);
+    }
+
+    [Fact]
     public async Task On_a_Mac_the_screen_names_Touch_ID_while_it_keeps_and_where_it_resumes()
     {
         var touchId = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
