@@ -42,6 +42,9 @@ public sealed class UntilLockedAnswers
     /// <summary>Why an answer ended when the person forgot it.</summary>
     public const string EndedByForget = "the person forgot it on the agent's page";
 
+    /// <summary>Why an answer ended when the person ended the agent's access from the app's access strip.</summary>
+    public const string EndedByPerson = "the person ended this agent's access until the vault locks";
+
     /// <summary>Why an answer ended when its field's type changed.</summary>
     public const string EndedByTypeChange = "the field's type changed, which ends an Always allow given for its earlier type";
 
@@ -52,6 +55,9 @@ public sealed class UntilLockedAnswers
 
     /// <summary>Raised, on the thread that ended them, with the answers that ended and why; never while the store's lock is held.</summary>
     public event EventHandler<UntilLockedEnding>? Ending;
+
+    /// <summary>Raised, on the thread that made the change, after an answer is held or any end; never while the store's lock is held.</summary>
+    public event EventHandler? Changed;
 
     /// <summary>Whether another answer can be held, at most as many as the rules file keeps.</summary>
     public bool HasRoom
@@ -73,6 +79,16 @@ public sealed class UntilLockedAnswers
         lock (_gate)
         {
             return [.. _held.Keys.Where(held => string.Equals(held.Agent, agent, StringComparison.Ordinal))];
+        }
+    }
+
+    /// <summary>Every answer held, in no order.</summary>
+    /// <returns>The answers.</returns>
+    public IReadOnlyList<UntilLockedAnswer> All()
+    {
+        lock (_gate)
+        {
+            return [.. _held.Keys];
         }
     }
 
@@ -124,8 +140,10 @@ public sealed class UntilLockedAnswers
             }
 
             _held[held] = (governing, shown, type);
-            return true;
         }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     /// <summary>The answer that releases an agent's request unasked under the rules that hold now, ending it first when they moved.</summary>
@@ -215,6 +233,22 @@ public sealed class UntilLockedAnswers
         Report(ended);
     }
 
+    /// <summary>Ends every answer one agent holds because the person ended its access; its saved rules are not answers here and stay.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>How many ended.</returns>
+    public int EndByPerson(string agent)
+    {
+        UntilLockedEnding? ended;
+
+        lock (_gate)
+        {
+            ended = Take(held => string.Equals(held.Agent, agent, StringComparison.Ordinal), EndedByPerson);
+        }
+
+        Report(ended);
+        return ended?.Ended.Count ?? 0;
+    }
+
     /// <summary>Ends one answer the person forgot.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>
@@ -265,6 +299,7 @@ public sealed class UntilLockedAnswers
         if (ended is not null)
         {
             Ending?.Invoke(this, ended);
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 }

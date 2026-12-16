@@ -201,6 +201,22 @@ internal sealed class AppAuthority : IDisposable
     /// <returns>Its answers, none while the vault is locked.</returns>
     internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => _host.UntilLockedOf(agent);
 
+    /// <summary>Every agent's Always allows held until the vault locks, kept in memory only.</summary>
+    /// <returns>The answers, none while the vault is locked.</returns>
+    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld() => _host.UntilLockedHeld();
+
+    /// <summary>Ends every Always allow one agent holds until the vault locks, and records each; its saved rules stay.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>How many ended.</returns>
+    internal int EndUntilLocked(string agent) => _host.EndUntilLocked(agent);
+
+    /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
+    internal event EventHandler? UntilLockedChanged
+    {
+        add => _host.UntilLockedChanged += value;
+        remove => _host.UntilLockedChanged -= value;
+    }
+
     /// <summary>Ends an Always allow that lasts until the vault locks, and records it.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>

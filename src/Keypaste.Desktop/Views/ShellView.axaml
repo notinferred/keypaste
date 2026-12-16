@@ -502,6 +502,21 @@
         <Panel IsVisible="{Binding ShowsUpdateNotice}">
           <views:UpdateNoticeView DataContext="{Binding Updates}" />
         </Panel>
+        <!-- DESIGN's access strip, under any notice: an agent holding an Always allow until the vault locks, with Review and End. End ends
+             only those; saved rules outlast the lock, so they are counted beside Review and removed on the agent's page. -->
+        <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
+                x:DataType="vm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Border Classes="agent-mark" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Name="AccessSentence" Text="{Binding Sentence}" ctl:Announcer.Says="{Binding Sentence}"
+                       Foreground="{DynamicResource KpInk}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <TextBlock Name="AccessSavedRules" Text="{Binding SavedRules}" IsVisible="{Binding HasSavedRules}" VerticalAlignment="Center" />
+              <Button Name="ReviewAccess" Classes="link" Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />
+              <Button Name="EndAccess" Classes="link end" Content="{x:Static res:Strings.End}" IsVisible="{Binding OffersEnd}" Command="{Binding EndCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
       </StackPanel>
     </Grid>
 

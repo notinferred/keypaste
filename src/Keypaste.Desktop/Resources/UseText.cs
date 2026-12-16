@@ -23,6 +23,15 @@ internal static class UseText
     /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     internal static string NoResultsFor(string query) => string.Format(CultureInfo.CurrentCulture, Strings.NoResultsForValue, query);
 
+    /// <summary>The access strip's sentence for one agent: <c>Claude Code has access until lock</c>.</summary>
+    internal static string HasAccessUntilLock(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.HasAccessUntilLockValue, agent);
+
+    /// <summary>The access strip's sentence when several agents hold access.</summary>
+    internal static string AgentsHaveAccessUntilLock(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHaveAccessUntilLockValue, count);
+
+    /// <summary>How many saved rules the agent also has, before the strip's Review: <c>+ 2 saved rules ·</c>.</summary>
+    internal static string SavedRules(int count) => count == 1 ? Strings.OneSavedRule : string.Format(CultureInfo.CurrentCulture, Strings.SavedRulesValue, count);
+
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
     internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);

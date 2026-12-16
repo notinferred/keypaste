@@ -1100,7 +1100,8 @@ internal static class ScreenDrawing
         using var demo = new DemoVault();
         var clock = new ManualClock(AppClock.Start);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, TimeSpan.FromHours(8), demo.Home);
-        using var authority = new AppAuthority(session, null, () => new Allowing());
+        var allowing = new Allowing();
+        using var authority = new AppAuthority(session, null, () => allowing);
 
         using (var master = TempVault.Secret(_master))
         {
@@ -1200,6 +1201,21 @@ internal static class ScreenDrawing
         await WaitUntilAsync(() => authority.Activity.Waiting.Count == 0);
         agents.Refresh();
         Save(window, output, "28-agents-quiet");
+
+        // App 01 with access: Claude Code's Always allow lasts until the vault locks, so the access strip names it at the window's foot.
+        allowing.AlwaysAllows = true;
+        await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
+        allowing.AlwaysAllows = false;
+        await WaitUntilAsync(() =>
+        {
+            WindowInput.Drain();
+            return shell.AccessStrip.IsShown;
+        });
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var withAccess = Assert.IsType<EntriesViewModel>(shell.Content);
+        withAccess.Selected = withAccess.Rows.First(row => row.Title == _apiHome.Title);
+        window.Height = _height;
+        Save(window, output, "10a-secrets-access-strip");
 
         window.Height = _height;
         TestAccount.SignIn(demo.Home);
@@ -1347,6 +1363,9 @@ internal static class ScreenDrawing
         internal static readonly string HeldEntry = ItemPath(ProjectVariables.Home("acme-web"));
         internal const string HeldField = "VERCEL_TOKEN";
 
+        /// <summary>Whether a prompt that offers Always allow is answered with it.</summary>
+        internal bool AlwaysAllows { get; set; }
+
         public async ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken)
         {
             if (prompt.Entry == HeldEntry && prompt.Field == HeldField)
@@ -1354,7 +1373,7 @@ internal static class ScreenDrawing
                 await Task.Delay(Timeout.Infinite, cancellationToken);
             }
 
-            return ApprovalAnswer.ApprovedOnce;
+            return AlwaysAllows && prompt.OffersAlways ? ApprovalAnswer.AlwaysAllowed : ApprovalAnswer.ApprovedOnce;
         }
     }
 

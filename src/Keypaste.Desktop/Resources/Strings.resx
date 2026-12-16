@@ -1464,4 +1464,11 @@
   <data name="SignInToKeypaste" xml:space="preserve"><value>Sign in to keypaste</value></data>
   <data name="SignOutOfThisComputer" xml:space="preserve"><value>Sign out of this computer</value></data>
   <data name="SignedIn" xml:space="preserve"><value>Signed in</value></data>
+  <data name="HasAccessUntilLockValue" xml:space="preserve"><value>{0} has access until lock</value></data>
+  <data name="AgentsHaveAccessUntilLockValue" xml:space="preserve"><value>{0} agents have access until lock</value></data>
+  <data name="SavedRulesValue" xml:space="preserve"><value>+ {0} saved rules ·</value></data>
+  <data name="OneSavedRule" xml:space="preserve"><value>+ 1 saved rule ·</value></data>
+  <data name="Review" xml:space="preserve"><value>Review</value></data>
+  <data name="End" xml:space="preserve"><value>End</value></data>
+  <data name="AgentAccessStrip" xml:space="preserve"><value>Agent access</value></data>
 </root>
