@@ -41,7 +41,7 @@ public sealed partial class PlainWordsTests
     private static partial Regex Retired();
 
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.
-    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|\b[\w-]+\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
+    [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|(?:\b[\w-]+)?\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
     private static partial Regex Interface();
 
     [Fact]
