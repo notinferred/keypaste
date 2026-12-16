@@ -784,7 +784,7 @@ internal sealed partial class App : Application, IDisposable
 
         var tables = _shell?.Tables;
 
-        if (_window.Layout(_shell?.SidebarHidden ?? kept.SidebarHidden, tables is null ? kept.TableSorts : tables.SortsText, tables is null ? kept.TableWidths : tables.WidthsText) is { } layout
+        if (_window.Layout(_shell?.SidebarHidden ?? kept.SidebarHidden, tables is null ? kept.TableSorts : tables.SortsText) is { } layout
             && (kept.Window is not null || layout != _untouchedLayout))
         {
             _preferences.KeepWindow(layout);
