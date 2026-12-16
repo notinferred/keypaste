@@ -640,7 +640,7 @@ public sealed partial class ApproverHandler
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
             (_, AlwaysAllowLasts.UntilLocked, null) => "a person approved this request and allows this item's field to this agent until the vault locks",
             (_, _, null) => "a person approved this request and always allows this item's field to this agent",
-            _ => $"a person approved this one request; keypaste could not remember Always allow: {unremembered}",
+            _ => $"a person approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
 
         return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, Lasting(answer, lasts, unremembered), approved, decided, cancellationToken);
@@ -837,7 +837,7 @@ public sealed partial class ApproverHandler
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
             (_, AlwaysAllowLasts.UntilLocked, null) => "a person picked this item and gives it to this agent for that name until the vault locks",
             (_, _, null) => "a person picked this item and always gives it to this agent for that name",
-            _ => $"a person picked this item and approved this one request; keypaste could not remember Always allow: {unremembered}",
+            _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
 
         return Answered(
@@ -1181,7 +1181,7 @@ public sealed partial class ApproverHandler
             "another program changed the vault file since keypaste read it; nothing is released until keypaste merges that save or a person reloads the vault",
         CredentialFailure.Unsaved => "the vault has a change that is not saved yet",
         CredentialFailure.Unfilled => "the item's field holds a KeePass placeholder keypaste does not fill in",
-        CredentialFailure.NoCode => "the item has no TOTP keypaste can compute",
+        CredentialFailure.NoCode => "the item has no one-time code keypaste can compute",
         CredentialFailure.TooLarge => $"the attachment is larger than {EntryAttachment.MaximumSize / (1024 * 1024)} MiB, the most keypaste releases",
         _ => "the vault could not be read",
     };

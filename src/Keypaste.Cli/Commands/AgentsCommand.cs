@@ -369,7 +369,7 @@ internal static class AgentsCommand
             Table(
                 writer,
                 style,
-                ["AGENT", "KEY", "KEPT ANSWER"],
+                ["AGENT", "KEY", "KEPT"],
                 [
                     .. rules.Answers.Select(answer => new[]
                     {
@@ -394,7 +394,7 @@ internal static class AgentsCommand
 
     private static string OnOff(bool on) => on ? "on" : "off";
 
-    /// <summary>A kept answer's field, scrubbed, since an agent's request named it.</summary>
+    /// <summary>A kept Always allow's, Always block's or pick's field, scrubbed, since an agent's request named it.</summary>
     private static string Field(string field) => EntryNameSanitizer.Sanitize(field).Text;
 
     internal static void Table(TextWriter writer, IConsoleStyle style, string[] headings, List<string[]> rows)

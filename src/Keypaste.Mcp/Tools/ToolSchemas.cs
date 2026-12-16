@@ -194,7 +194,7 @@ internal static class ToolSchemas
               "minLength": 1,
               "maxLength": 128,
               "anyOf": {{_fieldRule}},
-              "description": "Which single field to release: password, username, url or notes; totp for the item's current TOTP code, never its seed; or the exact name of one of the item's custom fields, as list_entry_names gives it, such as OPENAI_API_KEY. Never more than one."
+              "description": "Which single field to release: password, username, url or notes; totp for the item's current one-time code, never its setup key; or the exact name of one of the item's custom fields, as list_entry_names gives it, such as OPENAI_API_KEY. Never more than one."
             },
             "vault": {
               "type": "string",

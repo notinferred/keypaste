@@ -38,7 +38,7 @@ A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env
 
 ## One agent's own rules
 
-An agent's page in Agents can set any type differently for that agent, and lists its Always allow answers with Remove: those kept until removed, and those lasting until the vault locks, which are held in memory only and also end when keypaste quits or any rule for that agent changes, every agent's included. Every agent's Always allow lasts sets which a new one is: Until the vault locks, the default, or Until I remove it. It is kept in the vault, for this computer, never in the rules file, so no other program can change it. The most specific setting decides: a kept answer, then the agent's rule, then Every agent. Rules follow the agent's name its bridge was registered with, never the name the agent calls itself.
+An agent's page in Agents can set any type differently for that agent, and lists its Always allows with Remove: those kept until removed, and those lasting until the vault locks, which are held in memory only and also end when keypaste quits or any rule for that agent changes, every agent's included. Every agent's Always allow lasts sets which a new one is: Until the vault locks, the default, or Until I remove it. It is kept in the vault, for this computer, never in the rules file, so no other program can change it. The most specific setting decides: an Always allow or Always block, then the agent's rule, then Every agent. Rules follow the agent's name its bridge was registered with, never the name the agent calls itself.
 
 ## Running commands
 

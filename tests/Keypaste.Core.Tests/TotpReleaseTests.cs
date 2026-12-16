@@ -149,7 +149,7 @@ public sealed class TotpReleaseTests : IDisposable
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
         Assert.Equal(AuditMethod.Failed, reply.Method);
-        Assert.Equal("the item has no TOTP keypaste can compute", reply.Reason);
+        Assert.Equal("the item has no one-time code keypaste can compute", reply.Reason);
         Assert.Null(reply.Value);
     }
 

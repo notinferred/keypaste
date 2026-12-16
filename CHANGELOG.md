@@ -106,6 +106,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 - **Always allow, by one name:** The lasting answer's button is always named Always allow, and a line under the answers says how long it lasts, until the vault locks or until you remove it, as Agents › Every agent sets; it was named Allow until locked by default.
 - **Allowed sign-in frames:** A sign-in form another site shows in a page is now allowed, not trusted: its card asks "Allow sign-in from … on …?" with Allow, and Settings lists Allowed sign-in frames with Stop allowing.
+- **One word for one-time codes:** The app, the command line and what agents are told say one-time code, never TOTP; an agent is told a code is current for its seconds left, and that asking never gives the setup key. `keypaste agents` heads its Always allows, Always blocks and picks KEPT, and the request word `totp`, `--json`'s keys and the agent tools' names are unchanged.
 
 ### Removed
 

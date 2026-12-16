@@ -237,8 +237,8 @@ public sealed class AutoTypePlan : IDisposable
             if (_totp is null)
             {
                 return why is null
-                    ? Refused(_sequenceHolds + AutoTypeSequence.Shown(token.Written) + ", and the item has no TOTP")
-                    : Refused(_sequenceHolds + AutoTypeSequence.Shown(token.Written) + ", and keypaste can't compute the item's TOTP code", " " + why);
+                    ? Refused(_sequenceHolds + AutoTypeSequence.Shown(token.Written) + ", and the item has no one-time code")
+                    : Refused(_sequenceHolds + AutoTypeSequence.Shown(token.Written) + ", and keypaste can't compute the item's one-time code", " " + why);
             }
         }
 

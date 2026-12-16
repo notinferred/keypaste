@@ -667,7 +667,7 @@ internal sealed class OnePassword1PuxReader : IExportReader
             for (var more = 1; more < landing.Totps.Count; more++)
             {
                 landing.Omitted.Add(new ExportOmission(
-                    string.Create(CultureInfo.InvariantCulture, $"TOTP {more + 1}"), "keypaste and KeePassXC compute one TOTP per item, so only the item's first lands"));
+                    string.Create(CultureInfo.InvariantCulture, $"TOTP {more + 1}"), "keypaste and KeePassXC compute one one-time code per item, so only the item's first lands"));
             }
 
             List<ExportVersion> history = details is { } past ? History(landing, past, detailsWhere, notes) : [];

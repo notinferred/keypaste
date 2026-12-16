@@ -580,7 +580,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             if (spec is null)
             {
                 Report(refusal is null
-                    ? "This item's TOTP could not be read. The vault may have locked: unlock it, then try again."
+                    ? "This item's one-time code could not be read. The vault may have locked: unlock it, then try again."
                     : TotpRefusal(refusal));
                 return null;
             }
@@ -1746,7 +1746,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What the pane says of a TOTP keypaste refuses, from the refusal, which names a field and never a value.</summary>
     private static string TotpRefusal(string refusal) =>
-        DisplayTextSanitizer.Sanitize($"keypaste can't show this item's TOTP code. {refusal} Correct that field to see the code here.").Text;
+        DisplayTextSanitizer.Sanitize($"keypaste can't show this item's one-time code. {refusal} Correct that field to see the code here.").Text;
 
     /// <summary>Makes one change to this entry through core and saves it, as one revision.</summary>
     /// <param name="change">The change; false when it found nothing to change.</param>
