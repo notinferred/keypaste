@@ -239,6 +239,7 @@ public sealed class ApproverListener : IDisposable
                 try
                 {
                     var places = hearsPlaces ? new PlaceWriter(framer) : null;
+                    var told = Task.CompletedTask;
 
                     try
                     {
@@ -246,11 +247,8 @@ public sealed class ApproverListener : IDisposable
                     }
                     finally
                     {
-                        // No word on a place follows, or crosses, the reply.
-                        if (places is not null)
-                        {
-                            await places.CloseAsync().ConfigureAwait(false);
-                        }
+                        // No word on a place follows the reply.
+                        told = places?.CloseAsync() ?? told;
                     }
 
                     if (reply is null)
@@ -261,12 +259,20 @@ public sealed class ApproverListener : IDisposable
                         return;
                     }
 
-                    // A reply is delivered for as long as its peer takes to read it, and a stop gives it one
-                    // second more: a request a lock or a shutdown withdrew still has its denial to deliver,
-                    // which the owner has recorded, rather than a reply that never came.
+                    // A reply, and the places told before it, are delivered for as long as the peer takes to read them, and a stop
+                    // gives them one second more: a request a lock or a shutdown withdrew still has its denial to deliver, which the
+                    // owner has recorded, rather than a reply that never came, and a peer that reads nothing holds no stop longer.
                     using var delivery = new CancellationTokenSource(Timeout.InfiniteTimeSpan, Clock);
                     using var stopping = cancellationToken.Register(
                         static state => ((CancellationTokenSource)state!).CancelAfter(_deliveryBound), delivery);
+
+                    // No word on a place crosses the reply either, so one still being written is waited for under the same bound.
+                    if (!await Told(told, delivery.Token).ConfigureAwait(false))
+                    {
+                        Undelivered(connectionId, frame, reply);
+                        return;
+                    }
+
                     if (await DeliverAsync(framer, counted, reply, MaximumReplyFrameBytes(kind), delivery.Token).ConfigureAwait(false) is { } failed)
                     {
                         // A peer can go between the decision and the write without its read ending first, as on a Windows pipe.
@@ -305,6 +311,20 @@ public sealed class ApproverListener : IDisposable
             _ = next?.ContinueWith(static read => read.Exception, TaskScheduler.Default);
             Interlocked.Decrement(ref _serving);
             _handler.Disconnected(connectionId);
+        }
+    }
+
+    /// <summary>Whether the places told ahead of a reply were written before <paramref name="delivery"/> ran out; the connection then ends with them unwritten.</summary>
+    internal static async Task<bool> Told(Task told, CancellationToken delivery)
+    {
+        try
+        {
+            await told.WaitAsync(delivery).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 
