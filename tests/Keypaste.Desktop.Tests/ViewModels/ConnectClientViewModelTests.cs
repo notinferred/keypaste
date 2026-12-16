@@ -548,11 +548,16 @@ public sealed class ConnectClientViewModelTests : IDisposable
         using var model = Model(removes: true);
 
         await model.PreviewAsync();
-        Assert.Equal("Disconnect Claude Code", model.Title);
+        Assert.Equal("Disconnect Claude Code?", model.Title);
+        Assert.Equal("Disconnect Claude Code", model.ActionLabel);
         Assert.Equal("claude mcp remove --scope user keypaste", model.Preview);
+        Assert.True(model.ConfirmsRemoval);
+        Assert.Equal(("keypaste runs this command", string.Empty, "claude mcp remove --scope user keypaste"), (model.RemovalHeading, model.RemovalPlace, model.RemovedLines));
         Assert.Empty(_runner.Changes);
 
         await model.ConfirmCommand.PressAsync();
+
+        Assert.False(model.ConfirmsRemoval);
 
         Assert.Equal(["claude mcp remove --scope user keypaste"], _runner.Changes);
         Assert.StartsWith("Disconnected.", model.Message, StringComparison.Ordinal);
@@ -575,7 +580,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
     [Fact]
     public async Task Removing_a_client_configured_by_file_edits_only_its_entry()
     {
-        const string seed = """{"mcpServers": {"keypaste": {"command": "k"}, "other": {"command": "other"}}}""";
+        const string seed = """{"mcpServers": {"keypaste": {"command": "k", "args": ["mcp"]}, "other": {"command": "other"}}}""";
         var file = Seed(Path.Combine(".cursor", "mcp.json"), seed);
         var backup = McpConfigFile.BackupPath(file);
         using var model = Model("cursor", removes: true);
@@ -583,7 +588,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.PreviewAsync();
 
         Assert.Equal($"edit {file}: remove mcpServers.keypaste; keeps the original as {backup}", model.Preview);
-        Assert.Equal($"Disconnect edits {Path.Combine("~", ".cursor", "mcp.json")} and keeps a backup.", model.ActionNote);
+        Assert.Equal($"Disconnect Cursor edits {Path.Combine("~", ".cursor", "mcp.json")} and keeps a backup.", model.ActionNote);
+        Assert.Equal(("keypaste removes these lines", Path.Combine("~", ".cursor", "mcp.json")), (model.RemovalHeading, model.RemovalPlace));
+        Assert.Equal("\"keypaste\": { \"command\": \"k\", \"args\": [\"mcp\"] }", model.RemovedLines);
         Assert.Contains($"Changes only keypaste's part of {file}, and keeps the first original as {backup}.", model.ActionTip, StringComparison.Ordinal);
 
         await model.ConfirmCommand.PressAsync();

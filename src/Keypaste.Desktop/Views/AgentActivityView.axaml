@@ -524,7 +524,43 @@
               </ItemsControl>
             </StackPanel>
 
-            <StackPanel Classes="section" IsVisible="{Binding HasPlan}">
+            <!-- DESIGN's Confirmation form for Disconnect (426b): one boxed statement, exactly the lines removed and from which file, or the
+                 tool's own command, then Cancel, the default, and the action named for it. -->
+            <StackPanel Name="DisconnectForm" Spacing="12" IsVisible="{Binding ConfirmsRemoval}"
+                        ctl:FormKeys.Cancel="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
+              <Border Classes="statement">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpDanger}" VerticalAlignment="Top" />
+                  <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
+                             Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
+                </Grid>
+              </Border>
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Name="RemovalPlace" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}"
+                             Text="{Binding RemovalPlace}" ctl:MachineRuns.InText="True" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
+                <Border Classes="terminal" ToolTip.Tip="{Binding ActionNote}" AutomationProperties.HelpText="{Binding ActionNote}">
+                  <Panel Margin="14,10">
+                    <SelectableTextBlock Name="RemovedLines" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding RemovesLines}"
+                                         Foreground="{DynamicResource KpDanger}" TextDecorations="Strikethrough" Text="{Binding RemovedLines}" />
+                    <SelectableTextBlock Name="RemovalCommand" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding !RemovesLines}"
+                                         Foreground="{DynamicResource KpInk}" Text="{Binding RemovedLines}" />
+                  </Panel>
+                </Border>
+              </StackPanel>
+              <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+                <StackPanel Grid.Column="1">
+                  <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
+                          Command="{Binding $parent[UserControl].((vm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                  <Button Name="ConfirmDisconnect" Classes="danger" Classes.busy="{Binding IsRunning}" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Classes="section" IsVisible="{Binding OffersRun}">
               <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !ChangesReach}">
                 <Button Classes.busy="{Binding IsRunning}" Name="RunConnection"
                         Classes.primary="{Binding !Removes}"
@@ -583,7 +619,13 @@
           </StackPanel>
           </Panel>
 
-          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsDone}">
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <Grid.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="ShowsDone" />
+                <Binding Path="!Connection.ConfirmsRemoval" FallbackValue="True" />
+              </MultiBinding>
+            </Grid.IsVisible>
             <TextBlock Text="{x:Static res:Strings.EscCloses}" />
             <StackPanel Grid.Column="1">
               <Button Name="CloseSheet" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" />

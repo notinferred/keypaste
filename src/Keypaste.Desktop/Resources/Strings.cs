@@ -326,8 +326,9 @@ public static class Strings
     public static string DigitsRange => Manager.GetString("DigitsRange", CultureInfo.CurrentUICulture)!;
     public static string DisableAutomaticUpdates => Manager.GetString("DisableAutomaticUpdates", CultureInfo.CurrentUICulture)!;
     public static string Discard => Manager.GetString("Discard", CultureInfo.CurrentUICulture)!;
-    public static string Disconnect => Manager.GetString("Disconnect", CultureInfo.CurrentUICulture)!;
+    public static string DisconnectAskedValue => Manager.GetString("DisconnectAskedValue", CultureInfo.CurrentUICulture)!;
     public static string DisconnectLabel => Manager.GetString("DisconnectLabel", CultureInfo.CurrentUICulture)!;
+    public static string DisconnectStatementValue => Manager.GetString("DisconnectStatementValue", CultureInfo.CurrentUICulture)!;
     public static string DisconnectValue => Manager.GetString("DisconnectValue", CultureInfo.CurrentUICulture)!;
     public static string Dismiss => Manager.GetString("Dismiss", CultureInfo.CurrentUICulture)!;
     public static string DismissValue => Manager.GetString("DismissValue", CultureInfo.CurrentUICulture)!;
@@ -615,6 +616,8 @@ public static class Strings
     public static string KeypasteMovedTurnOnAgain => Manager.GetString("KeypasteMovedTurnOnAgain", CultureInfo.CurrentUICulture)!;
     public static string KeypasteOnThisComputer => Manager.GetString("KeypasteOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string KeypasteOpensOnlyWebAddressesStartingHttpX58cb44 => Manager.GetString("KeypasteOpensOnlyWebAddressesStartingHttpX58cb44", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteRemovesTheseLines => Manager.GetString("KeypasteRemovesTheseLines", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteRunsThisCommand => Manager.GetString("KeypasteRunsThisCommand", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsAvailable => Manager.GetString("KeypasteValueIsAvailable", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsReady => Manager.GetString("KeypasteValueIsReady", CultureInfo.CurrentUICulture)!;
     public static string KeypasteVersionValue => Manager.GetString("KeypasteVersionValue", CultureInfo.CurrentUICulture)!;

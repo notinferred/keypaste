@@ -123,7 +123,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
     /// <summary>What the sheet is headed by.</summary>
     internal string Title =>
-        Removes ? $"Disconnect {Client.DisplayName}"
+        Removes ? UseText.DisconnectAsked(Client.DisplayName)
         : ChangesReach ? UseText.VaultsCanReach(Client.DisplayName)
         : $"Connect {Client.DisplayName}";
 
@@ -216,14 +216,39 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal partial string ActionTip { get; private set; } = string.Empty;
 
     /// <summary>The action's words: Add it for me, Disconnect, or Save.</summary>
-    internal string ActionLabel => Removes ? Resources.Strings.Disconnect : ChangesReach ? Resources.Strings.Save : Resources.Strings.AddItForMe;
+    internal string ActionLabel => Removes ? UseText.Disconnect(Client.DisplayName) : ChangesReach ? Resources.Strings.Save : Resources.Strings.AddItForMe;
+
+    /// <summary>Whether Disconnect waits in DESIGN's Confirmation form: its plan is ready and has not run.</summary>
+    internal bool ConfirmsRemoval => Removes && HasPlan && !HasMessage;
+
+    /// <summary>The form's one boxed statement: what Disconnect removes, and that the tool's rules here stay.</summary>
+    internal string RemovalStatement => UseText.DisconnectStatement(Client.DisplayName);
+
+    /// <summary>What Disconnect changes, over its lines: the lines it removes from a file, or the tool's command it runs.</summary>
+    [ObservableProperty]
+    internal partial string RemovalHeading { get; private set; } = string.Empty;
+
+    /// <summary>Whether Disconnect removes lines from a file, drawn struck through, rather than running the tool's command.</summary>
+    internal bool RemovesLines => RemovalPlace.Length > 0;
+
+    /// <summary>The file Disconnect edits, shortened to the home; empty for a tool's own command.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemovesLines))]
+    internal partial string RemovalPlace { get; private set; } = string.Empty;
+
+    /// <summary>Exactly what goes: keypaste's entry as the file starts it, or the command run.</summary>
+    [ObservableProperty]
+    internal partial string RemovedLines { get; private set; } = string.Empty;
 
     /// <summary>Whether a plan is ready to run.</summary>
     internal bool HasPlan => Pending is not null;
 
+    /// <summary>Whether the run's own button and note show: a plan to connect or change vaults; Disconnect has its form.</summary>
+    internal bool OffersRun => HasPlan && !Removes;
+
     /// <summary>What the last action did, or why it could not.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(ConfirmsRemoval))]
     internal partial string Message { get; private set; } = string.Empty;
 
     internal bool HasMessage => Message.Length > 0;
@@ -280,7 +305,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal AsyncRelayCommand OpenInstallLinkCommand { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlan))]
+    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval), nameof(OffersRun))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial McpSetupPlan? Pending { get; set; }
 
@@ -428,6 +453,30 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         Pending = plan;
         Describe(plan, []);
+        DescribeRemoval(plan, reading);
+    }
+
+    /// <summary>Fills the form's lines from the plan: the entry the file holds for keypaste, or the tool's command.</summary>
+    private void DescribeRemoval(McpSetupPlan plan, McpEntryReading reading)
+    {
+        if (plan.Steps.OfType<McpConfigEdit>().FirstOrDefault() is { } edit)
+        {
+            RemovalHeading = Resources.Strings.KeypasteRemovesTheseLines;
+            RemovalPlace = Shortened(edit.Path);
+            RemovedLines = reading.Launch is { } launch
+                ? $"\"{McpClientCatalog.ServerName}\": {{ \"command\": {Quoted(launch.Command)}, \"args\": [{string.Join(", ", launch.Arguments.Select(Quoted))}] }}"
+                : $"\"{McpClientCatalog.ServerName}\": {{ … }}";
+        }
+        else
+        {
+            RemovalHeading = Resources.Strings.KeypasteRunsThisCommand;
+            RemovalPlace = string.Empty;
+            RemovedLines = plan.Display;
+        }
+
+        OnPropertyChanged(nameof(ConfirmsRemoval));
+
+        static string Quoted(string text) => $"\"{System.Text.Json.JsonEncodedText.Encode(text).Value}\"";
     }
 
     private async Task ConfirmAsync()

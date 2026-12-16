@@ -69,7 +69,7 @@ In Agents, + (Connect an AI tool…) lists the tools found on this computer. Con
 keypaste setup --remove
 ```
 
-Or Disconnect… in Agents. Neither erases what an agent already received; rotate a credential at its provider when that matters.
+Or Disconnect… in Agents, which asks first, showing exactly the lines it removes from the tool's settings file, or the tool's own command it runs, with Cancel as the default. Its rules in keypaste stay. Neither erases what an agent already received; rotate a credential at its provider when that matters.
 
 ## Next steps
 
