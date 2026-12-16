@@ -716,7 +716,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
 
-        Assert.StartsWith("This link was made on share.example.org, not keypaste.com.", Visible<TextBlock>(window, "ReceiveStatus").Text, StringComparison.Ordinal);
+        Assert.StartsWith("This link was made on share.example.org, not keypaste.com, and keypaste fetches it from there.", Visible<TextBlock>(window, "ReceiveStatus").Text, StringComparison.Ordinal);
         Assert.DoesNotContain(_server.Requests, request => request.Uri.Host == "share.example.org");
 
         Press(window, Visible<Button>(window, "OpenReceived"));
