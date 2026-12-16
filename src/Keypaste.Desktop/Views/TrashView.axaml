@@ -141,7 +141,7 @@
                   <Button Name="PurgeButton" Classes="danger" Command="{Binding PurgeCommand}" IsVisible="{Binding !HasSeveralSelected}" Content="{x:Static res:Strings.DeleteForever}" AutomationProperties.Name="{x:Static res:Strings.DeleteForever}" />
                 </StackPanel>
               </Grid>
-              <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
+              <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
               <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.Details}" IsVisible="{Binding !HasSeveralSelected}" />
               <Border Classes="group boxed" IsVisible="{Binding !HasSeveralSelected}" ctl:FieldRow.FixedLabelWidth="206">
                 <ctl:GroupedRows>
@@ -199,7 +199,6 @@
           </StackPanel>
         </Border>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
           <StackPanel Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
             <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />

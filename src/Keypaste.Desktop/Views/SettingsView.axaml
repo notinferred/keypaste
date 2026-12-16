@@ -829,7 +829,6 @@
           <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
           <views:AccountSignInView DataContext="{Binding SignIn}" />
           <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
             <StackPanel Grid.Column="1">
               <Button Name="AccountSendSignInAgain" Content="{x:Static res:Strings.SendAgain}" Command="{Binding SignIn.SendAgainCommand}" />
               <Button Name="AccountCancelSignIn" Content="{x:Static res:Strings.Cancel}" Command="{Binding SignIn.StopCommand}" />

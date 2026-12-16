@@ -210,7 +210,6 @@
               <Button x:Name="CreateItem" Classes="primary" IsVisible="{Binding !IsChoosingTemplate}" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[views:NewItemSheet].((vm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
             </StackPanel>
         </Grid>
-        <TextBlock x:Name="NewItemKeysHint" DockPanel.Dock="Top" Classes="caption hint" HorizontalAlignment="Right" Margin="0,0,0,8" IsVisible="{Binding !IsChoosingTemplate, FallbackValue=False}" Text="{x:Static res:Strings.NewItemKeysHint}" />
 
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">

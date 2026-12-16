@@ -400,7 +400,6 @@
   <data name="UnlockCardTitle" xml:space="preserve"><value>keypaste: unlock</value></data>
   <data name="ExpiredNothingWasGiven" xml:space="preserve"><value>Expired, nothing was given</value></data>
   <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
-  <data name="ReturnUnlocksEscCloses" xml:space="preserve"><value>Return unlocks · Esc closes</value></data>
   <data name="UnlockWithAKeyFileToo" xml:space="preserve"><value>Unlock with a key file too</value></data>
   <data name="UnlockWithAYubiKeyToo" xml:space="preserve"><value>Unlock with a YubiKey too</value></data>
   <data name="UnlockWithTouchId" xml:space="preserve"><value>Unlock with Touch ID</value></data>
@@ -1331,7 +1330,6 @@
   <data name="AllKinds" xml:space="preserve"><value>All kinds</value></data>
   <data name="SavedSearches" xml:space="preserve"><value>Saved searches</value></data>
   <data name="SaveThisSearchValue" xml:space="preserve"><value>Save this search “{0}”</value></data>
-  <data name="EscClears" xml:space="preserve"><value>Esc clears</value></data>
   <data name="SearchValueItems" xml:space="preserve"><value>Search {0} items</value></data>
   <data name="CreateVaultLabel" xml:space="preserve"><value>Create vault…</value></data>
   <data name="OpenKeePassFileLabel" xml:space="preserve"><value>Open KeePass file…</value></data>
@@ -1348,7 +1346,6 @@
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>Deleted {0}. It stays in the item's history.</value></data>
   <data name="ClickNameOrValueToEdit" xml:space="preserve"><value>Click a name or value to edit</value></data>
-  <data name="NewItemKeysHint" xml:space="preserve"><value>Tab moves to the next field · Esc discards</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
   <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
@@ -1408,8 +1405,6 @@
   <data name="NothingWasLinkedCopyTheLine" xml:space="preserve"><value>Nothing was linked. You can add the line below yourself.</value></data>
   <data name="KeypasteCouldNotLinkCopyTheLine" xml:space="preserve"><value>keypaste couldn&apos;t link the command. You can add the line below yourself.</value></data>
   <data name="OpenAKeePassFile" xml:space="preserve"><value>Open a KeePass file</value></data>
-  <data name="ReturnUnlocks" xml:space="preserve"><value>Return unlocks</value></data>
-  <data name="EnterUnlocks" xml:space="preserve"><value>Enter unlocks</value></data>
   <data name="UnlockingAnswersNoneOfThese" xml:space="preserve"><value>Unlocking answers none of these.</value></data>
   <data name="HardwareKey" xml:space="preserve"><value>Hardware key</value></data>
   <data name="InsertYourKeyThenTouchIt" xml:space="preserve"><value>Insert your key, then touch it</value></data>
@@ -1437,8 +1432,6 @@
   <data name="NoAdministratorPassword" xml:space="preserve"><value>No administrator password? Add this line instead</value></data>
   <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
   <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>
-  <data name="EscCancels" xml:space="preserve"><value>Esc cancels</value></data>
-  <data name="EscCloses" xml:space="preserve"><value>Esc closes</value></data>
   <data name="SendTheTwoSeparately" xml:space="preserve"><value>Send the two separately</value></data>
   <data name="ConnectSheetSub" xml:space="preserve"><value>keypaste adds itself to an AI tool's settings, so the tool asks keypaste for what it needs.</value></data>
   <data name="RemovalRemovedLabel" xml:space="preserve"><value>Removed</value></data>

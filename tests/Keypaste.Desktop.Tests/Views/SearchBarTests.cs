@@ -114,19 +114,18 @@ public sealed class SearchBarTests
         Assert.Contains("focused", shell.Named<Panel>("Bar").Classes);
         Assert.Equal(0, shell.Named<Border>("Ring").Opacity);
 
-        // The edit line stays while a search shows, after the field lets go, with Esc clears and the ×.
+        // The edit line stays while a search shows, after the field lets go, with the ×; no line says what Esc does.
         shell.Shell.SearchBar.Run("wor");
         shell.Window.FocusManager!.Focus(null);
         RenderedShell.Drain();
         Assert.Equal(new Thickness(0, 0, 0, 1.5), box.BorderThickness);
         Assert.DoesNotContain("focused", shell.Named<Panel>("Bar").Classes);
-        Assert.True(shell.Named<TextBlock>("EscHint").IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "Esc clears");
         Assert.True(shell.Named<Button>("Go").IsEffectivelyVisible);
 
         shell.Shell.SearchBar.Clear();
         RenderedShell.Drain();
         Assert.Equal(default, box.BorderThickness);
-        Assert.False(shell.Named<TextBlock>("EscHint").IsEffectivelyVisible);
     });
 
     /// <summary>Clear search in an empty list's place leaves with that list, so the keyboard goes to the list it brings back rather than to nothing.</summary>
@@ -316,13 +315,11 @@ public sealed class SearchBarTests
 
         Find(shell);
         Assert.False(go.IsVisible, "× shows with nothing to clear");
-        Assert.False(shell.Named<TextBlock>("EscHint").IsVisible);
 
         // Typing suggests; Return searches, and only then is there a search to clear.
         WindowInput.Type(shell.Window, "wor");
         RenderedShell.Drain();
         Assert.False(go.IsVisible, "× shows before a search runs");
-        Assert.True(shell.Named<TextBlock>("EscHint").IsVisible);
         Assert.Equal("arrow-right", bar.GoIcon);
         Assert.Equal(string.Empty, shell.Shell.Search);
         Assert.Contains(entries.Rows, row => row.Title == "netflix");

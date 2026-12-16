@@ -162,9 +162,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
   </Style>
-  <!-- A quiet line that says how to work a pane, such as how to edit. -->
+  <!-- A quiet helper line with something to know, such as how to edit; muted, since dim does not read at 4.5:1. -->
   <Style Selector=":is(TextBlock).hint">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
   </Style>
 

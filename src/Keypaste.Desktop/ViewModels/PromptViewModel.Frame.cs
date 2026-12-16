@@ -2,21 +2,15 @@ namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>
 /// The parts every card's one frame shows, top to bottom: who asks and what for in the header, a headline in the mono and a
-/// meta line, the answers, the line saying what Always allow keeps, the timer and the footer (DESIGN's approval card family).
+/// meta line, the answers, the line saying what Always allow keeps, and the timer (DESIGN's approval card family).
 /// </summary>
 internal abstract partial class PromptViewModel
 {
     /// <summary>The longest headline a card shows before it trims, so nothing a requester names moves the answers (THREATS.md T-2).</summary>
     internal const int HeadlineLength = 48;
 
-    /// <summary>The footer's words: Escape denies, and no key answers otherwise until a click or Tab puts focus on a button.</summary>
-    internal const string FooterText = "Esc denies";
-
     // Instance members because a compiled binding reads the card's model, not a type's constants.
 #pragma warning disable CA1822
-
-    /// <summary>The footer as the card binds it.</summary>
-    internal string Footer => FooterText;
 
     /// <summary>An expired card's words as the card binds them.</summary>
     internal string ExpiredWords => ExpiredText;

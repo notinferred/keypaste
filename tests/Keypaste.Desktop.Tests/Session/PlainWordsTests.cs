@@ -26,7 +26,8 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// What the app shows and a screen reader says holds item, stage, project, allowance, what an agent
 /// can see, KeePass database, AI tool, always allow, rule, category and one-time code, never the words those replaced.
-/// A program's own environment, the variables it runs with, keeps that word.
+/// A program's own environment, the variables it runs with, keeps that word. Nothing says what a key does, such as "Esc closes":
+/// the keys work and menus show their shortcuts, but a sentence about a key only takes room.
 /// </summary>
 /// <remarks>
 /// Commands, flags, file names, environment variables, <c>kp://</c> references and backticked names
@@ -41,6 +42,10 @@ public sealed partial class PlainWordsTests
     [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?)|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
+    // A key as a sentence's subject, "Return unlocks" or "Esc to close", or "press Esc"; "Enter the password" and "Return to the list" are verbs.
+    [GeneratedRegex(@"(?-i:\b(?:Return|Enter|Esc|Escape|Tab)\b) +[a-z]+s\b|(?-i:\b(?:Esc|Escape|Tab)\b) +to [a-z]+|\bpress (?:Return|Enter|Esc|Escape|Tab)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex KeyInstruction();
+
     // A shell variable, such as PowerShell's $PROFILE, is machine text like a flag or a file name.
     [GeneratedRegex(@"`[^`]*`|--[a-z][a-z-]*|\bkeypaste [a-z]+(?: (?:revoke|verify))?|\b[a-z]+(?:_[a-z]+)+\b|(?:\b[\w-]+)?\.(?:toml|jsonl?|kdbx)\b|\bKEYPASTE_[A-Z_]+\b|\$[A-Z_]+\b|kp://\S*")]
     private static partial Regex Interface();
@@ -53,6 +58,23 @@ public sealed partial class PlainWordsTests
             .Select(label => label.Key + ": " + label.Value);
 
         Assert.Empty(found);
+    }
+
+    [Fact]
+    public void NoLabelInTheResources_SaysWhatAKeyDoes()
+    {
+        var found = LanguageAndRegionTests.Labels()
+            .Where(label => KeyInstruction().IsMatch(label.Value))
+            .Select(label => label.Key + ": " + label.Value);
+
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void TheMatcher_FindsKeySentencesAndPassesTheVerbEnter()
+    {
+        Assert.All(new[] { "Return unlocks · Esc closes", "Esc denies", "Tab moves to the next field", "Esc to close", "Press Return to finish." }, said => Assert.Matches(KeyInstruction(), said));
+        Assert.All(new[] { "Enter the master password to unlock.", "Enter full screen", "Return to the list", "Copy ⌘C" }, said => Assert.DoesNotMatch(KeyInstruction(), said));
     }
 
     [Fact]
@@ -534,6 +556,7 @@ public sealed partial class PlainWordsTests
     private static List<string> Offending(IEnumerable<(string Where, string Text)> said) =>
         [.. said.SelectMany(item => Retired()
             .Matches(Interface().Replace(item.Text, " "))
+            .Concat(KeyInstruction().Matches(item.Text))
             .Select(match => $"{item.Where}: '{match.Value}' in {item.Text}"))
             .Distinct(StringComparer.Ordinal)];
 }

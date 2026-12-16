@@ -25,7 +25,6 @@
 
         <!-- Before it opens: Open, which agrees to a host, spends the view once the sheet has said how often it opens, or asks again. -->
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsStatus}">
-          <TextBlock Text="{x:Static res:Strings.EscCloses}" />
           <StackPanel Grid.Column="1">
             <Button x:Name="CloseReceive" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
             <Button x:Name="OpenReceived"
@@ -72,7 +71,6 @@
 
         <!-- Once open: Add to vault, the one primary; an item's field behind its own form. -->
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsOpenedActions}">
-          <TextBlock Text="{x:Static res:Strings.EscCloses}" />
           <StackPanel Grid.Column="1">
             <Button x:Name="CloseReceived" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
             <Button x:Name="AddReceivedToVault"

@@ -46,9 +46,6 @@
     <Style Selector="Border.unlock-card TextBlock.card-muted">
       <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
-    <Style Selector="Border.unlock-card TextBlock.card-foot">
-      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    </Style>
     <Style Selector="Border.unlock-card TextBlock.card-message.error">
       <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
     </Style>
@@ -176,7 +173,6 @@
 
       <!-- A YubiKey, or a key file other than the remembered one, is given only on the window's form, which this opens awake as the person's press of Unlock does. -->
       <Button Name="CardOpenKeypaste" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding NeedsTheWindow}" Content="{x:Static res:Strings.OpenKeypaste}" />
-      <TextBlock Classes="card-foot size-11-5" Text="{x:Static res:Strings.ReturnUnlocksEscCloses}" />
       </StackPanel>
 
       <!-- Every request left unanswered: the card stays to say so until the person dismisses it, as the card family's Expired does. -->

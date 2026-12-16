@@ -106,7 +106,6 @@
               <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="0,0,0,12" Text="{Binding Title}" />
                 <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
-                  <TextBlock Text="{x:Static res:Strings.EscCloses}" />
                   <StackPanel Grid.Column="1">
                     <Button Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
                   </StackPanel>

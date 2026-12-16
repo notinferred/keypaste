@@ -5,8 +5,8 @@
              x:Class="Keypaste.Desktop.Views.PromptFoot"
              x:DataType="vm:PromptViewModel">
 
-  <!-- Under the answers: the line saying what Always allow keeps, the timer, then the footer. An expired card shows, in the
-       answers' place, that nothing was given, and its footer says when it was asked and offers Dismiss. -->
+  <!-- Under the answers: the line saying what Always allow keeps, then the timer. An expired card shows, in the answers'
+       place, that nothing was given, and under it when it was asked and Dismiss. -->
   <StackPanel Spacing="12">
     <Border Name="Expired" Classes="claim-expired" IsVisible="{Binding IsExpired}">
       <StackPanel Orientation="Horizontal" Spacing="10">
@@ -18,10 +18,9 @@
     <ProgressBar Name="TimeBar" Classes="claim-time" Classes.agent="{Binding AsksFromAgent}" Value="{Binding TimeLeft}"
                  AutomationProperties.Name="{Binding DeniesIn}" IsVisible="{Binding !IsExpired}" />
     <Border Classes="claim-rule" IsVisible="{Binding IsExpired}" />
-    <DockPanel>
-      <Button Name="Dismiss" DockPanel.Dock="Right" Classes="link claim-dismiss" Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsExpired}" />
-      <TextBlock Name="FooterText" Classes="claim-foot-line size-11-5" VerticalAlignment="Center" Text="{Binding Footer}" IsVisible="{Binding !IsExpired}" />
-      <TextBlock Name="ExpiredDetail" Classes="claim-foot-line size-11-5" VerticalAlignment="Center" Text="{Binding ExpiredDetail}" IsVisible="{Binding IsExpired}" />
+    <DockPanel IsVisible="{Binding IsExpired}">
+      <Button Name="Dismiss" DockPanel.Dock="Right" Classes="link claim-dismiss" Content="Dismiss" Command="{Binding DismissCommand}" />
+      <TextBlock Name="ExpiredDetail" Classes="claim-foot-line size-11-5" VerticalAlignment="Center" Text="{Binding ExpiredDetail}" />
     </DockPanel>
   </StackPanel>
 

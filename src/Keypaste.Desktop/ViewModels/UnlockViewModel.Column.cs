@@ -38,14 +38,6 @@ internal sealed partial class UnlockViewModel
     /// <summary>Whether the column shows Unlock under the field: where no Touch ID or Windows Hello leads, or a key file or YubiKey is chosen.</summary>
     internal bool ShowsUnlockButton => !IsAsleep && (!OffersQuickUnlock || HasKeyfile || UsesHardwareKey);
 
-    /// <summary>The key the field says unlocks: Return on a Mac, Enter elsewhere.</summary>
-#pragma warning disable CA1822
-    internal string ReturnHint => OperatingSystem.IsMacOS() ? Strings.ReturnUnlocks : Strings.EnterUnlocks;
-#pragma warning restore CA1822
-
-    /// <summary>Whether the field says Return unlocks: something is typed and Return presses Unlock.</summary>
-    internal bool ShowsReturnHint => MaskedLength > 0 && UnlocksOnReturn && !Busy;
-
     /// <summary>Shows first run's form step, as a vault chosen or handed to the screen does.</summary>
     private void FollowSelection()
     {

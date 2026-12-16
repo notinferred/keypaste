@@ -9,7 +9,7 @@
       card.filled       the same on the panel: MCP client cards, forms
       dialog            DESIGN's sheet-box: surface, ring-surface, radius 12, shadow, padding 22 / 24 / 18
       dialog.sheet      a window-level sheet: 520 wide, centred, its top 84 px down the window over the scrim
-      sheet-foot        a sheet's footer: the hint at the left in dim, the buttons at the right 8 apart
+      sheet-foot        a sheet's footer: a helper line at the left in muted, the buttons at the right 8 apart
       toast             DESIGN's toast: 36 px, surface, ring-surface, radius 12, shadow
       backdrop          the modal scrim behind a dialog
       field             a read-only value in a field-shaped box (a kp:// reference)
@@ -53,7 +53,7 @@
   </Style>
   <Style Selector="Grid.sheet-foot > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

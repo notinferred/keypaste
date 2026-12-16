@@ -117,8 +117,6 @@
                            RevealSource="{Binding MasterRevealed}"
                            IsEnabled="{Binding CanTypePassword}"
                            AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
-          <TextBlock Name="ReturnHint" Classes="fw-note size-12-5" Margin="0,0,30,0" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False"
-                     Text="{Binding ReturnHint}" IsVisible="{Binding ShowsReturnHint}" />
         </Panel>
         <!-- The message's line is kept while empty, so a refusal never moves what is under it. -->
         <TextBlock Name="PasswordMessage" Classes="fw-note size-12-5 form-message" Classes.error="{Binding IsError}" Margin="0,8,0,0" MinHeight="18" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
