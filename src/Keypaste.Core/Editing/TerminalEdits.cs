@@ -476,6 +476,11 @@ public static partial class TerminalEdits
 
         var written = plan.Keys[0];
 
+        if (ComposedRefusal(vault, set.Key, value, written) is { } composed)
+        {
+            return Refused(EditRefusalKind.Invalid, composed);
+        }
+
         if (written.Change == EnvWriteChange.Unchanged)
         {
             return new EditCheck
@@ -510,6 +515,22 @@ public static partial class TerminalEdits
         }
 
         return Ready(new EditPreview(EditAction.EnvSet, on, changes) { Entry = written.Entry, Plan = plan });
+    }
+
+    /// <summary>
+    /// Why a variable's value that mixes text with another item's field is refused, or null: it would be refused wherever it leaves,
+    /// and deciding such a value by every item it draws on is not built yet, so it is refused where it is written, saying what works.
+    /// </summary>
+    private static string? ComposedRefusal(Vault vault, string key, string value, EnvKeyWrite written)
+    {
+        if (FieldReferences.IsReference(value) || !KeePassPlaceholders.Holds(value)
+            || KeePassPlaceholders.Planted(value, Held(vault, written.Entry, [written.Field]), written.Field).Refused is not { } refused
+            || !KeePassPlaceholders.ReachesAnotherItem(refused))
+        {
+            return null;
+        }
+
+        return $"{Name(key)} {refused.Reason}, and a value can't yet be built from another item's field; set {Name(key)} to the whole value, or to a whole reference to that field with --type reference";
     }
 
     private static EditCheck CheckEnvRemove(Vault vault, EnvRemoveKey remove)
