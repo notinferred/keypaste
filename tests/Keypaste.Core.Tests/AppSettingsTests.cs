@@ -597,7 +597,7 @@ public sealed class AppSettingsTests : IDisposable
         var text = File.ReadAllText(SettingsFile);
         Assert.DoesNotContain("table_", text, StringComparison.Ordinal);
 
-        var window = new WindowLayout(1, 2, 800, 600, WindowMode.Maximized, true, 150, "items:title:desc,log:actor:asc", "log:84,150,60,300,200,100");
+        var window = new WindowLayout(1, 2, 800, 600, WindowMode.Maximized, true, 150, "items:title:desc,trash:title:asc");
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Window = window }));
 
         Assert.Equal(window, AppSettings.Load(SettingsFile).Window);
@@ -611,13 +611,23 @@ public sealed class AppSettingsTests : IDisposable
     [InlineData("")]
     public void A_tables_hand_edited_text_reads_as_its_own_way_and_costs_nothing_else(string text)
     {
-        File.WriteAllText(SettingsFile, $"[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"{text}\"\ntable_widths = \"{text}\"\n");
+        File.WriteAllText(SettingsFile, $"[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"{text}\"\n");
 
         var window = AppSettings.Load(SettingsFile).Window;
 
         Assert.NotNull(window);
         Assert.Null(window.TableSorts);
-        Assert.Null(window.TableWidths);
+    }
+
+    [Fact]
+    public void An_earlier_apps_table_widths_are_read_past_and_dropped_at_the_next_save()
+    {
+        File.WriteAllText(SettingsFile, "[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"items:url:asc\"\ntable_widths = \"log:84,120,90,300,200,100\"\n");
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
+
+        Assert.Equal("items:url:asc", AppSettings.Load(SettingsFile).TableSorts);
+        Assert.DoesNotContain("table_widths", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 
     [Theory]

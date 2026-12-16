@@ -86,7 +86,8 @@ public sealed record AppSettings
     internal const string WindowSidebarHiddenKey = "sidebar_hidden";
     internal const string WindowZoomKey = "zoom";
     internal const string WindowTableSortsKey = "table_sorts";
-    internal const string WindowTableWidthsKey = "table_widths";
+    /// <summary>Where an earlier app kept the widths of resized tables; no table is resized now, so the next save drops it.</summary>
+    internal const string RetiredTableWidthsKey = "table_widths";
     internal const string LogSectionName = "log";
     internal const string LogKeepDaysKey = "keep_days";
     internal const string RecommendationsSectionName = "recommendations";
@@ -131,7 +132,7 @@ public sealed record AppSettings
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
     private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
-    private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, WindowTableWidthsKey];
+    private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, RetiredTableWidthsKey];
 
     private static readonly string[] _header =
     [
@@ -200,9 +201,6 @@ public sealed record AppSettings
 
     /// <summary>The column each sorted table runs by, as the window layout keeps it, or null.</summary>
     public string? TableSorts => Window?.TableSorts;
-
-    /// <summary>Each resized table's column shares, as the window layout keeps it, or null.</summary>
-    public string? TableWidths => Window?.TableWidths;
 
     /// <summary>How many days the vault's owner keeps the agent log for, or <see cref="AuditRetention.Forever"/>; a year until chosen.</summary>
     /// <value>Never below <see cref="AuditRetention.MinimumDays"/>; a shorter period is lengthened on the way in.</value>
@@ -751,11 +749,6 @@ public sealed record AppSettings
         {
             writer.Text(WindowTableSortsKey, sorts, "the column each sorted table runs by");
         }
-
-        if (layout.TableWidths is { } widths)
-        {
-            writer.Text(WindowTableWidthsKey, widths, "each resized table's column shares");
-        }
     }
 
     private static bool TryWrite(TomlWriter writer, IEnumerable<TomlPair> pairs)
@@ -841,8 +834,7 @@ public sealed record AppSettings
                 table.TryGet(WindowStateKey, out var state) && state.Value.Kind == TomlValueKind.Text ? state.Value.Text : null,
                 table.TryGet(WindowSidebarHiddenKey, out var hidden) && hidden.Value.Kind == TomlValueKind.Number && hidden.Value.Number != 0,
                 ZoomText(table),
-                TextOf(table, WindowTableSortsKey),
-                TextOf(table, WindowTableWidthsKey))
+                TextOf(table, WindowTableSortsKey))
             : null;
 
     // Written as a string, as the bounds are, so a hand edit such as "-50" stays this key's own problem: the file's reader refuses a bare negative number, and with it the whole file.

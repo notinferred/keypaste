@@ -29,19 +29,6 @@ public sealed class SortAndSizeTablesTests
         shell.Frame();
     }
 
-    /// <summary>A table of six columns, the narrowest two fixed and the rest shares, to size.</summary>
-    private static TableState Sized() => new(
-        "sized",
-        [
-            new("time", () => "Time", 84, IsShare: false, Least: 84, IsTime: true),
-            new("actor", () => "Actor", 110, IsShare: false, Least: 56),
-            new("action", () => "Action", 100, IsShare: false, Least: 56),
-            new("secrets", () => "Values", 1.2, IsShare: true, Least: 64),
-            new("where", () => "Where", 1, IsShare: true, Least: 56),
-            new("result", () => "Result", 0.8, IsShare: true, Least: 120),
-        ],
-        new TableOrder("time", Descending: true, AsRowsArrive: true));
-
     private static List<string> Secrets(LogViewModel log) => [.. log.Rows.Select(row => row.Secrets)];
 
     private static RenderedShell ShellWith(string prefix, int width, int height, params string[] titles)
@@ -136,57 +123,23 @@ public sealed class SortAndSizeTablesTests
     }
 
     [Fact]
-    public void Resizing_moves_one_edge_and_stops_at_each_columns_least()
-    {
-        var table = Sized();
-        double[] drawn = [84, 110, 100, 300, 200, 100];
-
-        table.Resize("actor", 0, drawn);
-        Assert.Null(table.Widths);
-
-        table.Resize("actor", 30, drawn);
-        Assert.Equal([84d, 140d, 70d, 300d, 200d, 100d], table.Widths!);
-
-        table.Resize("actor", -1000, drawn);
-        Assert.Equal([84d, 56d, 154d, 300d, 200d, 100d], table.Widths!);
-
-        table.Resize("actor", 1000, drawn);
-        Assert.Equal([84d, 154d, 56d, 300d, 200d, 100d], table.Widths!);
-    }
-
-    [Fact]
-    public void An_edge_beside_a_dropped_column_moves_the_next_column_showing()
-    {
-        var table = Sized();
-        double[] drawn = [84, 110, 100, 300, 0, 140];
-
-        table.Resize("secrets", 20, drawn);
-
-        Assert.Equal(320, table.Widths![3]);
-        Assert.Equal(120, table.Widths![5]);
-        Assert.True(table.Widths![4] > 0, "the Where column comes back with a width");
-    }
-
-    [Fact]
     public void Each_table_reads_back_what_it_kept_and_leaves_anything_else_as_its_own()
     {
         var states = new TableStates();
         Assert.Null(states.SortsText);
-        Assert.Null(states.WidthsText);
 
         states.Items.Press(TableStates.Url);
         states.Trash.Press(TableStates.Title);
 
-        var read = TableStates.Read(states.SortsText, states.WidthsText);
+        var read = TableStates.Read(states.SortsText);
 
         Assert.Equal("items:url:asc,trash:title:asc", states.SortsText);
         Assert.Equal(states.Items.Order, read.Items.Order);
         Assert.Equal(states.Trash.Order, read.Trash.Order);
 
-        var odd = TableStates.Read("items:password:asc,trash:title:up,nothing", "items:1,2;log:1,2,3,4,5,x");
+        var odd = TableStates.Read("items:password:asc,trash:title:up,nothing");
 
         Assert.Equal(TableStates.Modified, odd.Items.Order?.Column);
-        Assert.Null(odd.Items.Widths);
         Assert.Equal(TableStates.Deleted, odd.Trash.Order!.Value.Column);
     }
 
@@ -239,7 +192,6 @@ public sealed class SortAndSizeTablesTests
 
         Assert.False(tables.CanRun());
         Assert.Null(shell.Shell.Tables.SortsText);
-        Assert.Null(shell.Shell.Tables.WidthsText);
 
         entries.SortByCommand.Press(TableStates.Username);
         Assert.True(tables.CanRun());
