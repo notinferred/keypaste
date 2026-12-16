@@ -26,7 +26,8 @@ public sealed class McpRunTests
         var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
         Directory.CreateDirectory(project);
         EnvSet(workspace, $"DEPLOY_KEY={_secret}");
-        EnvSet(workspace, "DATABASE_URL=pre-{S:DEPLOY_KEY}-post");
+        // {S:} names a field of its own item, so the spliced variable is written on DEPLOY_KEY's item, not an item of its own.
+        EnvSet(workspace, "DATABASE_URL=pre-{S:DEPLOY_KEY}-post", "--entry", "env/ci/DEPLOY_KEY");
         var pipe = $"keypaste-run-e2e-{Environment.ProcessId}-{Guid.NewGuid():n}"[..40];
 
         var environment = workspace.Environment;
@@ -90,16 +91,16 @@ public sealed class McpRunTests
 
         foreach (var allowed in lines.Skip(2).Take(3))
         {
-            Assert.Equal(("granted", "prompt", "env/ci/.env"), (allowed.GetProperty("decision").GetString(), allowed.GetProperty("method").GetString(), Assert.Single(allowed.GetProperty("entries").EnumerateArray()).GetString()));
+            Assert.Equal(("granted", "prompt", "env/ci/DEPLOY_KEY"), (allowed.GetProperty("decision").GetString(), allowed.GetProperty("method").GetString(), Assert.Single(allowed.GetProperty("entries").EnumerateArray()).GetString()));
         }
 
         Assert.StartsWith("sh -c", lines[2].GetProperty("command").GetString(), StringComparison.Ordinal);
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
     }
 
-    private static void EnvSet(Workspace workspace, string assignment)
+    private static void EnvSet(Workspace workspace, string assignment, params string[] options)
     {
-        using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, "project", "set", "ci", assignment, "--vault", workspace.Vault);
+        using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, ["project", "set", "ci", assignment, .. options, "--vault", workspace.Vault]);
         set.Send(Workspace.Master);
         set.CloseInput();
         Assert.Equal(0, set.WaitForExit());

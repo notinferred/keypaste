@@ -211,14 +211,26 @@ internal sealed class PromptScreen : IDisposable
                 $"reason={Text(window, "ReasonText")}",
         });
 
-        var withdrawn = window switch
+        var kind = window switch
         {
-            TerminalEditWindow => "edit-prompt withdrawn",
-            PairingWindow => "pair-prompt withdrawn",
-            FrameTrustWindow => "frame-prompt withdrawn",
-            ValuePromptWindow => "value-prompt withdrawn",
-            _ => "prompt withdrawn",
+            TerminalEditWindow => "edit-prompt",
+            PairingWindow => "pair-prompt",
+            FrameTrustWindow => "frame-prompt",
+            ValuePromptWindow => "value-prompt",
+            _ => "prompt",
         };
+
+        // A card whose asker gave up or whose time ran out stays up saying so until the person dismisses it.
+        if (window.DataContext is PromptViewModel prompt)
+        {
+            prompt.PropertyChanged += (_, changed) =>
+            {
+                if (changed.PropertyName == nameof(PromptViewModel.IsExpired) && prompt.IsExpired)
+                {
+                    Console.Out.WriteLine($"{kind} expired text={Footed(window, "ExpiredText")}");
+                }
+            };
+        }
 
         window.Closed += (_, _) =>
         {
@@ -227,11 +239,15 @@ internal sealed class PromptScreen : IDisposable
                 _open = null;
             }
 
-            Console.Out.WriteLine(withdrawn);
+            Console.Out.WriteLine($"{kind} withdrawn");
         };
     }
 
     private static string? Text(Window window, string name) => window.FindControl<TextBlock>(name)?.Text;
+
+    // The card's foot is a control of its own, whose names the window's name scope does not hold.
+    private static string? Footed(Window window, string name) =>
+        window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(block => block.Name == name)?.Text;
 
     private static IEnumerable<string?> Changes(Window window) =>
         window.FindControl<ItemsControl>("ChangesList")?.GetVisualDescendants().OfType<TextBlock>()

@@ -48,7 +48,7 @@ public sealed class DesktopApprovalTests
 
     [Theory]
     [MemberData(nameof(GivingUp))]
-    public void A_client_giving_up_takes_the_prompt_down_and_leaves_one_cancelled_line(string how)
+    public void A_client_giving_up_leaves_the_prompt_saying_it_expired_and_one_cancelled_line(string how)
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
@@ -70,9 +70,12 @@ public sealed class DesktopApprovalTests
                     break;
             }
 
-            app.WaitFor("^prompt withdrawn");
+            Assert.Contains("text=Expired, nothing was given.", app.WaitFor("^prompt expired"), StringComparison.Ordinal);
             Assert.DoesNotContain(bridge.Process.Output, line => line.Contains(_secret, StringComparison.Ordinal));
         }
+
+        app.Send("close");
+        app.WaitFor("^prompt withdrawn");
 
         var line = Assert.Single(WaitForLines(workspace, before));
         Assert.Equal(
@@ -95,7 +98,7 @@ public sealed class DesktopApprovalTests
             set.Send(edited);
             set.CloseInput();
             Assert.Contains(
-                $"command=keypaste set title=Let a terminal change {_entry}? warning=Any program you run could have sent this. Allow only a change you made.",
+                $"command=keypaste set title={_entry} warning=Any program you run could have sent this. Allow only a change you made.",
                 app.WaitFor("^edit-prompt command="),
                 StringComparison.Ordinal);
             Assert.DoesNotContain(app.Driver.Output, line => line.Contains(edited, StringComparison.Ordinal));
