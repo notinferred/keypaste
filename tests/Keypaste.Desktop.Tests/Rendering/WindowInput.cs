@@ -120,17 +120,26 @@ internal static class WindowInput
         Drain();
     }
 
+    // A key whose press closed its window, as Return unlocking a card does, has no window left to release into.
+    private static void ReleaseUnlessClosed(TopLevel window, PhysicalKey key)
+    {
+        if (window.PlatformImpl is not null)
+        {
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        }
+    }
+
     internal static void Enter(TopLevel window)
     {
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        ReleaseUnlessClosed(window, PhysicalKey.Enter);
         Drain();
     }
 
     internal static void Escape(TopLevel window)
     {
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        ReleaseUnlessClosed(window, PhysicalKey.Escape);
         Drain();
     }
 
