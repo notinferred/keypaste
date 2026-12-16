@@ -451,12 +451,10 @@ public static class Strings
     public static string FreeSoftwareUnderTheGNUAfferoGeneralXba93e5 => Manager.GetString("FreeSoftwareUnderTheGNUAfferoGeneralXba93e5", CultureInfo.CurrentUICulture)!;
     public static string FromValue => Manager.GetString("FromValue", CultureInfo.CurrentUICulture)!;
     public static string General => Manager.GetString("General", CultureInfo.CurrentUICulture)!;
-    public static string Generate => Manager.GetString("Generate", CultureInfo.CurrentUICulture)!;
     public static string GenerateANewPassword => Manager.GetString("GenerateANewPassword", CultureInfo.CurrentUICulture)!;
     public static string GenerateANewPasswordLabel => Manager.GetString("GenerateANewPasswordLabel", CultureInfo.CurrentUICulture)!;
     public static string GenerateAPassword => Manager.GetString("GenerateAPassword", CultureInfo.CurrentUICulture)!;
     public static string GenerateAValue => Manager.GetString("GenerateAValue", CultureInfo.CurrentUICulture)!;
-    public static string GeneratePassword => Manager.GetString("GeneratePassword", CultureInfo.CurrentUICulture)!;
     public static string GeneratePasswordXf22f07 => Manager.GetString("GeneratePasswordXf22f07", CultureInfo.CurrentUICulture)!;
     public static string GenerateValueLabel => Manager.GetString("GenerateValueLabel", CultureInfo.CurrentUICulture)!;
     public static string GeneratedPasswordIsGone => Manager.GetString("GeneratedPasswordIsGone", CultureInfo.CurrentUICulture)!;
@@ -472,7 +470,6 @@ public static class Strings
     public static string GiveItAName => Manager.GetString("GiveItAName", CultureInfo.CurrentUICulture)!;
     public static string GoToField => Manager.GetString("GoToField", CultureInfo.CurrentUICulture)!;
     public static string GoesInValue => Manager.GetString("GoesInValue", CultureInfo.CurrentUICulture)!;
-    public static string Group => Manager.GetString("Group", CultureInfo.CurrentUICulture)!;
     public static string GroupAndSortThisList => Manager.GetString("GroupAndSortThisList", CultureInfo.CurrentUICulture)!;
     public static string GroupBy => Manager.GetString("GroupBy", CultureInfo.CurrentUICulture)!;
     public static string GroupByDate => Manager.GetString("GroupByDate", CultureInfo.CurrentUICulture)!;
@@ -950,7 +947,6 @@ public static class Strings
     public static string ReviewAndMerge => Manager.GetString("ReviewAndMerge", CultureInfo.CurrentUICulture)!;
     public static string ReviewValueAgain => Manager.GetString("ReviewValueAgain", CultureInfo.CurrentUICulture)!;
     public static string Revision => Manager.GetString("Revision", CultureInfo.CurrentUICulture)!;
-    public static string Revoke => Manager.GetString("Revoke", CultureInfo.CurrentUICulture)!;
     public static string RevokeEllipsis => Manager.GetString("RevokeEllipsis", CultureInfo.CurrentUICulture)!;
     public static string RevokeLink => Manager.GetString("RevokeLink", CultureInfo.CurrentUICulture)!;
     public static string RevokeTheLinkItStopsWorking => Manager.GetString("RevokeTheLinkItStopsWorking", CultureInfo.CurrentUICulture)!;
@@ -1002,7 +998,6 @@ public static class Strings
     public static string SearchIn => Manager.GetString("SearchIn", CultureInfo.CurrentUICulture)!;
     public static string SearchProjects => Manager.GetString("SearchProjects", CultureInfo.CurrentUICulture)!;
     public static string SearchResults => Manager.GetString("SearchResults", CultureInfo.CurrentUICulture)!;
-    public static string SearchScope => Manager.GetString("SearchScope", CultureInfo.CurrentUICulture)!;
     public static string SearchScopeValue => Manager.GetString("SearchScopeValue", CultureInfo.CurrentUICulture)!;
     public static string SearchValueItems => Manager.GetString("SearchValueItems", CultureInfo.CurrentUICulture)!;
     public static string SearchWithKeysValue => Manager.GetString("SearchWithKeysValue", CultureInfo.CurrentUICulture)!;
@@ -1349,7 +1344,6 @@ public static class Strings
     public static string WasIn => Manager.GetString("WasIn", CultureInfo.CurrentUICulture)!;
     public static string Website => Manager.GetString("Website", CultureInfo.CurrentUICulture)!;
     public static string WebsiteContains => Manager.GetString("WebsiteContains", CultureInfo.CurrentUICulture)!;
-    public static string What => Manager.GetString("What", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
     public static string WhatsNew => Manager.GetString("WhatsNew", CultureInfo.CurrentUICulture)!;
