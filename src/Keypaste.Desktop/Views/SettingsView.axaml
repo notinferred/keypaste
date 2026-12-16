@@ -326,6 +326,14 @@
                                 AutomationProperties.Name="{x:Static res:Strings.ChangeTheYubiKey}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
+                    <ctl:FieldRow Label="{Binding QuickUnlockName}" IsVisible="{Binding ShowsQuickUnlockRow}">
+                      <TextBlock Name="QuickUnlockState" Classes="size-13 secondary" Text="{Binding QuickUnlockState}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ChangeQuickUnlock" Classes="ghost sm" Content="{x:Static res:Strings.ChangeEllipsis}"
+                                Command="{Binding ChangeQuickUnlockCommand}"
+                                AutomationProperties.Name="{Binding ChangeQuickUnlockName}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </Border>
 

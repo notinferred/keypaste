@@ -215,6 +215,48 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>Whether the YubiKey's row shows: this build reaches hardware keys, or the vault already needs one.</summary>
     internal bool ShowsHardwareKeyRow => OffersHardwareKey || HasHardwareKey;
 
+    /// <summary>Whether the Windows Hello or Touch ID row shows: this computer offers a quick unlock.</summary>
+    internal bool ShowsQuickUnlockRow => _session.QuickUnlock is not null;
+
+    /// <summary>The quick unlock's name, its row's label: Windows Hello or Touch ID.</summary>
+    internal string QuickUnlockName => _session.QuickUnlock?.Name ?? string.Empty;
+
+    /// <summary>The quick unlock's state in its row: on when it opens this vault after a lock, otherwise off.</summary>
+    internal string QuickUnlockState => _session.KeepsQuickUnlock ? Strings.On : Strings.Off;
+
+    /// <summary>What its Change… button is called to assistive technology.</summary>
+    internal string ChangeQuickUnlockName => $"Change {QuickUnlockName}";
+
+    /// <summary>Turns the quick unlock off for this vault, or on once the person confirms with it, as the unlock after a password does.</summary>
+    [RelayCommand]
+    private async Task ChangeQuickUnlockAsync()
+    {
+        if (Busy || IsConfirming || _session.QuickUnlock is null)
+        {
+            return;
+        }
+
+        if (_session.KeepsQuickUnlock)
+        {
+            _session.StopQuickUnlock();
+        }
+        else
+        {
+            Busy = true;
+
+            try
+            {
+                await Task.Run(_session.KeepForQuickUnlock).ConfigureAwait(true);
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        OnPropertyChanged(nameof(QuickUnlockState));
+    }
+
     /// <summary>Opens one method's form in place, the change it starts already chosen: a new password, or a key file or YubiKey added where none is.</summary>
     [RelayCommand]
     private void ChangeMethod(UnlockMethod method)
