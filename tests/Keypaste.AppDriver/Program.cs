@@ -309,7 +309,16 @@ internal sealed class Driver(string home)
         using var unlock = Screen(session);
 
         _picker.NewPath = vault;
-        await PressAsync(unlock.StartCreateCommand, "Create").ConfigureAwait(true);
+
+        // With no vault found the screen opens the create form at once, at a default place, so the place is changed there.
+        if (unlock.IsCreating)
+        {
+            await PressAsync(unlock.ChangeLocationCommand, "Change").ConfigureAwait(true);
+        }
+        else
+        {
+            await PressAsync(unlock.StartCreateCommand, "Create").ConfigureAwait(true);
+        }
 
         if (!unlock.IsCreating)
         {
@@ -1724,7 +1733,7 @@ internal sealed class Driver(string home)
         command.Execute(null);
     }
 
-    private static async Task PressAsync(AsyncRelayCommand command, string button)
+    private static async Task PressAsync(IAsyncRelayCommand command, string button)
     {
         if (!command.CanExecute(null))
         {

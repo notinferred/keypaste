@@ -164,7 +164,7 @@ for form in xml raw32 hex64 any; do
   grep -Eq '^(Set|Updated) TOKEN on env/' <<<"$out" || die "keypaste did not report writing the $form vault. It said: ${out}"
 
   step "KeePassXC reads back what keypaste wrote into the $form vault"
-  got=$(kpxc show -q -a TOKEN --key-file "$(native "$kf")" "$(native "$vault")" "env/$project/.env") \
+  got=$(kpxc show -q -a TOKEN --key-file "$(native "$kf")" "$(native "$vault")" "env/$project/TOKEN") \
     || die "KeePassXC cannot open the $form vault keypaste wrote"
   [ "$got" = "v-$form" ] \
     || die "KeePassXC reads '$got' out of the $form vault, not 'v-$form'"
@@ -207,7 +207,7 @@ step "keypaste opens it with an empty line where the password goes"
 printf '\n' | "$kp" project set "$project" "TOKEN=v-only" --vault "$only" --keyfile "$only_kf" >/dev/null 2>&1 \
   || die "keypaste could not write the keyfile-only vault. An empty password is not no password: see KeePassInterop.BuildKey."
 
-got=$(kpxc_only show -q --no-password -a TOKEN --key-file "$(native "$only_kf")" "$(native "$only")" "env/$project/.env") \
+got=$(kpxc_only show -q --no-password -a TOKEN --key-file "$(native "$only_kf")" "$(native "$only")" "env/$project/TOKEN") \
   || die "KeePassXC cannot open the keyfile-only vault keypaste wrote"
 [ "$got" = "v-only" ] \
   || die "KeePassXC reads '$got' out of the keyfile-only vault, not 'v-only'"
@@ -258,16 +258,16 @@ grep -qF 'not a key file' <<<"$said" \
 step "the fragile-keyfile warning is on stderr, and never on stdout"
 anyv="$dir/$stem-any.kdbx"
 err=$(printf '%s\n' "$pw" | "$kp" ls --vault "$anyv" --keyfile "$any_kf" 2>&1 >/dev/null || true)
-grep -qF 'locks the vault for good' <<<"$err" \
+grep -qF 'opens only while that file stays exactly as it is' <<<"$err" \
   || die "opening with an arbitrary hashed file said nothing about it. stderr was: ${err}"
 
 out=$(printf '%s\n' "$pw" | "$kp" ls --vault "$anyv" --keyfile "$any_kf" 2>/dev/null || true)
-grep -qF 'locks the vault for good' <<<"$out" \
+grep -qF 'opens only while that file stays exactly as it is' <<<"$out" \
   && die "the fragile-keyfile warning reached stdout, where a pipe or a child process would get it"
 
 step "and a keyfile somebody actually made says nothing of the kind"
 err=$(printf '%s\n' "$pw" | "$kp" ls --vault "$vault" --keyfile "$kf" 2>&1 >/dev/null || true)
-grep -qF 'locks the vault for good' <<<"$err" \
+grep -qF 'opens only while that file stays exactly as it is' <<<"$err" \
   && die "an XML keyfile was reported as fragile"
 
 # ---------------------------------------------------------------------------------------
@@ -307,7 +307,7 @@ printf '%s\n%s\n%s\n' "$pw" "$new_pw" "$new_pw" | "$kp" access --password --vaul
   || die "keypaste access --password failed"
 opens_in_kpxc "$new_pw" "$(native "$acc")" || die "KeePassXC cannot open the vault with the password keypaste set"
 opens_in_kpxc "$pw" "$(native "$acc")" && die "KeePassXC still opens the vault with the old password"
-got=$(kpxc_as "$new_pw" show -q -a TOKEN "$(native "$acc")" "env/$project/.env") \
+got=$(kpxc_as "$new_pw" show -q -a TOKEN "$(native "$acc")" "env/$project/TOKEN") \
   || die "KeePassXC cannot read the entry after the password change"
 [ "$got" = "v-access" ] || die "KeePassXC reads '$got' after the password change, not 'v-access'"
 container_after=$(kpxc_as "$new_pw" db-info "$(native "$acc")" | grep -E '^(Cipher|KDF):')
