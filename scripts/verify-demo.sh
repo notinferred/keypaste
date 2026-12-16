@@ -29,7 +29,7 @@ readonly SECRET='sk_test_EXAMPLE_ONLY_not_a_real_key_0000'
 readonly MASKED='sk_test_...0000'
 readonly PROJECT='demo'
 readonly KEY='STRIPE_KEY'
-readonly ENTRY='env/demo/.env'
+readonly ENTRY='env/demo/STRIPE_KEY'
 readonly REASON='deploy the billing service to staging'
 readonly LABEL='claude-code'
 
