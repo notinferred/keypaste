@@ -1480,6 +1480,12 @@ internal static class ScreenDrawing
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
+        // ⋯ › Move to…'s popover, its query empty (312).
+        entries.BeginMoveCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "12j-secrets-move-popover");
+        entries.CloseMoveCommand.Execute(null);
+        WindowInput.Drain();
         // The title bar's New pointed at, and its menu open.
         WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewButton"));
         Save(window, output, "13i0-items-new-face-hover");

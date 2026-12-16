@@ -1155,6 +1155,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(DeletePrompt));
         OnPropertyChanged(nameof(Chosen));
         OnPropertyChanged(nameof(MoveChoices));
+        OnPropertyChanged(nameof(MoveMatches));
+        OnPropertyChanged(nameof(MoveTitle));
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();
     }

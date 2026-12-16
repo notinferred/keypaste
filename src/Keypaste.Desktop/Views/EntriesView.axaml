@@ -856,18 +856,9 @@
                                 CommandParameter="{Binding Name}"
                                 AutomationProperties.Name="{x:Static res:Strings.ShareThisItem}" />
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).DuplicateCommand}" />
-                      <!-- Move to folder: the vault's folders, No folder and New folder…, one submenu. -->
-                      <MenuItem x:Name="MoveToFolderFromPane" Header="{x:Static res:Strings.MoveToFolder}" ItemsSource="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).MoveChoices}">
-                        <MenuItem.ItemContainerTheme>
-                          <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:ListOrderChoice">
-                            <Setter Property="Header" Value="{Binding Name}" />
-                            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                            <Setter Property="Command" Value="{Binding Command}" />
-                            <Setter Property="CommandParameter" Value="{Binding Parameter}" />
-                            <Setter Property="IsEnabled" Value="{Binding IsChoice}" />
-                          </ControlTheme>
-                        </MenuItem.ItemContainerTheme>
-                      </MenuItem>
+                      <!-- Move to…: DESIGN's Move popover under ⋯, a query over the vault's folders, No folder and New folder…. -->
+                      <MenuItem x:Name="MoveToFolderFromPane" Header="{x:Static res:Strings.MoveToEllipsis}"
+                                Command="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext).BeginMoveCommand}" />
                       <Separator />
                       <MenuItem x:Name="AddTotp" Header="{x:Static res:Strings.AddOneTimeCode}" IsVisible="{Binding CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />
                       <MenuItem x:Name="ReplaceTotp" Header="{x:Static res:Strings.ReplaceTheOneTimeCode}" IsVisible="{Binding !CanAddTotp}" Command="{Binding BeginSetTotpCommand}" />
@@ -889,6 +880,52 @@
                     </ctl:ButtonMenu>
                   </Button.Flyout>
                 </Button>
+                <Popup x:Name="MovePopover"
+                       PlacementTarget="{Binding #EntryMenu}"
+                       Placement="BottomEdgeAlignedRight"
+                       IsLightDismissEnabled="True"
+                       DataContext="{Binding $parent[views:EntriesView].((vm:EntriesViewModel)DataContext)}"
+                       x:DataType="vm:EntriesViewModel"
+                       IsOpen="{Binding IsChoosingMove, Mode=TwoWay}"
+                       Opened="OnMovePopoverOpened">
+                  <Border Classes="menu-box" Width="280"
+                          ctl:FormKeys.Confirm="{Binding MoveToFirstMatchCommand}"
+                          ctl:FormKeys.Cancel="{Binding CloseMoveCommand}">
+                    <StackPanel Spacing="2">
+                      <!-- A search field, which its icon names, as the list's own search is. -->
+                      <TextBox x:Name="MoveQuery" Classes="search"
+                               Text="{Binding MoveQuery}"
+                               PlaceholderText="{Binding MoveTitle}"
+                               AutomationProperties.Name="{Binding MoveTitle}">
+                        <TextBox.InnerLeftContent>
+                          <ctl:KpIcon Icon="search" Size="14" Margin="2,0,6,0" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                        </TextBox.InnerLeftContent>
+                      </TextBox>
+                      <TextBlock Classes="menu-group" Text="{x:Static res:Strings.Folders}" />
+                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ListOrderChoice">
+                            <Button Classes="menu-row" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
+                                    AutomationProperties.Name="{Binding Spoken}">
+                              <StackPanel Orientation="Horizontal" Spacing="10">
+                                <ctl:KpIcon Icon="{Binding Mark}" Size="14" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Border Classes="divider" Margin="0,4" />
+                      <Button x:Name="MoveNewFolder" Classes="menu-row" Command="{Binding NewFolderForChosenItemsCommand}"
+                              AutomationProperties.Name="{x:Static res:Strings.NewFolderLabel}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <ctl:KpIcon Icon="folder-plus" Size="14" />
+                          <TextBlock Text="{x:Static res:Strings.NewFolderLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </Popup>
                   </StackPanel>
                 </Grid>
               </Border>

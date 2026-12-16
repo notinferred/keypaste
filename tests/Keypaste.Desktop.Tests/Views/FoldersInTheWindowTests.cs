@@ -48,8 +48,12 @@ public sealed class FoldersInTheWindowTests
         Assert.False(shell.Shell.HasSmartGroupEditor);
     });
 
+    /// <summary>
+    /// The item's ⋯ › Move to… opens DESIGN's Move popover under ⋯ with its query holding the keyboard: the vault's folders and No folder,
+    /// narrowed by name as the query is typed, then New folder…; a folder's row moves the open item there and closes the popover.
+    /// </summary>
     [Fact]
-    public Task The_items_Move_to_folder_lists_the_vaults_folders_and_moves_the_open_item() => HeadlessSession.On(() =>
+    public Task The_items_Move_popover_lists_the_vaults_folders_narrows_them_and_moves_the_open_item() => HeadlessSession.On(() =>
     {
         using var shell = WithFolders("keypaste-folders-item-menu-");
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -58,15 +62,29 @@ public sealed class FoldersInTheWindowTests
 
         var (more, _) = shell.OpenMenu("EntryMenu");
         var move = Menus.Item(more, "MoveToFolderFromPane");
-        move.Open();
-        RenderedShell.Drain();
-        var rows = move.Items.OfType<object>().Select(item => move.ContainerFromItem(item)).OfType<MenuItem>().ToList();
-
-        Assert.Equal(["Work", "Work / AWS", Strings.NoFolder, Strings.NewFolderLabel], rows.Select(row => row.Header));
-        rows[0].Command!.Execute(rows[0].CommandParameter);
+        Assert.Equal(Strings.MoveToEllipsis, move.Header);
+        move.Command!.Execute(null);
         more.Hide();
         shell.Settle();
 
+        var popover = shell.Named<Avalonia.Controls.Primitives.Popup>("MovePopover");
+        Assert.True(popover.IsOpen, "Move to… opened no popover");
+        var drawn = ((Control)popover.Child!).GetVisualDescendants().ToList();
+        Assert.True(drawn.OfType<TextBox>().Single(box => box.Name == "MoveQuery").IsFocused, "the popover's query did not take the keyboard");
+        Assert.Equal("Move github to…", entries.MoveTitle);
+        Assert.Equal(["Work", "Work / AWS", Strings.NoFolder], entries.MoveMatches.Select(choice => choice.Name));
+
+        entries.MoveQuery = "aws";
+        Assert.Equal(["Work / AWS"], entries.MoveMatches.Select(choice => choice.Name));
+
+        entries.MoveQuery = "wor";
+        RenderedShell.Drain();
+        var first = ((Control)popover.Child!).GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("menu-row"));
+        first.Command!.Execute(first.CommandParameter);
+        shell.Settle();
+
+        Assert.False(entries.IsChoosingMove);
+        Assert.False(popover.IsOpen);
         Assert.Null(entries.Error);
         Assert.Equal("Work", entries.Selected?.GroupPath);
         Assert.Equal("1", shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work").Count);

@@ -24,6 +24,8 @@ internal sealed partial class EntriesViewModel
             OnPropertyChanged();
             OnPropertyChanged(nameof(ChosenVault));
             OnPropertyChanged(nameof(MoveChoices));
+            OnPropertyChanged(nameof(MoveMatches));
+            OnPropertyChanged(nameof(MoveTitle));
         }
     }
 
@@ -70,6 +72,8 @@ internal sealed partial class EntriesViewModel
     [RelayCommand]
     private async Task MoveToAsync(string? groupPath)
     {
+        IsChoosingMove = false;
+
         if (groupPath is not null)
         {
             await MoveChosenAsync(groupPath).ConfigureAwait(true);
@@ -80,7 +84,48 @@ internal sealed partial class EntriesViewModel
     internal Action? NewFolderForChosen { get; init; }
 
     [RelayCommand]
-    private void NewFolderForChosenItems() => NewFolderForChosen?.Invoke();
+    private void NewFolderForChosenItems()
+    {
+        IsChoosingMove = false;
+        NewFolderForChosen?.Invoke();
+    }
+
+    /// <summary>Whether DESIGN's Move popover is open under the item's ⋯: a query, the folders it matches and New folder….</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoveMatches), nameof(MoveTitle))]
+    internal partial bool IsChoosingMove { get; set; }
+
+    /// <summary>What the Move popover's query narrows its folders to, by name.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoveMatches))]
+    internal partial string MoveQuery { get; set; } = string.Empty;
+
+    /// <summary>The Move popover's prompt, naming what moves.</summary>
+    internal string MoveTitle => Chosen switch
+    {
+        [var one] => $"Move {one.DisplayName} to…",
+        var several => $"Move {several.Count.ToString(CultureInfo.CurrentCulture)} items to…",
+    };
+
+    /// <summary>The folders, and No folder, whose names hold the query; New folder… stays apart at the popover's foot.</summary>
+    internal IReadOnlyList<ListOrderChoice> MoveMatches =>
+        [.. MoveChoices.Where(choice => choice.IsChoice && !ReferenceEquals(choice.Command, NewFolderForChosenItemsCommand)
+            && (MoveQuery.Length == 0 || choice.Name.Contains(MoveQuery.Trim(), StringComparison.CurrentCultureIgnoreCase)))];
+
+    /// <summary>The item's ⋯ › Move to…: the popover with an empty query.</summary>
+    [RelayCommand]
+    private void BeginMove()
+    {
+        MoveQuery = string.Empty;
+        IsChoosingMove = true;
+    }
+
+    /// <summary>Return in the query: the first folder it matches.</summary>
+    [RelayCommand]
+    private Task MoveToFirstMatchAsync() => MoveMatches is [var first, ..] ? MoveToAsync(first.Parameter as string) : Task.CompletedTask;
+
+    [RelayCommand]
+    private void CloseMove() => IsChoosingMove = false;
 
     /// <summary>What a drag of the chosen rows onto a folder says it would do, or null when they cannot go there.</summary>
     /// <param name="vault">The folder's vault.</param>

@@ -71,6 +71,7 @@ internal static class DesignShots
         ["305-cards-folder-stage"] = "91b3-folder-allow",
         ["310-menu-new"] = "13i-items-add-menu",
         ["311-menu-item-more"] = "12-secrets-menu",
+        ["312-move-popover"] = "12j-secrets-move-popover",
         ["313-delete-undo"] = "18-secrets-delete",
         ["314-confirm-delete"] = "94-trash-confirm",
         ["315-confirm-loosen"] = "rules-2-confirm-sheet",
@@ -133,7 +134,6 @@ internal static class DesignShots
         ["204-import-sheet"] = "The app has no import chooser sheet: Import opens the system's file picker, which a headless window cannot draw.",
         ["206-export-sheet"] = "The app exports only an encrypted copy, straight to the system's save dialog, so there is no export sheet to draw.",
         ["214-tray-menu"] = "The tray menu is the system's native menu, which the headless renderer does not draw.",
-        ["312-move-popover"] = "Move to folder is a submenu of the item's more menu; the drawn popover is not built.",
         ["426a-tool-setup-prompt"] = "No notice offers to connect a tool found but not connected; Connect's behaviour stays with S-0025.",
         ["427-cli-prompts"] = "The command line's output, which the CLI's own tests draw, not the desktop renderer.",
     };
