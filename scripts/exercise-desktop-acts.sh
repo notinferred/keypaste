@@ -377,6 +377,7 @@ perform() {
   done
   lines="$(lines_in "$AUDIT")"
   if "act_$(printf '%s' "$act" | tr - _)"; then fact performed true; else fact performed false; fi
+  [ "$act" != approve-deny ] || dismiss_left_prompt
   screenshot "$act"
   out_of_edit
   fact audit "$(lines_after "$AUDIT" "$lines" 2> /dev/null | tr -d "$CR" || true)"
@@ -561,7 +562,15 @@ clear_secret() {
 }
 
 # A real click on the main window that changes nothing: the sidebar's list of places, or the icon rail's in a narrow window.
-click_main() { drive click id:Nav 2> /dev/null || drive click id:RailNav; }
+# The sidebar's places or, where a place hides the sidebar, the rail's: asked at once, since a missing one waits out the driver's 30 s.
+click_main() {
+  if drive wait id:Nav 0 > /dev/null 2>&1; then drive click id:Nav; else drive click id:RailNav; fi
+}
+
+# An expired prompt stays until it is dismissed and sits over the main window, so an act that left one dismisses it.
+dismiss_left_prompt() {
+  if drive --window "$PROMPT" window 0 > /dev/null 2>&1; then drive --window "$PROMPT" invoke id:Dismiss > /dev/null 2>&1 || true; fi
+}
 
 # --- the vault through the CLI --------------------------------------------------------------------
 
@@ -953,8 +962,15 @@ allowed_directory() {
 }
 
 # The run folder's .env.keypaste written by `keypaste project use`, which opens the vault itself, so the app is locked meanwhile.
+# After Lock the app keeps the vault's claim while it saves what the lock left to save, so the terminal is refused until it lets go.
 seal_run_folder() {
-  (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR"
+  local said end=$((SECONDS + 30))
+  while :; do
+    said="$( (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR")"
+    case "$said" in *'already unlocked in the keypaste desktop app'*) [ "$SECONDS" -lt "$end" ] && { sleep 0.5; continue; } ;; esac
+    break
+  done
+  printf '%s\n' "$said"
   [ -s "$RUN_DIR/.env.keypaste" ]
 }
 
