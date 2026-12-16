@@ -280,6 +280,12 @@ function focused(node) {
   return ax.text(node.element, 'AXFocused') === '1';
 }
 
+// Whether the keyboard is in the element or in what it holds, since a form's password field hands it to the editor inside.
+function holdsFocus(element, depth = 0) {
+  if (ax.text(element, 'AXFocused') === '1') return true;
+  return depth < 8 && ax.children(element).some(inner => holdsFocus(inner, depth + 1));
+}
+
 // The window's on-screen number: the one of the process's windows whose bounds are the AX window's, at any level,
 // since a prompt floats above the others.
 function windowNumber(pid) {
@@ -499,10 +505,10 @@ function act(pid, action, args) {
       if (!found) throw new Refused(`nothing named '${args[0]}' to focus`);
       front(pid);
       ax.set(found.node.element, 'AXFocused', $.NSNumber.numberWithBool(true));
-      if (until(2, () => (focused(found.node) ? true : null))) return `focused '${args[0]}'`;
+      if (until(2, () => (holdsFocus(found.node.element) ? true : null))) return `focused '${args[0]}'`;
       // As a person does when the field does not take the focus it is given.
       const point = click(pid, found.node, args[0], 'left');
-      if (until(3, () => (focused(found.node) ? true : null))) return `focused '${args[0]}' by a click at ${point.x},${point.y}`;
+      if (until(3, () => (holdsFocus(found.node.element) ? true : null))) return `focused '${args[0]}' by a click at ${point.x},${point.y}`;
       throw new Refused(`'${args[0]}' did not take the focus, given or clicked at ${point.x},${point.y}`);
     }
     case 'set-after': {

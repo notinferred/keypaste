@@ -149,6 +149,11 @@ def named(locator, predicate=lambda e: True):
     return None
 
 
+def holds_focus(element):
+    """Whether the keyboard is in the element or in what it holds, since a form's password field hands it to the editor inside."""
+    return any(state(found, Atspi.StateType.FOCUSED) for found in descendants(element))
+
+
 def has(element, interface):
     try:
         return interface in element.get_interfaces()
@@ -436,7 +441,7 @@ def act(action, args):
         foreground()
         if not Atspi.Component.grab_focus(element):
             raise Refused(f"'{args[0]}' refused the focus")
-        if until(5, lambda: True if state(element, Atspi.StateType.FOCUSED) else None) is None:
+        if until(5, lambda: True if holds_focus(element) else None) is None:
             raise Refused(f"'{args[0]}' did not take the focus")
         return f"focused '{args[0]}'"
 

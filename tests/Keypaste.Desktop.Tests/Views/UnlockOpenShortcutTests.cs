@@ -102,10 +102,12 @@ public sealed class UnlockOpenShortcutTests
         Assert.Contains("kept beside it", screen.Model.Message, StringComparison.Ordinal);
     });
 
+    /// <summary>The lock screen's create form, opened beside a vault this computer opened, offers no Open a file…, so the chord does nothing there.</summary>
     [Fact]
-    public Task The_chord_does_nothing_while_the_create_form_is_showing() => HeadlessSession.On(async () =>
+    public Task The_chord_does_nothing_while_the_lock_screens_create_form_is_showing() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
+        fixture.RememberSelf();
         var picker = new FakeVaultFilePicker
         {
             NewPath = Path.Combine(fixture.Home, "new.kdbx"),
@@ -120,7 +122,24 @@ public sealed class UnlockOpenShortcutTests
 
         Assert.Equal(0, picker.ExistingCalls);
         Assert.True(screen.Model.IsCreating);
-        Assert.False(screen.Model.HasSelection);
+    });
+
+    /// <summary>The vault screen's create form, shown at once where no vault was opened, offers Open a file… at its foot, and the chord does what it does (#237).</summary>
+    [Fact]
+    public Task The_chord_on_the_vault_screens_create_form_opens_the_file_it_returns() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var picker = new FakeVaultFilePicker { ExistingPath = fixture.Path_ };
+        using var screen = new LockedScreen(fixture, picker);
+
+        Assert.True(screen.Model.IsCreating);
+        Assert.True(screen.Model.OffersOpenAFile);
+
+        screen.PressOpen();
+
+        Assert.Equal(1, picker.ExistingCalls);
+        Assert.False(screen.Model.IsCreating);
+        Assert.Equal(Path.GetFullPath(fixture.Path_), screen.Model.SelectedPath);
     });
 
     [Fact]
