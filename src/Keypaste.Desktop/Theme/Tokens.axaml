@@ -55,6 +55,8 @@
       <SolidColorBrush x:Key="KpOnAccent" Color="#FFFFFF" />
 
       <!-- Effect. -->
+      <!-- line as a field's underline: Avalonia draws no BoxShadow on a Border whose sides differ in thickness, so an underlined field draws its hairline as edit-line's rest. -->
+      <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #12FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
@@ -130,6 +132,7 @@
       <SolidColorBrush x:Key="KpPaneSide" Color="#04070D" />
       <SolidColorBrush x:Key="KpPaneList" Color="#060A12" />
       <SolidColorBrush x:Key="KpPaneItem" Color="#050911" />
+      <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #66FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -2 0 0 #8FB8FF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -2 0 0 #FFC2C2</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #8FB8FF</BoxShadows>

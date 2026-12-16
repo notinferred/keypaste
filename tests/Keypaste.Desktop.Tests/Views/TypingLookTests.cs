@@ -1,0 +1,231 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Views;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views;
+
+/// <summary>
+/// Where typing goes, as drawn: each field style shows an accent caret and edit-line while it has the keyboard, in dark and dark high contrast;
+/// a plain field places its caret where it is clicked and selects as text fields do; and keyboard focus is DESIGN's focus ring on a button or
+/// checkbox, whole and rounded, and on nothing else, which shows its own focus.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class TypingLookTests
+{
+    public static TheoryData<string, string> FieldsInEachPalette() =>
+        [.. from palette in new[] { "dark", "high-contrast-dark" }
+            from field in new[] { "TextBox", "TextBox.fw-field", "MaskedInput", "MaskedInput.fw-field" }
+            select (palette, field)];
+
+    [Theory]
+    [MemberData(nameof(FieldsInEachPalette))]
+    public Task A_focused_field_draws_an_accent_caret_and_the_edit_line_under_it(string palette, string field) => HeadlessSession.On(() =>
+    {
+        PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
+        var accent = Token("KpAccent");
+        var input = Field(field);
+        var window = Show(input);
+
+        // The forms' full-window column is the only place .fw-field is styled, so those fields are drawn inside it.
+        input.Focus(NavigationMethod.Pointer);
+        if (input is TextBox box)
+        {
+            box.Text = "typed";
+            box.CaretIndex = box.Text.Length;
+        }
+        else
+        {
+            ((MaskedInput)input).MaskedLength = 5;
+        }
+
+        WindowInput.Drain();
+        var frame = Pixels.Capture(window);
+
+        var caret = input is TextBox text ? text.CaretBrush : input.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_Caret").Background;
+        var caretColour = Assert.IsAssignableFrom<ISolidColorBrush>(caret).Color;
+        Assert.Equal(accent, caretColour);
+        Assert.True(ContrastRatio.Of(caretColour, Token("KpWindow")) >= 3, $"the caret reads at {ContrastRatio.Of(caretColour, Token("KpWindow")):0.0}:1 on the window");
+
+        var bounds = Bounds(input, window);
+        Assert.True(frame.Counts(accent, bounds.X + 2, bounds.Bottom - 2, bounds.Width - 30, 2) > (bounds.Width - 30) / 2, $"{field} draws no edit-line under it");
+        Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, bounds.Width - 30, bounds.Height - 8) >= 8, $"{field} draws no caret inside it");
+    });
+
+    [Fact]
+    public Task A_field_at_rest_draws_one_hairline_and_no_ring() => HeadlessSession.On(() =>
+    {
+        var field = Field("MaskedInput.fw-field");
+        var window = Show(field);
+        WindowInput.Drain();
+        var frame = Pixels.Capture(window);
+
+        var bounds = Bounds(field, window);
+        Assert.Equal(0, frame.Counts(Token("KpAccent"), bounds.X - 4, bounds.Y - 4, bounds.Width + 8, bounds.Height + 8));
+        Assert.Equal(default, Frame(field).BorderThickness);
+        Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpLineUnder"), Frame(field).BoxShadow);
+    });
+
+    [Fact]
+    public Task A_plain_field_puts_its_caret_where_it_is_clicked_and_selects_as_text_fields_do() => HeadlessSession.On(() =>
+    {
+        var box = new TextBox { Text = "alpha beta", Width = 300 };
+        var window = Show(box);
+
+        DrawnFrame.Capture(window);
+        var start = box.TranslatePoint(new Point(14, box.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseUp(start, MouseButton.Left);
+        WindowInput.Drain();
+        Assert.True(box.IsFocused);
+        Assert.InRange(box.CaretIndex, 0, 2);
+
+        Key(window, PhysicalKey.End, RawInputModifiers.None);
+        Assert.Equal(box.Text.Length, box.CaretIndex);
+
+        Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Assert.Equal("beta", box.SelectedText);
+        Assert.True(box.CanCopy);
+
+        Key(window, PhysicalKey.Home, RawInputModifiers.None);
+        Assert.Equal(0, box.CaretIndex);
+        Assert.Equal(string.Empty, box.SelectedText);
+    });
+
+    /// <summary>The controls focus reaches from the keyboard, and whether each draws the ring in the adorner layer or shows focus itself.</summary>
+    public static TheoryData<string> Focusable() =>
+        ["Button", "Button.ghost", "ToggleButton", "CheckBox", "TextBox", "MaskedInput", "RadioButton", "ToggleSwitch", "ComboBox", "Slider", "ListBoxItem", "MenuItem"];
+
+    [Theory]
+    [MemberData(nameof(Focusable))]
+    public Task Keyboard_focus_rings_a_button_or_checkbox_whole_and_nothing_else_with_a_square_adorner(string name) => HeadlessSession.On(() =>
+    {
+        Control control = name switch
+        {
+            "Button" => new Button { Content = "Save" },
+            "Button.ghost" => new Button { Content = "Cancel", Classes = { "ghost" } },
+            "ToggleButton" => new ToggleButton { Content = "Pin" },
+            "CheckBox" => new CheckBox { Content = "Keep" },
+            "TextBox" => new TextBox(),
+            "MaskedInput" => new MaskedInput(),
+            "RadioButton" => new RadioButton { Content = "One" },
+            "ToggleSwitch" => new ToggleSwitch(),
+            "ComboBox" => new ComboBox(),
+            "Slider" => new Slider(),
+            "ListBoxItem" => new ListBox { ItemsSource = new[] { "a", "b" } },
+            "MenuItem" => new MenuItem { Header = "Open" },
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such control"),
+        };
+        var window = Show(control);
+        var target = control is ListBox list ? list.ContainerFromIndex(0)! : control;
+
+        Assert.True(target.Focus(NavigationMethod.Tab));
+        WindowInput.Drain();
+
+        var adorners = AdornerLayer.GetAdornerLayer(target)!.Children;
+
+        if (name is "Button" or "Button.ghost" or "ToggleButton" or "CheckBox")
+        {
+            var ring = Assert.IsType<Border>(Assert.Single(adorners));
+            Assert.False(AdornerLayer.GetIsClipEnabled(ring), "the layer cuts the ring to the control's bounds, leaving two of its sides");
+            Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
+        }
+        else
+        {
+            Assert.Empty(adorners);
+        }
+    });
+
+    private static Control Field(string style) => style switch
+    {
+        "TextBox" => new TextBox { Width = 300 },
+        "TextBox.fw-field" => new TextBox { Width = 300, Classes = { "fw-field" } },
+        "MaskedInput" => new MaskedInput { Width = 300 },
+        "MaskedInput.fw-field" => new MaskedInput { Width = 300, Classes = { "fw-field" } },
+        _ => throw new ArgumentOutOfRangeException(nameof(style), style, "no such field style"),
+    };
+
+    private static MainWindow Show(Control control)
+    {
+        var form = new UserControl { Content = new StackPanel { Margin = new Thickness(40), Children = { control } } };
+        form.Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://keypaste-app/")) { Source = new Uri("avares://keypaste-app/Views/FullWindowStyles.axaml") });
+        var window = new MainWindow { Width = 480, Height = 240 };
+        window.FindControl<ContentControl>("Root")!.Content = form;
+        window.Show();
+        WindowInput.Drain();
+        return window;
+    }
+
+    private static Border Frame(Control field) => field.GetVisualDescendants().OfType<Border>().First(border => border.Name is "Frame" or "PART_BorderElement");
+
+    private static PixelRect Bounds(Visual control, TopLevel window) =>
+        PixelRect.FromRect(new Rect(control.TranslatePoint(default, window)!.Value, control.Bounds.Size), window.RenderScaling);
+
+    private static Color Token(string key) =>
+        ((ISolidColorBrush)Application.Current!.FindResource(Application.Current!.ActualThemeVariant, key)!).Color;
+
+    private static void Key(TopLevel window, PhysicalKey key, RawInputModifiers modifiers)
+    {
+        window.KeyPressQwerty(key, modifiers);
+        window.KeyReleaseQwerty(key, modifiers);
+        WindowInput.Drain();
+    }
+
+    /// <summary>A drawn frame's colours, to find a token's colour where a control should draw it.</summary>
+    private sealed class Pixels
+    {
+        private readonly byte[] _bgra;
+        private readonly int _stride;
+        private readonly PixelSize _size;
+
+        private Pixels(byte[] bgra, int stride, PixelSize size) => (_bgra, _stride, _size) = (bgra, stride, size);
+
+        internal static Pixels Capture(TopLevel window)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(5);
+            using var bitmap = window.CaptureRenderedFrame();
+            Assert.NotNull(bitmap);
+            using var copy = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
+            using var buffer = copy.Lock();
+            bitmap.CopyPixels(buffer);
+            var bytes = new byte[buffer.RowBytes * bitmap.PixelSize.Height];
+            Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
+            return new Pixels(bytes, buffer.RowBytes, bitmap.PixelSize);
+        }
+
+        /// <summary>How many pixels of the area are within a few levels of <paramref name="colour"/>.</summary>
+        internal int Counts(Color colour, int x, int y, int width, int height)
+        {
+            var count = 0;
+
+            for (var row = Math.Max(0, y); row < Math.Min(_size.Height, y + height); row++)
+            {
+                for (var column = Math.Max(0, x); column < Math.Min(_size.Width, x + width); column++)
+                {
+                    var at = (row * _stride) + (column * 4);
+
+                    if (Math.Abs(_bgra[at + 2] - colour.R) <= 40 && Math.Abs(_bgra[at + 1] - colour.G) <= 40 && Math.Abs(_bgra[at] - colour.B) <= 40)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+    }
+}

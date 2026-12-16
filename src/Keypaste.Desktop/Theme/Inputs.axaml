@@ -27,7 +27,9 @@
     </MenuFlyout>
   </Styles.Resources>
 
+  <!-- The caret in the accent, as a masked field's and a secret's, so where typing goes stands out on every ground. -->
   <Style Selector="TextBox">
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="ContextFlyout" Value="{StaticResource KpTextMenu}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
     <Setter Property="FontSize" Value="13" />

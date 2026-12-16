@@ -53,7 +53,7 @@
     <Style Selector="Border.fields ctl|FieldRow.item-field">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate>
-          <Border CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocus}" />
+          <Border AdornerLayer.IsClipEnabled="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocus}" />
         </FocusAdornerTemplate>
       </Setter>
     </Style>

@@ -118,6 +118,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Where you're typing:** A password field now shows a caret after its dots, and the lock screen's and first run's fields draw the accent line under them while you type and the red line when a password is refused; before, neither line drew, so nothing showed which field had the keyboard. Keyboard focus on a button or checkbox is now a whole rounded ring rather than a square one cut off on two sides over what sat beside it, and a field no longer draws a ring when clicked. Create a vault no longer draws a second line under an empty master password.
 - **Undo and Restore in a notice:** The notice after deleting an item or a field drew its Undo or Restore with no width, so it could not be seen or clicked; it now shows.
 - **Agents:** The chosen agent's heading could read "…" instead of its name; two agents asking in turn swapped places in the list; choosing a segment in an agent's settings dropped the keyboard; and the sentence saying how agents are answered never showed. It now sits on Every agent.
 - **Settings' lists in the language in force:** Settings' option lists, such as Keep activity for, kept the language that was active when they first loaded until a restart.

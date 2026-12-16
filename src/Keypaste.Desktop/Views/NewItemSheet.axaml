@@ -95,9 +95,6 @@
     <Style Selector="Border.in-pane ctl|MaskedInput.in-row:focus /template/ Border#Frame">
       <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
     </Style>
-    <Style Selector="Border.in-pane ctl|MaskedInput.in-row /template/ Border#FocusRing">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
 
 
     <!-- Every row keeps the room of Generate and a ×, so the inputs' ends line up; a × shows only while its row is pointed at or holds the keyboard. -->
