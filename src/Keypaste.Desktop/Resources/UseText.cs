@@ -32,6 +32,12 @@ internal static class UseText
     /// <summary>How many saved rules the agent also has, before the strip's Review: <c>+ 2 saved rules ·</c>.</summary>
     internal static string SavedRules(int count) => count == 1 ? Strings.OneSavedRule : string.Format(CultureInfo.CurrentCulture, Strings.SavedRulesValue, count);
 
+    /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
+    internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
+
+    /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
+    internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
+
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
     internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);

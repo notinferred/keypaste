@@ -146,6 +146,9 @@ public sealed class ImportDialogKeyboardTests
         var button = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewButton");
         button.Focus();
         Drain(shell.ImportCommand.PressAsync());
+        Drain(shell.ImportSheet!.ChooseCommand.ExecuteAsync(null));
+        shell.ImportSheet!.ContinueCommand.Execute(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.NotNull(shell.Import);
         Assert.False(button.IsFocused);
 

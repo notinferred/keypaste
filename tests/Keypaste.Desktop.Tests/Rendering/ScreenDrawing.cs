@@ -1917,6 +1917,8 @@ internal static class ScreenDrawing
             var window = Show(new ShellView { DataContext = shell });
 
             Wait(shell.ImportCommand.PressAsync());
+            Wait(shell.ImportSheet!.ChooseCommand.ExecuteAsync(null));
+            shell.ImportSheet!.ContinueCommand.Execute(null);
             var import = shell.Import!;
 
             foreach (var c in "keepass")

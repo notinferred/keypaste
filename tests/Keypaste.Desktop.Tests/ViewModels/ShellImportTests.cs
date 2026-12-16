@@ -61,8 +61,33 @@ public sealed class ShellImportTests : IDisposable
         using var shell = NewShell();
 
         await shell.ImportCommand.PressAsync();
+        await shell.ImportSheet!.ChooseCommand.ExecuteAsync(null);
 
         Assert.Equal(1, _picker.ExistingCalls);
+        Assert.False(shell.ImportSheet.ContinueCommand.CanExecute(null));
+        Assert.Null(shell.Import);
+    }
+
+    /// <summary>DESIGN 204: the sheet comes first, warns that another app's export is plaintext, and Cancel opens nothing.</summary>
+    [Fact]
+    public async Task Import_opens_the_sheet_first_which_warns_for_an_export_and_cancels_clean()
+    {
+        using var shell = NewShell();
+
+        await shell.ImportCommand.PressAsync();
+        var sheet = Assert.IsType<ImportSheetViewModel>(shell.ImportSheet);
+
+        Assert.True(shell.HasImport);
+        Assert.Equal(0, _picker.ExistingCalls);
+        Assert.Equal($"Items come into the {Path.GetFileNameWithoutExtension(_vault.Path_)} vault.", sheet.Sub);
+        Assert.False(sheet.WarnsPlaintext);
+        sheet.IsExport = true;
+        Assert.True(sheet.WarnsPlaintext);
+
+        sheet.CancelCommand.Execute(null);
+
+        Assert.Null(shell.ImportSheet);
+        Assert.False(shell.HasImport);
         Assert.Null(shell.Import);
     }
 
@@ -72,7 +97,7 @@ public sealed class ShellImportTests : IDisposable
         using var shell = NewShell();
         _picker.ExistingPath = _source;
 
-        await shell.ImportCommand.PressAsync();
+        await PickAsync(shell);
 
         var import = Assert.IsType<KdbxImportViewModel>(shell.Import);
         Assert.True(shell.HasImport);
@@ -205,7 +230,7 @@ public sealed class ShellImportTests : IDisposable
         using var shell = NewShell();
         _picker.ExistingPath = KeePassXcExport();
 
-        await shell.ImportCommand.PressAsync();
+        await PickAsync(shell);
 
         var export = Assert.IsType<ExportImportViewModel>(shell.ExportImport);
         Assert.Null(shell.Import);
@@ -309,5 +334,38 @@ public sealed class ShellImportTests : IDisposable
 
         await import.UnlockAsync();
         Assert.True(import.IsDecrypted, import.Message);
+    }
+
+    /// <summary>DESIGN 206: Export… opens the sheet first, which names the vault and its count, and its Export… leads into the save dialog; Cancel asks nothing.</summary>
+    [Fact]
+    public async Task Export_opens_the_sheet_first_and_leads_into_the_save_dialog()
+    {
+        using var shell = NewShell();
+
+        shell.ExportCommand.Execute(null);
+        var sheet = Assert.IsType<ExportSheetViewModel>(shell.ExportSheet);
+        Assert.Equal($"Export {Path.GetFileNameWithoutExtension(_vault.Path_)} vault", sheet.Title);
+        Assert.EndsWith(" items", sheet.Sub, StringComparison.Ordinal);
+        Assert.False(shell.ImportCommand.CanExecute(null));
+
+        sheet.CancelCommand.Execute(null);
+        Assert.Null(shell.ExportSheet);
+        Assert.Equal(0, _picker.ExportCalls);
+
+        shell.ExportCommand.Execute(null);
+        shell.ExportSheet!.ExportCommand.Execute(null);
+        await Task.Yield();
+
+        Assert.Null(shell.ExportSheet);
+        Assert.Equal(1, _picker.ExportCalls);
+        Assert.IsType<SettingsViewModel>(shell.Content);
+    }
+
+    /// <summary>Import, then the sheet's Choose… and Continue, as a person does.</summary>
+    private static async Task PickAsync(ShellViewModel shell)
+    {
+        await shell.ImportCommand.PressAsync();
+        await shell.ImportSheet!.ChooseCommand.ExecuteAsync(null);
+        shell.ImportSheet.ContinueCommand.Execute(null);
     }
 }

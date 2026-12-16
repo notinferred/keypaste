@@ -1,0 +1,35 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.ExportSheetView"
+             x:DataType="vm:ExportSheetViewModel">
+
+  <!-- DESIGN 206: the vault and its count, the KeePass file it is exported as, then Cancel and Export…, which opens the save dialog. -->
+  <Border Name="ExportSheet" Classes="dialog sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+    <StackPanel Spacing="14">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Classes="sheet-sub" Text="{Binding Sub}" />
+      </StackPanel>
+
+      <RadioButton Name="ExportKeePass" GroupName="ExportKind" IsChecked="True" MinHeight="{DynamicResource KpRadioRowHeight}" Padding="10,8"
+                   HorizontalAlignment="Stretch" CornerRadius="{DynamicResource KpRadiusRow}" Background="{DynamicResource KpSel}"
+                   AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
+        <StackPanel Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="size-13" Text="{x:Static res:Strings.KeePassFile}" />
+            <TextBlock Classes="size-12" FontFamily="{DynamicResource KpMono}" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.KdbxExtension}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Classes="size-12-5" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.EncryptedWithThisVaultsMasterPassword}" TextWrapping="Wrap" />
+        </StackPanel>
+      </RadioButton>
+
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <Button Name="CancelExportSheet" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+        <Button Name="ExportVault" Classes="primary" Content="{x:Static res:Strings.ExportLabel}" Command="{Binding ExportCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

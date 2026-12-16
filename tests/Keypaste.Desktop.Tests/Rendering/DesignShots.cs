@@ -52,8 +52,9 @@ internal static class DesignShots
         ["201-share-sheet"] = "12-items-share-made",
         ["202-shared-links"] = "03-security-shared-links",
         ["203-receive-share"] = "12-items-share-receive",
-        ["204-import-sheet"] = "import-menu-open",
+        ["204-import-sheet"] = "import-sheet",
         ["205-import-review"] = "9a-export-preview",
+        ["206-export-sheet"] = "export-sheet",
         ["207-trash"] = "93-trash-rows",
         ["208-item-history"] = "14a-secrets-history-list",
         ["209-generator"] = "13b-secrets-generate",
@@ -131,8 +132,6 @@ internal static class DesignShots
     /// <summary>Each drawn shot of the app's own windows with no frame here, and why the headless renderer draws none.</summary>
     internal static IReadOnlyDictionary<string, string> NotDrawnHeadless { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["204-import-sheet"] = "The app has no import chooser sheet: Import opens the system's file picker, which a headless window cannot draw.",
-        ["206-export-sheet"] = "The app exports only an encrypted copy, straight to the system's save dialog, so there is no export sheet to draw.",
         ["214-tray-menu"] = "The tray menu is the system's native menu, which the headless renderer does not draw.",
         ["426a-tool-setup-prompt"] = "No notice offers to connect a tool found but not connected; Connect's behaviour stays with S-0025.",
         ["427-cli-prompts"] = "The command line's output, which the CLI's own tests draw, not the desktop renderer.",
