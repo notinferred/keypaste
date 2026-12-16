@@ -29,5 +29,5 @@ public sealed record FrameTrustPrompt
 
     /// <summary>What allowing it does, in keypaste's words.</summary>
     public string Explanation =>
-        $"{Top} shows a sign-in form from {Frame}. If you allow it, keypaste offers {Frame}'s logins there, never {Top}'s, in this browser until you remove it in Settings › Browser fill. {Top} can draw over that form, so allow it only on a site you know.";
+        $"{Top} shows a sign-in form from {Frame}. If you allow it, keypaste offers {Frame}'s logins there, never {Top}'s, in this browser until you remove it in Settings › Browser. {Top} can draw over that form, so allow it only on a site you know.";
 }

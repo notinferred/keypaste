@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels;
 
-/// <summary>Settings › Startup: staying in the menu bar or tray, minimizing into the tray, and opening at login.</summary>
+/// <summary>Settings › General › Window: staying in the menu bar or tray, minimizing into the tray, and opening at login.</summary>
 [Trait("Level", "Integration")]
 public sealed class StartupSettingsScreenTests
 {

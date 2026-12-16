@@ -77,7 +77,7 @@ public sealed class SecretHygieneTests
 
     internal const string SentinelUnselectedTitle = "SENTINEL-OTHER-TITLE-30bd19";
 
-    /// <summary>A key left in the unselected entry's notes, which Settings › Recommendations names.</summary>
+    /// <summary>A key left in the unselected entry's notes, which Security › Findings names.</summary>
     internal const string SentinelNoteKey = "SENTINEL_NOTE_KEY";
 
     /// <summary>That key's value, which the recommendation never holds.</summary>
@@ -189,7 +189,7 @@ public sealed class SecretHygieneTests
     }
 
     /// <summary>
-    /// Settings › Recommendations names the keys left in notes and holds none of their values,
+    /// Security › Findings names the keys left in notes and holds none of their values,
     /// before and after a lock.
     /// </summary>
     [Fact]

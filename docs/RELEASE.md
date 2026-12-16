@@ -218,7 +218,7 @@ dnf checks the signature on `repomd.xml` (`repo_gpgcheck=1`) and, through it, ea
 
 **The key.** Created on 2026-12-08: Ed25519, fingerprint `B7B828BFC6A72D4E39CB8B8672C6AE44B93394E3`, its public key committed as `packaging/linux/keypaste.asc`.
 
-**Creating the key, once.** On a Mac with GnuPG (`brew install gnupg`), in a terminal at the repository's root. The keypaste app stays open with the vault unlocked: each command below sends its change to the app, which asks you to allow it, so no master password or key file is typed in the terminal. Two things come first. A terminal runs `keypaste` only once it is linked: Settings › keypaste in a terminal › Link. And the command reaches the vault Settings › Default vault names, so that must be the vault that is to hold the key; otherwise give `--vault <path>` to each command.
+**Creating the key, once.** On a Mac with GnuPG (`brew install gnupg`), in a terminal at the repository's root. The keypaste app stays open with the vault unlocked: each command below sends its change to the app, which asks you to allow it, so no master password or key file is typed in the terminal. Two things come first. A terminal runs `keypaste` only once it is linked: Settings › General › keypaste in a terminal › Link. And the command reaches the vault Settings › General › Default vault names, so that must be the vault that is to hold the key; otherwise give `--vault <path>` to each command.
 
 Paste each block on its own and answer the app before pasting the next: a command waits about a minute for the app's answer, and lines pasted behind it can be read by that command rather than run by the shell.
 

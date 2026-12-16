@@ -4,7 +4,7 @@ namespace Keypaste.Desktop.ViewModels;
 
 /// <summary>A paired browser's question whether a sign-in frame of another site may be offered its own logins in a page, answered once.</summary>
 /// <remarks>
-/// Trusting is kept for the pairing until Settings › Browser fill removes it. As on every card, the prompt opens with nothing
+/// Trusting is kept for the pairing until Settings › Browser removes it. As on every card, the prompt opens with nothing
 /// focused, a key presses Trust only once it is armed, Return trusts nothing, and Escape denies. The browser named itself when it
 /// started keypaste, which any program can name, so pointing at its requester line says keypaste can't check it.
 /// </remarks>

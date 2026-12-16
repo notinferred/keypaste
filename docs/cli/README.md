@@ -1,6 +1,6 @@
 # CLI commands
 
-`keypaste` is one command with a verb for each task. `keypaste <command> --help` prints every flag of a command, and `keypaste version` prints the version. The desktop app's Settings › keypaste in a terminal puts it on your `PATH`, or [install it alone](../install.md).
+`keypaste` is one command with a verb for each task. `keypaste <command> --help` prints every flag of a command, and `keypaste version` prints the version. The desktop app's Settings › General › keypaste in a terminal puts it on your `PATH`, or [install it alone](../install.md).
 
 ```sh
 keypaste <command> [flags]

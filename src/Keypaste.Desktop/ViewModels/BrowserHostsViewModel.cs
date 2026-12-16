@@ -3,7 +3,7 @@ using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>One browser as Settings › Browser fill lists it: who it starts for keypaste's extension, and whether the extension is in it.</summary>
+/// <summary>One browser as Settings › Browser lists it: who it starts for keypaste's extension, and whether the extension is in it.</summary>
 /// <param name="status">What the browser's manifest and folders show.</param>
 internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObject
 {
@@ -70,7 +70,7 @@ internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObje
 }
 
 /// <summary>
-/// Settings › Browser fill's browsers: Turn on writes the manifest each browser reads to start keypaste for keypaste's
+/// Settings › Browser's browsers: Turn on writes the manifest each browser reads to start keypaste for keypaste's
 /// extension, and Turn off removes keypaste's own; every change reads all six again.
 /// </summary>
 /// <remarks>Turning on over another program's manifest asks first, since that program's cannot be put back.</remarks>

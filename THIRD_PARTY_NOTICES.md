@@ -52,7 +52,7 @@ Copyright (c) 2018 Daniel Miessler. Licensed under the MIT License; the full tex
 
 The [upstream file](https://github.com/danielmiessler/SecLists/blob/913b327317496d062bcc7cace524aaad8a693be2/Passwords/Common-Credentials/10k-most-common.txt) is SecLists' `Passwords/Common-Credentials/10k-most-common.txt` at commit `913b3273`. It is vendored gzipped at `third_party/seclists-common-passwords/`; [UPSTREAM.md](third_party/seclists-common-passwords/UPSTREAM.md) records provenance and how the compressed file is made from upstream's bytes.
 
-keypaste reads it as data: `Keypaste.Core.Recommendations.CommonPasswords` embeds the file, verifies the SHA-256 of what it decompresses to at first use, and KeePassLib's password estimate rates each password against it for Settings › Recommendations. The list is not code and its contents are not modified. The combined distribution is AGPL-3.0-only; the list remains available under the MIT License.
+keypaste reads it as data: `Keypaste.Core.Recommendations.CommonPasswords` embeds the file, verifies the SHA-256 of what it decompresses to at first use, and KeePassLib's password estimate rates each password against it for Security › Findings. The list is not code and its contents are not modified. The combined distribution is AGPL-3.0-only; the list remains available under the MIT License.
 
 ## Apple password-manager-resources password rules
 

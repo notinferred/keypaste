@@ -1285,7 +1285,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }
 
-    /// <summary>The browsers' hosts, which Settings › Browser fill turns on and off beside the pairings; none lists no browsers.</summary>
+    /// <summary>The browsers' hosts, which Settings › Browser turns on and off beside the pairings; none lists no browsers.</summary>
     internal BrowserHostSetup? BrowserHosts { get; init; }
 
     /// <summary>Puts the browser back in front once a new login it asked for is saved or cancelled; none leaves the window where it is.</summary>

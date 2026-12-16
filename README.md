@@ -77,7 +77,7 @@ What an agent is given goes to that AI tool and its model's provider. A run hand
 [Download the desktop app](https://keypaste.com/download/) for macOS, Windows or Linux; it includes the `keypaste` command. The command-line tool on its own: [install it](docs/install.md), or [build it from source](docs/install.md#building-from-source).
 
 1. Open keypaste and click **Create a vault…**, or open a KeePass file you already use. A short tour shows an item, a project, connecting an agent and locking.
-2. Put the `keypaste` command on your `PATH` from Settings › keypaste in a terminal.
+2. Put the `keypaste` command on your `PATH` from Settings › General › keypaste in a terminal.
 3. Keep a value for a project, then run a command with it. While the app has the vault open, it asks you before the run gets anything:
 
    ```sh

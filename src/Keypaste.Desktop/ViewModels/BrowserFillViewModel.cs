@@ -52,7 +52,7 @@ internal sealed partial class FrameTrustItem(FrameTrust trust) : ObservableObjec
 }
 
 /// <summary>
-/// Settings › Browser fill: how a browser pairs, from keypaste's extension, and the pairings this computer holds for the vaults
+/// Settings › Browser: how a browser pairs, from keypaste's extension, and the pairings this computer holds for the vaults
 /// open here, each with its last use and Remove, and the sign-in frames of other sites the person trusted, each with Remove.
 /// </summary>
 /// <remarks>
