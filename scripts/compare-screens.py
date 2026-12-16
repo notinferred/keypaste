@@ -3,11 +3,18 @@
 
 Usage:
   python3 scripts/compare-screens.py --design <dir> [--design <dir> ...] --built <dir> --out <dir>
-                                     [--differences <file.json>] [--title <text>]
+                                     [--differences <file.json>] [--real <dir>] [--link-palette <name> ...]
+                                     [--not-as-drawn <file.json>] [--jpeg] [--title <text>]
   python3 scripts/compare-screens.py --selftest
 
 A design picture is named <shot>.<jpg|png>; a built render is <shot>.png, or <shot>--<note>.png for an extra
-frame of the same shot. Built renders sit in the built dir itself or in one subfolder per palette.
+frame of the same shot. Built renders sit in the built dir itself or in one subfolder per palette; a palette named
+by --link-palette is linked under the first one rather than shown. --real names a folder with one subfolder per
+system (macos, windows, linux), each holding captures of the real app named <shot>.png; a system with no folder
+yet shows a placeholder that a rerun with its captures fills.
+--differences maps each shot to its differences: a string, or {"items": [{"tag", "text", "where"}], "summary"},
+where a tag is one of TAGS's keys. --not-as-drawn holds the page's opening list, [{"title", "entries": [{"what",
+"why", "where"}]}]. --jpeg writes every copied PNG as a JPEG at quality 85, which needs Pillow.
 The output folder holds index.html and copies of every picture it shows, so it can be moved or shared whole.
 """
 
@@ -33,6 +40,22 @@ IN_SCOPE_RANGES = ((101, 199), (201, 299), (301, 399), (401, 499), (501, 599), (
 APP_SCOPE = range(1, 10)
 SKIPPED_APP_SHOTS = {"00-today"}
 FIRST_PALETTE = "dark"
+SYSTEMS = ("macos", "windows", "linux")
+JPEG_QUALITY = 85
+# Each difference's tag, its label, and how much it weighs when a shot's verdict is its heaviest tag.
+TAGS = {
+    "defect": ("Defect, to fix", 5),
+    "call": ("Agent's call, to confirm", 4),
+    "decision": ("Founder's decision", 3),
+    "boundary": ("Another step's", 3),
+    "data": ("Missing data or feature", 3),
+    "headless": ("Not drawable headless", 2),
+    "undrawn": ("Undrawn", 1),
+    "stale": ("Picture stale, text followed", 1),
+}
+# A verdict groups the tags as the page's summary counts them.
+VERDICTS = (("Matches", {"stale", "undrawn"}), ("Differs by decision", {"decision", "boundary", "data", "headless"}),
+            ("Differs by call", {"call"}), ("Defect", {"defect"}))
 
 
 @dataclass
@@ -120,6 +143,23 @@ def in_scope(shot_id: str) -> bool:
     return any(low <= number <= high for low, high in IN_SCOPE_RANGES)
 
 
+def verdict(items: list[dict]) -> str:
+    """A shot's verdict from its heaviest tag; no differences, or only stale pictures, match."""
+    heaviest = max((TAGS.get(item.get("tag", ""), ("", 0))[1] for item in items), default=0)
+    for name, tags in reversed(VERDICTS):
+        if any(TAGS.get(item.get("tag", ""), ("", 0))[1] == heaviest and item.get("tag") in tags for item in items):
+            return name
+    return VERDICTS[0][0]
+
+
+def read_real(directory: Path | None) -> dict[str, dict[str, Path]]:
+    """Maps each system to its captures by shot ID; a system with no folder maps to nothing."""
+    if directory is None:
+        return {}
+    return {system: {png.stem: png for png in sorted((directory / system).glob("*.png"))}
+            for system in SYSTEMS if (directory / system).is_dir()}
+
+
 def text(value: str) -> str:
     return html.escape(value, quote=True)
 
@@ -134,10 +174,36 @@ def picture_link(href: str, alt: str, css_class: str = "") -> str:
 class PageWriter:
     """Copies the pictures into the output folder and writes index.html."""
 
-    def __init__(self, out: Path):
+    def __init__(self, out: Path, linked: tuple[str, ...] = (), jpeg: bool = False, real_wanted: bool = False):
         self.out = out
+        self.real_wanted = real_wanted
+        self.linked = linked
+        self.jpeg = jpeg
         (out / "design").mkdir(parents=True, exist_ok=True)
         (out / "built").mkdir(parents=True, exist_ok=True)
+
+    def copy(self, source: Path, target: Path) -> Path:
+        """Copies a picture, as a JPEG when asked and it is a PNG; returns where it went."""
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if self.jpeg and source.suffix.lower() == ".png":
+            from PIL import Image
+            target = target.with_suffix(".jpg")
+            Image.open(source).convert("RGB").save(target, "JPEG", quality=JPEG_QUALITY)
+        else:
+            shutil.copyfile(source, target)
+        return target
+
+    def real_cell(self, shot_id: str, real: dict[str, dict[str, Path]]) -> str:
+        """Each system's capture of the shot, or a placeholder for a system with no captures yet."""
+        parts = []
+        for system in SYSTEMS:
+            if system not in real:
+                parts.append(f'<div class="placeholder">{text(system)}: not captured yet</div>')
+            elif shot_id in real[system]:
+                href = self.copy(real[system][shot_id], self.out / "real" / system / real[system][shot_id].name)
+                parts.append(f"<figure>{picture_link(href.relative_to(self.out).as_posix(), shot_id + ' ' + system)}"
+                             f"<figcaption>{text(system)}</figcaption></figure>")
+        return "".join(parts)
 
     def design_href(self, shot: Shot) -> str:
         target = self.out / "design" / f"{shot.shot_id}{shot.design.suffix.lower()}"
@@ -147,41 +213,84 @@ class PageWriter:
     def built_href(self, frame: BuiltFrame) -> str:
         folder = self.out / "built" / frame.palette if frame.palette else self.out / "built"
         folder.mkdir(parents=True, exist_ok=True)
-        target = folder / frame.source.name
-        shutil.copyfile(frame.source, target)
-        return target.relative_to(self.out).as_posix()
+        return self.copy(frame.source, folder / frame.source.name).relative_to(self.out).as_posix()
 
     def built_cell(self, shot: Shot) -> str:
-        parts = []
+        parts, links = [], []
         for frame in shot.frames:
             caption = " · ".join(part for part in (frame.palette, frame.note) if part)
+            if frame.palette in self.linked:
+                links.append(f'<a href="{text(self.built_href(frame))}" target="_blank" rel="noopener">{text(caption)}</a>')
+                continue
             figure = picture_link(self.built_href(frame), f"{shot.shot_id} {caption}".strip())
             if caption:
                 figure += f"<figcaption>{text(caption)}</figcaption>"
             parts.append(f"<figure>{figure}</figure>")
+        if links:
+            parts.append(f'<div class="links">{" · ".join(links)}</div>')
         return "".join(parts)
 
+    @staticmethod
+    def notes_cell(entry) -> str:
+        """A shot's differences: plain text, or tagged items with where each is recorded."""
+        if isinstance(entry, str):
+            return f'<div class="notes">{text(entry.strip())}</div>' if entry.strip() else '<span class="muted">Not reviewed yet</span>'
+        if not entry:
+            return '<span class="muted">Not reviewed yet</span>'
+        items = entry.get("items", [])
+        lines = "".join(
+            f'<li><span class="tag tag-{text(item.get("tag", ""))}">{text(TAGS.get(item.get("tag", ""), (item.get("tag", ""), 0))[0])}</span> '
+            f'{text(item.get("text", ""))}'
+            + (f' <span class="where">{text(item["where"])}</span>' if item.get("where") else "") + "</li>"
+            for item in items)
+        summary = entry.get("summary", "")
+        return (f'<div class="verdict">{text(verdict(items))}</div>'
+                + (f'<div class="summary">{text(summary)}</div>' if summary else "")
+                + (f"<ul>{lines}</ul>" if lines else ""))
+
+    @staticmethod
+    def not_as_drawn(groups: list[dict]) -> str:
+        """The opening list: every part not built as drawn, grouped so each group can be answered at once."""
+        sections = []
+        for group in groups:
+            rows = "".join(
+                f'<tr><td>{text(e.get("what", ""))}</td><td>{text(e.get("why", ""))}</td><td>{text(e.get("where", ""))}</td></tr>'
+                for e in group.get("entries", []))
+            intro = f'<p>{text(group["intro"])}</p>' if group.get("intro") else ""
+            table = (f'<table class="list"><thead><tr><th>What differs</th><th>Why</th><th>Recorded</th></tr></thead>'
+                     f"<tbody>{rows}</tbody></table>") if rows else ""
+            sections.append(f'<h3>{text(group.get("title", ""))}</h3>{intro}{table}')
+        return "".join(sections)
+
     def write(self, title: str, compared: list[Shot], not_built: list[Shot], unmatched: list[Shot],
-              out_of_scope: list[str], differences: dict[str, str]) -> Path:
+              out_of_scope: list[str], differences: dict, real: dict[str, dict[str, Path]] | None = None,
+              groups: list[dict] | None = None) -> Path:
         """Writes index.html and returns its path."""
+        real = real or {}
         rows = []
-        for shot in compared:
-            note = differences.get(shot.shot_id, "").strip()
-            notes = f'<div class="notes">{text(note)}</div>' if note else '<span class="muted">Not reviewed yet</span>'
+        counts: dict[str, int] = {}
+        for shot in compared + unmatched:
+            entry = differences.get(shot.shot_id, "")
+            if isinstance(entry, dict):
+                name = verdict(entry.get("items", []))
+                counts[name] = counts.get(name, 0) + 1
+            design = picture_link(self.design_href(shot), shot.shot_id + " design") if shot.design else '<span class="muted">Not drawn</span>'
+            real_cell = f"<td>{self.real_cell(shot.shot_id, real)}</td>" if self.real_wanted else ""
             rows.append(
                 f'<tr id="{text(shot.shot_id)}"><th scope="row">{text(shot.shot_id)}</th>'
-                f"<td>{picture_link(self.design_href(shot), shot.shot_id + ' design')}</td>"
-                f"<td>{self.built_cell(shot)}</td><td>{notes}</td></tr>")
+                f"<td>{design}</td><td>{self.built_cell(shot)}</td>{real_cell}<td>{self.notes_cell(entry)}</td></tr>")
         waiting = "".join(
-            f'<figure class="thumb">{picture_link(self.design_href(s), s.shot_id + " design")}'
-            f"<figcaption>{text(s.shot_id)}</figcaption></figure>" for s in not_built)
-        orphans = "".join(
-            f'<figure class="thumb">{picture_link(self.built_href(f), s.shot_id)}'
-            f"<figcaption>{text(f.source.name if not f.palette else f.palette + '/' + f.source.name)}</figcaption></figure>"
-            for s in unmatched for f in s.frames)
+            f'<tr id="{text(s.shot_id)}"><th scope="row">{text(s.shot_id)}</th>'
+            f'<td>{picture_link(self.design_href(s), s.shot_id + " design")}</td>'
+            + (f"<td>{self.real_cell(s.shot_id, real)}</td>" if self.real_wanted else "")
+            + f"<td>{self.notes_cell(differences.get(s.shot_id, ''))}</td></tr>" for s in not_built)
         outside = "".join(f"<li>{text(shot_id)}</li>" for shot_id in out_of_scope)
         generated = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
         in_scope_count = len(compared) + len(not_built)
+        verdicts = "".join(f"<span>{text(name)}: {counts.get(name, 0)}</span>" for name, _ in VERDICTS if counts)
+        real_head = '<th scope="col">Real app</th>' if self.real_wanted else ""
+        opening = (f'<h2 id="not-as-drawn">Not built as drawn</h2>{self.not_as_drawn(groups)}<h2>Screen by screen</h2>'
+                   if groups else "")
         page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -203,6 +312,13 @@ th, td {{ border-top: 1px solid #1c2433; padding: 12px; vertical-align: top; tex
 thead th {{ position: sticky; top: 0; background: #05080f; z-index: 1; }}
 th[scope=row] {{ width: 140px; font-weight: 600; word-break: break-word; }}
 td:last-child {{ width: 26%; }}
+table.list td:last-child {{ width: auto; }}
+.tag {{ font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #1c2433; white-space: nowrap; }}
+.tag-defect {{ background: #5a1d24; }} .tag-call {{ background: #4a3a10; }} .tag-decision, .tag-boundary, .tag-data {{ background: #1d3557; }}
+.where, .placeholder {{ color: #8a94a7; font-size: 12px; }}
+.verdict {{ font-weight: 600; }} .summary {{ margin: 4px 0; }}
+ul {{ padding-left: 18px; margin: 4px 0; }} li {{ margin-bottom: 4px; }}
+h3 {{ font-size: 15px; margin: 24px 0 8px; }}
 figure {{ margin: 0 0 12px; }}
 .notes {{ white-space: pre-wrap; }}
 .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }}
@@ -212,17 +328,22 @@ details summary {{ cursor: pointer; font-size: 17px; font-weight: 600; margin: 4
 <body>
 <h1>{text(title)}</h1>
 <div class="meta">Generated {text(generated)}</div>
-<div class="counts"><span>Shots in scope: {in_scope_count}</span><span>Built: {len(compared)}</span><span>Not built yet: {len(not_built)}</span></div>
+<div class="counts"><span>Shots in scope: {in_scope_count}</span><span>Built: {len(compared)}</span><span>No headless frame: {len(not_built)}</span><span>Undrawn windows: {len(unmatched)}</span></div>
+<div class="counts">{verdicts}</div>
+{opening}
 <table>
-<thead><tr><th scope="col">Shot</th><th scope="col">Design</th><th scope="col">Built</th><th scope="col">Differences</th></tr></thead>
+<thead><tr><th scope="col">Shot</th><th scope="col">Design</th><th scope="col">Built</th>{real_head}<th scope="col">Differences</th></tr></thead>
 <tbody>
 {chr(10).join(rows)}
 </tbody>
 </table>
-<h2>Not built yet</h2>
-<div class="grid">{waiting or '<span class="muted">None</span>'}</div>
-<h2>Built with no design</h2>
-<div class="grid">{orphans or '<span class="muted">None</span>'}</div>
+<h2>No headless frame</h2>
+<table>
+<thead><tr><th scope="col">Shot</th><th scope="col">Design</th>{real_head}<th scope="col">Why</th></tr></thead>
+<tbody>
+{waiting or '<tr><td class="muted">None</td></tr>'}
+</tbody>
+</table>
 <details>
 <summary>Out of this comparison</summary>
 <ul>{outside or '<li class="muted">None</li>'}</ul>
@@ -235,11 +356,14 @@ details summary {{ cursor: pointer; font-size: 17px; font-weight: 600; margin: 4
         return index
 
 
-def build(designs_dirs: list[Path], built_dir: Path, out: Path, differences_file: Path | None, title: str) -> Path:
+def build(designs_dirs: list[Path], built_dir: Path, out: Path, differences_file: Path | None, title: str,
+          real_dir: Path | None = None, linked: tuple[str, ...] = (), groups_file: Path | None = None,
+          jpeg: bool = False) -> Path:
     """Reads the inputs, sorts every shot into its section and writes the page; returns index.html's path."""
     designs = read_designs(designs_dirs)
     built = read_built(built_dir)
     differences = json.loads(differences_file.read_text(encoding="utf-8")) if differences_file else {}
+    groups = json.loads(groups_file.read_text(encoding="utf-8")) if groups_file else None
 
     compared, not_built, out_of_scope = [], [], []
     for shot_id in sorted(designs, key=sort_key):
@@ -251,7 +375,8 @@ def build(designs_dirs: list[Path], built_dir: Path, out: Path, differences_file
             not_built.append(Shot(shot_id, designs[shot_id]))
     unmatched = [Shot(shot_id, None, built[shot_id]) for shot_id in sorted(built, key=sort_key) if shot_id not in designs]
 
-    return PageWriter(out).write(title, compared, not_built, unmatched, out_of_scope, differences)
+    writer = PageWriter(out, linked, jpeg, real_wanted=real_dir is not None)
+    return writer.write(title, compared, not_built, unmatched, out_of_scope, differences, read_real(real_dir), groups)
 
 
 # A 1x1 transparent PNG, enough for the self-test's fixtures.
@@ -300,23 +425,49 @@ def selftest() -> int:
         for shot_id in ("app-01-main", "101-welcome", "1101a-add-field-menu", "151b-focus-labels", "202-vault",
                         "app-09-agents", "999-orphan", "701-site-home", "990-map"):
             check(shot_id in page, f"page names {shot_id}")
-        compared = page.split("<h2>Not built yet</h2>")[0]
-        not_built = page.split("<h2>Not built yet</h2>")[1].split("<h2>Built with no design</h2>")[0]
-        no_design = page.split("<h2>Built with no design</h2>")[1].split("<details>")[0]
+        compared = page.split("<h2>No headless frame</h2>")[0]
+        not_built = page.split("<h2>No headless frame</h2>")[1].split("<details>")[0]
         outside = page.split("<details>")[1]
         check('id="101-welcome"' in compared and 'id="app-01-main"' in compared, "built shots are compared")
         check(all(s in not_built for s in ("151b-focus-labels", "202-vault", "app-09-agents")),
               "not-built list holds the shots with no render")
         check("1101a-add-field-menu" not in not_built, "a built shot is not in the not-built list")
-        check("999-orphan" in no_design, "a render with no design is listed")
+        check('id="999-orphan"' in compared and "Not drawn" in compared, "a render with no design is compared as not drawn")
         check("701-site-home" in outside and "701-site-home" not in compared, "out-of-scope shots are only listed")
         check("Button &lt;wider&gt;" in compared, "differences are escaped")
         check("Not reviewed yet" in compared, "unreviewed rows say so")
-        check("Shots in scope: 6" in page and "Built: 3" in page and "Not built yet: 3" in page, "counts")
+        check("Shots in scope: 6" in page and "Built: 3" in page and "No headless frame: 3" in page, "counts")
         check((out / "built" / "high-contrast-dark" / "101-welcome.png").is_file()
               and (out / "built" / "dark" / "101-welcome--hover.png").is_file()
               and (out / "design" / "101-welcome.jpg").is_file(), "pictures are copied into the output")
         check("http://" not in page and "https://" not in page, "no external resources")
+        check("Real app" not in page, "no real-app column without --real")
+
+        real = root / "real"
+        (real / "macos").mkdir(parents=True)
+        (real / "macos" / "101-welcome.png").write_bytes(TINY_PNG)
+        (real / "macos" / "151b-focus-labels.png").write_bytes(TINY_PNG)
+        differences.write_text(json.dumps({
+            "101-welcome": {"items": [{"tag": "call", "text": "Says Continue", "where": "DESIGN 2.1"},
+                                      {"tag": "stale", "text": "Old hint"}], "summary": "Close"},
+            "app-01-main": {"items": [], "summary": "Matches"},
+            "151b-focus-labels": {"items": [{"tag": "headless", "text": "Native"}]}}), encoding="utf-8")
+        groups = root / "groups.json"
+        groups.write_text(json.dumps([{"title": "Calls", "entries": [{"what": "104 says Continue", "why": "call",
+                                                                       "where": "DESIGN 2.1"}]}]), encoding="utf-8")
+        out2 = root / "out2"
+        page = build([finals, app_shots], built, out2, differences, "Selftest", real, ("high-contrast-dark",),
+                     groups).read_text(encoding="utf-8")
+        check(page.index('id="not-as-drawn"') < page.index('id="app-01-main"') and "104 says Continue" in page,
+              "the not-built-as-drawn list opens the page")
+        check("Differs by call: 1" in page and "Matches: 1" in page, "verdicts are counted from each shot's heaviest tag")
+        check((out2 / "real" / "macos" / "101-welcome.png").is_file() and "windows: not captured yet" in page,
+              "real captures are copied, and a system with none gets a placeholder")
+        not_built = page.split("<h2>No headless frame</h2>")[1]
+        check("real/macos/151b-focus-labels.png" in not_built and "Not drawable headless" in not_built,
+              "a shot not built headless shows its real capture and its reason")
+        check('<img src="built/high-contrast-dark/101-welcome.png"' not in page
+              and 'href="built/high-contrast-dark/101-welcome.png"' in page, "a linked palette is linked, not shown")
 
     for failure in failures:
         print(f"compare-screens: selftest failed: {failure}", file=sys.stderr)
@@ -332,6 +483,10 @@ def main() -> int:
     parser.add_argument("--built", type=Path, help="the folder of built renders, flat or one subfolder per palette")
     parser.add_argument("--out", type=Path, help="the folder to write index.html and its pictures to")
     parser.add_argument("--differences", type=Path, help='JSON of {"<shot>": "differences text"}')
+    parser.add_argument("--real", type=Path, help="a folder with a subfolder of real-app captures per system")
+    parser.add_argument("--link-palette", action="append", default=[], help="a palette to link rather than show")
+    parser.add_argument("--not-as-drawn", type=Path, help="JSON of the opening list's groups")
+    parser.add_argument("--jpeg", action="store_true", help="copy PNGs as JPEGs at quality 85 (needs Pillow)")
     parser.add_argument("--title", default="Design | built | differences")
     parser.add_argument("--selftest", action="store_true", help="check the script against fixtures and exit")
     args = parser.parse_args()
@@ -343,7 +498,8 @@ def main() -> int:
     for folder in [*args.design, args.built]:
         if not folder.is_dir():
             parser.error(f"not a folder: {folder}")
-    index = build(args.design, args.built, args.out, args.differences, args.title)
+    index = build(args.design, args.built, args.out, args.differences, args.title, args.real,
+                  tuple(args.link_palette), args.not_as_drawn, args.jpeg)
     print(f"compare-screens: wrote {index}")
     return 0
 
