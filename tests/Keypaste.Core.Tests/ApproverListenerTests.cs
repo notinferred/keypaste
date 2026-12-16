@@ -573,6 +573,39 @@ public sealed class ApproverListenerTests
         Assert.Equal(1, counted.Writes);
     }
 
+    /// <summary>
+    /// A place still being written to a peer that reads nothing, as a Windows pipe's write waits for its reader, is given up with the
+    /// reply's delivery, so a lock or a shutdown never waits on it.
+    /// </summary>
+    [Fact]
+    public async Task APlaceAPeerNeverReads_IsGivenUpWithTheReplysDelivery()
+    {
+        await using var unread = new UnreadPipe();
+        using var framer = new MessageFramer(unread, ownsStream: false);
+        var places = new ApproverListener.PlaceWriter(framer);
+        places.Tell(1);
+        await unread.Writing.Task.WaitAsync(_connectTimeout, Token);
+        using var delivery = new CancellationTokenSource();
+
+        var told = ApproverListener.Told(places.CloseAsync(), delivery.Token);
+        Assert.False(told.IsCompleted);
+        await delivery.CancelAsync();
+
+        Assert.False(await told.WaitAsync(_connectTimeout, Token));
+    }
+
+    /// <summary>A pipe whose peer reads nothing: a write never finishes.</summary>
+    private sealed class UnreadPipe : MemoryStream
+    {
+        internal TaskCompletionSource Writing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Writing.TrySetResult();
+            return new ValueTask(Task.Delay(Timeout.Infinite, cancellationToken));
+        }
+    }
+
     /// <summary>A pipe whose peer went: its write, or only its flush after the bytes, fails as "pipe is broken".</summary>
     private sealed class BrokenPipe(string failing) : MemoryStream
     {

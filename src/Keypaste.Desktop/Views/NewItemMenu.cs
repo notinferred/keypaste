@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
@@ -35,6 +36,9 @@ internal static class NewItemMenu
             {
                 Build(menu);
                 menu.Placement = WindowChrome.ActionsAtEnd ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.BottomEdgeAlignedLeft;
+
+                // Never moved sideways to fit: the shadow's room reaches past the window's edge beside New once zoomed, and fitting it would move the menu off New.
+                menu.PlacementConstraintAdjustment &= ~(PopupPositionerConstraintAdjustment.FlipX | PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.ResizeX);
                 menu.FlyoutPresenterClasses.Add("raised");
                 menu.Opening += (_, _) => Point(menu);
                 MenuMotion.Attach(menu);

@@ -20,12 +20,32 @@ internal static class VaultFiles
     private const int _atCurrentDirectory = -100;
     private const int _invalidArgument = 22;
 
+    /// <summary>Opens a vault file to read, beside any writer, including a save whose rename still holds the vault's name.</summary>
+    /// <remarks>
+    /// On Windows a rename keeps a handle with delete access on the file it moved, and a write-through rename keeps it while it
+    /// flushes, so a reader that does not share delete is refused at the name for that moment. A torn read cannot pass for a
+    /// vault, since KeePass's format checks its own integrity, and a change check compares the whole file's digest.
+    /// </remarks>
+    /// <exception cref="IOException">The file could not be opened.</exception>
+    internal static FileStream OpenRead(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    /// <summary>Reads a whole vault file as <see cref="OpenRead"/> opens it.</summary>
+    /// <exception cref="IOException">The file could not be read.</exception>
+    internal static byte[] ReadAllBytes(string path)
+    {
+        using var stream = OpenRead(path);
+        using var bytes = new MemoryStream(stream.CanSeek ? (int)Math.Min(stream.Length, int.MaxValue) : 0);
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
     /// <summary>Copies <paramref name="source"/> to a new owner-only file at <paramref name="destination"/>, flushed to disk.</summary>
     /// <exception cref="IOException">The destination exists, or either file could not be used.</exception>
     internal static void Copy(string source, string destination)
     {
         // Shares as File.Copy did, so a vault another program holds open can still be backed up.
-        using var from = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var from = OpenRead(source);
         using var to = new FileStream(destination, NewOwnerOnlyFile());
         from.CopyTo(to);
         Flush(to);

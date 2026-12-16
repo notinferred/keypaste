@@ -153,9 +153,12 @@ public sealed class ShellViewModelTests : IDisposable
 
     /// <summary>An item a folder hides from browser fill says so in its menu, which offers no change its own mark could make.</summary>
     [Fact]
-    public void An_item_its_folder_hides_from_browser_fill_says_so_and_offers_no_change()
+    public async Task An_item_its_folder_hides_from_browser_fill_says_so_and_offers_no_change()
     {
         _session.Lock(VaultLockReason.Manual);
+
+        // The lock writes what the unlock saw on a thread of its own; another program saving inside that save's last check and its rename is lost.
+        await _session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database =>
             database.RootGroup.GetGroups(true).Single(group => group.Name == "Work").CustomData.Set("BrowserHideEntry", "true"));
         using (var master = TempVault.Secret(TempVault.Password))

@@ -96,7 +96,7 @@ public sealed class SourceSnapshot
 
         try
         {
-            using var stream = File.OpenRead(path);
+            using var stream = Internal.VaultFiles.OpenRead(path);
             return SHA256.HashData(stream);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
