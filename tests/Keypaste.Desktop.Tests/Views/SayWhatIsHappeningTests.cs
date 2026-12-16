@@ -291,13 +291,14 @@ public sealed class SayWhatIsHappeningTests
     {
         using var home = new TempAuditHome();
         home.Append("env/dev/STRIPE_KEY");
-        var model = new LogViewModel(home.Home) { ShowDenied = true };
+        var model = new LogViewModel(home.Home);
+        model.Show(LogFilter.Denied);
 
         Assert.True(model.OffersShowAll);
 
         model.ShowWholeLogCommand.Press();
 
-        Assert.True(model.ShowAll);
+        Assert.Equal(LogFilter.All, model.Event.Filter);
         Assert.False(model.OffersShowAll);
         Assert.False(model.FilterEmpty);
     }

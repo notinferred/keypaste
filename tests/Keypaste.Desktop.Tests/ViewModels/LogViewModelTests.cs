@@ -56,10 +56,9 @@ public sealed class LogViewModelTests : IDisposable
 
         Assert.Equal(entries.Reverse(), model.Rows.Select(row => row.Source));
         Assert.Equal("GITHUB_TOKEN", model.Rows[0].Secrets);
-        Assert.Equal("prod", model.Rows[0].Where);
         Assert.Equal("env/prod", model.Rows[0].WhereInFull);
         Assert.All(model.Rows, row => Assert.True(row.Verified));
-        Assert.Equal("Log intact · 2 records", model.Status);
+        Assert.StartsWith("History intact · 2 entries since ", model.Status, StringComparison.Ordinal);
         Assert.Equal(_home.LogPath, model.LogPath);
         Assert.False(model.HasUnreadableNote);
     }
@@ -111,9 +110,9 @@ public sealed class LogViewModelTests : IDisposable
         Assert.False(model.OffersAskAgain, "a line naming no requester offered Let it ask again");
     }
 
-    /// <summary>Rows run newest first by their full time, whatever order the file has them in, so one day's section holds that day alone.</summary>
+    /// <summary>Rows run newest first by their full time, whatever order the file has them in, each saying its day.</summary>
     [Fact]
-    public void Rows_run_newest_first_by_time_and_each_day_is_one_section()
+    public void Rows_run_newest_first_by_time_and_each_says_its_day()
     {
         _home.AppendAt(AppClock.Start.AddDays(-1).AddHours(5), "env/dev/YESTERDAY_LATE");
         _home.AppendAt(AppClock.Start.AddHours(-5), "env/dev/TODAY_EARLY");
@@ -123,7 +122,7 @@ public sealed class LogViewModelTests : IDisposable
         var model = new LogViewModel(_home.Home, new FixedClock(AppClock.Start.AddHours(1)));
 
         Assert.Equal(["TODAY_LATE", "TODAY_EARLY", "YESTERDAY_LATE", "YESTERDAY_EARLY"], model.Rows.Select(row => row.Secrets));
-        Assert.Equal(["Today", null, "Yesterday", null], model.Rows.Select(row => row.Day));
+        Assert.Equal(["Today", "Today", "Yesterday", "Yesterday"], model.Rows.Select(row => row.Time.Split(' ')[0]));
     }
 
     /// <summary>A record whose time does not parse goes below every dated one, a later line first, wherever the file has it.</summary>
@@ -142,23 +141,32 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal([false, false, true, true], model.Rows.Select(row => row.Source.At is null));
     }
 
-    /// <summary>A table that runs over several days carries each day once, above its first row.</summary>
+    /// <summary>The status counts every entry and says since when, with nothing narrowed.</summary>
     [Fact]
-    public void Each_day_is_divided_once()
+    public void The_status_says_how_many_entries_and_since_when()
     {
         _home.Append("env/dev/A", "env/dev/B");
 
         var model = new LogViewModel(_home.Home, new FixedClock(new DateTimeOffset(2026, 7, 29, 10, 0, 0, TimeSpan.Zero)));
 
-        Assert.Equal("Yesterday", model.Rows[0].Day);
-        Assert.Null(model.Rows[1].Day);
-
-        var same = new LogViewModel(_home.Home, new FixedClock(new DateTimeOffset(2026, 7, 28, 23, 0, 0, TimeSpan.Zero)));
-
-        Assert.All(same.Rows, row => Assert.False(row.StartsDay));
+        Assert.Equal("History intact · 2 entries since 28 Jul 2026", model.Status);
     }
 
-    /// <summary>A machine no agent has asked anything of is normal, and is told so in one sentence.</summary>
+    /// <summary>All items' menu lists each item the log names, and choosing one keeps that item's entries alone.</summary>
+    [Fact]
+    public void All_items_lists_each_item_and_narrows_the_log_to_it()
+    {
+        _home.Append("env/dev/A", "env/dev/B");
+        var model = new LogViewModel(_home.Home);
+
+        Assert.Equal([Strings.AllItems, "A", "B"], model.ItemChoices.Select(choice => choice.Label));
+
+        model.Item = model.ItemChoices.Single(choice => choice.Item == "B");
+
+        Assert.Equal("B", Assert.Single(model.Rows).Secrets);
+        Assert.Equal("History intact · 1 of 2 entries · B only", model.Status);
+    }
+
     [Fact]
     public void An_absent_log_is_a_sentence_rather_than_an_error()
     {
@@ -201,7 +209,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.True(model.HasRows);
         Assert.False(model.HasMessage);
         Assert.Equal("STRIPE_KEY", Assert.Single(model.Rows).Secrets);
-        Assert.Equal("Log intact · 1 record", model.Status);
+        Assert.StartsWith("History intact · 1 entry since ", model.Status, StringComparison.Ordinal);
     }
 
     /// <summary>A record the bridge appends while the window is open shows up on a refresh.</summary>
@@ -432,7 +440,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal(AuditText.Kept(AuditAnchorCheck.Shortened), cut.Message);
         Assert.Equal("Activity checked: records are missing", cut.Verdict!.Headline);
         Assert.Equal(LogTone.Danger, cut.Verdict.Tone);
-        Assert.StartsWith("Log missing records · ", cut.Status, StringComparison.Ordinal);
+        Assert.StartsWith("History missing entries · ", cut.Status, StringComparison.Ordinal);
 
         File.WriteAllText(_home.LogPath, string.Empty);
         var emptied = Unlocked();
@@ -473,8 +481,8 @@ public sealed class LogViewModelTests : IDisposable
         Assert.False(model.HasNotice);
         Assert.True(model.IsBroken);
         Assert.True(model.StatusIsEdited);
-        Assert.StartsWith("Log edited at ", model.Status, StringComparison.Ordinal);
-        Assert.EndsWith(" · 2 records", model.Status, StringComparison.Ordinal);
+        Assert.StartsWith("History edited at ", model.Status, StringComparison.Ordinal);
+        Assert.Contains(" · 2 entries", model.Status, StringComparison.Ordinal);
         Assert.Equal(2, model.Rows.Count);
         Assert.True(model.Rows[^1].Edited);
         Assert.False(model.Rows[^1].Unchecked);
@@ -514,19 +522,19 @@ public sealed class LogViewModelTests : IDisposable
 
         Assert.Equal(5, model.Rows.Count);
 
-        model.Filter = model.Filters.Single(option => option.Filter == LogFilter.Agents);
+        model.Show(LogFilter.Agents);
         Assert.Equal(["github", "AWS_SECRET_ACCESS_KEY", "REDIS_URL", "DATABASE_URL"], model.Rows.Select(row => row.Secrets));
         Assert.DoesNotContain(model.Rows, row => row.Actor == LogRow.You);
 
-        model.Filter = model.Filters.Single(option => option.Filter == LogFilter.You);
+        model.Show(LogFilter.You);
         Assert.Equal("github", Assert.Single(model.Rows).Secrets);
         Assert.Equal(LogRow.You, model.Rows[0].Actor);
-        Assert.Equal("maya@acme.dev", model.Rows[0].Where);
+        Assert.Equal("maya@acme.dev", model.Rows[0].WhereInFull);
 
-        model.Filter = model.Filters.Single(option => option.Filter == LogFilter.Denied);
+        model.Show(LogFilter.Denied);
         Assert.All(model.Rows, row => Assert.True(row.Denied));
         Assert.Equal(["Denied", "No answer"], model.Rows.Select(row => row.Result));
-        Assert.Equal("Log intact · 2 of 5 records · refused calls only", model.Status);
+        Assert.Equal("History intact · 2 of 5 entries · refused calls only", model.Status);
         Assert.False(model.FilterEmpty);
     }
 
@@ -553,15 +561,15 @@ public sealed class LogViewModelTests : IDisposable
 
         var model = new LogViewModel(_home.Home);
 
-        model.ShowBrowser = true;
-        Assert.Equal(["you, in Chrome on studio", "you, in Chrome on studio"], model.Rows.Select(row => row.Actor));
+        model.Show(LogFilter.Browser);
+        Assert.Equal(["Chrome on studio", "Chrome on studio"], model.Rows.Select(row => row.Actor));
         Assert.Equal(["You picked it in the page", Strings.AllowedOnce], model.Rows.Select(row => row.Result));
-        Assert.Equal("Log intact · 2 of 4 records · your browser only", model.Status);
+        Assert.Equal("History intact · 2 of 4 entries · your browser only", model.Status);
 
-        model.ShowAgents = true;
+        model.Show(LogFilter.Agents);
         Assert.Equal("DATABASE_URL", Assert.Single(model.Rows).Secrets);
 
-        model.ShowYou = true;
+        model.Show(LogFilter.You);
         Assert.Equal(3, model.Rows.Count);
         Assert.DoesNotContain(model.Rows, row => row.Actor == "claude-code");
     }
@@ -583,17 +591,17 @@ public sealed class LogViewModelTests : IDisposable
 
         Assert.DoesNotContain(model.Rows, row => row.IsLookup);
         Assert.Equal(["DATABASE_URL", "GitHub · fill"], model.Rows.Select(row => row.Secrets));
-        Assert.Equal("Log intact · 2 of 4 records · browser lookups under Your browser", model.Status);
+        Assert.Equal("History intact · 2 of 4 entries · browser lookups under Your browser", model.Status);
 
-        model.ShowBrowser = true;
+        model.Show(LogFilter.Browser);
         Assert.Equal(["Listed logins by name", "Filled a login", "Listed logins by name"], model.Rows.Select(row => row.Action));
-        Assert.Equal("Log intact · 3 of 4 records · your browser only", model.Status);
+        Assert.Equal("History intact · 3 of 4 entries · your browser only", model.Status);
 
-        model.ShowAll = true;
+        model.Show(LogFilter.All);
         Assert.Equal(2, model.Rows.Count);
 
-        model.ShowAgents = true;
-        Assert.Equal("Log intact · 1 of 4 records · agent requests only", model.Status);
+        model.Show(LogFilter.Agents);
+        Assert.Equal("History intact · 1 of 4 entries · agent requests only", model.Status);
     }
 
     /// <summary>A day of the browser's lookups folded into one line is the browser's and a lookup: listed under Your browser alone.</summary>
@@ -616,11 +624,11 @@ public sealed class LogViewModelTests : IDisposable
         var model = new LogViewModel(_home.Home);
         Assert.Equal("Filled a login", Assert.Single(model.Rows).Action);
 
-        model.ShowBrowser = true;
+        model.Show(LogFilter.Browser);
         var folded = model.Rows.Single(row => row.Source.Summary is not null);
-        Assert.Equal(("you, in Chrome on studio", "14 lookups on 2026-06-01"), (folded.Actor, folded.Subject));
+        Assert.Equal(("Chrome on studio", "14 lookups on 2026-06-01"), (folded.Actor, folded.Subject));
 
-        model.ShowAgents = true;
+        model.Show(LogFilter.Agents);
         Assert.Empty(model.Rows);
     }
 
@@ -638,7 +646,7 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal("Show browser lookups", model.ShowWholeLogLabel);
         model.ShowWholeLogCommand.Execute(null);
 
-        Assert.True(model.ShowBrowser);
+        Assert.Equal(LogFilter.Browser, model.Who.Filter);
         Assert.True(Assert.Single(model.Rows).IsLookup);
         Assert.False(model.OffersShowAll);
     }
@@ -666,10 +674,10 @@ public sealed class LogViewModelTests : IDisposable
         _home.Append("env/dev/STRIPE_KEY");
 
         var model = new LogViewModel(_home.Home);
-        model.Filter = model.Filters.Single(option => option.Filter == LogFilter.You);
+        model.Show(LogFilter.You);
 
         Assert.True(model.FilterEmpty);
-        Assert.Equal("Log intact · 0 of 1 record · your own actions only", model.Status);
+        Assert.Equal("History intact · 0 of 1 entry · your own actions only", model.Status);
     }
 
     /// <summary>Gives the records on the 1-based <paramref name="lines"/> a time that does not parse, as a hand edit could.</summary>

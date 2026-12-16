@@ -1,6 +1,6 @@
 # The audit log
 
-The approver appends one JSON line to `~/.keypaste/audit.jsonl` for every call it answers. The bridge writes one only for a call it refused itself or that no approver answered. `KEYPASTE_HOME` moves the folder; a bridge's `--audit-log` moves only its own lines. In the app the log is Activity, in Agents, which lists your browser's requests as yours and hides its lookups until you show them; the file keeps every line.
+The approver appends one JSON line to `~/.keypaste/audit.jsonl` for every call it answers. The bridge writes one only for a call it refused itself or that no approver answered. `KEYPASTE_HOME` moves the folder; a bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone; the file keeps every line.
 
 A call whose line cannot be written is refused. keypaste never writes a value to a line, but item names are logged, and so is text an agent wrote: the first 200 characters of its stated reason and a run's command, either of which could contain a secret the agent put there. Treat the log as sensitive. On Windows it inherits its folder's permissions, so keep `KEYPASTE_HOME` in a folder only you can read.
 

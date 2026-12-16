@@ -3,12 +3,11 @@ using System.Security.Cryptography;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>Which records the Activity table holds.</summary>
+/// <summary>Which records the activity log holds: whose, under Everyone's menu, or the refusals alone, under All events'.</summary>
 internal enum LogFilter
 {
     All,
@@ -26,11 +25,31 @@ internal enum LogFilter
     Denied,
 }
 
-/// <summary>A filter, and the words the footer states it in, so a filtered table never reads as the whole log.</summary>
-internal sealed record LogFilterOption(LogFilter Filter, string Words);
+/// <summary>
+/// One choice in one of the log's three menus: a whose or the refusals, by <see cref="Filter"/>, or an item, by <see cref="Item"/>; the menu's
+/// words for it, the words the status states it in, so a filtered log never reads as the whole log, and whether it is the one chosen.
+/// </summary>
+internal sealed partial class LogChoice(LogFilter filter, string? item, string label, string words, Action<LogChoice> choose) : ObservableObject
+{
+    internal LogFilter Filter => filter;
+
+    internal string? Item => item;
+
+    internal string Label => label;
+
+    internal string Words => words;
+
+    [ObservableProperty]
+    internal partial bool IsChosen { get; set; }
+
+    [RelayCommand]
+    private void Choose() => choose(this);
+
+    public override string ToString() => label;
+}
 
 /// <summary>
-/// The Activity screen: the audit log as a table, newest first in day sections, with the chain's verdict on request.
+/// The activity log (DESIGN 211): the audit log as one sentence a row, newest first, narrowed by three menus, with the chain's verdict on request.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -45,8 +64,8 @@ internal sealed record LogFilterOption(LogFilter Filter, string Words);
 /// a filtered table without saying how many records it hid.
 /// </para>
 /// <para>
-/// <b>The table has no sort.</b> It runs newest first by each record's full time, a line later in the file first where
-/// two times tie, so its day sections hold; the filters narrow it.
+/// <b>The log has no sort.</b> It runs newest first by each record's full time, a line later in the file first where
+/// two times tie; who acted, which item and which events narrow it.
 /// </para>
 /// <para>
 /// <b>The browser's lookups are listed under Your browser alone.</b> A page's list of its logins by name releases no password
@@ -84,14 +103,15 @@ internal sealed partial class LogViewModel : ObservableObject
     private string _message = string.Empty;
     private bool _verdictShown;
     private bool _limitsShown;
-    private LogFilterOption _filter;
+    private LogChoice _who;
+    private LogChoice _event;
+    private LogChoice _item;
     private bool _hidesLookups;
 
     /// <param name="home">keypaste's home, whose <c>audit.jsonl</c> is read.</param>
     /// <param name="clock">The clock times are shown against.</param>
     /// <param name="clipboard">Where the chain's hash is copied.</param>
     /// <param name="connect">Opens Agents' Connect, the next step from an empty log.</param>
-    /// <param name="table">How the table is sized, or null for its own widths.</param>
     /// <param name="checkpointKey">Reads the unlocked vault's audit key for each check, or null when there is none.</param>
     /// <param name="anchor">The line the unlocked vault saw at its last save, as it said when it was unlocked, or null.</param>
     /// <param name="acknowledge">Lets the vault's next save keep this log as its anchor after a failed check, or null when nothing answers for the vault.</param>
@@ -106,7 +126,6 @@ internal sealed partial class LogViewModel : ObservableObject
         TimeProvider? clock = null,
         ClipboardCountdown? clipboard = null,
         Action? connect = null,
-        TableState? table = null,
         Func<AuditCheckpointKey?>? checkpointKey = null,
         Func<AuditAnchor?>? anchor = null,
         Action? acknowledge = null,
@@ -115,7 +134,6 @@ internal sealed partial class LogViewModel : ObservableObject
         Func<AuditEntry, bool>? letAskAgain = null)
     {
         ConnectCommand = new RelayCommand(() => connect?.Invoke(), () => connect is not null);
-        Table = table ?? TableStates.NewLog();
         _path = KeypasteHome.AuditPath(home);
         _clock = clock ?? TimeProvider.System;
         _clipboard = clipboard;
@@ -125,7 +143,24 @@ internal sealed partial class LogViewModel : ObservableObject
         _acknowledge = acknowledge;
         _letAskAgain = letAskAgain;
         _post = post;
-        _filter = Filters[0];
+        _allItems = new(LogFilter.All, null, Strings.AllItems, string.Empty, choice => Item = choice);
+        WhoChoices =
+        [
+            new(LogFilter.All, null, Strings.Everyone, string.Empty, choice => Who = choice),
+            new(LogFilter.Agents, null, Strings.Agents, "agent requests only", choice => Who = choice),
+            new(LogFilter.Browser, null, Strings.YourBrowser, "your browser only", choice => Who = choice),
+            new(LogFilter.You, null, Strings.You, "your own actions only", choice => Who = choice),
+        ];
+        EventChoices =
+        [
+            new(LogFilter.All, null, Strings.AllEvents, string.Empty, choice => Event = choice),
+            new(LogFilter.Denied, null, Strings.Denied, "refused calls only", choice => Event = choice),
+        ];
+        ItemChoices = [_allItems];
+        _who = WhoChoices[0];
+        _event = EventChoices[0];
+        _item = _allItems;
+        Mark();
 
         VerifyCommand = new RelayCommand(() => ShowVerdict(true), () => _verdict is not null);
         HideVerdictCommand = new RelayCommand(() => ShowVerdict(false));
@@ -134,73 +169,73 @@ internal sealed partial class LogViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>How the table's columns are sized; the screen never sorts it.</summary>
-    internal TableState Table { get; }
-
-    /// <summary>Shows the Where column, or drops it while the window is too narrow for it.</summary>
-    internal void ShowWhere(bool shown) => Table.Show(TableStates.Where, shown);
-
     public static string Subtitle => "Every agent request, run and share. Kept on this machine, each line tied to the one before it, so an edit shows.";
 
-    internal IReadOnlyList<LogFilterOption> Filters { get; } =
-    [
-        new(LogFilter.All, string.Empty),
-        new(LogFilter.Agents, "agent requests only"),
-        new(LogFilter.Browser, "your browser only"),
-        new(LogFilter.You, "your own actions only"),
-        new(LogFilter.Denied, "refused calls only"),
-    ];
+    private readonly LogChoice _allItems;
 
-    internal LogFilterOption Filter
+    /// <summary>Everyone's menu: whose records the log shows.</summary>
+    internal IReadOnlyList<LogChoice> WhoChoices { get; }
+
+    /// <summary>All events' menu: every record, or the refusals alone.</summary>
+    internal IReadOnlyList<LogChoice> EventChoices { get; }
+
+    /// <summary>All items' menu: every item, then each item the log names, by name.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<LogChoice> ItemChoices { get; private set; } = [];
+
+    /// <summary>Whose records show.</summary>
+    internal LogChoice Who
     {
-        get => _filter;
+        get => _who;
         set
         {
-            if (value is not null && SetProperty(ref _filter, value))
+            if (value is not null && SetProperty(ref _who, value))
             {
-                OnPropertyChanged(nameof(ShowAll));
-                OnPropertyChanged(nameof(ShowYou));
-                OnPropertyChanged(nameof(ShowAgents));
-                OnPropertyChanged(nameof(ShowBrowser));
-                OnPropertyChanged(nameof(ShowDenied));
+                Mark();
                 Apply();
             }
         }
     }
 
-    /// <summary>The segments' checked states; checking one chooses it, and the unchecking that follows is ignored.</summary>
-    internal bool ShowAll
+    /// <summary>Which events show: all, or the refusals.</summary>
+    internal LogChoice Event
     {
-        get => _filter.Filter == LogFilter.All;
-        set => Choose(value, LogFilter.All);
+        get => _event;
+        set
+        {
+            if (value is not null && SetProperty(ref _event, value))
+            {
+                Mark();
+                Apply();
+            }
+        }
     }
 
-    /// <inheritdoc cref="ShowAll"/>
-    internal bool ShowAgents
+    /// <summary>Which item's records show, or every item's.</summary>
+    internal LogChoice Item
     {
-        get => _filter.Filter == LogFilter.Agents;
-        set => Choose(value, LogFilter.Agents);
+        get => _item;
+        set
+        {
+            if (value is not null && SetProperty(ref _item, value))
+            {
+                Mark();
+                Apply();
+            }
+        }
     }
 
-    /// <inheritdoc cref="ShowAll"/>
-    internal bool ShowBrowser
+    /// <summary>Shows one filter alone, every other menu back at its all: a whose, the refusals, or with All, the whole log.</summary>
+    internal void Show(LogFilter filter)
     {
-        get => _filter.Filter == LogFilter.Browser;
-        set => Choose(value, LogFilter.Browser);
-    }
-
-    /// <inheritdoc cref="ShowAll"/>
-    internal bool ShowYou
-    {
-        get => _filter.Filter == LogFilter.You;
-        set => Choose(value, LogFilter.You);
-    }
-
-    /// <inheritdoc cref="ShowAll"/>
-    internal bool ShowDenied
-    {
-        get => _filter.Filter == LogFilter.Denied;
-        set => Choose(value, LogFilter.Denied);
+        _who = WhoChoices.SingleOrDefault(option => option.Filter == filter) ?? WhoChoices[0];
+        _event = EventChoices.SingleOrDefault(option => option.Filter == filter) ?? EventChoices[0];
+        _item = _allItems;
+        Mark();
+        OnPropertyChanged(nameof(Who));
+        OnPropertyChanged(nameof(Event));
+        OnPropertyChanged(nameof(Item));
+        Apply();
     }
 
     /// <summary>The line opened to its detail, or null.</summary>
@@ -244,26 +279,19 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool FilterEmpty => HasTable && _rows.Count == 0;
 
     /// <summary>Whether a filter, or hiding the browser's lookups, hides every line, so widening it would show some.</summary>
-    internal bool OffersShowAll => FilterEmpty && (_filter.Filter != LogFilter.All || _hidesLookups);
+    internal bool OffersShowAll => FilterEmpty && (Narrowed || _hidesLookups);
 
-    /// <summary>The empty table's button: Show all, or under All, where only hidden lookups remain, Show browser lookups.</summary>
-    internal string ShowWholeLogLabel => _filter.Filter == LogFilter.All ? Strings.ShowBrowserLookups : Strings.ShowAll;
+    /// <summary>The empty log's button: Show all, or with nothing narrowed, where only hidden lookups remain, Show browser lookups.</summary>
+    internal string ShowWholeLogLabel => Narrowed ? Strings.ShowAll : Strings.ShowBrowserLookups;
 
-    /// <summary>Widens the filter: to All, or from All to Your browser, where the lookups All hides are listed.</summary>
+    /// <summary>Whether a menu narrows the log.</summary>
+    private bool Narrowed => _who.Filter != LogFilter.All || _event.Filter != LogFilter.All || _item.Item is not null;
+
+    /// <summary>Widens the log: to everything, or from everything to Your browser, where the lookups it hides are listed.</summary>
     [RelayCommand]
-    private void ShowWholeLog()
-    {
-        if (_filter.Filter == LogFilter.All)
-        {
-            ShowBrowser = true;
-        }
-        else
-        {
-            ShowAll = true;
-        }
-    }
+    private void ShowWholeLog() => Show(Narrowed ? LogFilter.All : LogFilter.Browser);
 
-    /// <summary>Whether the log holds and how many records the table shows of how many the file holds, under which filter; empty with no table.</summary>
+    /// <summary>Whether the history holds and how many entries show of how many the file holds, under which filter; empty with no table.</summary>
     internal string Status => _status;
 
     /// <summary>Whether the status says the log was edited.</summary>
@@ -399,6 +427,10 @@ internal sealed partial class LogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsReading));
 
         _all = NewestFirst([.. _history.Entries.Select(entry => LogRow.From(entry, !_history.Unverified.Contains(entry.Line), _clock, _history.Edited.Contains(entry.Line), _history.Unsigned.Contains(entry.Line), _history.AfterUncleanStop.Contains(entry.Line)))]);
+        ItemChoices = [_allItems, .. _all.SelectMany(row => row.Items).Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).Select(item => new LogChoice(LogFilter.All, item, item, $"{item} only", choice => Item = choice))];
+        _item = ItemChoices.FirstOrDefault(option => option.Item == _item.Item) ?? _allItems;
+        OnPropertyChanged(nameof(Item));
+        Mark();
 
         OnPropertyChanged(nameof(HasTable));
         OnPropertyChanged(nameof(Verdict));
@@ -464,14 +496,14 @@ internal sealed partial class LogViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNotice));
     }
 
-    /// <summary><c>8 records</c>, or <c>2 of 8 records · refused calls only</c> when a filter hides some.</summary>
-    internal static string Tally(int shown, int total, string words)
+    /// <summary><c>4,812 entries since 3 Nov 2026</c>, or <c>2 of 8 entries · refused calls only</c> when a filter hides some.</summary>
+    internal static string Tally(int shown, int total, string words, DateTime? since = null)
     {
-        var noun = total == 1 ? "record" : "records";
+        var noun = total == 1 ? "entry" : "entries";
 
         return words.Length == 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{total} {noun}")
-            : string.Create(CultureInfo.InvariantCulture, $"{shown} of {total} {noun} · {words}");
+            ? string.Create(CultureInfo.CurrentCulture, $"{total:N0} {noun}") + (since is { } day ? $" since {day.ToString("d MMM yyyy", CultureInfo.CurrentCulture)}" : string.Empty)
+            : string.Create(CultureInfo.CurrentCulture, $"{shown:N0} of {total:N0} {noun} · {words}");
     }
 
     /// <summary>Dated rows newest first, a later line first on a tie, then the undated ones, a later line first.</summary>
@@ -512,39 +544,33 @@ internal sealed partial class LogViewModel : ObservableObject
         return true;
     }
 
-    private static string DayWords(DateTime? date, DateTime today) => date switch
-    {
-        null => Strings.LogDayUndated,
-        { } day when day == today => Strings.LogDayToday,
-        { } day when day == today.AddDays(-1) => Strings.LogDayYesterday,
-        { } day => PersonTime.Day(day, today),
-    };
-
     private void Apply()
     {
-        Func<LogRow, bool> keep = _filter.Filter switch
+        Func<LogRow, bool> who = _who.Filter switch
         {
             LogFilter.Agents => row => !row.ByYou,
             LogFilter.Browser => row => row.ByBrowser,
             LogFilter.You => row => row.ByYou,
-            LogFilter.Denied => row => row.Denied,
             _ => _ => true,
         };
+        Func<LogRow, bool> happened = _event.Filter == LogFilter.Denied ? row => row.Denied : _ => true;
+        Func<LogRow, bool> about = _item.Item is { } item ? row => row.Items.Contains(item, StringComparer.Ordinal) : _ => true;
 
         // A lookup the chain cannot vouch for is never hidden, or a line written into the log could pass as one unseen.
         static bool Hideable(LogRow row) => row.IsLookup && row.Verified;
 
-        var kept = _all.Where(keep).ToList();
-        _rows = Divide(_filter.Filter == LogFilter.Browser ? kept : [.. kept.Where(row => !Hideable(row))]);
+        var kept = _all.Where(row => who(row) && happened(row) && about(row)).ToList();
+        _rows = _who.Filter == LogFilter.Browser ? kept : [.. kept.Where(row => !Hideable(row))];
         _hidesLookups = _rows.Count < kept.Count;
-        var words = string.Join(" · ", new[] { _filter.Words, _hidesLookups ? "browser lookups under Your browser" : string.Empty }.Where(part => part.Length > 0));
-        var tally = Tally(_rows.Count, _history.Total, words);
+        var words = string.Join(" · ", new[] { _who.Words, _event.Words, _item.Words, _hidesLookups ? "browser lookups under Your browser" : string.Empty }.Where(part => part.Length > 0));
+        var since = _all.LastOrDefault(row => row.IsDated)?.Date;
+        var tally = Tally(_rows.Count, _history.Total, words, since);
         _status = _history.Kind switch
         {
-            AuditReadKind.Intact when AuditText.Fails(_history.Anchor) => $"Log missing records · {tally}",
-            AuditReadKind.Intact => $"Log intact · {tally}",
-            AuditReadKind.Broken when _verdict?.EditedAt is { } at => $"Log edited at {at} · {tally}",
-            AuditReadKind.Broken => $"Log edited · {tally}",
+            AuditReadKind.Intact when AuditText.Fails(_history.Anchor) => $"History missing entries · {tally}",
+            AuditReadKind.Intact => $"History intact · {tally}",
+            AuditReadKind.Broken when _verdict?.EditedAt is { } at => $"History edited at {at} · {tally}",
+            AuditReadKind.Broken => $"History edited · {tally}",
             _ => string.Empty,
         };
 
@@ -556,26 +582,6 @@ internal sealed partial class LogViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowWholeLogLabel));
     }
 
-    /// <summary>Marks the first row of each day with its divider; a table of today alone needs none.</summary>
-    private List<LogRow> Divide(List<LogRow> rows)
-    {
-        var today = TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), _clock.LocalTimeZone).Date;
-        var days = rows.Select(row => row.Date).Distinct().Count();
-
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var date = rows[i].Date;
-            var starts = i == 0 ? days > 1 || date != today : date != rows[i - 1].Date;
-
-            if (starts)
-            {
-                rows[i] = rows[i] with { Day = DayWords(date, today) };
-            }
-        }
-
-        return rows;
-    }
-
     private async Task CopyHashAsync()
     {
         if (_clipboard is not null && _verdict is { HasHash: true } verdict)
@@ -584,11 +590,12 @@ internal sealed partial class LogViewModel : ObservableObject
         }
     }
 
-    private void Choose(bool chosen, LogFilter filter)
+    /// <summary>Marks the choice in force in each menu.</summary>
+    private void Mark()
     {
-        if (chosen)
+        foreach (var choice in WhoChoices.Concat(EventChoices).Concat(ItemChoices))
         {
-            Filter = Filters.Single(option => option.Filter == filter);
+            choice.IsChosen = ReferenceEquals(choice, _who) || ReferenceEquals(choice, _event) || ReferenceEquals(choice, _item);
         }
     }
 

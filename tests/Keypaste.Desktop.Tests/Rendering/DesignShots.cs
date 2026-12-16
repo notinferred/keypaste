@@ -58,7 +58,7 @@ internal static class DesignShots
         ["208-item-history"] = "14a-secrets-history-list",
         ["209-generator"] = "13b-secrets-generate",
         ["210-findings"] = "96-recommendations",
-        ["211-activity-log"] = "03-security-activity-log-verify",
+        ["211-activity-log"] = "03-security-activity-log",
         ["212-update-ready"] = "04p-update-ready-strip",
         ["213-save-failed-conflict"] = "61-save-failed-conflict",
         ["215-agents-empty"] = "60-empty-agents",

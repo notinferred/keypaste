@@ -228,12 +228,6 @@ internal sealed class TableStates
     internal const string Modified = "modified";
     internal const string DeletedFrom = "deleted-from";
     internal const string Deleted = "deleted";
-    internal const string Time = "time";
-    internal const string Actor = "actor";
-    internal const string Action = "action";
-    internal const string Secrets = "secrets";
-    internal const string Where = "where";
-    internal const string Result = "result";
 
     internal static readonly IReadOnlyList<TableColumn> ItemColumns =
     [
@@ -251,22 +245,9 @@ internal sealed class TableStates
         new(Deleted, () => Strings.Deleted, IsTime: true),
     ];
 
-    internal static readonly IReadOnlyList<TableColumn> LogColumns =
-    [
-        new(Time, () => Strings.Time, 84, IsShare: false, Least: 84, IsTime: true),
-        new(Actor, () => Strings.Actor, 110, IsShare: false, Least: 56),
-        new(Action, () => Strings.Action, 100, IsShare: false, Least: 56),
-        new(Secrets, () => Strings.Values, 1.2, IsShare: true, Least: 64),
-        new(Where, () => Strings.Where, 1, IsShare: true, Least: 56),
-        // A share, wide enough at 1280 for the longest result to read whole, and never under the 120 a short result such as Allowed once needs.
-        new(Result, () => Strings.Result, 0.8, IsShare: true, Least: 120),
-    ];
-
     internal TableState Items { get; } = NewItems();
 
     internal TableState Trash { get; } = NewTrash();
-
-    internal TableState Log { get; } = NewLog();
 
     /// <summary>The item pane's label column, which no table holds but lasts as long as they do.</summary>
     internal LabelColumn ItemLabels { get; } = new();
@@ -275,15 +256,13 @@ internal sealed class TableStates
 
     internal string? WidthsText => Joined(';', All.Select(table => table.WidthsText));
 
-    private IEnumerable<TableState> All => [Items, Trash, Log];
+    private IEnumerable<TableState> All => [Items, Trash];
 
     /// <summary>Items run newest change first, in sections by day, until another order is chosen.</summary>
     internal static TableState NewItems() => new("items", ItemColumns, new TableOrder(Modified, Descending: true));
 
     internal static TableState NewTrash() => new("trash", TrashColumns, new TableOrder(Deleted, Descending: true));
 
-    /// <summary>The log has no sort: it runs newest first, in day sections, and is only sized.</summary>
-    internal static TableState NewLog() => new("log", LogColumns, new TableOrder(Time, Descending: true, AsRowsArrive: true));
 
     /// <summary>Reads what <c>app.toml</c> kept; what does not read leaves its table as it is.</summary>
     internal static TableStates Read(string? sorts, string? widths)

@@ -260,17 +260,6 @@
   <Style Selector="Border.table-head.top, Border.table ItemsControl > ContentPresenter:nth-child(1) Border.table-head">
     <Setter Property="CornerRadius" Value="10,10,0,0" />
   </Style>
-  <!-- The edge between two heads rests as a hairline, and shows as a control while the head row is pointed at or it has focus. -->
-  <Style Selector="Border.column-grip-line">
-    <Setter Property="Background" Value="{DynamicResource KpLine}" />
-  </Style>
-  <!-- Shown as a control in the muted text, at 3:1 or more, while its head row is pointed at or it holds the keyboard (WCAG 1.4.11). -->
-  <Style Selector="Border.table-head:pointerover Border.column-grip-line, views|ColumnGrip:focus Border.column-grip-line">
-    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="views|ColumnGrip:pointerover Border.column-grip-line">
-    <Setter Property="Background" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
-  </Style>
   <Style Selector="Border.table-row">
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />

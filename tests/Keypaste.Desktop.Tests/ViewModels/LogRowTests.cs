@@ -40,9 +40,8 @@ public sealed class LogRowTests
         Assert.Equal(LogTone.Ok, row.Tone);
         Assert.Equal("Requested", row.Action);
         Assert.Equal("DATABASE_URL", row.Secrets);
-        Assert.Equal("dev", row.Where);
         Assert.Equal("env/acme-api/dev", row.WhereInFull);
-        Assert.Equal("claude-code", row.Actor);
+        Assert.Equal("Claude Code", row.Actor);
         Assert.False(row.ByYou);
     }
 
@@ -114,7 +113,7 @@ public sealed class LogRowTests
     {
         var row = Row(Entry("run", "granted", "prompt") with { Entry = "env/acme-api" });
 
-        Assert.Equal("acme-api · dev", row.Where);
+        Assert.Equal("acme-api · dev", row.WhereInFull);
     }
 
     /// <summary>A Run or an Open terminal started at the person's press in the app says which, apart from an answer on a card.</summary>
@@ -141,9 +140,9 @@ public sealed class LogRowTests
         var unnamed = Row(browser with { Field = "pair", Decision = "denied", Label = string.Empty, Client = string.Empty });
         var removed = Row(browser with { Field = "remove", Method = "removed" });
 
-        Assert.Equal(("you, in Chrome on studio", true, true, false), (fill.Actor, fill.ByYou, fill.ByBrowser, fill.IsLookup));
+        Assert.Equal(("Chrome on studio", true, true, false), (fill.Actor, fill.ByYou, fill.ByBrowser, fill.IsLookup));
         Assert.Equal(("Listed logins by name", true, true), (lookup.Action, lookup.ByBrowser, lookup.IsLookup));
-        Assert.Equal("you, in your browser", unnamed.Actor);
+        Assert.Equal("Your browser", unnamed.Actor);
         Assert.Equal((LogRow.You, true, false), (removed.Actor, removed.ByYou, removed.ByBrowser));
         Assert.Contains("extension kabnajpeogcbndlfgibmhiichfkgpdla, pairing Chrome on studio", fill.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("agent", fill.Detail, StringComparison.Ordinal);
@@ -175,7 +174,7 @@ public sealed class LogRowTests
         Assert.Equal("Denied", row.Result);
         Assert.Equal(LogTone.Danger, row.Tone);
         Assert.Equal("github · username", row.Secrets);
-        Assert.Equal("Work", row.Where);
+        Assert.Equal("Work", row.WhereInFull);
         Assert.True(row.Denied);
     }
 
@@ -196,7 +195,7 @@ public sealed class LogRowTests
         Assert.Equal(LogTone.Muted, row.Tone);
         Assert.Equal("keypaste app", row.Actor);
         Assert.Equal("STRIPE_KEY", row.Secrets);
-        Assert.Equal("billing", row.Where);
+        Assert.Equal("env/billing", row.WhereInFull);
         Assert.False(row.Denied);
     }
 
@@ -235,7 +234,7 @@ public sealed class LogRowTests
         Assert.Equal("ci-github-actions", row.Actor);
         Assert.Equal("Ran with", row.Action);
         Assert.Equal("4 secrets", row.Secrets);
-        Assert.Equal("acme-api · staging", row.Where);
+        Assert.Equal("acme-api · staging", row.WhereInFull);
         Assert.Equal("Token", row.Result);
         Assert.Equal(LogTone.Info, row.Tone);
         Assert.False(row.ByYou);
@@ -262,7 +261,7 @@ public sealed class LogRowTests
         var info = new ShareInfo("3a11", "env/acme-api/dev/STRIPE_SECRET_KEY", "password", "maya@acme.dev", at, at.AddHours(24), 1, Passphrase: true, "https://api.keypaste.com");
         var row = Row(Entry("share", "granted", "share-created") with { Entry = info.What, Field = "password", Reason = ShareAuditReason.Created(info) });
 
-        Assert.Equal("maya@acme.dev", row.Where);
+        Assert.Equal("maya@acme.dev", row.WhereInFull);
         Assert.Equal("Shared · 24 hours", row.Result);
     }
 
@@ -291,15 +290,16 @@ public sealed class LogRowTests
         Assert.Equal("Allowed by rule", row.Result);
     }
 
-    /// <summary>The clock keeps its seconds on every day, so two records a minute apart still read in order.</summary>
+    /// <summary>The time says its day and the minute, as DESIGN 211 draws it; the second is kept in the full time.</summary>
     [Fact]
-    public void The_time_is_a_clock_to_the_second_on_any_day()
+    public void The_time_says_its_day_and_the_minute()
     {
         var today = Row(Entry("request_credential", "granted", "prompt") with { At = _now.AddSeconds(-7) });
         var earlier = Row(Entry("request_credential", "granted", "prompt") with { At = _now.AddDays(-3) });
 
-        Assert.Equal("14:39:53", today.Time);
-        Assert.Equal("14:40:00", earlier.Time);
+        Assert.Equal("Today 14:39", today.Time);
+        Assert.EndsWith(" 14:40", earlier.Time, StringComparison.Ordinal);
+        Assert.DoesNotContain("Today", earlier.Time, StringComparison.Ordinal);
         Assert.Equal(new DateTime(2026, 7, 25), earlier.Date);
         Assert.Equal("2026-07-28 14:39:53", today.When);
     }
@@ -346,7 +346,7 @@ public sealed class LogRowTests
 
     /// <summary>A day of the browser's lookups folded into one line reads as the person's, in that browser, in the words an agent's day reads in.</summary>
     [Fact]
-    public void A_folded_browser_day_reads_as_you_in_that_browser()
+    public void A_folded_browser_day_reads_as_that_browser()
     {
         var row = Row(Entry(AuditTools.Summary, "granted", "folded") with
         {
@@ -356,9 +356,20 @@ public sealed class LogRowTests
             Summary = new AuditSummary("2026-06-01", "2026-06-01T09:00:00.000Z", "2026-06-01T17:00:00.000Z", [new AuditFoldCount(AuditTools.Browser, AuditDecision.Granted, 14)], new string('a', 64)),
         });
 
-        Assert.Equal("you, in Chrome on studio · 14 lookups on 2026-06-01", $"{row.Actor} · {row.Subject}");
+        Assert.Equal("Chrome on studio · 14 lookups on 2026-06-01", $"{row.Actor} · {row.Subject}");
         Assert.Equal(("Looked up, in one line for the day", "Summary", LogTone.Muted), (row.Action, row.Result, row.Tone));
         Assert.Equal((true, true, true), (row.ByYou, row.ByBrowser, row.IsLookup));
         Assert.Contains("extension kabnajpeogcbndlfgibmhiichfkgpdla, pairing Chrome on studio", row.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>DESIGN 211's one sentence a row: the action, the values in mono, where they live, then what came of it, so nothing the old columns said is lost.</summary>
+    [Fact]
+    public void A_row_reads_as_one_sentence_with_its_place_and_result()
+    {
+        var row = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/acme-api/dev/DATABASE_URL", Field = "password" });
+
+        Assert.Equal("Requested DATABASE_URL in env/acme-api/dev · Allowed once", row.Sentence);
+        Assert.Equal((" DATABASE_URL", " in ", "env/acme-api/dev", " · Allowed once", string.Empty), (row.SubjectWords, row.PlaceJoin, row.PlaceWords, row.OkWords, row.DangerWords));
+        Assert.True(row.ByAgent);
     }
 }

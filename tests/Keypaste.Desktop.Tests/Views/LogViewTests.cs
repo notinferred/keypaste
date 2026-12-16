@@ -40,9 +40,10 @@ public sealed class LogViewTests
             .ToList();
 
         Assert.Contains("STRIPE_KEY", model.Rows[0].Subject, StringComparison.Ordinal);
-        Assert.Contains(model.Rows[0].Subject, shown);
         Assert.Contains(model.Status, shown);
-        Assert.Contains(model.Rows[0].Result, shown);
+        Assert.Equal(model.Rows[0].Sentence, ToolTip.GetTip(Sentences(window).Single()));
+        Assert.Contains("STRIPE_KEY", model.Rows[0].Sentence, StringComparison.Ordinal);
+        Assert.EndsWith(model.Rows[0].Result, model.Rows[0].Sentence, StringComparison.Ordinal);
         Assert.Equal(model.LogPath, ToolTip.GetTip(window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "LogStatus")));
     });
 
@@ -84,11 +85,11 @@ public sealed class LogViewTests
     });
 
     /// <summary>
-    /// Activity has one control for the browser's lookups, the Your browser filter, which lists them; and at the width
-    /// Agents gives it the Result column reads whole, the longest result included.
+    /// The log has one control for the browser's lookups, Your browser under Everyone's menu, which lists them; and at the width
+    /// Security gives it each row's sentence reads whole, its result included.
     /// </summary>
     [Fact]
-    public Task Your_browser_lists_the_lookups_and_each_result_reads_whole() => HeadlessSession.On(() =>
+    public Task Your_browser_lists_the_lookups_and_each_sentence_reads_whole() => HeadlessSession.On(() =>
     {
         using var home = new TempAuditHome();
         home.Write(
@@ -103,19 +104,20 @@ public sealed class LogViewTests
         window.UpdateLayout();
 
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<CheckBox>(), box => box.IsEffectivelyVisible);
-        var results = window.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.IsEffectivelyVisible && model.Rows.Any(row => row.Result == block.Text))
-            .ToList();
-        Assert.Contains(results, block => block.Text == "You picked it in the page");
-        Assert.All(results, block => Assert.False(block.TextLayout.TextLines.Any(line => line.HasCollapsed), $"{block.Text} is cut off"));
+        var sentences = Sentences(window);
+        Assert.Contains(sentences, block => ((string)ToolTip.GetTip(block)!).EndsWith("You picked it in the page", StringComparison.Ordinal));
+        Assert.All(sentences, block => Assert.False(block.TextLayout.TextLines.Any(line => line.HasCollapsed), $"{ToolTip.GetTip(block)} is cut off"));
         Assert.DoesNotContain(model.Rows, row => row.IsLookup);
 
-        model.ShowBrowser = true;
+        model.Show(LogFilter.Browser);
         window.UpdateLayout();
 
         Assert.Contains(model.Rows, row => row.IsLookup);
-        Assert.Contains("Listed logins by name", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
+        Assert.Contains(Sentences(window), block => ((string)ToolTip.GetTip(block)!).StartsWith("Listed logins by name", StringComparison.Ordinal));
     });
+
+    private static List<TextBlock> Sentences(Window window) =>
+        [.. window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Name == "RowSentence")];
 
     private static AuditRecord Release(AuditMethod method, string reason) => new()
     {
