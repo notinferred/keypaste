@@ -376,6 +376,9 @@ public sealed class EnvPasteTests : IDisposable
     public async Task A_variable_on_an_item_in_a_group_named_env_slash_the_project_is_shown_on_its_item()
     {
         _session.Lock(VaultLockReason.Manual);
+
+        // The lock writes what the unlock saw on a thread of its own; another program saving inside that save's last check and its rename is lost.
+        await _session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         ForeignEdit.InFile(_fixture.Path_, TempVault.Password, database =>
         {
             PwGroup lookalike = new(true, true) { Name = "env/acme-api" };
