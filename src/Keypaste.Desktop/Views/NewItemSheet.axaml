@@ -52,7 +52,6 @@
         <StackPanel Spacing="4">
           <Panel>
             <ctl:MaskedInput Classes="in-row"
-                             AllowsPaste="True"
                              IsVisible="{Binding TakesSecret}"
                              Sink="{Binding Secret}"
                              RevealSource="{Binding Revealed}"
@@ -92,7 +91,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="CornerRadius" Value="0" />
     </Style>
-    <Style Selector="Border.in-pane ctl|MaskedInput.in-row:focus /template/ Border#Frame">
+    <Style Selector="Border.in-pane ctl|MaskedInput.in-row:focus-within /template/ Border#Frame">
       <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
     </Style>
 
@@ -342,7 +341,6 @@
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemKeyValue"
                                          Classes="in-row"
-                                         AllowsPaste="True"
                                          Sink="{Binding KeyValue}"
                                          MaskedLength="{Binding KeyValue.MaskedLength}"
                                          AutomationProperties.Name="{x:Static res:Strings.Key}" />
@@ -366,7 +364,6 @@
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemConnectionString"
                                          Classes="in-row"
-                                         AllowsPaste="True"
                                          Sink="{Binding ConnectionString}"
                                          MaskedLength="{Binding ConnectionString.MaskedLength}"
                                          AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
@@ -447,7 +444,6 @@
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewEntryPassword"
                                          Classes="in-row"
-                                         AllowsPaste="True"
                                          Sink="{Binding Password}"
                                          MaskedLength="{Binding Password.MaskedLength}"
                                          AutomationProperties.Name="{x:Static res:Strings.Password}" />
@@ -483,7 +479,6 @@
                       <StackPanel Spacing="4">
                         <ctl:MaskedInput x:Name="NewItemOneTimeCode"
                                          Classes="in-row"
-                                         AllowsPaste="True"
                                          Sink="{Binding OneTimeCode}"
                                          MaskedLength="{Binding OneTimeCode.MaskedLength}"
                                          ToolTip.Tip="{x:Static res:Strings.OptionalTheSetupKeyOrOtpauthLink}"

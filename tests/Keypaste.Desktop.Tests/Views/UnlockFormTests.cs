@@ -28,14 +28,14 @@ public sealed class UnlockFormTests
 
         var password = Named<MaskedInput>(window, "Password");
         var unlock = Named<Button>(window, "Unlock");
-        Assert.True(password.IsFocused);
+        Assert.True(password.IsKeyboardFocusWithin);
         Assert.Equal(34, password.Bounds.Height);
         Assert.Equal(34, unlock.Bounds.Height);
         Assert.True(unlock.TranslatePoint(default, window)!.Value.Y > password.TranslatePoint(default, window)!.Value.Y);
 
         Named<Button>(window, "ChooseKeyfile").Focus();
         WindowInput.Drain();
-        Assert.False(password.IsFocused);
+        Assert.False(password.IsKeyboardFocusWithin);
         Assert.Equal(34, password.Bounds.Height);
     });
 

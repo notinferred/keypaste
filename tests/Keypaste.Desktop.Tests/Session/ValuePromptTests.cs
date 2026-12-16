@@ -96,7 +96,7 @@ public sealed class ValuePromptTests
             Assert.False(prompt.IsAnswered, "Return with nothing focused answered the prompt");
 
             Tap(window, PhysicalKey.Tab);
-            Assert.True(window.FindControl<Control>("ValueInput")!.IsFocused, "Tab from nothing focused did not reach the value field");
+            Assert.True(window.FindControl<Control>("ValueInput")!.IsKeyboardFocusWithin, "Tab from nothing focused did not reach the value field");
             Key(window, PhysicalKey.Enter);
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseOnce, "sk_test_typed", null), await asking.WaitAsync(_wait, Token));

@@ -20,7 +20,6 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
-    <Setter Property="Focusable" Value="True" />
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="14" />
@@ -36,24 +35,16 @@
                   Padding="{TemplateBinding Padding}">
             <Grid ColumnDefinitions="*,Auto">
               <Panel>
-                <TextBlock Text="{TemplateBinding PlaceholderText}"
-                           FontFamily="{DynamicResource KpSans}"
-                           FontSize="13"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpMuted}"
-                           IsVisible="{TemplateBinding Display, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                <!-- A long value, such as a generated passphrase, wraps onto more lines rather than drawing past the field. -->
-                <TextBlock Name="Dots"
-                           Text="{TemplateBinding Display}"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource KpInk}"
-                           IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                <ctl:DrawnText Name="PART_Shown"
-                               Text="{TemplateBinding Shown}"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource KpInk}"
-                               IsVisible="{TemplateBinding Shown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <!-- The one editor: one dot per character and the caret among them; the placeholder while empty. -->
+                <ctl:SecretEditor Name="PART_Editor"
+                                  Sink="{TemplateBinding Sink}"
+                                  MaskedLength="{TemplateBinding MaskedLength}"
+                                  PlaceholderText="{TemplateBinding PlaceholderText}"
+                                  FontFamily="{TemplateBinding FontFamily}"
+                                  FontSize="{TemplateBinding FontSize}"
+                                  AlwaysMasked="True"
+                                  Foreground="{DynamicResource KpInk}"
+                                  PlaceholderBrush="{DynamicResource KpMuted}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
                 <ctl:RevealedValue Name="PART_Revealed"
                                    FontFamily="{TemplateBinding FontFamily}"
@@ -63,14 +54,6 @@
                                    ClipToBounds="True"
                                    KeepsMaskRoom="True"
                                    IsHitTestVisible="False" />
-                <!-- Where typing goes: always after the last character, since the field holds none to move among; placed in code. -->
-                <Border Name="PART_Caret"
-                        Width="1"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Top"
-                        Background="{DynamicResource KpAccent}"
-                        IsHitTestVisible="False"
-                        IsVisible="False" />
               </Panel>
               <ctl:RevealButton Name="PART_Eye"
                                 Grid.Column="1"
@@ -91,20 +74,17 @@
 
     <!-- A keyboard-first app whose focus is invisible is not keyboard-first. This is never
          removed, and that is a review rule rather than a preference. -->
-    <Style Selector="^:focus /template/ Border#Frame">
+    <Style Selector="^:focus-within /template/ Border#Frame">
       <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
       <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-    </Style>
-    <Style Selector="^:focus /template/ Border#PART_Caret">
-      <Setter Property="IsVisible" Value="True" />
     </Style>
 
     <Style Selector="^:disabled /template/ Border#Frame">
       <Setter Property="Opacity" Value="0.5" />
     </Style>
-    <!-- The value the eye shows stands where the dots stood and draws no caret of its own, so the caret steps away with the dots. -->
-    <Style Selector="^:revealed /template/ TextBlock#Dots, ^:revealed /template/ Border#PART_Caret">
-      <Setter Property="IsVisible" Value="False" />
+    <!-- The value the eye shows stands where the dots stood; the editor keeps the keyboard and its caret, unseen until the eye hides the value. -->
+    <Style Selector="^:revealed /template/ ctl|SecretEditor#PART_Editor">
+      <Setter Property="Opacity" Value="0" />
     </Style>
 
     <!-- Bare inside an input cell, which draws its edge, ground and padding (Groups.axaml, FieldCell.input). -->
@@ -116,7 +96,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="^.bare:focus /template/ Border#Frame">
+    <Style Selector="^.bare:focus-within /template/ Border#Frame">
       <Setter Property="BoxShadow" Value="none" />
     </Style>
   </ControlTheme>

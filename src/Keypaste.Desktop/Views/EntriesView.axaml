@@ -10,11 +10,6 @@
 
   <UserControl.Styles>
     <!-- The warning tone: an expiring certificate, a reference whose source is gone, a type that waits for confirmation. -->
-    <!-- A value beside its type chip keeps to one line, its dots cut rather than wrapped, so the row keeps its height while edited. -->
-    <Style Selector="ctl|MaskedInput.with-chip /template/ TextBlock#Dots">
-      <Setter Property="TextWrapping" Value="NoWrap" />
-      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    </Style>
     <Style Selector="TextBlock.warn">
       <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     </Style>
@@ -1780,7 +1775,6 @@
                         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
                         <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
                         <ctl:MaskedInput x:Name="NewTotp"
-                                         AllowsPaste="True"
                                          Width="420"
                                          HorizontalAlignment="Left"
                                          Sink="{Binding NewTotp}"

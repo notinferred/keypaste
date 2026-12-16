@@ -10,7 +10,8 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A stored secret edited in place: its value drawn with a caret while the person edits it, its characters kept only in the sink behind it.
+/// The one editor for a secret: a stored secret edited in place in its row, and the text of every <see cref="MaskedInput"/>, such as a
+/// master password. It draws the value or its dots with a caret while the person edits it, and keeps its characters only in the sink behind it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,7 +27,8 @@ namespace Keypaste.Desktop.Controls;
 /// by ending the edit, which is the row's, not this control's.
 /// </para>
 /// <para>
-/// <b>When it masks.</b> While its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
+/// <b>When it masks.</b> With <see cref="AlwaysMasked"/>, as every form's password field is, it draws one dot per character and the caret
+/// among them. Otherwise, while its window is not in front, is minimized or hidden, or a menu opens, it draws one dot per character and
 /// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. A lock ends the
 /// edit, and its sink with it.
 /// </para>
@@ -182,10 +184,16 @@ internal sealed class SecretEditor : Control
     /// <summary>Where the caret stands, from 0 to the value's length.</summary>
     internal int Caret => Math.Clamp(_caret, 0, Length);
 
-    /// <summary>Whether the value is drawn now rather than its dots: the editor has the keyboard, its window is in front and no menu is open.</summary>
-    internal bool ShowsValue =>
-        !AlwaysMasked && IsKeyboardFocusWithin && !_menuOpen
+    /// <summary>Whether the caret is drawn: the editor has the keyboard, its window is in front and no menu is open.</summary>
+    internal bool HasCaret =>
+        IsKeyboardFocusWithin && !_menuOpen
         && _window is { IsActive: true, IsVisible: true } window && window.WindowState != WindowState.Minimized;
+
+    /// <summary>Whether the value is drawn now rather than its dots: it is not always masked and the caret is drawn.</summary>
+    internal bool ShowsValue => !AlwaysMasked && HasCaret;
+
+    /// <summary>Whether the paste gesture or the Edit menu's Paste would paste here.</summary>
+    internal bool CanPaste => Sink is not null;
 
     /// <summary>What the frame draws, for a test: the dots, or a marker that the value is drawn, never the value itself.</summary>
     internal string Drawn => ShowsValue ? "(value)" : new string('•', Length);
@@ -490,7 +498,7 @@ internal sealed class SecretEditor : Control
         {
             context.DrawText(text, new Point(offset, top));
 
-            if (shown is not null)
+            if (HasCaret)
             {
                 context.FillRectangle(CaretBrush ?? Foreground ?? Brushes.White, new Rect(offset + caretX, top, _caretWidth, text.Height));
             }

@@ -25,33 +25,17 @@ internal sealed partial class UnlockForm : UserControl
         AvaloniaXamlLoader.Load(this);
 
         var password = Field("Password");
-        password.CharacterTyped += (_, c) => Model?.Type(c);
-        password.BackspacePressed += (_, _) => Model?.Backspace();
-        password.ClearRequested += (_, _) => Model?.ClearPassword();
         // Enter with nothing to try asks Windows Hello or Touch ID where it can unlock the vault, so the keyboard path stays launch, Enter.
         password.Submitted += (_, _) => (Model is { ReturnAsksQuickUnlock: true } model ? model.ResumeCommand : Model?.UnlockCommand)?.Press();
-        password.Pasting = () => Model?.PasteAsync() ?? Task.CompletedTask;
 
         var created = Field("NewPassword");
-        created.CharacterTyped += (_, c) => Model?.TypeNew(c);
-        created.BackspacePressed += (_, _) => Model?.BackspaceNew();
-        created.ClearRequested += (_, _) => Model?.ClearNew();
         created.Submitted += (_, _) => Field("ConfirmPassword").Focus();
-        created.Pasting = () => Model?.PasteNewAsync() ?? Task.CompletedTask;
 
         var confirm = Field("ConfirmPassword");
-        confirm.CharacterTyped += (_, c) => Model?.TypeConfirm(c);
-        confirm.BackspacePressed += (_, _) => Model?.BackspaceConfirm();
-        confirm.ClearRequested += (_, _) => Model?.ClearConfirm();
         confirm.Submitted += (_, _) => Model?.ChooseMethodsCommand.Press();
-        confirm.Pasting = () => Model?.PasteConfirmAsync() ?? Task.CompletedTask;
 
         var backup = Field("BackupPassword");
-        backup.CharacterTyped += (_, c) => Model?.Restore?.Type(c);
-        backup.BackspacePressed += (_, _) => Model?.Restore?.Backspace();
-        backup.ClearRequested += (_, _) => Model?.Restore?.ClearPassword();
         backup.Submitted += (_, _) => Model?.Restore?.CheckCommand.Press();
-        backup.Pasting = () => Model?.Restore?.PasteAsync() ?? Task.CompletedTask;
 
         // Posted rather than set inline: a list bound to the selection gives its row focus after Loaded runs, which took the first keystrokes.
         Loaded += (_, _) => FocusForm();
@@ -124,7 +108,7 @@ internal sealed partial class UnlockForm : UserControl
         // Asleep, the field gives the keyboard up, so nothing typed lands in it; woken by the press, it takes the keyboard back.
         if (e.PropertyName is nameof(UnlockViewModel.IsAsleep))
         {
-            if (Model is { IsAsleep: true } && Field("Password").IsFocused)
+            if (Model is { IsAsleep: true } && Field("Password").IsKeyboardFocusWithin)
             {
                 TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
             }

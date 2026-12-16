@@ -79,7 +79,7 @@
         <StackPanel Spacing="6" IsVisible="{Binding OnValueStep}">
           <TextBlock Classes="label" Text="{Binding Variable, StringFormat='Value for {0}'}" />
           <!-- Its eye, inside its end, shows what was typed in place of the dots. -->
-          <ctl:MaskedInput x:Name="ValueInput" AllowsPaste="True"
+          <ctl:MaskedInput x:Name="ValueInput"
                            Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" RevealSource="{Binding Revealed}"
                            AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">

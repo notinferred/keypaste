@@ -238,14 +238,14 @@ public sealed class MaskedInputAutomationTests
             screen.Window.KeyTextInput(Fixture);
 
             var created = AutomationSurface.Of(screen.NewPassword).Select(entry => entry.Text).ToList();
-            Assert.Contains(new string('•', Fixture.Length), created, StringComparer.Ordinal);
+            Assert.Contains(Fixture.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), created, StringComparer.Ordinal);
             Assert.Contains("Master password", created, StringComparer.Ordinal);
 
             screen.ConfirmPassword.Focus();
             screen.Window.KeyTextInput(Fixture);
 
             var confirmed = AutomationSurface.Of(screen.ConfirmPassword).Select(entry => entry.Text).ToList();
-            Assert.Contains(new string('•', Fixture.Length), confirmed, StringComparer.Ordinal);
+            Assert.Contains(Fixture.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), confirmed, StringComparer.Ordinal);
             Assert.Contains("Type it again", confirmed, StringComparer.Ordinal);
         });
 
@@ -298,7 +298,7 @@ public sealed class MaskedInputAutomationTests
         // The anti-vacuity half: its placeholder differs from the other three, so a sweep that
         // stopped reaching this field would leave the absences above passing on nothing.
         var surface = AutomationSurface.Of(screen.BackupPassword).Select(entry => entry.Text).ToList();
-        Assert.Contains(new string('•', Fixture.Length + 1), surface, StringComparer.Ordinal);
+        Assert.Contains((Fixture.Length + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), surface, StringComparer.Ordinal);
         Assert.Contains("Master password", surface, StringComparer.Ordinal);
     });
 
@@ -319,7 +319,7 @@ public sealed class MaskedInputAutomationTests
 
         await Paste(screen.Window, screen.BackupPassword);
 
-        Assert.True(screen.BackupPassword.AllowsPaste);
+        Assert.True(screen.BackupPassword.CanPaste);
         Assert.Equal(Fixture.Length, screen.Model.Restore!.MaskedLength);
         AutomationSurface.AssertNothingExposes(screen.Window, Fixture);
     });
@@ -363,7 +363,7 @@ public sealed class MaskedInputAutomationTests
 
         var surface = AutomationSurface.Of(screen.Password).Select(entry => entry.Text).ToList();
 
-        Assert.Contains(new string('•', Fixture.Length), surface, StringComparer.Ordinal);
+        Assert.Contains(Fixture.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), surface, StringComparer.Ordinal);
         Assert.Contains("Master password", surface, StringComparer.Ordinal);
     });
 
@@ -384,7 +384,7 @@ public sealed class MaskedInputAutomationTests
         {
             if (AutomationProperties.GetName(element) is { } name)
             {
-                Assert.True(element is Button or ListBox or ComboBox or MaskedInput or BrandWordmark, $"{element.GetType().Name} is named {name}");
+                Assert.True(element is Button or ListBox or ComboBox or MaskedInput or SecretEditor or BrandWordmark, $"{element.GetType().Name} is named {name}");
                 Assert.Contains(name, _unlockScreenLabels);
             }
 
@@ -410,7 +410,7 @@ public sealed class MaskedInputAutomationTests
                 StringComparison.Ordinal);
         }
 
-        Assert.Equal(new string('•', Fixture.Length), screen.Password.Display);
+        Assert.Equal(new string('•', Fixture.Length), screen.Password.Editor!.Drawn);
     });
 
     /// <summary>

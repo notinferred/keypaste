@@ -257,7 +257,7 @@ public sealed class UnlockScreenDrawnTests
         var row = Assert.Single(model.Waiting);
         Assert.Equal(("claude-code", "a value", "0:42"), (row.Requester, row.Asked, row.TimeLeft));
         Assert.False(password.IsEffectivelyVisible, "an asleep field shows before Unlock is pressed");
-        Assert.False(password.IsFocused, "an asleep field holds the keyboard");
+        Assert.False(password.IsKeyboardFocusWithin, "an asleep field holds the keyboard");
         Assert.False(model.AsksQuickUnlockAtOnce);
         Assert.False(Named<Button>(window, "Unlock").IsEffectivelyVisible);
 
@@ -428,7 +428,7 @@ public sealed class UnlockScreenDrawnTests
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
         var password = Named<MaskedInput>(window, "Password");
-        Assert.True(password.IsFocused);
+        Assert.True(password.IsKeyboardFocusWithin);
 
         // Each line is an inset shadow over no border, since Avalonia draws no shadow on a Border whose sides differ in thickness.
         var frame = password.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Frame");

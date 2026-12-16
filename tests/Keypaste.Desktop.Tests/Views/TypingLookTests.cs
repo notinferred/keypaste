@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
 using Xunit;
 
@@ -35,6 +36,7 @@ public sealed class TypingLookTests
     {
         PlatformTheme.Set(PlatformThemeVariant.Dark, palette == "high-contrast-dark" ? ColorContrastPreference.High : ColorContrastPreference.NoPreference);
         var accent = Token("KpAccent");
+        using var typed = new Core.SecretBuffer();
         var input = Field(field);
         var window = Show(input);
 
@@ -47,13 +49,15 @@ public sealed class TypingLookTests
         }
         else
         {
-            ((MaskedInput)input).MaskedLength = 5;
+            typed.Append("typed");
+            ((MaskedInput)input).Sink = new FormSecret(() => typed, edit => edit(), _ => Task.CompletedTask);
+            ((MaskedInput)input).MaskedLength = typed.Length;
         }
 
         WindowInput.Drain();
         var frame = Pixels.Capture(window);
 
-        var caret = input is TextBox text ? text.CaretBrush : input.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_Caret").Background;
+        var caret = input is TextBox text ? text.CaretBrush : ((MaskedInput)input).Editor!.CaretBrush;
         var caretColour = Assert.IsAssignableFrom<ISolidColorBrush>(caret).Color;
         Assert.Equal(accent, caretColour);
         Assert.True(ContrastRatio.Of(caretColour, Token("KpWindow")) >= 3, $"the caret reads at {ContrastRatio.Of(caretColour, Token("KpWindow")):0.0}:1 on the window");
@@ -133,8 +137,9 @@ public sealed class TypingLookTests
         var window = Show(control);
         var target = control is ListBox list ? list.ContainerFromIndex(0)! : control;
 
-        Assert.True(target.Focus(NavigationMethod.Tab));
+        target.Focus(NavigationMethod.Tab);
         WindowInput.Drain();
+        Assert.True(target.IsKeyboardFocusWithin);
 
         var adorners = AdornerLayer.GetAdornerLayer(target)!.Children;
 
