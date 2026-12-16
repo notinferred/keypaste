@@ -1202,6 +1202,15 @@ internal static class ScreenDrawing
         agents.Refresh();
         Save(window, output, "28-agents-quiet");
 
+        // 426b: Disconnect in DESIGN's Confirmation form, the tool's own command named exactly, Cancel the default.
+        agents.CloseSheetCommand.Execute(null);
+        window.Height = _height;
+        agents.DisconnectCommand.Press(claudeRow);
+        await agents.Opening;
+        await agents.Connection!.Choosing;
+        Save(window, output, "24f-agents-disconnect");
+        agents.CloseSheetCommand.Execute(null);
+
         // App 01 with access: Claude Code's Always allow lasts until the vault locks, so the access strip names it at the window's foot.
         allowing.AlwaysAllows = true;
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");

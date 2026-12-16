@@ -638,7 +638,6 @@
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="FoundOnThisComputer" xml:space="preserve"><value>Found on this computer</value></data>
-  <data name="Disconnect" xml:space="preserve"><value>Disconnect</value></data>
   <data name="AddItForMe" xml:space="preserve"><value>Add it for me</value></data>
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
@@ -1475,4 +1474,8 @@
   <data name="EncryptedWithThisVaultsMasterPassword" xml:space="preserve"><value>Encrypted with this vault's master password.</value></data>
   <data name="KdbxExtension" xml:space="preserve"><value>.kdbx</value></data>
   <data name="ExportExtensions" xml:space="preserve"><value>.1pux .json .csv</value></data>
+  <data name="DisconnectAskedValue" xml:space="preserve"><value>Disconnect {0}?</value></data>
+  <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
+  <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>
+  <data name="KeypasteRunsThisCommand" xml:space="preserve"><value>keypaste runs this command</value></data>
 </root>

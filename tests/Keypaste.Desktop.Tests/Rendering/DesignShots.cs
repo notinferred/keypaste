@@ -65,6 +65,8 @@ internal static class DesignShots
         ["215-agents-empty"] = "60-empty-agents",
         ["216-connect-tool"] = "24-agents-connect",
 
+        ["426b-tool-disconnect"] = "24f-agents-disconnect",
+
         ["301-cards-pick-clash"] = "91v-clash-picker",
         ["302-cards-edit-save-value"] = "91g-item-change",
         ["303-cards-run-prod"] = "91c-run-approval",

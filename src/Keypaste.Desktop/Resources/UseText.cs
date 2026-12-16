@@ -32,6 +32,15 @@ internal static class UseText
     /// <summary>How many saved rules the agent also has, before the strip's Review: <c>+ 2 saved rules ·</c>.</summary>
     internal static string SavedRules(int count) => count == 1 ? Strings.OneSavedRule : string.Format(CultureInfo.CurrentCulture, Strings.SavedRulesValue, count);
 
+    /// <summary>The disconnect form's title: <c>Disconnect Cursor?</c>.</summary>
+    internal static string DisconnectAsked(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectAskedValue, tool);
+
+    /// <summary>The disconnect form's action, named for it: <c>Disconnect Cursor</c>.</summary>
+    internal static string Disconnect(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectValue, tool);
+
+    /// <summary>The disconnect form's boxed statement of exactly what Disconnect removes.</summary>
+    internal static string DisconnectStatement(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectStatementValue, tool);
+
     /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
     internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
 
