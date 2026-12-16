@@ -2,6 +2,7 @@
   xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
              xmlns:sys="using:System"
              xmlns:views="using:Keypaste.Desktop.Views"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
@@ -546,8 +547,14 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                   <ctl:KpIcon Icon="circle-check" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
                   <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1" ctl:Announcer.Says="{Binding Notice}" Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  <Button Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" />
-                  <Button x:Name="UndoFieldDelete" Grid.Column="2" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
+                  <!-- Its one action and the key that does the same (DESIGN, Toast: Undo ⌘Z). -->
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding CanUndo}">
+                    <Button x:Name="RestoreDeleted" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Restore}" IsVisible="{Binding OffersRestore}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
+                    <Button x:Name="UndoFieldDelete" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.Undo}" IsVisible="{Binding OffersUndoLink}" Command="{Binding UndoCommand}" ToolTip.Tip="{x:Static plat:ShortcutText.UndoHint}" />
+                    <Border x:Name="UndoKeyHint" Classes="keycap" IsVisible="{Binding OffersUndoKey}">
+                      <TextBlock Text="{x:Static plat:ShortcutText.UndoKey}" />
+                    </Border>
+                  </StackPanel>
                 </Grid>
               </Border>
 
@@ -664,8 +671,9 @@
             </Border>
           </DataTemplate>
 
-          <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. -->
-          <DataTemplate DataType="sys:Object">
+          <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a
+               view model, never a string, so a button's words inside a notice still draw as words. -->
+          <DataTemplate DataType="mvvm:ObservableObject">
             <Panel />
           </DataTemplate>
         </ContentControl.DataTemplates>

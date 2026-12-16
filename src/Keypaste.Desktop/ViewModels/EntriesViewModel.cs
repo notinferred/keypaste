@@ -564,6 +564,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Whether the notice offers Undo for the last change, as a field's deletion does.</summary>
     internal bool OffersUndoLink => _undo is { Restores: false, Linked: true };
 
+    /// <summary>Whether the notice shows Undo's key beside its Restore or Undo, which the same key does.</summary>
+    internal bool OffersUndoKey => OffersRestore || OffersUndoLink;
+
     /// <summary>How many entries the vault holds, for the empty state.</summary>
     internal int TotalCount => _all.Count;
 
@@ -1503,6 +1506,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(OffersRestore));
         OnPropertyChanged(nameof(OffersUndoLink));
+        OnPropertyChanged(nameof(OffersUndoKey));
         UndoCommand.NotifyCanExecuteChanged();
     }
 

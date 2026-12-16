@@ -199,7 +199,7 @@ Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete, a field's included, or du
 
 ### Restore an earlier version
 
-Show history, in the item's Details or the Item menu, lists an item's earlier revisions by when each was saved and what it holds that the item doesn't now. Choosing one shows a card of those fields, each its label at the left and the old value at the row's end; an old password shows by its eye, and its copy icon or Copy copies it, clearing the clipboard as every copy does. Restore this revision, under the card, makes it current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; a click on the title changes it back.
+Show history, in the item's Details or the Item menu, shows the item's history in the item pane in place of its fields, with Back to fields in its header: its earlier revisions by when each was saved and what it holds that the item doesn't now, each with Restore while it is pointed at or chosen, which keeps the version it replaces too. Choosing one shows a card of those fields, each its label at the left and the old value at the row's end; an old password shows by its eye, and its copy icon or Copy copies it, clearing the clipboard as every copy does. Restore this revision, under the card, makes it current. As in KeePass, the item becomes that revision whole, so attachments and fields added since are dropped. The title stays, since a revision holds values and the title is how agents and references find the item; a click on the title changes it back.
 
 ### Share an item
 

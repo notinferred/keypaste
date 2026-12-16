@@ -135,6 +135,27 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
+  <!-- An item's history (DESIGN 208): hairline rows; a row's Restore shows while the row is pointed at, chosen or holds the keyboard. -->
+  <Style Selector="ListBox.history > ListBoxItem">
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="ListBox.history Button.row-restore">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="ListBox.history > ListBoxItem:pointerover Button.row-restore, ListBox.history > ListBoxItem:selected Button.row-restore, ListBox.history > ListBoxItem:focus-within Button.row-restore">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
+  <Style Selector="TextBlock.field-problem">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,0,4" />
+  </Style>
+
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />

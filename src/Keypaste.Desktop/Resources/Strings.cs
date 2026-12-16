@@ -122,6 +122,7 @@ public static class Strings
     public static string AtLeast => Manager.GetString("AtLeast", CultureInfo.CurrentUICulture)!;
     public static string Attachment => Manager.GetString("Attachment", CultureInfo.CurrentUICulture)!;
     public static string Back => Manager.GetString("Back", CultureInfo.CurrentUICulture)!;
+    public static string BackToFields => Manager.GetString("BackToFields", CultureInfo.CurrentUICulture)!;
     public static string BackToValue => Manager.GetString("BackToValue", CultureInfo.CurrentUICulture)!;
     public static string Backups => Manager.GetString("Backups", CultureInfo.CurrentUICulture)!;
     public static string Block => Manager.GetString("Block", CultureInfo.CurrentUICulture)!;
@@ -944,6 +945,7 @@ public static class Strings
     public static string RestoreThisRevision => Manager.GetString("RestoreThisRevision", CultureInfo.CurrentUICulture)!;
     public static string RestoreValue => Manager.GetString("RestoreValue", CultureInfo.CurrentUICulture)!;
     public static string RestoreWindowSize => Manager.GetString("RestoreWindowSize", CultureInfo.CurrentUICulture)!;
+    public static string RestoringKeepsThisVersionToo => Manager.GetString("RestoringKeepsThisVersionToo", CultureInfo.CurrentUICulture)!;
     public static string Result => Manager.GetString("Result", CultureInfo.CurrentUICulture)!;
     public static string ReturnUnlocks => Manager.GetString("ReturnUnlocks", CultureInfo.CurrentUICulture)!;
     public static string ReturnUnlocksEscCloses => Manager.GetString("ReturnUnlocksEscCloses", CultureInfo.CurrentUICulture)!;

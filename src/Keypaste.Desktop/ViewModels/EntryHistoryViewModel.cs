@@ -74,8 +74,24 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
     /// <summary>The revisions, newest first, in the order the vault answered.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEmptyNote))]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyNote), nameof(Heading))]
     internal partial IReadOnlyList<EntryRevisionRow> Rows { get; private set; } = [];
+
+    /// <summary>The history's label in the item pane, with how many earlier versions it holds.</summary>
+    internal string Heading => Rows.Count == 1 ? "History · 1 earlier version" : $"History · {Rows.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)} earlier versions";
+
+    /// <summary>A row's own Restore: chooses that revision, then restores it as Restore does, asking first where it changes the item's projects.</summary>
+    [RelayCommand]
+    private Task RestoreRowAsync(EntryRevisionRow? row)
+    {
+        if (row is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        Selected = row;
+        return RestoreAsync(row, confirmed: null);
+    }
 
     /// <summary>The revision being compared with the current values, or null.</summary>
     internal EntryRevisionRow? Selected

@@ -234,6 +234,9 @@ public sealed class EditInPlaceTests
         Assert.True(entries.CanUndo, "the deletion offered no Undo");
         Assert.True(entries.OffersUndoLink, "the notice offers no Undo beside what it says");
         Assert.True(shell.Named<Button>("UndoFieldDelete").IsEffectivelyVisible, "the notice's Undo is not drawn");
+        // Its word drawn, not an empty box: a notice's catch-all template once drew a button's words as nothing.
+        Assert.True(shell.Named<Button>("UndoFieldDelete").Bounds.Width > 0, "the notice's Undo is drawn with no width");
+        Assert.True(shell.Named<Border>("UndoKeyHint").IsEffectivelyVisible, "the notice shows no Undo key");
         Assert.Contains("Region", entries.Notice, StringComparison.Ordinal);
         entries.UndoCommand.Press();
         shell.Settle();
