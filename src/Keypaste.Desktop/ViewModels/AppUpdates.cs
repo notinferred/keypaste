@@ -294,9 +294,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>The release's line on what changed under "Updated to …", while the feed still names the running version.</summary>
     internal string? NoticeNotes => _justUpdated && !IsOffered ? _updatedNotes : null;
 
-    internal bool HasNoticeNotes => NoticeNotes is not null;
-
-    /// <summary>Whether the notice offers Update now, as its one filled action.</summary>
+    /// <summary>Whether the notice offers Update now, as its last link.</summary>
     internal bool NoticeOffersUpdateNow => OffersUpdateNow && _state is UpdateState.Ready or UpdateState.Refused;
 
     /// <summary>Whether the notice offers Disable automatic updates: a ready update while a quit would install it.</summary>

@@ -155,7 +155,7 @@
       <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#0B111C" />
       <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#0B111C" />
       <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#17FFFFFF" />
-      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#09FFFFFF" />
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#244B93FF" />
       <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#1AFFFFFF" />
 
       <!-- The accent: the design's, never the system's. -->

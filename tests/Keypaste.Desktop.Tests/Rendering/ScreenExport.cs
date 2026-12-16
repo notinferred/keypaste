@@ -13,8 +13,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <c>high-contrast-dark</c> folder, with the system's contrast preference set to each, as the app starts, and fails a frame holding
 /// more than one accent element. Dark is also drawn at 150% and 200%, into <c>zoom-150</c> and <c>zoom-200</c>, where the 200% folders
 /// add <c>s-</c> frames on small screens, and in pseudo-locales into a folder each. <c>design</c> holds the frames of the design's
-/// shots under the shots' names (<see cref="DesignShots"/>), a window drawn at the design's reference 1280 by 800, for
-/// <c>scripts/compare-screens.py</c>. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
+/// shots under the shots' names (<see cref="DesignShots"/>), a window drawn at the design's reference 1280 by 800, and each
+/// window the design never drew with the part it was built from, for <c>scripts/compare-screens.py</c>. <see cref="ScreenRenderer"/> checks the same frames' layout without a folder.
 /// </summary>
 // One collection with ScreenRenderer, since both set the walk state ScreenDrawing.Save reads.
 [Collection(nameof(ScreenDrawing))]
@@ -99,12 +99,20 @@ public sealed class ScreenExport
             await RuleScreensExport.Draw(frames);
             ImportScreensExport.Draw(frames);
 
-            var missing = DesignShots.Frames.Where(shot => !File.Exists(Path.Combine(frames, shot.Value + ".png"))).Select(shot => $"{shot.Key}: {shot.Value}").ToList();
+            var missing = DesignShots.Frames.Select(shot => (Name: shot.Key, Frame: shot.Value))
+                .Concat(DesignShots.Undrawn.Select(window => (Name: window.Key, window.Value.Frame)))
+                .Where(shot => !File.Exists(Path.Combine(frames, shot.Frame + ".png"))).Select(shot => $"{shot.Name}: {shot.Frame}").ToList();
             Assert.True(missing.Count == 0, "frames the design's shots name that the renderer no longer draws:\n" + string.Join('\n', missing));
 
             foreach (var (shot, frame) in DesignShots.Frames)
             {
                 File.Copy(Path.Combine(frames, frame + ".png"), Path.Combine(output, shot + ".png"), overwrite: true);
+            }
+
+            // An undrawn window has no design to pair with, so its note, after the "--" compare-screens.py reads, says what it was built from.
+            foreach (var (window, (frame, part)) in DesignShots.Undrawn)
+            {
+                File.Copy(Path.Combine(frames, frame + ".png"), Path.Combine(output, $"{window}--undrawn, built from {part}.png"), overwrite: true);
             }
         }
         finally

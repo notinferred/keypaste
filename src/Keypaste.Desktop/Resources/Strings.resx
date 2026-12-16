@@ -332,7 +332,6 @@
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
-  <data name="ShareALink" xml:space="preserve"><value>Share a link</value></data>
   <data name="RevokeTheLinkItStopsWorking" xml:space="preserve"><value>Revoke the link: it stops working for good.</value></data>
   <data name="ShareLink" xml:space="preserve"><value>Share link</value></data>
   <data name="OpensOnceExpiresInValue" xml:space="preserve"><value>Opens once. Expires in {0}.</value></data>
@@ -1445,4 +1444,19 @@
   <data name="TerminalStepLine" xml:space="preserve"><value>Agents and scripts run the keypaste command. Off until you turn it on.</value></data>
   <data name="LinksUsrLocalBinAsksAdministrator" xml:space="preserve"><value>Links /usr/local/bin/keypaste; macOS asks for an administrator&apos;s password</value></data>
   <data name="NoAdministratorPassword" xml:space="preserve"><value>No administrator password? Add this line instead</value></data>
+  <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
+  <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>
+  <data name="EscCancels" xml:space="preserve"><value>Esc cancels</value></data>
+  <data name="EscCloses" xml:space="preserve"><value>Esc closes</value></data>
+  <data name="SendTheTwoSeparately" xml:space="preserve"><value>Send the two separately</value></data>
+  <data name="ConnectSheetSub" xml:space="preserve"><value>keypaste adds itself to an AI tool's settings, so the tool asks keypaste for what it needs.</value></data>
+  <data name="RemovalRemovedLabel" xml:space="preserve"><value>Removed</value></data>
+  <data name="RemovalStaysLabel" xml:space="preserve"><value>Stays</value></data>
+  <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>
+  <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
+  <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="IncreaseContrast" xml:space="preserve"><value>Increase contrast</value></data>
+  <data name="ReduceMotion" xml:space="preserve"><value>Reduce motion</value></data>
+  <data name="FollowsYourSystem" xml:space="preserve"><value>Follows your system</value></data>
+  <data name="AccessibilityFollowsSystem" xml:space="preserve"><value>Contrast and motion follow your computer's accessibility settings.</value></data>
 </root>

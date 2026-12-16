@@ -16,10 +16,6 @@
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
       <Setter Property="Padding" Value="16" />
     </Style>
-    <Style Selector="Border.form.danger">
-      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
-    </Style>
 
     <!-- In a dialog the dialog is the frame, so each stage is its plain content and its buttons sit at the right. -->
     <Style Selector="views|ComputerRemovalForms.in-dialog Border.form">
@@ -34,16 +30,25 @@
 
   <!-- The list first, then the removal and a quit, or what is left and a choice to quit or stay. -->
   <StackPanel Spacing="8">
-    <Border Name="RemovalForm" Classes="form danger" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-      <StackPanel Spacing="8">
-        <TextBlock Text="{x:Static res:Strings.RemoveTheseFromThisComputerThenQuit}" TextWrapping="Wrap" Classes="primary size-13" />
-        <ItemsControl Name="RemovalList" ItemsSource="{Binding Listed}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock ctl:MachineRuns.InText="True" Text="{Binding}" TextWrapping="Wrap" Classes="size-13" Margin="12,2,0,2" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+    <!-- DESIGN's Confirmation form: one boxed statement, what is removed and what stays, then Cancel and the action named for it. -->
+    <Border Name="RemovalForm" Classes="form" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+      <StackPanel Spacing="12">
+        <Border Classes="statement">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <ctl:KpIcon Icon="info" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1" Text="{x:Static res:Strings.RemoveTheseFromThisComputerThenQuit}" TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpInk}" />
+          </Grid>
+        </Border>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.RemovalRemovedLabel}" />
+          <ItemsControl Name="RemovalList" ItemsSource="{Binding Listed}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock ctl:MachineRuns.InText="True" Text="{Binding}" TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpText2}" Margin="0,4" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
         <TextBlock Name="RemovalAdministrator" Text="{x:Static res:Strings.MacOSAsksForAnAdministratorsPasswordToRemoveTheLink}" TextWrapping="Wrap" Classes="caption" IsVisible="{Binding AsksForAdministrator}" />
         <ItemsControl Name="RemovalUnchecked" ItemsSource="{Binding Unchecked}" IsVisible="{Binding HasUnchecked}">
           <ItemsControl.ItemTemplate>
@@ -52,18 +57,24 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <ItemsControl Name="RemovalLeftAlone" ItemsSource="{Binding LeftAlone}" IsVisible="{Binding HasLeftAlone}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <TextBlock ctl:MachineRuns.InText="True" Text="{Binding}" TextWrapping="Wrap" Classes="caption" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Name="RemovalKept" ctl:MachineRuns.InText="True" Text="{Binding Kept}" TextWrapping="Wrap" Classes="caption" />
-        <StackPanel Classes="buttons" Orientation="Horizontal" Spacing="8">
-          <Button Name="CancelRemoval" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-          <Button Name="ConfirmRemoval" Classes="danger sm" Content="{x:Static res:Strings.RemoveAndQuit}" Command="{Binding RemoveCommand}" />
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.RemovalStaysLabel}" />
+          <ItemsControl Name="RemovalLeftAlone" ItemsSource="{Binding LeftAlone}" IsVisible="{Binding HasLeftAlone}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock ctl:MachineRuns.InText="True" Text="{Binding}" TextWrapping="Wrap" Classes="caption" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Name="RemovalKept" ctl:MachineRuns.InText="True" Text="{Binding Kept}" TextWrapping="Wrap" Classes="size-13" Foreground="{DynamicResource KpText2}" />
         </StackPanel>
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+          <StackPanel Classes="buttons" Grid.Column="1">
+            <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+            <Button Name="ConfirmRemoval" Classes="danger" Content="{x:Static res:Strings.RemoveAndQuit}" Command="{Binding RemoveCommand}" />
+          </StackPanel>
+        </Grid>
       </StackPanel>
     </Border>
     <Border Name="RemovalRunning" Classes="form" IsVisible="{Binding IsRemoving}">
@@ -83,8 +94,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel Classes="buttons" Orientation="Horizontal" Spacing="8">
-          <Button Name="StayAfterRemoval" Classes="ghost sm" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
-          <Button Name="QuitAfterRemoval" Classes="primary sm" Content="{x:Static res:Strings.QuitKeypaste}" Command="{Binding QuitCommand}" />
+          <Button Name="StayAfterRemoval" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+          <Button Name="QuitAfterRemoval" Classes="primary" Content="{x:Static res:Strings.QuitKeypaste}" Command="{Binding QuitCommand}" />
         </StackPanel>
       </StackPanel>
     </Border>

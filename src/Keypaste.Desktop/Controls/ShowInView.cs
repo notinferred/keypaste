@@ -134,11 +134,12 @@ internal sealed class ShowInView : AvaloniaObject
                     ? null
                     : buttons.FirstOrDefault(button => button.Classes.Contains("primary")) ?? buttons.FirstOrDefault(button => !button.Classes.Contains("ghost"));
 
-                // A form with no field takes the keyboard on its confirm, unless that is a danger one, when Return reaches only its quiet button.
+                // A form with no field takes the keyboard on its confirm, unless that is a danger one, when Return reaches only its Cancel.
                 (shown.FirstOrDefault(element => element is TextBox or MaskedInput)
                     ?? shown.FirstOrDefault(element => element is ComboBox)
                     ?? confirm
-                    ?? buttons.FirstOrDefault(button => button.Classes.Contains("ghost")))
+                    ?? buttons.FirstOrDefault(button => button.Classes.Contains("ghost"))
+                    ?? buttons.FirstOrDefault(button => !button.Classes.Contains("danger") && !button.Classes.Contains("primary")))
                     ?.Focus();
             },
             DispatcherPriority.Loaded);

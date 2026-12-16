@@ -9,6 +9,9 @@ internal static class InterfaceZoom
 
     internal static int Percent { get; private set; } = WindowLayout.ActualSizePercent;
 
+    /// <summary>The steps Zoom in and Zoom out move between, which Settings › General's Text size offers.</summary>
+    internal static IReadOnlyList<int> Steps => _steps;
+
     internal static double Factor => Percent / 100d;
 
     internal static bool CanEnlarge => Percent < WindowLayout.LargestZoomPercent;

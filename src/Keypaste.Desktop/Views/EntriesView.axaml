@@ -1730,7 +1730,7 @@
                          Placement="Center"
                          IsOpen="{Binding ShowsLoosening}"
                          ShouldUseOverlayLayer="True">
-                    <Border x:Name="TypeLoosening" Classes="dialog" Width="520">
+                    <Border x:Name="TypeLoosening" Classes="dialog" Width="{DynamicResource KpSheetWidth}">
                       <views:LooseningFormView DataContext="{Binding Loosening}" />
                     </Border>
                   </Popup>
@@ -1743,14 +1743,14 @@
                          ShouldUseOverlayLayer="True"
                          Opened="OnOpenedNoteShown"
                          Closed="OnOpenedNoteClosed">
-                    <Border x:Name="OpenedNote" Classes="dialog" Width="520" MaxHeight="520"
+                    <Border x:Name="OpenedNote" Classes="dialog" Width="{DynamicResource KpSheetWidth}" MaxHeight="520"
                             DataContext="{Binding OpenedNote}" x:DataType="vm:OpenedNote"
                             AutomationProperties.Name="{Binding Name}"
                             ctl:FormKeys.Cancel="{Binding Close}">
                       <DockPanel>
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                           <TextBlock Classes="dialog-title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          <Button Grid.Column="1" x:Name="CloseOpenedNote" Classes="sm" Content="{x:Static res:Strings.Close}" Command="{Binding Close}" />
+                          <Button Grid.Column="1" x:Name="CloseOpenedNote" Content="{x:Static res:Strings.Close}" Command="{Binding Close}" />
                         </Grid>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                           <!-- Drawn, never a text control, as every hidden value is; shown from the moment it opens. -->

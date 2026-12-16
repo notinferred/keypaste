@@ -9,12 +9,8 @@
   <!-- The smart group editor, drawn over the shell on the modal backdrop: a name, the conditions every listed item meets, each a rule and a value,
        and how many of the vault's items meet them as they stand. Save is the dialog's one filled button; Delete shows only for a saved group. -->
   <Border Name="SmartGroupDialog"
-          Classes="dialog"
-          KeyboardNavigation.TabNavigation="Cycle"
-          Width="560"
-          MaxWidth="560"
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center">
+          Classes="dialog sheet"
+          KeyboardNavigation.TabNavigation="Cycle">
     <StackPanel Spacing="12">
       <TextBlock Name="SmartGroupHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
 
@@ -25,45 +21,52 @@
 
       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ItemsMeetEveryCondition}" />
 
-      <ItemsControl Name="SmartConditions" ItemsSource="{Binding Conditions}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Spacing="8" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SmartConditionRow">
-            <Grid ColumnDefinitions="180,*,Auto" ColumnSpacing="8">
-              <ComboBox Name="ConditionRule"
-                        ItemsSource="{x:Static vm:SmartConditionRow.Rules}"
-                        SelectedItem="{Binding Rule}"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.Name="{x:Static res:Strings.ConditionRule}" />
-              <TextBox Name="ConditionValue"
-                       Grid.Column="1"
-                       Text="{Binding Value}"
-                       IsVisible="{Binding IsTyped}"
-                       MaxLength="128"
-                       AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
-              <ComboBox Name="ConditionKind"
-                        Grid.Column="1"
-                        ItemsSource="{x:Static vm:SmartConditionRow.Kinds}"
-                        SelectedItem="{Binding Kind}"
-                        IsVisible="{Binding IsKind}"
-                        HorizontalAlignment="Stretch"
-                        AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
-              <Button Name="RemoveCondition"
-                      Grid.Column="2"
-                      Classes="icon ghost"
-                      Command="{Binding RemoveCommand}"
-                      ToolTip.Tip="{x:Static res:Strings.RemoveCondition}"
-                      AutomationProperties.Name="{x:Static res:Strings.RemoveCondition}">
-                <ctl:KpIcon Icon="x" Size="14" />
-              </Button>
-            </Grid>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <!-- The columns' labels over the conditions, as a form field's label sits over it. -->
+      <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="180,*,Auto" ColumnSpacing="8">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.ConditionRule}" />
+          <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.ConditionValue}" />
+        </Grid>
+        <ItemsControl Name="SmartConditions" ItemsSource="{Binding Conditions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SmartConditionRow">
+              <Grid ColumnDefinitions="180,*,Auto" ColumnSpacing="8">
+                <ComboBox Name="ConditionRule"
+                          ItemsSource="{x:Static vm:SmartConditionRow.Rules}"
+                          SelectedItem="{Binding Rule}"
+                          HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{x:Static res:Strings.ConditionRule}" />
+                <TextBox Name="ConditionValue"
+                         Grid.Column="1"
+                         Text="{Binding Value}"
+                         IsVisible="{Binding IsTyped}"
+                         MaxLength="128"
+                         AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
+                <ComboBox Name="ConditionKind"
+                          Grid.Column="1"
+                          ItemsSource="{x:Static vm:SmartConditionRow.Kinds}"
+                          SelectedItem="{Binding Kind}"
+                          IsVisible="{Binding IsKind}"
+                          HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="{x:Static res:Strings.ConditionValue}" />
+                <Button Name="RemoveCondition"
+                        Grid.Column="2"
+                        Classes="icon ghost"
+                        Command="{Binding RemoveCommand}"
+                        ToolTip.Tip="{x:Static res:Strings.RemoveCondition}"
+                        AutomationProperties.Name="{x:Static res:Strings.RemoveCondition}">
+                  <ctl:KpIcon Icon="x" Size="14" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
 
       <Button Name="AddCondition" Classes="link" HorizontalAlignment="Left" Command="{Binding AddConditionCommand}" AutomationProperties.Name="{x:Static res:Strings.AddCondition}">
         <StackPanel Orientation="Horizontal" Spacing="6">

@@ -32,12 +32,10 @@
             Background="Transparent"
             WindowDecorationProperties.ElementRole="TitleBar" />
 
-    <!-- The update notice at the unlock screen's foot, where the shell draws it among its own notices (F.130). -->
+    <!-- The update notice in the notice strip at the unlock screen's foot, as the shell draws it at its own. -->
     <views:UpdateNoticeView Name="UpdateNoticeHost"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Margin="{x:Static views:WindowChrome.NoticeMargin}"
-                            MaxWidth="560" />
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Bottom" />
 
     <!-- The first-close sheet: asked once, the first time the window closes, whether closing keeps keypaste running in the menu bar or tray. -->
     <Border Name="FirstClose" Background="{DynamicResource KpScrim}" IsVisible="False">

@@ -23,25 +23,11 @@
 
   <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <Border Classes="dialog"
-            KeyboardNavigation.TabNavigation="Cycle"
-            Width="520"
-            MaxWidth="520"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center">
+    <Border Classes="dialog sheet"
+            KeyboardNavigation.TabNavigation="Cycle">
       <StackPanel Spacing="16">
 
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <ctl:KpIcon Grid.Column="0" Icon="file-input" Size="16" Margin="0,0,8,0" Foreground="{DynamicResource KpMuted}" />
-          <TextBlock Grid.Column="1" Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" VerticalAlignment="Center" />
-          <Button Grid.Column="2"
-                  Classes="icon ghost sm"
-                  ToolTip.Tip="{x:Static res:Strings.Close}"
-                  Command="{Binding CancelCommand}"
-                  AutomationProperties.Name="{x:Static res:Strings.Close}">
-            <ctl:KpIcon Icon="x" Size="16" />
-          </Button>
-        </Grid>
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" />
 
         <!-- The file card, on a dashed hairline. -->
         <Panel>
@@ -247,22 +233,20 @@
 
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button x:Name="ExportCancel"
-                  Classes="ghost lg"
                   Content="{x:Static res:Strings.Cancel}"
                   IsVisible="{Binding !IsImported}"
                   Command="{Binding CancelCommand}" />
           <Button x:Name="ExportChooseAnother"
-                  Classes="lg"
                   IsVisible="{Binding CanChooseAnother}"
                   Content="{x:Static res:Strings.ChooseAnotherFile}"
                   Command="{Binding ChooseAnotherCommand}" />
           <Button x:Name="ExportConfirm"
-                  Classes="primary lg"
+                  Classes="primary"
                   IsVisible="{Binding IsPreviewing}"
                   Content="{Binding ConfirmText}"
                   Command="{Binding ConfirmCommand}" />
           <Button x:Name="ExportDone"
-                  Classes="primary lg"
+                  Classes="primary"
                   IsVisible="{Binding IsImported}"
                   Content="{x:Static res:Strings.Done}"
                   Command="{Binding CancelCommand}" />

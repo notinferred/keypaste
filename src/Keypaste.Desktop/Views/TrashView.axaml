@@ -7,32 +7,14 @@
              x:Class="Keypaste.Desktop.Views.TrashView"
              x:DataType="vm:TrashViewModel">
 
+  <Panel>
   <DockPanel>
 
-    <!-- The confirmations, the outcome and a refusal sit above both columns, so choosing a row moves neither. -->
+    <!-- The note, the outcome and a refusal sit above both columns, so choosing a row moves neither. -->
     <StackPanel DockPanel.Dock="Top" Margin="24,12,24,0" Spacing="12">
 
       <!-- A vault with no Trash deletes for good, which is a limit the person should see rather than find out. -->
       <TextBlock IsVisible="{Binding !RecyclesDeletedEntries}" Text="{Binding Note}" TextWrapping="Wrap" Classes="subtitle" />
-
-      <!-- KpDanger marks the two ways to erase. Emptying the bin asks here, naming how many items go; one item asks under its own buttons. -->
-      <Border IsVisible="{Binding IsConfirmingEmpty}"
-              ctl:ShowInView.OnShow="True"
-              ctl:FormKeys.Cancel="{Binding CancelEmptyCommand}"
-              Classes="card"
-              Background="{DynamicResource KpDangerTint}"
-              BorderBrush="{DynamicResource KpDanger}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-          <ctl:KpIcon Grid.Column="0" Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpDanger}" />
-          <TextBlock Grid.Column="1" Text="{Binding EmptyPrompt}" TextWrapping="Wrap" Classes="size-13"
-                     VerticalAlignment="Center" Foreground="{DynamicResource KpInk}" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelEmptyCommand}" />
-            <Button Classes="danger" Content="{x:Static res:Strings.EmptyTrash}" Command="{Binding ConfirmEmptyCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-
 
     </StackPanel>
 
@@ -160,21 +142,6 @@
                 </StackPanel>
               </Grid>
               <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
-              <!-- Deleting one item for good asks here, under the button that asked. -->
-              <Border Classes="group padded"
-                      Background="{DynamicResource KpDangerTint}"
-                      IsVisible="{Binding IsConfirmingPurge}"
-                      ctl:ShowInView.OnShow="True"
-                      ctl:FormKeys.Cancel="{Binding CancelPurgeCommand}">
-                <StackPanel Spacing="8">
-                  <TextBlock x:Name="PurgePrompt" Text="{Binding PurgePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelPurgeCommand}" />
-                    <Button Classes="danger" Content="{x:Static res:Strings.DeleteForever}" Command="{Binding ConfirmPurgeCommand}" />
-                  </StackPanel>
-                </StackPanel>
-              </Border>
-
               <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.Details}" IsVisible="{Binding !HasSeveralSelected}" />
               <Border Classes="group boxed" IsVisible="{Binding !HasSeveralSelected}" ctl:FieldRow.FixedLabelWidth="206">
                 <ctl:GroupedRows>
@@ -197,4 +164,49 @@
 
     </ctl:ListDetail>
   </DockPanel>
+
+  <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the Trash: the action as its title,
+       one boxed statement, up to three names, then Cancel, the default, and the action named for what it does. -->
+  <Border Name="TrashConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True">
+    <Border Name="TrashConfirmationForm" Classes="dialog sheet"
+            ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}"
+            KeyboardNavigation.TabNavigation="Cycle">
+      <StackPanel Spacing="12">
+        <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
+        <Border Classes="statement">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
+          </Grid>
+        </Border>
+        <Border Classes="boxed">
+          <StackPanel>
+            <ItemsControl Name="TrashConfirmNames" ItemsSource="{Binding ConfirmNames}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="boxed-row">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <ctl:KpIcon Icon="file" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="boxed-row" IsVisible="{Binding ConfirmMore, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="muted" Text="{Binding ConfirmMore}" VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
+        </Border>
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+          <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+          <StackPanel Grid.Column="1">
+            <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
+            <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Border>
+  </Panel>
 </UserControl>

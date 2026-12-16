@@ -19,6 +19,36 @@ public sealed class InterfaceZoomTests
 {
     private static readonly ScreenArea _laptopAtWindows150 = new(new PixelRect(0, 0, 1366, 720), 1.5);
 
+    /// <summary>Settings › General's Text size is the interface's zoom: choosing a size zooms, and a zoom from the View menu shows as the choice.</summary>
+    [Fact]
+    public Task Settings_text_size_is_the_interfaces_zoom() => HeadlessSession.On(() =>
+    {
+        var view = new SettingsView();
+        var window = new Window { Content = view, Width = 900, Height = 700 };
+        window.Show();
+
+        try
+        {
+            var size = view.FindControl<ComboBox>("TextSize")!;
+            var choices = ((IEnumerable<TextSizeChoice>)size.ItemsSource!).ToList();
+            Assert.Equal(InterfaceZoom.Steps, choices.Select(choice => choice.Percent));
+            Assert.Equal(Keypaste.Desktop.Resources.Strings.TextSizeDefault, Assert.IsType<TextSizeChoice>(size.SelectedItem).Label);
+
+            size.SelectedItem = choices.Single(choice => choice.Percent == 150);
+            WindowInput.Drain();
+            Assert.Equal(150, InterfaceZoom.Percent);
+
+            InterfaceZoom.Set(125);
+            WindowInput.Drain();
+            Assert.Equal(125, Assert.IsType<TextSizeChoice>(size.SelectedItem).Percent);
+        }
+        finally
+        {
+            InterfaceZoom.Set(WindowLayout.ActualSizePercent);
+            window.Close();
+        }
+    });
+
     private static RunPrompt Run(string reason = "Run the migration.") => new()
     {
         Client = "claude-code",

@@ -151,6 +151,12 @@ internal static class ScreenDrawing
         WindowInput.Drain();
         Save(window, output, "04d-settings-update-ready");
 
+        // The notice strip at the window's foot, in a window of the design's reference size (212).
+        window.Height = _height;
+        WindowInput.Drain();
+        Save(window, output, "04p-update-ready-strip");
+        window.Height = 1900 * InterfaceZoom.Factor;
+
         updates.DisableAutomaticUpdatesCommand.Execute(null);
         WindowInput.Drain();
         Save(window, output, "04l-settings-update-ready-install-off");
@@ -431,6 +437,13 @@ internal static class ScreenDrawing
         Assert.Contains(bar.Suggestions, row => row.Kind == SuggestionKind.SaveSearch);
         Save(window, output, "18n-search-save-this-search");
         LetTheSearchRest(window);
+
+        // A saved search's editor, as Save this search opens it: undrawn, built from the sheet.
+        shell.NewSmartGroupCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "18o-saved-search-editor");
+        shell.CloseSmartGroupEditorCommand.Execute(null);
+        WindowInput.Drain();
 
         bar.Run("tag:work git");
         WaitOutTheDropdown(window);
@@ -1227,6 +1240,14 @@ internal static class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.General;
         WindowInput.Drain();
         Save(window, output, "04-settings-general");
+        // General's Accessibility section, scrolled to the top of the pane (151a).
+        var accessibility = window.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Name == "AccessibilitySection");
+        var generalScroller = accessibility.GetVisualAncestors().OfType<ScrollViewer>().First();
+        generalScroller.Offset = new Vector(0, generalScroller.Offset.Y + accessibility.TranslatePoint(default, generalScroller)!.Value.Y - 24);
+        WindowInput.Drain();
+        Save(window, output, "04-settings-accessibility");
+        generalScroller.Offset = default;
+        WindowInput.Drain();
         settingsScreen.Section = SettingsSectionChoice.ThisVault;
         WindowInput.Drain();
         Save(window, output, "04-settings-this-vault");
@@ -1467,6 +1488,13 @@ internal static class ScreenDrawing
 
         // The All kinds menu in the list header.
         SaveMenu(window, "KindMenu", output, "17f-items-all-kinds-menu");
+
+        // The list header's order menu (413).
+        SaveMenu(window, "SortMenu", output, "17h-items-sort-menu");
+
+        // The list's chosen row holding the keyboard, with its focus ring (151b).
+        FocusTheList(window);
+        Save(window, output, "06-focus-list");
 
         entries.ChooseTemplateCommand.Press();
         Save(window, output, "13k-items-new-templates");

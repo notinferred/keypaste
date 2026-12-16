@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Collections;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
@@ -159,11 +160,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(ConfirmPurgeCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelPurgeCommand), nameof(EmptyCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmNames), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingPurge { get; private set; }
 
-    /// <summary>What the delete-for-good confirmation asks.</summary>
+    /// <summary>What the delete-for-good confirmation asks: DESIGN's confirmation form titles the action.</summary>
     internal string PurgePrompt => _selected is { } row
-        ? $"Delete {row.DisplayTitle} for good?"
+        ? $"Delete {row.DisplayTitle} forever?"
         : string.Empty;
 
     /// <summary>Whether emptying the whole bin is waiting to be confirmed.</summary>
@@ -171,15 +173,44 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(EmptyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmEmptyCommand), nameof(CancelEmptyCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmNames), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingEmpty { get; private set; }
 
     /// <summary>What that confirmation asks, naming how many items go.</summary>
     internal string EmptyPrompt => Rows.Count switch
     {
         0 => string.Empty,
-        1 => "Delete the one item in the Trash and its history for good? This cannot be undone.",
-        var count => Invariant($"Delete all {count} items in the Trash and their history for good? This cannot be undone."),
+        1 => "Delete 1 item forever?",
+        var count => Invariant($"Delete {count} items forever?"),
     };
+
+    /// <summary>Whether either deletion waits on DESIGN's confirmation form, drawn as a sheet over the Trash.</summary>
+    internal bool IsConfirming => IsConfirmingPurge || IsConfirmingEmpty;
+
+    /// <summary>The form's title: the purge's or the emptying's question.</summary>
+    internal string ConfirmTitle => IsConfirmingEmpty ? EmptyPrompt : PurgePrompt;
+
+    /// <summary>The form's one boxed statement of exactly what goes.</summary>
+    internal string ConfirmStatement => ConfirmedRows.Count == 1
+        ? "This item and its history are erased from this vault. This can't be undone."
+        : "These items and their history are erased from this vault. This can't be undone.";
+
+    /// <summary>Up to three of the items that go, by name, as DESIGN's confirmation form lists them.</summary>
+    internal IReadOnlyList<string> ConfirmNames => [.. ConfirmedRows.Take(3).Select(row => row.DisplayTitle)];
+
+    /// <summary>"and 4 more" past the three names, or null.</summary>
+    internal string? ConfirmMore => ConfirmedRows.Count > 3 ? Invariant($"and {ConfirmedRows.Count - 3} more") : null;
+
+    /// <summary>The action button, named for the action.</summary>
+    internal string ConfirmAction => IsConfirmingEmpty && Rows.Count > 1 ? Invariant($"Delete {Rows.Count} items forever") : Resources.Strings.DeleteForever;
+
+    private IReadOnlyList<TrashRow> ConfirmedRows => IsConfirmingEmpty ? Rows : _selected is { } row ? [row] : [];
+
+    /// <summary>The form's action: the emptying's while it asks, else the purge's.</summary>
+    internal ICommand ConfirmCommand => IsConfirmingEmpty ? ConfirmEmptyCommand : ConfirmPurgeCommand;
+
+    /// <summary>The form's Cancel, its default.</summary>
+    internal ICommand CancelConfirmCommand => IsConfirmingEmpty ? CancelEmptyCommand : CancelPurgeCommand;
 
     /// <summary>What the last action did, or null.</summary>
     [ObservableProperty]
@@ -238,7 +269,6 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal RelayCommand CancelEmptyCommand { get; }
 
     /// <summary>Whether either permanent deletion is waiting to be confirmed, which holds every other action.</summary>
-    private bool IsConfirming => IsConfirmingPurge || IsConfirmingEmpty;
 
     /// <summary>Reads the bin again, keeping the selection if its entry is still in there.</summary>
     internal void Load()

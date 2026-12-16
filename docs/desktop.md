@@ -93,7 +93,7 @@ The window has three panes over the window's backdrop: the sidebar, 244 pixels w
 
 Every notice shows in one place, at the foot of the window over the panes beside the sidebar: what a change did with its Undo or Restore, a refusal with Dismiss, another program's save with Reload, and the toasts that come and go above them. While one shows, the content ends above it, so nothing you read or press lies under it, and nothing on the screen moves down. A save runs while the window keeps answering, and the title bar says saving until the file is written.
 
-Settings opens in the three panes: its six sections, General, This vault, Locking and privacy, Browser, Account and About, in the list, and the open section in the item pane as boxed tables. General holds the window, the terminal and agents' default vault, and reminders; This vault its unlock methods, where its file is, its backups and Export; Locking and privacy when keypaste locks and how long the activity log is kept; About this copy's version and updates, and Diagnostics….
+Settings opens in the three panes: its six sections, General, This vault, Locking and privacy, Browser, Account and About, in the list, and the open section in the item pane as boxed tables. General holds the window, Accessibility, whose Text size is the interface's zoom as View › Zoom in and Zoom out set it, the terminal and agents' default vault, and reminders; This vault its unlock methods, where its file is, its backups and Export; Locking and privacy when keypaste locks and how long the activity log is kept; About this copy's version and updates, and Diagnostics….
 
 The sidebar lists the vault in view's places: All items, Favorites, Shared with me once you have added an item from a share link, Projects and the vault's projects under it, Folders and its folders under it, and Trash; Security, Agents and Settings sit at its foot. Favorites and Shared with me list every open vault's items. Favorites lists every item tagged `favorite`, in any case, so items another app or an earlier import tagged `Favorite` are there too. The list's All kinds menu, under its title, narrows the list to Logins, API keys, Notes, Databases, Servers, Cards or Other, which lists the identities, SSH keys and Wi-Fi networks no other kind holds; the kind holds as you move between places until you choose All kinds again.
 
@@ -193,7 +193,7 @@ The types and the fields' order are kept in the item as keypaste's own data, whi
 
 ### Delete and undo
 
-Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
+Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
 Edit › Undo (`Ctrl/Cmd+Z`) reverses the last delete, a field's included, or duplicate, until the next write. An edit is undone through its history.
 

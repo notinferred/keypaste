@@ -212,7 +212,7 @@ public sealed partial class DesignScaleTests
         Assert.Equal(20, ClassSize("h1"));
         Assert.Equal(20, ClassSize("title"));
         Assert.Equal(15, ClassSize("list-title"));
-        Assert.Equal(15, ClassSize("dialog-title"));
+        Assert.Equal(16, ClassSize("dialog-title"));
     }
 
     [Fact]

@@ -422,14 +422,17 @@
 
   <!-- Connect, as a sheet over the screen: the tools found, the setup prompt and, closed, the entry for a tool set up by hand; or one tool's part, Add it for me first. -->
   <Border Name="ConnectSheet" Classes="backdrop" Padding="24" IsVisible="{Binding HasSheet}">
-    <Border Classes="dialog" Width="560" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+    <Border Classes="dialog sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="16">
 
           <Panel IsVisible="{Binding !HasConnection}">
           <StackPanel Spacing="16" DataContext="{Binding Sheet}" x:DataType="vm:ConnectSheetViewModel">
-            <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
+              <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.ConnectSheetSub}" />
+            </StackPanel>
 
             <StackPanel Classes="section" IsVisible="{Binding HasFound}">
               <TextBlock Classes="section-heading" Text="{x:Static res:Strings.FoundOnThisComputer}" />
@@ -580,7 +583,12 @@
           </StackPanel>
           </Panel>
 
-          <Button Name="CloseSheet" Classes="lg" HorizontalAlignment="Right" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" IsVisible="{Binding ShowsDone}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsDone}">
+            <TextBlock Text="{x:Static res:Strings.EscCloses}" />
+            <StackPanel Grid.Column="1">
+              <Button Name="CloseSheet" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </ScrollViewer>
     </Border>
@@ -589,12 +597,12 @@
   <!-- A rule that gives agents more is confirmed in DESIGN's Confirmation form, as a sheet over the screen (founder, 2026-12-14: "Sheet (Rec.)"):
        Every agent's, and the open agent's own. -->
   <Border Name="GrantConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding EveryAgent.IsConfirming, FallbackValue=False}">
-    <Border Classes="dialog" Width="520" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0">
+    <Border Classes="dialog sheet">
       <views:LooseningFormView DataContext="{Binding EveryAgent.Form}" />
     </Border>
   </Border>
   <Border Name="AgentAllowConfirmation" Classes="backdrop" Padding="24" IsVisible="{Binding Selected.Settings.IsConfirming, FallbackValue=False}">
-    <Border Classes="dialog" Width="520" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0">
+    <Border Classes="dialog sheet">
       <views:LooseningFormView DataContext="{Binding Selected.Settings.Form}" />
     </Border>
   </Border>

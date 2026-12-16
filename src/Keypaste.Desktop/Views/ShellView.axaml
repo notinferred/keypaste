@@ -228,7 +228,7 @@
 
   <Panel>
 
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*,Auto">
 
       <!-- The title bar: draggable everywhere but its controls. The search sits at the window's centre; New and Lock at the right on macOS, at the left elsewhere. -->
       <Border Grid.Row="0"
@@ -479,6 +479,29 @@
 
         </Grid>
       </Grid>
+      <!-- DESIGN's notice strip: the window's one foot slot, 34 px on the sidebar's ground under a hairline, one sentence and its
+           links. Another program's save keypaste did not merge, in danger, above the app's update. -->
+      <StackPanel Grid.Row="2" Name="FootStrips">
+        <Border Name="VaultChangedStrip" Classes="strip danger" IsVisible="{Binding HasVaultChanged}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Center" />
+            <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                       Name="VaultChanged"
+                       Text="{Binding VaultChanged}"
+                       ToolTip.Tip="{Binding VaultChangedDetail}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <Button Name="SaveOverFile" Classes="link" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
+              <Button Name="Reload" Classes="link" Content="{x:Static res:Strings.Reload}" Command="{Binding ReloadCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <!-- The app's update, ready, refused or just installed; it waits while a toast shows, one at a time, and comes back after. -->
+        <Panel IsVisible="{Binding ShowsUpdateNotice}">
+          <views:UpdateNoticeView DataContext="{Binding Updates}" />
+        </Panel>
+      </StackPanel>
     </Grid>
 
     <!-- Every notice in one place, at the window's foot over the content, so none pushes what is under it down (F.130; founder, 2026-12-03): the vault's own, then the screen's, with the toasts just above them. -->
@@ -488,28 +511,6 @@
                 Margin="{x:Static views:WindowChrome.NoticeMargin}"
                 Spacing="8"
                 MaxWidth="560">
-
-      <!-- The app's update, ready, refused or just installed; it waits while a toast shows, one at a time, and comes back after. -->
-      <Panel IsVisible="{Binding ShowsUpdateNotice}">
-        <views:UpdateNoticeView DataContext="{Binding Updates}" />
-      </Panel>
-
-      <!-- Another program's save keypaste did not merge: agents are refused until a reload. -->
-      <Border Classes="toast" IsVisible="{Binding HasVaultChanged}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-          <ctl:KpIcon Icon="alert-triangle" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpDanger}" />
-          <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
-                     Name="VaultChanged"
-                     Text="{Binding VaultChanged}"
-                     ToolTip.Tip="{Binding VaultChangedDetail}"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Center" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Name="SaveOverFile" Classes="sm" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
-            <Button Name="Reload" Classes="sm" Content="{x:Static res:Strings.Reload}" Command="{Binding ReloadCommand}" />
-          </StackPanel>
-        </Grid>
-      </Border>
 
       <!-- What a restore did, that this vault was just chosen, or what a merge saved and named. Quiet. -->
       <Border Classes="toast" IsVisible="{Binding HasNotice}">
@@ -717,35 +718,42 @@
 
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}" Padding="24">
-      <Border Name="TouchDialog" Classes="dialog" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
+      <!-- Undrawn, built from DESIGN's sheet: title, one sub line, the footer. -->
+      <Border Name="TouchDialog" Classes="dialog sheet">
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Border Classes="dot waiting" />
-            <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="size-14" FontWeight="SemiBold" VerticalAlignment="Center"
-                       Foreground="{DynamicResource KpInk}" />
+            <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Classes="caption" TextWrapping="Wrap"
+          <TextBlock Classes="sheet-sub"
                      Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
-          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" HorizontalAlignment="Left" Command="{Binding CancelTouchCommand}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <StackPanel Grid.Column="1">
+              <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Border>
 
     <!-- Asked before a place change or an Escape loses what was typed. Above every other dialog, since Share's Escape asks too. -->
     <Border Classes="backdrop" IsVisible="{Binding HasDiscardPrompt}" Padding="24">
+      <!-- DESIGN's confirmation form: the action as the title, the statement, Cancel first and the action named for it. -->
       <Border Name="DiscardDialog"
-              Classes="dialog"
-              KeyboardNavigation.TabNavigation="Cycle"
-              MaxWidth="400"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
+              Classes="dialog sheet"
+              KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="12">
           <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Name="KeepDraft" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
-            <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
-          </StackPanel>
+          <Border Classes="statement">
+            <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
+          </Border>
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+            <StackPanel Grid.Column="1">
+              <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
+              <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Border>
@@ -753,25 +761,27 @@
     <!-- New folder…, Rename folder… and Delete folder…: a name, or a deletion asked first with Cancel first and the action named by its result last. -->
     <Border Classes="backdrop" IsVisible="{Binding HasFolderPrompt}" Padding="24">
       <Border Name="FolderDialog"
-              Classes="dialog"
+              Classes="dialog sheet"
               DataContext="{Binding FolderPrompt}"
               x:DataType="vm:FolderPrompt"
-              KeyboardNavigation.TabNavigation="Cycle"
-              MaxWidth="420"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
+              KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="12">
           <TextBlock Name="FolderPromptHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
-          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+          <Border Classes="statement" IsVisible="{Binding HasDetail}">
+            <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding Detail}" />
+          </Border>
           <StackPanel Spacing="4" IsVisible="{Binding AsksName}">
             <TextBlock Classes="label" Text="{x:Static res:Strings.FolderName}" />
             <TextBox Name="FolderName" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />
           </StackPanel>
           <TextBlock Name="FolderProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Name="CancelFolder" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-            <Button Name="ConfirmFolder" Classes.danger="{Binding IsDanger}" Classes.primary="{Binding AsksName}" IsDefault="{Binding AsksName}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
-          </StackPanel>
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+            <StackPanel Grid.Column="1">
+              <Button Name="CancelFolder" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+              <Button Name="ConfirmFolder" Classes.danger="{Binding IsDanger}" Classes.primary="{Binding AsksName}" IsDefault="{Binding AsksName}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Border>
@@ -787,19 +797,19 @@
     <!-- A file the system or a second start named. Asked because only the person may lock this vault for it, so Cancel holds the keyboard and Return is not the action. -->
     <Border Classes="backdrop" IsVisible="{Binding HasHandedPrompt}" Padding="24">
       <Border Name="HandedDialog"
-              Classes="dialog"
-              KeyboardNavigation.TabNavigation="Cycle"
-              MaxWidth="440"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center">
+              Classes="dialog sheet"
+              KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Spacing="12">
           <TextBlock Name="HandedPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding HandedPrompt}" />
           <TextBlock Name="HandedLocation" Classes="mono muted size-12" TextWrapping="Wrap" Text="{Binding HandedLocation}" />
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.KeypasteWasAskedToOpenThisFileX50ed11}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Name="KeepVault" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepVaultCommand}" />
-            <Button Name="LockAndOpen" Content="{x:Static res:Strings.LockAndOpen}" Command="{Binding LockAndOpenCommand}" />
-          </StackPanel>
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+            <TextBlock Text="{x:Static res:Strings.EscCancels}" />
+            <StackPanel Grid.Column="1">
+              <Button Name="KeepVault" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepVaultCommand}" />
+              <Button Name="LockAndOpen" Content="{x:Static res:Strings.LockAndOpen}" Command="{Binding LockAndOpenCommand}" />
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Border>
     </Border>
