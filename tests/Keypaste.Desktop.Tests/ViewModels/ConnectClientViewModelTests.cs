@@ -990,7 +990,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
                                 ["handle"] = $"k1_{i}",
                                 ["group"] = name[..name.LastIndexOf('/')],
                                 ["name"] = name[(name.LastIndexOf('/') + 1)..],
-                                ["fields"] = new JsonArray("password"),
+                                ["fields"] = new JsonArray(new JsonObject { ["name"] = "password", ["type"] = "secret", ["release"] = "value" }),
                                 ["tags"] = new JsonArray(),
                             })]),
                         },
