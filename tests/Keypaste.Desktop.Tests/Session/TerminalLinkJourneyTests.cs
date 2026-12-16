@@ -144,7 +144,8 @@ public sealed class TerminalLinkJourneyTests
             var settings = Assert.IsType<SettingsViewModel>(shell.Content);
             WindowInput.Drain();
             Assert.True(Named<Button>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no Link");
-            Assert.Equal(OperatingSystem.IsMacOS(), Named<TextBlock>(main, "CliPathLine").IsEffectivelyVisible);
+            // Elsewhere the line's row is hidden before it is ever laid out, so it holds no line at all.
+            Assert.Equal(OperatingSystem.IsMacOS(), main.GetVisualDescendants().OfType<TextBlock>().Any(line => line.Name == "CliPathLine" && line.IsEffectivelyVisible));
             Assert.StartsWith("export PATH=\"$PATH\":", settings.CliPathLine, StringComparison.Ordinal);
             Assert.Equal(0, link.Links);
 
