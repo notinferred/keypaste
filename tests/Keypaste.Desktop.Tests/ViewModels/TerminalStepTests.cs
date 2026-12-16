@@ -10,6 +10,7 @@ namespace Keypaste.Desktop.Tests.ViewModels;
 /// First run's terminal step on a Mac: its switch is off until the person turns it on, turning it on links as Settings › General's link
 /// does, and the route for a person without an administrator's password copies one line for their own shell file, which keypaste never writes.
 /// </summary>
+[Trait("Level", "Unit")]
 public sealed class TerminalStepTests
 {
     private const string _program = "/Applications/keypaste.app/Contents/MacOS/keypaste";
