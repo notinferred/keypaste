@@ -68,6 +68,41 @@ public sealed class MaskedInputAutomationTests
         Assert.Null(peer.GetProvider<IValueProvider>());
     });
 
+    /// <summary>
+    /// The installed-app drives find the field by its id and give it the focus through accessibility, then check that the keyboard
+    /// is in it: the field hands the keyboard to its editor, which is named as the field is and still has no value pattern.
+    /// </summary>
+    [Fact]
+    public Task Focus_given_to_the_field_through_automation_lands_in_its_named_editor_with_no_value() => HeadlessSession.On(() =>
+    {
+        using var screen = new UnlockScreen();
+        var elsewhere = screen.Window.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
+        elsewhere.Focus();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var editor = screen.Password.Editor!;
+        var field = ControlAutomationPeer.CreatePeerForElement(screen.Password);
+        var inner = ControlAutomationPeer.CreatePeerForElement(editor);
+        Assert.False(inner.HasKeyboardFocus());
+
+        Assert.Equal("Password", field.GetAutomationId());
+        Assert.True(field.IsKeyboardFocusable());
+        field.SetFocus();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.True(inner.HasKeyboardFocus());
+        Assert.True(inner.IsKeyboardFocusable());
+        Assert.Equal("Master password", inner.GetName());
+        Assert.Contains(inner, Below(field));
+        Assert.Null(inner.GetProvider<IValueProvider>());
+
+        screen.Window.KeyTextInput(Fixture);
+
+        Assert.Equal(Fixture.Length, screen.Model.MaskedLength);
+        AutomationSurface.AssertNothingExposes(screen.Password, Fixture);
+    });
+
+    private static IEnumerable<AutomationPeer> Below(AutomationPeer peer) => peer.GetChildren().SelectMany(child => (IEnumerable<AutomationPeer>)[child, .. Below(child)]);
+
     [Fact]
     public Task No_automation_surface_carries_a_typed_password() => HeadlessSession.On(() =>
     {

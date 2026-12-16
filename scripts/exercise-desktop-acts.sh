@@ -59,9 +59,9 @@ readonly NOTE_KEY='ACTS_NOTE_KEY'
 readonly ENTRY_SCRATCH='acts-scratch'
 readonly PROJECT='acts'
 readonly TOOL='Claude Code'
-# A prompt's title names the vault that asked.
-readonly PROMPT="keypaste: an agent is asking for a credential, in ${VAULT_NAME%.kdbx}"
-readonly RUN_PROMPT="keypaste: a run is asking for a project's values, in ${VAULT_NAME%.kdbx}"
+# A card's title names only its kind of request, never the vault, since other programs read window titles.
+readonly PROMPT="keypaste: an agent is asking for a credential"
+readonly RUN_PROMPT="keypaste: a run is asking for a project's values"
 readonly CR=$'\r'
 readonly TAB=$'\t'
 

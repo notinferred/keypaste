@@ -300,7 +300,10 @@ public sealed class LockScreenTests : IDisposable
         ];
         Assert.Empty(creating.Except(raised));
         Assert.Equal(["browse", "create"], asked.Distinct().Order(StringComparer.Ordinal));
-        Assert.False(model.BrowseCommand.CanExecute(null));
+
+        // No vault was opened here, so this is the vault screen's create form, whose Open a file… the chord also reaches (#237).
+        Assert.True(model.OffersOpenAFile);
+        Assert.True(model.BrowseCommand.CanExecute(null));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -20,8 +21,43 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <c>drive-desktop-windows.ps1</c> and <c>drive-desktop-linux.py</c> do.
 /// </remarks>
 [Trait("Level", "UI")]
-public sealed class AccessibleDriveTests
+public sealed partial class AccessibleDriveTests
 {
+    /// <summary>A card the acts wait for is found by its whole title, so a title the app no longer gives a card is a wait that always times out.</summary>
+    [Fact]
+    public void Every_card_the_acts_wait_for_is_titled_as_a_card_window_declares()
+    {
+        var root = RepoRoot();
+        var declared = Directory.GetFiles(Path.Combine(root, "src", "Keypaste.Desktop", "Views"), "*.axaml")
+            .SelectMany(view => DeclaredCardTitle().Matches(File.ReadAllText(view)).Select(title => title.Groups[1].Value))
+            .ToHashSet(StringComparer.Ordinal);
+        var awaited = AwaitedCardTitle().Matches(File.ReadAllText(Path.Combine(root, "scripts", "exercise-desktop-acts.sh")))
+            .Select(title => title.Groups[2].Value)
+            .ToList();
+
+        Assert.NotEmpty(awaited);
+        Assert.All(awaited, title => Assert.Contains(title, declared));
+    }
+
+    [GeneratedRegex("""\bTitle="(keypaste: [^"]*)""")]
+    private static partial Regex DeclaredCardTitle();
+
+    [GeneratedRegex("""^readonly \w+=(["'])(keypaste: .*?)\1$""", RegexOptions.Multiline)]
+    private static partial Regex AwaitedCardTitle();
+
+    private static string RepoRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "keypaste.app.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("the repository is not above the tests");
+    }
+
     [Fact]
     public Task An_entry_is_edited_a_variable_pasted_and_the_vault_locked_by_name() => HeadlessSession.On(() =>
     {
