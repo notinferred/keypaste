@@ -106,11 +106,18 @@ public sealed class ItemAddMenuTests
         Assert.Equal(ItemTemplate.Wifi, items.NewItem!.Template);
     });
 
+    // Each title bar on every system, since New sits at its left on Windows and Linux and at its right on macOS.
     [Theory]
-    [InlineData(100)]
-    [InlineData(200)]
-    public Task The_menu_opens_4px_under_New_aligned_to_it_with_a_shadow(int percent) => HeadlessSession.On(() =>
+    [InlineData(100, "Windows")]
+    [InlineData(200, "Windows")]
+    [InlineData(100, "Linux")]
+    [InlineData(200, "Linux")]
+    [InlineData(100, "MacOS")]
+    [InlineData(200, "MacOS")]
+    public Task The_menu_opens_4px_under_New_aligned_to_it_with_a_shadow(int percent, string drawnAs) => HeadlessSession.On(() =>
     {
+        var was = WindowChrome.System;
+        WindowChrome.System = Enum.Parse<TitleBarSystem>(drawnAs);
         InterfaceZoom.Set(percent);
 
         try
@@ -142,6 +149,7 @@ public sealed class ItemAddMenuTests
         finally
         {
             InterfaceZoom.Set(100);
+            WindowChrome.System = was;
         }
     });
 
