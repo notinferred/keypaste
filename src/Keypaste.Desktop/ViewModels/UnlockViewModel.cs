@@ -1006,8 +1006,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     }
 
     /// <summary>
-    /// Offers a file the system or a second start named, which only ever selects it: it never unlocks anything, and
-    /// never takes the place of a form in use or of the vault a password is being typed for (THREATS.md T-29).
+    /// Offers a file the system or a second start named, which only ever selects it: it never unlocks anything, and never
+    /// takes the place of the vault a password is being typed for (THREATS.md T-29). It does take the create form's place,
+    /// since the person asked for that file, asking first when a name or password is typed there.
     /// </summary>
     internal void TakeHanded(string path)
     {
@@ -1023,6 +1024,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         if (!HandedFile.IsLocal(path))
         {
             Fail($"keypaste won't open {name} from a network location it was handed. Choose it with Open a vault instead.");
+            return;
+        }
+
+        if (IsCreating && !Busy && !LeftCreateFor(path, name))
+        {
             return;
         }
 
@@ -1580,6 +1586,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
 
         NewVaultPath = full;
+        _createOpenedAt = full;
         Message = string.Empty;
         KeyfilePath = null;
         HardwareKeySlot = null;
@@ -2011,6 +2018,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// </remarks>
     private void ResetCreation()
     {
+        CloseHandedDiscardAsk();
         _new.Dispose();
         _confirm.Dispose();
         _new = new SecretBuffer();

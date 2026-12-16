@@ -339,8 +339,13 @@ public sealed class FieldTypeRowsTests : IDisposable
         Row(detail, "SSH key").TypeAndRulesCommand.Execute(null);
         text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
+        var rebuilt = false;
+        detail.FieldRebuilt += _ => Volatile.Write(ref rebuilt, true);
         detail.Loosening!.Confirm.Execute(null);
-        Eventually.Holds(() => context.Vault.Fields(_item)!.Any(field => field is { Name: "SSH key", Type: FieldType.Text }), TimeSpan.FromSeconds(10), "the confirmed type was not saved");
+
+        // After its save the retype records the confirmed type in the home folder, which Dispose deletes, so the test waits for both.
+        Eventually.Holds(() => Volatile.Read(ref rebuilt), TimeSpan.FromSeconds(10), "the confirmed type was not saved and recorded");
+        Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.Text });
     }
 
     /// <summary>A looser type chosen while the field is edited in place waits on the same sheet when it is kept; nothing is written until it is confirmed.</summary>
