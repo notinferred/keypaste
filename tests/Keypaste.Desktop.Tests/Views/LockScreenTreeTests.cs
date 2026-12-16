@@ -16,14 +16,14 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views;
 
 /// <summary>
-/// What a screen reader finds on first run and the lock screen: the welcome's two ways in and KeePassXC's databases by name, no
+/// What a screen reader finds on the vault screen and the lock screen: KeePassXC's databases by name, Create a vault and the foot's links, no
 /// agent named on the lock, the YubiKey beside the key file, and Windows Hello or Touch ID before the master password where it can unlock.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class LockScreenTreeTests
 {
     [Fact]
-    public Task The_welcome_offers_its_two_ways_in_and_Open_a_KeePass_file_lists_KeePassXCs_databases_by_name() => HeadlessSession.On(async () =>
+    public Task The_vault_screen_names_KeePassXCs_databases_Create_a_vault_Open_a_file_and_the_terms() => HeadlessSession.On(() =>
     {
         using var home = new TempHome();
         using var files = new TempHome();
@@ -41,14 +41,11 @@ public sealed class LockScreenTreeTests
         var window = Show(model);
 
         var names = Names(window);
-        Assert.Contains("Get started", names);
-        Assert.Contains("Open a KeePass file", names);
-        Assert.DoesNotContain("work", names);
-
-        await model.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null);
-        names = Names(window);
         Assert.Contains("work.kdbx", names);
-        Assert.Contains("Choose another file…", names);
+        Assert.Contains("Create a vault", names);
+        Assert.Contains("Open a file…", names);
+        Assert.Contains("Terms of use", names);
+        Assert.DoesNotContain("Get started", names);
     });
 
     [Fact]

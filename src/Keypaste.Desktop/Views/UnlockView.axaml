@@ -11,7 +11,7 @@
     <StyleInclude Source="avares://keypaste-app/Views/FullWindowStyles.axaml" />
   </UserControl.Styles>
 
-  <!-- Lock and first run as one full-window flow: a centred 400 px column on the window's backdrop, no panes (DESIGN, Lock screen and
+  <!-- The lock and the vault screen as one full-window flow: a centred 400 px column on the window's backdrop, no panes (DESIGN, Lock screen and
        full-window flows). The vaults this computer opened are in Open another vault…, at the window's foot with Restore a backup…. -->
   <Panel DragDrop.AllowDrop="True">
     <Grid RowDefinitions="Auto,*,Auto">
@@ -31,7 +31,7 @@
             </views:UnlockForm.IsVisible>
           </views:UnlockForm>
 
-          <!-- No vault chosen outside first run, as when the chosen one is missing: what happened, and what to do about it. -->
+          <!-- No vault chosen outside the vault screen, as when the chosen one is missing: what happened, and what to do about it. -->
           <StackPanel Name="NoVault" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding ShowsNoVault}">
             <ctl:BrandWordmark Height="26" HorizontalAlignment="Left" />
             <TextBlock Classes="fw-sub size-14" Margin="0,18,0,0" Text="{x:Static res:Strings.ChooseAVaultToUnlock}" />
@@ -44,8 +44,9 @@
         </Panel>
       </ScrollViewer>
 
-      <!-- The foot: another vault, from those this computer opened or a file, and the selected vault's backups. -->
-      <StackPanel Name="LockFoot" Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,0,0,24" HorizontalAlignment="Center" IsVisible="{Binding !ShowsFirstRunStep}">
+      <!-- The foot: another vault, from those this computer opened or a file, and the selected vault's backups; on the vault screen, Open a
+           file… where the form isn't opening one already, and the terms of use, which are agreed to only at an online service's first use. -->
+      <StackPanel Name="LockFoot" Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,0,0,24" HorizontalAlignment="Center">
         <Button Name="OpenAnotherVault" Classes="link accent" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
           <Button.Flyout>
             <ctl:ButtonMenu Placement="Top" />
@@ -53,6 +54,9 @@
         </Button>
         <TextBlock Classes="fw-note size-12-5" Text="·" VerticalAlignment="Center" IsVisible="{Binding OffersRestore}" />
         <Button Name="RestoreBackupFoot" Classes="link accent" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+        <Button Name="OpenAFile" Classes="link accent" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
+        <TextBlock Classes="fw-note size-12-5" Text="·" VerticalAlignment="Center" IsVisible="{Binding OffersOpenAFile}" />
+        <Button Name="ReadTerms" Classes="link accent" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
       </StackPanel>
     </Grid>
     <ctl:DropCue Name="Cue" />

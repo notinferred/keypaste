@@ -153,7 +153,9 @@
                     <!-- GL-006: the default vault, with a line saying who uses it. -->
                     <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.DefaultVault}">
                       <StackPanel Spacing="4">
+                        <TextBlock Name="OnlyAgentVault" Classes="size-13" Foreground="{DynamicResource KpInk}" Text="{Binding AgentVault.Label, FallbackValue={x:Null}}" IsVisible="{Binding !OffersAgentVaultChoice}" />
                         <ComboBox Name="AgentVault"
+                                  IsVisible="{Binding OffersAgentVaultChoice}"
                                   ItemsSource="{Binding AgentVaultChoices}"
                                   SelectedItem="{Binding AgentVault}"
                                   AutomationProperties.Name="{x:Static res:Strings.DefaultVault}"
@@ -175,6 +177,16 @@
                           <Button Name="ReplaceCli" Classes="sm" Command="{Binding BeginReplaceCliCommand}" IsVisible="{Binding OffersCliReplace}" AutomationProperties.Name="{x:Static res:Strings.ReplaceTheOtherKeypaste}"
                                   Content="{x:Static res:Strings.ReplaceX64ca19}" />
                         </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <!-- Where Link asks for an administrator's password: the line for the person's own shell file, which keypaste copies but never writes. -->
+                    <ctl:FieldRow Classes="adaptive" Label="{x:Static res:Strings.NoAdministratorPassword}" IsVisible="{Binding OffersCliPathLine}">
+                      <StackPanel Spacing="4">
+                        <TextBlock ctl:MachineRuns.InText="True" Name="CliPathLine" Classes="size-13 mono" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{Binding CliPathLine}" />
+                        <TextBlock ctl:MachineRuns.InText="True" Name="CliPathLineNote" Classes="caption" TextWrapping="Wrap" Text="{Binding CliPathLineNote}" />
+                      </StackPanel>
+                      <ctl:FieldRow.Actions>
+                        <Button Name="CopyCliPathLine" Classes="sm" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCliPathLineCommand}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <!-- The line that loads a project folder's stage into a terminal; keypaste never edits the shell's file. -->

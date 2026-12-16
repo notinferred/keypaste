@@ -748,13 +748,6 @@
       <views:ExportImportView DataContext="{Binding ExportImport}" />
     </Border>
 
-    <!-- Help › Take the tour: first run's tour step, in the full-window column over the whole window. Under the YubiKey's touch and every dialog after it, which a save or the person raises over it. -->
-    <Panel Name="TourGround" Background="{DynamicResource KpWindow}" IsVisible="{Binding HasTour}">
-      <ctl:WindowBackdrop />
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <views:TourView DataContext="{Binding Tour}" Margin="24,32" HorizontalAlignment="Center" VerticalAlignment="Center" />
-      </ScrollViewer>
-    </Panel>
 
     <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}" Padding="24">

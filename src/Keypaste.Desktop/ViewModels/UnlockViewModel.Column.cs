@@ -4,29 +4,29 @@ using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels;
 
-/// <summary>The lock screen's one column and first run: what the column shows, creating a vault in two steps, and how the screen hands over once a vault opens.</summary>
+/// <summary>The lock screen's one column and the vault screen of a computer that has opened no vault: what the column shows, and creating a vault.</summary>
 internal sealed partial class UnlockViewModel
 {
-    /// <summary>First run, on a computer that has opened no vault; null once any vault was opened here.</summary>
+    /// <summary>The vault screen, on a computer that has opened no vault; null once any vault was opened here.</summary>
     internal FirstRunViewModel? FirstRun { get; private set; }
 
-    /// <summary>Whether first run draws its own step rather than the form.</summary>
+    /// <summary>Whether the vault screen draws the KeePass files it found rather than the form.</summary>
     internal bool ShowsFirstRunStep => FirstRun is { ShowsOwnStep: true };
 
-    /// <summary>Whether the form is first run's: 104 and 105's headings and Back, rather than the lock screen's.</summary>
+    /// <summary>Whether the form is the vault screen's, with its own headings and links, rather than the lock screen's.</summary>
     internal bool IsFirstRunForm => FirstRun is not null;
 
-    /// <summary>Whether the lock screen draws its locked vault: the form opens a vault outside first run.</summary>
+    /// <summary>Whether the vault screen's foot offers Open a file…: anywhere but the form opening a file already, which has its own Change….</summary>
+    internal bool OffersOpenAFile => FirstRun is not null && (ShowsFirstRunStep || IsCreating);
+
+    /// <summary>Whether the lock screen draws its locked vault: the form opens a vault outside the vault screen.</summary>
     internal bool ShowsLockedVault => IsOpening && FirstRun is null;
 
-    /// <summary>Whether first run opens the chosen file, drawn as Open a KeePass file.</summary>
+    /// <summary>Whether the vault screen opens the chosen file, drawn as Open a KeePass file.</summary>
     internal bool ShowsOpenFile => IsOpening && FirstRun is not null;
 
-    /// <summary>Whether the column has nothing to open: no vault is chosen outside first run, as when the chosen one is missing.</summary>
+    /// <summary>Whether the column has nothing to open: no vault is chosen outside the vault screen, as when the chosen one is missing.</summary>
     internal bool ShowsNoVault => ShowsWelcome && FirstRun is null;
-
-    /// <summary>Makes the terminal step a Mac's first run shows once the vault is open, or null where none is offered.</summary>
-    internal Func<TerminalStepViewModel?>? TerminalStep { get; init; }
 
     /// <summary>The vaults Open another vault… lists: the ones this computer opened, but the one on screen.</summary>
     internal IReadOnlyList<RecentVaultItem> OtherVaults =>
@@ -38,11 +38,16 @@ internal sealed partial class UnlockViewModel
     /// <summary>Whether the column shows Unlock under the field: where no Touch ID or Windows Hello leads, or a key file or YubiKey is chosen.</summary>
     internal bool ShowsUnlockButton => !IsAsleep && (!OffersQuickUnlock || HasKeyfile || UsesHardwareKey);
 
-    /// <summary>Shows first run's form step, as a vault chosen or handed to the screen does.</summary>
+    /// <summary>Shows the vault screen's form opening the vault chosen or handed to the screen, leaving a create form it opened on.</summary>
     private void FollowSelection()
     {
-        if (_selectedPath is not null && FirstRun is { ShowsOwnStep: true, IsTerminal: false } first)
+        if (_selectedPath is not null && FirstRun is { } first)
         {
+            if (IsCreating)
+            {
+                _ = CancelCreateAsync();
+            }
+
             first.ShowForm();
         }
 
@@ -50,10 +55,10 @@ internal sealed partial class UnlockViewModel
         OnPropertyChanged(nameof(ShowsNoVault));
     }
 
-    // Creating opened from a menu while first run shows its own step shows the form, as choosing a vault does.
+    // Creating opened from a menu while the vault screen shows its found files shows the form, as choosing a vault does.
     partial void OnIsCreatingChanged(bool value)
     {
-        if (value && FirstRun is { ShowsOwnStep: true, IsTerminal: false } first)
+        if (value && FirstRun is { ShowsOwnStep: true } first)
         {
             first.ShowForm();
         }
@@ -69,32 +74,16 @@ internal sealed partial class UnlockViewModel
                 if (e.PropertyName == nameof(FirstRunViewModel.Step))
                 {
                     OnPropertyChanged(nameof(ShowsFirstRunStep));
+                    OnPropertyChanged(nameof(OffersOpenAFile));
                 }
             };
         }
     }
 
-    /// <summary>Hands the open vault over: through first run's terminal step where it shows one, otherwise to the window at once.</summary>
-    private void Land()
-    {
-        if (FirstRun is { } first)
-        {
-            first.Opened(TerminalStep?.Invoke(), _unlocked);
-            return;
-        }
+    // Creating: the name, where it is saved and the master password twice; the vault starts with the password alone.
 
-        _unlocked();
-    }
-
-    // Creating: the name, where it is saved and the master password twice, then how it unlocks.
-
-    /// <summary>Whether creating has moved on to how the vault unlocks.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCreatingDetails))]
-    internal partial bool IsChoosingMethods { get; private set; }
-
-    /// <summary>Whether creating asks the name, the place and the master password.</summary>
-    internal bool IsCreatingDetails => IsCreating && !IsChoosingMethods;
+    /// <summary>Whether creating offers Back: anywhere but the vault screen that found no KeePass file, where the create form is all there is.</summary>
+    internal bool OffersBackFromCreate => FirstRun is not { FoundFiles: false };
 
     /// <summary>The new vault's name, which names its file.</summary>
     internal string NewVaultTitle
@@ -144,96 +133,22 @@ internal sealed partial class UnlockViewModel
         BeginCreate(path);
     }
 
-    /// <summary>The first create step's Create vault: on to how the vault unlocks, once both passwords match.</summary>
-    [RelayCommand]
-    private void ChooseMethods()
-    {
-        if (_new.Length == 0)
-        {
-            Fail(ExplainCreation(VaultCreationOutcome.EmptyPassword, null));
-            return;
-        }
-
-        if (!_new.ValueEquals(_confirm))
-        {
-            Fail(ExplainCreation(VaultCreationOutcome.PasswordsDoNotMatch, null));
-            return;
-        }
-
-        Message = string.Empty;
-        IsChoosingMethods = true;
-    }
-
-    /// <summary>Back from creating: from how it unlocks to the name and passwords, then out of creating.</summary>
+    /// <summary>Back from creating: on the vault screen to the files it found, otherwise out of creating.</summary>
     [RelayCommand]
     private async Task BackFromCreateAsync()
     {
-        if (IsChoosingMethods)
-        {
-            IsChoosingMethods = false;
-            return;
-        }
-
         if (FirstRun is { } first)
         {
-            first.BackCommand.Execute(null);
+            await first.BackCommand.ExecuteAsync(null).ConfigureAwait(true);
             return;
         }
 
         await CancelCreateAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Back from first run's Open a KeePass file, to the welcome.</summary>
+    /// <summary>Back from the vault screen's Open a KeePass file.</summary>
     [RelayCommand]
     private void BackFromOpen() => FirstRun?.BackCommand.Execute(null);
-
-    /// <summary>Whether this computer offers Touch ID or Windows Hello, so how a new vault unlocks lists it.</summary>
-    internal bool OffersQuickUnlockSetup => _session.QuickUnlock is not null;
-
-    /// <summary>The quick unlock's row: Touch ID or Windows Hello.</summary>
-    internal string QuickUnlockSetupName => QuickUnlockName;
-
-    /// <summary>What the quick unlock's row says under its name.</summary>
-    internal string QuickUnlockSetupNote => QuickUnlockName == MachineQuickUnlock.TouchIdName ? Strings.InsteadOfTypingOnThisMac : Strings.InsteadOfTypingOnThisComputer;
-
-    /// <summary>Whether the new vault is kept for Touch ID or Windows Hello once made; on unless the person turns it off.</summary>
-    [ObservableProperty]
-    internal partial bool KeepsQuickUnlock { get; set; } = true;
-
-    /// <summary>The key file switch: on once a key file is chosen or made, or while the person is choosing one.</summary>
-    internal bool WantsKeyfile
-    {
-        get => HasKeyfile || _wantsKeyfile;
-        set
-        {
-            _wantsKeyfile = value;
-
-            if (!value)
-            {
-                KeyfilePath = null;
-                _createdKeyfile = null;
-            }
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(AsksForKeyfile));
-        }
-    }
-
-    private bool _wantsKeyfile;
-
-    /// <summary>Whether the key file row offers Choose… and Create…: switched on with none chosen yet.</summary>
-    internal bool AsksForKeyfile => _wantsKeyfile && !HasKeyfile;
-
-    /// <summary>The hardware key switch: on asks for the YubiKey in slot 2 until another is chosen.</summary>
-    internal bool WantsHardwareKey
-    {
-        get => UsesHardwareKey;
-        set
-        {
-            HardwareKeySlot = value && OffersHardwareKey ? HardwareKeySlot ?? 2 : null;
-            OnPropertyChanged();
-        }
-    }
 
     // Strength, as KeePass estimates the new master password while it is typed.
 

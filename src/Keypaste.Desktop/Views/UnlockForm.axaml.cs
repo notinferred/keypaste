@@ -32,7 +32,7 @@ internal sealed partial class UnlockForm : UserControl
         created.Submitted += (_, _) => Field("ConfirmPassword").Focus();
 
         var confirm = Field("ConfirmPassword");
-        confirm.Submitted += (_, _) => Model?.ChooseMethodsCommand.Press();
+        confirm.Submitted += (_, _) => Model?.CreateCommand.Press();
 
         var backup = Field("BackupPassword");
         backup.Submitted += (_, _) => Model?.Restore?.CheckCommand.Press();
@@ -65,7 +65,6 @@ internal sealed partial class UnlockForm : UserControl
         var button = this.FindControl<Button>("QuickUnlock")!;
         AutomationProperties.SetName(button, label);
         ToolTip.SetTip(button, label);
-        AutomationProperties.SetName(this.FindControl<ToggleSwitch>("KeepsQuickUnlock")!, label);
     }
 
     private UnlockViewModel? Model => DataContext as UnlockViewModel;
@@ -86,7 +85,6 @@ internal sealed partial class UnlockForm : UserControl
 
         Control target = Model switch
         {
-            { IsChoosingMethods: true } => this.FindControl<Button>("Create")!,
             { IsCreating: true } => Field("NewPassword"),
             { IsRestoring: true } => Field("BackupPassword"),
             _ => Field("Password"),
@@ -99,7 +97,7 @@ internal sealed partial class UnlockForm : UserControl
     // A form that changes what it is for drops what the last one said, so a refusal from opening is not heard over creating.
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(UnlockViewModel.IsCreating) or nameof(UnlockViewModel.IsRestoring) or nameof(UnlockViewModel.IsChoosingMethods))
+        if (e.PropertyName is nameof(UnlockViewModel.IsCreating) or nameof(UnlockViewModel.IsRestoring))
         {
             Announcer.Clear(this);
             FocusForm();

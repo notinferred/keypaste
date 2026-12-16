@@ -150,8 +150,6 @@ public sealed class SayWhatIsHappeningTests
             model.TypeConfirm(c);
         }
 
-        // Create vault is the second step's, after how the vault unlocks.
-        model.ChooseMethodsCommand.Execute(null);
         WindowInput.Drain();
         var creating = model.CreateAsync();
 

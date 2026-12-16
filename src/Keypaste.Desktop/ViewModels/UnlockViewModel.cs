@@ -90,7 +90,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private SecretBuffer _confirm = new();
     private IReadOnlyList<RecentVault> _remembered = [];
     private string? _selectedPath;
-    private string? _createdKeyfile;
     private string _message = string.Empty;
     private string? _heldMessage;
     private string? _notice;
@@ -132,7 +131,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         StartRestoreCommand = new RelayCommand(StartRestore, () => !Busy && HasBackups && IsOpening);
         CloseRestoreCommand = new RelayCommand(CloseRestore, () => Restore is { Busy: false });
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => !Busy);
-        CreateKeyfileCommand = new AsyncRelayCommand(CreateKeyfileAsync, () => !Busy && IsCreating);
         ClearKeyfileCommand = new RelayCommand(() => KeyfilePath = null, () => !Busy && KeyfilePath is not null);
         UseHardwareKeyCommand = new RelayCommand(() => HardwareKeySlot = 2, () => !Busy && OffersHardwareKey && HardwareKeySlot is null);
         SwitchSlotCommand = new RelayCommand(() => HardwareKeySlot = HardwareKeySlot == 1 ? 2 : 1, () => !Busy && HardwareKeySlot is not null);
@@ -202,13 +200,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private static readonly HashSet<string> _columnInputs =
     [
         nameof(MaskedLength), nameof(KeyfilePath), nameof(HardwareKeySlot), nameof(OffersQuickUnlock), nameof(IsOpening), nameof(IsCreating),
-        nameof(IsAsleep), nameof(Busy), nameof(Restore), nameof(UpgradeAsk), nameof(SelectedPath), nameof(IsChoosingMethods),
+        nameof(IsAsleep), nameof(Busy), nameof(Restore), nameof(UpgradeAsk), nameof(SelectedPath),
     ];
 
     private static readonly string[] _columnShows =
     [
         nameof(ShowsUnlockButton), nameof(ShowsLockedVault), nameof(ShowsOpenFile), nameof(ShowsNoVault),
-        nameof(IsCreatingDetails), nameof(WantsKeyfile), nameof(AsksForKeyfile), nameof(WantsHardwareKey), nameof(ShowsFirstRunStep), nameof(SelectedFolder),
+        nameof(ShowsFirstRunStep), nameof(SelectedFolder), nameof(OffersBackFromCreate), nameof(OffersOpenAFile),
     ];
 
     // What decides where Return goes, so both answers are raised whenever one of these changes.
@@ -445,7 +443,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// open or create remembers it again. The file's location is recorded, never its contents (T-27).
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile), nameof(KeyfileNote), nameof(HasKeyfileNote))]
+    [NotifyPropertyChangedFor(nameof(KeyfileName), nameof(HasKeyfile))]
     [NotifyCanExecuteChangedFor(nameof(UnlockCommand), nameof(ClearKeyfileCommand))]
     internal partial string? KeyfilePath { get; private set; }
 
@@ -454,18 +452,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         KeyfilePath is null ? string.Empty : System.IO.Path.GetFileName(KeyfilePath);
 
     internal bool HasKeyfile => KeyfilePath is not null;
-
-    /// <summary>Makes a new keyfile where the person chooses and has the new vault need it.</summary>
-    internal AsyncRelayCommand CreateKeyfileCommand { get; }
-
-    /// <summary>What the create form says about a keyfile keypaste just made for the new vault, while the form still uses it.</summary>
-    internal string KeyfileNote =>
-        IsCreating && _createdKeyfile is { } made && NewVaultPath is { } vault
-            && string.Equals(made, KeyfilePath, PathIdentity.Comparison)
-            ? CreatedKeyfileNote(made, vault)
-            : string.Empty;
-
-    internal bool HasKeyfileNote => KeyfileNote.Length > 0;
 
     /// <summary>Whether this build reaches hardware keys, so the screen offers one.</summary>
     internal bool OffersHardwareKey => _session.HardwareKeys is not null;
@@ -505,9 +491,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Whether the create fields are showing instead of the unlock ones.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileNote), nameof(IsOpening), nameof(HasKeyfileNote), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(ShowsWelcome))]
+    [NotifyPropertyChangedFor(nameof(IsOpening), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(ShowsWelcome))]
     [NotifyPropertyChangedFor(nameof(HasLooseError), nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink))]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CreateKeyfileCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResumeCommand))]
     internal partial bool IsCreating { get; private set; }
 
@@ -809,7 +795,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ResumeCommand), nameof(UnlockCommand), nameof(BrowseCommand), nameof(StartCreateCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CancelCreateCommand), nameof(StartRestoreCommand), nameof(ChooseKeyfileCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CreateKeyfileCommand), nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearHardwareKeyCommand))]
     [NotifyPropertyChangedFor(nameof(IsUnlocking))]
     internal partial bool Busy { get; private set; }
@@ -822,7 +808,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     private partial bool Failed { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeyfileNote), nameof(NewVaultName), nameof(HasKeyfileNote))]
+    [NotifyPropertyChangedFor(nameof(NewVaultName))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     private partial string? NewVaultPath { get; set; }
 
@@ -1229,7 +1215,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
         else if (!_disposed)
         {
-            Land();
+            _unlocked();
         }
     }
 
@@ -1458,17 +1444,21 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// A cancelled picker answers null and this does nothing at all — no message, because choosing
     /// not to choose is not a failure.
     /// </remarks>
-    internal async Task BrowseAsync()
+    /// <returns>Whether a vault was chosen.</returns>
+    internal async Task<bool> BrowseAsync()
     {
         if (_disposed)
         {
-            return;
+            return false;
         }
 
         if (await _picker.PickExistingAsync().ConfigureAwait(true) is { } path && Offer(path))
         {
             FileChosen?.Invoke(this, EventArgs.Empty);
+            return true;
         }
+
+        return false;
     }
 
     /// <summary>
@@ -1591,12 +1581,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
         NewVaultPath = full;
         Message = string.Empty;
-        _createdKeyfile = null;
-        _wantsKeyfile = false;
         KeyfilePath = null;
         HardwareKeySlot = null;
-        IsChoosingMethods = false;
-        KeepsQuickUnlock = true;
         IsCreating = true;
         OnPropertyChanged(nameof(NewVaultTitle));
         OnPropertyChanged(nameof(SavedIn));
@@ -1617,6 +1603,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             return;
         }
 
+        // Refused before any work and with both passwords kept, so a typo costs one field rather than the pair.
+        if (_new.Length == 0 || !_new.ValueEquals(_confirm))
+        {
+            Fail(ExplainCreation(_new.Length == 0 ? VaultCreationOutcome.EmptyPassword : VaultCreationOutcome.PasswordsDoNotMatch, null));
+            return;
+        }
+
         Busy = true;
         Message = string.Empty;
 
@@ -1633,19 +1626,10 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             {
                 Remember(path, keyfile, slot);
                 ResetCreation();
-                IsChoosingMethods = false;
                 IsCreating = false;
 
-                // Kept for Touch ID or Windows Hello as a password unlock is, unless the person turned it off for this vault.
-                if (KeepsQuickUnlock)
-                {
-                    await LandAsync().ConfigureAwait(true);
-                }
-                else
-                {
-                    Land();
-                }
-
+                // A new vault starts with its password alone; Touch ID or Windows Hello keeps it at its first password unlock, as for any vault.
+                _unlocked();
                 return;
             }
 
@@ -1673,10 +1657,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             ResetCreation();
             NewVaultPath = null;
             Message = string.Empty;
-            _createdKeyfile = null;
             KeyfilePath = RememberedKeyfile(_selectedPath);
             HardwareKeySlot = OffersHardwareKey ? Remembered(_selectedPath)?.HardwareKeySlot : null;
-            IsChoosingMethods = false;
             IsCreating = false;
         }
 
@@ -1703,52 +1685,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             return;
         }
 
-        _createdKeyfile = null;
         KeyfilePath = full;
-
-        if (inspection.IsFragile && IsCreating)
-        {
-            Fail("keypaste won't make a vault that needs this file: it is keyed by the file's exact bytes, so one edit to it loses the vault. Choose a KeePass key file.");
-        }
-        else
-        {
-            Message = inspection.IsFragile ? FragileNotice(full)! : string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Asks where a new keyfile should go, writes one there and has the new vault need it, saying at once to keep a
-    /// copy elsewhere.
-    /// </summary>
-    /// <remarks>
-    /// The file is written when the person chooses where, before the vault, so it is there to copy whatever happens
-    /// next; it is written only where nothing is.
-    /// </remarks>
-    internal async Task CreateKeyfileAsync()
-    {
-        if (_disposed || !IsCreating || NewVaultPath is not { } vault)
-        {
-            return;
-        }
-
-        if (await _picker.PickNewKeyfileAsync(System.IO.Path.GetFileNameWithoutExtension(vault) + ".keyx").ConfigureAwait(true) is not { } picked
-            || _disposed || !IsCreating)
-        {
-            return;
-        }
-
-        var full = System.IO.Path.GetFullPath(picked);
-        var outcome = VaultKeyfile.Create(full, out _);
-
-        if (outcome != KeyfileCreationOutcome.Created)
-        {
-            Fail(ExplainKeyfileCreation(outcome));
-            return;
-        }
-
-        _createdKeyfile = full;
-        KeyfilePath = full;
-        Message = string.Empty;
+        Message = inspection.IsFragile ? FragileNotice(full)! : string.Empty;
     }
 
     /// <summary>What a person is told about a keyfile keypaste just made for <paramref name="vault"/>: to keep a copy elsewhere, and when it sits in the vault's folder.</summary>

@@ -287,7 +287,7 @@ public sealed class UnlockScreenDrawnTests
     });
 
     [Fact]
-    public Task The_welcome_shows_the_wordmark_one_line_and_two_ways_in_and_Open_a_KeePass_file_lists_KeePassXCs_databases() => HeadlessSession.On(async () =>
+    public Task The_vault_screen_lists_KeePassXCs_databases_first_then_Create_and_a_database_opens_in_the_form() => HeadlessSession.On(() =>
     {
         using var home = new TempHome();
         using var files = new TempHome();
@@ -304,13 +304,12 @@ public sealed class UnlockScreenDrawnTests
         var window = Show(model);
 
         Assert.Single(window.GetVisualDescendants().OfType<BrandWordmark>(), mark => mark.IsEffectivelyVisible);
-        Assert.Equal("Logins and API keys in a KeePass file you own. Agents get them only when you say yes.", Named<TextBlock>(window, "WelcomeLine").Text);
-        Assert.Contains("primary", Named<Button>(window, "GetStarted").Classes);
-        AccentElements.AssertOne(window, Named<Button>(window, "GetStarted"), "the welcome");
-        Assert.False(Named<StackPanel>(window, "LockFoot").IsEffectivelyVisible, "the lock's foot showed on the welcome");
+        Assert.Equal(FirstRunStep.Choose, model.FirstRun!.Step);
+        Assert.True(Named<Button>(window, "CreateVault").IsEffectivelyVisible);
+        Assert.False(Named<Button>(window, "OpenAnotherVault").IsEffectivelyVisible, "the lock's vault menu showed on the vault screen");
+        Assert.True(Named<Button>(window, "OpenAFile").IsEffectivelyVisible);
+        Assert.True(Named<Button>(window, "ReadTerms").IsEffectivelyVisible);
 
-        await model.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null);
-        WindowInput.Drain();
         var list = Named<ListBox>(window, "KeePassXcList");
         var row = list.GetVisualDescendants().OfType<ListBoxItem>().Single();
         Assert.Contains(row.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "chevron-right");

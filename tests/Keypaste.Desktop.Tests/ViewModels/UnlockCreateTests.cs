@@ -80,6 +80,7 @@ public sealed class UnlockCreateTests : IDisposable
     {
         using var model = NewModel();
         var before = _home.Snapshot();
+        var path = model.SavedIn;
 
         // Null is a cancelled picker.
         _picker.NewPath = null;
@@ -89,7 +90,8 @@ public sealed class UnlockCreateTests : IDisposable
         // The picker was reached, or the checks below pass for code that writes before any dialog.
         Assert.Equal(1, _picker.NewCalls);
 
-        Assert.False(model.IsCreating);
+        // With no vault opened here the screen is already the create form, at the place it chose, which a cancelled picker leaves.
+        Assert.Equal(path, model.SavedIn);
         Assert.Equal(string.Empty, model.Message);
         Assert.False(_session.IsUnlocked);
         Assert.Equal(before, _home.Snapshot());
@@ -133,7 +135,7 @@ public sealed class UnlockCreateTests : IDisposable
 
         await model.StartCreateAsync();
 
-        Assert.False(model.IsCreating);
+        Assert.DoesNotContain(Path.GetFileName(_home.FreeVaultPath), model.SavedIn, StringComparison.Ordinal);
         Assert.Contains("already a file", model.Message, StringComparison.Ordinal);
         Assert.False(_session.IsUnlocked);
         Assert.Equal(before, _home.Snapshot());
@@ -223,7 +225,7 @@ public sealed class UnlockCreateTests : IDisposable
     }
 
     [Fact]
-    public async Task Both_password_fields_are_emptied_after_a_create_and_after_a_refusal()
+    public async Task Both_password_fields_are_kept_after_a_mismatch_and_emptied_after_a_create()
     {
         using var model = NewModel();
         _picker.NewPath = _home.FreeVaultPath;
@@ -232,8 +234,9 @@ public sealed class UnlockCreateTests : IDisposable
         Type(model, TempHome.Password, "not the same");
         await model.CreateAsync();
 
-        Assert.Equal(0, model.NewMaskedLength);
-        Assert.Equal(0, model.ConfirmMaskedLength);
+        // Refused before any work, so the person fixes one field rather than typing the pair again.
+        Assert.Equal(TempHome.Password.Length, model.NewMaskedLength);
+        Assert.Equal("not the same".Length, model.ConfirmMaskedLength);
 
         Type(model, TempHome.Password, TempHome.Password);
         await model.CreateAsync();
@@ -289,78 +292,37 @@ public sealed class UnlockCreateTests : IDisposable
         Assert.Equal(_home.FreeVaultPath, ChosenVault.Read(_home.Path));
     }
 
+    // A key file is made in Settings › This vault, never by the create form; the words said of one keypaste made are shared.
     [Fact]
-    public async Task A_keyfile_the_form_creates_protects_the_new_vault_and_the_form_says_to_keep_a_copy()
+    public void A_keyfile_made_beside_the_vault_says_so_and_one_made_elsewhere_only_says_to_keep_a_copy()
+    {
+        var vault = Path.Combine(_home.Path, "new.kdbx");
+        using var elsewhere = new TempHome();
+
+        var beside = UnlockViewModel.CreatedKeyfileNote(Path.Combine(_home.Path, "new.keyx"), vault);
+        var away = UnlockViewModel.CreatedKeyfileNote(Path.Combine(elsewhere.Path, "new.keyx"), vault);
+
+        Assert.Contains("Keep a copy somewhere other than this computer", beside, StringComparison.Ordinal);
+        Assert.Contains("vault's folder", beside, StringComparison.Ordinal);
+        Assert.Contains("Keep a copy", away, StringComparison.Ordinal);
+        Assert.DoesNotContain("vault's folder", away, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_created_vault_needs_its_password_alone()
     {
         using var model = NewModel();
         _picker.NewPath = _home.FreeVaultPath;
-        var keyfile = Path.Combine(_home.Path, "new.keyx");
-        _picker.NewKeyfilePath = keyfile;
 
-        Assert.False(model.CreateKeyfileCommand.CanExecute(null));
         await model.StartCreateAsync();
-        await model.CreateKeyfileCommand.PressAsync();
-
-        Assert.Equal("new.keyx", _picker.SuggestedKeyfileName);
-        Assert.Equal(new KeyfileInspection(KeyfileOutcome.Accepted, KeyfileForm.Xml), VaultKeyfile.Inspect(keyfile));
-        Assert.Equal(keyfile, model.KeyfilePath);
-        Assert.True(model.HasKeyfileNote);
-        Assert.Contains("Keep a copy somewhere other than this computer", model.KeyfileNote, StringComparison.Ordinal);
-        Assert.Contains("vault's folder", model.KeyfileNote, StringComparison.Ordinal);
-
         Type(model, TempHome.Password, TempHome.Password);
         await model.CreateAsync();
 
         Assert.Equal(1, _unlockedCalls);
-        Assert.Equal(keyfile, Remembered().Single().KeyfilePath);
-        Assert.Throws<InvalidMasterPasswordException>(() => ClaimedVault.Open(_home.FreeVaultPath, TempHome.Password));
-        using var reopened = ClaimedVault.Open(_home.FreeVaultPath, TempHome.Password, keyfile);
+        Assert.Null(Remembered().Single().KeyfilePath);
+        Assert.Null(Remembered().Single().HardwareKeySlot);
+        using var reopened = ClaimedVault.Open(_home.FreeVaultPath, TempHome.Password);
         Assert.Empty(reopened.ReadEntries());
-    }
-
-    [Fact]
-    public async Task A_keyfile_saved_away_from_the_vault_is_not_called_beside_it_and_dropping_it_drops_the_note()
-    {
-        using var elsewhere = new TempHome();
-        using var model = NewModel();
-        _picker.NewPath = _home.FreeVaultPath;
-        _picker.NewKeyfilePath = Path.Combine(elsewhere.Path, "new.keyx");
-
-        await model.StartCreateAsync();
-        await model.CreateKeyfileAsync();
-
-        Assert.Contains("Keep a copy", model.KeyfileNote, StringComparison.Ordinal);
-        Assert.DoesNotContain("vault's folder", model.KeyfileNote, StringComparison.Ordinal);
-
-        model.ClearKeyfileCommand.Press();
-
-        Assert.False(model.HasKeyfileNote);
-        Assert.True(File.Exists(_picker.NewKeyfilePath));
-    }
-
-    [Fact]
-    public async Task The_form_never_creates_a_keyfile_over_a_file_and_a_cancelled_picker_writes_nothing()
-    {
-        var taken = Path.Combine(_home.Path, "taken.keyx");
-        File.WriteAllText(taken, "somebody's file");
-        using var model = NewModel();
-        _picker.NewPath = _home.FreeVaultPath;
-        await model.StartCreateAsync();
-        var before = _home.Snapshot();
-
-        _picker.NewKeyfilePath = null;
-        await model.CreateKeyfileAsync();
-
-        Assert.Equal(1, _picker.NewKeyfileCalls);
-        Assert.Equal(before, _home.Snapshot());
-        Assert.Null(model.KeyfilePath);
-
-        _picker.NewKeyfilePath = taken;
-        await model.CreateKeyfileAsync();
-
-        Assert.Equal(before, _home.Snapshot());
-        Assert.Null(model.KeyfilePath);
-        Assert.Contains("won't replace it", model.Message, StringComparison.Ordinal);
     }
 
     [Fact]

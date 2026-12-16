@@ -90,7 +90,6 @@ internal static class ScreenDrawing
         new("drops", DrawDrops),
         new("polish", DrawPolish),
         new("empty-vault", DrawEmptyVault),
-        new("tour", (_, output) => DrawTour(output), UsesDemo: false),
         new("several-vaults", DrawSeveralVaults),
         new("updates", DrawUpdates),
         new("removal", DrawRemoval),
@@ -530,78 +529,6 @@ internal static class ScreenDrawing
         }
 
         Assert.True(Settled(), $"the search's dropdown did not settle: open {dropdown.IsOpen} while asked {bar.IsDropdownOpen}, at opacity {panel.Opacity}");
-    }
-
-    /// <summary>
-    /// The tour over a vault just created: each of its four cards in a window of the usual size and in the smallest, then the
-    /// window after Skip tour and after Done, each notice naming Help › Take the tour.
-    /// </summary>
-    private static void DrawTour(string output)
-    {
-        var home = Directory.CreateTempSubdirectory("keypaste-tour-home-").FullName;
-        var path = Path.Combine(home, "first.kdbx");
-
-        using (var made = ClaimedVault.Create(path, _master))
-        {
-            made.Save();
-        }
-
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
-
-        using (var master = TempVault.Secret(_master))
-        {
-            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
-        }
-
-        using var shell = new ShellViewModel(session, home, null, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start), picker: new FakeVaultFilePicker());
-        var window = new MainWindow { Width = _width, Height = _height };
-        window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
-        window.Show();
-        shell.Current = Destinations.Of(DestinationKind.Entries);
-
-        string[] cards = ["62-tour-1-item", "62-tour-2-agent", "62-tour-3-project", "62-tour-4-lock"];
-
-        foreach (var (width, height, suffix) in new[] { (_width, _height, string.Empty), (720, 520, "-720") })
-        {
-            window.Width = width;
-            window.Height = height;
-            shell.ShowTour();
-
-            foreach (var card in cards)
-            {
-                Save(window, output, card + suffix);
-
-                if (shell.Tour!.IsLast)
-                {
-                    shell.Tour.SkipCommand.Execute(null);
-                }
-                else
-                {
-                    shell.Tour.NextCommand.Execute(null);
-                }
-            }
-
-            // The notice Skip tour leaves belongs to its own frame below.
-            DismissNotices(shell);
-        }
-
-        window.Width = _width;
-        window.Height = _height;
-        shell.ShowTour();
-        shell.Tour!.SkipCommand.Execute(null);
-        Save(window, output, "62-tour-skipped");
-        DismissNotices(shell);
-        shell.ShowTour();
-
-        while (shell.Tour is { } tour)
-        {
-            tour.NextCommand.Execute(null);
-        }
-
-        Save(window, output, "62-tour-done");
-
-        window.Close();
-        Directory.Delete(home, recursive: true);
     }
 
     private static void DismissNotices(ShellViewModel shell)
@@ -2679,26 +2606,13 @@ internal static class ScreenDrawing
         window.Close();
     }
 
-    /// <summary>First run's steps after the welcome: the tour, the terms, creating a vault and how it unlocks, the terminal step, and opening KeePassXC's database.</summary>
+    /// <summary>The vault screen's other states: the create form a computer with no KeePass file found opens on, typed; the files found; and opening one.</summary>
     private static void DrawFirstRunSteps(UnlockViewModel creating, UnlockViewModel opening, string home, string output)
     {
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = creating };
         window.Show();
 
-        var first = creating.FirstRun!;
-        first.GetStartedCommand.Execute(null);
-        Save(window, output, "102-tour--1");
-        first.Tour!.NextCommand.Execute(null);
-        Save(window, output, "102-tour");
-        first.Tour.NextCommand.Execute(null);
-        Save(window, output, "102-tour--3");
-        first.Tour.NextCommand.Execute(null);
-        Save(window, output, "102-tour--4");
-        first.Tour.NextCommand.Execute(null);
-        Save(window, output, "103-terms");
-
-        first.ContinueCommand.Execute(null);
         creating.BeginCreate(Path.Combine(home, "Personal.kdbx"));
         foreach (var c in "correct-horse-bat!")
         {
@@ -2706,24 +2620,13 @@ internal static class ScreenDrawing
         }
 
         Save(window, output, "104-create-vault");
-        foreach (var c in "correct-horse-bat!")
-        {
-            creating.TypeConfirm(c);
-        }
-
-        creating.ChooseMethodsCommand.Execute(null);
-        Save(window, output, "106-unlock-method");
-
-        first.Opened(new TerminalStepViewModel(FakeCliLink.At(CliLinkState.Absent, location: "/usr/local/bin/keypaste"), "/Applications/keypaste.app/Contents/MacOS/keypaste", Core.Ipc.ShellKind.Zsh, null), () => { });
-        Save(window, output, "106-unlock-method--terminal-step");
         window.Close();
 
         window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = opening };
         window.Show();
-        Wait(opening.FirstRun!.OpenKeePassFileCommand.ExecuteAsync(null));
         Save(window, output, "105-open-keepass--keepassxc");
-        opening.FirstRun.SelectedKeePassXc = opening.KeePassXc[0];
+        opening.FirstRun!.SelectedKeePassXc = opening.KeePassXc[0];
         foreach (var c in "first-run-de")
         {
             opening.Type(c);

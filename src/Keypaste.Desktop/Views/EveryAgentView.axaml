@@ -132,14 +132,21 @@
           <ctl:FieldRow Label="{x:Static res:Strings.FieldType}">
             <ComboBox Name="NewRuleType" MinWidth="220" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
           </ctl:FieldRow>
+          <!-- With one answer, the agent and the project are said rather than offered: the rule's reach stays in view. -->
           <ctl:FieldRow Label="{x:Static res:Strings.Agent}">
-            <ComboBox Name="NewRuleAgent" MinWidth="220" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" />
+            <Panel>
+              <ComboBox Name="NewRuleAgent" MinWidth="220" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
+              <TextBlock Name="NewRuleOnlyAgent" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewAgent.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesAgent}" />
+            </Panel>
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Vault}">
             <ComboBox Name="NewRuleVault" MinWidth="220" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Project}">
-            <ComboBox Name="NewRuleProject" MinWidth="220" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" />
+            <Panel>
+              <ComboBox Name="NewRuleProject" MinWidth="220" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
+              <TextBlock Name="NewRuleOnlyProject" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewProject.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesProject}" />
+            </Panel>
           </ctl:FieldRow>
           <ctl:FieldRow Label="{x:Static res:Strings.Rule}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">

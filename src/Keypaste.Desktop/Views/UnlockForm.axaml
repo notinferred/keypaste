@@ -34,7 +34,7 @@
        one vault, its one primary action at the column's foot. -->
   <StackPanel Width="{DynamicResource KpColumnWidth}">
 
-    <!-- Opening a vault: the lock (111 to 115), or first run's Open a KeePass file (105). -->
+    <!-- Opening a vault: the lock (111 to 115), or the vault screen's Open a KeePass file (105). -->
     <StackPanel IsVisible="{Binding IsOpening}">
 
       <StackPanel IsVisible="{Binding ShowsLockedVault}">
@@ -122,7 +122,7 @@
         <TextBlock Name="PasswordMessage" Classes="fw-note size-12-5 form-message" Classes.error="{Binding IsError}" Margin="0,8,0,0" MinHeight="18" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
         <Button Name="RestoreBackup" Classes="link" HorizontalAlignment="Left" IsVisible="{Binding OffersRestoreLink}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" />
 
-        <!-- The key file the vault needs: chosen, it is a row of its own; on first run's Open a KeePass file, None and Choose…. -->
+        <!-- The key file the vault needs: chosen, it is a row of its own; on the vault screen's Open a KeePass file, None and Choose…. -->
         <StackPanel IsVisible="{Binding HasKeyfile}">
           <TextBlock Classes="fw-label label" Margin="0,4,0,0" Text="{x:Static res:Strings.KeyFile}" />
           <Border Classes="fw-row" Classes.refused="{Binding IsKeyfileRefused}" ToolTip.Tip="{Binding KeyfilePath}">
@@ -176,7 +176,7 @@
           </Border>
         </StackPanel>
 
-        <!-- First run's one reassurance line: the file stays KeePass. -->
+        <!-- Opening a KeePass file's one reassurance line: the file stays KeePass. -->
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,18,0,0" IsVisible="{Binding ShowsOpenFile}">
           <ctl:KpIcon Icon="check" Size="14" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="fw-sub size-13" Text="{x:Static res:Strings.KeypasteKeepsYourFileAsKeePass}" />
@@ -227,7 +227,7 @@
           </Button>
         </WrapPanel>
 
-        <!-- First run's foot: Back to the welcome, Open. -->
+        <!-- Opening a KeePass file's foot: Back to the files found or the create form, Open. -->
         <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsOpenFile}">
           <Button Name="BackFromOpen" Content="{x:Static res:Strings.Back}" Command="{Binding BackFromOpenCommand}" />
           <Button Name="Open"
@@ -249,8 +249,10 @@
       <TextBlock Classes="fw-note size-12-5" Margin="0,10,0,0" TextAlignment="Center" Text="{Binding KeepingNote}" IsVisible="{Binding IsKeepingQuickUnlock}" />
     </StackPanel>
 
-    <!-- Creating a vault (104): its name, where it is saved, and the master password twice, masked as typed, with its strength. -->
-    <StackPanel Name="CreateDetails" IsVisible="{Binding IsCreatingDetails}">
+    <!-- Creating a vault (104): its name, where it is saved, and the master password twice, masked as typed, with its strength. It starts
+         with the password alone; Touch ID or Windows Hello, a key file and a YubiKey are added in Settings › This vault. -->
+    <StackPanel Name="CreateDetails" IsVisible="{Binding IsCreating}">
+      <ctl:BrandWordmark Height="26" HorizontalAlignment="Left" Margin="0,0,0,24" IsVisible="{Binding IsFirstRunForm}" />
       <TextBlock Name="CreateHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.CreateAVaultTitle}" />
       <TextBlock Classes="fw-sub size-14" Margin="0,8,0,0" Text="{x:Static res:Strings.AKeePassFileOnThisComputer}" />
 
@@ -295,91 +297,12 @@
       <TextBlock Classes="fw-note size-12-5 form-message" Classes.error="{Binding IsError}" Margin="0,8,0,0" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
 
       <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-        <Button Name="CancelCreate" Content="{x:Static res:Strings.Back}" Command="{Binding BackFromCreateCommand}" />
-        <Button Name="ChooseMethods" Grid.Column="2" Classes="primary" IsDefault="{Binding IsCreatingDetails}" Content="{x:Static res:Strings.Continue}" Command="{Binding ChooseMethodsCommand}" />
-      </Grid>
-    </StackPanel>
-
-    <!-- How the new vault unlocks (106): the password always; Touch ID or Windows Hello, a key file and a YubiKey as switches. -->
-    <StackPanel Name="CreateMethods" IsVisible="{Binding IsChoosingMethods}">
-      <TextBlock Name="MethodsHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.HowYouUnlock}" />
-      <TextBlock Classes="fw-sub size-14" Margin="0,8,0,0" Text="{x:Static res:Strings.YourMasterPasswordAlwaysWorks}" />
-
-      <Border Classes="fw-box" Margin="0,24,0,0">
-        <StackPanel>
-          <Border Classes="fw-box-row first">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-              <ctl:KpIcon Icon="key" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.MasterPassword}" />
-                <TextBlock Classes="fw-note size-12-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.WorksOnEveryComputer}" />
-              </StackPanel>
-              <TextBlock Grid.Column="2" Classes="fw-note size-12-5" Text="{x:Static res:Strings.Always}" VerticalAlignment="Center" />
-            </Grid>
-          </Border>
-          <Border Classes="fw-box-row" IsVisible="{Binding OffersQuickUnlockSetup}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-              <ctl:KpIcon Icon="fingerprint" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1">
-                <TextBlock Foreground="{DynamicResource KpInk}" Text="{Binding QuickUnlockSetupName}" />
-                <TextBlock Classes="fw-note size-12-5" Foreground="{DynamicResource KpMuted}" Text="{Binding QuickUnlockSetupNote}" />
-              </StackPanel>
-              <!-- Its name is set in code, from the screen's literal labels. -->
-              <ToggleSwitch Name="KeepsQuickUnlock" Grid.Column="2" IsChecked="{Binding KeepsQuickUnlock}" OnContent="{x:Null}" OffContent="{x:Null}" VerticalAlignment="Center" />
-            </Grid>
-          </Border>
-          <Border Classes="fw-box-row">
-            <StackPanel>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <ctl:KpIcon Icon="file-key" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.KeyFile}" />
-                  <TextBlock Classes="fw-note size-12-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.AFileYouKeepApart}" />
-                </StackPanel>
-                <ToggleSwitch Name="WantsKeyfile" Grid.Column="2" IsChecked="{Binding WantsKeyfile}" OnContent="{x:Null}" OffContent="{x:Null}" VerticalAlignment="Center"
-                              AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
-              </Grid>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="30,8,0,0" IsVisible="{Binding AsksForKeyfile}">
-                <Button Name="ChooseNewKeyfile" Classes="sm" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseAKeyFile}" />
-                <Button Name="CreateNewKeyfile" Classes="sm" Content="{x:Static res:Strings.CreateLabel}" Command="{Binding CreateKeyfileCommand}" />
-              </StackPanel>
-              <Grid ColumnDefinitions="*,Auto" Margin="30,8,0,0" IsVisible="{Binding HasKeyfile}" ToolTip.Tip="{Binding KeyfilePath}">
-                <TextBlock Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding KeyfileName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              </Grid>
-              <TextBlock Classes="fw-note size-12-5" Margin="30,6,0,0" IsVisible="{Binding HasKeyfileNote}" Text="{Binding KeyfileNote}" />
-            </StackPanel>
-          </Border>
-          <Border Classes="fw-box-row" IsVisible="{Binding OffersHardwareKey}">
-            <StackPanel>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <ctl:KpIcon Icon="usb" Size="16" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1">
-                  <TextBlock Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.HardwareKey}" />
-                  <TextBlock Classes="fw-note size-12-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.AYubiKeyTouchedAtEachUnlock}" />
-                </StackPanel>
-                <ToggleSwitch Name="WantsHardwareKey" Grid.Column="2" IsChecked="{Binding WantsHardwareKey}" OnContent="{x:Null}" OffContent="{x:Null}" VerticalAlignment="Center"
-                              AutomationProperties.Name="{x:Static res:Strings.HardwareKey}" />
-              </Grid>
-              <Button Classes="link" Margin="30,6,0,0" HorizontalAlignment="Left" Content="{Binding HardwareKeyLabel}" IsVisible="{Binding UsesHardwareKey}" ToolTip.Tip="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX7a5557}">
-                <Button.Flyout>
-                  <ctl:ButtonMenu>
-                    <MenuItem Header="{Binding OtherSlotLabel}" Command="{Binding SwitchSlotCommand}" />
-                  </ctl:ButtonMenu>
-                </Button.Flyout>
-              </Button>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Border>
-      <TextBlock Classes="fw-note size-12-5 form-message" Classes.error="{Binding IsError}" Margin="0,10,0,0" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
-
-      <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-        <Button Name="BackToDetails" Content="{x:Static res:Strings.Back}" Command="{Binding BackFromCreateCommand}" />
+        <Button Name="CancelCreate" Content="{x:Static res:Strings.Back}" Command="{Binding BackFromCreateCommand}" IsVisible="{Binding OffersBackFromCreate}" />
         <Button Name="Create"
                 Grid.Column="2"
                 Classes="primary"
                 Classes.busy="{Binding Busy}"
-                IsDefault="{Binding IsChoosingMethods}"
+                IsDefault="{Binding IsCreating}"
                 Command="{Binding CreateCommand}"
                 AutomationProperties.Name="{x:Static res:Strings.CreateVault}">
           <StackPanel Orientation="Horizontal" Spacing="6">

@@ -49,6 +49,8 @@ public sealed class SettingsViewModelTests
         Assert.False(model.UseThisVaultCommand.CanExecute(null));
         Assert.Equal(fixture.Path_, model.AgentVault?.Path);
         Assert.DoesNotContain(model.AgentVaultChoices, choice => choice.Path is null);
+        Assert.Single(model.AgentVaultChoices);
+        Assert.False(model.OffersAgentVaultChoice, "the one vault was offered as a choice");
         Assert.Equal(fixture.Path_, ChosenVault.Read(fixture.Home));
         Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockWhenMinimized);
     }

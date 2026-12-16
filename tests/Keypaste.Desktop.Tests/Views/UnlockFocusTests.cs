@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Desktop.Views;
@@ -70,11 +71,11 @@ public sealed class UnlockFocusTests
     });
 
     /// <summary>
-    /// With nothing selected there is nothing to type into, and the field says so by being
-    /// disabled rather than by swallowing keystrokes.
+    /// With nothing selected and no KeePass file found there is no vault to unlock: the screen is the create form, and only its two
+    /// new-password fields show, the first holding the keyboard.
     /// </summary>
     [Fact]
-    public Task With_no_vault_selected_first_run_welcomes_and_no_password_field_can_take_keys() => HeadlessSession.On(() =>
+    public Task With_no_vault_selected_the_screen_is_the_create_form_and_only_its_password_fields_show() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -83,9 +84,12 @@ public sealed class UnlockFocusTests
         var window = Show(model);
 
         Assert.False(model.HasSelection);
-        Assert.True(model.ShowsWelcome);
-        Assert.Equal(FirstRunStep.Welcome, model.FirstRun?.Step);
-        Assert.DoesNotContain(window.GetVisualDescendants().OfType<MaskedInput>(), field => field.IsEffectivelyVisible);
+        Assert.True(model.IsCreating);
+        Assert.Equal(FirstRunStep.Form, model.FirstRun?.Step);
+        Assert.Equal(
+            ["NewPassword", "ConfirmPassword"],
+            window.GetVisualDescendants().OfType<MaskedInput>().Where(field => field.IsEffectivelyVisible).Select(field => field.Name));
+        Eventually.Holds(() => { WindowInput.Drain(); return window.GetVisualDescendants().OfType<MaskedInput>().Single(field => field.Name == "NewPassword").IsKeyboardFocusWithin; }, TimeSpan.FromSeconds(5), "the first new-password field never took the keyboard");
     });
 
     [Fact]

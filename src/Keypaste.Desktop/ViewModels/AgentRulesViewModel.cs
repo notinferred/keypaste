@@ -219,14 +219,22 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
 
     /// <summary>Every agent, then each agent this computer knows or a rule names.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChoosesAgent))]
     internal partial IReadOnlyList<ScopeOption> AgentOptions { get; private set; } = [];
+
+    /// <summary>Whether the new rule's agent is a choice: with no agent known it is Every agent, said rather than offered.</summary>
+    internal bool ChoosesAgent => AgentOptions.Count > 1;
 
     /// <summary>Every vault and this vault.</summary>
     internal IReadOnlyList<ScopeOption> VaultOptions { get; } = [new("Every vault"), new("This vault", ThisVault: true)];
 
     /// <summary>Every project, then each project the vault's items or a rule name.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChoosesProject))]
     internal partial IReadOnlyList<ScopeOption> ProjectOptions { get; private set; } = [];
+
+    /// <summary>Whether the new rule's project is a choice: with no project in the vault it is Every project, said rather than offered.</summary>
+    internal bool ChoosesProject => ProjectOptions.Count > 1;
 
     /// <summary>The new rule's type.</summary>
     [ObservableProperty]
