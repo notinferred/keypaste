@@ -357,8 +357,9 @@ public sealed class InterfaceZoomTests
     {
         InterfaceZoom.Set(200);
         var typed = 0;
-        var field = new MaskedInput { Focusable = true, Margin = new Thickness(200), Width = 300, Height = 40, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        field.CharacterTyped += (_, _) => typed++;
+        using var buffer = new Keypaste.Core.SecretBuffer();
+        var field = new MaskedInput { Margin = new Thickness(200), Width = 300, Height = 40, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        field.Sink = new Keypaste.Desktop.ViewModels.FormSecret(() => buffer, edit => { edit(); typed++; }, _ => Task.CompletedTask);
         var window = new MainWindow();
         window.FindControl<ContentControl>("Root")!.Content = field;
         window.Show();

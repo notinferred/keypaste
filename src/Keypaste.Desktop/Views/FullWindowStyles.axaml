@@ -60,11 +60,11 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
-  <Style Selector="ctl|MaskedInput.fw-field:focus /template/ Border#Frame">
+  <Style Selector="ctl|MaskedInput.fw-field:focus-within /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
   <!-- A wrong password: danger-line under the field until the next keystroke, and one line under it says so. -->
-  <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus /template/ Border#Frame">
+  <Style Selector="ctl|MaskedInput.fw-field.refused /template/ Border#Frame, ctl|MaskedInput.fw-field.refused:focus-within /template/ Border#Frame">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
   <!-- A row that reads as a field: what is chosen, and its action at the end, over the same hairline. -->

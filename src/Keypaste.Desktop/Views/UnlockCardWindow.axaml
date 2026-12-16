@@ -144,9 +144,9 @@
       <StackPanel Name="Live" Spacing="10">
       <Border Classes="card-field" Classes.refused="{Binding IsPasswordRefused}">
         <ctl:MaskedInput Name="Password"
+                       Sink="{Binding MasterInput}"
                          Classes="size-14"
                          Classes.busy="{Binding Busy}"
-                         AllowsPaste="True"
                          MaskedLength="{Binding MaskedLength}"
                          RevealSource="{Binding MasterRevealed}"
                          IsEnabled="{Binding CanTypePassword}"

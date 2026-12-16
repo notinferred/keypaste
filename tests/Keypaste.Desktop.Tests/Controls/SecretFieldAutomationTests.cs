@@ -32,7 +32,7 @@ namespace Keypaste.Desktop.Tests.Controls;
 /// <para>
 /// <b>The gesture is driven through the window rather than through
 /// <see cref="ISecretSink.Paste"/>.</b> Calling the view model directly would prove nothing about
-/// the binding, the modifier or <see cref="MaskedInput.AllowsPaste"/> — and it is those three that
+/// the binding, the modifier or the editor the field hands the keyboard to, and it is those three that
 /// decide whether the unlock field can be pasted into.
 /// </para>
 /// </remarks>
@@ -242,8 +242,8 @@ public sealed class SecretFieldAutomationTests
 
         await Paste(screen.Window, screen.Password);
 
-        Assert.True(screen.Password.AllowsPaste);
-        Assert.Null(screen.Password.Sink);
+        Assert.True(screen.Password.CanPaste);
+        Assert.Same(screen.Model.MasterInput, screen.Password.Sink);
         Assert.Equal(1, screen.Clipboard.ReadCount);
         Assert.Equal(_master.Length, screen.Model.MaskedLength);
         AutomationSurface.AssertNothingExposes(screen.Window, _master);
@@ -323,7 +323,7 @@ public sealed class SecretFieldAutomationTests
 
         var surface = AutomationSurface.Of(field).Select(entry => entry.Text).ToList();
 
-        Assert.Contains(new string('•', _fixture.Length), surface, StringComparer.Ordinal);
+        Assert.Contains(_fixture.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), surface, StringComparer.Ordinal);
     }
 
     private static void Type(Window window, Control field, string text)

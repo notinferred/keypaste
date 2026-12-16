@@ -32,10 +32,10 @@ internal sealed class PasteAnywhere : AvaloniaObject
 
     private static void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        // Asked of the platform, as MaskedInput asks it: Cmd+V on macOS, Ctrl+V and Shift+Insert elsewhere, never Win+V.
+        // Asked of the platform, as SecretEditor asks it: Cmd+V on macOS, Ctrl+V and Shift+Insert elsewhere, never Win+V.
         var gestures = Application.Current?.PlatformSettings?.HotkeyConfiguration.Paste ?? [];
 
-        if (e.Handled || sender is not Control control || e.Source is TextBox or MaskedInput || !gestures.Any(gesture => gesture.Matches(e)))
+        if (e.Handled || sender is not Control control || e.Source is TextBox or SecretEditor || !gestures.Any(gesture => gesture.Matches(e)))
         {
             return;
         }

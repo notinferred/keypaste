@@ -106,7 +106,7 @@ internal static class WindowInput
         Reveal(window, field);
         Press(window, field);
         Release(window, field);
-        Assert.True(field.IsFocused, $"{field.Name} did not take focus from a click");
+        Assert.True(field.IsKeyboardFocusWithin, $"{field.Name} did not take focus from a click");
     }
 
     /// <summary>Types into whatever has focus, one keystroke per character.</summary>

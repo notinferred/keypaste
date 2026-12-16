@@ -107,7 +107,7 @@ public sealed class ContextMenuTests
         Choose(RightClick(shell.Window, Row()), "Replace value…");
         RenderedShell.Drain();
         var input = Row().GetVisualDescendants().OfType<MaskedInput>().Single(found => found.Name == "ReplacementEnvValue");
-        Assert.True(input.IsEffectivelyVisible && input.IsFocused, "the row did not become its editor with the keyboard in it");
+        Assert.True(input.IsEffectivelyVisible && input.IsKeyboardFocusWithin, "the row did not become its editor with the keyboard in it");
         Assert.False(Row().GetVisualDescendants().OfType<CopyableValue>().Single().IsEffectivelyVisible, "the value stayed beside its editor");
         WindowInput.Type(shell.Window, "first-new-value");
         WindowInput.Escape(shell.Window);
@@ -146,7 +146,7 @@ public sealed class ContextMenuTests
         Choose(RightClick(shell.Window, rows[1]), "Replace value…");
 
         Assert.Equal(((EnvKeyRow)rows[1].DataContext!).Variable, project.Replacing);
-        Assert.True(shell.Named<MaskedInput>("ReplacementEnvValue").IsFocused, "the form did not take the keyboard");
+        Assert.True(shell.Named<MaskedInput>("ReplacementEnvValue").IsKeyboardFocusWithin, "the form did not take the keyboard");
         project.CancelReplaceCommand.Press();
     });
 

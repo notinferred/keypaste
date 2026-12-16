@@ -157,8 +157,7 @@
       <StackPanel Spacing="8" IsVisible="{Binding ShowsUnlockForm}">
         <TextBlock Classes="label" Text="{x:Static res:Strings.PasswordForThisFile}" />
         <ctl:MaskedInput x:Name="ImportPassword"
-                         Sink="{Binding}"
-                         AllowsPaste="True"
+                         Sink="{Binding PasswordInput}"
                          MaskedLength="{Binding PasswordLength}"
                          RevealSource="{Binding Revealed}"
                          FontFamily="{DynamicResource KpMono}"

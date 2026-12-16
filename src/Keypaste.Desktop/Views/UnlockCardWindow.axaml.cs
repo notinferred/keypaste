@@ -46,12 +46,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         FrameCard();
 
         var password = PasswordField;
-        password.CharacterTyped += (_, c) => _form?.Type(c);
-        password.BackspacePressed += (_, _) => _form?.Backspace();
-        password.ClearRequested += (_, _) => _form?.ClearPassword();
         // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button alone (THREATS.md T-7).
         password.Submitted += (_, _) => _form?.UnlockCommand.Press();
-        password.Pasting = () => _form?.PasteAsync() ?? Task.CompletedTask;
 
         Hold(true);
         Opened += (_, _) => PlaceInCorner();

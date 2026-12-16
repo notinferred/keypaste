@@ -45,7 +45,7 @@ public sealed class UnlockFocusTests
 
         Assert.NotEmpty(model.Recent);
         Assert.True(model.HasSelection);
-        Assert.True(Password(window).IsFocused, "the master password field should have focus on open");
+        Assert.True(Password(window).IsKeyboardFocusWithin, "the master password field should have focus on open");
     });
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class UnlockFocusTests
         var window = Show(model);
 
         Assert.False(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenAnotherVault").IsFocused);
-        Assert.True(Password(window).IsFocused);
+        Assert.True(Password(window).IsKeyboardFocusWithin);
         window.KeyTextInput("a");
         Assert.Equal(1, model.MaskedLength);
     });
@@ -129,8 +129,8 @@ public sealed class UnlockFocusTests
 
         var password = Password(window);
 
-        Assert.Equal("•••", password.Display);
-        Assert.DoesNotContain('s', password.Display);
+        Assert.Equal("•••", password.Editor!.Drawn);
+        Assert.DoesNotContain('s', password.Editor.Drawn);
     });
 
     [Fact]
@@ -147,14 +147,14 @@ public sealed class UnlockFocusTests
         model.StartCreateAsync().GetAwaiter().GetResult();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        Assert.True(Field(window, "NewPassword").IsFocused);
+        Assert.True(Field(window, "NewPassword").IsKeyboardFocusWithin);
         window.KeyTextInput("a");
         Assert.Equal(1, model.NewMaskedLength);
 
         model.CancelCreateAsync().GetAwaiter().GetResult();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-        Assert.True(Password(window).IsFocused);
+        Assert.True(Password(window).IsKeyboardFocusWithin);
     });
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class UnlockFocusTests
         var window = Show(model);
 
         Assert.True(model.LeadsWithQuickUnlock);
-        Assert.True(Password(window).IsFocused, "the password should have the keyboard, with Touch ID at its end");
+        Assert.True(Password(window).IsKeyboardFocusWithin, "the password should have the keyboard, with Touch ID at its end");
 
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);

@@ -5,7 +5,7 @@ namespace Keypaste.Desktop.Presentation;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The seam between <c>MaskedInput</c> and whatever is behind it, and the sibling
+/// The seam between <c>SecretEditor</c> and whatever is behind it, and the sibling
 /// of <see cref="IRevealSource"/> in both shape and purpose: the control knows how many dots to
 /// draw and where to send a keystroke, and nothing about vaults.
 /// </para>
@@ -45,15 +45,7 @@ internal interface ISecretSink
     IRevealSource? RevealEntered() => null;
 }
 
-/// <summary>A sink whose field submits what was entered on Return, such as a line pasted into a list.</summary>
-internal interface ISubmittingSink : ISecretSink
-{
-    /// <summary>Takes what was entered.</summary>
-    /// <returns>A task that completes when it has been taken.</returns>
-    Task Submit();
-}
-
-/// <summary>A sink edited in place behind a caret, as a stored secret is while its row is edited: characters go in and come out where the caret stands.</summary>
+/// <summary>A sink edited behind <c>SecretEditor</c>'s caret, as every secret is typed: characters go in and come out where the caret stands.</summary>
 /// <remarks>Its value still never leaves through a property; the editor draws it through <see cref="ISecretSink.RevealEntered"/>, only while shown.</remarks>
 internal interface ICaretSink : ISecretSink
 {

@@ -834,73 +834,72 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     // VaultCreation's refusal to make, not a reason to grey out the button and explain nothing.
     private bool CanCreate => !Busy && IsCreating && NewVaultPath is not null && _new.Length > 0;
 
-    /// <summary>Appends one typed character.</summary>
-    internal void Type(char c)
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    /// <summary>Where the master password is typed, behind its field's caret.</summary>
+    internal FormSecret MasterInput => _masterInput ??= new(() => _master, EditMaster, PasteIntoAsync, () => MasterRevealed);
 
-        _master.Append(c);
-        UsesPassword = true;
-        AfterTyping();
-    }
+    /// <summary>Where the new master password is typed.</summary>
+    internal FormSecret NewInput => _newInput ??= new(() => _new, EditCreation, PasteIntoAsync, () => NewRevealed);
 
-    /// <summary>Removes the last character.</summary>
-    internal void Backspace()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    /// <summary>Where the new master password is typed again.</summary>
+    internal FormSecret ConfirmInput => _confirmInput ??= new(() => _confirm, EditCreation, PasteIntoAsync, () => ConfirmRevealed);
 
-        _master.Backspace();
-        AfterTyping();
-    }
+    private FormSecret? _masterInput;
+    private FormSecret? _newInput;
+    private FormSecret? _confirmInput;
 
-    internal void ClearPassword()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    /// <summary>Appends one typed character to the master password.</summary>
+    internal void Type(char c) => MasterInput.Type(c);
 
-        _master.Clear();
-        AfterTyping();
-    }
+    /// <summary>Removes the master password's last character.</summary>
+    internal void Backspace() => MasterInput.Backspace();
+
+    internal void ClearPassword() => MasterInput.Clear();
 
     /// <summary>Appends what is on the clipboard to the master password, as a person could have typed it.</summary>
-    internal Task PasteAsync() => PasteIntoAsync(pasted =>
-    {
-        _master.Append(pasted.Value);
-        UsesPassword = true;
-        AfterTyping();
-    });
+    internal Task PasteAsync() => MasterInput.Paste();
 
     /// <summary>Appends what is on the clipboard to the new master password.</summary>
-    internal Task PasteNewAsync() => PasteIntoAsync(pasted => EditCreation(() => _new.Append(pasted.Value)));
+    internal Task PasteNewAsync() => NewInput.Paste();
 
     /// <summary>Appends what is on the clipboard to the confirmation.</summary>
-    internal Task PasteConfirmAsync() => PasteIntoAsync(pasted => EditCreation(() => _confirm.Append(pasted.Value)));
+    internal Task PasteConfirmAsync() => ConfirmInput.Paste();
 
     /// <summary>Appends one character to the new master password.</summary>
-    internal void TypeNew(char c) => EditCreation(() => _new.Append(c));
+    internal void TypeNew(char c) => NewInput.Type(c);
 
     /// <summary>Removes the last character of the new master password.</summary>
-    internal void BackspaceNew() => EditCreation(_new.Backspace);
+    internal void BackspaceNew() => NewInput.Backspace();
 
     /// <summary>Empties the new master password.</summary>
-    internal void ClearNew() => EditCreation(_new.Clear);
+    internal void ClearNew() => NewInput.Clear();
 
     /// <summary>Appends one character to the confirmation.</summary>
-    internal void TypeConfirm(char c) => EditCreation(() => _confirm.Append(c));
+    internal void TypeConfirm(char c) => ConfirmInput.Type(c);
 
     /// <summary>Removes the last character of the confirmation.</summary>
-    internal void BackspaceConfirm() => EditCreation(_confirm.Backspace);
+    internal void BackspaceConfirm() => ConfirmInput.Backspace();
 
     /// <summary>Empties the confirmation.</summary>
-    internal void ClearConfirm() => EditCreation(_confirm.Clear);
+    internal void ClearConfirm() => ConfirmInput.Clear();
+
+    // A character added means a password is used, as typing or pasting one always did; removing one does not.
+    private void EditMaster(Action edit)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var before = _master.Length;
+        edit();
+
+        if (_master.Length > before)
+        {
+            UsesPassword = true;
+        }
+
+        AfterTyping();
+    }
 
     /// <summary>
     /// Reads the clipboard into a buffer of the paste's own, and appends it only once the

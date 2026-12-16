@@ -507,7 +507,7 @@ internal sealed class AppCommands : IShellMenus
 
     private TextBox? Text() => Focus() as TextBox;
 
-    private bool InField() => Focus() is TextBox or MaskedInput;
+    private bool InField() => Focus() is TextBox or SecretEditor;
 
     // While the search the shortcut opened hands back, its chosen item answers ⇧⌘C and ⌘T rather than the open item.
     private bool SearchHandsBack() => Unmodal()?.SearchBar.HandsBack == true;
@@ -720,7 +720,7 @@ internal sealed class AppCommands : IShellMenus
     private bool CanPaste() => Focus() switch
     {
         TextBox field => field.CanPaste,
-        MaskedInput secret => secret.CanPaste,
+        SecretEditor secret => secret.CanPaste,
         _ => false,
     };
 
@@ -731,7 +731,7 @@ internal sealed class AppCommands : IShellMenus
             case TextBox field:
                 field.Paste();
                 break;
-            case MaskedInput secret:
+            case SecretEditor secret:
                 secret.Paste();
                 break;
             default:

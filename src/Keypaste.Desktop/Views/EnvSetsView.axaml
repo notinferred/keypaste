@@ -587,7 +587,6 @@
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                               <ctl:MaskedInput x:Name="ReplacementEnvValue"
                                                                Classes="in-row"
-                                                               AllowsPaste="True"
                                                                Sink="{Binding ReplacementValue}"
                                                                MaskedLength="{Binding ReplacementValue.MaskedLength}"
                                                                AutomationProperties.Name="{x:Static res:Strings.NewValue}" />
@@ -663,7 +662,6 @@
                                      ToolTip.Tip="{x:Static res:Strings.NewVariableNameTip}"
                                      AutomationProperties.Name="{x:Static res:Strings.NewVariableName}" />
                             <ctl:MaskedInput x:Name="NewVariableValue" Grid.Row="1" Grid.Column="1" Classes="in-row" MinWidth="48"
-                                             AllowsPaste="True"
                                              Sink="{Binding Paste.NewValue}"
                                              MaskedLength="{Binding Paste.NewValue.MaskedLength}"
                                              ctl:FocusOn.Requests="{Binding Paste.ValueFocusRequests}"

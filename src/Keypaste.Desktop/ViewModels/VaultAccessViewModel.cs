@@ -458,32 +458,45 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         && (!_setPassword || _new.Length > 0)
         && (_current.Length > 0 || Now is { Password: false });
 
-    internal void TypeCurrent(char c) => Edit(() => _current.Append(c));
+    /// <summary>Where the current master password is typed, behind its field's caret.</summary>
+    internal FormSecret CurrentInput => _currentInput ??= new(() => _current, Edit, PasteIntoAsync, () => CurrentRevealed);
 
-    internal void BackspaceCurrent() => Edit(_current.Backspace);
+    /// <summary>Where the new master password is typed.</summary>
+    internal FormSecret NewInput => _newInput ??= new(() => _new, Edit, PasteIntoAsync, () => NewRevealed);
 
-    internal void ClearCurrent() => Edit(_current.Clear);
+    /// <summary>Where the new master password is typed again.</summary>
+    internal FormSecret ConfirmInput => _confirmInput ??= new(() => _confirm, Edit, PasteIntoAsync, () => ConfirmRevealed);
 
-    internal void TypeNew(char c) => Edit(() => _new.Append(c));
+    private FormSecret? _currentInput;
+    private FormSecret? _newInput;
+    private FormSecret? _confirmInput;
 
-    internal void BackspaceNew() => Edit(_new.Backspace);
+    internal void TypeCurrent(char c) => CurrentInput.Type(c);
 
-    internal void ClearNew() => Edit(_new.Clear);
+    internal void BackspaceCurrent() => CurrentInput.Backspace();
 
-    internal void TypeConfirm(char c) => Edit(() => _confirm.Append(c));
+    internal void ClearCurrent() => CurrentInput.Clear();
 
-    internal void BackspaceConfirm() => Edit(_confirm.Backspace);
+    internal void TypeNew(char c) => NewInput.Type(c);
 
-    internal void ClearConfirm() => Edit(_confirm.Clear);
+    internal void BackspaceNew() => NewInput.Backspace();
+
+    internal void ClearNew() => NewInput.Clear();
+
+    internal void TypeConfirm(char c) => ConfirmInput.Type(c);
+
+    internal void BackspaceConfirm() => ConfirmInput.Backspace();
+
+    internal void ClearConfirm() => ConfirmInput.Clear();
 
     /// <summary>Appends what is on the clipboard to the current master password.</summary>
-    internal Task PasteCurrentAsync() => PasteIntoAsync(pasted => _current.Append(pasted.Value));
+    internal Task PasteCurrentAsync() => CurrentInput.Paste();
 
     /// <summary>Appends what is on the clipboard to the new master password.</summary>
-    internal Task PasteNewAsync() => PasteIntoAsync(pasted => _new.Append(pasted.Value));
+    internal Task PasteNewAsync() => NewInput.Paste();
 
     /// <summary>Appends what is on the clipboard to the confirmation.</summary>
-    internal Task PasteConfirmAsync() => PasteIntoAsync(pasted => _confirm.Append(pasted.Value));
+    internal Task PasteConfirmAsync() => ConfirmInput.Paste();
 
     /// <summary>Reads the clipboard into a buffer of the paste's own, as the unlock screen does, and appends it only while the form is still being edited.</summary>
     private async Task PasteIntoAsync(Action<SecretBuffer> append)
@@ -498,7 +511,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
         if (outcome == PasteOutcome.Pasted)
         {
-            Edit(() => append(pasted));
+            append(pasted);
         }
         else if (!_disposed)
         {

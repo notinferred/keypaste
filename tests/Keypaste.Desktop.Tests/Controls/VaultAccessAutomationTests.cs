@@ -72,7 +72,7 @@ public sealed class VaultAccessAutomationTests
             screen.Window.KeyTextInput(_fixture);
 
             var surface = AutomationSurface.Of(field).Select(entry => entry.Text).ToList();
-            Assert.Contains(new string('•', _fixture.Length), surface, StringComparer.Ordinal);
+            Assert.Contains(_fixture.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), surface, StringComparer.Ordinal);
             Assert.Contains(placeholder, surface, StringComparer.Ordinal);
         });
 
@@ -109,8 +109,8 @@ public sealed class VaultAccessAutomationTests
         Dispatcher.UIThread.RunJobs();
         await field.PasteCompleted;
 
-        Assert.True(field.AllowsPaste);
-        Assert.Null(field.Sink);
+        Assert.True(field.CanPaste);
+        Assert.IsType<FormSecret>(field.Sink);
         Assert.Equal(_fixture.Length, field.MaskedLength);
         AutomationSurface.AssertNothingExposes(screen.Window, _fixture);
 

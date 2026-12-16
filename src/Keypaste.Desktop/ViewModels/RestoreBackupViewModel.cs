@@ -212,14 +212,22 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
         !Busy && IsChoosing && _selected is { IsDamaged: false }
         && (_password.Length > 0 || KeyfilePath is not null || _newHardwareKey is not null);
 
-    internal void Type(char c) => Edit(() => _password.Append(c));
+    /// <summary>Where the backup's password is typed, behind its field's caret.</summary>
+    internal FormSecret PasswordInput => _passwordInput ??= new(() => _password, Edit, PasteIntoAsync, () => Revealed);
 
-    internal void Backspace() => Edit(_password.Backspace);
+    private FormSecret? _passwordInput;
 
-    internal void ClearPassword() => Edit(_password.Clear);
+    internal void Type(char c) => PasswordInput.Type(c);
 
-    /// <summary>Appends what is on the clipboard to the backup's password once the clipboard has answered, as the unlock field does.</summary>
-    internal async Task PasteAsync()
+    internal void Backspace() => PasswordInput.Backspace();
+
+    internal void ClearPassword() => PasswordInput.Clear();
+
+    /// <summary>Appends what is on the clipboard to the backup's password, as the unlock field does.</summary>
+    internal Task PasteAsync() => PasswordInput.Paste();
+
+    /// <summary>Reads the clipboard into a buffer of the paste's own and hands it over once the clipboard has answered.</summary>
+    private async Task PasteIntoAsync(Action<SecretBuffer> append)
     {
         if (_disposed || Busy || _paste is null)
         {
@@ -231,7 +239,7 @@ internal sealed partial class RestoreBackupViewModel : ObservableObject, IDispos
 
         if (outcome == PasteOutcome.Pasted)
         {
-            Edit(() => _password.Append(pasted.Value));
+            append(pasted);
         }
         else if (!_disposed)
         {

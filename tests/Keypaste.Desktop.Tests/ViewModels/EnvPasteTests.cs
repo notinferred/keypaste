@@ -559,7 +559,7 @@ public sealed class EnvPasteTests : IDisposable
         WindowInput.Type(shell.Window, "api token=" + _typedValue);
         RenderedShell.Drain();
         Assert.Equal("API_TOKEN", name.Text);
-        Assert.True(value.IsFocused, "= left the keyboard in the Name");
+        Assert.True(value.IsKeyboardFocusWithin, "= left the keyboard in the Name");
         Assert.Equal(_typedValue.Length, project.Paste.NewValue.MaskedLength);
         AutomationSurface.AssertNothingExposes(shell.Window, _typedValue);
         Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains("STRIPE_KEY", StringComparison.Ordinal));
@@ -589,7 +589,7 @@ public sealed class EnvPasteTests : IDisposable
         shell.Named<Avalonia.Controls.Button>("AddStage").Focus();
         project.Paste.BeginSet("NEW_KEY");
         RenderedShell.Drain();
-        Assert.True(value.IsFocused, "Set value left the keyboard where it was");
+        Assert.True(value.IsKeyboardFocusWithin, "Set value left the keyboard where it was");
         Assert.Equal("NEW_KEY", name.Text);
     });
 

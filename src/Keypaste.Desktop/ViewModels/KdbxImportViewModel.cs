@@ -3,7 +3,6 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Import;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -29,7 +28,7 @@ namespace Keypaste.Desktop.ViewModels;
 /// typed for the file stays in a buffer that is cleared once it has been tried.
 /// </para>
 /// </remarks>
-internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSink, IDisposable
+internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposable
 {
     private readonly AppVaultSession _session;
     private readonly KdbxProbe? _probe;
@@ -351,46 +350,34 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     internal partial bool IsImporting { get; private set; }
 
-    internal void TypePassword(char c)
+    /// <summary>Where the file's password is typed, behind its field's caret.</summary>
+    internal FormSecret PasswordInput => _passwordInput ??= new(() => _password, EditPassword, PasteIntoAsync, () => Revealed);
+
+    private FormSecret? _passwordInput;
+
+    internal void TypePassword(char c) => PasswordInput.Type(c);
+
+    internal void BackspacePassword() => PasswordInput.Backspace();
+
+    internal void ClearPassword() => PasswordInput.Clear();
+
+    /// <summary>Appends what is on the clipboard to the file's password.</summary>
+    internal Task PastePasswordAsync() => PasswordInput.Paste();
+
+    private void EditPassword(Action edit)
     {
         if (!Disposed)
         {
-            _password.Append(c);
+            edit();
             OnPropertyChanged(nameof(PasswordLength));
         }
     }
-
-    internal void BackspacePassword()
-    {
-        if (!Disposed)
-        {
-            _password.Backspace();
-            OnPropertyChanged(nameof(PasswordLength));
-        }
-    }
-
-    internal void ClearPassword()
-    {
-        if (!Disposed)
-        {
-            _password.Clear();
-            OnPropertyChanged(nameof(PasswordLength));
-        }
-    }
-
-    void ISecretSink.Type(char value) => TypePassword(value);
-
-    void ISecretSink.Backspace() => BackspacePassword();
-
-    void ISecretSink.Clear() => ClearPassword();
-
-    Task ISecretSink.Paste() => PastePasswordAsync();
 
     /// <summary>
-    /// Reads the clipboard into a buffer of the paste's own, as the master-password fields do, and appends
-    /// it only once the clipboard has answered and while the file still waits for its password and is not being unlocked.
+    /// Reads the clipboard into a buffer of the paste's own, as the master-password fields do, and hands it over only once the clipboard
+    /// has answered and while the file still waits for its password and is not being unlocked.
     /// </summary>
-    internal async Task PastePasswordAsync()
+    private async Task PasteIntoAsync(Action<SecretBuffer> append)
     {
         if (!TakesPassword || _paste is null)
         {
@@ -407,8 +394,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, ISecretSin
 
         if (outcome == PasteOutcome.Pasted)
         {
-            _password.Append(pasted.Value);
-            OnPropertyChanged(nameof(PasswordLength));
+            append(pasted);
             Message = string.Empty;
         }
         else

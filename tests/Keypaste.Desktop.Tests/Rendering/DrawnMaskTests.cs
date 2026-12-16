@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Controls;
 using Xunit;
@@ -19,7 +20,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </para>
 /// <para>
 /// The automation half is the length-only differential made over the whole window rather than the field: two values of
-/// one length sharing no character leave the same surface, and neither is on it.
+/// one length sharing no character leave the same surface, and neither is on it. A new master password's strength, its meter and its
+/// word, is what the form says of the value on purpose, so it is left out of the comparison and swept for the value like the rest.
 /// </para>
 /// </remarks>
 [Trait("Level", "UI")]
@@ -83,8 +85,8 @@ public sealed class DrawnMaskTests
         WindowInput.Type(shell.Window, value);
 
         var typed = shell.Frame();
-        var style = TextStyle.Of(Display(field));
-        Assert.True(typed.Shows(field.Display, style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
+        var style = Style(field);
+        Assert.True(typed.Shows(field.Editor!.Drawn, style, typed.Of(field, shell.Window)), "the mask is not drawn before the lock");
 
         shell.PressLock();
         Assert.True(shell.IsLocked);
@@ -208,7 +210,7 @@ public sealed class DrawnMaskTests
 
             var frame = DrawnFrame.Capture(window);
             var within = frame.Of(field, window);
-            var style = TextStyle.Of(Display(field));
+            var style = Style(field);
 
             Assert.False(frame.Shows(value, style, within), $"{field.Name} draws a {length}-character value");
 
@@ -220,18 +222,19 @@ public sealed class DrawnMaskTests
             // The positive beside the negative: what the field does draw is found where it is.
             if (length <= 24)
             {
-                Assert.True(frame.Shows(field.Display, style, within), $"{field.Name}'s {length}-dot mask is not found");
+                Assert.True(frame.Shows(field.Editor!.Drawn, style, within), $"{field.Name}'s {length}-dot mask is not found");
             }
 
             AutomationSurface.AssertNothingExposes(window, value);
         }
 
-        // Had the field drawn the characters, the search above would have found them.
-        var leaking = Display(field);
-        leaking.Text = value[..24];
+        // Had the field drawn the characters, the search above would have found them: unmasked, its editor draws the value it holds.
+        Clear(window, field);
+        WindowInput.Type(window, value[..24]);
+        field.Editor!.AlwaysMasked = false;
         WindowInput.Drain();
         var leaked = DrawnFrame.Capture(window);
-        Assert.True(leaked.Shows(value[..24], TextStyle.Of(leaking), leaked.Of(field, window)), $"a value drawn by {field.Name} is not found");
+        Assert.True(leaked.Shows(value[..24], Style(field), leaked.Of(field, window)), $"a value drawn by {field.Name} is not found");
     }
 
     private static void Differential(Window window, MaskedInput field)
@@ -243,12 +246,12 @@ public sealed class DrawnMaskTests
         WindowInput.Click(window, field);
         WindowInput.Leave(window);
         WindowInput.Type(window, _alpha);
-        var first = AutomationSurface.Of(window);
+        var first = WithoutStrength(window);
 
         Thread.Sleep(ToolTip.GetShowDelay(field) * 2);
         Clear(window, field);
         WindowInput.Type(window, _beta);
-        var second = AutomationSurface.Of(window);
+        var second = WithoutStrength(window);
 
         Assert.Equal(_beta.Length, field.MaskedLength);
         Assert.NotEmpty(second);
@@ -258,6 +261,24 @@ public sealed class DrawnMaskTests
         AutomationSurface.AssertNothingExposes(window, _alpha);
         AutomationSurface.AssertNothingExposes(window, _beta);
         Assert.True(difference is null, difference);
+    }
+
+    /// <summary>The window's surface less what its strength meter and word say, and the size of the line the word stands in, which rate the value as the form means them to.</summary>
+    private static List<(string Source, string Text)> WithoutStrength(Window window)
+    {
+        var rating = window.GetVisualDescendants().OfType<Control>().Where(control => control.Name is "NewStrengthMeter" or "NewStrength" && control.IsEffectivelyVisible).ToList();
+
+        // The line the word stands in sizes to the word.
+        rating.AddRange(rating.Where(control => control.Name == "NewStrength").Select(word => (Control)word.GetVisualParent()!).ToList());
+        var words = rating.OfType<TextBlock>().Select(word => word.Text).ToHashSet();
+        var surface = AutomationSurface.Of(window).Where(entry => !words.Contains(entry.Text)).ToList();
+
+        foreach (var entry in rating.SelectMany(AutomationSurface.Of))
+        {
+            surface.Remove(entry);
+        }
+
+        return surface;
     }
 
     private static string? FirstDifference(List<(string Source, string Text)> first, List<(string Source, string Text)> second)
@@ -299,8 +320,8 @@ public sealed class DrawnMaskTests
         }
     }
 
-    /// <summary>The template's text block that draws the mask.</summary>
-    private static TextBlock Display(MaskedInput field) => DrawnText.Showing(field, field.Display);
+    /// <summary>The face and size the field's editor draws its dots in.</summary>
+    private static TextStyle Style(MaskedInput field) => new(new Typeface(field.Editor!.FontFamily), field.Editor.FontSize);
 
     private static string Secret(int length) =>
         string.Concat(Enumerable.Range(0, length).Select(i => _pool[i % _pool.Length]));

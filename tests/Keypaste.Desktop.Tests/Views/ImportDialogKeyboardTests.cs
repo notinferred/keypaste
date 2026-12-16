@@ -78,7 +78,8 @@ public sealed class ImportDialogKeyboardTests
         import.Closed += (_, _) => closed = true;
         var window = Show(import);
 
-        Assert.Equal("ImportPassword", (window.FocusManager?.GetFocusedElement() as Control)?.Name);
+        var focused = window.FocusManager?.GetFocusedElement() as Avalonia.Visual;
+        Assert.Equal("ImportPassword", focused?.GetSelfAndVisualAncestors().OfType<MaskedInput>().FirstOrDefault()?.Name);
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 
@@ -102,7 +103,7 @@ public sealed class ImportDialogKeyboardTests
 
         await Paste(window, field);
 
-        Assert.True(field.AllowsPaste);
+        Assert.True(field.CanPaste);
         Assert.Equal(1, clipboard.ReadCount);
         Assert.Equal(_sourcePassword.Length, field.MaskedLength);
         AutomationSurface.AssertNothingExposes(window, _sourcePassword);

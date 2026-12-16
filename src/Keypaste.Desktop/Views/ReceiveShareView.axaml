@@ -121,7 +121,6 @@
               <TextBlock Classes="label" Text="{x:Static res:Strings.Passphrase}" />
               <ctl:MaskedInput x:Name="ReceivePassphrase"
                                Classes="size-14"
-                               AllowsPaste="True"
                                Sink="{Binding Passphrase}"
                                MaskedLength="{Binding Passphrase.MaskedLength}"
                                AutomationProperties.Name="{x:Static res:Strings.Passphrase}" />
