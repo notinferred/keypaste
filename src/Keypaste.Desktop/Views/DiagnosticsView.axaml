@@ -100,12 +100,17 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:CrashReportRow">
           <Border Classes="backdrop" Padding="24" IsVisible="{Binding IsViewing}">
-            <Border Classes="dialog" Width="560" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+            <!-- Undrawn, built from DESIGN's sheet. -->
+            <Border Classes="dialog sheet"
                     ctl:FormKeys.Cancel="{Binding CloseViewCommand}" ctl:ShowInView.OnShow="True">
               <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="0,0,0,12" Text="{Binding Title}" />
-                <Button DockPanel.Dock="Bottom" Classes="primary lg" HorizontalAlignment="Right" Margin="0,16,0,0"
-                        Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
+                <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+                  <TextBlock Text="{x:Static res:Strings.EscCloses}" />
+                  <StackPanel Grid.Column="1">
+                    <Button Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
+                  </StackPanel>
+                </Grid>
                 <ScrollViewer MaxHeight="420">
                   <SelectableTextBlock Name="CrashReportJson" Classes="mono secondary size-12" TextWrapping="Wrap" Text="{Binding Json}" />
                 </ScrollViewer>

@@ -6,32 +6,30 @@
              x:Class="Keypaste.Desktop.Views.UpdateNoticeView"
              x:DataType="vm:AppUpdates">
 
-  <!-- An update ready, refused or just installed, among the notices at the window's foot (F.130). -->
-  <Border Name="UpdateNotice" Classes="toast" IsVisible="{Binding ShowsNotice, FallbackValue=False}">
-    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
-      <ctl:KpIcon Icon="info" Size="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpInfo}" />
-      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-        <TextBlock Name="UpdateNoticeText" Text="{Binding NoticeText}" ctl:Announcer.Says="{Binding NoticeText}" TextWrapping="Wrap" />
-        <TextBlock Name="UpdateNoticeNotes" Classes="caption" Text="{Binding NoticeNotes}" IsVisible="{Binding HasNoticeNotes}" TextWrapping="Wrap" />
+  <!-- An update ready, refused or just installed, in DESIGN's notice strip at the window's foot: warn words and icon, its links, ×. -->
+  <Border Name="UpdateNotice" Classes="strip warn" IsVisible="{Binding ShowsNotice, FallbackValue=False}">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+      <ctl:KpIcon Icon="download" Size="14" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Name="UpdateNoticeText" Text="{Binding NoticeText}" ctl:Announcer.Says="{Binding NoticeText}"
+                 ToolTip.Tip="{Binding NoticeNotes}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      <!-- Update now stays last; the notes, where there are any, are the words' tooltip. -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Button Name="UpdateNoticeWhatsNew" Classes="link" Content="{x:Static res:Strings.WhatsNew}"
+                IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
+        <Button Name="UpdateNoticeDisable" Classes="link" Content="{x:Static res:Strings.DisableAutomaticUpdates}"
+                IsVisible="{Binding NoticeOffersDisable}" Command="{Binding DisableAutomaticUpdatesCommand}" />
+        <Button Name="UpdateNoticeUpdateNow" Classes="link" Content="{x:Static res:Strings.UpdateNow}"
+                IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
       </StackPanel>
       <Button Name="UpdateNoticeDismiss"
-              Grid.Column="2"
+              Grid.Column="3"
               Classes="icon ghost sm"
-              VerticalAlignment="Top"
+              VerticalAlignment="Center"
               Command="{Binding DismissNoticeCommand}"
               ToolTip.Tip="{x:Static res:Strings.Dismiss}"
               AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
         <ctl:KpIcon Icon="x" Size="14" />
       </Button>
-      <!-- Wraps rather than runs past the notice's edge when a language's words are long; Update now stays last. -->
-      <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
-        <Button Name="UpdateNoticeWhatsNew" Classes="link" VerticalAlignment="Center" Content="{x:Static res:Strings.WhatsNew}"
-                IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
-        <Button Name="UpdateNoticeDisable" Classes="sm" Content="{x:Static res:Strings.DisableAutomaticUpdates}"
-                IsVisible="{Binding NoticeOffersDisable}" Command="{Binding DisableAutomaticUpdatesCommand}" />
-        <Button Name="UpdateNoticeUpdateNow" Classes="sm primary" Content="{x:Static res:Strings.UpdateNow}"
-                IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
-      </WrapPanel>
     </Grid>
   </Border>
 </UserControl>

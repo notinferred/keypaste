@@ -217,7 +217,7 @@ public sealed class TrashTests : IDisposable
         trash.PurgeCommand.Press();
 
         Assert.True(trash.IsConfirmingPurge);
-        Assert.EndsWith("for good?", trash.PurgePrompt, StringComparison.Ordinal);
+        Assert.EndsWith("forever?", trash.PurgePrompt, StringComparison.Ordinal);
         Assert.Equal(armed, Digest(_vaultPath));
 
         trash.CancelPurgeCommand.Press();
@@ -413,7 +413,7 @@ public sealed class TrashTests : IDisposable
 
             Assert.True(trash.IsConfirmingEmpty);
             Assert.Equal(
-                "Delete all 2 items in the Trash and their history for good? This cannot be undone.",
+                "Delete 2 items forever?",
                 trash.EmptyPrompt,
                 StringComparer.Ordinal);
             Assert.False(trash.PurgeCommand.CanExecute(null));
@@ -444,6 +444,42 @@ public sealed class TrashTests : IDisposable
         Assert.Empty(EnvResolution.List(reopened, "billing", "dev").Variables);
     }
 
+    /// <summary>
+    /// DESIGN's confirmation form: the action as its title, one statement of what goes, the items by name, and the action button named
+    /// for what it does; one item purged reads in the singular, the whole bin in the plural.
+    /// </summary>
+    [Fact]
+    public void Each_deletion_asks_in_the_confirmation_form_naming_what_goes()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
+        Delete(context, "servers/production");
+        Delete(context, "env/billing/variables");
+        using var trash = new TrashViewModel(context.Session);
+
+        trash.Selected = trash.Rows[0];
+        trash.PurgeCommand.Press();
+
+        Assert.True(trash.IsConfirming);
+        Assert.Equal(trash.PurgePrompt, trash.ConfirmTitle, StringComparer.Ordinal);
+        Assert.Equal([trash.Rows[0].DisplayTitle], trash.ConfirmNames);
+        Assert.Null(trash.ConfirmMore);
+        Assert.Equal(Keypaste.Desktop.Resources.Strings.DeleteForever, trash.ConfirmAction, StringComparer.Ordinal);
+        Assert.StartsWith("This item and its history", trash.ConfirmStatement, StringComparison.Ordinal);
+        Assert.Same(trash.ConfirmPurgeCommand, trash.ConfirmCommand);
+
+        trash.CancelConfirmCommand.Execute(null);
+        Assert.False(trash.IsConfirming);
+
+        trash.EmptyCommand.Press();
+
+        Assert.Equal("Delete 2 items forever?", trash.ConfirmTitle, StringComparer.Ordinal);
+        Assert.Equal(trash.Rows.Select(row => row.DisplayTitle), trash.ConfirmNames);
+        Assert.Equal("Delete 2 items forever", trash.ConfirmAction, StringComparer.Ordinal);
+        Assert.StartsWith("These items and their history", trash.ConfirmStatement, StringComparison.Ordinal);
+        Assert.Same(trash.ConfirmEmptyCommand, trash.ConfirmCommand);
+        Assert.Same(trash.CancelEmptyCommand, trash.CancelConfirmCommand);
+    }
+
     [Fact]
     public void Empty_trash_is_disabled_while_the_trash_is_empty()
     {
@@ -460,7 +496,7 @@ public sealed class TrashTests : IDisposable
         using var trash = new TrashViewModel(context.Session);
         Assert.True(trash.EmptyCommand.CanExecute(null));
         Assert.Equal(
-            "Delete the one item in the Trash and its history for good? This cannot be undone.",
+            "Delete 1 item forever?",
             trash.EmptyPrompt,
             StringComparer.Ordinal);
 

@@ -6,14 +6,15 @@
        and transparent, so the card and its shadow are all there is of it; where the platform cannot
        draw transparency, PromptWindow marks the window opaque and the card fills it edge to edge. -->
 
+  <!-- A window of its own drawn as DESIGN's sheet-box: the terms, their agreement, the upgrade summary and About. -->
   <Style Selector="Border.prompt">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderStrong}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="20" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
     <Setter Property="Margin" Value="24" />
-    <Setter Property="BoxShadow" Value="0 24 64 0 #8C000000" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
   </Style>
   <Style Selector=".opaque Border.prompt">
     <Setter Property="Margin" Value="0" />

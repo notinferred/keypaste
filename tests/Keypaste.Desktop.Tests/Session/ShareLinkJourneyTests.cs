@@ -366,7 +366,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.Empty(_server.Opened);
 
         // Nothing was spent, so closing here asks nothing, and the link still opens.
-        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Press(window, Visible<Button>(window, "CloseReceive"));
         Assert.False(shell.HasReceived);
         Assert.True(ShareAddress.TryRead(link, out var address));
         Assert.Equal(1, _server.Shares[address.Id].ViewsLeft);
@@ -388,7 +388,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "ReceivedFields"));
         Assert.Equal("It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
 
-        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.False(shell.HasReceived);
         window.Close();
     });
@@ -401,7 +401,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         using var _ = shell;
         await OpenReadyAsync(shell, window, Plant(_sam));
 
-        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.True(shell.HasReceived);
         Assert.Equal("This link won't open again. Close anyway?", Visible<TextBlock>(window, "ReceiveLeaveQuestion").Text);
         Assert.Null(shell.Received!.ConfirmCommand);
@@ -611,7 +611,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.True(Shows(window, "AddReceivedToVault"));
 
         // The other two fields went nowhere, so closing still asks.
-        Press(window, Visible<Button>(window, "CloseReceiveX"));
+        Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.True(Shows(window, "ReceiveLeaveQuestion"));
         Press(window, Visible<Button>(window, "LeaveReceived"));
         Assert.False(shell.HasReceived);

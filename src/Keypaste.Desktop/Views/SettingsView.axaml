@@ -125,6 +125,27 @@
                 </Border>
               </StackPanel>
 
+              <!-- DESIGN 151a: contrast and motion follow the system, as DESIGN 1.1 has the high-contrast variant do; Text size is the zoom. -->
+              <StackPanel Classes="section" Name="AccessibilitySection">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Accessibility}" />
+                <Border Classes="group boxed">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Label="{x:Static res:Strings.IncreaseContrast}">
+                      <TextBlock Name="IncreaseContrastFollows" Classes="size-13" VerticalAlignment="Center" Text="{x:Static res:Strings.FollowsYourSystem}" />
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Label="{x:Static res:Strings.ReduceMotion}">
+                      <TextBlock Name="ReduceMotionFollows" Classes="size-13" VerticalAlignment="Center" Text="{x:Static res:Strings.FollowsYourSystem}" />
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Label="{x:Static res:Strings.TextSize}">
+                      <ctl:FieldRow.Actions>
+                        <ComboBox Name="TextSize" MinWidth="160" AutomationProperties.Name="{x:Static res:Strings.TextSize}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </Border>
+                <TextBlock Classes="caption" Margin="14,0" TextWrapping="Wrap" Text="{x:Static res:Strings.AccessibilityFollowsSystem}" />
+              </StackPanel>
+
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AgentsAndTheTerminal}" />
                 <Border Classes="group boxed">

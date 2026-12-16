@@ -29,6 +29,7 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ProgressBar.meter">
+      <Setter Property="MinWidth" Value="0" />
       <Setter Property="MinHeight" Value="5" />
       <Setter Property="Height" Value="5" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
@@ -49,16 +50,15 @@
 
   <!-- The generator is a popover at the field it opened from: a click outside it cancels, as Escape does. -->
   <Canvas Name="PopoverLayer" Background="Transparent">
+    <!-- DESIGN's generator popover: about 340 px on the menu surface, with no list of recent values. -->
     <Border Name="GeneratorCard"
             Classes="dialog"
-            Width="420"
-            Padding="16"
-            CornerRadius="{DynamicResource KpRadiusCard}"
-            BoxShadow="{StaticResource KpShadow}">
+            Width="{DynamicResource KpGeneratorWidth}"
+            Padding="14">
       <StackPanel Name="GeneratorBody" Spacing="12" KeyboardNavigation.TabNavigation="Cycle">
 
         <!-- The live preview, in the clear: drawn by the control itself, never published to the accessibility tree (THREATS T-25). -->
-        <Border Background="{DynamicResource KpBgPanel}" CornerRadius="8" Padding="12,8,6,8">
+        <Border Background="{DynamicResource KpFillHover}" CornerRadius="{DynamicResource KpRadiusRow}" Padding="10,6,4,6">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2">
             <ctl:RevealedValue Grid.Column="0"
                                Name="GeneratedValue"
@@ -112,7 +112,7 @@
                      FontWeight="SemiBold"
                      VerticalAlignment="Center"
                      Text="{Binding Strength}" />
-          <TextBlock Grid.Column="2" Classes="caption" VerticalAlignment="Center" Text="{Binding StrengthTip}" />
+          <TextBlock Grid.Column="2" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" ToolTip.Tip="{Binding StrengthTip}" Text="{Binding StrengthTip}" />
         </Grid>
 
         <Border Classes="segmented inset" HorizontalAlignment="Left" DataContext="{Binding Generator}" x:DataType="vm:GeneratorViewModel">
@@ -247,7 +247,7 @@
                    ctl:Announcer.Says="{Binding KeepProblem}"
                    Text="{Binding KeepProblem}" />
 
-        <Border BorderBrush="{DynamicResource KpLine}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+        <Border Padding="0,4,0,0">
           <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Right">
             <Button Name="CancelGenerator" Classes="ghost" Content="{x:Static res:Strings.Cancel}" IsVisible="{Binding Uses}" Command="{Binding CancelCommand}" />
             <Button Name="CloseStandaloneGenerator" Classes="ghost" Content="{x:Static res:Strings.Close}" IsVisible="{Binding StandsAlone}" Command="{Binding CancelCommand}" />

@@ -9,18 +9,15 @@
   <!-- DESIGN's Confirmation form for a change that gives agents more: the action asked, one warn-boxed statement of exactly what it
        allows, what it covers, then Cancel, the default, and a button named for the action. -->
   <StackPanel Spacing="12" ctl:FormKeys.Cancel="{Binding Cancel}">
-    <TextBlock Name="LooseningTitle" Classes="size-13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
-               AutomationProperties.HeadingLevel="3" Text="{Binding Title}" />
-    <Panel>
-      <Border Background="{DynamicResource KpWarn}" Opacity="0.08" CornerRadius="{DynamicResource KpRadiusCard}" />
-      <Border BorderBrush="{DynamicResource KpWarn}" BorderThickness="1" Opacity="0.35" CornerRadius="{DynamicResource KpRadiusCard}" />
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="12,10">
+    <TextBlock Name="LooseningTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Title}" />
+    <Border Classes="statement warn">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
         <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" Margin="0" VerticalAlignment="Top" />
         <TextBlock Grid.Column="1" Name="LooseningStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
                    ctl:Announcer.Says="{Binding Statement}" Text="{Binding Statement}" />
       </Grid>
-    </Panel>
-    <Border Classes="group" IsVisible="{Binding HasFacts}" BorderBrush="{DynamicResource KpLine}" BorderThickness="1">
+    </Border>
+    <Border Classes="boxed" IsVisible="{Binding HasFacts}">
       <ItemsControl Name="LooseningFacts" ItemsSource="{Binding Facts}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -36,10 +33,12 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-      <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Caption}" />
-      <Button Grid.Column="1" Name="CancelLoosening" Classes="sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding Cancel}" />
-      <Button Grid.Column="2" Name="ConfirmLoosening" Classes="sm primary" Content="{Binding Action}" Command="{Binding Confirm}" />
+    <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+      <TextBlock Text="{Binding Caption}" />
+      <StackPanel Grid.Column="1">
+        <Button Name="CancelLoosening" Content="{x:Static res:Strings.Cancel}" Command="{Binding Cancel}" />
+        <Button Name="ConfirmLoosening" Classes="primary" Content="{Binding Action}" Command="{Binding Confirm}" />
+      </StackPanel>
     </Grid>
   </StackPanel>
 

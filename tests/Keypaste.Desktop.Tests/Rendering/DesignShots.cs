@@ -34,28 +34,32 @@ internal static class DesignShots
         ["112-lock-keys"] = "112-lock-keys",
         ["113-lock-waiting"] = "113-lock-waiting",
         ["115-lock-wrong"] = "115-lock-wrong",
+        ["121-sign-in"] = "12-items-share-signing-in",
         ["122-account"] = "04-settings-account",
         ["131-settings-general"] = "04-settings-general",
         ["132-settings-vault"] = "04-settings-this-vault",
         ["134-settings-browser"] = "04-settings-browser",
         ["135-settings-about"] = "04-settings-about",
         ["133-settings-security"] = "04-settings-locking-and-privacy",
-        ["141-terms"] = "00h-settings-terms-asked",
+        ["141-terms"] = "00e-terms-window",
         ["142-migration"] = "91b6-migration-summary",
+        ["143-uninstall"] = "04i-help-uninstall-keypaste-menus",
         ["144-uninstall-confirm"] = "04f-uninstall-over-the-window",
+        ["150-settings-surface"] = "04-settings-general",
+        ["151a-settings-accessibility"] = "04-settings-accessibility",
+        ["151b-focus-labels"] = "06-focus-list",
 
         ["201-share-sheet"] = "12-items-share-made",
         ["202-shared-links"] = "03-security-shared-links",
         ["203-receive-share"] = "12-items-share-receive",
         ["204-import-sheet"] = "import-menu-open",
-        ["205-import-review"] = "94-import-mapped",
-        ["206-export-sheet"] = "9a-export-preview",
+        ["205-import-review"] = "9a-export-preview",
         ["207-trash"] = "93-trash-rows",
         ["208-item-history"] = "14-secrets-history",
         ["209-generator"] = "13b-secrets-generate",
         ["210-findings"] = "96-recommendations",
         ["211-activity-log"] = "03-security-activity-log-verify",
-        ["212-update-ready"] = "04d-settings-update-ready",
+        ["212-update-ready"] = "04p-update-ready-strip",
         ["213-save-failed-conflict"] = "61-title-changed-on-disk",
         ["215-agents-empty"] = "60-empty-agents",
         ["216-connect-tool"] = "24-agents-connect",
@@ -77,6 +81,7 @@ internal static class DesignShots
         ["410-narrow-1100"] = "16-secrets-1100",
         ["411-narrow-820"] = "16b-secrets-820",
         ["412-all-kinds-menu"] = "17f-items-all-kinds-menu",
+        ["413-recent-menu"] = "17h-items-sort-menu",
         ["415-vault-switcher"] = "95b-vault-menu",
         ["420-card-linked-set"] = "91l-linked-set",
         ["421-stage-unset-missing"] = "40-env-staging",
@@ -103,5 +108,33 @@ internal static class DesignShots
         ["1114b-one-time-setup"] = "fields-one-time-code-setup",
         ["1116a-type-rules-field"] = "fields-type-and-rules",
         ["1117-env-import-types"] = "finding-1-guessed-types",
+    };
+
+    /// <summary>
+    /// Each window the design never drew, by name, with the frame that draws it and the drawn part it was built from, so a comparison
+    /// shows it as "undrawn, built from" that part.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, (string Frame, string Part)> Undrawn { get; } = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
+    {
+        ["undrawn-diagnostics"] = ("95b-settings-diagnostics", "the Settings place and its boxed tables"),
+        ["undrawn-pairing"] = ("91m-pairing", "the approval card family"),
+        ["undrawn-kdbx-import"] = ("94-import-mapped", "the sheet"),
+        ["undrawn-saved-search-editor"] = ("18o-saved-search-editor", "the sheet"),
+        ["undrawn-yubikey-touch"] = ("72-yubikey-save-touch", "the sheet"),
+        ["undrawn-generator-history"] = ("13d-generator-history", "the sheet"),
+        ["undrawn-terms-agreement"] = ("00h-settings-terms-asked", "the sheet"),
+        ["undrawn-file-handed-in"] = ("d8-handed-ask", "the confirmation form"),
+        ["undrawn-uninstall-unfinished"] = ("04g-uninstall-unfinished", "the confirmation form"),
+    };
+
+    /// <summary>Each drawn shot of the app's own windows with no frame here, and why the headless renderer draws none.</summary>
+    internal static IReadOnlyDictionary<string, string> NotDrawnHeadless { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["204-import-sheet"] = "The app has no import chooser sheet: Import opens the system's file picker, which a headless window cannot draw.",
+        ["206-export-sheet"] = "The app exports only an encrypted copy, straight to the system's save dialog, so there is no export sheet to draw.",
+        ["214-tray-menu"] = "The tray menu is the system's native menu, which the headless renderer does not draw.",
+        ["312-move-popover"] = "Move to folder is a submenu of the item's more menu; the drawn popover is not built.",
+        ["426a-tool-setup-prompt"] = "No notice offers to connect a tool found but not connected; Connect's behaviour stays with S-0025.",
+        ["427-cli-prompts"] = "The command line's output, which the CLI's own tests draw, not the desktop renderer.",
     };
 }

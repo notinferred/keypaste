@@ -148,14 +148,14 @@ public sealed class OneGeneratorTests
         Assert.True(text.TextLayout.Width <= shown.Bounds.Width + 0.5, $"{stepper} draws {text.TextLayout.Width:F1} of text in {shown.Bounds.Width:F1}");
     }
 
-    // One popover, 420 wide, its right edge with the control that opened it, under or over it and never on it.
+    // One popover, DESIGN's generator-width of 340, its right edge with the control that opened it, under or over it and never on it.
     private static void AssertOnePopoverAt(RenderedShell shell, string anchor)
     {
         RenderedShell.Drain();
         var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<GeneratorPopover>());
         Assert.True(popover.IsEffectivelyVisible);
         var card = shell.Named<Border>("GeneratorCard");
-        Assert.Equal(420, card.Bounds.Width);
+        Assert.Equal(340, card.Bounds.Width);
 
         var opener = shell.Named<Button>(anchor);
         var at = new Rect(opener.TranslatePoint(default, shell.Window)!.Value, opener.Bounds.Size);

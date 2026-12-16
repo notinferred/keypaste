@@ -7,8 +7,10 @@
     Surfaces, as classes on Border. Depth is lightness; only overlays (dialog, toast) cast shadows.
       card              radius 10, hairline border, no fill, padding 16
       card.filled       the same on the panel: MCP client cards, forms
-      dialog            overlay surface: the card, a hairline, radius 14, shadow, padding 20
-      toast             a notice under the title bar: the card, a hairline, radius 10, shadow
+      dialog            DESIGN's sheet-box: surface, ring-surface, radius 12, shadow, padding 22 / 24 / 18
+      dialog.sheet      a window-level sheet: 520 wide, centred, its top 84 px down the window over the scrim
+      sheet-foot        a sheet's footer: the hint at the left in dim, the buttons at the right 8 apart
+      toast             DESIGN's toast: 36 px, surface, ring-surface, radius 12, shadow
       backdrop          the modal scrim behind a dialog
       field             a read-only value in a field-shaped box (a kp:// reference)
       terminal          a command or file preview; stays dark in the light theme
@@ -32,20 +34,112 @@
 
   <Style Selector="Border.dialog">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
-    <Setter Property="Padding" Value="20" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
+  </Style>
+  <!-- Inside the scrim's 24 px padding, so its top sits at DESIGN's 84 px. -->
+  <Style Selector="Border.dialog.sheet">
+    <Setter Property="Width" Value="{DynamicResource KpSheetWidth}" />
+    <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,60,0,0" />
+  </Style>
+  <Style Selector="Grid.sheet-foot">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSheetFooterGap}" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSheetFooterGap}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A sheet's sub line under its title: meta size, muted. -->
+  <Style Selector="TextBlock.sheet-sub">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A boxed table inside a sheet or pane (DESIGN, Boxed table): the table fill, hairline rows, radius 10. -->
+  <Style Selector="Border.boxed">
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.boxed-row">
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="Border.boxed-row.next">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <!-- A confirmation form's statement (DESIGN, Confirmation form): neutral on the hover fill, a loosening on the warning tint. -->
+  <Style Selector="Border.statement">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{DynamicResource KpNotePad}" />
+  </Style>
+  <Style Selector="Border.statement.warn">
+    <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
   </Style>
 
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
     <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
-    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpToastHeight}" />
+    <Setter Property="Padding" Value="14,6" />
+  </Style>
+  <!-- DESIGN's notice strip: strip-height, the sidebar's ground, a hairline above, meta text; warn and danger tint the words and icon. -->
+  <Style Selector="Border.strip">
+    <Setter Property="MinHeight" Value="{DynamicResource KpStripHeight}" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="Border.strip TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Border.strip ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.strip.warn TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Border.strip.warn ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Border.strip.danger TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.strip.danger ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.strip Button.link TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+  </Style>
+
+  <Style Selector="Border.toast TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
   </Style>
 
   <!-- The clipboard's toast, Copied, fades in over 180 ms each time it appears and moves nothing: a dissolve is what Reduce Motion asks for in place of motion, so it holds there too. -->
@@ -308,14 +402,18 @@
   <!-- Every menu, a button's, a row's or the menu button's: 28px rows with an icon gutter, the focused or pointed row filled. -->
   <Style Selector="MenuFlyoutPresenter">
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
-    <Setter Property="Padding" Value="4" />
-    <Setter Property="MinWidth" Value="200" />
+    <Setter Property="Padding" Value="{DynamicResource KpMenuBoxPad}" />
+    <Setter Property="MinWidth" Value="{DynamicResource KpMenuBoxMinWidth}" />
   </Style>
   <Style Selector="MenuItem">
-    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpMenuHeight}" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+  </Style>
+  <Style Selector="MenuItem:pointerover, MenuItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <!-- A menu that hangs under its button, as New item's: raised on the popover's shadow, which draws whole in the margin the menu keeps round it. -->
   <Style Selector="MenuFlyoutPresenter.raised">

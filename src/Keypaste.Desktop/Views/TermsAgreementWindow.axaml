@@ -26,13 +26,13 @@
       <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
 
       <StackPanel Spacing="6">
-        <TextBlock Classes="prompt-title size-15" Text="{x:Static res:Strings.TermsOfUse}" />
+        <TextBlock Classes="prompt-title size-16" Text="{x:Static res:Strings.TermsOfUse}" />
         <TextBlock Name="AgreementText" Classes="secondary size-13" TextWrapping="Wrap" Text="{Binding Agreement}" />
         <views:TermsLink DataContext="{Binding Terms}" HorizontalAlignment="Left" />
       </StackPanel>
 
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Name="Deny" Classes="ghost" Content="{x:Static res:Strings.Cancel}" IsCancel="True" />
+        <Button Name="Deny" Content="{x:Static res:Strings.Cancel}" IsCancel="True" />
         <Button Name="Agree" Classes="primary" Content="{x:Static res:Strings.Agree}" />
       </StackPanel>
     </StackPanel>

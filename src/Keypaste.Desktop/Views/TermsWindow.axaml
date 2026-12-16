@@ -35,7 +35,7 @@
   <Border Classes="prompt">
     <StackPanel Spacing="12">
       <StackPanel Spacing="2">
-        <TextBlock Classes="prompt-title size-15" Text="{Binding Title}" />
+        <TextBlock Classes="prompt-title size-16" Text="{Binding Title}" />
         <TextBlock Classes="prompt-sub size-13" Text="{Binding Status}" />
       </StackPanel>
 
@@ -63,7 +63,7 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <Button Name="Dismiss" Classes="ghost" Content="Close" HorizontalAlignment="Right" IsCancel="True" />
+      <Button Name="Dismiss" Classes="primary" Content="Close" HorizontalAlignment="Right" IsCancel="True" />
     </StackPanel>
   </Border>
 

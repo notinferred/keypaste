@@ -9,7 +9,7 @@
 
   <!-- Uninstall keypaste…, over the unlock screen or Settings › About › Diagnostics: the look, then the list, the removal and what is left, on the modal backdrop. -->
   <Border Name="RemovalSheet" Classes="backdrop" Padding="24" IsVisible="{Binding IsOpen}">
-    <Border Name="RemovalDialog" Classes="dialog" Width="480" MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,24,0,0"
+    <Border Name="RemovalDialog" Classes="dialog sheet"
             ctl:FormKeys.Cancel="{Binding CloseCommand}">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="16">
@@ -18,8 +18,8 @@
             <TextBlock Name="RemovalLookStatus" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Status}" Classes="secondary size-13" TextWrapping="Wrap" Text="{Binding Status}" />
             <ProgressBar Classes="thin" IsIndeterminate="True" IsVisible="{Binding IsLooking}" AutomationProperties.Name="{Binding Status}" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-              <Button Name="CancelRemovalLook" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding IsLooking}" />
-              <Button Name="CloseRemovalLook" Classes="primary sm" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
+              <Button Name="CancelRemovalLook" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding IsLooking}" />
+              <Button Name="CloseRemovalLook" Classes="primary" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
             </StackPanel>
           </StackPanel>
           <views:ComputerRemovalForms Classes="in-dialog" IsVisible="{Binding ShowsForm}" />
