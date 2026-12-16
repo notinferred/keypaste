@@ -6,6 +6,7 @@ using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Settings;
 
 namespace Keypaste.Desktop.Session;
 
@@ -1056,7 +1057,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
     internal bool KeepsQuickUnlock => CanResume(VaultPath);
 
-    /// <summary>Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock.</summary>
+    /// <summary>Whether the person turned Windows Hello or Touch ID off for the open vault, so a password unlock does not offer to keep it.</summary>
+    internal bool QuickUnlockTurnedOff =>
+        VaultPath is { } path && AppSettings.TryLoad(KeypasteHome.SettingsPath(_home), out var settings) && settings.QuickUnlockIsOff(path);
+
+    /// <summary>
+    /// Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock, and remembers the choice, so a later
+    /// password unlock does not offer it again.
+    /// </summary>
     internal void StopQuickUnlock()
     {
         VaultIdentity? identity;
@@ -1067,6 +1075,31 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         ForgetQuickUnlock(identity);
+        RememberQuickUnlockOff(off: true);
+    }
+
+    /// <summary>Asks the person to keep this unlock for Windows Hello or Touch ID, as Settings turns it on, and forgets an earlier off once kept.</summary>
+    /// <returns>What came of it, as <see cref="KeepForQuickUnlock"/> says.</returns>
+    internal QuickUnlockOutcome TurnOnQuickUnlock()
+    {
+        var outcome = KeepForQuickUnlock();
+
+        if (outcome == QuickUnlockOutcome.Done)
+        {
+            RememberQuickUnlockOff(off: false);
+        }
+
+        return outcome;
+    }
+
+    private void RememberQuickUnlockOff(bool off)
+    {
+        var settingsPath = KeypasteHome.SettingsPath(_home);
+
+        if (VaultPath is { } path && AppSettings.TryLoad(settingsPath, out var settings) && settings.QuickUnlockIsOff(path) != off)
+        {
+            AppSettings.Save(settingsPath, settings.WithQuickUnlockOff(path, off));
+        }
     }
 
     /// <summary>Drops the quick unlock copy of <paramref name="vault"/>, so only its full unlock opens it next.</summary>

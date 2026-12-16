@@ -87,6 +87,40 @@ public sealed class RememberedVaultsTests : IDisposable
     }
 
     [Fact]
+    public void A_quick_unlock_turned_off_is_written_kept_across_a_read_and_forgotten_with_its_vault()
+    {
+        var forgotten = Existing("forgotten.kdbx");
+        var kept = Existing("kept.kdbx");
+        Remember(forgotten, kept);
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlockOff(forgotten, true).WithQuickUnlockOff(kept, true)));
+
+        Assert.True(AppSettings.Load(settingsFile).QuickUnlockIsOff(forgotten));
+        Assert.True(RememberedVaults.Forget(_home, forgotten));
+
+        var settings = AppSettings.Load(settingsFile);
+        Assert.False(settings.QuickUnlockIsOff(forgotten));
+        Assert.True(settings.QuickUnlockIsOff(kept));
+        Assert.False(settings.WithQuickUnlockOff(kept, false).QuickUnlockIsOff(kept));
+    }
+
+    [Fact]
+    public void A_vault_found_elsewhere_keeps_its_quick_unlock_off()
+    {
+        var gone = Path.Combine(_home, "gone.kdbx");
+        Remember(gone);
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlockOff(gone, true)));
+        var found = Existing(Path.Combine("moved", "vault.kdbx"));
+
+        Assert.True(RememberedVaults.Relocate(_home, gone, found));
+
+        var settings = AppSettings.Load(settingsFile);
+        Assert.True(settings.QuickUnlockIsOff(found));
+        Assert.False(settings.QuickUnlockIsOff(gone));
+    }
+
+    [Fact]
     public void A_missing_vault_found_elsewhere_is_named_by_its_new_file_on_every_list_keeping_its_key_file()
     {
         var gone = Path.Combine(_home, "gone.kdbx");

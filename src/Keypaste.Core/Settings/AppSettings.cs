@@ -105,6 +105,8 @@ public sealed record AppSettings
 
     internal const string AccountVaultPathKey = "path";
     internal const string KindsUsedSectionName = "new_item";
+    internal const string QuickUnlockOffSectionName = "quick_unlock_off";
+    internal const string QuickUnlockOffVaultKey = "vault";
     internal const string KindsUsedVaultKey = "vault";
     internal const string KindsUsedKey = "kinds";
     internal const string UpdatesSectionName = "updates";
@@ -128,6 +130,7 @@ public sealed record AppSettings
 
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
+    private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
     private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
@@ -215,6 +218,10 @@ public sealed record AppSettings
     /// <remarks>One <c>[[account_vault]]</c> section each, since a section's line cannot hold several paths. Nothing in it is an authorization.</remarks>
     public IReadOnlyList<string> AccountVaults { get; init; } = [];
 
+    /// <summary>The vaults whose Windows Hello or Touch ID the person turned off in Settings, each a full path, so a password unlock never offers it again.</summary>
+    /// <remarks>One <c>[[quick_unlock_off]]</c> section each; only turning it on in Settings removes a vault.</remarks>
+    public IReadOnlyList<string> QuickUnlockOff { get; init; } = [];
+
     /// <summary>How many days before an item expires Recommendations lists it, 0 for never.</summary>
     /// <value>Never above <see cref="MaximumExpiryReminderDays"/>; a longer period is shortened on the way in.</value>
     /// <remarks>In its own section, <c>[[recommendations]]</c>, since <c>[[settings]]</c> already holds seven of the eight keys a section may.</remarks>
@@ -293,6 +300,39 @@ public sealed record AppSettings
 
         var kinds = KindsUsedIn(vault).Where(kept => !string.Equals(kept, kind, StringComparison.Ordinal)).Prepend(kind).Take(KindsKept).ToList();
         return this with { KindsUsed = [.. KindsUsed.Where(kept => !ChosenVault.Same(kept.Vault, vault)).Append(new VaultKinds(vault, kinds)).TakeLast(VaultsKept)] };
+    }
+
+    /// <summary>Whether the person turned Windows Hello or Touch ID off for <paramref name="vault"/>.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
+    public bool QuickUnlockIsOff(string vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        return QuickUnlockOff.Any(off => ChosenVault.Same(off, vault));
+    }
+
+    /// <summary>These preferences with Windows Hello or Touch ID turned off for <paramref name="vault"/>, or on again.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
+    public AppSettings WithQuickUnlockOff(string vault, bool off)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        List<string> kept = [.. QuickUnlockOff.Where(known => !ChosenVault.Same(known, vault))];
+
+        if (off)
+        {
+            kept.Add(Path.GetFullPath(vault));
+        }
+
+        return this with { QuickUnlockOff = kept };
+    }
+
+    /// <summary>These preferences with a quick unlock turned off for <paramref name="from"/> turned off for <paramref name="to"/> instead, as a vault found elsewhere keeps it.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="from"/> or <paramref name="to"/> is null.</exception>
+    public AppSettings WithQuickUnlockOffMoved(string from, string to)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+
+        return QuickUnlockIsOff(from) ? WithQuickUnlockOff(from, false).WithQuickUnlockOff(to, true) : this;
     }
 
     /// <summary>These preferences without the kinds made last in <paramref name="vault"/>, as a vault forgotten leaves them.</summary>
@@ -466,6 +506,21 @@ public sealed record AppSettings
         if (held.Count > 0)
         {
             settings = settings with { AccountVaults = held };
+        }
+
+        List<string> off = [];
+
+        foreach (var table in document.Tables.Where(IsQuickUnlockOffSection))
+        {
+            if (TextOf(table, QuickUnlockOffVaultKey) is { } written && ChosenVault.FullPath(written) is { } vault && !off.Exists(known => ChosenVault.Same(known, vault)))
+            {
+                off.Add(vault);
+            }
+        }
+
+        if (off.Count > 0)
+        {
+            settings = settings with { QuickUnlockOff = off };
         }
 
         List<VaultKinds> kindsUsed = [];
@@ -707,12 +762,17 @@ public sealed record AppSettings
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
             }
 
+            foreach (var vault in settings.QuickUnlockOff.Where(CanRecord))
+            {
+                writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
+            }
+
             foreach (var used in settings.KindsUsed.Where(used => writer.CanWrite(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment) && writer.CanWriteStrings(KindsUsedKey, used.Kinds)))
             {
                 writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 writer.BlankLine().Table(table.Name);
 
@@ -821,6 +881,8 @@ public sealed record AppSettings
     private static bool IsShortcutSection(TomlTable table) => string.Equals(table.Name, ShortcutSectionName, StringComparison.Ordinal);
 
     private static bool IsAccountVaultSection(TomlTable table) => string.Equals(table.Name, AccountVaultSectionName, StringComparison.Ordinal);
+
+    private static bool IsQuickUnlockOffSection(TomlTable table) => string.Equals(table.Name, QuickUnlockOffSectionName, StringComparison.Ordinal);
 
     private static bool IsKindsUsedSection(TomlTable table) => string.Equals(table.Name, KindsUsedSectionName, StringComparison.Ordinal);
 

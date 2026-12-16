@@ -1191,7 +1191,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>
     /// After a password unlock, has Windows Hello or Touch ID asked whether to keep this unlock for a quick one, as
-    /// KeePassXC's Windows Hello asks after each, then hands the shell the vault, which is open whatever the answer.
+    /// KeePassXC's Windows Hello asks after each, unless the person turned it off for this vault in Settings, then hands the
+    /// shell the vault, which is open whatever the answer.
     /// </summary>
     /// <remarks>
     /// A screen replaced meanwhile still hands it over while the unlock is the session's own, so the app locks a vault
@@ -1201,7 +1202,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     {
         var unlock = _session.SessionId;
 
-        if (_session.QuickUnlock is not null && !_disposed)
+        if (_session.QuickUnlock is not null && !_disposed && !_session.QuickUnlockTurnedOff)
         {
             IsKeepingQuickUnlock = true;
 

@@ -246,7 +246,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
             try
             {
-                await Task.Run(_session.KeepForQuickUnlock).ConfigureAwait(true);
+                await Task.Run(_session.TurnOnQuickUnlock).ConfigureAwait(true);
             }
             finally
             {
