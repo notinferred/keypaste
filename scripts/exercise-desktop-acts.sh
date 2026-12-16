@@ -13,15 +13,15 @@
 # once, so the first run offers it from KeePassXC's recent databases.
 #
 # The acts, in order, and the acts each needs:
-#   first-run      KeePassXC's database offered on the first run with no terms asked, chosen and unlocked, its
-#                  tour skipped, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
+#   first-run      KeePassXC's database offered by the welcome's Open a KeePass file with no terms asked, chosen
+#                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
 #                  reports are off
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
 #                  `keypaste project use` while the app is locked; `keypaste run` there asks the app,
 #                  and the child it starts receives the field
-#   edit-rerun     the value replaced in the item's Edit, and the next run's child receives the new one project-run
+#   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
 #   approve-deny   Allow off without focus, a click only focusing it, its request allowed once, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
@@ -156,7 +156,7 @@ evidence_field() {
   saved="$(fact_of "$1" field save_ms)"
   got="$(fact_of "$1" field field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
-  if ! measured "$saved"; then contradict 'Add completed and the vault file did not change'
+  if ! measured "$saved"; then contradict 'Return kept the new field and the vault file did not change'
   elif [ -z "$got" ] || [ "$got" = absent ]; then contradict "the vault, read through the CLI, holds no $FIELD on $ENTRY_FIELD"
   elif [ "$got" != "$want" ]; then contradict "the CLI reads a $FIELD whose SHA-256 is $got, not the typed value's $want"
   else pass "the CLI reads the value typed into the item's pane from $ENTRY_FIELD's $FIELD field"
@@ -206,11 +206,11 @@ evidence_edit_rerun() {
   got="$(fact_of "$1" edit-rerun child_field_sha256)"
   old="$(fact_of "$1" setup value1_sha256)"
   new="$(fact_of "$1" setup value2_sha256)"
-  if ! measured "$replaced"; then contradict "Edit's Save completed and the vault file did not change"
-  elif [ "$stored" != "$new" ]; then contradict "after Edit's Save the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
+  if ! measured "$replaced"; then contradict "Return kept the edit and the vault file did not change"
+  elif [ "$stored" != "$new" ]; then contradict "after the edit was kept the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
   elif [ "$got" = "$old" ]; then contradict 'the next run'\''s child still received the old value'
   elif [ "$got" != "$new" ]; then contradict "the next run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
-  else pass "after the value was replaced in the item's Edit, the next keypaste run's child received the new one"
+  else pass "after the value was replaced in place in the item's pane, the next keypaste run's child received the new one"
   fi
 }
 
@@ -382,13 +382,11 @@ perform() {
   fact audit "$(lines_after "$AUDIT" "$lines" 2> /dev/null | tr -d "$CR" || true)"
 }
 
-# out_of_edit: an act that stopped part way through editing an item in place leaves its pane's Cancel showing; Cancel, and
-# Discard when it asks, so the next act starts on the item as it is and not inside the edit.
+# out_of_edit: an act that stopped part way through editing a field in place leaves it open; Esc restores what the item
+# holds, so the next act starts on the item as it is and not inside the edit. A locked window has nothing to restore.
 out_of_edit() {
-  drive wait id:CancelEdit 1 > /dev/null 2>&1 || return 0
-  drive invoke id:CancelEdit > /dev/null 2>&1 || true
-  if drive wait id:ConfirmDiscard 2 > /dev/null 2>&1; then drive invoke id:ConfirmDiscard > /dev/null 2>&1 || true; fi
-  drive wait-gone id:CancelEdit 5 > /dev/null 2>&1 || fact left_in_edit true
+  drive wait id:LockButton 1 > /dev/null 2>&1 || return 0
+  drive key Escape > /dev/null 2>&1 || true
 }
 
 # screenshot <name> [window title]: the app's window, or the one titled, as <name>.png.
@@ -552,6 +550,18 @@ unlock_with() { drive focus id:Password && drive type "$1" && drive key Return &
 chosen_vault() { sed -n 's/^vault = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1; }
 # The project's page: Projects opens the vault's first project, its only one here.
 open_project() { go PlaceEnvironments && drive wait id:ProjectTitle 30; }
+
+# clear_secret <length>: empties the secret field being edited, whose caret starts after its stored value; the editor has
+# no selection, so Home and then Delete once for each character.
+clear_secret() {
+  local _
+  drive key Home || return 1
+  for _ in $(seq 1 "$1"); do drive key Delete > /dev/null || return 1; done
+  echo "deleted $1 characters"
+}
+
+# A real click on the main window that changes nothing: the sidebar's list of places, or the icon rail's in a narrow window.
+click_main() { drive click id:Nav 2> /dev/null || drive click id:RailNav; }
 
 # --- the vault through the CLI --------------------------------------------------------------------
 
@@ -1087,7 +1097,8 @@ act_first_run() {
   if [ "$PLATFORM" = linux ]; then attempt accessibility enable_accessibility || return 1; fi
   attempt launch app_launch || return 1
   attempt window drive window 120 || return 1
-  # Nothing asks for the terms at launch: the welcome comes first.
+  # Nothing asks for the terms at launch: the welcome comes first, and its Open a KeePass file lists KeePassXC's databases.
+  attempt open-keepass drive invoke id:OpenKeePassFile || return 1
   attempt keepassxc-list drive find id:KeePassXcList || return 1
   attempt choose drive click "id:KeePassXc:${VAULT_NAME%.kdbx}" || return 1
   # Choosing the database leaves the focus on its list, so the password field is clicked as a person does.
@@ -1096,30 +1107,29 @@ act_first_run() {
   # Timed inside the driver, from Return to the item list, since starting a driver can take longer than an unlock.
   attempt unlock drive key-wait Return "$ENTRY_FIELD" 120 || return 1
   fact unlock_ms "$(step_detail "$OUT" first-run unlock | sed -n 's/.* \([0-9][0-9]*\) ms after .*/\1/p')"
+  # On a Mac whose app offers the terminal link, first run asks about it once the vault is open; Continue leaves it off.
+  if drive wait id:TerminalContinue 5 > /dev/null 2>&1; then attempt terminal-step drive invoke id:TerminalContinue || return 1; fi
   attempt unlocked drive find id:LockButton || return 1
-  # A vault keypaste hasn't opened on this computer shows the tour once, over the window; Skip tour ends it.
-  attempt tour-skip drive invoke id:SkipTour || return 1
   fact chosen_vault "$(chosen_vault)"
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   fact terms_agreed "$(sed -n 's/^terms = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   attempt settings go RailSettings || return 1
-  attempt diagnostics go SectionDiagnostics || return 1
+  attempt about go SectionAbout || return 1
+  attempt diagnostics drive invoke id:OpenDiagnostics || return 1
   # Nothing turned crash reports on, so Diagnostics keeps none.
   attempt crash-reports-none says id:CrashReportsSummary 'Send crash reports is off, so none are kept.' || return 1
 }
 
 act_field() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  attempt entry-menu drive invoke id:EntryMenu || return 1
-  # A menu's items offer no invoke to the drivers, so each is clicked, as a person does.
-  # Add field… turns the item's pane into its editor with one new field, the only one on this item, so its name and value are the
-  # only ones there; named like a secret, it stays hidden, so its value is the masked input. Save is the pane toolbar's.
-  attempt add-field drive click id:AddField || return 1
+  # Add field starts one new hidden row in place, its name taking the keyboard; its value is the secret editor beside it,
+  # which a click gives the keyboard, and Return keeps the row with one save.
+  attempt add-field drive invoke id:AddEditedField || return 1
   attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
-  attempt value-focus drive focus id:EditedFieldValue || return 1
+  attempt value-focus drive click id:EditedFieldValue || return 1
   attempt value drive type "$VALUE1" || return 1
-  saved save_ms add drive invoke id:SaveEdit || return 1
+  saved save_ms add drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
 }
 
@@ -1133,15 +1143,16 @@ act_notes_flag() {
 }
 
 act_project_run() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # A tag is added in the item's in-place editor; its first Save only says which project the tag puts the item in, and Save again writes it.
-  attempt edit drive invoke id:EditItem || return 1
+  # A click on the Tags row edits the tags in place. Clicking away keeps them: the first keep only says which project the tag
+  # puts the item in, and the second writes it. The edit hint above the rows is a click away that starts no other edit.
+  attempt edit drive click id:TagsRow || return 1
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
   attempt add-tag drive invoke id:EditAddTag || return 1
-  attempt save-asks drive invoke id:SaveEdit || return 1
+  attempt save-asks drive click id:EditHint || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
-  saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
+  saved tagged_ms confirm-tag drive click id:EditHint || return 1
   attempt project open_project || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
@@ -1157,14 +1168,14 @@ act_project_run() {
 }
 
 act_edit_rerun() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # Edit turns the item's pane into inputs in place behind the toolbar's one Save; the item's one custom field is hidden, so its
-  # value box starts empty, keeping the value unless one is typed.
-  attempt edit drive invoke id:EditItem || return 1
-  attempt value-focus drive focus id:EditedFieldValue || return 1
+  # A click on the item's one custom field, by its name since its hidden value is drawn with no accessible element, edits it
+  # in place with the stored value loaded and the keyboard after it; the value is emptied, the new one typed, and Return keeps it.
+  attempt edit drive click "$FIELD" || return 1
+  attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
-  saved replaced_ms save drive invoke id:SaveEdit || return 1
+  saved replaced_ms save drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt project open_project || return 1
   run_child
@@ -1211,7 +1222,7 @@ act_approve_deny() {
   attempt prompt drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   screenshot approve-prompt "$PROMPT"
   # A real click on the app's main window takes focus with no second app; however long the prompt waits without focus, no allow can be pressed.
-  attempt main-front drive click id:RailNav || { mcp_finish; return 1; }
+  attempt main-front click_main || { mcp_finish; return 1; }
   allow_reading 'not enabled' 15 > /dev/null
   sleep 2
   fact allow_unfocused "$(allow_reading 'not enabled' 0)"
@@ -1246,7 +1257,7 @@ act_approve_deny() {
 act_restore() {
   local file
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
   # History sits in Details, closed at the foot of the item's pane.
   attempt details drive check id:DetailsToggle on || return 1
@@ -1291,12 +1302,10 @@ act_restore() {
 act_change_access() {
   attempt settings go RailSettings || return 1
   attempt this-vault go SectionThisVault || return 1
-  attempt access-form drive invoke id:OpenAccessForm || return 1
+  # Unlock methods' Change… beside the password opens the form that changes it.
+  attempt access-form drive invoke id:ChangePassword || return 1
   attempt current-focus drive focus id:CurrentPassword || return 1
   attempt current drive type "$PASSWORD" || return 1
-  # A closed list's choices are not in the tree until it opens, so Down moves from Keep to Set a new master password.
-  attempt set-new-focus drive focus id:PasswordChange || return 1
-  attempt set-new drive key Down || return 1
   attempt new-focus drive focus id:AccessNewPassword || return 1
   attempt new drive type "$NEW_MASTER" || return 1
   attempt confirm-focus drive focus id:AccessConfirmPassword || return 1
