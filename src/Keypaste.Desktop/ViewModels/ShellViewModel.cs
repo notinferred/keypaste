@@ -175,7 +175,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
+            authority.UntilLockedChanged += OnUntilLockedChanged;
         }
+
+        AccessStrip = new AccessStripViewModel(
+            () => Authority?.UntilLockedHeld() ?? [],
+            SavedRulesOf,
+            agent => Authority?.EndUntilLocked(agent) ?? 0,
+            ReviewAccess);
 
         if (authority is not null && _session.Identity is { } identity)
         {
@@ -1749,6 +1756,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void OnStatusTick()
     {
         ReadAuthority();
+        AccessStrip.Refresh();
         CountWhenAVaultChanged();
 
         // A vault's mark for unsaved changes follows a save that failed, which no event names.
@@ -2269,7 +2277,41 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// you are editing the item there, whose form is left as it is.
     /// </summary>
     /// <summary>A rule changed in this app may give agents a guessed field without asking, or stop giving one, so Security checks again.</summary>
-    private void OnRulesChanged(object? sender, EventArgs e) => Post(() => Recommendations.Check());
+    private void OnRulesChanged(object? sender, EventArgs e) => Post(() =>
+    {
+        Recommendations.Check();
+        AccessStrip.Refresh();
+    });
+
+    private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(() =>
+    {
+        if (!_disposed)
+        {
+            AccessStrip.Refresh();
+        }
+    });
+
+    /// <summary>The access strip at the window's foot: agents holding an Always allow until the vault locks.</summary>
+    internal AccessStripViewModel AccessStrip { get; }
+
+    /// <summary>How many Always allows an agent has saved as rules, which outlast the lock and the strip's End.</summary>
+    private int SavedRulesOf(string agent) =>
+        Authority is { } authority && authority.TryRules(out var rules, out _)
+            ? rules.AnswersOf(agent).Count(answer => answer.Rule == Core.Agents.AccessRule.Allow)
+            : 0;
+
+    /// <summary>The strip's Review: Agents on the one agent holding access, or Agents when several do.</summary>
+    private void ReviewAccess(string? agent)
+    {
+        if (agent is null)
+        {
+            Current = Destinations.Of(DestinationKind.AgentActivity);
+        }
+        else
+        {
+            OpenAgentSettings(agent);
+        }
+    }
 
     private void OnTerminalEdited(object? sender, EditDone done) => Post(() =>
     {
@@ -2419,6 +2461,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
+            Authority.UntilLockedChanged -= OnUntilLockedChanged;
         }
 
         Recommendations.Dispose();

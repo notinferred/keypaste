@@ -158,6 +158,22 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <returns>Its answers, none while the vault is locked.</returns>
     public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => Live() is null ? [] : _inner.UntilLockedOf(agent);
 
+    /// <summary>Every Always allow held until the vault locks, for every agent, while a session is live.</summary>
+    /// <returns>The answers, none while the vault is locked.</returns>
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedHeld() => Live() is null ? [] : _inner.UntilLockedHeld();
+
+    /// <summary>Ends every Always allow one agent holds until the vault locks, as the person's End does, and records each; its saved rules stay.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>How many ended.</returns>
+    public int EndUntilLocked(string agent) => _inner.EndUntilLocked(agent);
+
+    /// <summary>Raised after an Always allow that lasts until the vault locks is held or ends, on the thread that changed it.</summary>
+    public event EventHandler? UntilLockedChanged
+    {
+        add => _inner.UntilLockedChanged += value;
+        remove => _inner.UntilLockedChanged -= value;
+    }
+
     /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget on the agent's page does, and records it.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>

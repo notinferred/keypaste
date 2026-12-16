@@ -14,7 +14,7 @@ internal static class DesignShots
     /// <summary>Each shot and the frame that draws it.</summary>
     internal static IReadOnlyDictionary<string, string> Frames { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["app-01-main"] = "10-secrets-login",
+        ["app-01-main"] = "10a-secrets-access-strip",
         ["app-02-no-access"] = "01-all-items",
         ["app-03-hover"] = "10h-secrets-hover",
         ["app-04-editing"] = "20-secrets-edit",

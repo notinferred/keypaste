@@ -89,6 +89,22 @@ public sealed partial class ApproverHandler
     /// <returns>Its answers.</returns>
     public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => _untilLocked.Of(agent);
 
+    /// <summary>Every Always allow that lasts until the vault locks, for every agent.</summary>
+    /// <returns>The answers, in no order.</returns>
+    public IReadOnlyList<UntilLockedAnswer> UntilLockedHeld() => _untilLocked.All();
+
+    /// <summary>Ends every Always allow one agent holds until the vault locks, as the person's End does; its saved rules stay.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>How many ended.</returns>
+    public int EndUntilLocked(string agent) => _untilLocked.EndByPerson(agent);
+
+    /// <summary>Raised after an Always allow that lasts until the vault locks is held or ends, on the thread that changed it.</summary>
+    public event EventHandler? UntilLockedChanged
+    {
+        add => _untilLocked.Changed += value;
+        remove => _untilLocked.Changed -= value;
+    }
+
     /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>

@@ -279,6 +279,8 @@ When an agent asks, a card shows who is asking and what, the item, what keypaste
 
 One quiet line under the answers says what Always allow keeps and how long; Every agent's Always allow lasts chooses Until the vault locks, the default, or Until I remove it, and a change applies only to answers given afterwards. Answers kept before keypaste 1.0.1 stay until you remove them.
 
+While an agent holds an Always allow that lasts until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends those answers at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
+
 Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. A card that runs out of time says "Expired, nothing was given" until you dismiss it.
 
 A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.

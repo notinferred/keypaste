@@ -67,6 +67,7 @@ public static class Strings
     public static string Advanced => Manager.GetString("Advanced", CultureInfo.CurrentUICulture)!;
     public static string Agent => Manager.GetString("Agent", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
+    public static string AgentAccessStrip => Manager.GetString("AgentAccessStrip", CultureInfo.CurrentUICulture)!;
     public static string AgentSettingsLabel => Manager.GetString("AgentSettingsLabel", CultureInfo.CurrentUICulture)!;
     public static string AgentWaitsValue => Manager.GetString("AgentWaitsValue", CultureInfo.CurrentUICulture)!;
     public static string Agents => Manager.GetString("Agents", CultureInfo.CurrentUICulture)!;
@@ -78,6 +79,7 @@ public static class Strings
     public static string AgentsGetOnlyTheCurrentCode => Manager.GetString("AgentsGetOnlyTheCurrentCode", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetWhatItsFieldGives => Manager.GetString("AgentsGetWhatItsFieldGives", CultureInfo.CurrentUICulture)!;
     public static string AgentsGetWhatXGives => Manager.GetString("AgentsGetWhatXGives", CultureInfo.CurrentUICulture)!;
+    public static string AgentsHaveAccessUntilLockValue => Manager.GetString("AgentsHaveAccessUntilLockValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeAnItemsHostFieldAndWhichItemsItReferences => Manager.GetString("AgentsSeeAnItemsHostFieldAndWhichItemsItReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsSeeHostsAndReferences => Manager.GetString("AgentsSeeHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string AgentsWithTheSameNameShareRules => Manager.GetString("AgentsWithTheSameNameShareRules", CultureInfo.CurrentUICulture)!;
@@ -351,6 +353,7 @@ public static class Strings
     public static string EmailExample => Manager.GetString("EmailExample", CultureInfo.CurrentUICulture)!;
     public static string Empty => Manager.GetString("Empty", CultureInfo.CurrentUICulture)!;
     public static string EmptyTrash => Manager.GetString("EmptyTrash", CultureInfo.CurrentUICulture)!;
+    public static string End => Manager.GetString("End", CultureInfo.CurrentUICulture)!;
     public static string EndToEndEncryptedTheKeyLivesX3e20ff => Manager.GetString("EndToEndEncryptedTheKeyLivesX3e20ff", CultureInfo.CurrentUICulture)!;
     public static string Engine => Manager.GetString("Engine", CultureInfo.CurrentUICulture)!;
     public static string EnterFullScreen => Manager.GetString("EnterFullScreen", CultureInfo.CurrentUICulture)!;
@@ -487,6 +490,7 @@ public static class Strings
     public static string GuessedTypesAgentsGetWithoutAskingHelp => Manager.GetString("GuessedTypesAgentsGetWithoutAskingHelp", CultureInfo.CurrentUICulture)!;
     public static string HardwareKey => Manager.GetString("HardwareKey", CultureInfo.CurrentUICulture)!;
     public static string HasAOneTimeCode => Manager.GetString("HasAOneTimeCode", CultureInfo.CurrentUICulture)!;
+    public static string HasAccessUntilLockValue => Manager.GetString("HasAccessUntilLockValue", CultureInfo.CurrentUICulture)!;
     public static string HasAnAttachment => Manager.GetString("HasAnAttachment", CultureInfo.CurrentUICulture)!;
     public static string HasAttachment => Manager.GetString("HasAttachment", CultureInfo.CurrentUICulture)!;
     public static string HasField => Manager.GetString("HasField", CultureInfo.CurrentUICulture)!;
@@ -804,6 +808,7 @@ public static class Strings
     public static string OneLineOfThisLogCouldNotBeRead => Manager.GetString("OneLineOfThisLogCouldNotBeRead", CultureInfo.CurrentUICulture)!;
     public static string OneMinute => Manager.GetString("OneMinute", CultureInfo.CurrentUICulture)!;
     public static string OneResult => Manager.GetString("OneResult", CultureInfo.CurrentUICulture)!;
+    public static string OneSavedRule => Manager.GetString("OneSavedRule", CultureInfo.CurrentUICulture)!;
     public static string OneStage => Manager.GetString("OneStage", CultureInfo.CurrentUICulture)!;
     public static string OneTimeCode => Manager.GetString("OneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string OneTimeCodesAndAttachmentsStay => Manager.GetString("OneTimeCodesAndAttachmentsStay", CultureInfo.CurrentUICulture)!;
@@ -950,6 +955,7 @@ public static class Strings
     public static string ReturnUnlocks => Manager.GetString("ReturnUnlocks", CultureInfo.CurrentUICulture)!;
     public static string ReturnUnlocksEscCloses => Manager.GetString("ReturnUnlocksEscCloses", CultureInfo.CurrentUICulture)!;
     public static string Reveal => Manager.GetString("Reveal", CultureInfo.CurrentUICulture)!;
+    public static string Review => Manager.GetString("Review", CultureInfo.CurrentUICulture)!;
     public static string ReviewAgain => Manager.GetString("ReviewAgain", CultureInfo.CurrentUICulture)!;
     public static string ReviewAndMerge => Manager.GetString("ReviewAndMerge", CultureInfo.CurrentUICulture)!;
     public static string ReviewValueAgain => Manager.GetString("ReviewValueAgain", CultureInfo.CurrentUICulture)!;
@@ -992,6 +998,7 @@ public static class Strings
     public static string SavedIn => Manager.GetString("SavedIn", CultureInfo.CurrentUICulture)!;
     public static string SavedLoginsThatMatchThisSite => Manager.GetString("SavedLoginsThatMatchThisSite", CultureInfo.CurrentUICulture)!;
     public static string SavedOneVariableInValue => Manager.GetString("SavedOneVariableInValue", CultureInfo.CurrentUICulture)!;
+    public static string SavedRulesValue => Manager.GetString("SavedRulesValue", CultureInfo.CurrentUICulture)!;
     public static string SavedSearches => Manager.GetString("SavedSearches", CultureInfo.CurrentUICulture)!;
     public static string SavedVariableInValue => Manager.GetString("SavedVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;

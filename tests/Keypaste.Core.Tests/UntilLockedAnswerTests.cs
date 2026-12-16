@@ -405,6 +405,61 @@ public sealed class UntilLockedAnswerTests : IDisposable
             line => Assert.Equal(_agent, line.GetProperty("client").GetProperty("label").GetString()));
     }
 
+    /// <summary>The access strip's End: the agent's answers held until the vault locks end at once and are recorded, its saved rules and another agent's answers stay.</summary>
+    [Fact]
+    public async Task End_ends_only_the_agents_answers_until_locked_and_its_saved_rules_stay()
+    {
+        const string other = "cursor";
+        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, _owner.Id("gitlab"), "password", AccessRule.Allow), confirmed: true);
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await _owner.RequestAsync("work/github", "password");
+        await _owner.RequestAsync("work/github", "password", label: other);
+        var saved = _rules.Rules;
+
+        var ended = _owner.Authority.EndUntilLocked(_agent);
+        _channel.Answer = ApprovalAnswer.Denied;
+        var next = await _owner.RequestAsync("work/github", "password");
+        var stillSaved = await _owner.RequestAsync("work/gitlab", "password");
+
+        Assert.Equal(1, ended);
+        Assert.Equal(UntilLockedAnswers.EndedByPerson, Ended().GetProperty("reason").GetString());
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (next.Decision, next.Method));
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (stillSaved.Decision, stillSaved.Method));
+        Assert.Equal(saved, _rules.Rules);
+        Assert.Equal(other, Assert.Single(_owner.Authority.UntilLockedHeld()).Agent);
+    }
+
+    /// <summary>What the access strip reads: every agent's answers while the vault is unlocked, a change told as an answer is given, and none once it locks.</summary>
+    [Fact]
+    public async Task Every_answer_held_is_listed_and_each_change_is_told_until_the_lock_ends_them()
+    {
+        var told = 0;
+        _owner.Authority.UntilLockedChanged += (_, _) => Interlocked.Increment(ref told);
+        Assert.Empty(_owner.Authority.UntilLockedHeld());
+
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await _owner.RequestAsync("work/github", "password");
+        var afterAnswer = Volatile.Read(ref told);
+        var held = _owner.Authority.UntilLockedHeld();
+        _owner.Lifetime.End();
+
+        Assert.Equal(1, afterAnswer);
+        Assert.Equal(_agent, Assert.Single(held).Agent);
+        Assert.Equal(2, Volatile.Read(ref told));
+        Assert.Empty(_owner.Authority.UntilLockedHeld());
+    }
+
+    [Fact]
+    public void End_for_an_agent_holding_nothing_ends_nothing_and_tells_nothing()
+    {
+        var answers = new UntilLockedAnswers();
+        var told = 0;
+        answers.Changed += (_, _) => told++;
+
+        Assert.Equal(0, answers.EndByPerson(_agent));
+        Assert.Equal(0, told);
+    }
+
     private System.Text.Json.JsonElement Ended() =>
         Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "until-locked-ended");
 

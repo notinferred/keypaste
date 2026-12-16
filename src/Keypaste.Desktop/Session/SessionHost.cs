@@ -128,6 +128,9 @@ internal sealed class SessionHost : IDisposable
     /// <summary>Raised, on whichever thread made it, once a browser's pairing is made or removed for this computer.</summary>
     internal event EventHandler? PairingsChanged;
 
+    /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
+    internal event EventHandler? UntilLockedChanged;
+
     /// <summary>The endpoint being served, or null.</summary>
     internal string? Endpoint { get; private set; }
 
@@ -318,6 +321,35 @@ internal sealed class SessionHost : IDisposable
         }
 
         return hosted?.UntilLockedOf(agent) ?? [];
+    }
+
+    /// <summary>Every agent's Always allows held until the vault locks, none while nothing here answers agents.</summary>
+    /// <returns>The answers.</returns>
+    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld()
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.UntilLockedHeld() ?? [];
+    }
+
+    /// <summary>Ends every Always allow one agent holds until the vault locks, and records each; its saved rules stay.</summary>
+    /// <param name="agent">The agent's name.</param>
+    /// <returns>How many ended.</returns>
+    internal int EndUntilLocked(string agent)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.EndUntilLocked(agent) ?? 0;
     }
 
     /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget does, and records it.</summary>
@@ -532,7 +564,7 @@ internal sealed class SessionHost : IDisposable
                 return;
             }
 
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started);
+            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
             _hosted = hosted;
 
             // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -696,6 +728,10 @@ internal sealed class SessionHost : IDisposable
 
         internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => AnswersAgents && _server.Authority.ForgetUntilLocked(answer);
 
+        internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld() => AnswersAgents ? _server.Authority.UntilLockedHeld() : [];
+
+        internal int EndUntilLocked(string agent) => AnswersAgents ? _server.Authority.EndUntilLocked(agent) : 0;
+
         internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) =>
             AnswersAgents ? _server.Authority.ChangeRules(agent, change, Surface, out _) : new RulesChangeReply(false, _notAnswering);
 
@@ -735,7 +771,8 @@ internal sealed class SessionHost : IDisposable
             PromptTurns? turns,
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
             Func<IReadOnlyList<UnlockedVault>>? otherVaults,
-            Action<SessionAuthority>? started)
+            Action<SessionAuthority>? started,
+            Action? untilLockedChanged = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
@@ -785,6 +822,11 @@ internal sealed class SessionHost : IDisposable
                     BrowserPairings = pairings,
                 });
                 started?.Invoke(server.Authority);
+
+                if (untilLockedChanged is not null)
+                {
+                    server.Authority.UntilLockedChanged += (_, _) => untilLockedChanged();
+                }
 
                 string? launchFailure = null;
 
