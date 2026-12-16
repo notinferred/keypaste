@@ -1754,7 +1754,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         Task<T> queued;
 
-        Interlocked.Increment(ref _writesInFlightEverywhere);
+        lock (_writingEverywhere)
+        {
+            _writingEverywhere[this] = _writingEverywhere.GetValueOrDefault(this) + 1;
+        }
 
         lock (_writeQueue)
         {
@@ -1767,7 +1770,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     }
                     finally
                     {
-                        Interlocked.Decrement(ref _writesInFlightEverywhere);
+                        lock (_writingEverywhere)
+                        {
+                            if (--_writingEverywhere[this] == 0)
+                            {
+                                _writingEverywhere.Remove(this);
+                            }
+                        }
                     }
                 },
                 CancellationToken.None,
@@ -1815,10 +1824,28 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Whether a write <see cref="WriteAsync{T}"/> started is still being made and saved.</summary>
     internal bool IsWriting => Volatile.Read(ref _writesInFlight) > 0;
 
-    private static int _writesInFlightEverywhere;
+    // Each session with a write still running on the thread pool, and how many.
+    private static readonly Dictionary<AppVaultSession, int> _writingEverywhere = [];
 
-    /// <summary>Whether a write <see cref="WriteAsync{T}"/> started for any vault in this process is still being made and saved, until its work ends on the thread pool.</summary>
-    internal static bool AnyWriting => Volatile.Read(ref _writesInFlightEverywhere) > 0;
+    /// <summary>
+    /// The vaults of the sessions not yet disposed whose write <see cref="WriteAsync{T}"/> started is still being made and saved, until its
+    /// work ends on the thread pool; a disposed session's write no longer belongs to anyone waiting for Saved.
+    /// </summary>
+    internal static IReadOnlyList<string> WritingVaults
+    {
+        get
+        {
+            AppVaultSession[] writing;
+
+            lock (_writingEverywhere)
+            {
+                writing = [.. _writingEverywhere.Keys];
+            }
+
+            // Read outside the lock, since VaultPath takes the session's own gate, which a write may hold while it starts another.
+            return [.. writing.Where(session => !Volatile.Read(ref session._disposed)).Select(session => session.VaultPath ?? "(no vault)")];
+        }
+    }
 
     /// <summary>Raised on the caller's thread as a <see cref="WriteAsync{T}"/> starts and as it ends.</summary>
     internal event EventHandler? WritingChanged;

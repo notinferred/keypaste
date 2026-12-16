@@ -123,7 +123,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         _tools = tools;
 
         ResumeCommand = new AsyncRelayCommand(ResumeAsync, () => !Busy && OffersQuickUnlock);
-        BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => !Busy && IsOpening);
+        BrowseCommand = new AsyncRelayCommand(BrowseAsync, () => !Busy && (IsOpening || OffersOpenAFile));
         LocateMissingCommand = new AsyncRelayCommand(LocateMissingAsync);
         ForgetMissingCommand = new RelayCommand(ForgetMissing);
         StartCreateCommand = new AsyncRelayCommand(StartCreateAsync, () => !Busy && IsOpening);
@@ -270,7 +270,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     internal bool HasRecent => Recent.Count > 0;
 
     /// <summary>Opens the picker for an existing vault, from Browse or <c>Ctrl/Cmd+O</c>.</summary>
-    /// <remarks>Off wherever Browse is hidden, so the chord cannot reach past a create or restore form.</remarks>
+    /// <remarks>Off wherever no control opens a file, so the chord cannot reach past the lock screen's create form or a restore form; the vault screen's create form offers Open a file…, and the chord with it.</remarks>
     internal AsyncRelayCommand BrowseCommand { get; }
 
     /// <summary>Opens the save picker and, if a path comes back, shows the create fields.</summary>

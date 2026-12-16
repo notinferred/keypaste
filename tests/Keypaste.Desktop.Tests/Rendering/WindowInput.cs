@@ -22,10 +22,10 @@ internal static class WindowInput
             () =>
             {
                 Dispatcher.UIThread.RunJobs();
-                return !AppVaultSession.AnyWriting;
+                return AppVaultSession.WritingVaults.Count == 0;
             },
             TimeSpan.FromSeconds(30),
-            "a save the window started had not finished after 30 seconds");
+            () => $"a save the window started had not finished after 30 seconds: {string.Join(", ", AppVaultSession.WritingVaults)}");
         Dispatcher.UIThread.RunJobs();
     }
 

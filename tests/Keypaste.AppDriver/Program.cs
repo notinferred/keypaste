@@ -46,8 +46,8 @@ namespace Keypaste.AppDriver;
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
-/// a headless display: <c>prompt</c> prints what the window shows and <c>prompt withdrawn</c> when it
-/// comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
+/// a headless display: <c>prompt</c> prints what the window shows, <c>prompt expired</c> when its asker gives up or its time
+/// runs out and it stays up saying so, and <c>prompt withdrawn</c> when it comes down, and the lines <c>once</c>, <c>always</c>, <c>allow</c>, <c>deny</c> and <c>close</c> click its buttons through
 /// the display's hit-testing or close it, so <c>DesktopApprovalTests</c> can answer a
 /// real request as a person would. <c>type</c> types <c>KEYPASTE_DRIVER_NEW_PASSWORD</c> into a value prompt and
 /// <c>frame</c> saves the prompt on screen as a PNG, which scripts/demo/capture-demo.py records the demo with.
@@ -360,10 +360,11 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry, username);
 
-            // One field at a time, as the pane edits them in place: each is kept, and saved, before the next starts.
+            // One field at a time, as the pane edits them in place: each is kept, and saved, before the next starts. The password is
+            // typed over only when KEYPASTE_DRIVER_NEW_PASSWORD gives one, since an empty one would remove the item's password.
             if (!EditInPlace(entries, detail, ItemParts.Notes, () => detail.DraftNotes = notes)
                 || !EditInPlace(entries, detail, ItemParts.Url, () => detail.DraftUrl = url)
-                || !EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, _newPassword)))
+                || (_newPassword.Length > 0 && !EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, _newPassword))))
             {
                 return Refused(entries.Error);
             }
