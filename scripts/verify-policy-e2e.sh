@@ -20,7 +20,8 @@ readonly MASTER='ci-policy-master-pw'
 readonly SECRET='SENTINEL-POLICY-DEPLOY-KEY-a91d3e'
 readonly OTHER='SENTINEL-POLICY-OTHER-KEY-b02e4f'
 readonly LABEL='ci-probe'
-readonly ENTRY='env/ci/.env'
+# Each project variable is an item of its own, env/<project>/<KEY>.
+readonly PROJECT_ITEMS='env/ci'
 
 # shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -81,7 +82,7 @@ changes_drawn() { grep -c '^edit-prompt command=' "$HOLD_OUT" 2>/dev/null || tru
 
 # A bridge here is labelled ci-probe and exposed to env/**, unless the call says otherwise.
 ask() {
-  local id="$1" field="$2" out="$3" entry="${ENTRY}" label=(--client-label "$LABEL") expose=(--expose 'env/**')
+  local id="$1" field="$2" out="$3" entry="$PROJECT_ITEMS/$2" label=(--client-label "$LABEL") expose=(--expose 'env/**')
   shift 3
   case " $* " in *" --entry "*) entry="$2"; shift 2 ;; esac
   case " $* " in *" --unlabelled "*) label=(); shift ;; esac
