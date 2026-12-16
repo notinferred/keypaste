@@ -493,8 +493,9 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.All(lines, line => Assert.Equal("session-one", line.GetProperty("session").GetString()));
     }
 
+    /// <summary>A run asked while an agent's card is up waits its turn in the one line, and is asked once that card is answered (T-11).</summary>
     [Fact]
-    public async Task A_run_while_an_agent_is_being_asked_is_refused_rather_than_queued()
+    public async Task A_run_while_an_agent_is_being_asked_waits_its_turn_and_is_asked_after()
     {
         _fixture.Channel.Hold = true;
         await using var owner = StartOwner(handler: CredentialHandler());
@@ -515,15 +516,21 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             Token).AsTask();
         await _fixture.Channel.Waiting.WaitAsync(_wait, Token);
 
-        var reply = await runner.ReleaseEnvAsync(Request("session-one"), Token);
+        var run = runner.ReleaseEnvAsync(Request("session-one"), Token).AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Token);
 
-        Assert.NotNull(reply);
-        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
-        Assert.Contains("another request is waiting", reply.Reason, StringComparison.Ordinal);
+        Assert.False(run.IsCompleted, "the run was answered while the agent's card was still up");
         Assert.Equal(1, _fixture.Channel.Asked);
 
-        _lifetime!.End();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Release();
         await credential.WaitAsync(_wait, Token);
+        var reply = await run.WaitAsync(_wait, Token);
+
+        Assert.NotNull(reply);
+        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
+        Assert.Equal(2, _fixture.Channel.Asked);
+        Assert.IsType<EnvReleasePrompt>(_fixture.Channel.LastEnvPrompt);
     }
 
     [Fact]

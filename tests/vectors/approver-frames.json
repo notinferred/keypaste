@@ -26,11 +26,11 @@
     },
     {
       "name": "AttachRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"]}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true}"
     },
     {
       "name": "AttachRequestFrame.browser",
-      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\"}"
+      "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"browser\":\"browser@keypaste.com\",\"hears_places\":true}"
     },
     {
       "name": "AttachReplyFrame",
@@ -139,6 +139,10 @@
     {
       "name": "WithdrawFrame",
       "frame": "{\"v\":3,\"kind\":\"withdraw\"}"
+    },
+    {
+      "name": "WaitingFrame",
+      "frame": "{\"v\":3,\"kind\":\"waiting\",\"place\":2}"
     },
     {
       "name": "EditRequestFrame.add",
