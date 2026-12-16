@@ -69,7 +69,7 @@ public readonly record struct KdbxHeader
         ArgumentException.ThrowIfNullOrEmpty(path);
 
         Span<byte> prefix = stackalloc byte[12];
-        using (FileStream stream = File.OpenRead(path))
+        using (FileStream stream = Internal.VaultFiles.OpenRead(path))
         {
             if (stream.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false) < prefix.Length)
             {
@@ -106,7 +106,7 @@ public readonly record struct KdbxHeader
 
         try
         {
-            using var file = File.OpenRead(path);
+            using var file = Internal.VaultFiles.OpenRead(path);
             file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

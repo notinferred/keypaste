@@ -592,7 +592,7 @@ public sealed class Vault : IDisposable
 
     private static Vault Reread(string path, KeePassInterop.KeyCopy key, VaultClaim? claim, Vault copyOf)
     {
-        var bytes = File.ReadAllBytes(path);
+        var bytes = VaultFiles.ReadAllBytes(path);
 
         if (KdbxHeader.Of(bytes) is not { FormatMajorVersion: >= 4 })
         {
@@ -647,7 +647,7 @@ public sealed class Vault : IDisposable
 
             try
             {
-                bytes = File.ReadAllBytes(Path);
+                bytes = VaultFiles.ReadAllBytes(Path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -4661,7 +4661,7 @@ public sealed class Vault : IDisposable
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(Path);
+            bytes = VaultFiles.ReadAllBytes(Path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
