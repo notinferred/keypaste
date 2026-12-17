@@ -87,6 +87,60 @@ public sealed class BundledFontTests
         window.Close();
     });
 
+    /// <summary>
+    /// A key symbol, arrow or mark Gantari lacks draws in the bundled JetBrains Mono before any system font, so every machine
+    /// shows the same glyph.
+    /// </summary>
+    [Fact]
+    public Task A_symbol_Gantari_lacks_falls_back_to_the_bundled_mono() => HeadlessSession.On(() =>
+    {
+        Assert.True(FontManager.Current.TryMatchCharacter('⌘', FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, Sans, CultureInfo.InvariantCulture, out var typeface));
+        Assert.Equal(Mono.Name, typeface.FontFamily.Name);
+    });
+
+    /// <summary>Every symbol the app's words and controls show has a glyph in a bundled face, so none depends on the system's fonts.</summary>
+    [Fact]
+    public Task Every_symbol_the_app_shows_has_a_bundled_glyph() => HeadlessSession.On(() =>
+    {
+        var faces = new[] { Sans, Mono }.Select(family => FontManager.Current.TryGetGlyphTypeface(new Typeface(family), out var face) ? face : throw new InvalidOperationException(family + " does not resolve")).ToArray();
+
+        var missing = SymbolsTheAppShows()
+            .Where(symbol => !_drawnBySystem.Contains(symbol) && !faces.Any(face => face.CharacterToGlyphMap.ContainsGlyph(symbol)))
+            .Select(symbol => $"U+{symbol:X4} {(char)symbol}");
+
+        Assert.Empty(missing);
+    });
+
+    // ↵, Copy's key in DESIGN, is in neither bundled face, so it still draws from the system's fonts.
+    private static readonly HashSet<int> _drawnBySystem = ['↵'];
+
+    /// <summary>Each symbol, arrow and mark in the desktop app's views, themes and code: what is not a letter, digit or space of ASCII or any script.</summary>
+    private static IEnumerable<int> SymbolsTheAppShows()
+    {
+        var source = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
+
+        return Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".resx", StringComparison.Ordinal))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .SelectMany(File.ReadAllText)
+            .Where(character => character > '~' && !char.IsLetterOrDigit(character) && !char.IsWhiteSpace(character) && !char.IsControl(character) && !char.IsSurrogate(character) && character != '\uFEFF')
+            .Select(character => (int)character)
+            .Distinct()
+            .Order();
+    }
+
+    private static string RepoRoot()
+    {
+        var directory = AppContext.BaseDirectory;
+
+        while (!File.Exists(Path.Combine(directory, "keypaste.app.slnx")))
+        {
+            directory = Path.GetDirectoryName(directory.TrimEnd(Path.DirectorySeparatorChar)) ?? throw new InvalidOperationException("Could not locate keypaste.app.slnx above " + AppContext.BaseDirectory);
+        }
+
+        return directory;
+    }
+
     private static FontFamily Sans => (FontFamily)Application.Current!.FindResource("KpSans")!;
 
     private static FontFamily Mono => (FontFamily)Application.Current!.FindResource("KpMono")!;

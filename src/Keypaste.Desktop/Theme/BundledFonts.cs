@@ -11,7 +11,10 @@ public static class BundledFonts
     /// <summary>The bundled Gantari, as <c>KpSans</c> in Theme/Tokens.axaml names it.</summary>
     public const string Sans = "avares://keypaste-app/Assets/Fonts#Gantari";
 
-    /// <summary>Sets the bundled Gantari as the default family, and on macOS draws text unhinted.</summary>
+    /// <summary>The bundled JetBrains Mono, as <c>KpMono</c> names it, which also draws the key symbols, arrows and marks Gantari lacks.</summary>
+    public const string Mono = "avares://keypaste-app/Assets/Fonts#JetBrains Mono";
+
+    /// <summary>Sets the bundled Gantari as the default family, the bundled JetBrains Mono as the first fallback for a character it lacks, and on macOS draws text unhinted.</summary>
     /// <remarks>
     /// On macOS Skia rasterizes hinted text through Core Graphics' font smoothing, which thickens every stroke; the design is drawn
     /// with smoothing off (<c>-webkit-font-smoothing: antialiased</c>), and Skia draws unhinted text without it.
@@ -29,6 +32,7 @@ public static class BundledFonts
             });
         }
 
-        return builder.With(new FontManagerOptions { DefaultFamilyName = Sans });
+        // A character neither face has, such as ↵, falls through to the system's fonts.
+        return builder.With(new FontManagerOptions { DefaultFamilyName = Sans, FontFallbacks = [new FontFallback { FontFamily = new FontFamily(Mono) }] });
     }
 }
