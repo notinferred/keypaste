@@ -3,7 +3,7 @@ name: ci
 on:
   # Every run tests what the plan says the change can affect. Only a version tag's run blocks anything: it is the
   # release's evidence, runs every job, the tools jobs included, and signs the desktop candidates release.yml takes. A
-  # task branch's push runs nothing, and its pull request into a release branch merges on prepush alone. A release
+  # task branch's push runs nothing; a dispatch on it checks its final commit, planned against its merge-base. A release
   # branch's push tests what the whole release affects on every runner, as a warning, so a failure shows the day its
   # change lands; the release branch merges into main without waiting, and main's push runs nothing again. main's
   # weekly schedule signs its packages between releases.
@@ -70,8 +70,8 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # release branch's push compares with its merge-base with main, on every runner; every other event plans everything,
-  # because a release counts only a ci run that skipped none.
+  # release branch's push and a dispatch on a task branch compare with its merge-base, on every runner; a tag-tier or
+  # signing dispatch and every other event plan everything, because a release counts only a ci run that skipped none.
   # A release branch's pull request into main tests nothing itself: the branch's push run already tested the same
   # commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors the push run's verdict.
   # A fork's or Dependabot's pull request has no push run, so it runs everything.
@@ -109,6 +109,8 @@ jobs:
       - name: Plan the areas the change can affect
         id: plan
         shell: bash
+        env:
+          PLAN_EVERYTHING: ${{ inputs.tag_tier || inputs.signing_rehearsal }}
         run: bash scripts/verify.sh plan
 
   # It skips wherever plan skips.
@@ -394,7 +396,7 @@ jobs:
 
   targets:
     needs: plan
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.packaging == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -582,7 +584,7 @@ jobs:
   package:
     name: package (${{ matrix.rid }})
     needs: [plan, targets]
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages != 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.packaging == 'true' && needs.plan.outputs.signed_packages != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -794,7 +796,7 @@ jobs:
   package-signed:
     name: package-signed (${{ matrix.rid }})
     needs: [plan, targets]
-    if: ${{ !inputs.only_tools && (needs.plan.outputs.desktop == 'true' || needs.plan.outputs.packaging == 'true') && needs.plan.outputs.signed_packages == 'true' }}
+    if: ${{ !inputs.only_tools && needs.plan.outputs.packaging == 'true' && needs.plan.outputs.signed_packages == 'true' }}
     strategy:
       fail-fast: false
       matrix:
