@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>What an item's tile draws: a service's mark, an icon for what the item is, or, with neither, the title's letter.</summary>
 /// <param name="Service">The Simple Icons slug of the service the item's website belongs to, or null.</param>
-/// <param name="Icon">The Lucide icon of the item's kind or host, or null.</param>
+/// <param name="Icon">The interface icon of the item's kind or host, or null.</param>
 internal sealed record ItemMark(string? Service, string? Icon)
 {
     internal static ItemMark Letter { get; } = new(null, null);

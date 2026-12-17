@@ -94,7 +94,7 @@ scripts/demo/fonts/*                              docs
 scripts/compare-screens.py                        docs
 scripts/export-screenshots.py                     docs
 scripts/generate-strings.py                       docs
-scripts/lucide-to-axaml.py                        docs
+scripts/icons-to-axaml.py                         docs
 scripts/outline-brand-marks.py                    docs
 scripts/render-app-icon.py                        docs
 scripts/render-menu-bar-icon.py                   docs

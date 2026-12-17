@@ -251,7 +251,7 @@ public sealed partial class LanguageAndRegionTests
         var icons = shell.Window.GetVisualDescendants().OfType<KpIcon>().ToList();
         Assert.Contains(icons, icon => icon.Icon is "chevron-right" or "chevron-down" or "panel-left");
         Assert.All(icons.Where(icon => icon.Icon is "chevron-right" or "chevron-left" or "panel-left"), icon => Assert.True(icon.HasMirrorTransform == false, icon.Icon));
-        Assert.All(icons.Where(icon => icon.Icon is "lock" or "key-round" or "search"), icon => Assert.True(icon.HasMirrorTransform, icon.Icon));
+        Assert.All(icons.Where(icon => icon.Icon is "lock" or "key" or "search"), icon => Assert.True(icon.HasMirrorTransform, icon.Icon));
 
         Assert.All(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => Assert.Equal(FlowDirection.LeftToRight, text.FlowDirection));
 

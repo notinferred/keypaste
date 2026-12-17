@@ -37,7 +37,7 @@ internal enum DestinationKind
 /// </summary>
 /// <param name="Kind">Which screen.</param>
 /// <param name="Says">What the sidebar, or the Back button of a screen under it, shows.</param>
-/// <param name="Icon">The Lucide icon's name, drawn from <c>Icon.&lt;name&gt;</c> in Theme/Icons.axaml.</param>
+/// <param name="Icon">The interface icon's ID, drawn from <c>Icon.&lt;name&gt;</c> in Theme/Icons.axaml.</param>
 /// <param name="OwnsHeader">
 /// Whether the screen draws its own title and padding; for one that does not, the shell draws an h1
 /// with its title above it.

@@ -6,22 +6,26 @@ using Avalonia.Media;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A Lucide icon, stroked at a fixed pixel width whatever size it is drawn at.
+/// An interface icon from the notinferred icons library, stroked as the library draws it.
 /// </summary>
 /// <remarks>
-/// Lucide is a stroke set on a 24-unit grid, so a filled <see cref="PathIcon"/> draws it as blobs.
+/// The library is a stroke set on a 24-unit grid, so a filled <see cref="PathIcon"/> draws it as blobs.
 /// Name the icon with <see cref="Icon"/> (<c>Icon="lock"</c> finds <c>Icon.lock</c> in
-/// <c>Theme/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. The colour is the inherited
+/// <c>Theme/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. At 18 px and below it draws the
+/// library's small drawing, <c>Icon.&lt;id&gt;.small</c>, where there is one. The colour is the inherited
 /// foreground, so an icon inside a button or a selected row follows its text.
 /// </remarks>
 internal sealed class KpIcon : Control
 {
     private const double _grid = 24;
 
+    /// <summary>The largest displayed size that takes the library's small drawing.</summary>
+    private const double _smallUpTo = 18;
+
     internal static readonly StyledProperty<Geometry?> DataProperty =
         AvaloniaProperty.Register<KpIcon, Geometry?>(nameof(Data));
 
-    /// <summary>A Lucide name such as <c>lock</c> or <c>key-round</c>; used when <see cref="Data"/> is not set.</summary>
+    /// <summary>A library interface ID such as <c>lock</c> or <c>key</c>; used when <see cref="Data"/> is not set.</summary>
     internal static readonly StyledProperty<string?> IconProperty =
         AvaloniaProperty.Register<KpIcon, string?>(nameof(Icon));
 
@@ -29,8 +33,9 @@ internal sealed class KpIcon : Control
     internal static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<KpIcon, double>(nameof(Size), 16d);
 
+    /// <summary>The stroke in grid units, scaled with the icon: the library's 1.6 is about 1.07 px at 16 px.</summary>
     internal static readonly StyledProperty<double> StrokeThicknessProperty =
-        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness), 1.5d);
+        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness), 1.6d);
 
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<KpIcon>();
@@ -88,7 +93,7 @@ internal sealed class KpIcon : Control
 
         var scale = Size / _grid;
         var offset = new Point((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2);
-        var pen = new Pen(brush, StrokeThickness / scale, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var pen = new Pen(brush, StrokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
@@ -96,8 +101,18 @@ internal sealed class KpIcon : Control
         }
     }
 
-    private Geometry? Named() =>
-        Icon is { Length: > 0 } name && this.TryFindResource($"Icon.{name}", out var found)
-            ? found as Geometry
-            : null;
+    private Geometry? Named()
+    {
+        if (Icon is not { Length: > 0 } name)
+        {
+            return null;
+        }
+
+        if (Size <= _smallUpTo && this.TryFindResource($"Icon.{name}.small", out var small))
+        {
+            return small as Geometry;
+        }
+
+        return this.TryFindResource($"Icon.{name}", out var found) ? found as Geometry : null;
+    }
 }

@@ -29,6 +29,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **One icon set:** Every icon in the desktop app now comes from the notinferred icons library's interface family, drawn with its finer 1.6-unit stroke and, where the library has one, its small drawing at 18 px and below, so the app shows the same icons as its design.
 - **Lighter text on macOS:** Text draws grayscale and without the extra stroke weight macOS adds to hinted text, as the design draws it. Switches, tags and key hints take the design's sizes and colours: a 28 by 16 switch, 20-high tags in the label size, 18-high keys.
 - **No sentences about keys:** Lines such as "Return unlocks · Esc closes", "Esc denies", "Esc cancels", "Esc clears" and "Tab moves to the next field · Esc discards" are gone from the lock screen, the unlock card, cards, sheets, the search and New item. The keys work as before, and menus and a focused field still show their shortcuts.
 - **Helper lines you can read:** Quiet lines that tell you something, such as "keypaste can't recover this password", what Always allow keeps, or how to edit a pane, are drawn in the readable grey, at 4.5:1 or more on their background, rather than the dim grey kept for disabled text.

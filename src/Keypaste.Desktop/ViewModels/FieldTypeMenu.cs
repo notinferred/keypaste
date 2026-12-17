@@ -74,7 +74,7 @@ internal static class FieldTypeWords
         _ => type.ToString(),
     };
 
-    /// <summary>The type's icon, one Lucide name per type.</summary>
+    /// <summary>The type's icon, one interface icon per type.</summary>
     internal static string Icon(FieldType type) => type switch
     {
         FieldType.Text => "file-text",
@@ -82,7 +82,7 @@ internal static class FieldTypeWords
         FieldType.Email => "mail",
         FieldType.Date => "calendar",
         FieldType.Checkbox => "check",
-        FieldType.Secret => "key-round",
+        FieldType.Secret => "key",
         FieldType.Note => "book-open",
         FieldType.File => "file",
         FieldType.Certificate => "shield-check",
