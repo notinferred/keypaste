@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Theme;
 /// Loads the weights the app draws in its two bundled faces before anything draws, so each weight resolves to its own file for the whole run.
 /// </summary>
 /// <remarks>
-/// The design draws Inter at 400, 500 and 600 and JetBrains Mono at 400 and 500, each a file of its own; JetBrains Mono's 600 is
+/// The design draws Gantari at 400, 500 and 600 and JetBrains Mono at 400 and 500, each a file of its own; JetBrains Mono's 600 is
 /// bundled too, so a mono text set heavier takes a file rather than a synthesized copy. A weight a face has no
 /// file for resolves to the nearest file loaded so far, and a weight of 600 or more whose nearest file is lighter gets a synthesized
 /// copy, during which Avalonia 12.1 crashes the process if a collection runs; so only the design's weights are asked for, and

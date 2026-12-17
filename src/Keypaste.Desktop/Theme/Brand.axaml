@@ -2,30 +2,22 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctl="using:Keypaste.Desktop.Controls">
 
-  <!-- The icon and the wordmark, drawn from Theme/BrandOutlines.axaml: the ink in KpInk, the dot
-       system blue in KpAccent. They are never set side by side. -->
+  <!-- The mark and the wordmark, drawn from Theme/BrandOutlines.axaml. They are never set side by side. -->
   <ControlTheme x:Key="{x:Type ctl:BrandMark}" TargetType="ctl:BrandMark">
-    <Setter Property="InkGeometry" Value="{DynamicResource KpGlyphInkGeometry}" />
-    <Setter Property="DotGeometry" Value="{DynamicResource KpGlyphDotGeometry}" />
-    <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
-    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
-
-    <!-- One-colour use: the dot takes the ink. -->
-    <Style Selector="^.mono">
-      <Setter Property="DotBrush" Value="{DynamicResource KpInk}" />
-    </Style>
+    <Setter Property="ViewBox" Value="{DynamicResource KpIrisViewBox}" />
+    <Setter Property="InkGeometry" Value="{DynamicResource KpIrisGeometry}" />
+    <Setter Property="InkBrush" Value="{DynamicResource KpMarkInk}" />
+    <Setter Property="AutomationProperties.Name" Value="keypaste" />
   </ControlTheme>
 
+  <!-- The lettering in the ink, the stop in the accent. -->
   <ControlTheme x:Key="{x:Type ctl:BrandWordmark}" TargetType="ctl:BrandWordmark">
+    <Setter Property="ViewBox" Value="{DynamicResource KpWordmarkViewBox}" />
     <Setter Property="InkGeometry" Value="{DynamicResource KpWordmarkInkGeometry}" />
-    <Setter Property="DotGeometry" Value="{DynamicResource KpWordmarkDotGeometry}" />
+    <Setter Property="StopGeometry" Value="{DynamicResource KpWordmarkStopGeometry}" />
     <Setter Property="InkBrush" Value="{DynamicResource KpInk}" />
-    <Setter Property="DotBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="StopBrush" Value="{DynamicResource KpAccent}" />
     <Setter Property="AutomationProperties.Name" Value="keypaste" />
-
-    <Style Selector="^.mono">
-      <Setter Property="DotBrush" Value="{DynamicResource KpInk}" />
-    </Style>
   </ControlTheme>
 
 </ResourceDictionary>

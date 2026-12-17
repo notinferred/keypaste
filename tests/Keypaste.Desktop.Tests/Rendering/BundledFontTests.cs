@@ -7,7 +7,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// The app draws in its bundled faces, Inter for words and JetBrains Mono for what a machine reads, each weight the design uses from
+/// The app draws in its bundled faces, Gantari for words and JetBrains Mono for what a machine reads, each weight the design uses from
 /// a file of its own, so no system font or font server decides how keypaste looks.
 /// </summary>
 [Trait("Level", "UI")]
@@ -45,7 +45,7 @@ public sealed class BundledFontTests
     });
 
     [Theory]
-    [InlineData("KpSans", "Inter", new[] { 400, 500, 600 })]
+    [InlineData("KpSans", "Gantari", new[] { 400, 500, 600 })]
     [InlineData("KpMono", "JetBrains Mono", new[] { 400, 500, 600 })]
     public Task Each_design_weight_draws_from_its_own_file(string face, string family, int[] weights) => HeadlessSession.On(() =>
     {
@@ -54,7 +54,7 @@ public sealed class BundledFontTests
         foreach (var weight in weights)
         {
             Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(fonts, FontStyle.Normal, (FontWeight)weight), out var glyphs), $"{family} {weight} does not resolve");
-            // A static file's own family name carries its weight, "Inter Medium"; the collection files it under the typographic family.
+            // A static file's own family name carries its weight, "Gantari Medium"; the collection files it under the typographic family.
             Assert.StartsWith(family, glyphs.FamilyName, StringComparison.Ordinal);
             Assert.Equal((FontWeight)weight, glyphs.Weight);
             Assert.Equal(FontSimulations.None, glyphs.FontSimulations);
