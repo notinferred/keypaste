@@ -193,7 +193,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="Border.strip Button.link TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
   <!-- The access strip's End, in danger: it ends an agent's access. -->
   <Style Selector="Border.strip Button.link.end TextBlock">

@@ -183,8 +183,18 @@
     </Style>
 
     <!-- The panes are tinted layers over the backdrop, split by hairlines, never floating cards. -->
+    <!-- The title bar lies over the panes' columns, each column's tint under it as under the pane: the sidebar's to 244, the list's to 564, the item's after. -->
     <Style Selector="Border#TitleBar">
-      <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0,0" EndPoint="565,0">
+          <GradientStop Offset="0" Color="#EB04070D" />
+          <GradientStop Offset="0.4319" Color="#EB04070D" />
+          <GradientStop Offset="0.4319" Color="#CC060A12" />
+          <GradientStop Offset="0.9982" Color="#CC060A12" />
+          <GradientStop Offset="0.9982" Color="#61050911" />
+          <GradientStop Offset="1" Color="#61050911" />
+        </LinearGradientBrush>
+      </Setter>
       <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
@@ -209,7 +219,7 @@
       <Setter Property="MinHeight" Value="30" />
       <Setter Property="Padding" Value="8,0" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -255,10 +265,10 @@
             <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
 
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
-            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" Name="TitleActions" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
               <Button Name="NewButton" Classes="bar" WindowDecorationProperties.ElementRole="User"
                       ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="7">
                   <ctl:KpIcon Icon="plus" Size="16" />
                   <TextBlock Classes="size-12-5" Text="{x:Static res:Strings.NewLabel}" VerticalAlignment="Center" />
                 </StackPanel>
@@ -516,10 +526,10 @@
              only those; saved rules outlast the lock, so they are counted beside Review and removed on the agent's page. -->
         <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
                 x:DataType="vm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <Border Classes="agent-mark" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Name="AccessSentence" Text="{Binding Sentence}" ctl:Announcer.Says="{Binding Sentence}"
-                       Foreground="{DynamicResource KpInk}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
               <TextBlock Name="AccessSavedRules" Text="{Binding SavedRules}" IsVisible="{Binding HasSavedRules}" VerticalAlignment="Center" />
               <Button Name="ReviewAccess" Classes="link" Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />
