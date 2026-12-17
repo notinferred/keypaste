@@ -109,11 +109,12 @@
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
     </Style>
+    <!-- The design's sidebar rows: 28 high, 1 apart, 12 in from their tint's edge, the icon 8 before the name. -->
     <Style Selector="ListBox.nav > ListBoxItem">
       <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
       <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="Margin" Value="12,0" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Margin" Value="0,0,0,1" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
       <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     </Style>
@@ -129,11 +130,12 @@
     <Style Selector="ListBox.nav > ListBoxItem TextBlock.count">
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     </Style>
-    <!-- A group's label, Projects or Folders: the heading's size and colour, with room above it, as the sidebar's heading reads. -->
+    <!-- A group's label, Projects or Folders: the heading's size and colour, 16 above it and 6 under, as the sidebar's heading reads. -->
     <Style Selector="ListBox.nav > ListBoxItem.section">
-      <Setter Property="Margin" Value="12,14,12,2" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Padding" Value="12,0,12,6" />
+      <Setter Property="VerticalContentAlignment" Value="Bottom" />
     </Style>
     <Style Selector="ListBox.nav > ListBoxItem.section TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
@@ -222,10 +224,11 @@
     <Style Selector="Button#VaultHeading">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Padding" Value="10,0" />
-      <Setter Property="Margin" Value="12,0" />
-      <Setter Property="Height" Value="26" />
-      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="12,2,12,6" />
+      <Setter Property="Margin" Value="0,0,0,1" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
       <Setter Property="HorizontalAlignment" Value="Left" />
       <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
       <Setter Property="FontWeight" Value="Normal" />
@@ -318,7 +321,7 @@
 
         <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Security, Agents and Settings at its foot. -->
         <Border Name="Sidebar" Grid.Column="0" IsVisible="{Binding ShowsSidebar}">
-          <DockPanel Margin="0,16,0,12">
+          <DockPanel Margin="10,12">
 
             <Button Name="VaultHeading"
                     DockPanel.Dock="Top"
@@ -338,7 +341,6 @@
 
             <ListBox Name="FootNav"
                      DockPanel.Dock="Bottom"
-                     Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
                      ItemsSource="{Binding FootPlaces}"
@@ -347,7 +349,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:NavItem">
                   <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <Border Grid.Column="2"
                             Name="AgentsDot"
@@ -367,7 +369,6 @@
             </ListBox>
 
             <ListBox Name="Nav"
-                     Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="nav"
                      ItemsSource="{Binding SidebarRows}"
@@ -376,7 +377,7 @@
               <ListBox.DataTemplates>
                 <DataTemplate DataType="vm:PlaceRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="{Binding Icon}" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
@@ -386,14 +387,14 @@
                 </DataTemplate>
                 <DataTemplate DataType="vm:ProjectRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
-                    <ctl:KpIcon Icon="box" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="box" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="vm:FolderRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
-                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,10,0" />
+                    <ctl:KpIcon Icon="folder" Size="16" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="count size-12" Text="{Binding Count}" VerticalAlignment="Center" />
                   </Grid>
