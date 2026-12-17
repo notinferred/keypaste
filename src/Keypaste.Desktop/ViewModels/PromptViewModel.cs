@@ -313,6 +313,9 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>The prompt could not be put in front of anybody. Safe from any thread.</summary>
     internal void Fail() => _answer.TrySetResult(ApprovalAnswer.Failed);
 
+    /// <summary>Whether the card is the system's window in front at this moment, asked by every allow; set by its window.</summary>
+    internal Func<bool>? IsFrontNow { get; set; }
+
     /// <summary>Brings the card in front, set by its window, for an allow pressed while it is not.</summary>
     internal Action? BringToFront { get; set; }
 
@@ -322,7 +325,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// </summary>
     protected bool InFrontToAllow()
     {
-        if (IsInFront)
+        if (IsFrontNow?.Invoke() ?? IsInFront)
         {
             return true;
         }

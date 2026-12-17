@@ -42,6 +42,7 @@ internal abstract class PromptWindow : Window
 
     protected PromptWindow()
     {
+        IsForegroundNow = IsSystemForeground;
         OpensOn = ScreenItOpensOn;
         StartMove = BeginMoveDrag;
         Classes.Add(Class);
@@ -140,7 +141,18 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>Whether the window has had focus for <see cref="FrontDelay"/>, so a click on an allow presses it.</summary>
-    internal bool HasBeenInFront => IsActive && _frontSince is { } since && TimeProvider.System.GetElapsedTime(since) >= FrontDelay;
+    internal bool HasBeenInFront => IsActive && IsForegroundNow() && _frontSince is { } since && TimeProvider.System.GetElapsedTime(since) >= FrontDelay;
+
+    /// <summary>
+    /// Whether this card is the window in front at this moment: on Windows the system's foreground window, asked when an allow is
+    /// pressed or invoked, since Avalonia's activation there can still count the card active while another window has the foreground;
+    /// elsewhere the window's own activation. A test gives its own.
+    /// </summary>
+    internal Func<bool> IsForegroundNow { get; set; }
+
+    // A window with no Win32 handle, as a headless one, has only its own activation to go by.
+    private bool IsSystemForeground() =>
+        !OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { HandleDescriptor: "HWND" } handle || handle.Handle == WindowsForeground.Window();
 
     private void ComeInFront()
     {
@@ -163,6 +175,7 @@ internal abstract class PromptWindow : Window
         if (DataContext is PromptViewModel prompt)
         {
             prompt.BringToFront = BringForward;
+            prompt.IsFrontNow = () => IsActive && IsForegroundNow();
         }
     }
 
