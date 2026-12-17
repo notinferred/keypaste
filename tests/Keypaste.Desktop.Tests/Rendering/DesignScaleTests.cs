@@ -97,7 +97,6 @@ public sealed partial class DesignScaleTests
         ["Groups -10,0,0,0"] = "A changed field's dot sits in its row's start padding, before the label, so marking a row moves nothing.",
         ["Buttons -4"] = "A split button's half draws its focus ring 4px outside itself, as Fluent draws every button's.",
         ["SearchBarView -4"] = "The search's focus ring is drawn 4px outside the bar, a 2px gap and a 2px ring.",
-        ["Flows -8,10,0,0"] = "Use a key's face stands out from the column, so its icon lines up with the field above it.",
         ["Flows -2,0,0,0"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
         ["Controls 4,0,-8,0"] = "A masked field's eye sits in the field's end padding, 4px in from its edge, so the dots keep their room.",
     };

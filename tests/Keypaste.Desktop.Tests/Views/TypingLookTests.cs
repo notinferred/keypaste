@@ -64,6 +64,23 @@ public sealed class TypingLookTests
         Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, bounds.Width - 30, bounds.Height - 8) >= 8, $"{field} draws no caret inside it");
     });
 
+    /// <summary>An empty password field with the keyboard draws its caret too, at a line's height, as a person sees where typing goes.</summary>
+    [Fact]
+    public Task An_empty_focused_password_field_draws_its_caret() => HeadlessSession.On(() =>
+    {
+        var accent = Token("KpAccent");
+        using var typed = new Core.SecretBuffer();
+        var input = (MaskedInput)Field("MaskedInput.fw-field");
+        var window = Show(input);
+        input.Sink = new FormSecret(() => typed, edit => edit(), _ => Task.CompletedTask);
+        input.Focus(NavigationMethod.Pointer);
+        WindowInput.Drain();
+        var frame = Pixels.Capture(window);
+
+        var bounds = Bounds(input, window);
+        Assert.True(frame.Counts(accent, bounds.X, bounds.Y + 4, 6, bounds.Height - 8) >= 8, "an empty field draws no caret");
+    });
+
     [Fact]
     public Task A_field_at_rest_draws_one_hairline_and_no_ring() => HeadlessSession.On(() =>
     {

@@ -74,31 +74,19 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
     [Fact]
     public async Task An_upgrade_that_cant_save_keeps_the_ask_and_try_again_upgrades_it()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("a folder's write permission is set with Unix modes here");
-            return;
-        }
-
         var path = UpgradeFixture.Copy(_directory);
         var before = File.ReadAllBytes(path);
-        var folder = Path.GetDirectoryName(path)!;
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_directory, "home"));
         using var unlock = new UnlockViewModel(session, Path.Combine(_directory, "home"), new FakeVaultFilePicker(), () => { });
         Assert.True(unlock.Offer(path));
         Type(unlock);
         await unlock.UnlockAsync();
 
-        var mode = File.GetUnixFileMode(folder);
-        File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        try
-        {
-            await unlock.UpgradeNowAsync();
-        }
-        finally
-        {
-            File.SetUnixFileMode(folder, mode);
-        }
+        // A file where the copy kept before the upgrade must go stops the save on every platform, as a folder keypaste can't write does.
+        var backups = VaultBackups.DirectoryFor(path);
+        File.WriteAllText(backups, "not a directory");
+        await unlock.UpgradeNowAsync();
+        File.Delete(backups);
 
         Assert.True(unlock.UpgradeFailed);
         Assert.True(unlock.IsAskingUpgrade);

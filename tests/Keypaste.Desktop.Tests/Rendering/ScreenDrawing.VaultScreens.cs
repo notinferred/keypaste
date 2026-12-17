@@ -133,15 +133,12 @@ internal static partial class ScreenDrawing
             Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(Home), [new Core.Recent.RecentVault(path, _vaultScreenNow, keyfile, slot)]);
     }
 
-    /// <summary>Shows a vault screen and lets it put the keyboard where it opens with, as a person sees it once the window is up.</summary>
-    private static MainWindow ShowVaultScreen(UnlockView view)
+    /// <summary>Shows a window in front, as a person sees it once it is up: activated, so a field with the keyboard draws its caret.</summary>
+    private static MainWindow ShowInFront(Control content)
     {
-        var window = Show(view);
-        for (var pass = 0; pass < 5; pass++)
-        {
-            WindowInput.Drain();
-        }
-
+        var window = Show(content);
+        window.Activate();
+        WindowInput.Drain();
         return window;
     }
 
@@ -167,7 +164,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files, new SoftwareYubiKey(new byte[20])))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             Save(window, output, "A01-unlock-password--rest");
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--typing");
@@ -188,7 +185,7 @@ internal static partial class ScreenDrawing
         {
             using var session = VaultScreenSession(files);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, lockedBy: reason);
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             Save(window, output, id);
             window.Close();
         }
@@ -199,7 +196,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             var clock = VaultScreenClock();
             var waiting = new WaitingToUnlock(clock);
             var vault = VaultIdentity.Of(files.Home, files.LockVault);
@@ -222,7 +219,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
             session.Lock(VaultLockReason.Manual);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "111-lock");
             unlock.Type('x');
@@ -240,7 +237,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--key-file-remembered");
             window.Close();
@@ -252,7 +249,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--key-file-missing");
             window.Close();
@@ -266,7 +263,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files, device))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 9);
             Save(window, output, "A01-unlock-password--hardware-key-remembered");
             var unlocking = unlock.UnlockAsync();
@@ -282,7 +279,7 @@ internal static partial class ScreenDrawing
         using (var session = VaultScreenSession(files, device))
         using (var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             TypeInto(unlock, 11);
             var unlocking = unlock.UnlockAsync();
             Eventually.Holds(() => { WindowInput.Drain(); return unlock.IsWaitingForTouch; }, TimeSpan.FromSeconds(10), "the unlock never waited for a touch");
@@ -301,7 +298,7 @@ internal static partial class ScreenDrawing
         using var session = VaultScreenSession(files);
         using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
         var view = new UnlockView { DataContext = unlock };
-        var window = Show(view);
+        var window = ShowInFront(view);
 
         using (var dragged = WindowDrag.Files(files.Work))
         {
@@ -311,7 +308,7 @@ internal static partial class ScreenDrawing
 
         window.Close();
         view = new UnlockView { DataContext = unlock };
-        window = Show(view);
+        window = ShowInFront(view);
 
         TypeInto(unlock, 5);
         unlock.TakeHanded(files.Work);
@@ -329,7 +326,7 @@ internal static partial class ScreenDrawing
 
         using var session = VaultScreenSession(files);
         using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-        var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+        var window = ShowInFront(new UnlockView { DataContext = unlock });
         SetDrawnState(unlock, nameof(unlock.UpgradeAsk), Core.Upgrades.UpgradeNotice.Ask(files.Personal));
         Save(window, output, "A02-vault-upgrade-ask--ask");
         SetDrawnState(unlock, nameof(unlock.Busy), true);
@@ -354,7 +351,7 @@ internal static partial class ScreenDrawing
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, VaultScreenClock(), home: empty))
         using (var creating = new UnlockViewModel(session, empty, picker, () => { }))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = creating });
+            var window = ShowInFront(new UnlockView { DataContext = creating });
             creating.BeginCreate(created);
             TypeNewAndConfirm(creating, 16, 0);
             Save(window, output, "A03-vault-screen--create");
@@ -384,7 +381,7 @@ internal static partial class ScreenDrawing
         using (var session = new AppVaultSession(CheapKeyDerivation.Policy, VaultScreenClock(), home: empty))
         using (var opening = new UnlockViewModel(session, empty, picker, () => { }, keePassXcConfigs: () => [ini]))
         {
-            var window = ShowVaultScreen(new UnlockView { DataContext = opening });
+            var window = ShowInFront(new UnlockView { DataContext = opening });
             Save(window, output, "A03-vault-screen--files-found");
             opening.BeginCreate(created);
             TypeNewAndConfirm(opening, 16, 0);
@@ -414,7 +411,7 @@ internal static partial class ScreenDrawing
             files.Remember(files.Personal, keyfile);
             using var session = VaultScreenSession(files);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
-            var window = ShowVaultScreen(new UnlockView { DataContext = unlock });
+            var window = ShowInFront(new UnlockView { DataContext = unlock });
             unlock.StartRestoreCommand.Press();
             var restore = unlock.Restore!;
 
@@ -486,7 +483,7 @@ internal static partial class ScreenDrawing
         }
 
         using var shell = new ShellViewModel(vaults.InView.Session, files.Home, vaults.InView.Authority, clipboard: new FakeClipboard(), clock: clock, picker: new FakeVaultFilePicker()) { Vaults = vaults };
-        var window = Show(new ShellView { DataContext = shell });
+        var window = ShowInFront(new ShellView { DataContext = shell });
         vaults.LockAlone(work);
         clock.Advance(TimeSpan.FromSeconds(1));
         shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "Work"));

@@ -215,7 +215,8 @@
   <x:Double x:Key="KpUnlockCardWidth">328</x:Double>
   <Thickness x:Key="KpVaultMarkMargin">0,64,0,0</Thickness>
   <Thickness x:Key="KpVaultBodyMargin">0,44,0,0</Thickness>
-  <Thickness x:Key="KpVaultFootMargin">0,0,0,22</Thickness>
+  <!-- The drawn foot's line box, 17.5 high, ends 22 from the bottom; a link's 20 px target, centred on the same words, reaches about 2 below it. -->
+  <Thickness x:Key="KpVaultFootMargin">0,0,0,20</Thickness>
   <CornerRadius x:Key="KpRadiusIcon">10</CornerRadius>
   <x:Double x:Key="KpToastHeight">36</x:Double>
   <x:Double x:Key="KpToastFootGap">16</x:Double>

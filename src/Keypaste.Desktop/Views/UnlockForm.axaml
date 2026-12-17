@@ -77,7 +77,7 @@
       </Button>
 
       <StackPanel IsVisible="{Binding !IsAsleep}">
-        <TextBlock Name="PasswordLabel" Classes="fw-label lead" Text="{x:Static res:Strings.MasterPassword}" />
+        <TextBlock Name="PasswordLabel" Classes="fw-label lead label" Text="{x:Static res:Strings.MasterPassword}" />
         <ctl:MaskedInput Name="Password"
                          Sink="{Binding MasterInput}"
                          Classes="fw-field"
@@ -122,7 +122,7 @@
 
         <!-- A key chosen, or remembered from the last unlock here: its row, with × to stop using it. -->
         <StackPanel IsVisible="{Binding HasKeyfile}">
-          <TextBlock Classes="fw-label" Text="{x:Static res:Strings.KeyFile}" />
+          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
           <Border Classes="fw-row" Classes.refused="{Binding IsKeyfileRefused}" ToolTip.Tip="{Binding KeyfilePath}">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="file" />
@@ -142,7 +142,7 @@
               <Binding Path="!HasKeyfile" />
             </MultiBinding>
           </StackPanel.IsVisible>
-          <TextBlock Classes="fw-label" Text="{x:Static res:Strings.KeyFile}" />
+          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
           <Border Classes="fw-row">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="fw-sub" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.NoKeyFile}" VerticalAlignment="Center" />
@@ -152,7 +152,7 @@
         </StackPanel>
 
         <StackPanel IsVisible="{Binding UsesHardwareKey}">
-          <TextBlock Classes="fw-label" Text="{x:Static res:Strings.HardwareKey}" />
+          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.HardwareKey}" />
           <Border Classes="fw-row" Classes.refused="{Binding IsHardwareKeyRefused}">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
               <ctl:KpIcon Classes="kind" Icon="usb" />
@@ -229,10 +229,10 @@
       <TextBlock Name="CreateHeading" Classes="h1 fw-title" Text="{x:Static res:Strings.CreateAVaultTitle}" />
       <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.AKeePassFileOnThisComputer}" />
 
-      <TextBlock Name="NewVaultTitleLabel" Classes="fw-label section" Text="{x:Static res:Strings.Name}" />
+      <TextBlock Name="NewVaultTitleLabel" Classes="fw-label section label" Text="{x:Static res:Strings.Name}" />
       <TextBox Name="NewVaultTitle" Classes="fw-field" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
 
-      <TextBlock Classes="fw-label" Text="{x:Static res:Strings.SavedIn}" />
+      <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.SavedIn}" />
       <Border Classes="fw-row">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Name="SavedIn" Classes="mono" Foreground="{DynamicResource KpInk}" Text="{Binding SavedIn}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
@@ -240,7 +240,7 @@
         </Grid>
       </Border>
 
-      <TextBlock Classes="fw-label" Text="{x:Static res:Strings.MasterPassword}" />
+      <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" />
       <ctl:MaskedInput Name="NewPassword"
                        Sink="{Binding NewInput}"
                        Classes="fw-field"
@@ -259,7 +259,7 @@
         <TextBlock Grid.Column="1" Classes="fw-help" HorizontalAlignment="Right" Text="{x:Static res:Strings.KeypasteCantRecoverThisPassword}" />
       </Grid>
 
-      <TextBlock Classes="fw-label" Text="{x:Static res:Strings.TypeItAgain}" />
+      <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.TypeItAgain}" />
       <ctl:MaskedInput Name="ConfirmPassword"
                        Sink="{Binding ConfirmInput}"
                        Classes="fw-field"
@@ -306,7 +306,7 @@
         <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.NeedsAOneTimeUpgrade}" />
       </StackPanel>
       <TextBlock Classes="fw-centred">
-        <Run Text="A copy is kept in " /><Run Classes="mono" Text="{Binding UpgradeCopyFolder}" /><Run Text="." />
+        <Run Text="{x:Static res:Strings.ACopyIsKeptIn}" /><Run Text=" " /><Run Classes="mono" Text="{Binding UpgradeCopyFolder}" /><Run Text="." />
       </TextBlock>
       <Border Classes="statement warn fw-note-box">
         <Grid ColumnDefinitions="Auto,*">
@@ -349,7 +349,7 @@
         <TextBlock Classes="fw-sub mono" Text="{Binding $parent[views:UnlockForm].((vm:UnlockViewModel)DataContext).SelectedName, FallbackValue={x:Null}}" />
 
         <StackPanel IsVisible="{Binding IsChoosing}">
-          <TextBlock Classes="fw-label section" Text="{x:Static res:Strings.Backups}" />
+          <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.Backups}" />
           <ComboBox Name="BackupList"
                     HorizontalAlignment="Stretch"
                     ItemsSource="{Binding Rows}"
@@ -367,7 +367,7 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
 
-          <TextBlock Classes="fw-label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />
+          <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />
           <ctl:MaskedInput Name="BackupPassword"
                            Sink="{Binding PasswordInput}"
                            Classes="fw-field"
@@ -394,8 +394,18 @@
               </ctl:ButtonMenu>
             </Button.Flyout>
           </Button>
+          <!-- The hardware key the unlock was given, which the check asks too. -->
+          <StackPanel IsVisible="{Binding UsesHardwareKey}">
+            <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.HardwareKey}" />
+            <Border Classes="fw-row" ToolTip.Tip="{x:Static res:Strings.TheCheckAsksTheYubiKeyTheUnlockX4a39c1}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="kind" Icon="usb" />
+                <TextBlock Grid.Column="1" Classes="secondary" Text="{x:Static res:Strings.YubiKey}" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
           <StackPanel IsVisible="{Binding HasKeyfile}">
-            <TextBlock Classes="fw-label" Text="{x:Static res:Strings.KeyFile}" />
+            <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.KeyFile}" />
             <Border Classes="fw-row" ToolTip.Tip="{Binding KeyfilePath}">
               <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                 <ctl:KpIcon Classes="kind" Icon="file" />

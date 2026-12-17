@@ -11,7 +11,7 @@
        the unlock form's create form, and Open a file… and the terms of use are links at the window's foot either way. -->
   <StackPanel Name="Choose" Width="{DynamicResource KpColumnWidth}" IsVisible="{Binding IsChoosing}">
     <TextBlock Classes="h1 fw-title" Text="{x:Static res:Strings.OpenAKeePassFile}" />
-    <TextBlock Classes="fw-label section" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
+    <TextBlock Classes="fw-label section label" Text="{x:Static res:Strings.KeePassXcLastOpened}" />
     <Border Classes="fw-box">
       <ListBox Name="KeePassXcList"
                Classes="fw-files"
@@ -32,6 +32,6 @@
         </ListBox.ItemTemplate>
       </ListBox>
     </Border>
-    <Button Name="CreateVault" Classes="fw-wide lg" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
+    <Button Name="CreateVault" Classes="fw-wide fw-under-table lg" Content="{x:Static res:Strings.CreateAVaultTitle}" Command="{Binding CreateVaultCommand}" />
   </StackPanel>
 </UserControl>
