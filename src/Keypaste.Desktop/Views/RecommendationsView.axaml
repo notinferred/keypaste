@@ -317,7 +317,7 @@
                             <Button Classes="sm ghost on-point" Content="{Binding DismissLabel}" ToolTip.Tip="{Binding DismissTip}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
-                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
+                          <ctl:KpIcon Classes="muted" Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>
@@ -354,7 +354,7 @@
                     </StackPanel>
                     <Button Grid.Column="2" Name="ConfirmGuessedType" Classes="sm ghost on-point" Content="{Binding ConfirmLabel}" VerticalAlignment="Center"
                             AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
-                    <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
+                    <ctl:KpIcon Classes="muted" Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" />
                   </Grid>
                 </ctl:FieldRow>
               </DataTemplate>
@@ -423,7 +423,7 @@
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
                             <Button Classes="sm ghost on-point" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
                           </StackPanel>
-                          <ctl:KpIcon Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
+                          <ctl:KpIcon Classes="muted" Grid.Column="3" Icon="chevron-right" Size="14" VerticalAlignment="Center" />
                         </Grid>
                       </ctl:FieldRow>
                     </DataTemplate>

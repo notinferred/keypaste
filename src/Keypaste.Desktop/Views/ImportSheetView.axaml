@@ -56,7 +56,7 @@
 
       <Border Name="ImportPlaintextWarning" Classes="statement warn" IsVisible="{Binding WarnsPlaintext}">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-          <ctl:KpIcon Icon="alert-triangle" Size="16" Foreground="{DynamicResource KpWarn}" VerticalAlignment="Top" />
+          <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="16" VerticalAlignment="Top" />
           <TextBlock Grid.Column="1" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
         </Grid>
       </Border>

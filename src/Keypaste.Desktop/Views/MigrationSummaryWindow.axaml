@@ -51,7 +51,7 @@
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
                 <Border Classes="prompt-row" >
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <ctl:KpIcon Icon="check" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpSuccess}" />
+                    <ctl:KpIcon Classes="ok" Icon="check" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
                     <StackPanel Grid.Column="1" Spacing="2">
                       <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
                       <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />
@@ -72,7 +72,7 @@
               <DataTemplate x:DataType="vm:MigrationSummaryRow">
                 <Border Classes="prompt-row" >
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                    <ctl:KpIcon Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource KpWarn}" />
+                    <ctl:KpIcon Classes="warn" Icon="alert-triangle" Size="14" VerticalAlignment="Top" Margin="0,2,0,0" />
                     <StackPanel Grid.Column="1" Spacing="2">
                       <TextBlock Classes="mono size-13" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
                       <TextBlock Classes="claim-line size-13" Text="{Binding Helper}" ctl:MachineRuns.Words="{Binding Machine}" IsVisible="{Binding HasHelper}" />

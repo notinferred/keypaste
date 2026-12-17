@@ -43,8 +43,8 @@
             <StackPanel Name="LogStatus" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Background="Transparent"
                         IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                         ToolTip.Tip="{Binding LogPath}" AutomationProperties.Name="{Binding Status}">
-              <ctl:KpIcon Icon="shield-check" Size="14" IsVisible="{Binding !StatusIsEdited}" Foreground="{DynamicResource KpSuccess}" />
-              <ctl:KpIcon Icon="alert-triangle" Size="14" IsVisible="{Binding StatusIsEdited}" Foreground="{DynamicResource KpDanger}" />
+              <ctl:KpIcon Classes="ok" Icon="shield-check" Size="14" IsVisible="{Binding !StatusIsEdited}" />
+              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" IsVisible="{Binding StatusIsEdited}" />
               <TextBlock Name="StatusText" Classes="size-13" Text="{Binding Status}" VerticalAlignment="Center"
                          Classes.danger="{Binding StatusIsEdited}" Classes.ok="{Binding !StatusIsEdited}" />
             </StackPanel>
@@ -62,7 +62,7 @@
           <Button Name="LogWho" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.Everyone}" AutomationProperties.HelpText="{Binding Who.Label}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock Text="{Binding Who.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
             </StackPanel>
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
@@ -71,7 +71,7 @@
           <Button Name="LogItem" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllItems}" AutomationProperties.HelpText="{Binding Item.Label}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock Text="{Binding Item.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
             </StackPanel>
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
@@ -80,7 +80,7 @@
           <Button Name="LogEvents" Classes="sm" AutomationProperties.Name="{x:Static res:Strings.AllEvents}" AutomationProperties.HelpText="{Binding Event.Label}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <TextBlock Text="{Binding Event.Label}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              <ctl:KpIcon Icon="chevron-down" Size="12" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center" />
+              <ctl:KpIcon Classes="muted" Icon="chevron-down" Size="12" VerticalAlignment="Center" />
             </StackPanel>
             <Button.Flyout>
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding EventChoices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
@@ -96,8 +96,8 @@
                 ToolTip.Tip="{Binding Verdict.Path}">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
             <Panel VerticalAlignment="Top" Margin="0,2,0,0">
-              <ctl:KpIcon Icon="check" Size="14" IsVisible="{Binding Verdict.IsOk}" Foreground="{DynamicResource KpSuccess}" />
-              <ctl:KpIcon Icon="alert-triangle" Size="14" IsVisible="{Binding Verdict.IsDanger}" Foreground="{DynamicResource KpDanger}" />
+              <ctl:KpIcon Classes="ok" Icon="check" Size="14" IsVisible="{Binding Verdict.IsOk}" />
+              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" IsVisible="{Binding Verdict.IsDanger}" />
             </Panel>
             <StackPanel Grid.Column="1" Spacing="6">
               <TextBlock Name="VerdictHeadline" Text="{Binding Verdict.Headline}" Classes="size-12-5" TextWrapping="Wrap"
@@ -192,7 +192,7 @@
                           <!-- Its marks: Edited where the chain breaks, unchecked where it can't vouch, and the unread reason's warning. -->
                           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent" IsVisible="{Binding Edited}" ToolTip.Tip="{Binding EditedWords}">
-                              <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpDanger}" />
+                              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" />
                               <TextBlock Text="{x:Static res:Strings.Edited}" Classes="size-13 danger" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Name="UnreadReason"
@@ -200,14 +200,14 @@
                                     IsVisible="{Binding ReasonUnread}"
                                     ToolTip.Tip="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}"
                                     AutomationProperties.Name="{x:Static res:Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}">
-                              <ctl:KpIcon Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" />
+                              <ctl:KpIcon Classes="secondary" Icon="alert-triangle" Size="14" />
                             </Border>
                             <Border Name="UncheckedRecord"
                                     Background="Transparent"
                                     IsVisible="{Binding Unchecked}"
                                     ToolTip.Tip="{x:Static res:Strings.KeypasteCantVouchForThisRecord}"
                                     AutomationProperties.Name="{x:Static res:Strings.KeypasteCantVouchForThisRecord}">
-                              <ctl:KpIcon Icon="info" Size="14" Foreground="{DynamicResource KpMuted}" />
+                              <ctl:KpIcon Classes="muted" Icon="info" Size="14" />
                             </Border>
                           </StackPanel>
                         </Grid>
@@ -254,7 +254,7 @@
 
         <!-- Lines of the file that are not records, said once under the table. -->
         <Grid Name="Notes" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasUnreadableNote}">
-          <ctl:KpIcon Icon="info" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource KpMuted}" />
+          <ctl:KpIcon Classes="muted" Icon="info" Size="14" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="size-13 secondary" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UnreadableNote}" />
         </Grid>
         </StackPanel>

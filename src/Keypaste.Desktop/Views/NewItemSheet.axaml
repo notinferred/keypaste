@@ -172,7 +172,7 @@
                             ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
                       <Panel>
                         <Rectangle RadiusX="8" RadiusY="8" Stroke="{DynamicResource KpRingSurface}" StrokeThickness="1" StrokeDashArray="3,3" />
-                        <ctl:KpIcon Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="{DynamicResource KpTileIconSize}" Foreground="{DynamicResource KpAccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ctl:KpIcon Classes="accent" Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" Size="{DynamicResource KpTileIconSize}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                       </Panel>
                       <Button.Flyout>
                         <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}">
@@ -214,13 +214,13 @@
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12" Margin="0,16,0,0">
           <StackPanel x:Name="FillsInBrowserNote" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FillsInBrowser}">
-            <ctl:KpIcon Icon="globe" Size="14" Foreground="{DynamicResource KpMuted}" />
+            <ctl:KpIcon Classes="muted" Icon="globe" Size="14" />
             <TextBlock Classes="caption" VerticalAlignment="Center" Text="{x:Static res:Strings.FillsInYourBrowser}" />
           </StackPanel>
           <!-- A refusal, such as a title another item has, says what to do next where Save is. -->
           <Border Classes="note problem" IsVisible="{Binding HasError}">
             <Grid ColumnDefinitions="Auto,*">
-              <ctl:KpIcon Icon="alert-triangle" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource KpDanger}" />
+              <ctl:KpIcon Classes="danger" Icon="alert-triangle" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" />
               <TextBlock ctl:MachineRuns.InText="True" x:Name="NewItemError" Grid.Column="1" ctl:Announcer.Says="{Binding Error}" Text="{Binding Error}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="secondary size-13" />
             </Grid>
           </Border>
@@ -574,8 +574,8 @@
                                         Command="{Binding RemoveCommand}">
                                   <ctl:KpIcon Icon="x" Size="14" />
                                 </Button>
-                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsProtected}" />
-                                <ctl:KpIcon DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" Foreground="{DynamicResource KpText2}" IsVisible="{Binding IsMalformed}" />
+                                <ctl:KpIcon Classes="secondary" DockPanel.Dock="Left" Margin="0,0,4,0" Icon="shield-check" Size="14" IsVisible="{Binding IsProtected}" />
+                                <ctl:KpIcon Classes="secondary" DockPanel.Dock="Left" Margin="0,0,4,0" Icon="alert-triangle" Size="14" IsVisible="{Binding IsMalformed}" />
                                 <TextBlock Margin="0,0,4,0" Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
                               </DockPanel>
                             </Border>
