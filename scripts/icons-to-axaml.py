@@ -9,6 +9,7 @@ with Controls/KpIcon, which picks the small drawing by displayed size.
     python scripts/icons-to-axaml.py id ...     # regenerate with extra icons added
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "third_party" / "notinferred-icons"
 SOURCE = LIBRARY / "interface"
 SMALL = LIBRARY / "small" / "interface"
-ALIASES = json.loads((LIBRARY / "interface-aliases.json").read_text(encoding="utf-8"))
+SUMS = LIBRARY / "SHA256SUMS"
 TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons.axaml"
 
 ICONS = """
@@ -32,6 +33,17 @@ list-filter lock lock-open log-out mail menu moon network panel-left pencil play
 search server settings share-2 shield shield-check square-pen star sticky-note sun tag terminal ticket trash upload
 usb user users vault wand-2 wifi x
 """.split()
+
+def verified():
+    """Refuses to run unless every vendored file has the SHA-256 recorded from the pinned commit."""
+    pinned = dict(reversed(line.split(maxsplit=1)) for line in SUMS.read_text(encoding="utf-8").splitlines())
+    present = {str(f.relative_to(LIBRARY)) for f in LIBRARY.rglob("*") if f.is_file() and f.name not in ("SHA256SUMS", "UPSTREAM.md")}
+    if present != set(pinned):
+        sys.exit(f"vendored files differ from SHA256SUMS: {sorted(present ^ set(pinned))}")
+    changed = [name for name, digest in pinned.items() if hashlib.sha256((LIBRARY / name).read_bytes()).hexdigest() != digest]
+    if changed:
+        sys.exit(f"vendored files changed since the pinned commit: {', '.join(sorted(changed))}")
+
 
 NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 ARGS = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2, "a": 7, "z": 0}
@@ -80,8 +92,10 @@ def path_tokens(data):
 
 
 def geometry(source):
-    """The drawing's path data; every interface drawing is stroked paths alone, so anything else is refused."""
+    """The drawing's path data on the library's 24 x 24 grid; every interface drawing is stroked paths alone, so anything else is refused."""
     svg = ET.fromstring(source.read_text(encoding="utf-8"))
+    if svg.get("viewBox") != "0 0 24 24":
+        raise ValueError(f"{source.name}: not on the 24 x 24 grid")
     figures = []
     for child in svg:
         tag = child.tag.split("}")[-1]
@@ -92,7 +106,11 @@ def geometry(source):
 
 
 def main():
-    ids = sorted({ALIASES.get(name, name) for name in set(ICONS) | set(sys.argv[1:])})
+    verified()
+    aliases = json.loads((LIBRARY / "interface-aliases.json").read_text(encoding="utf-8"))
+    # A small drawing is used only where the library documents why it differs.
+    notes = json.loads((LIBRARY / "small" / "notes.json").read_text(encoding="utf-8"))
+    ids = sorted({aliases.get(name, name) for name in set(ICONS) | set(sys.argv[1:])})
     missing = [name for name in ids if not (SOURCE / f"{name}.svg").exists()]
     if missing:
         sys.exit(f"not in the vendored interface family: {', '.join(missing)}")
@@ -108,6 +126,8 @@ def main():
     for name in ids:
         lines.append(f'  <StreamGeometry x:Key="Icon.{name}">{geometry(SOURCE / f"{name}.svg")}</StreamGeometry>')
         if (SMALL / f"{name}.svg").exists():
+            if f"interface/{name}" not in notes:
+                sys.exit(f"small/interface/{name}.svg has no note in small/notes.json")
             lines.append(f'  <StreamGeometry x:Key="Icon.{name}.small">{geometry(SMALL / f"{name}.svg")}</StreamGeometry>')
             small += 1
     lines += ["", "</ResourceDictionary>", ""]
