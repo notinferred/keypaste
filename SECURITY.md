@@ -97,7 +97,7 @@ An attestation shows which repository, workflow, tag and commit produced the byt
 
 ## Security laws
 
-These laws stand above every other rule of keypaste's and change only by the founder's dated re-ratification.
+These laws stand above every other rule of keypaste's and change only by the maintainer's dated re-ratification.
 
 Laws 1, 2, 3, 8, 13 and 14 re-ratified 2026-12-11. Laws 2 and 4 re-ratified 2026-12-14.
 
@@ -108,7 +108,7 @@ Laws 1, 2, 3, 8, 13 and 14 re-ratified 2026-12-11. Laws 2 and 4 re-ratified 2026
 5. For the app, the CLI, the MCP bridge and the browser extension: analytics and telemetry never include secret content or entry names. Only opt-in anonymous usage counts are permitted, and the desktop app's crash reports once the person turns them on in Settings, a yes of its own apart from accepting the terms of use, until they turn them off; a report holds no exception message, secret content, entry or vault name, file path or value. keypaste.com's visit counting is described in [PRIVACY](PRIVACY.md#the-website).
 6. Use the KDBX4 specification (Argon2; AES-256, ChaCha20 or Twofish, the ciphers KeePassXC writes) through mature audited libraries. Never write custom cryptography or modify the format.
 7. Fail closed: every error path in the bridge denies access.
-8. Code that runs only on keypaste's servers is private. Code that encrypts or handles vault data, or runs on the person's device, is open source and stays open: the desktop app, the CLI, the bridge and the browser relay under AGPL-3.0, which takes KeePassLib's GPL-2.0-or-later as GPL-3.0, and the browser extension under the GPL-3.0 of the KeePassXC-Browser it forks. One installed exception: a separately installed program, such as a connector, that links no GPL code and never receives vault data or the master key may be closed. It receives only what the person's answer or a rule releases, like any tool. Each closed service or program publishes its interface and what it can and cannot see instead of source, and [THREATS' Trust boundaries](THREATS.md#trust-boundaries) hold its trust record. Auditable code establishes trust in an unknown founder. *Needs legal review before it is relied on.*
+8. Code that runs only on keypaste's servers is private. Code that encrypts or handles vault data, or runs on the person's device, is open source and stays open: the desktop app, the CLI, the bridge and the browser relay under AGPL-3.0, which takes KeePassLib's GPL-2.0-or-later as GPL-3.0, and the browser extension under the GPL-3.0 of the KeePassXC-Browser it forks. One installed exception: a separately installed program, such as a connector, that links no GPL code and never receives vault data or the master key may be closed. It receives only what the person's answer or a rule releases, like any tool. Each closed service or program publishes its interface and what it can and cannot see instead of source, and [THREATS' Trust boundaries](THREATS.md#trust-boundaries) hold its trust record. Auditable code establishes trust in an unknown maintainer. *Needs legal review before it is relied on.*
 9. Dependencies are minimized and pinned. Every new dependency on the secret path is justified in one line beside the package in `Directory.Packages.props`.
 10. Provide a security policy, a private vulnerability-reporting contact and honest responses. Disclose breaches and serious shipped bugs promptly and fully.
 11. The bridge and the browser relay never open a vault; each forwards requests to the process holding it.
