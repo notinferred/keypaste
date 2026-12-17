@@ -16,15 +16,18 @@
 # the change touches no area but documents. setup is true only when a changed path names it: no job runs for it, full
 # never implies it, and a run that plans everything without comparing never sets it. every_runner is false only for a
 # branch push or --base, which tests the backend on Linux alone, as a local plan before a push does; every ci event
-# runs on every runner.
+# runs on every runner. packaging is true for a desktop change too, since the package jobs build the desktop, except in
+# a branch's plan, local or a dispatched check, which packages only when what the package jobs read beyond it changed.
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered, or
 #     with the origin/release/* branch it came from, so a branch into a release does not count that release as its own;
+#   - a dispatch on any other branch than main or a release branch, the check of a branch's final commit: the same
+#     merge-base, but on every runner; PLAN_EVERYTHING=true, set by a tag-tier or signing dispatch, plans everything;
 #   - a release branch's push: the merge-base with origin/main too, but on every runner, so each run warns about the
 #     whole release;
-#   - a tag, a pull request, the schedule and a dispatch: everything, since a release counts only a run that skipped none,
-#     so what the table misses shows within a week and before any release.
+#   - a tag, a pull request, the schedule and a dispatch on main or a release branch: everything, since a release counts
+#     only a run that skipped none, so what the table misses shows within a week and before any release.
 # --base names the commit to compare with instead; --paths reads the changed paths from a file instead of git.
 set -euo pipefail
 
@@ -80,6 +83,7 @@ print_areas() {
 
 hit=' '
 every_runner=true
+desktop_packages=true
 add_areas() {
   local area
   for area in "$@"; do
@@ -103,6 +107,8 @@ emit() {
       if has_area setup; then value=true; else value=false; fi
     elif [ "$key" = every_runner ]; then
       value="$every_runner"
+    elif [ "$key" = packaging ] && [ "$desktop_packages" = true ] && has_area desktop; then
+      value=true
     elif has_area full || has_area "$key"; then
       value=true
     else
@@ -170,10 +176,16 @@ run_plan() {
       push:refs/tags/*) plan_everything "a tag's run is its release's evidence" ;;
       push:refs/heads/release/*) mode=release why="the merge-base with origin/main, so each push tests the whole release" ;;
       push:*) mode=branch ;;
-      *) plan_everything "only a push compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
+      workflow_dispatch:refs/heads/main|workflow_dispatch:refs/heads/release/*)
+        plan_everything "a dispatch on main or a release branch checks the whole branch" ;;
+      workflow_dispatch:refs/heads/*)
+        if [ "${PLAN_EVERYTHING:-}" = true ]; then plan_everything "this dispatch asks for what a tag's run does"; fi
+        mode=check ;;
+      *) plan_everything "only a push or a branch's check compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
   fi
   if [ "$mode" = branch ]; then every_runner=false; fi
+  if [ "$mode" = branch ] || [ "$mode" = check ]; then desktop_packages=false; fi
 
   if [ -n "$paths_file" ]; then
     [ -f "$paths_file" ] || bad_usage "no paths file at $paths_file"
@@ -301,8 +313,19 @@ selftest() {
   check "a tag's run plans everything on every runner" 'full every_runner' plan_paths push refs/tags/v1.0.0 README.md
   check 'a pull request plans everything on every runner' 'full every_runner' plan_paths pull_request refs/pull/1/merge README.md
   check 'the schedule plans everything on every runner' 'full every_runner' plan_paths schedule refs/heads/main README.md
-  check 'a dispatch plans everything on every runner, even on a branch' 'full every_runner' plan_paths workflow_dispatch refs/heads/task/example README.md
-  check 'a release branch tests what the whole release affects, on every runner' 'backend desktop extension every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.Desktop/App.axaml.cs
+  check 'a dispatch on main plans everything on every runner' 'full every_runner' plan_paths workflow_dispatch refs/heads/main README.md
+  check 'a dispatch on a release branch plans everything on every runner' 'full every_runner' \
+    plan_paths workflow_dispatch refs/heads/release/1.0.2 README.md
+  check "a branch's check plans its change on every runner, and packages nothing for the desktop" \
+    'backend desktop extension every_runner' plan_paths workflow_dispatch refs/heads/task/example src/Keypaste.Desktop/App.axaml.cs
+  check "a branch's check of documents alone plans nothing" 'docs_only every_runner' \
+    plan_paths workflow_dispatch refs/heads/task/example README.md
+  check "a branch's check packages when a package input changed" 'packaging every_runner' \
+    plan_paths workflow_dispatch refs/heads/task/example packaging/linux/AppRun
+  check 'a tag-tier dispatch plans everything on every runner' 'full every_runner' \
+    env PLAN_EVERYTHING=true GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/task/example bash "$SELF" --paths "$work/paths"
+  check 'a release branch tests what the whole release affects, on every runner, and packages the desktop' \
+    'backend desktop extension packaging every_runner' plan_paths push refs/heads/release/1.0.2 src/Keypaste.Desktop/App.axaml.cs
 
   : > "$work/output"
   echo tests/Keypaste.Desktop.Tests/Views/UnlockFormTests.cs > "$work/app-paths"
