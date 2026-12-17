@@ -150,8 +150,9 @@ internal abstract class PromptWindow : Window
     /// </summary>
     internal Func<bool> IsForegroundNow { get; set; }
 
+    // A window with no Win32 handle, as a headless one, has only its own activation to go by.
     private bool IsSystemForeground() =>
-        !OperatingSystem.IsWindows() || (TryGetPlatformHandle() is { } handle && handle.Handle == WindowsForeground.Window());
+        !OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { HandleDescriptor: "HWND" } handle || handle.Handle == WindowsForeground.Window();
 
     private void ComeInFront()
     {
