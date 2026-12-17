@@ -45,7 +45,7 @@ JPEG_QUALITY = 85
 TAGS = {
     "defect": ("Defect, to fix", 5),
     "call": ("Agent's call, to confirm", 4),
-    "decision": ("Maintainer's decision", 3),
+    "decision": ("Decision", 3),
     "boundary": ("Another step's", 3),
     "data": ("Missing data or feature", 3),
     "headless": ("Not drawable headless", 2),
