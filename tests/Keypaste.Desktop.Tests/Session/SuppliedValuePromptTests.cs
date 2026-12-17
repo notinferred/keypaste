@@ -50,7 +50,7 @@ public sealed class SuppliedValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<SuppliedValueWindow>(shown[0]);
             var prompt = (SuppliedValueViewModel)window.DataContext!;
 
@@ -81,7 +81,7 @@ public sealed class SuppliedValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskAsync(Prompt(replaces: true), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
             var prompt = (SuppliedValueViewModel)window.DataContext!;
             prompt.Arm();
@@ -104,7 +104,7 @@ public sealed class SuppliedValuePromptTests
             var (channel, shown) = Channel();
 
             var chosen = channel.AskAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var prompt = (SuppliedValueViewModel)shown[0].DataContext!;
             prompt.Chosen = prompt.Targets[1];
             WindowInput.Drain();
@@ -113,14 +113,16 @@ public sealed class SuppliedValuePromptTests
             Assert.Equal(new SuppliedAnswer(ApprovalAnswer.ApprovedOnce, 1, false), await chosen.WaitAsync(_wait, Token));
 
             var denied = channel.AskAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 2 && IsInFront(shown[1]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 2 && IsInFront(shown[1]));
             Click(shown[1], "Deny");
             Assert.Equal(new SuppliedAnswer(ApprovalAnswer.Denied, null, false), await denied.WaitAsync(_wait, Token));
         });
 
-    private static (WindowApprovalChannel Channel, List<Window> Shown) Channel()
+    private readonly ManualClock _clock = new(AppClock.Start);
+
+    private (WindowApprovalChannel Channel, List<Window> Shown) Channel()
     {
-        var channel = new WindowApprovalChannel(new ManualClock(AppClock.Start), ApprovalLimits.Default.Window);
+        var channel = new WindowApprovalChannel(_clock, ApprovalLimits.Default.Window);
         List<Window> shown = [];
         channel.Shown += (_, window) => shown.Add(window);
         return (channel, shown);

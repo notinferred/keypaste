@@ -74,7 +74,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<ValuePromptWindow>(shown[0]);
             var prompt = (ValuePromptViewModel)window.DataContext!;
 
@@ -109,7 +109,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
             var prompt = (ValuePromptViewModel)window.DataContext!;
             Type(prompt, "sk_test_saved");
@@ -158,7 +158,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(AgentPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
             var prompt = (ValuePromptViewModel)window.DataContext!;
             Type(prompt, "ignored");
@@ -184,7 +184,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             _ = channel.AskForValueAsync(AgentPrompt() with { UseOnce = UseOnceOffer.RunOff }, Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsVisible);
@@ -200,7 +200,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(RunPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
             Assert.Equal("Run npm run seed with a value for STRIPE_KEY?", Text(window, "QuestionText"));
@@ -224,7 +224,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(HookPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
             Assert.Equal("Load STRIPE_KEY into this terminal?", Text(window, "QuestionText"));
@@ -243,7 +243,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskForValueAsync(SuggestingPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
             var prompt = (ValuePromptViewModel)window.DataContext!;
 
@@ -272,7 +272,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             _ = channel.AskForValueAsync(AgentPrompt("prod"), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
             Assert.Equal("STRIPE_KEY for prod needs its own value", Text(window, "QuestionText"));
@@ -287,7 +287,7 @@ public sealed class ValuePromptTests
             var (channel, shown) = Channel();
 
             var returned = channel.AskAsync(Offer(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<StageReuseWindow>(shown[0]);
             var offer = (StageReuseViewModel)window.DataContext!;
 
@@ -303,15 +303,17 @@ public sealed class ValuePromptTests
             Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.EnterAnother), await returned.WaitAsync(_wait, Token));
 
             var clicked = channel.AskAsync(Offer(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 2 && IsInFront(shown[1]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 2 && IsInFront(shown[1]));
             Click(shown[1], "Reuse");
 
             Assert.Equal(new StageReuseAnswer(ApprovalAnswer.ApprovedOnce, StageReuseChoice.Reuse), await clicked.WaitAsync(_wait, Token));
         });
 
-    private static (WindowApprovalChannel Channel, List<Window> Shown) Channel()
+    private readonly ManualClock _clock = new(AppClock.Start);
+
+    private (WindowApprovalChannel Channel, List<Window> Shown) Channel()
     {
-        var channel = new WindowApprovalChannel(new ManualClock(AppClock.Start), ApprovalLimits.Default.Window);
+        var channel = new WindowApprovalChannel(_clock, ApprovalLimits.Default.Window);
         List<Window> shown = [];
         channel.Shown += (_, window) => shown.Add(window);
         return (channel, shown);

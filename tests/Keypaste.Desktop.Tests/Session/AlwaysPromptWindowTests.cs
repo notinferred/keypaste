@@ -186,7 +186,7 @@ public sealed class AlwaysPromptWindowTests
 
         internal async Task<Window> ShownAsync()
         {
-            await PromptedApp.UntilAsync(() => _windows.Count > 0 && IsInFront(_windows[^1]));
+            await PromptedApp.InFrontAsync(Clock, () => _windows.Count > 0 && IsInFront(_windows[^1]));
             DrawnFrame.Capture(_windows[^1]);
             return _windows[^1];
         }

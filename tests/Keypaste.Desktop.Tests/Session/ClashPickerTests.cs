@@ -68,7 +68,7 @@ public sealed class ClashPickerTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskAsync(AgentPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<ClashPickerWindow>(shown[0]);
             var prompt = (ClashPickerViewModel)window.DataContext!;
 
@@ -98,7 +98,7 @@ public sealed class ClashPickerTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskAsync(AgentPrompt(suppliedFirst: true), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var prompt = (ClashPickerViewModel)shown[0].DataContext!;
             prompt.Arm();
 
@@ -119,7 +119,7 @@ public sealed class ClashPickerTests
             var undated = AgentPrompt() with { Preselected = null };
 
             var asking = channel.AskAsync(undated, Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var prompt = (ClashPickerViewModel)shown[0].DataContext!;
             prompt.Arm();
             WindowInput.Drain();
@@ -139,7 +139,7 @@ public sealed class ClashPickerTests
             var (channel, shown) = Channel();
 
             var asking = channel.AskAsync(RunPrompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = shown[0];
 
             Assert.Equal("$ npm run seed", Text(window, "BoxText"));
@@ -149,9 +149,11 @@ public sealed class ClashPickerTests
             Assert.Equal(new ClashAnswer(ApprovalAnswer.Denied, null), await asking.WaitAsync(_wait, Token));
         });
 
-    private static (WindowApprovalChannel Channel, List<Window> Shown) Channel()
+    private readonly ManualClock _clock = new(AppClock.Start);
+
+    private (WindowApprovalChannel Channel, List<Window> Shown) Channel()
     {
-        var channel = new WindowApprovalChannel(new ManualClock(AppClock.Start), ApprovalLimits.Default.Window);
+        var channel = new WindowApprovalChannel(_clock, ApprovalLimits.Default.Window);
         List<Window> shown = [];
         channel.Shown += (_, window) => shown.Add(window);
         return (channel, shown);

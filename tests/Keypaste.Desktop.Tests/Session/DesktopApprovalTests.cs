@@ -492,6 +492,7 @@ public sealed class DesktopApprovalTests
             var window = await app.PromptAsync();
 
             Assert.True(IsInFront(window));
+            await PromptedApp.AdvanceAsync(app.Clock, PromptWindow.FrontDelay);
             AssertDisarmed(window);
             Click(window, "AllowOnce");
 
@@ -652,15 +653,14 @@ public sealed class DesktopApprovalTests
             Assert.True(window.IsActive);
             AssertNothingFocused(window, "the prompt came forward with a control focused");
 
-            await PromptedApp.UntilAsync(() => IsInFront(window));
+            await PromptedApp.AdvanceAsync(app.Clock, PromptWindow.FrontDelay);
             Click(window, "AllowOnce");
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
         });
 
     /// <summary>
-    /// A screen reader's invoke of Allow once on a card not in front, as VoiceOver's press is, since its focus does not move the
-    /// window's, brings the card in front and answers nothing; the allow stays available to it, and its next invoke, with the
-    /// card in front, answers (T-11).
+    /// A screen reader's invoke of Allow once on a card not in front, as VoiceOver's press is, brings the card in front and answers
+    /// nothing; the allow stays available to it, and its next invoke, once the card has been in front 0.3 seconds, answers (T-11).
     /// </summary>
     [Fact]
     public Task A_screen_readers_invoke_on_a_card_not_in_front_brings_it_forward_and_answers_nothing() =>
@@ -680,7 +680,7 @@ public sealed class DesktopApprovalTests
             Assert.False(IsAnswered(window), "a screen reader's invoke on a card not in front answered it");
             Assert.True(window.IsActive);
 
-            await PromptedApp.UntilAsync(() => IsInFront(window));
+            await PromptedApp.AdvanceAsync(app.Clock, PromptWindow.FrontDelay);
             Invoke(allow);
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
         });
@@ -892,6 +892,7 @@ public sealed class DesktopApprovalTests
             WindowInput.Release(window, card);
             Assert.Equal(1, moves);
 
+            await PromptedApp.AdvanceAsync(app.Clock, PromptWindow.FrontDelay);
             Click(window, "AllowOnce");
             Assert.Equal(1, moves);
             Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
@@ -911,7 +912,8 @@ public sealed class DesktopApprovalTests
     }
 
     /// <summary>Whether the prompt's window has had focus long enough for a click to press its allows.</summary>
-    internal static bool IsInFront(Window window) => ((PromptWindow)window).HasBeenInFront;
+    /// <summary>Whether the prompt has the focus; an allow answers once it has had it for <see cref="PromptWindow.FrontDelay"/> on the app's clock.</summary>
+    internal static bool IsInFront(Window window) => window.IsActive;
 
     private static void AssertDisarmed(Window window) => Assert.False(IsArmed(window), "the prompt is armed");
 
