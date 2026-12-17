@@ -61,7 +61,7 @@ public sealed class ItemMarksTests
     [InlineData(nameof(EntryKind.Note), false, "file-text")]
     [InlineData(nameof(EntryKind.Card), false, "credit-card")]
     [InlineData(nameof(EntryKind.Identity), false, "id-card")]
-    [InlineData(nameof(EntryKind.SshKey), false, "key-square")]
+    [InlineData(nameof(EntryKind.SshKey), false, "private-key")]
     [InlineData(nameof(EntryKind.Wifi), false, "wifi")]
     [InlineData(nameof(EntryKind.Project), false, "braces")]
     [InlineData(nameof(EntryKind.None), true, "braces")]

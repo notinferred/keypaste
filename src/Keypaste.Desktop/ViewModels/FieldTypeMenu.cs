@@ -74,22 +74,22 @@ internal static class FieldTypeWords
         _ => type.ToString(),
     };
 
-    /// <summary>The type's icon, one interface icon per type.</summary>
+    /// <summary>The type's icon, one interface icon per type, as Theme/icon-meanings.json gives it.</summary>
     internal static string Icon(FieldType type) => type switch
     {
         FieldType.Text => "file-text",
         FieldType.Url => "globe",
         FieldType.Email => "mail",
         FieldType.Date => "calendar",
-        FieldType.Checkbox => "check",
-        FieldType.Secret => "key",
+        FieldType.Checkbox => "square-check",
+        FieldType.Secret => "password",
         FieldType.Note => "book-open",
         FieldType.File => "file",
-        FieldType.Certificate => "shield-check",
-        FieldType.OneTimeCode => "hash",
-        FieldType.PrivateKey => "lock",
-        FieldType.Passkey => "user",
-        FieldType.Reference => "link",
+        FieldType.Certificate => "certificate",
+        FieldType.OneTimeCode => "one-time-code",
+        FieldType.PrivateKey => "private-key",
+        FieldType.Passkey => "passkey",
+        FieldType.Reference => "reference",
         _ => "file-text",
     };
 

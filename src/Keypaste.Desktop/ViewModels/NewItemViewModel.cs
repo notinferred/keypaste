@@ -56,7 +56,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         new(ItemTemplate.Card, "Card", "credit-card"),
         new(ItemTemplate.Note, "Note", "file-text"),
         new(ItemTemplate.Identity, "Identity", "id-card"),
-        new(ItemTemplate.SshKey, "SSH key", "key-square"),
+        new(ItemTemplate.SshKey, "SSH key", "private-key"),
         new(ItemTemplate.Server, "Server", "server"),
         new(ItemTemplate.Database, "Database", "database"),
         new(ItemTemplate.Wifi, "Wi-Fi", "wifi"),
@@ -961,9 +961,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private static readonly NewItemFieldOption[] _allOptions =
     [
         new(NewItemField.Username, "Username", "user"),
-        new(NewItemField.Password, "Password", "key"),
+        new(NewItemField.Password, "Password", "password"),
         new(NewItemField.Url, "Website", "link"),
-        new(NewItemField.OneTimeCode, "One-time code", "clock"),
+        new(NewItemField.OneTimeCode, "One-time code", "one-time-code"),
         new(NewItemField.Notes, "Notes", "file-text"),
         new(NewItemField.Tags, "Tags and project", "tag"),
         new(NewItemField.CustomField, "Custom field", "plus"),
