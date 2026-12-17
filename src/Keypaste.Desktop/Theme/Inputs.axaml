@@ -112,7 +112,7 @@
     <Setter Property="FontSize" Value="13" />
   </Style>
 
-  <!-- The design's switch: a 32x18 track in the accent when on, with a 14px knob and the label to its
+  <!-- The kit's switch: a 28x16 track, white at 12% off and the accent on, with a 12px knob 2 in and the label to its
        right. PART_SwitchKnob is the knob's travel, which ToggleSwitch moves PART_MovingKnobs across. -->
   <Style Selector="ToggleSwitch">
     <Setter Property="FontSize" Value="13" />
@@ -121,11 +121,11 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Background="{TemplateBinding Background}">
-          <Panel Grid.Column="0" Width="32" Height="18" VerticalAlignment="Center">
-            <Border Name="Track" CornerRadius="10" BorderThickness="1" />
-            <Canvas Name="PART_SwitchKnob" Width="14" HorizontalAlignment="Left">
-              <Grid Name="PART_MovingKnobs" Width="18" Height="18">
-                <Ellipse Name="Knob" Width="14" Height="14" />
+          <Panel Grid.Column="0" Width="28" Height="16" VerticalAlignment="Center">
+            <Border Name="Track" CornerRadius="8" />
+            <Canvas Name="PART_SwitchKnob" Width="12" HorizontalAlignment="Left">
+              <Grid Name="PART_MovingKnobs" Width="16" Height="16">
+                <Ellipse Name="Knob" Width="12" Height="12" />
               </Grid>
             </Canvas>
           </Panel>
@@ -141,25 +141,24 @@
     </Setter>
   </Style>
   <Style Selector="ToggleSwitch /template/ Border#Track">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderControl}" />
+    <Setter Property="Background" Value="{DynamicResource KpSwitchOff}" />
   </Style>
   <Style Selector="ToggleSwitch /template/ Ellipse#Knob">
-    <Setter Property="Fill" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Fill" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="ToggleSwitch:pointerover /template/ Ellipse#Knob">
-    <Setter Property="Fill" Value="{DynamicResource KpText2}" />
+    <Setter Property="Fill" Value="{DynamicResource KpInk}" />
   </Style>
   <!-- On, a switch takes the accent with a white knob, as macOS draws it. -->
   <Style Selector="ToggleSwitch:checked /template/ Border#Track">
     <Setter Property="Background" Value="{DynamicResource KpAccent}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
   </Style>
   <Style Selector="ToggleSwitch:checked /template/ Ellipse#Knob">
     <Setter Property="Fill" Value="{DynamicResource KpOnAccent}" />
   </Style>
+  <!-- The kit's keyboard focus ring, 2 px off the track. -->
   <Style Selector="ToggleSwitch:focus-visible /template/ Border#Track">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
   </Style>
   <Style Selector="ToggleSwitch:disabled">
     <Setter Property="Opacity" Value="0.5" />
