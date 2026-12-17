@@ -363,7 +363,7 @@
   <!-- The kit's key: at least 18 square, 4 in, the control fill with a hairline under it, the key in words at the label size, muted. -->
   <Style Selector="Border.keycap">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
-    <Setter Property="BoxShadow" Value="inset 0 -1 0 0 #0FFFFFFF" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpKeycapLine}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
     <Setter Property="Padding" Value="4,0" />
     <Setter Property="MinWidth" Value="18" />

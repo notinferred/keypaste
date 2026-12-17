@@ -56,6 +56,8 @@
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <BoxShadows x:Key="KpFocus">0 0 0 2 #03060C, 0 0 0 4 #4B93FF</BoxShadows>
+      <!-- A key hint's hairline under it, white at 6%. -->
+      <BoxShadows x:Key="KpKeycapLine">inset 0 -1 0 0 #0FFFFFFF</BoxShadows>
 
       <!-- The parts' own colours. -->
       <SolidColorBrush x:Key="KpSwitchOff" Color="#1FFFFFFF" />
