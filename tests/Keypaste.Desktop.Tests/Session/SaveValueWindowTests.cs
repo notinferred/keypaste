@@ -33,7 +33,7 @@ public sealed class SaveValueWindowTests
             channel.Shown += (_, window) => shown.Add(window);
 
             var saving = channel.AskToSaveAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<SaveValueWindow>(shown[0]);
             DrawnFrame.Capture(window);
             var prompt = (SaveValueViewModel)window.DataContext!;

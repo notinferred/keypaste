@@ -56,6 +56,7 @@ public sealed partial class BrowserPairingTests
         Assert.False(string.IsNullOrEmpty(window.FindControl<TextBox>("NameBox")!.Text));
 
         window.FindControl<TextBox>("NameBox")!.Text = "work laptop";
+        await PromptedApp.AdvanceAsync(app.Clock, Keypaste.Desktop.Views.PromptWindow.FrontDelay);
         Click(window, "Allow");
 
         var reply = await pairing.WaitAsync(_wait, Token);

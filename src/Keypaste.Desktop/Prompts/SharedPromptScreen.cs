@@ -189,6 +189,8 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
         Showing = front;
         front.Request.Disarm();
+        // Its time in front is counted by the clock that arms it, so an allow and a key answer by one time.
+        front.Window.Clock = _clock;
         Place(front);
         front.Window.Show();
         front.Window.Activate();

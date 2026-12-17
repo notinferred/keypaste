@@ -35,7 +35,7 @@ public sealed class ItemChangeWindowTests
             channel.Shown += (_, window) => shown.Add(window);
 
             var allowing = channel.AskAsync(Prompt(ItemChangeKind.MarkExpired), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<ItemChangeWindow>(shown[0]);
             DrawnFrame.Capture(window);
 

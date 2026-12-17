@@ -256,6 +256,13 @@ internal sealed class PromptedApp : IAsyncDisposable
 
     internal static Task UntilAsync(Func<bool> condition) => Until(condition);
 
+    /// <summary>Waits for a card to come in front, then lets the time an allow needs in front pass on <paramref name="clock"/>, as a person reading it does.</summary>
+    internal static async Task InFrontAsync(ManualClock clock, Func<bool> inFront)
+    {
+        await Until(inFront);
+        clock.Advance(Keypaste.Desktop.Views.PromptWindow.FrontDelay);
+    }
+
     private static Task Until(Func<bool> condition) =>
         Eventually.HoldsAsync(() => { WindowInput.Drain(); return condition(); }, _wait, "the prompt never reached that state");
 

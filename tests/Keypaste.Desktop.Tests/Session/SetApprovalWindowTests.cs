@@ -35,9 +35,9 @@ public sealed class SetApprovalWindowTests
     public Task The_window_shows_every_field_and_offers_Deny_and_Allow_once_alone() =>
         HeadlessSession.On(async () =>
         {
-            var (channel, shown) = Channel(out _);
+            var (channel, shown) = Channel(out var clock);
             var asking = channel.AskAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(clock, () => shown.Count == 1 && IsInFront(shown[0]));
             var window = Assert.IsType<SetApprovalWindow>(shown[0]);
             DrawnFrame.Capture(window);
 
@@ -67,7 +67,7 @@ public sealed class SetApprovalWindowTests
             var (channel, shown) = Channel(out var clock);
 
             var entered = channel.AskAsync(Prompt(), Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(clock, () => shown.Count == 1 && IsInFront(shown[0]));
             Key(shown[0], PhysicalKey.Enter);
             Assert.False(IsAnswered(shown[0]), "Return before the prompt was armed answered it");
             clock.Advance(PromptViewModel.ArmingDelay);
@@ -93,11 +93,11 @@ public sealed class SetApprovalWindowTests
     public Task A_withdrawn_set_is_denied_and_taken_down() =>
         HeadlessSession.On(async () =>
         {
-            var (channel, shown) = Channel(out _);
+            var (channel, shown) = Channel(out var clock);
             using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
             var asking = channel.AskAsync(Prompt(), withdraw.Token).AsTask();
-            await PromptedApp.UntilAsync(() => shown.Count == 1 && IsInFront(shown[0]));
+            await PromptedApp.InFrontAsync(clock, () => shown.Count == 1 && IsInFront(shown[0]));
             await withdraw.CancelAsync();
 
             Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));

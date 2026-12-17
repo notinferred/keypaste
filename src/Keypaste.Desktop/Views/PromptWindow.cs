@@ -17,9 +17,9 @@ namespace Keypaste.Desktop.Views;
 /// for another window answers nothing; Tab's first stop is its value field when one shows, else Deny. Any other window
 /// with a Deny starts on it. A claim card answers Escape with Deny wherever focus is; Return and Space press only the focused
 /// button, and Return in the value field presses Allow once (<see cref="PromptViewModel.ReturnInField"/>), so with nothing
-/// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click presses an allow only once the window has had focus for
-/// <see cref="FrontDelay"/>, and a screen reader's invoke only while it has focus (<see cref="PromptViewModel.IsInFront"/>);
-/// a press on a window that is not in front only brings it forward.
+/// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click or a screen reader's invoke
+/// presses an allow only once the window has had focus for <see cref="FrontDelay"/> (<see cref="HasBeenInFront"/>); one sooner
+/// only brings it forward.
 /// </summary>
 internal abstract class PromptWindow : Window
 {
@@ -42,7 +42,6 @@ internal abstract class PromptWindow : Window
 
     protected PromptWindow()
     {
-        IsForegroundNow = IsSystemForeground;
         OpensOn = ScreenItOpensOn;
         StartMove = BeginMoveDrag;
         Classes.Add(Class);
@@ -140,23 +139,18 @@ internal abstract class PromptWindow : Window
         }
     }
 
-    /// <summary>Whether the window has had focus for <see cref="FrontDelay"/>, so a click on an allow presses it.</summary>
-    internal bool HasBeenInFront => IsActive && IsForegroundNow() && _frontSince is { } since && TimeProvider.System.GetElapsedTime(since) >= FrontDelay;
-
     /// <summary>
-    /// Whether this card is the window in front at this moment: on Windows the system's foreground window, asked when an allow is
-    /// pressed or invoked, since Avalonia's activation there can still count the card active while another window has the foreground;
-    /// elsewhere the window's own activation. A test gives its own.
+    /// Whether the window has had focus for <see cref="FrontDelay"/>, so an allow, clicked or invoked, answers. A screen reader's
+    /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
-    internal Func<bool> IsForegroundNow { get; set; }
+    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= FrontDelay;
 
-    // A window with no Win32 handle, as a headless one, has only its own activation to go by.
-    private bool IsSystemForeground() =>
-        !OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { HandleDescriptor: "HWND" } handle || handle.Handle == WindowsForeground.Window();
+    /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
     private void ComeInFront()
     {
-        _frontSince ??= TimeProvider.System.GetTimestamp();
+        _frontSince ??= Clock.GetTimestamp();
         SetInFront(true);
     }
 
@@ -175,7 +169,7 @@ internal abstract class PromptWindow : Window
         if (DataContext is PromptViewModel prompt)
         {
             prompt.BringToFront = BringForward;
-            prompt.IsFrontNow = () => IsActive && IsForegroundNow();
+            prompt.IsFrontNow = () => HasBeenInFront;
         }
     }
 
