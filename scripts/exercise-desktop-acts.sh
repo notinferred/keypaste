@@ -1294,11 +1294,11 @@ act_restore() {
   # A backup: what each backup and the vault hold, then the first the unlock screen lists restored.
   attempt backups backups || return 1
   attempt lock drive invoke id:LockButton || return 1
-  # The unlock screen offers its backups after a refused unlock.
+  # A refused unlock first, then the lock screen's foot offers the backups, as it does whenever the vault has some.
   attempt refused-focus drive focus id:Password || return 1
   attempt refused-password drive type "not-$PASSWORD" || return 1
   attempt refused drive key Return || return 1
-  attempt restore-screen drive invoke id:RestoreBackup || return 1
+  attempt restore-screen drive invoke id:RestoreBackupFoot || return 1
   # As with the password's change, the closed list's choices are reached by key: Down from none chosen is the first.
   attempt backup-list drive focus id:BackupList || return 1
   attempt backup drive key Down || return 1
