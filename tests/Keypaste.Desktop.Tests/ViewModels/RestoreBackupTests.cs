@@ -692,6 +692,9 @@ public sealed class RestoreBackupTests : IDisposable
 
         session.Lock(VaultLockReason.Manual);
 
+        // The lock saves the field types the unlock saw on a thread of its own, holding the vault's claim, and disposing waits for it only so long.
+        session.SavingUses.Wait(TestContext.Current.CancellationToken);
+
         Assert.Equal(password, Read(_vaultPath));
     }
 
