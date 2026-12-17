@@ -192,17 +192,17 @@ public sealed partial class DesignScaleTests
             where SizeClasses(element).Any(size => size is > 13) && !_masks.Contains((string?)element.Attribute("Text") ?? string.Empty)
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 
-    /// <summary>The design's small size, 12, is for counts and shortcuts in sans; any other sans text at 12 is a label in the medium weight.</summary>
+    /// <summary>The design's small size, 12, is for counts and shortcuts in sans; any other sans text at 12 is a label.</summary>
     [Fact]
     public void Sans_at_12_is_a_label_a_count_or_a_shortcut() =>
         Assert.Empty(
             from file in Files()
             let document = XDocument.Load(file)
-            let monoOrLabel = ClassesSetting("FontFamily", "{DynamicResource KpMono}").Concat(ClassesSetting("FontWeight", "Medium")).ToHashSet()
+            let monoOrLabel = ClassesSetting("FontFamily", "{DynamicResource KpMono}").Append("label").ToHashSet()
             from element in document.Descendants()
             where element.Name.LocalName is "TextBlock" or "SelectableTextBlock"
             where SizeClasses(element).Contains(12)
-            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["medium", "strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
+            where !IsMono(element) && !Classes(element).Overlaps(monoOrLabel) && !Classes(element).Overlaps(["strong", "count", "shortcut"]) && (string?)element.Attribute("FontWeight") is null
             where !element.Ancestors().Any(ancestor => Classes(ancestor).Overlaps(["prompt-call", "prompt-list", "terminal"]))
             select $"{Path.GetFileName(file)}: {element.Attribute("Classes")} {element.Attribute("Text")}");
 

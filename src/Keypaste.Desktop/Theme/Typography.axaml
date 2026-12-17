@@ -75,7 +75,7 @@
   <!-- A field's label. -->
   <Style Selector=":is(TextBlock).label">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
@@ -146,15 +146,12 @@
   <Style Selector=":is(TextBlock).strong">
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector=":is(TextBlock).medium">
-    <Setter Property="FontWeight" Value="Medium" />
-  </Style>
 
-  <!-- An item's title in its header: the monospace at the title size, 500. -->
+  <!-- An item's title in its header: the monospace at the title size, regular. -->
   <Style Selector=":is(TextBlock).item-title">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <!-- A key beside a hover button's word, such as ⌘R or ↵, dim and small. -->

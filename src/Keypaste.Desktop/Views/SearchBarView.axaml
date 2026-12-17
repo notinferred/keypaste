@@ -233,7 +233,7 @@
                   AutomationProperties.Name="{Binding ScopeName}"
                   ToolTip.Tip="{Binding ScopeName}">
             <StackPanel Orientation="Horizontal" Spacing="4">
-              <TextBlock Name="ScopeLabel" Classes="size-12 medium" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock Name="ScopeLabel" Classes="label" Text="{Binding ScopeLabel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               <ctl:KpIcon Icon="chevron-down" Size="14" StrokeThickness="2" VerticalAlignment="Center" IsVisible="{Binding HasScopeChoice}" />
             </StackPanel>
             <Button.Flyout>

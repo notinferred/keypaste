@@ -43,11 +43,11 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="13" />
   </Style>
-  <!-- An item's title edited in place, as its header draws it: the monospace at the title size, 500. -->
+  <!-- An item's title edited in place, as its header draws it: the monospace at the title size, regular. -->
   <Style Selector="TextBox.item-title">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeTitle}" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="AutoCompleteBox.mono">
@@ -277,7 +277,7 @@
 
   <Style Selector="RadioButton.segment, ToggleButton.segment">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="12,2" />

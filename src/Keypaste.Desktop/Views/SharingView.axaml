@@ -9,7 +9,7 @@
 
   <UserControl.Styles>
     <Style Selector="TextBlock.status">
-      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     </Style>
     <Style Selector="TextBlock.status.ok">
