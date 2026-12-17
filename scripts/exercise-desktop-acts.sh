@@ -991,6 +991,9 @@ allow_run() {
     sleep 0.2
   done
   drive --window "$RUN_PROMPT" invoke id:AllowOnce
+  # An invoke on a card that has not been in front 0.3 s only brings it forward, as a screen reader's first press does; the next answers.
+  sleep 1
+  if drive --window "$RUN_PROMPT" window 0 > /dev/null 2>&1; then drive --window "$RUN_PROMPT" invoke id:AllowOnce; fi
 }
 
 wait_run() {
