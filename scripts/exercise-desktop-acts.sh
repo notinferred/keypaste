@@ -1097,29 +1097,29 @@ act_first_run() {
   attempt unlock drive key-wait Return "$ENTRY_FIELD" 120 || return 1
   fact unlock_ms "$(step_detail "$OUT" first-run unlock | sed -n 's/.* \([0-9][0-9]*\) ms after .*/\1/p')"
   attempt unlocked drive find id:LockButton || return 1
-  # A vault keypaste hasn't opened on this computer shows the tour once, over the window; Skip tour ends it.
-  attempt tour-skip drive invoke id:SkipTour || return 1
   fact chosen_vault "$(chosen_vault)"
   fact crash_reports "$(sed -n 's/^send_crash_reports = \([0-9]*\).*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   fact terms_agreed "$(sed -n 's/^terms = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1)"
   attempt settings go RailSettings || return 1
-  attempt diagnostics go SectionDiagnostics || return 1
+  attempt about go SectionAbout || return 1
+  attempt diagnostics drive invoke id:OpenDiagnostics || return 1
   # Nothing turned crash reports on, so Diagnostics keeps none.
   attempt crash-reports-none says id:CrashReportsSummary 'Send crash reports is off, so none are kept.' || return 1
 }
 
 act_field() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
   attempt entry-menu drive invoke id:EntryMenu || return 1
   # A menu's items offer no invoke to the drivers, so each is clicked, as a person does.
   # Add field… turns the item's pane into its editor with one new field, the only one on this item, so its name and value are the
-  # only ones there; named like a secret, it stays hidden, so its value is the masked input. Save is the pane toolbar's.
+  # only ones there; named like a secret, it stays hidden, so its value is the masked input.
   attempt add-field drive click id:AddField || return 1
   attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
   attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value drive type "$VALUE1" || return 1
-  saved save_ms add drive invoke id:SaveEdit || return 1
+  # Return keeps the edit in place and saves it.
+  saved save_ms add drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
 }
 
@@ -1133,7 +1133,7 @@ act_notes_flag() {
 }
 
 act_project_run() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
   # A tag is added in the item's in-place editor; its first Save only says which project the tag puts the item in, and Save again writes it.
   attempt edit drive invoke id:EditItem || return 1
@@ -1157,7 +1157,7 @@ act_project_run() {
 }
 
 act_edit_rerun() {
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
   # Edit turns the item's pane into inputs in place behind the toolbar's one Save; the item's one custom field is hidden, so its
   # value box starts empty, keeping the value unless one is typed.
@@ -1246,7 +1246,7 @@ act_approve_deny() {
 act_restore() {
   local file
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
-  attempt items go RailEntries || return 1
+  attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
   # History sits in Details, closed at the foot of the item's pane.
   attempt details drive check id:DetailsToggle on || return 1
@@ -1291,12 +1291,9 @@ act_restore() {
 act_change_access() {
   attempt settings go RailSettings || return 1
   attempt this-vault go SectionThisVault || return 1
-  attempt access-form drive invoke id:OpenAccessForm || return 1
+  attempt access-form drive invoke id:ChangePassword || return 1
   attempt current-focus drive focus id:CurrentPassword || return 1
   attempt current drive type "$PASSWORD" || return 1
-  # A closed list's choices are not in the tree until it opens, so Down moves from Keep to Set a new master password.
-  attempt set-new-focus drive focus id:PasswordChange || return 1
-  attempt set-new drive key Down || return 1
   attempt new-focus drive focus id:AccessNewPassword || return 1
   attempt new drive type "$NEW_MASTER" || return 1
   attempt confirm-focus drive focus id:AccessConfirmPassword || return 1

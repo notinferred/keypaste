@@ -353,16 +353,18 @@ first_session() {
   agree_and_unlock "$MASTER" || return 0
   if [ "$(platform)" != windows ]; then link_from_settings "$APP" || true; fi
 
-  act items go RailEntries || return 0
+  act items go PlaceAll || return 0
   act entry-listed drive find "$ENTRY_TITLE" || return 0
 
   NONCE="edited-in-app-$RANDOM$RANDOM"
   fact nonce "$NONCE"
   before="$(sha256_of "$VAULT")"
+  # A click on the username row edits it in place; Return keeps the change and saves.
   act select-entry drive select "$ENTRY_TITLE" \
-    && act edit-entry drive invoke id:EditItem \
+    && act edit-entry drive click id:UsernameRow \
     && act username drive set-named id:DraftUsername "$NONCE" \
-    && act save-entry drive invoke id:SaveEdit \
+    && act username-focus drive focus id:DraftUsername \
+    && act save-entry drive key Return \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
