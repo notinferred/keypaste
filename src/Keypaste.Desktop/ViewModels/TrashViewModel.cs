@@ -3,6 +3,8 @@ using Avalonia.Collections;
 using Keypaste.Core;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels;
 

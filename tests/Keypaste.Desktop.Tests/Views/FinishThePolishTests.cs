@@ -18,7 +18,10 @@ using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;

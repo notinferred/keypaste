@@ -52,7 +52,7 @@
     </Style>
 
     <!-- The add row's inputs are an item's, with the control edge; its Value reads from the start, as typed. -->
-    <StyleInclude Source="avares://keypaste-app/Theme/ItemSheet.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemSheet.axaml" />
     <!-- Cancel keeps its place while there is nothing to cancel, so the row never moves as typing starts. -->
     <Style Selector="Button.quiet-until-draft">
       <Setter Property="Opacity" Value="0" />

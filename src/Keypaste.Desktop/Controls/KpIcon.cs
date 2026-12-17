@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.Controls;
 /// <remarks>
 /// The library is a stroke set on a 24-unit grid, so a filled <see cref="PathIcon"/> draws it as blobs.
 /// Name the icon with <see cref="Icon"/> (<c>Icon="lock"</c> finds <c>Icon.lock</c> in
-/// <c>Theme/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. At 18 px and below it draws the
+/// <c>Theme/Icons/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. At 18 px and below it draws the
 /// library's small drawing, <c>Icon.&lt;id&gt;.small</c>, where there is one. The colour is the inherited
 /// foreground, so an icon inside a button or a selected row follows its text.
 /// </remarks>

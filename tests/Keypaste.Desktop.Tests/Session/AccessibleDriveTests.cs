@@ -8,6 +8,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -28,7 +29,7 @@ public sealed partial class AccessibleDriveTests
     public void Every_card_the_acts_wait_for_is_titled_as_a_card_window_declares()
     {
         var root = RepoRoot();
-        var declared = Directory.GetFiles(Path.Combine(root, "src", "Keypaste.Desktop", "Views"), "*.axaml")
+        var declared = Directory.GetFiles(Path.Combine(root, "src", "Keypaste.Desktop", "Views"), "*.axaml", SearchOption.AllDirectories)
             .SelectMany(view => DeclaredCardTitle().Matches(File.ReadAllText(view)).Select(title => title.Groups[1].Value))
             .ToHashSet(StringComparer.Ordinal);
         var awaited = AwaitedCardTitle().Matches(File.ReadAllText(Path.Combine(root, "scripts", "exercise-desktop-acts.sh")))

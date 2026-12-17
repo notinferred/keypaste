@@ -12,7 +12,9 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;

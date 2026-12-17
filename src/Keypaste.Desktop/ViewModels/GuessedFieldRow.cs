@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.ViewModels;
 

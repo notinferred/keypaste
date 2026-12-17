@@ -7,6 +7,8 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views;
 

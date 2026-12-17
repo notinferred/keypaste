@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A claim card for a terminal's edit to the held vault, asked every time: no Always allow. The question names the item on

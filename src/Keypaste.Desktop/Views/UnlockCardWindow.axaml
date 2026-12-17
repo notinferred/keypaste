@@ -19,7 +19,7 @@
                     WindowStartupLocation="Manual">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A locked vault's unlock, asked for by an agent or a terminal and seen from another app: the requests waiting with their

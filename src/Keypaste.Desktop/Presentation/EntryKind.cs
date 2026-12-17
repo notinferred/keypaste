@@ -81,7 +81,7 @@ internal static class EntryKinds
         _ => Strings.Password,
     };
 
-    /// <summary>The interface icon the row draws, as Theme/icon-meanings.json gives each kind one.</summary>
+    /// <summary>The interface icon the row draws, as Theme/Icons/icon-meanings.json gives each kind one.</summary>
     internal static string Icon(EntryKind kind) => kind switch
     {
         EntryKind.Login => "globe",

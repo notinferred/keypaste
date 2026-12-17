@@ -14,10 +14,14 @@ the tolerance drawn bright, and each region of differences boxed and numbered, s
 
   ssim      structural similarity of the two in grey, 1 for identical pictures
   off       the percentage of pixels whose largest channel differs by more than the tolerance (default 24 of 255, which
-            anti-aliasing alone stays under)
-  regions   how many separate regions differ: 8 x 8 cells holding at least 4 off pixels, joined when they touch
+            anti-aliasing alone stays under), outside the regions that differ only in text weight
+  regions   how many separate regions differ, text weight aside: 8 x 8 cells holding at least 4 off pixels, joined when
+            they touch
+  text      how many regions differ only in text weight: the same glyph ink at the same place, drawn heavier or lighter
+            (Skia's text contrast draws text heavier than a browser), counted apart and boxed in blue
   size      the built frame's size when it is not the reference's; the two are then compared on their common area
-  pass      whether the ID is within its bar: at most --max-regions regions (default 3) and --max-off percent off (default 0.5)
+  pass      whether the ID is within its bar: at most --max-regions regions (default 3) and --max-off percent off (default 0.5),
+            both counting only the regions and pixels that are not text weight
 
 A drawing and its build differ "very few and clear" when a reviewer can name every difference: so the bar counts regions,
 a few at most, and allows only a small share of pixels off, about two words of body text in a window.
@@ -52,6 +56,13 @@ CELL = 8
 CELL_PIXELS = 4
 MAX_REGIONS = 3
 MAX_OFF = 0.5
+# Ink is a pixel this far from its region's background in its largest channel; a region differs only in text weight when
+# each picture's ink lies within INK_REACH pixels of the other's, its outline within OUTLINE pixels, its colour within the
+# tolerance, and at most STRAY of either picture's ink is unmatched.
+INK = 48
+INK_REACH = 1
+OUTLINE = 2
+STRAY = 0.03
 # How much worse an ID may score than its baseline before the run fails: below these the change is rendering noise.
 WORSE_SSIM = 0.002
 WORSE_OFF = 0.2
@@ -65,6 +76,7 @@ class Score:
     regions: int
     size: str
     passed: bool = True
+    text: int = 0
 
 
 def grey(picture: np.ndarray) -> np.ndarray:
@@ -130,8 +142,55 @@ def regions(mask: np.ndarray) -> list[tuple[int, int, int, int]]:
     return boxes
 
 
-def contrast_diff(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: list) -> Image.Image:
-    """The drawing dimmed to a quarter, each off pixel bright by how far it is off, and each region boxed and numbered."""
+def grow(mask: np.ndarray, reach: int) -> np.ndarray:
+    """The mask with every set pixel spread to the square of side 2 x reach + 1 around it."""
+    grown = mask.copy()
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            shifted = np.zeros_like(mask)
+            shifted[max(dy, 0): mask.shape[0] + min(dy, 0), max(dx, 0): mask.shape[1] + min(dx, 0)] = \
+                mask[max(-dy, 0): mask.shape[0] + min(-dy, 0), max(-dx, 0): mask.shape[1] + min(-dx, 0)]
+            grown |= shifted
+    return grown
+
+
+def ink(picture: np.ndarray) -> np.ndarray:
+    """The pixels of a patch that stand off its background, the patch's median colour."""
+    background = np.median(picture.reshape(-1, 3), axis=0)
+    return np.abs(picture - background).max(axis=2) > INK
+
+
+def text_weight_only(reference: np.ndarray, built: np.ndarray, box: tuple[int, int, int, int], tolerance: int) -> bool:
+    """Whether a region differs only in how heavy its text is: both pictures hold ink at the same places, in the same outline
+    and colour, so the glyphs are the same and only their stroke width differs. A word changed, moved or recoloured fails."""
+    left, top, right, bottom = box
+    pad = OUTLINE + 1
+    top, left = max(top - pad, 0), max(left - pad, 0)
+    bottom, right = min(bottom + pad + 1, reference.shape[0]), min(right + pad + 1, reference.shape[1])
+    a, b = reference[top:bottom, left:right], built[top:bottom, left:right]
+    ink_a, ink_b = ink(a), ink(b)
+    if ink_a.sum() < 4 or ink_b.sum() < 4:
+        return False
+    if (ink_a & ~grow(ink_b, INK_REACH)).sum() > STRAY * ink_a.sum() or (ink_b & ~grow(ink_a, INK_REACH)).sum() > STRAY * ink_b.sum():
+        return False
+    rows_a, columns_a = np.nonzero(ink_a)
+    rows_b, columns_b = np.nonzero(ink_b)
+    outline = np.abs(np.array([rows_a.min(), rows_a.max(), columns_a.min(), columns_a.max()])
+                     - np.array([rows_b.min(), rows_b.max(), columns_b.min(), columns_b.max()]))
+    if outline.max() > OUTLINE:
+        return False
+    core = ink_a & ink_b
+    if core.sum() < 4:
+        return False
+    strongest = lambda patch, background: patch[core][np.argsort(np.abs(patch[core] - background).max(axis=1))[-max(core.sum() // 4, 1):]].mean(axis=0)
+    background_a, background_b = np.median(a.reshape(-1, 3), axis=0), np.median(b.reshape(-1, 3), axis=0)
+    return bool(np.abs(strongest(a, background_a) - strongest(b, background_b)).max() <= tolerance
+                and np.abs(background_a - background_b).max() <= tolerance)
+
+
+def contrast_diff(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, boxes: list, text: list | None = None) -> Image.Image:
+    """The drawing dimmed to a quarter, each off pixel bright by how far it is off, and each region boxed and numbered: red,
+    or blue when it differs only in text weight."""
     shade = grey(reference) * 0.25
     picture = np.stack([shade, shade, shade], axis=2)
     strength = np.abs(reference - built).max(axis=2)
@@ -140,8 +199,9 @@ def contrast_diff(reference: np.ndarray, built: np.ndarray, mask: np.ndarray, bo
     image = Image.fromarray(picture.clip(0, 255).astype(np.uint8))
     draw = ImageDraw.Draw(image)
     for number, (left, top, right, bottom) in enumerate(boxes, 1):
-        draw.rectangle((left - 2, top - 2, right + 2, bottom + 2), outline=(255, 60, 60))
-        draw.text((left, max(top - 13, 0)), str(number), fill=(255, 60, 60))
+        colour = (80, 140, 255) if text and boxes[number - 1] in text else (255, 60, 60)
+        draw.rectangle((left - 2, top - 2, right + 2, bottom + 2), outline=colour)
+        draw.text((left, max(top - 13, 0)), str(number), fill=colour)
     return image
 
 
@@ -155,15 +215,20 @@ def score(shot: str, reference_path: Path, built_path: Path, out: Path, toleranc
         built[top:top + height, left:left + width] = reference[top:top + height, left:left + width]
     mask = off_mask(reference, built, tolerance)
     boxes = regions(mask)
-    contrast_diff(reference, built, mask, boxes).save(out / f"{shot}.png")
-    off = float(mask.mean() * 100)
-    return Score(shot, ssim(reference, built), off, len(boxes), size, len(boxes) <= bar[0] and off <= bar[1] and not size)
+    text = [box for box in boxes if text_weight_only(reference, built, box, tolerance)]
+    contrast_diff(reference, built, mask, boxes, text).save(out / f"{shot}.png")
+    counted = mask.copy()
+    for left, top, right, bottom in text:
+        counted[top: bottom + 1, left: right + 1] = False
+    off = float(counted.mean() * 100)
+    others = len(boxes) - len(text)
+    return Score(shot, ssim(reference, built), off, others, size, others <= bar[0] and off <= bar[1] and not size, len(text))
 
 
 def read_scores(path: Path) -> dict[str, Score]:
     with path.open(newline="", encoding="utf-8") as file:
         return {row["shot"]: Score(row["shot"], float(row["ssim"]), float(row["off"]), int(row.get("regions") or 0),
-                                   row.get("size", "")) for row in csv.DictReader(file)}
+                                   row.get("size", ""), text=int(row.get("text") or 0)) for row in csv.DictReader(file)}
 
 
 def worse(now: Score, before: Score) -> bool:
@@ -195,7 +260,8 @@ def states_table(states: list[dict], scores: dict[str, Score], out: Path) -> Non
             result, detail = "missing", "the app renders no frame of this state yet"
         else:
             result = "pass" if found.passed else "fail"
-            detail = f"{found.regions} regions, {found.off:.2f}% off, ssim {found.ssim:.4f}" + (f", {found.size}" if found.size else "")
+            detail = (f"{found.regions} regions, {found.off:.2f}% off, ssim {found.ssim:.4f}, {found.text} text weight only"
+                      + (f", {found.size}" if found.size else ""))
         counts[result] += 1
         lines.append(f"| `{state['id']}` | {result} | {detail} |")
     summary = (f"{len(states)} drawn states: {counts['pass'] + counts['fail']} rendered ({counts['pass']} pass, {counts['fail']} fail), "
@@ -223,11 +289,11 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
     before = read_scores(baseline) if baseline else {}
     regressions = []
     with (out / "scores.csv").open("w", newline="", encoding="utf-8") as file:
-        columns = ["shot", "ssim", "off", "regions", "size", "pass"] + (["ssim_before", "off_before", "regions_before"] if before else [])
+        columns = ["shot", "ssim", "off", "regions", "text", "size", "pass"] + (["ssim_before", "off_before", "regions_before"] if before else [])
         writer = csv.writer(file)
         writer.writerow(columns)
         for item in scores:
-            row = [item.shot, f"{item.ssim:.4f}", f"{item.off:.2f}", item.regions, item.size, "yes" if item.passed else "no"]
+            row = [item.shot, f"{item.ssim:.4f}", f"{item.off:.2f}", item.regions, item.text, item.size, "yes" if item.passed else "no"]
             earlier = before.get(item.shot)
             if earlier:
                 row += [f"{earlier.ssim:.4f}", f"{earlier.off:.2f}", earlier.regions]
@@ -235,7 +301,7 @@ def run(reference: Path, built: Path, out: Path, tolerance: int, baseline: Path 
                     regressions.append(item.shot)
             writer.writerow(row)
             change = f"  (was {earlier.ssim:.4f}, {earlier.off:.2f}%, {earlier.regions} regions)" if earlier else ""
-            print(f"{item.shot:40} {'pass' if item.passed else 'FAIL'}  regions {item.regions:3}  off {item.off:6.2f}%  "
+            print(f"{item.shot:40} {'pass' if item.passed else 'FAIL'}  regions {item.regions:3}  text {item.text:3}  off {item.off:6.2f}%  "
                   f"ssim {item.ssim:.4f}{'  ' + item.size if item.size else ''}{change}")
     if listed:
         states_table(listed, {item.shot: item for item in scores}, out)
@@ -278,10 +344,31 @@ def selftest() -> int:
         Image.fromarray(canvas).save(reference / "apart.png")
         Image.fromarray(apart).save(built / "apart.png")
 
+        word = np.zeros((80, 120, 3), dtype=np.uint8)
+        for column in range(20, 100, 6):
+            word[30:44, column:column + 2] = (220, 220, 230)
+        heavier = word.copy()
+        for column in range(20, 100, 6):
+            heavier[30:44, column:column + 3] = (220, 220, 230)
+        other_word = np.zeros_like(word)
+        other_word[30:44, 20:100:5] = (220, 220, 230)
+        recoloured = np.where(heavier > 0, np.array([230, 90, 90], dtype=np.uint8), heavier)
+        for name, picture in (("heavier", heavier), ("other-word", other_word), ("recoloured", recoloured),
+                              ("shifted-word", np.roll(heavier, 5, axis=1))):
+            Image.fromarray(word).save(reference / f"{name}.png")
+            Image.fromarray(picture).save(built / f"{name}.png")
+
         check(run(reference, built, out, DEFAULT_TOLERANCE, None, None, bar=(100, 100)) == 1,
               "a frame of another size misses the bar")
         scores = read_scores(out / "scores.csv")
-        check(set(scores) == {"same", "moved", "smaller", "speckled", "apart"}, "only IDs with both pictures are scored")
+        check(set(scores) == {"same", "moved", "smaller", "speckled", "apart", "heavier", "other-word", "recoloured", "shifted-word"},
+              "only IDs with both pictures are scored")
+        check(scores["heavier"].text == 1 and scores["heavier"].regions == 0 and scores["heavier"].off < 0.05,
+              "the same text drawn heavier is one text weight region, neither counted nor off")
+        check(scores["other-word"].text == 0 and scores["other-word"].regions == 1, "other text in the same place is a region")
+        check(scores["recoloured"].text == 0 and scores["recoloured"].regions >= 1, "text in another colour is a region")
+        check(scores["shifted-word"].text == 0 and scores["shifted-word"].regions >= 1, "text moved along its line is a region")
+        check(scores["moved"].text == 0, "a moved block is no text weight region")
         check(abs(scores["same"].ssim - 1) < 1e-9 and scores["same"].off == 0 and scores["same"].regions == 0,
               "identical pictures score 1, 0% and no region")
         check(scores["moved"].ssim < 0.95 and scores["moved"].off > 1, "a moved block scores lower and is off")

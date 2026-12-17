@@ -1,0 +1,86 @@
+<Window xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:Keypaste.Desktop.Views"
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        x:Class="Keypaste.Desktop.Views.Shell.MainWindow"
+        Title="keypaste"
+        Icon="avares://keypaste-app/Assets/keypaste.ico"
+        Width="{x:Static shell:WindowChrome.DefaultWidth}" Height="{x:Static shell:WindowChrome.DefaultHeight}"
+        MinWidth="{x:Static shell:WindowChrome.MinimumWidth}" MinHeight="{x:Static shell:WindowChrome.MinimumHeight}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="{x:Static shell:WindowChrome.TitleBarHeight}"
+        Background="{DynamicResource KpWindow}"
+        WindowStartupLocation="CenterScreen">
+
+  <!-- One window for the app's whole life. Unlock and the shell are two content states of it, not
+       two windows: re-creating a window on lock loses its position and monitor, steals focus on
+       macOS, and would mean two of every key binding and idle observer.
+
+       The client area extends into the title area. The shell draws its own titlebar there; any
+       other content gets DragStrip, so the window can still be moved from its top edge. -->
+
+  <Panel>
+    <ctl:WindowBackdrop Name="Backdrop" />
+    <TextBlock Classes="live" />
+    <ContentControl Name="Root" />
+    <!-- The unlock screen as it leaves, fading over the window that takes its place; it takes no pointer, keyboard or focus meanwhile. -->
+    <ContentControl Name="Leaving" IsHitTestVisible="False" IsEnabled="False" Focusable="False" />
+    <Border Name="DragStrip"
+            Height="{x:Static shell:WindowChrome.TitleBarHeight}"
+            VerticalAlignment="Top"
+            Background="Transparent"
+            WindowDecorationProperties.ElementRole="TitleBar" />
+
+    <!-- The update notice in the notice strip at the unlock screen's foot, as the shell draws it at its own. -->
+    <views:UpdateNoticeView Name="UpdateNoticeHost"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Bottom" />
+
+    <!-- The first-close sheet: asked once, the first time the window closes, whether closing keeps keypaste running in the menu bar or tray. -->
+    <Border Name="FirstClose" Background="{DynamicResource KpScrim}" IsVisible="False">
+      <Border Name="FirstCloseSheet"
+              Width="{DynamicResource KpSheetWidth}"
+              Margin="0,84,0,0"
+              Padding="24,22,24,18"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Top"
+              Background="{DynamicResource KpSurface}"
+              BorderBrush="{DynamicResource KpRingSurface}"
+              BorderThickness="1"
+              CornerRadius="{DynamicResource KpRadiusCard}"
+              BoxShadow="{StaticResource KpShadow}"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Spacing="14">
+          <TextBlock Name="FirstCloseTitle" Classes="size-16" FontWeight="SemiBold" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" />
+          <TextBlock Name="FirstCloseLine" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" TextWrapping="Wrap" />
+          <StackPanel Spacing="4">
+            <RadioButton Name="KeepRunning" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.KeepRunning}" />
+            <RadioButton Name="QuitWhenClosed" GroupName="FirstClose" MinHeight="{DynamicResource KpRadioRowHeight}" Content="{x:Static res:Strings.QuitWhenClosed}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" Text="{x:Static res:Strings.FirstCloseSettingsNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Name="FirstCloseDone" Grid.Column="1" Classes="primary" Content="{x:Static res:Strings.Done}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Windows and Linux have no menu bar, so the menus open from the ≡ app menu, at the title bar's right just before the window
+         controls, over the shell's title bar and the drag strip alike; ⋯ already means an item's more menu. -->
+    <Panel Height="{x:Static shell:WindowChrome.TitleBarHeight}" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <Button Name="MenuButton"
+              Classes="icon ghost sm"
+              IsVisible="False"
+              VerticalAlignment="Center"
+              Margin="{x:Static shell:WindowChrome.MenuButtonMargin}"
+              ToolTip.Tip="{x:Static res:Strings.ShowTheMenu}"
+              AutomationProperties.Name="{x:Static res:Strings.Menu}"
+              WindowDecorationProperties.ElementRole="User">
+        <ctl:KpIcon Icon="menu" Size="16" />
+      </Button>
+    </Panel>
+  </Panel>
+
+</Window>

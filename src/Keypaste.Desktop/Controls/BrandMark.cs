@@ -8,10 +8,10 @@ namespace Keypaste.Desktop.Controls;
 /// A keypaste mark drawn from its outlines: the ink, and for the wordmark its square dot.
 /// </summary>
 /// <remarks>
-/// The outlines are the brand's artwork, written into <c>Theme/BrandOutlines.axaml</c> by <c>scripts/brand-outlines.py</c>.
+/// The outlines are the brand's artwork, written into <c>Theme/Icons/BrandOutlines.axaml</c> by <c>scripts/brand-outlines.py</c>.
 /// The mark's size is its whole view box, clear space included, kept in proportion and centred in its bounds; a set Height
 /// gives its width, a set Width its height, and with neither it takes its default height. Geometry and brushes come from
-/// <c>Theme/Brand.axaml</c>.
+/// <c>Theme/Icons/Brand.axaml</c>.
 /// </remarks>
 internal abstract class BrandOutline : Control
 {

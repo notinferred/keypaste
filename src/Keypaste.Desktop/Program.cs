@@ -13,7 +13,7 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels;
 using Keypaste.Infrastructure;
 

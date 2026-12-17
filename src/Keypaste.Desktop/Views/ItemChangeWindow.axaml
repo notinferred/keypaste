@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A claim card for a change to an item, asked every time: no Always allow. The agent's words sit in a box of fixed height

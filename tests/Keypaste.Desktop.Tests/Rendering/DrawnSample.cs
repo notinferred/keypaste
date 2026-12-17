@@ -1,0 +1,75 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Keypaste.Desktop.Tests.Rendering;
+
+/// <summary>
+/// What one drawn state shows, as the list of drawn states gives it under <c>sample</c>: the parts a render seeds the app with, so
+/// the app draws the drawing's own data.
+/// </summary>
+/// <param name="Vault">The vault's name in the sidebar's heading.</param>
+/// <param name="Sidebar">The sidebar's places, in order.</param>
+/// <param name="List">The middle pane's list.</param>
+/// <param name="Item">The open item's header.</param>
+/// <param name="Fields">The open item's fields, in order.</param>
+/// <param name="Tables">The open item's Details rows, each "name | value".</param>
+/// <param name="Menus">Each open menu's lines.</param>
+/// <param name="Search">What the search field holds as typed.</param>
+/// <param name="Strip">The access strip's sentence.</param>
+internal sealed record DrawnSample(
+    string? Vault,
+    IReadOnlyList<DrawnPlace>? Sidebar,
+    DrawnList? List,
+    DrawnItem? Item,
+    IReadOnlyList<DrawnField>? Fields,
+    IReadOnlyList<string>? Tables,
+    IReadOnlyList<IReadOnlyList<string>>? Menus,
+    string? Search,
+    string? Strip)
+{
+    private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    /// <summary>Each listed state's ID, the page it is drawn on, and its sample, from the list of drawn states.</summary>
+    /// <param name="path">The list, <c>design/states.json</c>.</param>
+    internal static IReadOnlyList<(string Id, string File, DrawnSample? Sample)> Read(string path)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return
+        [
+            .. document.RootElement.GetProperty("states").EnumerateArray().Select(state => (
+                state.GetProperty("id").GetString()!,
+                state.GetProperty("file").GetString()!,
+                state.TryGetProperty("sample", out var sample) ? sample.Deserialize<DrawnSample>(_json) : null)),
+        ];
+    }
+
+    /// <summary>A Details row's value by its name, or null.</summary>
+    internal string? Table(string name) =>
+        Tables?.Select(row => row.Split(" | ", 2)).FirstOrDefault(row => row.Length == 2 && row[0] == name)?[1];
+}
+
+/// <summary>A sidebar place: its name, the heading it sits under, its count, and whether it is selected or carries the agent mark.</summary>
+internal sealed record DrawnPlace(string Place, string? Section, string? Count, bool Agent, bool Selected);
+
+/// <summary>The list's header and rows.</summary>
+internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows);
+
+/// <summary>A list row: its name, its kind's icon by the icon library's ID, its second line, and its marks.</summary>
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover);
+
+/// <summary>The open item's header: its name, the line under it, its kind's icon and its buttons.</summary>
+internal sealed record DrawnItem(string Title, string? Sub, string? Icon, IReadOnlyList<string>? Actions);
+
+/// <summary>A field of the open item: its name and value as drawn, and its marks and state.</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Value">Its value as drawn.</param>
+/// <param name="Agent">Whether it carries the agent mark.</param>
+/// <param name="Plain">Whether the value is drawn in the clear, not as the fixed dots.</param>
+/// <param name="Hover">Whether the pointer is over it.</param>
+/// <param name="Editing">Whether it is being edited in place.</param>
+internal sealed record DrawnField(string Name, string? Value, bool Agent, bool Plain, bool Hover, bool Editing)
+{
+    /// <summary>Whether the drawing shows the value hidden, as the fixed dots every stored value shows at rest.</summary>
+    [JsonIgnore]
+    internal bool Hidden => !Plain && Value is { } value && value.Length > 0 && value.All(character => character == '•');
+}

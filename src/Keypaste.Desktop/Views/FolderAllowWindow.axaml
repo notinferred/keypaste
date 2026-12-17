@@ -17,7 +17,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A claim card for a folder's first use on this computer: the folder is the question, the seal and the stage are facts, and

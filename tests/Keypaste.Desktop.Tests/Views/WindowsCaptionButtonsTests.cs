@@ -2,8 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Theme.Controls;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;

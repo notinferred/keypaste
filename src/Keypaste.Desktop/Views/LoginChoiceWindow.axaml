@@ -18,7 +18,7 @@
                     WindowStartupLocation="CenterScreen">
 
   <Window.Styles>
-    <StyleInclude Source="avares://keypaste-app/Theme/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
   <!-- A page changed a password and several saved logins match its site, so the choice is made here, in keypaste's own window,

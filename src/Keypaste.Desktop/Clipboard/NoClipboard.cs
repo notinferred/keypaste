@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// clipboard, which is what somebody in that situation needs to be told.
 /// </para>
 /// <para>
-/// It exists so <see cref="ViewModels.ShellViewModel"/> can be constructed in a test with no
+/// It exists so <see cref="ViewModels.Shell.ShellViewModel"/> can be constructed in a test with no
 /// application, no window and no display — the same reason the theme applier arrives as a delegate.
 /// A test that is <em>about</em> copying passes a fake instead.
 /// </para>

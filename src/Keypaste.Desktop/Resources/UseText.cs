@@ -601,6 +601,10 @@ internal static class UseText
     internal static string GroupBy(string way, bool chosen) =>
         string.Format(CultureInfo.CurrentCulture, chosen ? Strings.GroupBySpokenChosen : Strings.GroupBySpoken, way);
 
+    /// <summary>What a screen reader says of Ascending or Descending, and whether it is the way the sort runs.</summary>
+    internal static string SortWay(string way, bool chosen) =>
+        string.Format(CultureInfo.CurrentCulture, chosen ? Strings.SortWaySpokenChosen : Strings.SortWaySpoken, way);
+
     /// <summary>The search bar's words with what they name.</summary>
     internal static string SaveSearchNote(string query) => string.Format(CultureInfo.CurrentCulture, Strings.SaveSearchNoteValue, query);
 

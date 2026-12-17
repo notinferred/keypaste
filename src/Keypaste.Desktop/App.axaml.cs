@@ -33,9 +33,13 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Controls;
+using Keypaste.Desktop.Theme.Patterns;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop;
 
@@ -103,7 +107,7 @@ internal sealed partial class App : Application, IDisposable
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        _ = Theme.FontWeights.Pin(this, FontManager.Current);
+        _ = FontWeights.Pin(this, FontManager.Current);
         LightDismiss.Install();
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)

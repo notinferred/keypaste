@@ -37,9 +37,12 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -1604,7 +1607,7 @@ internal static partial class ScreenDrawing
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         Save(window, output, "17g-items-grouped-by-folder");
-        entries.GroupByCommand.Execute(ListGrouping.Date);
+        entries.GroupByCommand.Execute(ListGrouping.None);
         if (entries.ListedRows.OfType<SiteRow>().FirstOrDefault() is { } site)
         {
             entries.ToggleSiteCommand.Execute(site);

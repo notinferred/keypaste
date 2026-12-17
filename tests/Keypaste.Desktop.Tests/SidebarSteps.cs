@@ -1,4 +1,5 @@
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.Tests;
 

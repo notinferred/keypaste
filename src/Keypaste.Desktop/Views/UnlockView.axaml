@@ -1,5 +1,6 @@
 <UserControl xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Keypaste.Desktop.ViewModels"
              xmlns:ctl="using:Keypaste.Desktop.Controls"

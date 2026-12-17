@@ -22,7 +22,7 @@ internal static class DrawnDecorations
 
         var decorations = (WindowDrawnDecorations)host.GetType().GetProperty("Decorations", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(host)!;
         typeof(WindowDrawnDecorations).GetProperty("TitleBarHeightOverride", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(decorations, Keypaste.Desktop.Views.WindowChrome.TitleBarHeight * zoom);
+            .SetValue(decorations, Keypaste.Desktop.Views.Shell.WindowChrome.TitleBarHeight * zoom);
 
         WindowInput.Drain();
         return host;

@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views;
 

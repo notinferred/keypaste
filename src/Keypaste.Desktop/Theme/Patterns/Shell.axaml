@@ -1,0 +1,188 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    The main window's frame (DESIGN, Window and panes): the title bar over the panes' columns, the sidebar or the icon rail it folds
+    to, the place in view, the strips at the window's foot, and the notices and toasts over the content. The panes are tinted layers
+    over the backdrop, split by hairlines, never floating cards. The sidebar's and the rail's rows are item container themes in
+    Lists.axaml.
+    Classes:
+      Border.title-bar        the title bar, each pane's tint under it as under the pane
+      Button.bar              New and Lock in the title bar: quiet, no fill at rest, the meta size
+      Button.vault-heading    the sidebar's heading: the vault's name in the label size, dim, with ⌄
+      Border.side-pane        the sidebar and the rail, on the sidebar's tint with a hairline at their right
+      Grid.content-column     the place in view, on the item pane's tint unless it draws its own panes (own-panes)
+      StackPanel.notices      every notice at the window's foot; StackPanel.toasts the toasts just above them
+      Grid.toast-row          a notice's or a toast's icon, sentence and actions
+  -->
+
+  <!-- The title bar: 44 high over the panes' columns, the sidebar's tint to 244, the list's to 564, the item's after. -->
+  <Style Selector="Border.title-bar">
+    <Setter Property="Background" Value="{DynamicResource KpTitleBarPanes}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="StackPanel.title-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="16" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.title-end">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="12" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The vault's save state: its dot and its words. -->
+  <Style Selector="StackPanel.save-state">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.bar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Height" Value="{DynamicResource KpButtonHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpButtonHeight}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.bar > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="7" />
+  </Style>
+  <Style Selector="Button.bar ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+
+  <!-- The sidebar and the rail: the sidebar's tint, a hairline at the right, the rows inset from the pane's edges. -->
+  <Style Selector="Border.side-pane">
+    <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+  </Style>
+  <Style Selector="Border.side-pane > DockPanel">
+    <Setter Property="Margin" Value="10,12" />
+  </Style>
+  <Style Selector="Border.side-pane.rail > DockPanel">
+    <Setter Property="Margin" Value="0,12" />
+  </Style>
+
+  <Style Selector="Button.vault-heading">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="12,2,12,6" />
+    <Setter Property="Margin" Value="0,0,0,1" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.vault-heading > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="Button.vault-heading TextBlock">
+    <Setter Property="MaxWidth" Value="180" />
+  </Style>
+  <Style Selector="Button.vault-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <!-- The place in view sits on the item pane's tint; Items draws its list and item panes itself. -->
+  <Style Selector="Grid.content-column">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+  </Style>
+  <Style Selector="Grid.content-column.own-panes">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.content.padded">
+    <Setter Property="Padding" Value="16,8,16,16" />
+  </Style>
+  <!-- A screen under a place goes back up to it from its top left; the shell's title for a screen that draws none. -->
+  <Style Selector="Button.back-link">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="24,12,0,0" />
+  </Style>
+  <Style Selector="Button.back-link > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="TextBlock.shell-title">
+    <Setter Property="Margin" Value="16,12,16,0" />
+  </Style>
+
+  <!-- A strip's row (Surfaces.axaml, Border.strip): its mark or icon, one sentence, and its links 12 apart. -->
+  <Style Selector="Border.strip > Grid">
+    <Setter Property="ColumnSpacing" Value="12" />
+  </Style>
+  <Style Selector="StackPanel.strip-links">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The notices and the toasts at the window's foot, centred, 8 apart. -->
+  <Style Selector="StackPanel.notices, StackPanel.toasts">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="MaxWidth" Value="560" />
+  </Style>
+  <Style Selector="StackPanel.toasts">
+    <Setter Property="MaxWidth" Value="420" />
+  </Style>
+  <Style Selector="StackPanel.toast-list">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="Grid.toast-row">
+    <Setter Property="ColumnSpacing" Value="8" />
+  </Style>
+  <!-- The icon sits on the sentence's first line. -->
+  <Style Selector="Grid.toast-row > ctl|KpIcon, Grid.toast-row > Panel.toast-icon">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+  <Style Selector="StackPanel.toast-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.toast-body">
+    <Setter Property="Spacing" Value="4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.toast-body > TextBlock, StackPanel.toast-actions > TextBlock.wraps">
+    <Setter Property="MaxWidth" Value="320" />
+  </Style>
+  <Style Selector="StackPanel.toast-links">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="16" />
+  </Style>
+  <Style Selector="ctl|ToastBox ctl|HeaderRow">
+    <Setter Property="Spacing" Value="12" />
+  </Style>
+
+  <!-- A dialog the shell asks itself, on DESIGN's sheet: its parts 12 apart, the title row's mark 8 before it, a field's label 4 above it. -->
+  <Style Selector="StackPanel.sheet-body">
+    <Setter Property="Spacing" Value="12" />
+  </Style>
+  <Style Selector="StackPanel.sheet-title-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="StackPanel.labelled">
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+</Styles>

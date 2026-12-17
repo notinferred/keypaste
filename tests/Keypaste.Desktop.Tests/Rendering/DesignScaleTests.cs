@@ -162,7 +162,7 @@ public sealed partial class DesignScaleTests
     [Fact]
     public void The_tokens_hold_the_design_sizes()
     {
-        var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens.axaml")).Descendants().Where(element => element.Name.LocalName == "Double")
+        var tokens = XDocument.Load(Path.Combine(App(), "Theme", "Tokens", "Tokens.axaml")).Descendants().Where(element => element.Name.LocalName == "Double")
             .ToDictionary(element => element.Attributes().Single(attribute => attribute.Name.LocalName == "Key").Value, element => double.Parse(element.Value, CultureInfo.InvariantCulture));
 
         Assert.All(_designSizes, size => Assert.True(tokens.TryGetValue(size.Key, out var held) && held == size.Value, $"{size.Key} is {(tokens.TryGetValue(size.Key, out var was) ? was.ToString(CultureInfo.InvariantCulture) : "missing")}, not {size.Value}"));
@@ -227,7 +227,7 @@ public sealed partial class DesignScaleTests
     public void An_icon_is_20_only_on_the_rail_in_a_tile_or_as_an_empty_marks()
     {
         Assert.Empty(
-            from file in Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml")
+            from file in Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml", SearchOption.AllDirectories)
             from icon in XDocument.Load(file).Descendants().Where(element => element.Name.LocalName == "KpIcon" && (string?)element.Attribute("Size") == "20")
             where !icon.Ancestors().Any(ancestor => (string?)ancestor.Attribute("Name") == "Rail" || ((string?)ancestor.Attribute("Classes"))?.Contains("tile", StringComparison.Ordinal) == true)
                 && !(Path.GetFileName(file) is "TrashView.axaml" or "LogView.axaml" or "EntriesView.axaml")
@@ -237,7 +237,7 @@ public sealed partial class DesignScaleTests
     [Fact]
     public void A_sidebar_row_icon_is_16()
     {
-        var shell = XDocument.Load(Path.Combine(App(), "Views", "ShellView.axaml"));
+        var shell = XDocument.Load(Path.Combine(App(), "Views", "Shell", "ShellView.axaml"));
 
         Assert.All(
             shell.Descendants().Where(element => element.Name.LocalName == "KpIcon" && ((string?)element.Attribute("Icon"))?.Contains("{Binding Icon}", StringComparison.Ordinal) == true && !element.Ancestors().Any(ancestor => (string?)ancestor.Attribute("Name") == "Rail")),
@@ -278,7 +278,7 @@ public sealed partial class DesignScaleTests
     private static bool IsLiteral(string part) => part.Length > 0 && char.IsAsciiDigit(part[0]) && part.TrimEnd('d').All(character => char.IsAsciiDigit(character) || character == '.');
 
     private static double ClassSize(string name) =>
-        (from style in XDocument.Load(Path.Combine(App(), "Theme", "Typography.axaml")).Descendants().Where(element => element.Name.LocalName == "Style")
+        (from style in XDocument.Load(Path.Combine(App(), "Theme", "Patterns", "Typography.axaml")).Descendants().Where(element => element.Name.LocalName == "Style")
          where (string?)style.Attribute("Selector") == $":is(TextBlock).{name}"
          from setter in style.Elements()
          where (string?)setter.Attribute("Property") == "FontSize"
@@ -352,7 +352,7 @@ public sealed partial class DesignScaleTests
     }
 
     private static IEnumerable<string> Files() =>
-        Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml").Concat(Directory.EnumerateFiles(Path.Combine(App(), "Theme"), "*.axaml"));
+        Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.axaml", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(Path.Combine(App(), "Theme"), "*.axaml", SearchOption.AllDirectories));
 
     private static IEnumerable<string> Sources() =>
         Directory.EnumerateFiles(Path.Combine(App(), "Views"), "*.cs", SearchOption.AllDirectories).Concat(Directory.EnumerateFiles(Path.Combine(App(), "Controls"), "*.cs", SearchOption.AllDirectories));

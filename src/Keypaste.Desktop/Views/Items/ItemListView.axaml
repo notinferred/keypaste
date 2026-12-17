@@ -1,0 +1,166 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels"
+             xmlns:views="using:Keypaste.Desktop.Views"
+             x:Class="Keypaste.Desktop.Views.Items.ItemListView"
+             x:DataType="itemsvm:EntriesViewModel">
+
+  <!-- Items' list (DESIGN DX-025): its header with the title, its count and the Recent menu, the All kinds menu, then its rows. -->
+  <Border x:Name="ListColumn" Classes="list-pane">
+    <DockPanel>
+              <StackPanel DockPanel.Dock="Top" ZIndex="1" Classes="list-head">
+                <!-- The place's title and how many items it lists, then the order in force, which opens Group by and Sort by. -->
+                <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
+                  <TextBlock x:Name="ListTitle"
+                             Classes="list-title"
+                             Text="{Binding ListTitle}"
+                             ToolTip.Tip="{Binding ListTitle}" />
+                  <TextBlock x:Name="ListCount"
+                             Grid.Column="1"
+                             Classes="list-count"
+                             Text="{Binding ListCount}"
+                             IsVisible="{Binding ListCount, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <!-- Group by, then Sort by, the ones in force marked (Interaction 14). -->
+                  <Button x:Name="SortMenu"
+                          Grid.Column="3"
+                          Classes="ghost sm list-menu"
+                          ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}"
+                          AutomationProperties.Name="{x:Static res:Strings.GroupAndSortThisList}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding OrderTitle}" />
+                      <ctl:KpIcon Icon="chevron-down" Size="12" />
+                    </StackPanel>
+                    <Button.Flyout>
+                      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OrderChoices}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+                    </Button.Flyout>
+                  </Button>
+                </Grid>
+                <!-- All kinds: narrows the list to one kind of item, inside whatever place it shows. -->
+                <!-- The design's kinds row: 36 high, its words in the body size. -->
+                <Button x:Name="KindMenu"
+                        Classes="ghost kinds-menu"
+                        AutomationProperties.Name="{x:Static res:Strings.AllKinds}"
+                        AutomationProperties.HelpText="{Binding KindTitle}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding KindTitle}" />
+                    <ctl:KpIcon Icon="chevron-down" Size="12" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding KindChoices}" ItemContainerTheme="{StaticResource RadioChoiceItem}" />
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+
+              <Panel>
+              <!-- An empty list says why, so a filter with no match does not read as a failed load. -->
+              <ctl:EmptyState x:Name="ListEmpty"
+                              Text="{Binding ListEmptyNote}"
+                              IsVisible="{Binding ShowsListEmpty}">
+                <WrapPanel ItemSpacing="8" LineSpacing="8" ItemsAlignment="Center">
+                  <Button Classes="link"
+                          Name="ClearSearch"
+                          Content="{x:Static res:Strings.ClearSearch}"
+                          IsVisible="{Binding ListEmptyOffersClearSearch}"
+                          Command="{Binding ClearSearchCommand}"
+                          AutomationProperties.Name="{x:Static res:Strings.ClearSearch}" />
+                  <!-- The first run: a new vault is empty, and a person's first act may be to bring their items in from another app. -->
+                  <Button x:Name="ImportFromEmpty"
+                          Classes="link"
+                          IsVisible="{Binding ListEmptyOffersImport}"
+                          Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ImportCommand, FallbackValue={x:Null}}"
+                          Content="{x:Static res:Strings.Import}"
+                          AutomationProperties.Name="{x:Static res:Strings.ImportFromAnotherApp}" />
+                </WrapPanel>
+              </ctl:EmptyState>
+
+                <ListBox Name="Rows"
+                         AutomationProperties.Name="{x:Static res:Strings.Items}"
+                         Classes="items"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ItemsSource="{Binding ListedRows}"
+                         SelectionMode="Multiple"
+                         SelectedItem="{Binding Selected}">
+                  <ListBox.DataTemplates>
+                    <!-- A section's heading folds its rows away: the whole heading is the button, so a press never chooses it. -->
+                    <DataTemplate DataType="itemsvm:ListSection">
+                      <Button Classes="section-fold"
+                              Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSectionCommand, FallbackValue={x:Null}}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding FoldLabel}"
+                              AutomationProperties.Name="{Binding FoldLabel}">
+                        <StackPanel>
+                          <ctl:KpIcon Icon="{Binding Chevron}" Size="14" />
+                          <TextBlock Classes="row-section" Text="{Binding Title}" />
+                          <TextBlock Classes="size-11 muted" Text="{Binding CountText}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                    <!-- Accounts on one website, folded into one row that unfolds to list each: its first account's tile, the site, how many, and their usernames. -->
+                    <DataTemplate DataType="itemsvm:SiteRow">
+                      <Button Classes="site-fold"
+                              Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSiteCommand, FallbackValue={x:Null}}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{Binding FoldLabel}"
+                              AutomationProperties.Name="{Binding}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <ctl:Monogram Title="{Binding Site}" Id="{Binding First.Hue}" Mark="{Binding First.Mark}" Size="30" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" Classes="site-lines">
+                            <StackPanel Classes="site-head">
+                              <ctl:KpIcon Icon="{Binding Chevron}" Size="14" VerticalAlignment="Center" />
+                              <TextBlock Classes="row-title" Text="{Binding Site}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                              <Border Classes="chip" VerticalAlignment="Center">
+                                <TextBlock Classes="size-11" Text="{Binding CountText}" />
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Classes="caption" Text="{Binding Accounts}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <Border Grid.Column="2" Classes="dot attention site-dot" IsVisible="{Binding NeedsAttention}" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                    <DataTemplate DataType="itemsvm:EntryRow">
+                      <!-- One line: the kind's icon, the name, in the monospace for a machine name, then only what says why the row is here or
+                           tells it from another of its name; when it last changed is the row's tooltip, and the pane's Modified line. -->
+                      <Grid Classes="item-row" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Background="Transparent"
+                            ToolTip.Tip="{Binding ChangedTip}">
+                        <Panel Name="KindMark" Background="Transparent" VerticalAlignment="Center" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
+                          <ctl:KpIcon Classes="row-kind" Icon="{Binding Icon}" Size="16" />
+                        </Panel>
+                        <!-- A search's match is marked in the title and the detail. -->
+                        <ctl:MatchText Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Whole="{Binding DisplayTitle}" Spans="{Binding TitleMarks}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <!-- Why it is in a result, or what tells it from another of its title; never a password or a field's value. -->
+                        <ctl:MatchText Name="RowSecondLine"
+                                       Grid.Column="3"
+                                       Classes="caption" TextWrapping="NoWrap"
+                                       IsVisible="{Binding ShowsDetail}"
+                                       Whole="{Binding SecondLine}"
+                                       Spans="{Binding SecondLineMarks}"
+                                       ToolTip.Tip="{Binding SecondLine}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        <!-- The agent mark after the name while an agent acted on it or asks for it, with when as its words. -->
+                        <Border Grid.Column="2" Name="RowAgentMark" Classes="agent-mark" IsVisible="{Binding HasAgentMark}"
+                                ToolTip.Tip="{Binding LastUsedText}" AutomationProperties.Name="{Binding LastUsedText, StringFormat={x:Static res:Strings.AgentUsedItValue}}" />
+                        <!-- The accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
+                        <StackPanel Grid.Column="4" Classes="row-marks">
+                          <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
+                          <Border Name="RowTrail"
+                                  Classes="trail"
+                                  IsVisible="{Binding HasTrail}">
+                            <TextBlock Classes="size-11 muted" TextTrimming="CharacterEllipsis" Text="{Binding Trail}" />
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.DataTemplates>
+                </ListBox>
+              </Panel>
+            </DockPanel>
+  </Border>
+</UserControl>

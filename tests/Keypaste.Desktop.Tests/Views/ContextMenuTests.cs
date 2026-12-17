@@ -17,7 +17,9 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels;
 using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views;
@@ -318,7 +320,7 @@ public sealed class ContextMenuTests
         var itemsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>().Single(title => title.Name == "ListTitle"));
 
         // No toolbar sits over the items, so both titles sit in the list header's 44 px under the title bar.
-        var header = (Top: Keypaste.Desktop.Views.WindowChrome.TitleBarHeight, Bottom: Keypaste.Desktop.Views.WindowChrome.TitleBarHeight * 2);
+        var header = (Top: Keypaste.Desktop.Views.Shell.WindowChrome.TitleBarHeight, Bottom: Keypaste.Desktop.Views.Shell.WindowChrome.TitleBarHeight * 2);
         Assert.InRange(itemsTop, header.Top, header.Bottom);
         Assert.InRange(agentsTop, header.Top, header.Bottom);
     });

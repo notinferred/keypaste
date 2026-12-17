@@ -1,0 +1,15 @@
+using System.Globalization;
+
+namespace Keypaste.Desktop.ViewModels.Shell;
+
+/// <summary>A project in the sidebar, beneath its vault's Environments while that is in view, with how many entries are tagged into it.</summary>
+internal sealed record ProjectRow(string Name, int Count)
+{
+    /// <summary>The row's name for a screen reader.</summary>
+    internal string Title => Name;
+
+    internal string AutomationId => $"Project:{Name}";
+
+    /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Name}, {Count}");
+}

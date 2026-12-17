@@ -74,7 +74,7 @@ internal static class FieldTypeWords
         _ => type.ToString(),
     };
 
-    /// <summary>The type's icon, one interface icon per type, as Theme/icon-meanings.json gives it.</summary>
+    /// <summary>The type's icon, one interface icon per type, as Theme/Icons/icon-meanings.json gives it.</summary>
     internal static string Icon(FieldType type) => type switch
     {
         FieldType.Text => "file-text",

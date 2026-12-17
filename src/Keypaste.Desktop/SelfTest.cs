@@ -4,7 +4,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop;
 

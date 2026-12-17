@@ -123,7 +123,7 @@ public sealed class TokenContrastTests
     [Fact]
     public Task Every_brush_in_the_tokens_is_measured_or_exempt_or_named_as_a_ground() => HeadlessSession.On(() =>
     {
-        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens.axaml")));
+        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens/Tokens.axaml")));
         var keys = tokens.Where(pair => pair.Value is SolidColorBrush).Select(pair => (string)pair.Key).ToList();
 
         foreach (var palette in tokens.ThemeDictionaries.Values.OfType<ResourceDictionary>())
@@ -139,7 +139,7 @@ public sealed class TokenContrastTests
     [Fact]
     public Task The_tokens_hold_dark_alone() => HeadlessSession.On(() =>
     {
-        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens.axaml")));
+        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens/Tokens.axaml")));
 
         Assert.Equal([ThemeVariant.Dark.Key], tokens.ThemeDictionaries.Keys.Select(variant => variant.Key));
     });

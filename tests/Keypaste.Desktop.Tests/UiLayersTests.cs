@@ -39,7 +39,7 @@ public sealed partial class UiLayersTests
     public void Colours_are_written_only_in_the_palette()
     {
         var theme = Path.Combine(Desktop(), "Theme");
-        var found = Directory.EnumerateFiles(theme, "*.axaml")
+        var found = Directory.EnumerateFiles(theme, "*.axaml", SearchOption.AllDirectories)
             .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)))
             .SelectMany(file => File.ReadLines(file)
                 .Where(line => !(_tokenFiles.Contains(Path.GetFileName(file)) && line.Contains("<BoxShadows ", StringComparison.Ordinal)))
@@ -52,7 +52,7 @@ public sealed partial class UiLayersTests
     public void Only_the_token_files_read_the_palette()
     {
         var desktop = Desktop();
-        var keys = PaletteKey().Matches(File.ReadAllText(Path.Combine(desktop, "Theme", "Primitives.axaml"))).Select(match => match.Groups[1].Value).ToList();
+        var keys = PaletteKey().Matches(File.ReadAllText(Path.Combine(desktop, "Theme", "Tokens", "Primitives.axaml"))).Select(match => match.Groups[1].Value).ToList();
         Assert.NotEmpty(keys);
         var palette = new Regex($"\\b({string.Join('|', keys)})\\b");
         var readers = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
